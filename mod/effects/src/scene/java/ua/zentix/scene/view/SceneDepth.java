@@ -44,7 +44,7 @@ public final class SceneDepth {
     public static ShaderInstance shader;
     /**
      * Two distance textures, this frame's and the previous one ({@link #previous}): the pall accumulation checks that history it
-     * reprojects came from the same place ({@code fx_pall_resolve}).
+     * reprojects came from the same place.
      */
     private static int[] FBOS = {-1, -1}, TEXTURES = {-1, -1};
     private static int fbo = -1, texture = -1, width, height, current;
@@ -80,6 +80,22 @@ public final class SceneDepth {
     private static long nextDiag;
 
     private SceneDepth() {}
+
+    private static final Vector4f CLOUD_UP = new Vector4f(), CLOUD_AT = new Vector4f();
+    /** Height of the game's clouds, blocks; the margin is the depth's error far away. */
+    private static final float CLOUD = 4, CLOUD_ERROR = 2;
+
+    /**
+     * For the next {@link #update}: past the middle of the fog's band the game's clouds have the sky's colour, and nothing is hidden behind them. Said by who knows
+     * the fog that the clouds were drawn in; not where a shader pack draws them.
+     *
+     * @param bottom height of the clouds over the eye, blocks; NaN: the dimension has none
+     */
+    public static void clouds(Matrix4f view, float bottom, float fogStart, float fogEnd, boolean cylinder) {
+        if (Float.isNaN(bottom) || fogEnd <= fogStart || ShaderPack.on()) { CLOUD_UP.zero(); return; }
+        CLOUD_UP.set(view.m10(), view.m11(), view.m12(), .5f * (fogStart + fogEnd));
+        CLOUD_AT.set(bottom - CLOUD_ERROR, bottom + CLOUD + CLOUD_ERROR, cylinder ? 1 : 0, 0);
+    }
 
     /**
      * Fill this frame's distance texture from the world projection; −1 — failed (shader not loaded, framebuffer
@@ -142,6 +158,7 @@ public final class SceneDepth {
         s.safeGetUniform("LodDepth").set(lod ? 1f : 0f, LOD.negativeOneToOne ? 1f : 0f, LOD.empty, lod && LOD.pinsWorldDepth ? 1f : 0f);
         s.safeGetUniform("LodWorld").set(lod ? LOD.world : -1f);
         s.safeGetUniform("See").set(mode.code(), 0f, 0f, 0f);
+        s.safeGetUniform("CloudUp").set(CLOUD_UP); s.safeGetUniform("CloudAt").set(CLOUD_AT); CLOUD_UP.zero();
         BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
         b.addVertex(-1, -1, 0);
         b.addVertex(1, -1, 0);

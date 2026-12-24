@@ -134,6 +134,9 @@ public final class WaterModel {
         return COLUMN_RADIUS * bakerScale(yieldKt);
     }
 
+    /** How high the column of a surface burst rises, m. */
+    public static double columnHeight(double yieldKt) { return COLUMN_TOP * SURFACE_COLUMN * bakerScale(yieldKt); }
+
     /** Column wall thickness, m. */
     public static double columnWall(double yieldKt) {
         return COLUMN_WALL * columnRadius(yieldKt);
@@ -174,9 +177,6 @@ public final class WaterModel {
         }
 
         /** Radius semi-axis of the crown's section, m: from the middle of the wall to its outer edge. */
-        public double crownA() {
-            return crownR - mid;
-        }
 
         /** Outer edge of the crown or wall, m. */
         public double outer() {
@@ -199,15 +199,6 @@ public final class WaterModel {
         double open = (1 - Math.exp(-t / (COLUMN_RISE * s))) * (1 - shrink);
         double crownH = Math.max(CROWN_H * r * open, half), crownR = outer * (1 + (CROWN_R - 1) * open);
         return new Column(outer - half, half, top - crownH, crownR, crownH, 1 - fall);
-    }
-
-    /**
-     * How much of the column's water is visible as spray, 0..1: while the fireball shines, the water in it and at it is
-     * steam (it cannot be covered), the column shows through as the fireball cools — over 4–20 t_max of its second
-     * maximum, like the stem dust ({@link MushroomModel}): for 15 kt — over 0.5–2.5 s.
-     */
-    public static double columnShow(double t, double yieldKt) {
-        return smooth(4, 20, t / FireballModel.secondMaximumSeconds(yieldKt));
     }
 
     /** When the base surge appears, s. */

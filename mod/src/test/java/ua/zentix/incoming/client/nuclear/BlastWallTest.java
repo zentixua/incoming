@@ -225,81 +225,6 @@ class BlastWallTest {
         return DustModel.column(groundM, GROUND.hobMetres(), GROUND.yieldKt(), GROUND.surface(), GROUND.visibility(), DustModel.Surface.REFERENCE);
     }
 
-    /**
-     * The share of the path of dust with the wind behind the front ({@link BlastWall#carriedShare}) is the Friedlander particle velocity integral: from zero at the
-     *  front, at the edge it grows at the speed of e (full wind behind the front), by the end of the phase the wind subsides (slope - zero), behind the phase
-     *  the wind is reversed - the rarefaction phase returns dust to the epicenter.
-     */
-    @Test
-    void dustIsCarriedOutByThePhaseAndBackByTheSuction() {
-        assertEquals(0, BlastWall.carriedShare(0));
-        assertEquals(0, BlastWall.carriedShare(-1));
-        assertEquals(1, BlastWall.carriedShare(1), 1e-12);
-        // rarefaction phase: the reverse wind returns the dust - to 2t₊ on the 0,74 path, to 5t₊ almost to its place (wave impulse - zero)
-        assertEquals(2 / Math.E, BlastWall.carriedShare(2), 1e-12);
-        assertEquals(5 * Math.exp(-4), BlastWall.carriedShare(5), 1e-12);
-        for (double u = 1.05; u < 6; u += 0.05) assertTrue(BlastWall.carriedShare(u) < BlastWall.carriedShare(u - 0.05), "u = " + u);
-        assertEquals(Math.E, BlastWall.carriedShare(1e-6) / 1e-6, 1e-4);
-        assertEquals(0, (BlastWall.carriedShare(1) - BlastWall.carriedShare(1 - 1e-4)) / 1e-4, 1e-3);
-        double prev = 0;
-        for (double u = 0.01; u <= 1; u += 0.01) {
-            double c = BlastWall.carriedShare(u);
-            assertTrue(c > prev, "u = " + u);
-            prev = c;
-        }
-    }
-
-    /**
-     * Complaint 18.10: The dust spread out from the epicenter, rather than falling from the ground behind the front. billows of the head - in the coordinates of the
-     *  dust itself ({@link BlastWall#origin}, phase fraction - wedge fraction × {@code slot[8]}): at a place on the ground, while the head passes it
-     *  (from the edge to the end of the transition to the pall), the billows place in the noise shifts less than half the path of the front during this time;
-     *  across ring noise does not add up and is compressed no more than 1 + U/V times (U is the wind behind the front, V is the front in the game: at
-     *  slow wave 0,2 - up to ~2,6); there is only one noise tile for the entire blast (growing headlong would move the billows along the ground).
-     * The previous noise (in the tile at the front) traveled with the front - the shift would be along its entire path. Air 15 kt on 592 m on
-     *  real and slow wave, ground 15 kt and 1 kt.
-     */
-    @Test
-    void headCloudsStayWhereTheDustWasLifted() {
-        Detonation[] bursts = {GROUND,
-                new Detonation(1, new Vec3(0, 64, 0), 64, 1, true, 0, 0, 0, 20_000, 7, 1f, false, 1f),
-                new Detonation(1, new Vec3(0, 64 + 592, 0), 64, 15, false, 0, 0, 0, 20_000, 7, 1f, false, 1f),
-                new Detonation(1, new Vec3(0, 64 + 592, 0), 64, 15, false, 0, 0, 0, 20_000, 7, 1f, false, 0.2f)};
-        for (Detonation d : bursts) {
-            BlastWall w = new BlastWall(d, false);
-            String burst = d.yieldKt() + " kt on " + d.hobMetres() + " m, wave " + d.wave() + ": ";
-            float[] slot = new float[BlastWall.SLOT];
-            double tile = -1, squeeze = 0;
-            int places = 0;
-            for (double place : new double[] {300, 800, 1400, 2500}) {
-                double first = Double.NaN, last = Double.NaN, minO = Double.MAX_VALUE, maxO = -Double.MAX_VALUE;
-                for (double t = 0.01; t < 120; t += 0.01) {
-                    if (!w.slot(t, slot) || slot[3] <= 0) continue;
-                    if (tile < 0) tile = slot[11];
-                    assertEquals(tile, slot[11], 0, burst + t + " s: head noise tile changes");
-                    double s = slot[0] - place;
-                    if (s < 0 || s > BlastWall.HANDOFF_TO * slot[1]) continue;
-                    if (Double.isNaN(first)) first = slot[0];
-                    last = slot[0];
-                    for (double z : new double[] {0, 0.5 * slot[2], slot[2]}) {
-                        double o = BlastWall.origin(place, 0, z, s / slot[1] * slot[8], slot[2], slot[4])[0];
-                        minO = Math.min(minO, o);
-                        maxO = Math.max(maxO, o);
-                        // the neighboring place is a meter closer to the epicenter: the noise does not add up, it is compressed to the extent of the wind against the front
-                        double near = BlastWall.origin(place - 1, 0, z, (s + 1) / slot[1] * slot[8], slot[2], slot[4])[0];
-                        assertTrue(o - near > 0, burst + place + " blocks, " + t + " s: noise collapsed");
-                        squeeze = Math.max(squeeze, o - near);
-                    }
-                }
-                if (Double.isNaN(first)) continue;
-                places++;
-                double moved = maxO - minO, front = last - first;
-                assertTrue(moved < 0.5 * front, burst + place + " blocks: bills moved by " + moved + ", front - on " + front);
-            }
-            assertTrue(places >= 3, burst + "the head went almost nowhere");
-            assertTrue(squeeze < (d.wave() < 0.5 ? 3 : 1.6), burst + "noise is compressed into " + squeeze + " times");
-        }
-    }
-
     /** The air path per phase at 15 kt at 592 m is tens of meters (wind 43 m/s behind the front at 1,4 km, phase 0,83 s - 13 m). */
     @Test
     void airRunIsTensOfMetres() {
@@ -413,21 +338,13 @@ class BlastWallTest {
             s.top[c] = NukePall.sunLight(1, s.sky[c], s.day);
             s.sun[c] = s.top[c];
         }
-        s.base = ambient;
         s.exposure = (float) Sight.adapted(1, ambient);
-        s.glowOnSmoke = (float) CloudPuffs.glowOnSmoke(ambient);
         return s;
-    }
-
-    /** Wall and light of the ball and fires (flame {@code fire}) at 15 kt at the moment t: at {@code wall} and {@code glow}. */
-    private static void slot(CloudPuffs puffs, BlastWall w, double t, double fire, float[] wall, float[] glow) {
-        assertTrue(w.slot(t, wall));
-        assertTrue(puffs.pallLight(MushroomModel.shape(t, 15, 0, true, GROUND.metres(w.wall(t).head())), fire, glow));
     }
 
     /**
      * Review of #669: debris dust over hard ground relative to soil runs from the leading edge's ratio to the wedge end's ({@link BlastWall#paved}),
-     * the same interpolation as {@code pallWallDensity} and the head material in {@code fx_pall}; the camera-dust colour uses it at the point,
+     * the camera-dust colour uses it at the point,
      * not the edge's everywhere. 15 kt airburst at 500 m, 0.9 s: at the wedge end of mixed ground (hard 0.5, sand 0.5) sand is 0.5 of the
      * mass (paved ratio 1 there), not 0.93 with the edge's ratio.
      */
@@ -467,43 +384,6 @@ class BlastWallTest {
             rows.append(String.format(java.util.Locale.ROOT, " %.0f kt: from %.2f;", kt, hi));
         }
         System.out.println("Wilson cloud forms from relative humidity" + rows);
-    }
-
-    /**
-     * The head's dust rolls in eddies of the layer's size (18.11, Artem: the lofted dust curls in successive rolls): the billow pattern turns about
-     * horizontal axes on concentric rings of eddies, by the eddies' turn over the wind's path (σ_u ≈ 2.5 u*, u* ≈ 0.04 U; × the presentation
-     * gain), top outward while the wave's wind blows outward, back toward ground zero as it reverses. Only the pattern turns: an eddy's rim
-     * and everything outside it stay put (no seams between eddies), a point never leaves its eddy, and the turn is zero at the front.
-     */
-    @Test
-    void headDustRollsInItsEddies() {
-        double size = 40, carried = 30;
-        assertEquals(0, BlastWall.rollAngle(0, carried, size), 0, "no turn at the front");
-        double peak = BlastWall.rollAngle(1, carried, size);
-        assertEquals(BlastWall.ROLL_GAIN * BlastWall.EDDY * carried / size, peak, 1e-12, "full wind path at phase end");
-        assertTrue(peak > 1 && peak < Math.PI / 2, "about a quarter turn at phase end: " + peak);
-        assertTrue(BlastWall.rollAngle(2, carried, size) < peak, "rolls back as the wind reverses");
-        double[] q = new double[3];
-        // outward along +x; an eddy spans [0, 40) along, 0..40 high, centre (20, 20)
-        BlastWall.roll(20, 20, 0, 1, 0, size, peak, q);
-        assertEquals(20, q[0], 1e-9, "centre stays");
-        assertEquals(20, q[1], 1e-9, "centre stays");
-        BlastWall.roll(20, 39.9, 0, 1, 0, size, peak, q);
-        assertEquals(20, q[0], 0.01, "rim stays");
-        BlastWall.roll(20, 60, 0, 1, 0, size, peak, q);
-        assertEquals(60, q[1], 0, "above the eddies — unchanged");
-        // the top of the eddy samples dust from further in: the pattern turns top outward
-        BlastWall.roll(20, 30, 0, 1, 0, size, peak, q);
-        assertTrue(q[0] < 20, "top outward: sample from inside " + q[0]);
-        assertTrue(Math.hypot(q[0] - 20, q[1] - 20) <= 10 + 1e-9, "stays in its eddy");
-        BlastWall.roll(20, 30, 0, 1, 0, size, -peak, q);
-        assertTrue(q[0] > 20, "rolling back: sample from outside " + q[0]);
-        // continuous across neighbouring eddies
-        double[] a = new double[3], b = new double[3];
-        BlastWall.roll(39.999, 20, 0, 1, 0, size, peak, a);
-        BlastWall.roll(40.001, 20, 0, 1, 0, size, peak, b);
-        assertEquals(a[0], b[0], 0.01);
-        assertEquals(a[1], b[1], 0.01);
     }
 
     /** The vertical thickness of the head ({@link BlastWall#tau}) is the integral of its weakening along the height. */

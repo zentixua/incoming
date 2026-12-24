@@ -40,13 +40,13 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 ## Mushroom, fireball and dust laws (shared with the client render)
 - Rise `CloudModel`: one law for sphere and cloud, top S + (E − S)(1 − e^(−t/τ)), fitted to Wasp 1 kt, Grable 15 kt and
   Glasstone–Dolan table 2.12 for 1 Mt (Nevada heights AGL); ring top and centre never descend (`MushroomModelTest`).
-- The fireball is the mushroom's shape from frame one: cap = sphere (`FireballModel.radius`, `centreHeight`), the ring
-  grows by `rollUp` (numbers move, no image swap). Temperature: Stefan–Boltzmann from luminosity until the second
+- The fireball is the cloud's shape from frame one: cap = sphere (`FireballModel.radius`, `centreHeight`), the ring grows
+  by `rollUp`; the drawn ball fades as it rolls up and cools (`NukeBall.bright`), the engine's cloud is there under it. Temperature: Stefan–Boltzmann from luminosity until the second
   maximum, then cooling (`FireballModel.temperature`). Surface clumps appear at breakaway (`breakawaySeconds`, Brode
   1963), absent before the luminosity minimum (smooth shock, G&D 2.117–2.119).
-- Lifetime `MushroomModel.lifeSeconds` (also `CloudPuffs`, `BlastWall`): (R²/(g·ε))^⅓ (Richardson–Obukhov, ε (est.)),
+- Lifetime `MushroomModel.lifeSeconds` (also `BlastWall`): (R²/(g·ε))^⅓ (Richardson–Obukhov, ε (est.)),
   grows with yield; a fixed count of stabilization times makes 1 kt outlast 15 kt.
-- Water bursts add a hollow column with spray crown to the same volume (`WaterModel.column`); dry bursts compute none.
+- A water burst throws a column as high and wide as `WaterModel` says (`columnHeight`, `columnRadius`, `wetBurst`).
 - Dust and the wall head are one layer (`DustModel`, DESIGN-nuke §6), not fitted curves: wave lofting during the local
   positive phase (`HobBlast` pressure, phase, along-ground share; Gaj and Small 1991 rough-plate u*) plus collapse
   debris (0.6–6 psi).
@@ -55,12 +55,10 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   (`normalPath`, cos α = √`alongGround`); regular reflection's trace outruns the front, so use the slant-range
   increment, stem path in the Mach region. Then heated ground lifts it (`RISE_S`, `TOP_MAX`), bins settle, fines dilute
   over `FINE_S`.
-- `DustModelTest` (15 kt/592 m) holds the observed tops and darkness times (Rosenblatt; Fujii in Hersey); the pall slot
-  is held as long as the pall is visible. `(est.)` in `DustModel` is the Hiroshima fit (debris load with `FINE_S`,
+- `DustModelTest` (15 kt/592 m) holds the observed tops and darkness times (Rosenblatt; Fujii in Hersey); `(est.)` in `DustModel` is the Hiroshima fit (debris load with `FINE_S`,
   `STEM_*`, `RISE_S`, `TOP_MAX`, `TOP_C`, heating share, lapse rate, entrainment, `lifted` as dynamic-pressure impulse).
-- Stem dust `StemDust` comes only from wave dust (from `stemFrom`, ∛(Y/15) scaled for airbursts); airburst stems may
-  never reach the cap (NRC 1985 p. 22).
-- Haze is fire smoke parcels (`SmokeParcels`, laws in javadoc), the same in Java, `pall.glsl` and `startSeconds`.
+- Stem dust is only the wave's dust, drawn in by the rising cloud; airburst stems may never reach the cap (NRC 1985 p. 22).
+- Haze is fire smoke parcels (`SmokeParcels`, laws in javadoc), for the camera and the engine (`NuclearHaze`).
 - `FlashLight.temperature` is the escaping brightness temperature: never use it for energy or injury (DESIGN-nuke §6).
 - `FlashPyrolysis` bounds pyrolysis volatiles by bed load and moisture (no opaque billow at the crosshair).
 - `ReentryGlow`: Allen–Eggers speed, drag power × luminous efficacy (`ReentryGlowTest`); the wake fades by real quench

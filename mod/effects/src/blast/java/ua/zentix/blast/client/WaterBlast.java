@@ -39,6 +39,14 @@ public final class WaterBlast {
         radius = table(WIDE, y) * w / 1.3 * Math.min(1, 1.3 * tall);
     }
 
+    private WaterBlast(double height, double radius) { this.height = height; this.radius = radius; }
+
+    /** A column of {@code mass} kg of water thrown {@code height} m high that comes down within {@code radius} m, by whatever threw it. */
+    public static List<Emitter> thrown(double height, double radius, double mass, boolean few, long seed) {
+        List<Emitter> out = new ArrayList<>(); if (height > .5 && radius > 0 && mass > 0) new WaterBlast(height, radius).column(out, mass, few, seed);
+        return out;
+    }
+
     private static double table(double[] of, double y) {
         for (int i = 1; i < DEEP.length; i++) if (y <= DEEP[i]) return of[i - 1] + (of[i] - of[i - 1]) * (y - DEEP[i - 1]) / (DEEP[i] - DEEP[i - 1]);
         return 0;
@@ -62,14 +70,15 @@ public final class WaterBlast {
             LandBlast.products(out, c.times(air), 0, Amounts.NONE, Dust.WATER, seed);
             LandBlast.fuel(out, c.times(air), 0, Dust.WATER, seed + 1);
         }
-        if (b.height > .5) b.column(out, kg, water, tall, few, seed + 2);
+        if (b.height > .5) {
+            // a puddle has no more than what lies in reach of the gas bubble
+            double bubble = .5 * b.radius; b.column(out, Math.min(LIFTS * tall * tall * kg / b.height, 1000 * Math.PI * bubble * bubble * Math.max(.2, water)), few, seed + 2);
+        }
         return MatterSource.of(out);
     }
 
-    private void column(List<Emitter> out, double kg, double water, double tall, boolean few, long seed) {
-        // a puddle has no more than what lies in reach of the gas bubble
-        double bubble = .5 * radius, mass = Math.min(LIFTS * tall * tall * kg / height, 1000 * Math.PI * bubble * bubble * Math.max(.2, water)), speed = Math.sqrt(2 * G * height);
-        double mouth = Math.max(.5, .15 * radius);
+    private void column(List<Emitter> out, double mass, boolean few, long seed) {
+        double speed = Math.sqrt(2 * G * height), mouth = Math.max(.5, .15 * radius);
         for (int c = 0; c < SPEEDS.length; c++) for (int i = 0, jets = few ? FEW[c] : JETS[c]; i < jets; i++) {
             // one jet upright, the others round it, each with its own reach
             boolean middle = i == 0;

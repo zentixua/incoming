@@ -4,7 +4,6 @@ paths:
   - "mod/effects/src/scene/java/ua/zentix/scene/view/SecondaryViews.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/LayerView.java"
   - "mod/src/test/java/ua/zentix/scene/view/SecondaryViewsTest.java"
-  - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/PallWatchViewsTest.java"
   - "mod/src/test/java/ua/zentix/incoming/client/far/TrailViewsTest.java"
   - "mod/src/devtest/java/ua/zentix/incoming/scenario/ViewFxScenario.java"
 ---
@@ -26,7 +25,7 @@ place there.
   global matrix before dispatching `AFTER_LEVEL`.
 - Validate the bound depth texture and viewport; default, renderbuffer or multisample targets skip Incoming FX with
   one INFO line, no copy/resolve fallback. Override `ScreenSize` after default uniforms at each FX shader bind.
-- Secondary views use world depth only, their own LOW pall history and smoke plan, and never end the primary LOD frame
+- Secondary views use world depth only, their own targets and smoke plan, and never end the primary LOD frame
   or clear its plumes. Each has its own pictures of the engine's matter (`MatterView` in `MatterPass.ViewState`). Four lazy secondary histories live five seconds after last use; pin suspended scopes, retire
   replaced attachments, skip a fifth live feed rather than reallocate. The primary path keeps its storage and order.
 - `NukeLight.prepared`, exposure and fog belong to the view; body flash, hearing, concussion and camera shake to the
@@ -34,7 +33,7 @@ place there.
 - Secondary visibility rays have per-view tick budgets (16 terrain traces, 8 glowing-ball checks; no catch-up burst).
   Views of one frame time reuse the first one's trail point laws (`FarFlightView.LAW_T`; `TrailViewsTest`).
 - Keep initializer sentinels: bloom texture/FBO arrays start at -1, never zero (the default framebuffer).
-- The GPU watch is per session, not per view (`client-fx.md`, `PallWatchViewsTest`).
+- The GPU watch is per session, not per view (`client-fx.md`).
 - Fixture: `tools/client_scenario.sh viewfx vista` (`INCOMING_VIEWFX_FEEDS=4` four TVs, `INCOMING_VIEWFX_STRIKES=100`
   raid cost; without `vista` the ordinary renderer). Vista/Moonlight are scenario-only runtime mods: no production
   dependency or camera-mod mixin. Without Incoming, or in a second: the sandbox's `snap <name> <distance> …` draws the moment by another camera.

@@ -1,11 +1,10 @@
 package ua.zentix.incoming.client.nuclear;
 
-import ua.zentix.base.api.Sightline;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.fx.layer.PallPass;
+import ua.zentix.base.api.Sightline;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.util.Arrays;
@@ -13,15 +12,10 @@ import java.util.Comparator;
 import java.util.stream.IntStream;
 
 /**
- * Terrain beneath a detonation pall — a coarse heightmap for pall rays with no world geometry behind them ({@code pallFloor} in
- * {@code pall.glsl}): beyond render distance without Distant Horizons, beyond its LOD edge and between them, the ray would otherwise not know
- * where to end. A ground-zero plane is unsuitable: a camera in a valley below it looks downward through empty space,
- * ending the ray right at the eye — a straight cutoff below the horizon without pall. The second channel is cell water fraction: what
- * the pall consists of ({@link PallField}: dust over land, spray over water; the shader samples where the material was lofted). The third
- * is the hard share of the ground ({@link FarTerrain#hard}: rock, roofs, roads, ice, snow — no soil on top): the wave lofts only debris
- * dust there ({@code DustModel.Surface.PAVED}), so the dust-wall head and the pall thin over it. The fourth is the sand share of the
- * ground ({@link FarTerrain#sand}, like the hard share a fraction of the sampled columns): what colour the lofted dust has — desert sand ({@code SAND} in {@code fx_pall}) or the reference loamy
- * soil under grass and forest ({@code DUST}).
+ * Terrain beneath a detonation pall — a coarse map for what the camera asks of the pall where its own columns are unknown: the
+ * ground's height, the water share of a cell ({@link PallField}: dust over land, spray over water, taken where the material was
+ * lofted) and the hard share of the ground ({@link FarTerrain#hard}: rock, roofs, roads, ice, snow — no soil on top): the wave lofts
+ * only debris dust there ({@code DustModel.Surface.PAVED}), so the dust-wall head and the pall thin over it.
  * <p>
  * A square of {@link #SIDE}² cells around ground zero covers pall at its source ({@link PallField#sourceExtent}: table,
  * haze plume, base surge), dust-wall head and camera with {@link #AROUND_EYE_M} margin (as it grows, the map
@@ -43,8 +37,7 @@ import java.util.stream.IntStream;
  * </ul>
  * If nothing is known, the whole map follows ground zero: its elevation, and a sea burst is over sea (as for the firestorm,
  * {@link FireStorm#survey}). Refill the map at most once per second and only after learning something (changed water resolution beneath
- * ground zero — immediately); upload by {@link #version} ({@code PallPass}, RGBA16F: height, water, hard ground, sand). Per-frame cost:
- * map samples along rays into empty space and a water sample per ray step in the stem's foot and over fires, where water exists below; per-tick cost — up to
+ * ground zero — immediately). Per-tick cost — up to
  * {@link #PER_TICK} cells of four columns while cells are new or changed, at most {@link #TICK_BUDGET} for all detonations
  * together, none once the map is known.
  */
@@ -73,9 +66,9 @@ public final class PallGround {
     static final double GROW = 1.25;
     /** Mapped terrain around the camera extends this many meters (× strike scale): layer floor and ray end are visible up close there. */
     static final double AROUND_EYE_M = 2000;
-    /** Map channels per cell: height, water, hard ground, sand (fractions of the ground). */
-    static final int CHANNELS = 4;
-    /** Water or land below this fraction of the whole map is considered absent beneath the pall ({@link #hasWater}, {@link #hasLand}). */
+    /** Map channels per cell: height, water, hard ground (fractions of the ground). */
+    static final int CHANNELS = 3;
+    /** Water or hard ground below this fraction everywhere is considered absent beneath the pall ({@link #hasWater}, {@link #hasHard}). */
     static final float TRACE = 1e-3f;
     private static final int LEVELS = Integer.numberOfTrailingZeros(SIDE) + 1;
     /** Cells by distance from map center: sampling moves outward from ground zero. */
@@ -104,19 +97,18 @@ public final class PallGround {
      * Cell heights above ground zero, blocks, and water fractions 0..1; {@link Float#NaN} — unknown (the client knows height and water
      * separately: a map tile can lack water depth).
      */
-    private float[] known = new float[SIDE * SIDE], knownWet = new float[SIDE * SIDE], knownHard = new float[SIDE * SIDE],
-            knownSand = new float[SIDE * SIDE];
+    private float[] known = new float[SIDE * SIDE], knownWet = new float[SIDE * SIDE], knownHard = new float[SIDE * SIDE];
     /**
-     * Filled map (for the shader): per cell, x fastest, {@link #CHANNELS} numbers — height above ground zero (blocks), water fraction,
-     * hard-ground fraction, sand fraction.
+     * Filled map: per cell, x fastest, {@link #CHANNELS} numbers — height above ground zero (blocks), water fraction,
+     * hard-ground fraction.
      */
     private final float[] map = new float[CHANNELS * SIDE * SIDE];
     /** Filled-map bottom and top, blocks above ground zero. */
     private float lo, hi;
     /** Water beneath ground zero used to fill the map ({@link PallField#under}). */
     private float filledUnder;
-    /** Whether the filled map contains water, land, hard ground and sand. */
-    private boolean water, land, hard, sand;
+    /** Whether the filled map contains water and hard ground. */
+    private boolean water, hard;
     private int next, version, sinceFill;
     private boolean dirty;
     /** Whether a cell's columns were all known at its last reading ({@link #survey}): otherwise it is retried. */
@@ -154,14 +146,13 @@ public final class PallGround {
         Arrays.fill(known, Float.NaN);
         Arrays.fill(knownWet, Float.NaN);
         Arrays.fill(knownHard, Float.NaN);
-        Arrays.fill(knownSand, Float.NaN);
         resize(half > 0 ? half : pall.extent(0) * GROW);
         fill();
     }
 
     /**
      * Diagnostics (client scenario {@code dw:ground=<prefix>}): the map as filled and as known, little-endian float32
-     * {@code <prefix>_filled.f32} (height, water, hard, sand per cell) and {@code <prefix>_known.f32} (height; NaN unknown), with its
+     * {@code <prefix>_filled.f32} (height, water, hard per cell) and {@code <prefix>_known.f32} (height; NaN unknown), with its
      * place in {@code <prefix>.json}.
      */
     public void writeDiag(String prefix) throws java.io.IOException {
@@ -190,24 +181,14 @@ public final class PallGround {
         return version;
     }
 
-    /** Whether water exists beneath the pall (anywhere in the filled map): otherwise the shader does not sample water. */
+    /** Whether water exists beneath the pall (anywhere in the filled map). */
     boolean hasWater() {
         return water;
     }
 
-    /** Whether land exists beneath the pall: otherwise no dust or haze (detonation at open sea). */
-    boolean hasLand() {
-        return land;
-    }
-
-    /** Whether hard ground exists beneath the pall: otherwise the shader does not sample it (dust as over soil everywhere). */
+    /** Whether hard ground exists beneath the pall. */
     boolean hasHard() {
         return hard;
-    }
-
-    /** Whether sand exists beneath the pall: otherwise the dust is the reference soil's everywhere. */
-    boolean hasSand() {
-        return sand;
     }
 
     /**
@@ -219,12 +200,12 @@ public final class PallGround {
      * data, refill at most once per {@link #FILL_TICKS} ticks; changed water resolution beneath ground zero — immediately.
      */
     void survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water) {
-        survey(ticks, wall, eye, heights, water, null, null);
+        survey(ticks, wall, eye, heights, water, null);
     }
 
     void survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
-                @Nullable FarTerrain.Water ground, @Nullable FarTerrain.Water soil) {
-        survey(ticks, wall, eye, heights, water, ground, soil, PER_TICK);
+                @Nullable FarTerrain.Water ground) {
+        survey(ticks, wall, eye, heights, water, ground, PER_TICK);
     }
 
     /**
@@ -234,13 +215,13 @@ public final class PallGround {
      * still unknown, once per {@link #RETRY_TICKS} ticks (a source that tells no change).
      */
     int survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
-               @Nullable FarTerrain.Water ground, @Nullable FarTerrain.Water soil, int budget) {
+               @Nullable FarTerrain.Water ground, int budget) {
         double extent = Math.max(wall, Math.min(pall.extent(ticks), Math.max(pall.sourceExtent(ticks), eye + d.blocks(AROUND_EYE_M))));
         // map and half-side enter the frame together: a remapped map is immediately filled
         boolean grew = extent > half;
         if (grew) resize(extent * GROW);
         int read = 0;
-        if (heights != null || water != null || ground != null || soil != null) {
+        if (heights != null || water != null || ground != null) {
             if (!GroundChanges.since(changes, this::changed)) requeueAll();
             changes = GroundChanges.head();
             // cells with columns still unknown, a few a tick in turn (a full turn per RETRY_TICKS)
@@ -271,11 +252,6 @@ public final class PallGround {
                     double g = measure(i, ground::at);
                     all &= known4;
                     if (!Double.isNaN(g)) dirty |= learn(knownHard, i, (float) g, 0.01f);
-                }
-                if (soil != null) {
-                    double g = measure(i, soil::at);
-                    all &= known4;
-                    if (!Double.isNaN(g)) dirty |= learn(knownSand, i, (float) g, 0.01f);
                 }
                 settled[i] = all;
             }
@@ -337,7 +313,6 @@ public final class PallGround {
             known = moved(known, h, c);
             knownWet = moved(knownWet, h, c);
             knownHard = moved(knownHard, h, c);
-            knownSand = moved(knownSand, h, c);
             // new cells: the first pass again, outward from ground zero
             next = 0;
             settled = new boolean[SIDE * SIDE];
@@ -361,8 +336,8 @@ public final class PallGround {
     }
 
     /**
-     * Fill the map: heights use the average of surrounding known data ({@link #pullPush}; ground zero — its ground, 0); water, hard
-     * ground and sand use nearest known data ({@link #nearest}; ground zero — {@link PallField#under}, soil and no sand, 0: unknown ground
+     * Fill the map: heights use the average of surrounding known data ({@link #pullPush}; ground zero — its ground, 0); water and hard
+     * ground use nearest known data ({@link #nearest}; ground zero — {@link PallField#under}, soil, 0: unknown ground
      * is the reference soil, as before the map knew it).
      */
     void fill() {
@@ -379,33 +354,21 @@ public final class PallGround {
         hi = b;
         nearest(knownWet, under, 1);
         nearest(knownHard, 0, 2);
-        nearest(knownSand, 0, 3);
-        float most = 0, least = 1, rock = 0, sandy = 0;
+        float most = 0, rock = 0;
         for (int i = 0; i < SIDE * SIDE; i++) {
             float w = Mth.clamp(map[CHANNELS * i + 1], 0, 1);
             map[CHANNELS * i + 1] = w;
             most = Math.max(most, w);
-            least = Math.min(least, w);
             float g = Mth.clamp(map[CHANNELS * i + 2], 0, 1);
             map[CHANNELS * i + 2] = g;
             rock = Math.max(rock, g);
-            float q = Mth.clamp(map[CHANNELS * i + 3], 0, 1);
-            map[CHANNELS * i + 3] = q;
-            sandy = Math.max(sandy, q);
         }
         water = most > TRACE;
-        land = least < 1 - TRACE;
         hard = rock > TRACE;
-        sand = sandy > TRACE;
         filledUnder = under;
         version++;
         sinceFill = 0;
         dirty = false;
-    }
-
-    /** The last {@link #pullPush} result (shared: client tick thread only); copy it before the next fill. */
-    static float[] pulled() {
-        return V[0];
     }
 
     /**
@@ -473,7 +436,7 @@ public final class PallGround {
      * cell-center distance. Two passes propagating sources (8SSEDT, Danielsson 1980; Leymarie &amp; Levine
      * 1992): a cell takes a neighbor's source if closer than its own; distances are nearly Euclidean, 16 thousand cells
      * cost fractions of a millisecond once per second. Boundary between sources with different water is midway between them (the map
-     * transitions over one cell there: bilinear in the shader).
+     * transitions over one cell there: bilinear).
      */
     private void nearest(float[] cells, float centre, int channel) {
         int n = SIDE * SIDE;
@@ -547,48 +510,27 @@ public final class PallGround {
         return a + (b - a) * fy;
     }
 
-    /** Filled-map height above ground zero at world (x, z), blocks, as in the shader (bilinear, edges clamped). */
+    /** Filled-map height above ground zero at world (x, z), blocks (bilinear, edges clamped). */
     double at(double x, double z) {
         return bilinear(map, SIDE, CHANNELS, 0, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
     }
 
-    /** Filled-map water fraction at world (x, z) 0..1, as in the shader ({@code pallWater}). */
+    /** Filled-map water fraction at world (x, z) 0..1. */
     double water(double x, double z) {
         return bilinear(map, SIDE, CHANNELS, 1, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
     }
 
-    /** Filled-map hard-ground fraction at world (x, z) 0..1, as in the shader ({@code pallHard}). */
+    /** Filled-map hard-ground fraction at world (x, z) 0..1. */
     double hard(double x, double z) {
         return bilinear(map, SIDE, CHANNELS, 2, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
     }
 
-    /** Filled-map sand fraction of the ground at world (x, z) 0..1, as in the shader ({@code pallSand}). */
-    double sand(double x, double z) {
-        return bilinear(map, SIDE, CHANNELS, 3, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
-    }
-
-    /** Mean water fraction in the filled map (for the scenario line). */
-    double waterShare() {
-        double sum = 0;
-        for (int i = 0; i < SIDE * SIDE; i++) sum += map[CHANNELS * i + 1];
-        return sum / (SIDE * SIDE);
-    }
-
-    /** Map bottom and top above ground zero, blocks (as in the shader). */
+    /** Map bottom and top above ground zero, blocks. */
     float low() {
         return lo;
     }
 
     float high() {
         return hi;
-    }
-
-    /** For the effects layer: map and its parameters ({@code pall.glsl}: half-side, bottom, top, cell width). */
-    void frame(PallPass.Ground out) {
-        out.params.set((float) half, lo, hi, (float) cell);
-        out.map = map;
-        out.side = SIDE;
-        out.source = this;
-        out.version = version;
     }
 }

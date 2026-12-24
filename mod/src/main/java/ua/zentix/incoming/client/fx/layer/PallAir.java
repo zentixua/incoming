@@ -11,24 +11,22 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import ua.zentix.scene.view.OpenAir;
 
-/** {@link OpenAir}'s window to the pall's programs. */
+/** {@link OpenAir}'s window to the nuclear light's program. */
 final class PallAir {
-    /** Custom texture unit (like pall noise, {@code PallPass.NOISE_UNIT}: ShaderInstance does not bind 3D textures). */
+    /** Custom texture unit (ShaderInstance does not bind 3D textures). */
     static final int UNIT = 13;
     private static final int[] LOW = new int[3];
 
     private PallAir() {}
 
     /**
-     * This frame's window to shader {@code s} ({@code on} — pall drawn this frame, window valid): texture at unit
+     * This frame's window to shader {@code s} ({@code on} — window valid this frame): texture at unit
      * {@link #UNIT} ({@code PallOpen}), {@code PallOpenAt} — lower corner relative to frame eye (xyz), window present (w),
      * {@code PallOpenWrap} — texture position of that corner. Call before shader drawing: numbers are sent by {@code apply},
      * sampler unit set in the program immediately. A 3D texture on its own unit does not interfere with other
      * programs: different sampler types are forbidden only on the same unit within one program.
      */
-    static void bind(ShaderInstance s, boolean on, boolean warming) {
-        // compile with the real RGBA8 window and its linear filtering even before a world can fill it
-        int warm = warming ? OpenAir.warm() : 0;
+    static void bind(ShaderInstance s, boolean on) {
         Vec3 eye = OpenAir.window(LOW);
         on &= eye != null;
         if (eye == null) eye = Vec3.ZERO;
@@ -36,7 +34,7 @@ final class PallAir {
         s.safeGetUniform("PallOpenWrap").set((float) Math.floorMod(LOW[0], OpenAir.SIZE_XZ), (float) Math.floorMod(LOW[1], OpenAir.SIZE_Y), (float) Math.floorMod(LOW[2], OpenAir.SIZE_XZ));
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? OpenAir.texture() : warming ? warm : Empty3D.texture());
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? OpenAir.texture() : Empty3D.texture());
         GlStateManager._activeTexture(unit);
         // unit index into the program itself on every bind: Veil recompiles shaders, resetting program
         // uniforms (a one-time unit assignment would vanish — window sampler on unit 0); restore current program

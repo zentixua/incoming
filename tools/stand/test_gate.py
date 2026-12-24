@@ -1216,8 +1216,8 @@ class Nuke(unittest.TestCase):
         self.assertEqual(plan.windows(self.scenes, ["nuke", "nuke2"]), ["nuke/show", "nuke/entry", "nuke/dust", "nuke2/show", "nuke2/entry", "nuke2/dust"])
         self.assertGreaterEqual(self.scenes["server_config"]["nuclear"]["max_yield"], 300)
 
-    def test_pall_probe_is_read(self):
-        self.assertIn("ua.zentix.incoming.client.fx.layer.PallPass#describe", self.scenes["probes"])
+    def test_matter_probe_is_read(self):
+        self.assertIn("ua.zentix.incoming.client.matter.MatterPass#describe", self.scenes["probes"])
 
 
 class Hitches(unittest.TestCase):
@@ -1239,18 +1239,18 @@ class Hitches(unittest.TestCase):
         self.assertAlmostEqual(w["low1_fps"], 1000 / results.percentile([f["interval"] for f in fr], 99))
         self.assertEqual(w["incoming_gpu"], 3.0)
 
-    def test_pall_from_its_probe_lines(self):
+    def test_matter_from_its_probe_lines(self):
         fr, end = self.frames([20.0] * 100)
-        name = "ua.zentix.incoming.client.fx.layer.PallPass#describe"
+        name = "ua.zentix.incoming.client.matter.MatterPass#describe"
         line = lambda ms: f"60 frames, 1280×800, detail 1/2 × 22 steps (step 8 of 8), gpu {ms} ms (longest {ms + 3}, budget 15.0; preparation 0.9)"
         ev = [{"type": "probe", "t_ms": 100.0, "name": name, "value": line(14.0)},
               {"type": "probe", "t_ms": 1100.0, "name": name, "value": line(18.0)},
               {"type": "probe", "t_ms": 1500.0, "name": name, "value": "off"},
               {"type": "probe", "t_ms": end + 10, "name": name, "value": line(90.0)}]
-        p = results.summarize(fr, ev, 0, end)["pall"]
+        p = results.summarize(fr, ev, 0, end)["matter"]
         self.assertEqual((p["n"], p["max"], p["off"]), (2, 18.0, 1))   # a second without the volume is counted, not 0 ms
         self.assertAlmostEqual(p["mean"], 16.0)
-        self.assertIsNone(results.summarize(fr, ev[:0], 0, end)["pall"])  # an older version without the probe: no number
+        self.assertIsNone(results.summarize(fr, ev[:0], 0, end)["matter"])  # an older version without the probe: no number
 
     def test_hitches_are_noted_in_the_pair_gate_not_judged(self):
         b = run()
@@ -1260,9 +1260,9 @@ class Hitches(unittest.TestCase):
         self.assertTrue(any("3 frames over 100 ms" in n for n in v["notes"]))
 
 
-def tw(fps50=30.0, low1=25.0, slow=0, incoming=16.0, pall=14.0, peak=17.0):
+def tw(fps50=30.0, low1=25.0, slow=0, incoming=16.0, matter=14.0, peak=17.0):
     return {"interval": {"p50": 1000 / fps50}, "low1_fps": low1, "slow": {"count": slow, "worst_ms": 120.0 if slow else 40.0},
-            "incoming_gpu": incoming, "pall": {"mean": pall, "max": peak, "n": 240}}
+            "incoming_gpu": incoming, "matter": {"mean": matter, "max": peak, "n": 240}}
 
 
 def target_run(**kw):
@@ -1276,8 +1276,8 @@ class Target(unittest.TestCase):
     def setUp(self):
         self.t = {"version": "t", "rows": [
             {"scene": "nuke-dust", "pack": "photon", "windows": ["nuke/dust", "nuke2/dust"], "fps_p50": 28, "fps_low1": 20, "slow": 0,
-             "incoming_ms": 18, "pall_ms": 15, "pall_peak_ms": 20},
-            {"scene": "nuke-show", "pack": "none", "windows": ["nuke/show"], "slow": 0, "pall_ms": 15}]}
+             "incoming_ms": 18, "matter_ms": 15, "matter_peak_ms": 20},
+            {"scene": "nuke-show", "pack": "none", "windows": ["nuke/show"], "slow": 0, "matter_ms": 15}]}
 
     def test_holding_every_limit_passes(self):
         v = target.judge(self.t, [target_run()])
@@ -1286,27 +1286,27 @@ class Target(unittest.TestCase):
 
     def test_each_limit_fails_alone(self):
         for kw, word in (({"fps50": 27.0}, "fps_p50"), ({"low1": 19.0}, "fps_low1"), ({"slow": 1}, "slow"),
-                         ({"incoming": 18.5}, "incoming_ms"), ({"pall": 21.0}, "pall_ms"), ({"peak": 25.0}, "pall_peak_ms")):
+                         ({"incoming": 18.5}, "incoming_ms"), ({"matter": 21.0}, "matter_ms"), ({"peak": 25.0}, "matter_peak_ms")):
             v = target.judge(self.t, [target_run(**kw)])
             self.assertFalse(v["pass"], kw)
             self.assertTrue(any(word in f for f in v["fails"]), (kw, v["fails"]))
 
     def test_exactly_at_the_limit_passes(self):
-        self.assertTrue(target.judge(self.t, [target_run(fps50=28.0, low1=20.0, incoming=18.0, pall=15.0, peak=20.0)])["pass"])
+        self.assertTrue(target.judge(self.t, [target_run(fps50=28.0, low1=20.0, incoming=18.0, matter=15.0, peak=20.0)])["pass"])
 
     def test_3_14_0_at_artems_spot_fails(self):
-        # 28.11 repro, Photon, +190..+240 s: 23.4 fps, p50 43.6 ms, p99.5 63 ms, Incoming 26.8 ms, pall 24.6 ms
-        v = target.judge(self.t, [target_run(fps50=1000 / 43.6, low1=1000 / 61, slow=1, incoming=26.8, pall=24.6, peak=28.9)])
+        # 28.11 repro, Photon, +190..+240 s: 23.4 fps, p50 43.6 ms, p99.5 63 ms, Incoming 26.8 ms, matter 24.6 ms
+        v = target.judge(self.t, [target_run(fps50=1000 / 43.6, low1=1000 / 61, slow=1, incoming=26.8, matter=24.6, peak=28.9)])
         bad = {r["metric"] for r in v["rows"] if r["fail"]}
-        self.assertTrue({"fps_p50", "fps_low1", "slow", "incoming_ms", "pall_ms", "pall_peak_ms"} <= bad)
+        self.assertTrue({"fps_p50", "fps_low1", "slow", "incoming_ms", "matter_ms", "matter_peak_ms"} <= bad)
 
     def test_missing_window_number_pack_or_invalid_run_fails(self):
         r = target_run()
         del r["packs"]["photon"]["windows"]["nuke2/dust"]
         self.assertTrue(any("nuke2/dust: no window" in f for f in target.judge(self.t, [r])["fails"]))
         r = target_run()
-        r["packs"]["photon"]["windows"]["nuke/dust"]["pall"] = None      # a version without the pall probe
-        self.assertTrue(any("pall_ms: no number" in f for f in target.judge(self.t, [r])["fails"]))
+        r["packs"]["photon"]["windows"]["nuke/dust"]["matter"] = None      # a version without the matter probe
+        self.assertTrue(any("matter_ms: no number" in f for f in target.judge(self.t, [r])["fails"]))
         r = target_run()
         del r["packs"]["none"]
         self.assertTrue(any("none: not captured" in f for f in target.judge(self.t, [r])["fails"]))
@@ -1316,7 +1316,7 @@ class Target(unittest.TestCase):
 
     def test_a_second_capture_of_a_failed_pack_decides(self):
         bad = target_run()
-        bad["packs"]["photon"] = target_run(pall=22.0)["packs"]["photon"]
+        bad["packs"]["photon"] = target_run(matter=22.0)["packs"]["photon"]
         good = {"packs": {"photon": target_run()["packs"]["photon"]}}
         v = target.judge(self.t, [bad, good])
         self.assertTrue(v["pass"], v["fails"])
@@ -1348,24 +1348,24 @@ class Target(unittest.TestCase):
                 self.assertLessEqual(row["fps_low1"], row["fps_p50"] / row["low1_spread"] * 1.05, row["scene"] + " " + row["pack"])
 
 
-class PallOff(unittest.TestCase):
-    """A window whose nuclear volume is not drawn (the GPU watchdog turned it off) fails, never counts as fast."""
+class MatterOff(unittest.TestCase):
+    """A window whose volume is not drawn (the GPU watchdog turned it off) fails, never counts as fast."""
 
     def ev(self, t, v):
-        return {"type": "probe", "t_ms": t, "name": "ua.zentix.incoming.client.fx.layer.PallPass#describe", "value": v}
+        return {"type": "probe", "t_ms": t, "name": "ua.zentix.incoming.client.matter.MatterPass#describe", "value": v}
 
     def test_watchdog_off_is_counted_not_zero(self):
-        p = results.pall([self.ev(0, "3 frames, x; gpu 12.00 ms (longest 13.00"), self.ev(1000, "off by the GPU watchdog"),
-                          self.ev(2000, "off by the GPU watchdog")], 0, 5000)
+        p = results.matter([self.ev(0, "3 frames, x; gpu 12.00 ms (longest 13.00"), self.ev(1000, "failed"),
+                          self.ev(2000, "failed")], 0, 5000)
         self.assertEqual((p["mean"], p["n"], p["off"]), (12.0, 1, 2))
-        p = results.pall([self.ev(0, "off by the GPU watchdog")], 0, 5000)
+        p = results.matter([self.ev(0, "failed")], 0, 5000)
         self.assertIsNone(p["mean"])
 
     def test_target_fails_a_window_without_the_volume(self):
-        tg = {"version": "t", "rows": [{"scene": "s", "pack": "photon", "windows": ["nuke/dust"], "pall_ms": 15, "slow": 0}]}
+        tg = {"version": "t", "rows": [{"scene": "s", "pack": "photon", "windows": ["nuke/dust"], "matter_ms": 15, "slow": 0}]}
         r = target_run()
-        r["packs"]["photon"]["windows"]["nuke/dust"]["pall"] = {"mean": None, "max": None, "n": 0, "off": 240,
-                                                                "off_why": ["off by the GPU watchdog"]}
+        r["packs"]["photon"]["windows"]["nuke/dust"]["matter"] = {"mean": None, "max": None, "n": 0, "off": 240,
+                                                                "off_why": ["failed"]}
         v = target.judge(tg, [r])
         self.assertFalse(v["pass"])
         self.assertTrue(any("not drawn in 240 s" in f for f in v["fails"]))
@@ -1378,10 +1378,10 @@ class Release(unittest.TestCase):
 
     def test_failed_pack_is_captured_once_more_and_status_follows_the_last(self):
         posted, calls = [], []
-        tg = {"version": "t", "rows": [{"scene": "s", "pack": "photon", "windows": ["nuke/dust"], "pall_ms": 15},
-                                       {"scene": "s", "pack": "none", "windows": ["nuke/dust"], "pall_ms": 15}]}
+        tg = {"version": "t", "rows": [{"scene": "s", "pack": "photon", "windows": ["nuke/dust"], "matter_ms": 15},
+                                       {"scene": "s", "pack": "none", "windows": ["nuke/dust"], "matter_ms": 15}]}
         first = target_run()
-        first["packs"]["photon"] = target_run(pall=22.0)["packs"]["photon"]
+        first["packs"]["photon"] = target_run(matter=22.0)["packs"]["photon"]
         second = {"packs": {"photon": target_run()["packs"]["photon"]}}
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
@@ -1414,7 +1414,7 @@ class Release(unittest.TestCase):
             self.assertEqual(calls[0][calls[0].index("--scenes") + 1].split(",")[0], "first")
 
     def test_a_stale_second_capture_never_decides(self):
-        tg = {"version": "t", "rows": [{"scene": "s", "pack": "photon", "windows": ["nuke/dust"], "pall_ms": 15}]}
+        tg = {"version": "t", "rows": [{"scene": "s", "pack": "photon", "windows": ["nuke/dust"], "matter_ms": 15}]}
         posted = []
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
@@ -1429,7 +1429,7 @@ class Release(unittest.TestCase):
                 return Namespace(returncode=0)
 
             def fake_analyze(path, write=True):
-                bad = target_run(pall=22.0)
+                bad = target_run(matter=22.0)
                 return dict(bad if Path(path).name == "rel" or len(seen) > 1 else target_run(), jar={"label": "x"})
             with mock.patch.object(stand, "OUT", out), mock.patch.object(stand.subprocess, "run", fake_run), \
                     mock.patch.object(stand, "analyze", fake_analyze), mock.patch.object(stand, "gh", lambda *a, **k: "f" * 40), \
@@ -1441,7 +1441,7 @@ class Release(unittest.TestCase):
             self.assertEqual(posted[-1][1], "failure")
 
     def test_an_aborted_run_does_not_leave_the_status_pending(self):
-        tg = {"version": "t", "rows": [{"scene": "s", "pack": "photon", "windows": ["nuke/dust"], "pall_ms": 15}]}
+        tg = {"version": "t", "rows": [{"scene": "s", "pack": "photon", "windows": ["nuke/dust"], "matter_ms": 15}]}
         posted = []
         with tempfile.TemporaryDirectory() as d, mock.patch.object(stand, "OUT", Path(d)), \
                 mock.patch.object(stand.subprocess, "run", lambda args: Namespace(returncode=0)), \

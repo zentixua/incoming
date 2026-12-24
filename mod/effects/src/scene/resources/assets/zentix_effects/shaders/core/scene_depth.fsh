@@ -23,6 +23,10 @@ uniform vec4 LodDepth;
 uniform float LodWorld;
 // x: SeeThrough.Mode — 0 none, 1 BLEND, 2 FABULOUS
 uniform vec4 See;
+// the game's clouds that its fog has made one with the sky (SceneDepth.clouds): up in the view (xyz), and past what distance (w); 0: none
+uniform vec4 CloudUp;
+// x, y: from where to where they stand, blocks over the eye; z: 1 if the fog is a cylinder
+uniform vec4 CloudAt;
 // Two 24-bit depth steps below 1: only clamped LOD is this close to Minecraft far plane (Voxy
 // blit_texture_depth_cutout: FAR − 2/(2²⁴−1) in NDC); blocks within render distance are an order closer
 const float PINNED = 1.0 - 2.0 / 16777215.0;
@@ -59,15 +63,26 @@ float worldAt(vec2 uv, vec2 ndc, float depth) {
     return dist;
 }
 
+// a cloud that far has the sky's colour and is seen by nobody, but its depth would cut a hole into the smoke behind it
+bool unseen(vec2 ndc, float depth) {
+    if (CloudUp.w <= 0.0 || depth >= 1.0) return false;
+    vec4 view = InvProj * vec4(ndc, depth * 2.0 - 1.0, 1.0);
+    vec3 at = view.xyz / view.w;
+    float up = dot(at, CloudUp.xyz), far = CloudAt.z > 0.5 ? max(length(at - up * CloudUp.xyz), abs(up)) : length(at);
+    return far > CloudUp.w && up > CloudAt.x && up < CloudAt.y;
+}
+
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy);
     vec2 uv = gl_FragCoord.xy / vec2(textureSize(Sampler0, 0));
     vec2 ndc = uv * 2.0 - 1.0;
     float depth = texelFetch(Sampler0, px, 0).r;
+    if (unseen(ndc, depth)) depth = 1.0;
     float dist = worldAt(uv, ndc, depth);
     float surface = dist, hard = depth;
     if (See.x > 0.5) {
         float near = texelFetch(Sampler2, px, 0).r;
+        if (unseen(ndc, near)) near = 1.0;
         float seen = worldAt(uv, ndc, near);
         if (seen < dist * 0.9995 - 0.005) {
             surface = seen;

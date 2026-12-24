@@ -5,7 +5,6 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.fx.layer.PallPass;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,14 +46,11 @@ class PallGroundTest {
         for (double x = -g.half(); x <= g.half(); x += g.half() / 8) {
             for (double z = -g.half(); z <= g.half(); z += g.half() / 8) assertEquals(0, g.at(x, z), 1e-6, x + " " + z);
         }
-        PallPass.Ground out = new PallPass.Ground();
-        g.frame(out);
-        assertEquals(0, out.params.y(), 1e-6);
-        assertEquals(0, out.params.z(), 1e-6);
-        assertTrue(out.params.x() >= PallGround.MIN_CELL * PallGround.SIDE / 2);
+        assertEquals(0, g.low(), 1e-6);
+        assertEquals(0, g.high(), 1e-6);
+        assertTrue(g.half() >= PallGround.MIN_CELL * PallGround.SIDE / 2);
         // and water: explosion on land - land everywhere
         assertFalse(g.hasWater());
-        assertTrue(g.hasLand());
         assertEquals(0, g.water(1500, -800), 1e-6);
     }
 
@@ -73,11 +69,9 @@ class PallGroundTest {
         g.survey(0, 0, 0, UNKNOWN, null);
         assertEquals(version + 1, g.version(), "water below the epicenter - immediately");
         assertTrue(g.hasWater());
-        assertFalse(g.hasLand());
         for (double x = -g.half(); x <= g.half(); x += g.half() / 4) {
             for (double z = -g.half(); z <= g.half(); z += g.half() / 4) assertEquals(1, g.water(x, z), 1e-6, x + " " + z);
         }
-        assertEquals(1, g.waterShare(), 1e-6);
     }
 
     /**
@@ -94,7 +88,6 @@ class PallGroundTest {
         FarTerrain.Water shore = (x, z) -> Math.hypot(x + 1500, z) < 250 ? (x > -1540 ? 1 : 0) : Double.NaN;
         surveyAll(g, UNKNOWN, shore);
         assertTrue(g.hasWater());
-        assertTrue(g.hasLand());
         assertEquals(1, g.water(-1300, 0), 0.02, "famous sea");
         assertEquals(0, g.water(-1700, 0), 0.02, "famous land");
         for (double[] p : new double[][]{{-800, 0}, {0, 0}, {1500, 300}, {-900, 1600}, {-900, -1600}, {2000, -2500}}) {
@@ -129,12 +122,11 @@ class PallGroundTest {
                 : Math.abs(x) < 150 && z > -1480 && z < -1220 ? 1 : 0;
         surveyAll(g, UNKNOWN, lake);
         assertTrue(g.hasWater());
-        assertTrue(g.hasLand());
         assertTrue(g.water(0, -1350) > 0.9, "lake " + g.water(0, -1350));
         for (double[] p : new double[][]{{0, -700}, {0, 0}, {2000, 0}, {0, 2500}, {-2500, -1500}, {0, -2500}}) {
             assertEquals(0, g.water(p[0], p[1]), 0.02, "land " + p[0] + " " + p[1]);
         }
-        assertTrue(g.waterShare() < 0.01, "water on the map " + g.waterShare());
+        assertTrue(share(g) < 0.01, "water on the map " + share(g));
     }
 
     /** Under the epicenter, the map knows the water itself (chunk at the explosion): what is known there - as it is, around - by it. */
@@ -150,7 +142,7 @@ class PallGroundTest {
         assertEquals(1, g.water(400, 0), 0.02);
         assertEquals(0, g.water(-3000, 200), 0.02, "the coast continues");
         assertEquals(1, g.water(3000, 200), 0.02);
-        double share = g.waterShare();
+        double share = share(g);
         assertTrue(share > 0.4 && share < 0.6, "half of the map is sea: " + share);
     }
 
@@ -254,9 +246,9 @@ class PallGroundTest {
     void surveyKeepsItsBudget() {
         PallGround g = ground();
         Sightline.Heights hills = (x, z) -> 80 + 30 * Math.sin(x / 700.0);
-        assertEquals(17, g.survey(0, 0, 0, hills, null, null, null, 17));
-        assertEquals(0, g.survey(0, 0, 0, hills, null, null, null, 0));
-        assertEquals(PallGround.PER_TICK, g.survey(0, 0, 0, hills, null, null, null, PallGround.PER_TICK));
+        assertEquals(17, g.survey(0, 0, 0, hills, null, null, 17));
+        assertEquals(0, g.survey(0, 0, 0, hills, null, null, 0));
+        assertEquals(PallGround.PER_TICK, g.survey(0, 0, 0, hills, null, null, PallGround.PER_TICK));
         assertEquals(17 + PallGround.PER_TICK, g.reads());
     }
 
@@ -273,7 +265,7 @@ class PallGroundTest {
         int cells = PallGround.SIDE * PallGround.SIDE, ticks = (n * cells + PallGround.TICK_BUDGET - 1) / PallGround.TICK_BUDGET;
         for (int t = 0; t < ticks; t++) {
             int left = PallGround.TICK_BUDGET;
-            for (int i = 0; i < n; i++) left -= maps[i].survey(0, 0, 0, hills, null, null, null, SurveyQueue.share(left, i, n, PallGround.PER_TICK));
+            for (int i = 0; i < n; i++) left -= maps[i].survey(0, 0, 0, hills, null, null, SurveyQueue.share(left, i, n, PallGround.PER_TICK));
             assertTrue(left >= 0, "tick " + t + " over budget");
         }
         for (int i = 0; i < n; i++) assertEquals(cells, maps[i].reads(), "map " + i + " read through");
@@ -348,46 +340,17 @@ class PallGroundTest {
         assertFalse(g.hasHard());
         assertEquals(0, g.hard(1500, -800), 1e-6);
         FarTerrain.Water rockEast = (x, z) -> x > 2000 ? 1 : 0;
-        for (int i = 0; i < PallGround.SIDE * PallGround.SIDE / PallGround.PER_TICK; i++) g.survey(0, 0, 0, UNKNOWN, null, rockEast, null);
+        for (int i = 0; i < PallGround.SIDE * PallGround.SIDE / PallGround.PER_TICK; i++) g.survey(0, 0, 0, UNKNOWN, null, rockEast);
         g.fill();
         assertTrue(g.hasHard());
         assertEquals(1, g.hard(4000, 300), 1e-3);
         assertEquals(0, g.hard(-4000, 300), 1e-3);
-        PallPass.Ground out = new PallPass.Ground();
-        g.frame(out);
-        assertEquals(PallGround.CHANNELS * PallGround.SIDE * PallGround.SIDE, out.map.length);
     }
 
-    /**
-     * Sand under the pall (fourth channel, {@link PallGround#sand}): like hard ground a cell property — known cells keep what was seen,
-     * unknown take the nearest known; with no sand anywhere the dust is the reference soil's ({@link PallGround#hasSand} false),
-     * unknown ground is not sand.
-     */
-    @Test
-    void sandIsACellProperty() {
-        PallGround g = new PallGround(GROUND, new PallField(GROUND), FILL_HALF);
-        assertFalse(g.hasSand());
-        assertEquals(0, g.sand(1500, -800), 1e-6);
-        FarTerrain.Water desertWest = (x, z) -> x < -2000 ? 1 : 0;
-        for (int i = 0; i < PallGround.SIDE * PallGround.SIDE / PallGround.PER_TICK; i++) g.survey(0, 0, 0, UNKNOWN, null, null, desertWest);
-        g.fill();
-        assertTrue(g.hasSand());
-        assertFalse(g.hasHard(), "sand is soil, not hard ground");
-        assertEquals(1, g.sand(-4000, 300), 1e-3);
-        assertEquals(0, g.sand(4000, 300), 1e-3);
-    }
-
-    /** Sand and hard ground are both fractions of the sampled columns: a cell of two sand and two paved columns holds 0.5 of each. */
-    @Test
-    void sandAndHardAreFractionsOfTheGround() {
-        PallGround g = new PallGround(GROUND, new PallField(GROUND), FILL_HALF);
-        // in every cell the western half of the columns is sand, the eastern half paved: of its four sampled columns, two each
-        double cell = 2 * g.half() / PallGround.SIDE, west = GROUND.burst().x - g.half();
-        FarTerrain.Water sand = (x, z) -> (x + 0.5 - west) % cell < 0.5 * cell ? 1 : 0, rock = (x, z) -> 1 - sand.at(x, z);
-        for (int i = 0; i < PallGround.SIDE * PallGround.SIDE / PallGround.PER_TICK; i++) g.survey(0, 0, 0, UNKNOWN, null, rock, sand);
-        g.fill();
-        double s = g.sand(1500, 300), h = g.hard(1500, 300);
-        assertEquals(0.5, s, 1e-3, "cell sand fraction " + s);
-        assertEquals(1, s + h, 1e-3, "sand and paved fill the ground");
+    /** Mean water fraction over the map. */
+    private static double share(PallGround g) {
+        double sum = 0, step = 2 * g.half() / 64;
+        for (int i = 0; i < 64; i++) for (int j = 0; j < 64; j++) sum += g.water(-g.half() + (i + 0.5) * step, -g.half() + (j + 0.5) * step);
+        return sum / (64 * 64);
     }
 }

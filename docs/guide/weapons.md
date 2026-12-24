@@ -39,10 +39,10 @@ what you see and hear.
 | Length | 3.5 m | 1.65 m | 5.56 m | 2.87 m | 6.2 m | 18.2 m |
 | Mass | 200 kg | 12 kg | 1.3 t (1.6 t with booster) | 66.6 kg | 13.6 t | 36 t |
 | Warhead, TNT | 50 kg | 3 kg | ≈150 kg | 6.4 kg | 2.4 t of explosive, underground | nuclear |
-| Breaks glass up to | ≈70 m | ≈29 m | ≈105 m | ≈37 m | — | — |
-| Breaks planks, doors, fences up to | ≈8.5 m | ≈1.3 m | ≈18 m | ≈2.2 m | — | — |
-| Breaks brick and stone walls up to | ≈5 m | ≈0.8 m | ≈10 m | ≈1.3 m | — | — |
-| Breaks concrete walls up to | ≈3.6 m | ≈0.6 m | ≈7.6 m | ≈0.9 m | — | — |
+| Breaks windows up to | ≈110 m | ≈25 m | ≈180 m | ≈40 m | — | — |
+| Brings down plank walls up to | ≈11 m | ≈3 m | ≈20 m | ≈5 m | — | — |
+| Brings down brick walls up to | ≈6 m | a hole | ≈9 m | a hole | — | — |
+| Brings down concrete walls up to | a hole | a hole | ≈3 m | a hole | — | — |
 | Crater in soil, across | ≈4.8 m | ≈1.9 m | ≈6.9 m | ≈2.4 m | — | — |
 | Fuel left at impact | ≈30 kg | none | ≈275 kg | none | none | — |
 | Real speed | 185 km/h | 110 km/h, ≈300 in a dive | ≈900 km/h | ≈690 m/s at burnout | ≈510 m/s at impact (calculated) | — |
@@ -54,14 +54,20 @@ what you see and hear.
 
 A blast is the warhead's charge in TNT, not a game explosion power. Everything follows from it:
 
-- **The shock wave** has the pressure and impulse of a real charge of that size on the ground (Kinney and Graham). A
-  block breaks when both are high enough for its material: glass and torches first, then leaves, planks and doors,
-  logs, brick and stone, then concrete. The radii match the British bomb-damage data (Jarrett): a wall block breaks
-  out to where Jarrett's houses were damaged beyond repair, so a Shahed brings down wooden walls within about 8.5 m,
-  brick within about 5 m and concrete within about 3.6 m. Concrete is reinforced concrete and takes twice the pressure
-  of brick, the strength ratio of the US Army demolition manual (FM 5-250). A small charge breaks much less than its
-  pressure alone suggests, because its wave is too short for a wall to give way. A wall that survives shields what is behind it; the wave does not go
-  round houses (an approximation).
+- **The shock wave** has the pressure and impulse of a real charge of that size on the ground. A wall is judged whole: by its
+  material, its thickness and how far it spans between what holds it. It breaks when the wave has pushed it so far that it can
+  no longer spring back, so a short wave of a small charge breaks much less than its pressure alone suggests. In the front of
+  a house about nine blocks wide and four high, one block thick:
+
+  | Falls out to about, m (for the most part / in places) | Lancet | Grad | Shahed | Cruise missile |
+  |---|---|---|---|---|
+  | Plank walls | 3 / 4 | 5 / 7 | 11 / 22 | 20 / 40 |
+  | Brick walls | hole at the hit | hole at the hit | 6 / 9 | 8 / 16 |
+  | Stone walls | hole at the hit | hole at the hit | 4 / 6 | 7 / 12 |
+  | Concrete walls | hole at the hit | hole at the hit | hole at the hit | 3 / 6 |
+
+  A wall with a wider span or no support gives way farther out, a thick one closer. The wave bends round houses and over
+  walls: behind a wall that holds it is much weaker close by and recovers farther on.
 - **Where it goes off.** A warhead's impact fuze fires about half a millisecond after the fuze itself meets something
   (an estimate: the fuze of the Grad rocket is faster than its shortest delay setting of 1–5 ms; the others' are not
   published). The Grad's fuze sits in its nose tip. The others' sit in the warhead behind the nose: the nose crushes
@@ -82,19 +88,17 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   concrete wall is too little for those walls, which stand while the windows, doors and plank roof go; through a plank
   roof about a third of its gases get in, enough for brick and wooden walls but not concrete. The gases can never push
   harder than their heat allows.
-- **Pieces of broken walls** fly out and land as blocks of their own material. The wave throws a wall it breaks by
-  the push it gives it (its reflected impulse over the wall's weight per square metre); a room's gases push a wall out
-  until it has moved its own thickness and the gases escape around it. Brick blown out by a Shahed's gases lands around the
-  house, up to about six blocks from its walls; a heavy roof the charge goes off in is driven down into the room and
-  lies there; planks are light and fly farther, those next to the charge up to a couple of hundred
-  blocks; brick walls the wave alone breaks fall near their foot. How much of a
-  broken wall lands as blocks depends on what a block of it stands for: about two blocks in five for brick and stone
-  walls, one in five for concrete, one in twenty for planks. Pieces are drawn in flight and the block appears where
-  they land; a piece that hits a mob or a player, or is driven into the ground behind it, leaves no block. A block that
-  lands as rubble drops no item. A block with something of its own (a chest or other storage, modded storage
-  included, a head, a bed) never lands as rubble: it breaks and drops as in any explosion. What the charge crushed in contact or the body went through
-  is shattered and leaves no block. Rubble lands only where claims let the strike change blocks; with
-  `world.debris_stay` off no rubble lands.
+- **Pieces of broken walls** fly out as real bodies: they turn, strike the ground and each other, roll and come to rest in
+  a heap of blocks of their own material. The wave throws a wall it breaks by the push it gives it (its reflected impulse over
+  the wall's weight per square metre); a room's gases push a wall out until it has moved its own thickness and the
+  gases escape around it. How much of a broken wall flies as whole blocks depends on what a block of it stands for: about two
+  blocks in three for brick and stone walls, one in three for concrete, one in fifteen for planks. The rest goes to bits,
+  and the harder the wall is thrown, the more of it does, so a close wall is mostly dust and splinters while a
+  farther one lies in a heap at its foot. Light pieces are held back by the air. A piece that falls or flies into a mob or a
+  player hurts it. A block that lands as rubble drops no item, one that goes to bits sometimes does. A block with something of
+  its own (a chest or other storage, modded storage included, a head, a bed) never lands as rubble: it breaks and drops as in
+  any explosion. What the charge crushed in contact or the body went through is shattered and leaves no block. Rubble
+  lands only where claims let the strike change blocks; with `world.debris_stay` off no rubble lands.
 - **The crater** follows the law for a charge on the ground, 0.65·∛W metres across and a quarter of that deep, made twice as large (not
   physical: by the law a block of TNT digs a single block of a metre), the same for every explosion of the game: about 1.3·∛W metres across. Only ground is dug so wide; what people build loses what the law takes. It is
   a little smaller in rock, a little larger in waterlogged ground under water; dry sand and the gravel of a rail bed dig
@@ -124,23 +128,23 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   bomb, which explodes deep in the ground, breaches into a bunker or cave up to about 8 m of rock away. The manual's
   rule is meant to be sure of a breach, so a real charge may break somewhat more. What the hole leaves without support
   falls (next point).
-- **Collapse.** What the blast leaves without support falls, by the same rule as nuclear ruins. A block stands while it
-  rests on something that reaches the ground, or is held from the side no farther than its span: about 6 blocks for
-  stone, brick and concrete, 4 for planks; glass and sand hold nothing up. Brick and stone-brick walls hold over a hole
-  only as an arch: over a hole the blast made, the bricks in a triangle above it fall and the wall above stands (a
-  3-wide hole loses one brick, an 8-wide one a triangle three rows high); concrete holds as a beam. Natural ground stays as it is, and so does
-  a build these spans could not hold even before the hit (a roof wider than about 12 blocks without columns, a floating
-  platform): it loses only what the blast broke. A Shahed that
-  flies into a flat blows the flat out, and the storeys above usually still span it; a missile in the same flat takes
-  out more wall than they can span, and the part of the building above comes down right after the blast, in its dust.
-  A hit on a roof corner blows out the room under it; the rooms beyond its inner walls stand. Overlapping hits can bring a roof down together by
-  cutting several points of its support. A fallen block lands at the foot as rubble of its own material, spread a
-  little around, by the same share as pieces of broken walls. You see those blocks fall, and dust rises over the parts that collapse.
+- **Collapse.** Every block of a building carries what stands on it and passes the load on to the ground, by the strength of
+  its material: concrete and metal hold the most, planks little, glass almost nothing. When a blast takes blocks out, their
+  load goes to the neighbours. What can bear it stands, what cannot gives way, and the load moves on, so a house may stand
+  for a moment, sag and come down storey by storey. There are no scripts for kinds of buildings: a wall over
+  a door-wide hole stands, a part left on a foot too narrow leans and topples, and a flat blown out by a
+  Shahed usually leaves the storeys above on the walls around it, while a missile in the same flat takes out enough of
+  them for the part above to come down. Hits add up: a second one meets a house the first has weakened. Only what the
+  blast touched can fall, and the state before the hit is the measure: a build that no real wall could hold (a wide roof without
+  columns, a floating platform) stands until it is hit and then loses what the blast broke and what
+  that held up. Natural ground stays as it is, except the ground over a hollow blown under it.
+  What falls, falls as whole parts: they break when they strike, knock out what they land on, and raise dust
+  where they strike. The heap that is left is rubble of the building's own blocks. The same laws bring down the houses in a nuclear wave.
   With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes, modded storage such as Create
   vaults or depots, and other blocks with something of their own (signs, banners, heads, beds) drop as when broken, even when empty, and never land as rubble.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as
   its item with the loot still inside: placed and opened, it fills with the loot it held. The world setting `world.collapse` turns collapse off.
-- **Fire** starts only from fuel and burning debris. The Shahed and the missile still carry fuel; three quarters of it
+- **Fire** starts from fuel, burning debris and the heat of the blast itself, which can light wool or leaves close by. The Shahed and the missile still carry fuel; three quarters of it
   burns as a fireball (≈16 m across for the Shahed, ≈34 m for the missile) for one to three seconds. That flash ignites
   thin, dry fuel it reaches: leaves, dry grass, hay, books, and with the missile now and then cloth and wool. The flash
   comes from the fireball you see, which rises and drifts with the wind: tree crowns above the impact catch fire, grass on
@@ -149,19 +153,26 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   tree crowns included, since rain runs down through the leaves; under a roof it stays dry and can. The flash leaves its fire only on what burns: sand, stone,
   earth, metal and rails never burn, and no flames from it are left standing on them. So a Shahed in a town leaves a
   few fires on dry plants near the impact, not a burning circle.
-- **Fuel in the crater**: the last quarter of the fuel stays in the crater and burns there as ordinary Minecraft fire on
-  real blocks: about 5 blocks for the Shahed for about 2.5 minutes, about 9 blocks for the missile for about a quarter of
+- **Fuel in the crater**: the last quarter of the fuel stays in the crater and burns there:
+  about 5 blocks for the Shahed for about 2.5 minutes, about 9 blocks for the missile for about a quarter of
   an hour. The fuel falls to the first solid surface under the impact (the bottom of the crater, the floor under a
   broken roof). The initial spill favors lower surfaces and can splash onto an adjacent one-block step; it does not
   pass through walls. Fuel drains down over edges and does not burn on water. On bare earth
-  or stone the flames stand on top of the block, as on netherrack. The fuel keeps them alight for its whole life, rain
+  or stone the flames stand on top of the block. The fuel keeps them alight for its whole life, rain
   included; a block placed on it or water poured over it puts that part out. If the block under the fuel burns or
   breaks away, the fuel drips down to the next surface, so fuel fire never hangs in the air. Planks, logs and anything
-  else that burns catch fire from it by the game's own rules. Near the end the flames go out from the edge inward, and
+  else that burns catch fire from it. Near the end the flames go out from the edge inward, and
   when the fuel is gone they die, unless something flammable beside them is still burning.
+- **A fire that a strike lit** starts small and grows: it climbs, passes to what stands beside it, and jumps to the next house
+  only close by or downwind. A wooden house burns whole in minutes; leaves, wool and thin boards are gone, logs stay as a
+  charred frame. Smoke gathers under the ceiling of a room and comes down: it chokes whoever has their eyes in it, so crouch
+  below it and get out; an open door or a hole in the wall lets it out. Water puts the fire out with a puff of steam and a
+  hiss, best while it is small. A wind charge blows out a small fire (the breeze's own reaches further); a wall on fire and
+  poured fuel burn on. Fire that a strike did not light (lightning, lava, flint and steel) stays the game's own, unless you
+  install the separate fires mod. That mod's server setting `fire_spreads` (on by default) keeps such ordinary fire from
+  spreading when off; it does not touch a strike's fire.
 - The Grad and the Lancet carry no fuel. A part soaked in fuel burns in flight and on the ground until that fuel is gone (a
-  Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. Fire
-  then spreads by the game's own rules. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
+  Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
   There are no scripted secondary explosions.
 - **People and mobs** are hurt by the same wave as in a nuclear strike: pressure on the lungs, being thrown into a
   wall, glass from a window. Close to a Shahed the wave kills; at 30 m in the open it does nothing, but fragments still
@@ -193,7 +204,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   estimates for most of these warheads; real ones also have nose and base plates and sometimes ready-made fragments.
 - **Aircraft** of Create Aeronautics lose the blocks that the same law breaks at their distance.
 
-A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. Contact breach, bomb penetration and cohesive excavation multiply the path inside the block's collision shape by `thickness` in `data/incoming/data_maps/block/penetration.json`; datapacks can replace it. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. A Grad can breach a one-block brick wall or plank roof; four brick layers represent 1 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock retain their old depths and craters; the air-wave thresholds and fragment stopping rule are unchanged.
+A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. Contact breach, bomb penetration and cohesive excavation multiply the path inside the block's collision shape by `thickness` in `data/incoming/data_maps/block/penetration.json`; datapacks can replace it. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. A Grad can breach a one-block brick wall or plank roof; four brick layers represent 1 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock count as solid.
 
 | Blocks | Metres of material per full-block path (est.) | Interpretation and source |
 |---|---:|---|
@@ -421,7 +432,7 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
 
 - **Shahed**: a short flash, then a ball of burning petrol about 16 blocks across that burns for about 1.3 seconds and
   glows for about another second as it cools. About a quarter of the petrol stays in the crater, soaked into the soil, and
-  burns for about 2.5 minutes as ordinary fire on about five blocks of the crater floor; at night it lights the ground
+  burns for about 2.5 minutes on about five blocks of the crater floor; at night it lights the ground
   around with an orange glow. Far away, where the fire blocks fade out, the fire is a glowing spot of the same colour
   and brightness, with a glare at night. Its black smoke rises from the fire the whole time and leans downwind. The smoke of the ball, with the dust
   torn up under it, rises well over a hundred blocks as a grey-brown cloud on a column of dust from the ground.
@@ -534,10 +545,8 @@ nearby blocks stay visible and farther ones fade by the cloud's density.
 Fuel left in a crater keeps burning, and so does the oil of a substation the strike knocked out. Black smoke rises over them for as
 long as they burn, leans downwind and stretches out with it; a bigger fire sends it higher, and the smoke of fires side by side joins.
 On a calm night it stays low and drifts flat. At night the flames light the smoke from below. When the fire goes out, the last of the
-smoke drifts away. Blocks the blast sets on fire burn as
-ordinary Minecraft fire and look like any other fire in your game: vanilla, or the way a fire mod you have installed
-draws it. Incoming draws no smoke over fire on blocks, whatever started it; a nuclear detonation's burning city is part
-of the detonation and has its own firestorm.
+smoke drifts away. Blocks the blast sets on fire burn with the same flames and smoke
+([how such a fire spreads](#what-a-blast-does)). Fire of any other origin looks as it does in your game without Incoming.
 
 In a big raid each blast is heard as its share of the din: the nearest one sounds about as loud as it would alone, a
 nearer hit stands out over farther ones, and the far ones lie under it while it can still be heard, then come back up

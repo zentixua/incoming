@@ -12,7 +12,7 @@ paths:
 
 Smoke, dust and haze as matter carried by a solved flow of air on the GPU. Design and laws: `docs/design/matter-engine.md`;
 picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matter/sources.md`; what it reads of blocks:
-`matter-blocks.md`. Not the engine's: flash and fireball, sprites of solids, ordinary block fire, the nuclear mushroom.
+`matter-blocks.md`. Not the engine's: flash and fireball, sprites of solids, ordinary block fire, the Wilson shell.
 
 ## Boundary (Artem, 22.12)
 The engine is a product of its own inside this repository; Incoming is its first user. So a fault has one owner, and other mods can use it later.
@@ -63,10 +63,10 @@ The engine is a product of its own inside this repository; Incoming is its first
   one (`Matter.fits`); parts of a source the step cannot give are `owed` (`MatterEngine.share`): matter comes later, it is never lost (`MatterRaidTest`).
 - `Matter.again` starts anew at the present ages: a counted jump (`CountedJump` → `MatterGame.jump`). There and after Effects OFF live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
-- A joiner's past runs unseen, then fades in: while a cloud is young (`Matter.YOUNG`) in the steps and cells of a live client, for a rise on
+- A joiner's past (`Matter.PAST`: of 600 s at most, no older cloud comes back) runs unseen, then fades in: while a cloud is young (`Matter.YOUNG`) in the steps and cells of a live client, for a rise on
   cells of 2 m ends 18 % higher; the rest on coarse cells. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
-  whole step fine. Fine steps go on only while they run `PACE` times faster than the clock (`keepsUp`), and its frames take as many steps as fit in `FULL` ms of the card (`steps`), for at 250 ms `GpuWatch` coarsens the matter for the session: a step takes 9-33 ms on an RTX 4060
-  laptop, and a card that cannot catch up would never show the cloud; it gets the coarse past, and one that is `hopeless` even so lets it go and gives only what is left of the events. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
+  whole step fine. Fine steps go on only while they run `PACE` times faster than the clock (`keepsUp`), and its frames take as many steps as fit in `FULL` ms of the card (`steps`), for at 250 ms `GpuWatch` coarsens the matter for the session: a card that cannot catch up gets the coarse past,
+  and one that is `hopeless` even so lets it go and gives only what is left of the events. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
 
 ## Ground

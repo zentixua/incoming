@@ -259,12 +259,25 @@ public final class MatterEngine {
     public float tight() { return tight; }
     int byBrick() { return touch.byBrick(); }
 
-    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1); }
+    /** Round clouds that keep their shape: middle, radius and the finest cells for them, m; five numbers each. */
+    public float[] whole = {};
 
-    private int levelFor(float x, float y, float z, float slack) {
+    /** The finest cells asked for at a place that lies in such a cloud. */
+    private float grain(float x, float y, float z, float slack) {
+        float cell = 0;
+        for (int i = 0; i < whole.length; i += 5) {
+            float dx = x - whole[i], dy = y - whole[i + 1], dz = z - whole[i + 2], far = 1.3f / slack * whole[i + 3];
+            if (dx * dx + dy * dy + dz * dz < far * far) cell = Math.max(cell, whole[i + 4]);
+        }
+        return cell;
+    }
+
+    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1, grain(x, y, z, 1)); }
+
+    private int levelFor(float x, float y, float z, float slack, float grain) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
-        while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d) l++;
+        while (l < grid.deep - 1 && (MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d || MatterGrid.ACROSS[l + 1] <= grain)) l++;
         return l;
     }
 
@@ -273,7 +286,7 @@ public final class MatterEngine {
 
     private int levelFor(int level, int x, int y, int z, float slack) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
-        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack);
+        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack));
     }
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }

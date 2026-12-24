@@ -19,7 +19,7 @@ English · [Русский](ru/faq.md)
 | "Mission given to launchers…" | [launchers](launcher.md#mission) are linked to the designator; unlink them with RMB to make it fire by itself |
 | "Incoming: the smoke and dust of strikes are not drawn: your graphics driver has no OpenGL 4.3…" | the smoke and dust of every strike, of its fires and of the nuclear wave need OpenGL 4.3; the rest is drawn, and the strike itself is the same; install the newest driver of your graphics card |
 | "Incoming: the smoke and dust of strikes are not drawn until you restart the game…", "Incoming: the smoke and dust of strikes failed…" | one frame of them took your graphics card over a second, or an error stopped them; the rest is drawn, and the strike itself is the same; update the graphics driver, set "Effects quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |
-| "Incoming: … are not drawn until you restart the game: your graphics card stalled on them" or "your graphics card stalled on the mushroom cloud…" | one frame of the smoke and dust, or of the mushroom cloud, took your graphics card over a second, so what the message names stays off until you restart the game; update the graphics driver, set "Effects quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |
+| "Incoming: … are not drawn until you restart the game: your graphics card stalled on them" | one frame of the smoke and dust took your graphics card over a second, so what the message names stays off until you restart the game; update the graphics driver, set "Effects quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |
 
 ## Troubleshooting
 
@@ -55,8 +55,8 @@ a quarter of an hour after a cruise missile ([burning craters](weapons.md#what-a
 **The crater fire won't go out.** It is the fuel left in the crater; it burns out by itself in the time given
 above. Neither rain nor punching it out helps:
 burning fuel lights again. Pour water over it or place a block on it, and that part goes out for good. `/incoming clear`
-does not put it out. Flammable blocks it has set alight burn as ordinary fire
-([burning craters](weapons.md#what-a-blast-looks-like)).
+does not put it out. What it has set alight burns on by itself, a house whole in a few minutes, and water puts it out
+([what a blast does](weapons.md#what-a-blast-does)).
 
 **Why do blasts break so little?** Each weapon carries the charge of the real one, and a block is a metre. A Shahed
 (50 kg of TNT) leaves a crater in soil about 5 m across and breaks brick walls within about 3 m; a cruise missile (about

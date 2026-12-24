@@ -5,8 +5,7 @@
 
     uv run tools/see_through_gl.py
 
-Links every program the see-through path touches and counts its samplers (the pall composite must stay within 16, the
-GL minimum); runs scene_depth on synthetic captures (a pane is looked through, an opaque or depth-only surface and what is
+Links every program the see-through path touches and counts its samplers (at most 16, the GL minimum); runs scene_depth on synthetic captures (a pane is looked through, an opaque or depth-only surface and what is
 drawn later hide the layer as before) and the half-resolution distance reduction (a pair from one frame pixel). Exit 1 on a failed check. Known limit printed, not checked:
 two coplanar panes of different transmittance mix across half a half-resolution pixel."""
 import ctypes
@@ -268,15 +267,14 @@ def half_edges():
 
 context()
 programs = {}
-for name in ("scene_see", "scene_depth", "fx_half_depth", "fx_half_composite", "fx_pall_composite", "fx", "fx_heat", "fx_probe", "fx_water"):
+for name in ("scene_see", "scene_depth", "fx_half_depth", "fx_half_composite", "fx", "fx_heat", "fx_probe", "fx_water"):
     p = link(name)
     programs[name] = p
     active = [g.glGetActiveUniform(p, i)[0].decode()
               for i in range(g.glGetProgramiv(p, g.GL_ACTIVE_UNIFORMS))
               if g.glGetActiveUniform(p, i)[2] in (g.GL_SAMPLER_2D, g.GL_SAMPLER_3D, g.GL_SAMPLER_2D_ARRAY)]
     print(f"{name}: {len(active)} active samplers")
-    if name == "fx_pall_composite":
-        check(len(active) <= 16, "the pall composite stays within 16 fragment samplers")
+    check(len(active) <= 16, f"{name} stays within 16 fragment samplers")
 depth_cases(programs["scene_see"], programs["scene_depth"])
 half_cases(programs["fx_half_depth"], programs["fx_half_composite"])
 half_edges()

@@ -73,6 +73,22 @@ class MatterGridTest {
         Brick b = g.make(0, 0, 7, 0); while (b.parent != null) b = b.parent; assertEquals(MatterGrid.SHALLOW - 1, b.level);
     }
 
+    /** Round a detonation's cloud no cell lies beside one two sizes finer: the mean of the cloud would show in it. */
+    @Test
+    void theCoarsestLevelsStepByOneToo() {
+        MatterGrid g = grid(-9000); Brick early = g.make(3, 0, 3, 0); g.settle(); assertTrue(g.deepen(true)); g.make(3, -1, 4, 1);
+        assertTrue(early.kids == 0); int asked = 0;
+        for (int l = 0; l < MatterGrid.LEVELS - 1; l++) for (Brick b : g.levels.get(l)) {
+            int up = MatterGrid.ratioUp(l);
+            for (int[] e : new int[][]{{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}}) {
+                asked++; int x = b.x + e[0] >> 1, y = up == 2 ? b.y + e[1] >> 1 : b.y + e[1], z = b.z + e[2] >> 1;
+                if (up == 1 && e[1] != 0) continue;       // cells as high as these: the same step
+                assertNotNull(g.get(l + 1, x, y, z), "beside " + l + ": " + b.x + " " + b.y + " " + b.z);
+            }
+        }
+        assertTrue(asked > 100);
+    }
+
     /** Parents for all or for none: half a tree would leave bricks nobody averages. */
     @Test
     void aFullGridWaitsForItsCoarsestLevels() {

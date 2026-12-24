@@ -11,30 +11,34 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import ua.zentix.incoming.client.fx.layer.PallPass;
+import ua.zentix.incoming.client.fx.layer.HeatPass;
+import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.client.map.TerrainTiles;
+import ua.zentix.incoming.client.fx.smoke.FirePlume;
+import ua.zentix.incoming.client.matter.MatterGame;
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.Kindling;
 import ua.zentix.incoming.registry.ModTags;
+import ua.zentix.matter.Surroundings;
+import ua.zentix.matter.source.Emitter;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Frame firestorm for the effects layer ({@link FireStorm} → {@link PallPass.Frame}): pall slots ({@link NukePall}) have
+ * Frame firestorm for the effects layer ({@link FireStorm} → {@link NukePass.Frame}): pall slots ({@link NukePall}) have
  * a fire slot (map and parameters for {@code pall.glsl}), storm bounds, and up to four fire whirls per frame. No separate packet:
  * everything follows detonation age; the storm fades where the server is not burning (trust, {@link FireStorm#trust}).
  */
-final class FireStorms {
+public final class FireStorms {
     /**
      * On-screen fire color (sooty flame), tuned by eye: not a black body — green as at ~1 500 K, blue
-     * as at ~2 000 K ({@code BlackBody}); a 1 100 K black body on screen would be 1, 0.26, 0. Fire colors in the pall
-     * ({@code FIRE} in {@code fx_pall.glsl} and {@code NukePall.FIRE}, ~2 100 K), the whirl ({@code WHIRL_FIRE}) and fire glow
-     * beneath haze ({@code fireLight} in {@code NukePall.light}) are separate.
+     * as at ~2 000 K ({@code BlackBody}); a 1 100 K black body on screen would be 1, 0.26, 0. The glow beneath haze
+     * ({@code fireLight} in {@code NukePall.light}) is separate.
      */
     static final float FIRE_R = 1.0f, FIRE_G = 0.42f, FIRE_B = 0.11f;
     /**
@@ -43,8 +47,8 @@ final class FireStorms {
      */
     static final double FLAME_NIGHT = 1.0, FLAME_DAY = 0.6;
     /**
-     * Glow from below on smoke and pall at night (per mean flame beneath the point, at ground level: smoke attenuates it above — {@code storm} in
-     * {@code fx_pall.glsl}; over continuous fire the smoke bottom is orange, the pall underside dim red, darker over weakly burning
+     * Glow from below on smoke and pall at night (per mean flame beneath the point, at ground level: smoke attenuates it above;
+     * over continuous fire the smoke bottom is orange, the pall underside dim red, darker over weakly burning
      * districts); by day use {@link #GLOW_DAY} of it (barely visible against the sky).
      */
     static final double GLOW_NIGHT = 3, GLOW_DAY = 0.12;
@@ -58,23 +62,9 @@ final class FireStorms {
      * while real vanilla fire burns there if the server ignited it.
      */
     static final float FLAME_NEAR = 96;
-    /** Whirl leans downwind: fraction of column drift at height. */
-    static final double WHIRL_LEAN = 0.3;
     /** Fire-model trust changes smoothly: fraction of the difference per tick (about a second). */
     static final double GATE_RATE = 0.05;
-    /** Maximum whirls per frame (one per matrix column). */
-    static final int WHIRLS = 4;
 
-    /** Frustum planes used to cull whirls: all except the far plane (as for the pall). */
-    private static final int SIDES_AND_NEAR = FrustumIntersection.PLANE_MASK_NX | FrustumIntersection.PLANE_MASK_PX
-            | FrustumIntersection.PLANE_MASK_NY | FrustumIntersection.PLANE_MASK_PY | FrustumIntersection.PLANE_MASK_NZ;
-    private static final Vector3f LO = new Vector3f(), HI = new Vector3f();
-    private static final int CANDIDATES = 8;
-    private static final double[] DIST = new double[CANDIDATES];
-    private static final int[] SLOT = new int[CANDIDATES], INDEX = new int[CANDIDATES];
-    private static final float[][] POS = new float[CANDIDATES][4], SHAPE = new float[CANDIDATES][4], LEAN = new float[CANDIDATES][4];
-    /** Whirls in the previous frame (for the scenario line). */
-    private static int lastWhirls;
     /** Storm rendering: always on in the game; the client scenario measures pall with and without it ({@link NukePall#firestorm}). */
     static volatile boolean enabled = true;
 
@@ -90,6 +80,7 @@ final class FireStorms {
             double was = a.storm.gate();
             a.storm.gate(was + GATE_RATE * (a.storm.trust() - was));
         }
+        if (level != null && level.getGameTime() % GIVE_TICKS == 0 && level.getGameTime() != given) { given = level.getGameTime(); for (ClientNuclear.Active a : all) smoke(a, given); }
         if (level == null) return;
         // fuel survey: FireStorm.TICK_BUDGET cells for all storms together in even shares, the youngest first (what one
         // leaves goes to the older); surveyed zones read nothing
@@ -104,6 +95,68 @@ final class FireStorms {
             left -= a.storm.survey(surface, a.water, eye, a.ticks(0), SurveyQueue.share(left, i, n, FireStorm.SURVEY_CELLS));
         }
         SURVEYS.clear();
+    }
+
+    /** The burning cells give their heat and smoke to the air this often, ticks. */
+    private static final int GIVE_TICKS = 40;
+    /** World time at which they last gave: a frozen world ticks on at one time, and would be given the same smoke every tick. */
+    private static long given = Long.MIN_VALUE;
+
+    /** Heat and smoke of the cells that burn now, to the matter engine: the columns are the air's. */
+    private static void smoke(ClientNuclear.Active a, long time) {
+        FireStorm s = a.storm; double gate = s.gate(); if (!enabled || s.cells() == 0 || gate < .01) return;
+        s.refresh(a.ticks(0)); if (s.version() == 0) return;
+        long seed = a.d.seed() + time;
+        MatterGame.columns(a.d, give(a.d, s.map(), s.side(), s.cell(), s.whirls(), gate, a.ticks(0) / 20, GIVE_TICKS / 20., seed), seed);
+    }
+
+    /** What a storm gives to the air during {@code seconds} s from {@code t} s after the burst, by its map of fires and its whirls. */
+    public static List<Emitter> give(Detonation d, float[] map, int side, double cell, List<FireStorm.Whirl> whirls, double gate, double t, double seconds, long seed) {
+        List<Emitter> all = NuclearHaze.columns(map, FireStorm.CHANNELS, side, cell, gate, SMOKE_SIGMA_M * FireStorm.UPDRAFT_MS, seconds, seed);
+        for (FireStorm.Whirl w : whirls) {
+            double strong = gate * w.strength(t) * w.fire(t);
+            if (strong > .05) all.add(NuclearHaze.whirl(w.baseX(t) - d.burst().x, w.baseZ(t) - d.burst().z, w.radius(), w.height(), strong, FireStorm.UPDRAFT_MS, seconds, seed + all.size()));
+        }
+        return all;
+    }
+
+    /** Fires across a storm that light the smoke, by their own flames; the engine takes a few dozen lights in all. */
+    public static final int LAMPS = 4;
+    private static final double[] FLAME = new double[4];
+
+    /** The storms' fires as lights among the matter: from below they light their own smoke and the cloud over it. */
+    public static void lamps(Surroundings.Lamps to) {
+        if (!enabled) return;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
+            FireStorm s = a.storm; double gate = s.gate(), t = a.ticks(0) / 20; if (s.cells() == 0 || gate < .01) continue;
+            s.refresh(a.ticks(0)); if (s.version() == 0) continue;
+            shine(a.d, s.fires(), s.whirls(), gate, t, to);
+        }
+    }
+
+    /**
+     * Light of the storms' fires at the eye (a white wall there, noon 1; {@link HeatPass.Frame#eye}): by it the frame adapts to a burning city as to any other fire,
+     * or at night its glow would be as bright as to an eye that sees only the stars. {@code air}: extinction of the air, 1/block.
+     */
+    public static double eye(Vec3 eye, double air) {
+        AT_EYE[0] = 0;
+        lamps((x, y, z, r, red, green, blue) -> {
+            double d2 = eye.distanceToSqr(x, y, z); AT_EYE[0] += (.2126 * red + .7152 * green + .0722 * blue) * r * r / Math.max(d2, r * r) * Math.exp(-air * Math.sqrt(d2));
+        });
+        return AT_EYE[0];
+    }
+
+    private static final double[] AT_EYE = new double[1];
+
+    /** As much light as flames over the burning ground give: seen from afar, a ball of that area is as bright. */
+    public static void shine(Detonation d, List<NuclearHaze.Fire> fires, List<FireStorm.Whirl> whirls, double gate, double t, Surroundings.Lamps to) {
+        FirePlume.flameLight(FLAME);
+        for (NuclearHaze.Fire f : fires)
+            to.at(d.burst().x + f.x(), d.groundY() + .5 * NuclearHaze.FLAMES, d.burst().z + f.z(), Math.sqrt(gate * f.burning() / Math.PI), FLAME[0], FLAME[1], FLAME[2]);
+        for (FireStorm.Whirl w : whirls) {
+            double strong = gate * w.strength(t) * w.fire(t), r = w.radius() * strong;
+            if (strong > .05) to.at(w.baseX(t), d.groundY() + r, w.baseZ(t), r, FLAME[0], FLAME[1], FLAME[2]);
+        }
     }
 
     private static final List<ClientNuclear.Active> SURVEYS = new java.util.ArrayList<>();
@@ -143,147 +196,43 @@ final class FireStorms {
                 || state.is(Blocks.MOSS_BLOCK) || state.is(Blocks.SNOW) || state.canBeReplaced();
     }
 
-    /**
-     * Frame storm: fire slots for {@code k} pall slots ({@code slotted}, after frame light — {@code f.sun}), bounds and
-     * whirls. Pall bounds grow to contain the storm: drifting columns and whirls are inside them.
-     */
-    static void frame(ClientNuclear.Active[] slotted, int k, Vec3 eye, float partial, FrustumIntersection frustum, float clouds, PallPass.Frame f) {
-        f.fire0.clear();
-        f.fire1.clear();
-        f.fireMin.set(Float.MAX_VALUE);
-        f.fireMax.set(-Float.MAX_VALUE);
-        f.whirlPos.zero();
-        f.whirlShape.zero();
-        f.whirlLean.zero();
-        if (!enabled) {
-            lastWhirls = 0;
-            return;
-        }
-        for (int j = 0; j < k; j++) slot(slotted[j], j, eye, partial, clouds, f);
-        lastWhirls = whirls(slotted, k, eye, partial, frustum, f);
+    /** The two nearest storms' fires on the surfaces, of {@code near}, nearest first; false: none. */
+    static boolean frame(List<ClientNuclear.Active> near, Vec3 eye, float partial, float clouds, NukePass.Frame f) {
+        int n = 0;
+        if (enabled) for (ClientNuclear.Active a : near) if (n < 2 && fires(a, eye, partial, clouds, f.day, n == 0 ? f.fire0 : f.fire1)) n++;
+        return n > 0;
     }
 
     /**
      * Fire glow from below per unit mean flame beneath the point, at ground level (on screen, {@link #GLOW_NIGHT}): fire-model
-     * trust {@code gate}, night {@code night} 0..1. For pall ({@code storm}) and mushrooms ({@code MushroomField#fire}).
+     * trust {@code gate}, night {@code night} 0..1.
      */
     static double glow(double gate, double night) {
         return gate * GLOW_NIGHT * (GLOW_DAY + (1 - GLOW_DAY) * night);
     }
 
     /**
-     * Fire slot {@code k}: detonation storm parameters ({@code pall.glsl}), fire map, bounds. {@code clouds} is Minecraft cloud
-     * y relative to the eye (very high if absent): surface flame stays below them — clouds also appear in world distance.
+     * The storm's map of fires and its numbers ({@code pall.glsl}); false: it does not burn. {@code clouds}: Minecraft's clouds from the eye by y (very high: none);
+     * surface flame stays below them, as clouds too are in the world distance.
      */
-    private static void slot(ClientNuclear.Active a, int k, Vec3 eye, float partial, float clouds, PallPass.Frame f) {
+    private static boolean fires(ClientNuclear.Active a, Vec3 eye, float partial, float clouds, float day, NukePass.Fire fire) {
         FireStorm s = a.storm;
         double ticks = a.ticks(partial);
         s.refresh(ticks);
-        double gate = s.gate();
-        if (s.half() <= 0 || s.version() == 0 || gate < 0.01) return;
+        double gate = s.gate(), night = 1 - day;
+        if (s.half() <= 0 || s.version() == 0 || gate < 0.01) return false;
         Detonation d = a.d;
-        double night = 1 - f.sun.w;
-        // column drift: wind relative to smoke rise
-        double u = d.blocks(d.windSpeed()), w = d.blocks(FireStorm.UPDRAFT_MS);
-        double bx = Math.cos(d.windDir()) * u / w, bz = Math.sin(d.windDir()) * u / w;
-        double top = a.pall.hazeTop(), hb = d.blocks(FireStorm.BEND_HEIGHT), half = s.half(), cell = s.cell();
-        PallPass.Fire fire = k == 0 ? f.fire0 : f.fire1;
-        Matrix4f m = fire.params;
-        m.m00((float) half).m01((float) cell).m02((float) top).m03((float) hb);
-        m.m10((float) bx).m11((float) bz).m12((float) w).m13((float) glow(gate, night));
-        m.m20((float) (gate * (FLAME_DAY + (FLAME_NIGHT - FLAME_DAY) * night))).m21((float) (SMOKE_SIGMA_M / d.scale()))
-                .m22((float) (ticks / 20.0)).m23(FLAME_NEAR);
+        Matrix4f m = fire.params.zero();
+        m.m00((float) s.half()).m01((float) s.cell()).m02((float) a.pall.hazeTop());
+        m.m13((float) glow(gate, night));
+        m.m20((float) (gate * (FLAME_DAY + (FLAME_NIGHT - FLAME_DAY) * night))).m22((float) (ticks / 20.0)).m23(FLAME_NEAR);
         m.m30(FIRE_R).m31(FIRE_G).m32(FIRE_B).m33(clouds);
+        fire.at.set((float) (d.burst().x - eye.x), (float) (d.groundY() - eye.y), (float) (d.burst().z - eye.z));
         fire.map = s.map();
         fire.side = s.side();
         fire.source = s;
         fire.version = s.version();
-        // bounds: map, downwind columns, lowlands below ground zero
-        double bend = FireStorm.bend(top, hb), r = half + FireStorm.width(top, cell);
-        float cx = (float) (d.burst().x - eye.x), cz = (float) (d.burst().z - eye.z), ground = (float) (d.groundY() - eye.y);
-        float ox = (float) (bx * bend), oz = (float) (bz * bend);
-        LO.set((float) (cx - r + Math.min(0, ox)), ground - 40, (float) (cz - r + Math.min(0, oz)));
-        HI.set((float) (cx + r + Math.max(0, ox)), (float) (ground + top), (float) (cz + r + Math.max(0, oz)));
-        grow(f, LO, HI);
-    }
-
-    /** Frame whirls: active, in the frustum, nearest to the eye — up to {@link #WHIRLS}; returns their count. */
-    private static int whirls(ClientNuclear.Active[] slotted, int k, Vec3 eye, float partial, FrustumIntersection frustum, PallPass.Frame f) {
-        int n = 0;
-        for (int j = 0; j < k; j++) {
-            PallPass.Fire fire = j == 0 ? f.fire0 : f.fire1;
-            if (fire.params.m00() <= 0) continue;
-            ClientNuclear.Active a = slotted[j];
-            double seconds = a.ticks(partial) / 20.0, clock = a.clockSeconds(partial), gate = a.storm.gate();
-            float leanX = (float) (WHIRL_LEAN * fire.params.m10()), leanZ = (float) (WHIRL_LEAN * fire.params.m11());
-            List<FireStorm.Whirl> list = a.storm.whirls();
-            for (int i = 0; i < list.size(); i++) {
-                FireStorm.Whirl w = list.get(i);
-                double strength = w.strength(seconds) * w.fire(clock) * gate * a.storm.fuelAt(w.x(), w.z());
-                if (strength < 0.01) continue;
-                float x = (float) (w.baseX(seconds) - eye.x), z = (float) (w.baseZ(seconds) - eye.z), y = (float) (a.storm.whirlGround(i) - eye.y);
-                float h = (float) w.height(), reach = (float) (w.radius() * 3);
-                LO.set(x - reach + Math.min(0, leanX * h), y - 4, z - reach + Math.min(0, leanZ * h));
-                HI.set(x + reach + Math.max(0, leanX * h), y + h, z + reach + Math.max(0, leanZ * h));
-                if (frustum.intersectAab(LO, HI, SIDES_AND_NEAR) >= 0) continue;
-                double dist = Math.hypot(x, z);
-                // insert among the nearest CANDIDATES, dropping the farthest; first WHIRLS enter the frame
-                int at = Math.min(n, CANDIDATES - 1);
-                if (n == CANDIDATES && dist >= DIST[at]) continue;
-                while (at > 0 && DIST[at - 1] > dist) {
-                    DIST[at] = DIST[at - 1];
-                    SLOT[at] = SLOT[at - 1];
-                    INDEX[at] = INDEX[at - 1];
-                    copy(at - 1, at);
-                    at--;
-                }
-                DIST[at] = dist;
-                SLOT[at] = j;
-                INDEX[at] = i;
-                set(POS[at], x, z, y, (float) w.radius());
-                set(SHAPE[at], h, (float) strength, (float) (seconds - w.startS()), w.spin());
-                set(LEAN[at], leanX, leanZ, fire.params.m20(), (float) w.phase());
-                grow(f, LO, HI);
-                n = Math.min(CANDIDATES, n + 1);
-            }
-        }
-        int shown = Math.min(n, WHIRLS);
-        for (int c = 0; c < shown; c++) {
-            column(f.whirlPos, c, POS[c]);
-            column(f.whirlShape, c, SHAPE[c]);
-            column(f.whirlLean, c, LEAN[c]);
-        }
-        return shown;
-    }
-
-    private static void copy(int from, int to) {
-        System.arraycopy(POS[from], 0, POS[to], 0, 4);
-        System.arraycopy(SHAPE[from], 0, SHAPE[to], 0, 4);
-        System.arraycopy(LEAN[from], 0, LEAN[to], 0, 4);
-    }
-
-    private static void set(float[] v, float a, float b, float c, float d) {
-        v[0] = a;
-        v[1] = b;
-        v[2] = c;
-        v[3] = d;
-    }
-
-    private static void column(Matrix4f m, int c, float[] v) {
-        switch (c) {
-            case 0 -> m.m00(v[0]).m01(v[1]).m02(v[2]).m03(v[3]);
-            case 1 -> m.m10(v[0]).m11(v[1]).m12(v[2]).m13(v[3]);
-            case 2 -> m.m20(v[0]).m21(v[1]).m22(v[2]).m23(v[3]);
-            default -> m.m30(v[0]).m31(v[1]).m32(v[2]).m33(v[3]);
-        }
-    }
-
-    /** Expand storm and pall bounds to {@code lo..hi}. */
-    private static void grow(PallPass.Frame f, Vector3f lo, Vector3f hi) {
-        f.fireMin.min(lo);
-        f.fireMax.max(hi);
-        f.min.min(lo);
-        f.max.max(hi);
+        return true;
     }
 
     /** Scenario line: storm of the first detonation that has one. */
@@ -294,8 +243,8 @@ final class FireStorms {
             double seconds = a.ticks(0) / 20.0;
             int live = 0;
             for (FireStorm.Whirl w : s.whirls()) if (w.strength(seconds) > 0) live++;
-            return String.format(Locale.ROOT, "strike #%d at %.0f s: %d sources (%.0f-block cells, map %d²), burning %.0f of %.0f, gate %.2f, whirls %d of %d now (%d in frame)",
-                    a.d.id(), seconds, s.cells(), s.cell(), s.side(), s.burning(), s.total(), s.gate(), live, s.whirls().size(), lastWhirls);
+            return String.format(Locale.ROOT, "strike #%d at %.0f s: %d sources (%.0f-block cells, map %d²), burning %.0f of %.0f, gate %.2f, whirls %d of %d now",
+                    a.d.id(), seconds, s.cells(), s.cell(), s.side(), s.burning(), s.total(), s.gate(), live, s.whirls().size());
         }
         return "none";
     }

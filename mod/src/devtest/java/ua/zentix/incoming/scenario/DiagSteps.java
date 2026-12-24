@@ -3,12 +3,9 @@ package ua.zentix.incoming.scenario;
 import net.minecraft.client.Minecraft;
 import ua.zentix.incoming.Incoming;
 
-/**
- * The pall pass's diagnostics ({@link ua.zentix.incoming.client.fx.layer.PallDiag}) as {@code key=value} steps: the client
- * scenario's {@code diag:} steps and the dev client's {@code diag} line (DevHands) set the same switches.
- */
-final class PallSteps {
-    private PallSteps() {}
+/** Diagnostics of a run as {@code key=value} steps: the client scenario's {@code diag:} steps and the dev client's {@code diag} line (DevHands). */
+final class DiagSteps {
+    private DiagSteps() {}
 
     private static int logEvery, logTick;
     private static boolean logHooked;
@@ -18,11 +15,6 @@ final class PallSteps {
         String[] kv = arg.split("=", 2);
         String v = kv.length > 1 ? kv[1].strip() : "";
         switch (kv[0].strip()) {
-            case "rung" -> ua.zentix.incoming.client.fx.layer.PallDiag.rung = Integer.parseInt(v);
-            case "history" -> ua.zentix.incoming.client.fx.layer.PallDiag.pallHistory = !v.equals("0");
-            case "rays" -> ua.zentix.incoming.client.fx.layer.PallDiag.rays = Integer.parseInt(v);
-            case "raysteps" -> ua.zentix.incoming.client.fx.layer.PallDiag.raySteps = Integer.parseInt(v);
-            case "composite" -> ua.zentix.incoming.client.fx.layer.PallDiag.composite = Integer.parseInt(v);
             case "ground" -> {
                 String base = Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots").resolve(v).toString();
                 int i = 0;
@@ -56,14 +48,14 @@ final class PallSteps {
                     throw new IllegalArgumentException("diag: flashback " + v, e);
                 }
             }
-            // every N client ticks (0: stop) the pall's state and GPU time by part (PallPass.describe), without a screenshot
+            // every N client ticks (0: stop) the layer's times and the nuclear light's, without a screenshot
             case "log" -> {
                 logEvery = Integer.parseInt(v);
                 if (!logHooked) {
                     logHooked = true;
                     net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> {
                         if (logEvery > 0 && ++logTick % logEvery == 0)
-                            Incoming.LOG.info("SCENARIO pall-parts {}", ua.zentix.incoming.client.fx.layer.PallPass.describe());
+                            Incoming.LOG.info("SCENARIO layer {}; {}", ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(), ua.zentix.incoming.client.fx.layer.NukePass.describe());
                     });
                 }
             }

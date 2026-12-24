@@ -26,7 +26,7 @@ import java.util.OptionalInt;
  * Nuclear wave on water (DESIGN-nuke §6, "Water"): dark front ring on water — ripples in the wind behind the front, with foam
  * near ground zero (water decal in the effects layer, {@link WaterDecal}: model ring profile evaluated here per frame);
  * drops from wave crests behind the front near the camera (particles, {@link FxBudget#SPRAY}, {@link #front}); a burst on water
- * produces a crowned water column in the mushroom volume ({@link MushroomField}). The spray, mist and base surge are the matter
+ * produces a water column. The column, the spray, mist and base surge are the matter
  * engine's ({@code matter/source/GroundWave}); no ground dust rises over water.
  * <p>
  * Water is known only from what the client already has: client chunks and terrain-map tiles ({@link FarTerrain#water}).

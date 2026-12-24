@@ -180,8 +180,6 @@ class PallFieldTest {
                 if (u < 0.05) continue;
                 double head = BlastWall.tau(s, r, 0, 0, Double.POSITIVE_INFINITY, 0);
                 double pall = p.tau(r, 0, 0, Double.POSITIVE_INFINITY, 0, ticks, PallField.Water.DRY);
-                // what blankets the ground is the whole layer, undivided
-                assertEquals(p.layer(i).depth(t - arrival / 20), p.dustTau(r, 0, ticks, PallField.Water.DRY), 0.01 * p.layer(i).depth(t - arrival / 20));
                 // the head rises with saltation development behind the front (BlastWall.develop): the layer as it develops
                 double layer = p.layer(i).depth(t - arrival / 20) * BlastWall.develop(u, s[9], s[10]);
                 assertEquals(layer, head + pall, 0.2 * layer, metres + " m, u = " + u + ": head " + head + " + pall " + pall);
@@ -231,13 +229,11 @@ class PallFieldTest {
     }
 
     /**
-     * Light on the ground under the pall against the open day (green channel, sun at 40°): direct sun through the thickness and light scattered by
-     *  dust ({@link PallLight#diffuse}, albedo - dust color {@link NukePall#DUST}).
+     * Light on the ground under the pall against the open day (green channel): it fades as e^(−kτ), k 0.63 for wall-coloured dust
+     * (two-stream solution), slower than the sun's beam.
      */
     private static double groundLight(double tau) {
-        double g = PallLight.truncated(PallLight.DUST_G), w = PallLight.albedo(PallLight.linear(NukePall.DUST[1]), g);
-        double sky = PallLight.SKY * PallLight.linear(0.65), sun = 1 - sky, mu = Math.sin(Math.toRadians(40));
-        return (mu * sun * Math.exp(-tau / mu) + PallLight.diffuse(w, g, tau, tau, PallLight.LAND, mu, sun, 1, 0, sky, 0, -2.0 / 3)) / (mu * sun + sky);
+        return Math.exp(-0.63 * tau);
     }
 
     /**

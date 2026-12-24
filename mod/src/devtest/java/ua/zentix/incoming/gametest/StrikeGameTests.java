@@ -2142,6 +2142,7 @@ public final class StrikeGameTests {
         Vec3 point = airTarget(h);
         LoiterEntity e = ModEntities.LOITER.get().create(level);
         e.launch(point.add(0, WeaponSpec.LOITER.airframe().cruiseHeight(), -150), new Target.Point(point), point, null);
+        e.ordered(level, point, true); // else it flies on to the barriers when its circle ends facing them
         e.setRoute(null);
         level.addFreshEntity(e);
         java.util.UUID id = e.getUUID();
@@ -2189,6 +2190,7 @@ public final class StrikeGameTests {
         Vec3 point = airTarget(h);
         LoiterEntity e = ModEntities.LOITER.get().create(level);
         e.launch(point.add(0, WeaponSpec.LOITER.airframe().cruiseHeight(), -150), new Target.Point(point), point, null);
+        e.ordered(level, point, true); // else it flies on to the barriers when its circle ends facing them
         int longest = (int) (ua.zentix.incoming.IncomingConfig.SERVER.loiterTime.get() * 20 * 1.2);
         CompoundTag tag = e.saveWithoutId(new CompoundTag());
         tag.putInt("loiter_ticks", longest);
@@ -2236,6 +2238,7 @@ public final class StrikeGameTests {
         Vec3 other = point.add(8, 0, -12);
         LoiterEntity e = ModEntities.LOITER.get().create(level);
         e.launch(point.add(0, WeaponSpec.LOITER.airframe().cruiseHeight(), -150), new Target.Point(point), point, null);
+        e.ordered(level, point, true); // else it flies on to the barriers when its circle ends facing them
         e.setRoute(null);
         level.addFreshEntity(e);
         java.util.UUID id = e.getUUID();

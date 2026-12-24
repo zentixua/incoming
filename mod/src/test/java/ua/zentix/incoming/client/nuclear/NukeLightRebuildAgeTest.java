@@ -41,7 +41,7 @@ class NukeLightRebuildAgeTest {
     }
 
     @Test void theOldCloudStillCountsAsLit() {
-        var s = MushroomModel.shape(SECOND, 1000, 2000, false, 20000);
+        var s = MushroomModel.shape(SECOND, 1000, 2000, false);
         double[] rgb = new double[4];
         FlashLight.source(s, 1000, false, rgb);
         System.out.printf(java.util.Locale.ROOT, "1 Mt cloud at %.0f s: shape %s, source luminance %.3g%n", SECOND, s != null, rgb[3]);

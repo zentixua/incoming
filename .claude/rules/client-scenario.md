@@ -68,24 +68,20 @@ in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
 ## Comparing takes
 - A plain `nuke` detonates at the take's game time and world wind is a function of it (`Wind.at`): main and branch
   takes in different orders drift the cloud by pixels. Equality claims need the law shown equal by a test.
-- With `incoming.scenario` the nuclear seed derives from the ID (`NuclearWarhead`) and pall detail is pinned
-  (`PallPass.Detail.pin`; llvmpipe's budget would lower it to LOW). A frame-time run measures the game's cost only with
-  the ladder on (`-Dincoming.pall.adaptive=true`): pinned, a 1 Mt passage at 3 km held 30–59 ms a frame that the game
-  steps down from within a second.
+- With `incoming.scenario` the nuclear seed derives from the ID (`NuclearWarhead`).
 - A single-player frame-time run puts the integrated server and its JIT on the client's CPU (1 Mt at 3 km: 13.2 cores
   busy, worst second 8–12 frames, against 33–46 on a dedicated server); capping `-XX:CICompilerCount` only hands the
   cores to chunk meshing. Check hitches on a dedicated server (`incoming.server`).
 - llvmpipe and GPU pictures match (blast frames mean |Δ| 4–7 of 255, as between two GPU runs), but llvmpipe `nuke …
   near` frames lag the GPU's front by 80–90 m and llvmpipe sound takes of `real missile` are 5–11 dB louder at 2–6 s:
-  prefer the GPU when they differ. fps, layer GPU times and the pall budget on llvmpipe are not frame costs (GPU and
+  prefer the GPU when they differ. fps and GPU times on llvmpipe are not frame costs (GPU and
   `tools/stand`).
-- A sky-only mask frame (same camera and time, `blast drone`) differs from the nuke frame beyond render distance (the
-  pall's terrain floor) and where vanilla clouds drift (client ticks): the sandbox `options.txt` keeps
+- A sky-only mask frame (same camera and time, `blast drone`) differs from the nuke frame beyond render distance and
+  where vanilla clouds drift (client ticks): the sandbox `options.txt` keeps
   `renderClouds:"false"` (`client_options`); cut the mask at the frame's own horizon.
 - With the shaderpack and no DH, ground beyond render distance is fog/clouds; without DH there is no water beyond render
   distance (the sea ring appears only when the front enters it). Cloud DH builds little and draws columns: record the
   guide without `dh`; LOD share shows in `SCENARIO … depth:`.
-- A fresh scenario world (first run) draws vertical pall stripes: compare runs on the same world.
 - Unseeded, the same strike order lands blocks apart (a bunker-buster 5 m off collapsed 746 against 1302 blocks):
   replay a player's strike with `/incomingtest seed` and `gametime` (`client-runs` skill); collapse still varies with
   chunk readiness.
@@ -113,7 +109,7 @@ in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
 - Artem's game is detected by `artem_playing` (`gpu_lease.sh`: java working in the Prism instance directory or Prism
   group), not by command line: with `MC_DIR` at the instance, sandbox mods share its path and `pgrep -f
   'PrismLauncher/instances/'` matched the sandbox itself.
-- Server ruins and pall state accumulate with each nuclear take: the default heap runs out on the second one
+- Server ruins and client matter accumulate with each nuclear take: the default heap runs out on the second one
   (`INCOMING_SOFT_HEAP=4g`, restart between nuclear takes). A cold Mesa cache (`~/.cache/incoming-mesa-shaders`,
   shared by every tree) compiles the nuclear volume shaders for 140 s (laptop) or 74 s (netcup) before `ready`.
 - A host with little free memory: Vineflower's decompile was OOM-killed under a 3.5 GB ceiling (`-PnoRecompile`); a

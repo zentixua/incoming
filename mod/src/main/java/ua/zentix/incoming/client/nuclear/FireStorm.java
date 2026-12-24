@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.GroundChanges;
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.Blowout;
 import ua.zentix.incoming.nuclear.model.FireStormLaw;
@@ -19,8 +20,8 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Firestorm above the burning city ("cinema-level nuke" plan, step 4): what burns at distance and how — a client model without
- * world access or a packet, like the pall ({@link PallField}). Drawn by the pall volume ({@code fx/layer/PallPass}: smoke columns,
- * glow from below, fire whirls) and surface flame ({@code fx_pall_composite}).
+ * world access or a packet, like the pall ({@link PallField}). Its heat and smoke are given to the matter engine
+ * ({@link FireStorms}), its surface flame is drawn by {@code fx_nuke}.
  * <p>
  * <b>Sources.</b> Ignition sites are grouped into sources on a {@link #CELL}-block grid. Burning cell fraction uses the same
  * law as the server and sound ({@link FireField#chance}, {@code RuinPlanner.kindling}): light ignites dry fuel, fuel holds fire over
@@ -79,14 +80,12 @@ public final class FireStorm {
     /** Smoke emission into columns — cell strength raised to this power: strong sources produce columns, weak ones low haze. */
     static final double COLUMN_POWER = 1.4;
     /** Channels per map cell (RGBA). */
-    static final int CHANNELS = 4;
+    public static final int CHANNELS = 4;
     /** Refill map every this many ticks while fire is catching anywhere, and every this many afterward. */
     static final int FILL_FAST = 4, FILL_SLOW = 20;
 
     // ---------------------------------------------------------------- laws (shared with shader, pall.glsl)
 
-    /** Wind drift of the column grows with height: at height h, h·(1 + h/hb), in units of wind speed relative to rise speed. */
-    static final double BEND_HEIGHT = 200;
     /**
      * Ground-level column half-width is this cell fraction, then grows by {@link #SPREAD} blocks per block of rise (air
      * entrainment): cell columns stand separately at ground level, merging into common haze higher up.
@@ -109,11 +108,6 @@ public final class FireStorm {
     /** Map level where cell width is {@code w} ({@code fireLod}). */
     static double lod(double w, double cell) {
         return log2(Math.max(2 * w / cell, 1));
-    }
-
-    /** Map level for glow at height {@code h}: light from the entire area of width ~2h ({@code fireGlowLod}). */
-    static double glowLod(double h, double cell) {
-        return log2(Math.max(2 * Math.max(h, 6) / cell, 1));
     }
 
     /** Vertical column profile: from lowlands (up to 40 blocks below ground zero) to the top, spreading into haze ({@code fireColumn}). */
@@ -148,15 +142,6 @@ public final class FireStorm {
      */
     static double risen(double ageS, double topM) {
         return ageS <= 0 ? 0 : Math.min(1, ageS * UPDRAFT_MS / topM);
-    }
-
-    /**
-     * Column smoke feed at height {@code h} above ground ({@code fireRisen}): feed {@code g} below the column head at
-     * {@code top}·{@code b}/{@code g} ({@link #risen} share in channel B), none above; the head is a soft cap a fifth of its height.
-     */
-    static double feedAt(double h, double top, double g, double b) {
-        double head = top * Math.max(0, Math.min(1, b / Math.max(g, 1e-6)));
-        return g * (1 - smooth(0.8 * head, head + 1, h));
     }
 
     // ---------------------------------------------------------------- grid
@@ -198,7 +183,7 @@ public final class FireStorm {
      * Source grid: zone cells (map index), post- and pre-wave strength, ignition and wave arrival (ticks since
      * detonation), decay start (s).
      */
-    record Grid(int side, double cell, int[] index, float[] strength, float[] column, float[] before, float[] start, float[] arrival, float[] peak,
+    public record Grid(int side, double cell, int[] index, float[] strength, float[] column, float[] before, float[] start, float[] arrival, float[] peak,
                 double total, List<Whirl> whirls, double topM) {
         /** Last ignition, ticks since detonation. */
         double lastStart() {
@@ -331,12 +316,6 @@ public final class FireStorm {
         return peakFlame;
     }
 
-    /** Mean flame over the fire zone in the latest map, fraction of full strength (0 — grid not ready or nothing burns). */
-    double meanFlame() {
-        int n = cells();
-        return n == 0 ? 0 : burning / n;
-    }
-
     /** Detonation whirls (empty — grid not ready). */
     public List<Whirl> whirls() {
         Grid g = grid;
@@ -367,7 +346,7 @@ public final class FireStorm {
 
     /**
      * Client tick: terrain top under active or imminent whirls ({@code seconds} since detonation), at five
-     * points across the core, like ground dust ({@code CloudPuffs.track}): a whirl wanders across roofs and slopes, not at ground-zero
+     * points across the core: a whirl wanders across roofs and slopes, not at ground-zero
      * elevation. Unknown terrain retains the previous height.
      */
     void track(double seconds, Sightline.Heights heights) {
@@ -635,6 +614,15 @@ public final class FireStorm {
         return map;
     }
 
+    private List<NuclearHaze.Fire> fires = List.of();
+    private int firesOf = -1;
+
+    /** The map's fires side by side as few, at full trust: they light the smoke and the eye. */
+    List<NuclearHaze.Fire> fires() {
+        if (firesOf != version()) { fires = NuclearHaze.gather(map(), CHANNELS, side(), cell(), 1, FireStorms.LAMPS); firesOf = version(); }
+        return fires;
+    }
+
     int version() {
         return version;
     }
@@ -679,7 +667,7 @@ public final class FireStorm {
      * Map at {@code ticks} on the detonation's clock, in ticks, into {@code out}: RGBA per cell, zero outside the zone; {@code fuel}
      * is the fuel fraction per zone cell ({@link #survey}; null — all fueled).
      */
-    static void fill(Grid g, double ticks, @Nullable float[] fuel, float[] out) {
+    public static void fill(Grid g, double ticks, @Nullable float[] fuel, float[] out) {
         Arrays.fill(out, 0);
         for (int k = 0; k < g.index.length; k++) {
             double age = (ticks - g.start[k]) / 20.0;
@@ -703,7 +691,7 @@ public final class FireStorm {
      * law with district and cell flammability, ignition by flash, partial blowout by wave; whirls. Pure function of the detonation
      * (its seed).
      */
-    static Grid build(Detonation d, double reach) {
+    public static Grid build(Detonation d, double reach) {
         if (reach <= 0) return empty(CELL, 0);
         // Bound map storage, not its physical footprint. Large zones use a coarser feed map;
         // the shader still resolves source columns at sourceCell(), so they do not grow with yield.

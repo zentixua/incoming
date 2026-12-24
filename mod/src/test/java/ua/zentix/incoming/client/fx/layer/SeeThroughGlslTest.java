@@ -100,7 +100,7 @@ class SeeThroughGlslTest {
         GlslFunction medium = GlslFunction.parse(glsl, "seeMediumLight");
         Random r = new Random(13);
         for (int run = 0; run < 2000; run++) {
-            // any medium in front of the surface (light, transmittance) and any behind it, as fx_pall_composite splits it at the
+            // any medium in front of the surface (light, transmittance) and any behind it, split at the
             // surface's own distance (mediumTo); the pall's shadow keeps k of the world's light
             double world = r.nextDouble(), cover = r.nextDouble(), colour = r.nextDouble(), kept = r.nextDouble();
             double tauFront = r.nextInt(6) == 0 ? 1 : r.nextDouble(), tauBehind = r.nextInt(6) == 0 ? 1 : r.nextDouble();
@@ -184,7 +184,7 @@ class SeeThroughGlslTest {
     @Test
     void everyPassThatLaysTheLayerLooksThroughTheSurface() throws IOException {
         Path core = Path.of("src/main/resources/assets/incoming/shaders/core");
-        for (String shader : new String[]{"fx.fsh", "fx_pall_composite.fsh", "fx_probe.fsh", "fx_heat.fsh"}) {
+        for (String shader : new String[]{"fx.fsh", "fx_nuke.fsh", "fx_probe.fsh", "fx_heat.fsh"}) {
             String s = Files.readString(core.resolve(shader));
             assertTrue(s.contains("#moj_import <incoming:see.glsl>") && s.contains("FxSee > 0.5"), shader);
         }
