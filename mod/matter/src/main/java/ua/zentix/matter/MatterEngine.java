@@ -37,7 +37,8 @@ public final class MatterEngine {
         /** Fall of thrown grains, m/s: millimetre soil and drops (est.; 1 mm falls at 4–7 m/s). */
         public float drop = 5;
         /** Weight of thrown grains over that of the air, by a metre of their extinction: 0.35 kg/m² of drops and sand over
-         * 1.2 kg/m³ (est.); clods and millimetre soil weigh 2–3 times more, one number serves all grains. */
+         * 1.2 kg/m³ (est.); clods and millimetre soil weigh 2–3 times more. Drops of a water column weigh more
+         * yet ({@link ua.zentix.matter.source.Dust#heavy}): all grains in the air have the mean of what was thrown of late. */
         public float load = .3f;
         /** Seconds in which clean air, and air with matter, return to the world wind (est.): sooner, the air a cloud carries round itself holds it down. */
         public float calmClean = 60, calmMatter = 60;
@@ -120,6 +121,10 @@ public final class MatterEngine {
     private double free; private float limit; public int bounded;
     /** The net that sees the flow run away, and what it says until that is logged. */
     private double driven = Double.NEGATIVE_INFINITY;
+    /** Grains thrown in the last seconds, m², and the same times how heavy they are. */
+    private double thrown, heavy;
+    /** Seconds after which what was thrown counts a third (est.: about as long as it stays up). */
+    private static final double THROWN = 10;
     /** So long after a violent source its air may still be fast, s. */
     private static final double CALMS = .15;
     final Runaway runaway = new Runaway(); String fault;
@@ -427,6 +432,7 @@ public final class MatterEngine {
         double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
+        double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
         double[] parts = new double[now.size()];
         for (int i = 0; i < parts.length; i++) { hard = Math.max(hard, parts[i] = parts(now.get(i), dt)); if (parts[i] > 1) driven = end + CALMS; }
         hard = Math.max(hard, bodies.parts(grid, time, dt));
@@ -610,7 +616,7 @@ public final class MatterEngine {
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
-        force.use(); force.f("LOAD", law.load); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
+        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); touched(push); }
         bodies.after(time, next); airs(next);
@@ -948,7 +954,7 @@ public final class MatterEngine {
             if (b.leaves(patience)) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
-        String line = runaway.of(read, read < driven, totals[0], givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
+        String line = runaway.of(read, read < driven || vast && topSpeed < Runaway.SOUND, totals[0], givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b) && b.leaves(patience)) grid.drop(b);      // asked again: one it takes from may have gone just now

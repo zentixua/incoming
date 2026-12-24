@@ -50,6 +50,13 @@ class LandBlastTest {
     }
 
     /** What a low column splashes up is down again soon: mist never settles, so a block of TNT in a pond would hide it for as long as the wind lets it. */
+    /** Its drops hide little for their mass, and the air must still feel all of it, or the column hangs. */
+    @Test
+    void columnWeighsWhatItThrows() {
+        double grains = WaterBlast.thrown(50, 10, 1e5, false, 3).stream().mapToDouble(e -> e.total().grains()).sum(), weighs = grains * Dust.WATER.heavy() * new ua.zentix.matter.MatterEngine.Law().load * 1.225;
+        assertEquals(1e5, weighs, .3e5);
+    }
+
     @Test
     void lowColumnSplashesMoreThanItClouds() {
         MatterSource pond = WaterBlast.of(new Shot(19, 0, 0, 0, 0, 0, 0, 0), 2, 3, WaterBlast.LOWER, false, 3);
