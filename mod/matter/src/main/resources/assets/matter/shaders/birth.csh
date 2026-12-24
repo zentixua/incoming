@@ -35,6 +35,12 @@ float share(ivec3 c, vec3 mid, out vec3 at) {
     at = mid; float w = texelFetch(A, tex(bi, c), 0).w; return shut > 0. ? (w <= 0. ? many / shut : 0.) : w * many / all_;
 }
 vec4 lin(sampler3D t, int b, vec3 p) { return textureLod(t, (vec3(br[b].base.xyz) + 1. + p) / SZ, 0.); }
+// The parent's speed at p from its open faces alone: the ground's shut ones hold none, and each level born there took another quarter off the wind.
+float open_(int b, vec3 p, int a) {
+    ivec3 i = ivec3(floor(p - .5)); vec3 f = p - .5 - vec3(i); float sum = 0., all_ = 0.;
+    for (int n = 0; n < 8; n++) { ivec3 o = oct(n), t = tex(b, i + o); vec3 w = mix(1. - f, f, vec3(o)); float k = w.x * w.y * w.z; if (texelFetch(A, t, 0)[a] > 0.) { sum += k * texelFetch(U, t, 0)[a]; all_ += k; } }
+    return all_ > 1e-4 ? sum / all_ : 0.;
+}
 void main() {
     int g = int(gl_WorkGroupID.x); bi = list[OFS + g / 27]; g %= 27;
     ivec3 c = ivec3(gl_LocalInvocationID) + 6 * ivec3(g % 3, (g / 3) % 3, g / 9) - 1; vec4 a4 = texelFetch(A, tex(bi, c), 0), m = vec4(0), m2 = vec4(0), u = vec4(0);
@@ -46,7 +52,7 @@ void main() {
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0.) continue;
         vec3 p = vec3(c) + .5; p[a] -= .5; u[a] = wind(pos(bi, p), CELL[br[bi].org.w].x)[a]; b = br[bi].par;
-        if (b >= 0) { p = upf(bi, p); if (locate(b, p)) { p[a] += .5; u[a] = lin(U, b, p)[a]; } }
+        if (b >= 0) { p = upf(bi, p); if (locate(b, p)) { p[a] += .5; u[a] = open_(b, p, a); } }
     }
     imageStore(M, tex(bi, c), m); imageStore(M2, tex(bi, c), m2); imageStore(V, tex(bi, c), u); imageStore(P, tex(bi, c), vec4(0));
 }

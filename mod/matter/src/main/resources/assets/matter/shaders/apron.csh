@@ -12,6 +12,11 @@ layout(binding = 3) uniform sampler3D T2;
 uniform int WHAT;                           // 0: matter, both volumes; 1: velocity; 2: velocity after the pressure step; 3: velocity where the level ends, the rest stands
 #define U T
 vec4 lin(sampler3D t, int b, vec3 p) { return textureLod(t, (vec3(br[b].base.xyz) + 1. + p) / SZ, 0.); }
+float open_(int b, vec3 p, int a) {
+    ivec3 i = ivec3(floor(p - .5)); vec3 f = p - .5 - vec3(i); float sum = 0., all_ = 0.;
+    for (int n = 0; n < 8; n++) { ivec3 o = oct(n), t = tex(b, i + o); vec3 w = mix(1. - f, f, vec3(o)); float k = w.x * w.y * w.z; if (texelFetch(A, t, 0)[a] > 0.) { sum += k * texelFetch(T, t, 0)[a]; all_ += k; } }
+    return all_ > 1e-4 ? sum / all_ : 0.;
+}
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x) / 31]; if (WHAT == 0 && live[bi].near == 0u) return;
     int i = (int(gl_WorkGroupID.x) % 31) * 56 + int(gl_LocalInvocationID.x);
@@ -47,7 +52,7 @@ void main() {
                 }
                 if (b < 0) { v[a] = wind(pos(bi, p), CELL[br[bi].org.w].x)[a]; continue; }
                 vec3 p1 = upf(bi, p);
-                if (locate(b, p1)) { p1[a] += .5; v[a] = lin(T, b, p1)[a]; } else v[a] = wind(pos(bi, p), CELL[br[bi].org.w].x)[a];
+                if (locate(b, p1)) { p1[a] += .5; v[a] = open_(b, p1, a); } else v[a] = wind(pos(bi, p), CELL[br[bi].org.w].x)[a];
             }
         }
     }

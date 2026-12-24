@@ -52,7 +52,7 @@ the picture hears of the new levels as their pages come (`run.sh vast` checks th
 matter through the coarsest one, and the light of a node there asks the coarser bricks.
 
 `Event.vast(body)` also names the round body of the cloud, a ball at each age: within 1.3 of its radius no cells are finer than the event says for
-that radius (`MatterEngine.whole`; a tenth of it for the mushroom), wherever the eye is. With cells that follow the eye alone the cap of a mushroom held together from 1400 m and parted into
+that radius (`MatterEngine.whole`; for the mushroom a tenth of it while it is a ball, a fifth once it has grown), wherever the eye is. With cells that follow the eye alone the cap of a mushroom held together from 1400 m and parted into
 three or four towers from 700 m (lab and game); the lumps on it are of the picture's detail either way, and there are fewer bricks.
 
 **One matter, nested levels.** Where level L exists, level L+1 exists too and holds its average (two-way nesting). So:
@@ -92,6 +92,10 @@ speed would cross more than about four of the finest cells is cut into up to six
    went in by the face and came out nowhere, 3 m/s faster each second (`run.sh hills`). No brick skips it: haze over a ridge without pressure piles up
    ×15 in half a minute (measured), with it ×1.0.
 6. **Settling:** coarse dust falls at its Stokes speed, lies down on upper faces and leaves the air.
+
+**What a level takes from the coarser one.** A new brick's speed, and the speed at a level's edge, are read from the coarser cells' open faces alone (`birth.csh`, `apron.csh`); 0 where all
+of them are shut, so a closed room stays still. Shut faces, those under the ground too, hold 0: mixed in, each level born on the ground took a quarter off the wind in its lowest cells, less than half of
+it was left at the finest, and that shear rolled a rising fireball over (`run.sh rooms … only=ground`).
 
 **Causes** give whole amounts for the step. A first pass sums the weights of the open cells a cause reaches in sight of its
 middle, a second shares the amounts by them, so a step adds exactly its amounts at any cell size and nothing behind a wall.
