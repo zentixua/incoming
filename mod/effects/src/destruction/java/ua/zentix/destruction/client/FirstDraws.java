@@ -1,0 +1,134 @@
+package ua.zentix.destruction.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.lang.ref.WeakReference;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.TerrainParticle;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
+import ua.zentix.destruction.DestructionMod;
+
+/**
+ * What a first fall draws, drawn once before it, unseen. A driver finishes a program at its first draw and holds the frame for it, tens of
+ * milliseconds each with a shader pack; the game and Sodium draw standing blocks by others, so the programs of moving ones are new to it when a
+ * wall lets go. A pack changed in play brings new programs: they are met the same way. One a frame.
+ */
+final class FirstDraws {
+    private record Kind(RenderType type, Supplier<ShaderInstance> shader) {}
+
+    private static final List<Kind> KINDS = List.of(new Kind(RenderType.solid(), GameRenderer::getRendertypeSolidShader), new Kind(RenderType.cutoutMipped(), GameRenderer::getRendertypeCutoutMippedShader),
+            new Kind(RenderType.cutout(), GameRenderer::getRendertypeCutoutShader), new Kind(RenderType.translucentMovingBlock(), GameRenderer::getRendertypeTranslucentMovingBlockShader));
+    /** Kinds that cast a shadow: ice lets the light through. */
+    private static final int CAST = 3;
+    private static final AtomicBoolean READY = new AtomicBoolean();
+    /** Longest the code is run beforehand, ns. */
+    private static final long CODE = 400_000_000;
+
+    /** By kind the program it was last drawn with: the player's view, then the sun's. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private final WeakReference<ShaderInstance>[] drawn = new WeakReference[KINDS.size() + CAST];
+    private WeakReference<ShaderInstance> bits = new WeakReference<>(null);
+
+    /** One face without size before the eye, of a kind not yet drawn with the program it has now; its kind, null: all are. */
+    @Nullable
+    RenderType next(MultiBufferSource buffers, @Nullable PoseStack.Pose sun) {
+        for (int i = 0; i < (sun == null ? KINDS.size() : CAST); i++) {
+            int slot = sun == null ? i : KINDS.size() + i;
+            Kind k = KINDS.get(i);
+            ShaderInstance now = k.shader.get();
+            if (now == null || drawn[slot] != null && drawn[slot].get() == now) continue;
+            drawn[slot] = new WeakReference<>(now);
+            Vector3f at = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
+            VertexConsumer out = buffers.getBuffer(k.type);
+            for (int c = 0; c < 4; c++)
+                (sun == null ? out.addVertex(at.x * 4, at.y * 4, at.z * 4) : out.addVertex(sun, at.x * 4, at.y * 4, at.z * 4)).setColor(1f, 1f, 1f, 1f).setUv(0, 0).setLight(LightTexture.FULL_BRIGHT).setNormal(0, 1, 0);
+            return k.type;
+        }
+        return null;
+    }
+
+    /** The same of the game's bits of blocks: one without size. */
+    void bits(ClientLevel level, Vec3 eye) {
+        ShaderInstance now = GameRenderer.getParticleShader();
+        if (now == null || bits.get() == now) return;
+        bits = new WeakReference<>(now);
+        Vector3f to = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
+        var bit = new TerrainParticle(level, eye.x + to.x * 4, eye.y + to.y * 4, eye.z + to.z * 4, 0, 0, 0, Blocks.STONE.defaultBlockState());
+        bit.scale(0);
+        bit.setLifetime(3);
+        Minecraft.getInstance().particleEngine.add(bit);
+    }
+
+    /** The code of pieces, run beside the game once a launch: Java reads a class at its first use and runs it slowly until it has run many times. */
+    static void code() {
+        if (READY.getAndSet(true)) return;
+        Util.backgroundExecutor().execute(() -> {
+            BlockState[] of = {Blocks.BRICKS.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState(), Blocks.GLASS.defaultBlockState(), Blocks.STONE_BRICK_STAIRS.defaultBlockState()};
+            int n = 64;
+            BlockState[] states = new BlockState[n];
+            ModelData[] data = new ModelData[n];
+            BlockPos[] stood = new BlockPos[n];
+            int[] x = new int[n], y = new int[n], z = new int[n];
+            for (int i = 0; i < n; i++) {
+                states[i] = of[(i >> 4) % of.length];
+                data[i] = ModelData.EMPTY;
+                stood[i] = new BlockPos(x[i] = i & 3, y[i] = i >> 2 & 3, z[i] = i >> 4);
+            }
+            long until = System.nanoTime() + CODE;
+            try {
+                while (System.nanoTime() < until) FallsShown.rehearse(new PieceMesh(states, data, stood, x, y, z, 1.5f, 1.5f, 1.5f));
+            } catch (RuntimeException e) {
+                DestructionMod.LOG.debug("Pieces are drawn unprepared", e);
+            }
+        });
+    }
+
+    /** Takes corners and keeps none. */
+    static final VertexConsumer NOWHERE = new VertexConsumer() {
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            return this;
+        }
+    };
+}

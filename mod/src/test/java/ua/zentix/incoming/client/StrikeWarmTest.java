@@ -18,7 +18,7 @@ class StrikeWarmTest {
         for (String p : StrikeWarm.PACKAGES)
             assertTrue(Files.isDirectory(Path.of("src/main/java/ua/zentix/incoming", p.replace('.', '/'))), p);
         for (String p : StrikeWarm.LIBRARY)
-            assertTrue(Stream.of("base", "blast", "scene").anyMatch(part -> Files.isDirectory(Path.of("effects/src", part, "java/ua/zentix", p.replace('.', '/')))), p);
+            assertTrue(Stream.of("base", "blast", "destruction", "fire", "scene").anyMatch(part -> Files.isDirectory(Path.of("effects/src", part, "java/ua/zentix", p.replace('.', '/')))), p);
         assertTrue(StrikeWarm.wanted("ua.zentix.blast.client.LandBlast"));
         assertTrue(StrikeWarm.wanted("ua.zentix.incoming.client.fx.smoke.Puffs$Puff"));
         assertFalse(StrikeWarm.wanted("ua.zentix.incoming.mixin.sable.Anything"));

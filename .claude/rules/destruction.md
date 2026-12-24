@@ -17,6 +17,8 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - `client/`: `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
   A piece of a house is hollow to smoke: floors and walls are boxes of their own, eight a body, as many bodies as it takes; past `InTheWay.MANY` bodies a new piece is one coarse block. One that breaks up in the air vanishes (`Scene.vanish`), one that comes to rest is removed when its blocks stand (`Scene.remove`).
   A block's model is asked for its place before the first block of a tick goes (`One.told`) and keeps the answer on its way: char, a frame's filling, joined pictures. Without it a burnt wall turns clean as it falls (scene `charred`). A quad's own colour and full light count too.
+- What a first fall draws is drawn once before it, unseen (`client/FirstDraws`): pieces go by the game's own programs for blocks, which standing blocks do not use under Sodium, and a driver holds the frame at a program's first draw.
+  A new way of drawing pieces joins it (`KINDS`).
 
 ## Laws
 - No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
