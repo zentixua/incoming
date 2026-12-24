@@ -948,7 +948,7 @@ public final class MatterEngine {
             if (b.leaves(patience)) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
-        String line = runaway.of(read, read < driven, totals[0], givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
+        String line = runaway.of(read, read < driven || vast && topSpeed < Runaway.SOUND, totals[0], givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b) && b.leaves(patience)) grid.drop(b);      // asked again: one it takes from may have gone just now

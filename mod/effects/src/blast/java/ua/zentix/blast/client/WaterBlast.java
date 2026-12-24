@@ -21,8 +21,13 @@ public final class WaterBlast {
     /** Of the energy so much lifts water: a million tonnes 1800 m high by 23 kt (Glasstone and Dolan, 2.52), kg·m a kilogram of TNT. */
     private static final double LIFTS = 1e9 * 1800 / 23e6;
     private static final double G = 9.81;
-    /** Drops of half a millimetre fall back; what their fall splashes up hides so much, m² a kilogram of the column (est.: .0015 of it in drops of 50 µm). */
-    private static final double DROP = 5e-4, SPRAY = .045;
+    /**
+     * Water thrown up is threads and drops of some 4 mm (est.): of half a millimetre it hid so much that the column had no shade and an edge like cut
+     * paper. What its fall splashes up hides so much, m² a kilogram of the column (est.: .0015 of it in drops of 50 µm).
+     */
+    private static final double DROP = 4e-3, SPRAY = .045;
+    /** Height of the ring of spray as it leaves, of the column's radius (est.): lower it lay on the water as a flat white sheet. */
+    private static final double CREST = .3;
     /**
      * All of it is mist, which the air carries off, under a column so high, m; of a lower one its height's share: water that falls slower breaks into
      * coarser drops. The rest is a spray that is down again in seconds (est.).
@@ -102,7 +107,7 @@ public final class WaterBlast {
             }), Dust.WATER, 0, seed + 10 * c + i));
         }
         // the slow water is back first and drives the spray out before the last has come down
-        double lands = 1.2 * speed / G, runs = radius, top = Math.max(.6, .1 * radius), s = 1.5 * speed / G, wind = Math.PI * radius * top * top * .3 * speed, fine = Math.min(1, height / FINE);
+        double lands = 1.2 * speed / G, runs = radius, top = Math.max(.6, CREST * radius), s = 1.5 * speed / G, wind = Math.PI * radius * top * top * .3 * speed, fine = Math.min(1, height / FINE);
         out.add(Emitter.of(Amounts.matter(0, 0, mass * SPRAY * (1 - fine), mass * SPRAY * fine).plus(Amounts.outward(wind)), lands, lands + s, 6, LandBlast.course(f -> 1 - Math.exp(-2 * f), f -> {
             double at = radius * .5 + runs * (1 - Math.exp(-2 * f));
             return Shape.ring(0, Math.max(0, at - .7 * radius), at, top);
