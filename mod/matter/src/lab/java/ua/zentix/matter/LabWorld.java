@@ -24,6 +24,9 @@ final class LabWorld implements MatterBlocks {
     /** Instead of the box: ground as high as this says, its cells made from it as the game makes them from the height map ({@link GameBlocks}). */
     java.util.function.@org.jetbrains.annotations.Nullable IntBinaryOperator hills;
 
+    /** Reads the hills as the game reads land beyond its chunks. */
+    ua.zentix.matter.blocks.@org.jetbrains.annotations.Nullable LabCells far;
+
     @Override
     public boolean full(int x, int y, int z) {
         if (hills != null) return y < hills.applyAsInt(x, z);
@@ -54,7 +57,7 @@ final class LabWorld implements MatterBlocks {
     @Override
     public Dust kind(float x, float z) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z), y = (int) height(x, z) - 1;
-        return bx < x0 || bx >= x0 + nx || bz < z0 || bz >= z0 + nz || block[bx - x0 + nx * (bz - z0 + nz * (y - floor))] == 1 ? ground : walls;
+        return hills != null || bx < x0 || bx >= x0 + nx || bz < z0 || bz >= z0 + nz || block[bx - x0 + nx * (bz - z0 + nz * (y - floor))] == 1 ? ground : walls;
     }
 
     @Override
@@ -97,6 +100,7 @@ final class LabWorld implements MatterBlocks {
 
     @Override
     public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) {
+        if (hills != null && level < MatterGrid.SHALLOW && far != null) { out.put(0, far.brick(level, bx, by, bz)); return true; }
         if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; }
         if (level >= MatterGrid.SHALLOW) { GameBlocks.estimate(level, bx, by, bz, (x, z) -> (int) height(x + .5f, z + .5f), null, out); return true; }        // as the game: by the surface
         var b = java.util.List.of(level, bx, by, bz); boolean known = asked.contains(b) && !guessed.contains(b); asked.add(b);

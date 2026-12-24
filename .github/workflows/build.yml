@@ -406,6 +406,11 @@ jobs:
         timeout-minutes: 6
         run: tools/matter_lab/run.sh hills "$RUNNER_TEMP/hills"
 
+      # On the CPU display, about two minutes: a burning quarter of houses in the same cells; the draughts between them do not gain speed for ever (4.6 m/s, 10.5 without the law).
+      - name: Draughts between houses stay
+        timeout-minutes: 8
+        run: tools/matter_lab/run.sh draught "$RUNNER_TEMP/draught"
+
       - uses: astral-sh/setup-uv@v6
       # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
       # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).
