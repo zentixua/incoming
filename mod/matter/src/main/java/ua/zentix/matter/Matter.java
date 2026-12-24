@@ -344,9 +344,10 @@ public final class Matter {
     public void tick(@Nullable ClientLevel level) {
         if (world != null && world != level) leave(level);
         drop(s -> s.level != level); leave(b -> b.level != level || b.stopping && !any());
-        off = !around.on(); if (off) { drop(s -> !s.kept); leave(b -> true); }
-        boolean none = off && events.isEmpty(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
-        if (none) free("effects quality is off");
+        boolean was = off; off = !around.on(); if (off) { drop(s -> !s.kept); leave(b -> true); }
+        if (off != was) { again(); free("the effects are switched " + (off ? "off" : "on")); }      // what hangs in the air is of both kinds: the events that are left give theirs anew, at the detail that is asked now
+        boolean none = off && !any(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
+        if (none) free("nothing is seen with the effects off");
         if (clean.over(any(), engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
 
