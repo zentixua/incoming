@@ -6,6 +6,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -16,9 +17,11 @@ import ua.zentix.destruction.api.Destruction;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.model.Blowout;
+import ua.zentix.incoming.registry.ModDamageTypes;
 
 /**
  * Fires a nuclear strike lights burn by the shared library of fires, like any other. The strike brings two things: which
@@ -54,6 +57,12 @@ public final class NukeFires implements Consequences {
     /** The wave has gone through a chunk and its ruins are written: it blows out its share of all that burns there. */
     static void wave(ServerLevel level, LevelChunk chunk, Detonation d) {
         Fires.gust(level, chunk, at -> stays(d, at.getX(), at.getY(), at.getZ()));
+    }
+
+    /** As {@code NuclearClaims} asks for the detonation itself: no source entity. */
+    @Override
+    public ClaimQuery question(ServerLevel level, Vec3 at, @Nullable Entity by, Cause cause) {
+        return new ClaimQuery(level, null, ModDamageTypes.source(level, ModDamageTypes.NUCLEAR_BLAST, null, null), at, cause);
     }
 
     @Override

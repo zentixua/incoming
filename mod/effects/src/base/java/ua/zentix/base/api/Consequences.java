@@ -5,6 +5,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -27,6 +30,17 @@ public interface Consequences {
     /** Whether fire passes from block to block; else only what was lit burns. Asked while it burns. */
     default boolean spreads(Cause cause) {
         return true;
+    }
+
+    /**
+     * The explosion claim protection is asked with about what the event changes: a {@link ClaimAsk} centred at {@code at}, zero radius. A mod whose own
+     * explosions have a source and a damage of their own gives them here, so that a claim answers the event and all that follows from it alike. Null: a
+     * question in the name of the answerable player, or of {@code by} when there is none.
+     *
+     * @param by what exploded ({@link Cause#by}): a stand-in never in the world, for the thing itself is gone by now
+     */
+    default @Nullable Explosion question(ServerLevel level, Vec3 at, @Nullable Entity by, Cause cause) {
+        return null;
     }
 
     /** Heat is given before the blocks it falls on are removed: what burns must still be there to take it. */
