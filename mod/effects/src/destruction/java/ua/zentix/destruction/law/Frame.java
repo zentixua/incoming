@@ -32,11 +32,13 @@ public final class Frame {
     /** What stood askew or slender before the event topples only once it stands this many times worse. */
     private static final double WORSE = 1.15;
     /**
-     * How far one course of blocks reaches from what holds it, blocks: this times the root of the {@code pull} its material bears over its weight. A run of blocks
-     * joined one over another reaches further by the root of its height, as a beam does. Not physical, set by eye between a roof of 7 blocks on the corners of
-     * its walls, which stays, and one of 14, which comes down.
+     * How far one course of blocks reaches from what holds it, blocks: this times the root of the {@code pull} its material bears over its own weight and {@link #BORNE}.
+     * A run of blocks joined one over another reaches further by the root of its height, as a beam does. Not physical, set by eye between a roof of 7 blocks
+     * on the corners of its walls, which stays, and a rim of boards 12 blocks long on two posts, which comes down.
      */
-    private static final double REACH = 2.6;
+    private static final double REACH = 3.45;
+    /** What a floor is made to bear besides itself, weights of a brick block: by their own weight alone light boards would reach as far as reinforced concrete. */
+    private static final double BORNE = 1;
     /** What stood breaks off for its reach only once it, or what carries it, is this much further from what holds it, in shares of its reach: one block mined out of a wall does not do it. */
     private static final double FARTHER = .5;
     /** Two parts of one span meet where both have come this share of their reach. */
@@ -834,7 +836,7 @@ public final class Frame {
             double root = REACH * Math.sqrt(j - i + 1);
             for (; i <= j; i++) {
                 Stuff.Hold h = stuff[i].hold();
-                share[i] = !stuff[i].solid() ? 0 : Math.sqrt(h.weight() / (h.pull() * left[i])) / root;
+                share[i] = !stuff[i].solid() ? 0 : Math.sqrt((h.weight() + BORNE) / (h.pull() * left[i])) / root;
             }
         }
         // buckets by the length of the way: steps are whole numbers and none is longer than STEP
