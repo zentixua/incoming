@@ -49,11 +49,11 @@ final class LabMushroom {
             // the wave's dust round zero, what the air drawn in takes up
             if (t < 2 - 1e-3) now.add(new Release(X, base, Z, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
             for (Emitter o : all) { Release l = Release.of(o, X, base, Z, t, t + dt); if (l != null) now.add(l); }
-            Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius(), (float) Mushroom.cell(kt, hob, surface, size)} : new float[0]; e.step(dt, now); n++;
+            Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius(), LabScenes.f(set, "cells", 1) * (float) Mushroom.cell(kt, hob, surface, size)} : new float[0]; e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
                 shot++; profile(e, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(e.time()).x()).average().orElse(0));
-                lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(X, base + 30, Z - far, X, base + 130, Z, 50); else lab.shoot(0, 2, -1.7f * law, 0, .5f * law, 0, 50); lab.save("mushroom", 4);
+                lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(X, base + 30, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50)); else lab.shoot(0, 2, -1.7f * law, 0, .5f * law, 0, 50); lab.save("mushroom", 4);
             }
         }
     }

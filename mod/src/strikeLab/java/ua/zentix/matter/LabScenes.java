@@ -212,7 +212,7 @@ final class LabScenes {
         strikes.begin(e); if (f(set, "cost", 0) > 0) MatterGl.watch = new MatterGl.Watch();
         boolean bench = f(set, "bench", 0) > 0; double[] spent = new double[5]; if (bench) { lab.width = 2560; lab.height = 1440; }
         double[] given = strikes.given; int many = strikes.many;
-        float[] shots = weapon != null ? new float[]{.5f, 1, 2, 4, 8, 15, 30, 60} : new float[]{.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; int shot = 0, n = 0; long t0 = System.nanoTime();
+        float[] shots = weapon != null ? new float[]{.5f, 1, 2, 4, 8, 15, 30, 60} : new float[]{.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; if (set.containsKey("shots")) { String[] g = set.get("shots").split(":"); shots = new float[g.length]; for (int i = 0; i < g.length; i++) shots[i] = Float.parseFloat(g[i]); } int shot = 0, n = 0; long t0 = System.nanoTime();
         boolean again = false;
         while (e.time() < end + 1e-3) {
             // the first seconds need the short steps
@@ -339,7 +339,7 @@ final class LabScenes {
 
     /**
      * A camera in motion past a saved state, 60 frames a second: {@code move=still|turn|walk|pan}, {@code live=1} lets the matter go on, a step every {@code pace=3} frames, shared by them ({@code whole=1}: taken at once).
-     * Turn: half a turn away and back in 0.2 s, then still. Pan: {@code degrees=120} a second. {@code eye=x:y:z:tx:ty:tz:fov}; {@code truth=N}: the last instant of a live film again, N frames of full rays. Prints how far each picture is from one gathered over 64 frames.
+     * Turn: half a turn away and back in 0.2 s, then still. Pan: {@code degrees=120} a second. {@code eye=x:y:z:tx:ty:tz:fov}; {@code stroll=} m/s: the camera stands, but the viewer whom the levels follow walks up to it, so all that changes in the picture is the matter; {@code truth=N}: the last instant of a live film again, N frames of full rays. Prints how far each picture is from one gathered over 64 frames.
      */
     static void film(File out, Map<String, String> set) throws Exception {
         LabState.Head h = LabState.head(new File(set.get("state"))); MatterLab lab = new MatterLab(world(h.scene()), h.slots(), out); LabState.load(lab.engine, new File(set.get("state")));
@@ -358,6 +358,7 @@ final class LabScenes {
             if (move.equals("pan")) { double a = Math.toRadians(f(set, "degrees", 120)) * left, dx = c[3] - c[0], dz = c[5] - c[2]; k[3] = (float) (c[0] + dx * Math.cos(a) - dz * Math.sin(a)); k[5] = (float) (c[2] + dx * Math.sin(a) + dz * Math.cos(a)); }
             if (move.equals("walk")) { k[0] -= 6 * left; k[3] -= 6 * left; }
             if (live) {
+                float away = f(set, "stroll", 0) * left / (float) Math.max(1e-3, Math.hypot(c[3] - c[0], c[5] - c[2])); e.eye(c[0] - (c[3] - c[0]) * away, c[1], c[2] - (c[5] - c[2]) * away);
                 step = clock.frame(from + n / 60., 1 / 60f, pace / 60f);
             }
             var i = lab.frame(k, was, n, live ? 1 / 60f : 0, true); was = k; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
