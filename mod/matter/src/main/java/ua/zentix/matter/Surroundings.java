@@ -54,7 +54,7 @@ public interface Surroundings extends Land {
     /** What it may spend now. */
     default MatterSettings settings() { return MatterSettings.MEDIUM; }
 
-    /** False: the player wants no matter; what there is goes at the next client tick. */
+    /** False: the player wants no matter but what is kept for him ({@link Matter#keep}); the rest goes at the next client tick. */
     default boolean on() { return true; }
 
     /** False while frames are not shown as they are made (a video export): their time says nothing, they keep the setting's cells. */

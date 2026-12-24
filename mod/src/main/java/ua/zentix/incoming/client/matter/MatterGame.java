@@ -95,9 +95,12 @@ public final class MatterGame {
     private static final List<Matter.Event> DETONATED = new ArrayList<>();
 
     /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already. */
-    private static Matter.Event add(MatterSource s, Vec3 at, double ground, long late, long seed) {
+    private static Matter.Event add(MatterSource s, Vec3 at, double ground, long late, long seed) { return add(s, at, ground, late, seed, false); }
+
+    /** {@code kept}: drawn with Effects quality OFF too. */
+    private static Matter.Event add(MatterSource s, Vec3 at, double ground, long late, long seed, boolean kept) {
         HAZE.removeIf(h -> { if (ClientNuclear.knows(h.id)) return false; h.event.stop(); return true; });
-        return MATTER.add(s, at, ground, (BlastTime.ticks() - late) / 20., seed);
+        double born = (BlastTime.ticks() - late) / 20.; return kept ? MATTER.keep(s, at, ground, born, seed) : MATTER.add(s, at, ground, born, seed);
     }
 
     /** A charge that goes off at once, lit by its fireball. */
@@ -223,7 +226,7 @@ public final class MatterGame {
         var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed();
         // the sea is known by its height too, where the client has neither chunk nor map of it yet
         Ground earth = a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z));
-        by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, earth), at, d.groundY(), late, d.seed())).vast(Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz), Mushroom.cell(d.yieldKt(), d.hobMetres(), d.surface(), d.scale())).glow(new Ball(a));
+        by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, earth), at, d.groundY(), late, d.seed(), true)).vast(Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz), Mushroom.cell(d.yieldKt(), d.hobMetres(), d.surface(), d.scale())).glow(new Ball(a));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
 
@@ -318,8 +321,8 @@ public final class MatterGame {
     public static void tick(@Nullable ClientLevel level) {
         NUCLEAR.values().removeIf(l -> l != level);
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
-        boolean back = off; off = !OURS.on(); back &= !off;
-        if (off) forget(); else if (back) ClientNuclear.toMatter();
+        // OFF keeps the clouds of detonations and nothing of their waves and fires
+        boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }
     }
 
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */

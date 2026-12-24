@@ -344,7 +344,7 @@ public final class IncomingConfig {
         /**
          * The one effects setting ({@code ClientConfigMigration} folds the former {@code nuke_dust_quality} and {@code bloom}
          * into it): the volumes' detail (every strike's and detonation's smoke and dust) and the glow around fire ({@code FxBloom.Mode}). OFF hides the strikes'
-         * smoke and dust, the nuclear cloud with them, and the glow, and draws the rest at LOW.
+         * smoke and dust, a nuclear wave's dust and its fires' smoke, and the glow, and draws the rest at LOW, the mushroom cloud with it.
          */
         public enum EffectsQuality {
             OFF, LOW, MEDIUM, HIGH

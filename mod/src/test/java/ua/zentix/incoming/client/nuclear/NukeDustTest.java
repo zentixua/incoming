@@ -9,7 +9,7 @@ class NukeDustTest {
     /** Torn litter flies past a player on the ground and in the layer the wave lofts, not past one flying hundreds of blocks up. */
     @Test
     void litterStaysInTheLayerTheWaveLofts() {
-        assertTrue(NukeDust.reaches(6, 0));
+        assertTrue(NukeDust.reaches(15, 0));
         assertTrue(NukeDust.reaches(40, 60));
         assertFalse(NukeDust.reaches(200, 60));
         assertFalse(NukeDust.reaches(200, 0));

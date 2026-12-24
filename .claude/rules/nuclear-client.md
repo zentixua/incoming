@@ -13,7 +13,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - `MatterGame.nuclear` gives each detonation once to the engine: `matter/source/Mushroom` (the cloud and a water burst's
   column), `GroundWave.nuclear`, `NuclearHaze` (smoke of the fires, columns, whirls), `MatterGame.breach`; aged by
   `ClientNuclear.age`. A detonation still shown that the server's list no longer has (`/incoming clear`): `MatterGame.again` makes the air
-  anew without it. Nothing else draws them, none at OFF. The engine turns itself off without OpenGL 4.3 or after a
+  anew without it. Nothing else draws them; at OFF only the cloud is (`Matter.keep`, LOW detail). The engine turns itself off without OpenGL 4.3 or after a
   stalled frame (`OurSurroundings.off` tells the player): there is no other drawing to fall back to.
 - The cloud is given causes, never a shape: the lift that a cloud of the measured size needs, its soil, NO₂ and drops
   (`MushroomModel`, `CloudModel`). A wrong cap or stem is a wrong cause, or the engine's flow; check in the lab

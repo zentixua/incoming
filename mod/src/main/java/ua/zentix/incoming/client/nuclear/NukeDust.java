@@ -45,8 +45,8 @@ public final class NukeDust {
      * light plates ({@code Fragments.Kind.LEAF}) that wind can carry; clods of dirt are too heavy.
      */
     private static final double TEARS_PSI = 1.5;
-    /** Litter blows past a body on the ground at most this high over it, blocks, even where the wave lofts no layer (est.: gusts toss leaves a house high). */
-    private static final double TOSSED = 8;
+    /** Litter blows past a body on the ground at most this high over it, blocks, even where the wave lofts no layer (est.: gusts toss leaves over a house's roof). */
+    private static final double TOSSED = 20;
     /** Maximum front speed used for litter, blocks per tick: near ground zero the front travels tens of blocks per tick. */
     private static final double FRONT_SPEED = 4;
     /**
