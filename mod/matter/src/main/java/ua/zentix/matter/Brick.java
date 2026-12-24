@@ -51,10 +51,13 @@ final class Brick {
     boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && parent != null; }
 
     /**
-     * {@link #grain} after a reading. Clear air kept before matter that comes says more than the parent, whose wide cells spread that matter over it:
-     * seen as the parent it held a dark blurred scrap apart from the cloud.
+     * Clear air kept before matter that comes says more than the parent, whose wide cells spread that matter over it: seen as the parent it held a dark
+     * blurred scrap apart from the cloud. So it does not count as even; once nobody keeps it, it has the readings to turn to its parent before it goes.
      */
-    int turned() { return Math.clamp(grain + (smooth > 0 && !(empty && claimed) ? 1 : -1), 0, 4); }
+    void kept() { if (empty && claimed) smooth = Math.min(smooth, 0); }
+
+    /** {@link #grain} after a reading. */
+    int turned() { return Math.clamp(grain + (smooth > 0 ? 1 : -1), 0, 4); }
 
     int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0); }
 
