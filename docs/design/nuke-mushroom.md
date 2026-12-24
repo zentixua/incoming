@@ -6,7 +6,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 ## The cloud
 - Cap, ring, stem, the dust drawn into it, the smoke of the fires and a water column are matter in the engine's solved air,
   at life size: cells grow to 512 m (`docs/design/matter/`), so a cap of some kilometres is some thirty cells across, wherever it is seen
-  from (`Mushroom.cell`; with twice as many it falls apart). Nothing
+  from (`Mushroom.cell`: a tenth of its radius, so the young cap is round too; with twice as many cells the grown one falls apart). Nothing
   tells the cloud its shape: wind, a hill, a neighbouring burst or the fires' smoke meet it in the same air.
 - `matter/source/Mushroom` gives the causes:
   - **Lift.** The engine's air has one density and one stability; real air thins with height and the cloud's own water warms
