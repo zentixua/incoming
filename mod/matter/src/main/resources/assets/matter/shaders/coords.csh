@@ -36,8 +36,9 @@ float given(int b, vec3 x, vec3 h) {
     for (int k = 0; k < touch[BYBRICK + 2 * b + 1]; k++) {
         int i = touch[touch[BYBRICK + 2 * b] + k];
         vec3 d = x - src[i].p.xyz; if (src[i].kind == COLUMN) d -= src[i].ax * clamp(dot(d, src[i].ax) / max(dot(src[i].ax, src[i].ax), 1e-6), 0., 1.);
-        bool lay = src[i].kind == DISC || src[i].kind == RING; float r = src[i].p.w * (src[i].kind == BALL ? 1.35 : 1.) + 1.5 * h.x, up = lay ? src[i].high + src[i].p.w * .2 + 1.5 * h.y : r;
-        if (abs(d.y) < up && length(lay ? vec3(d.x, 0, d.z) : d) < r) w = 1.;
+        bool lay = src[i].kind == DISC || src[i].kind == RING; float R = max(src[i].p.w, .1), r = R * (src[i].kind == BALL ? 1.35 : 1.) + 1.5 * h.x, low = src[i].high + 1.5 * h.y;
+        // over a bed it fades: a burning town's would end at one height, a straight line through its cloud
+        if (lay) w = max(w, (1. - smoothstep(low + .1 * R, low + .5 * R, abs(d.y))) * (1. - smoothstep(r, r + .3 * R, length(d.xz)))); else if (length(d) < r) w = 1.;
     }
     for (int k = 0; k < WAVES; k++) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
