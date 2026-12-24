@@ -70,7 +70,7 @@ class DustModelTest {
                         double t = (i + 0.5) * dt, x = t / positive;
                         want += DustModel.flux(rho, u0 * (1 - x) * Math.exp(-x), front * t, threshold) * dt;
                     }
-                    assertEquals(want, DustModel.soil(kpa, along, positive, threshold), 1e-12 * want, psi + " psi, " + along + ", " + threshold);
+                    assertEquals(want, DustModel.soil(kpa, along, positive, threshold, 0), 1e-12 * want, psi + " psi, " + along + ", " + threshold);
                     if (want > 0) checked++;
                 }
             }
@@ -205,7 +205,7 @@ class DustModelTest {
     }
 
     /**
-     * Dust rising at once behind a nuclear front ({@link DustModel#prompt}): near ground zero the wind is far above ten thresholds —
+     * Dust rising at once behind a nuclear front ({@link DustModel.Place#prompt}): near ground zero the wind is far above ten thresholds —
      * suspension, no delay (Mirels); farther out saltation carries a large share and develops over {@link DustModel#SALTATION_S}
      * (the dust-wall foot thickens behind the front). Over hard ground ({@link DustModel.Surface#PAVED}) only debris dust rises:
      * far less than over soil near ground zero, where soil dominates.

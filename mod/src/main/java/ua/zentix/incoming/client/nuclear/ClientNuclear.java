@@ -674,18 +674,22 @@ public final class ClientNuclear {
         }
     }
 
-    /** Rounds of {@link #warm}: with fewer the code of a burst is not compiled yet, and it takes three times as long. */
+    /** Rounds of {@link #warm}, at most: with fewer the code of a burst is not compiled yet, and it takes three times as long. */
     private static final int WARM = 40;
+    /** No round begins later than this, ns: chunks wait for the same workers. */
+    private static final long WARM_NANOS = 1_500_000_000L;
 
     /**
      * Warm what detonation builds on the frame thread at packet arrival ({@link Active}: dust wall, pall and its ground; the mushroom and the
      * wave's haze, {@link MatterGame#nuclear}): class loading, tables and compilation, for surface and airbursts. Call in background once
-     * per launch ({@code IncomingClient.login}); about a second of one core.
+     * per launch ({@code IncomingClient.login}).
      */
     public static void warm() {
-        for (int i = 0; i < WARM; i++) {
+        long from = System.nanoTime();
+        for (int i = 0; i < 2 || i < WARM && System.nanoTime() - from < WARM_NANOS; i++) {
             boolean surface = i % 2 == 0;
-            Detonation d = new Detonation(-1, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
+            // each round another one: a detonation's own tables are kept
+            Detonation d = new Detonation(-1 - i, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
             new BlastWall(d, false);
             PallGround.warm(d, new PallField(d));
             NuclearHaze.wave(d);

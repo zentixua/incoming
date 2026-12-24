@@ -253,13 +253,8 @@ public final class DustModel {
      * steps); no supply limit. Estimate: wind blows over the pressure positive phase {@code positiveS}, decaying with its
      * shape (1 − x)·e^(−x), while the review (§8.1) links entrainment to the usually somewhat longer dynamic-pressure phase;
      * the model has no separate dynamic-pressure phase duration by burst height.
-     */
-    static double soil(double kpa, double along, double positiveS, double threshold) {
-        return soil(kpa, along, positiveS, threshold, 0);
-    }
-
-    /**
-     * The same with saltation developing over {@code develop} s (0 — immediate, as for a steady layer): saltation flux at t
+     * <p>
+     * Saltation develops over {@code develop} s (0 — immediate, as for a steady layer): saltation flux at t
      * behind the front is × (1 − e^(−t/develop)). Suspension (from 10 thresholds, Mirels — dust injection into the shock
      * boundary layer) has no delay.
      */
@@ -307,7 +302,7 @@ public final class DustModel {
 
     /**
      * What a burst does {@code groundM} m from the epicenter whatever lies there: wave, flash and the height of the layer, computed
-     * once for all surfaces of the place (a detonation's tables ask for up to eight at each distance).
+     * once for all surfaces of the place (a detonation's tables ask for up to seven at each distance).
      */
     public static final class Place {
         private final double ground, hob, yieldKt, kpa, positive, along, buoyant, stem, stemFrom, collapse;
@@ -499,7 +494,7 @@ public final class DustModel {
 
     /**
      * Ground range to which the blast lofts dust of depth {@code depth} or more (optical, at blast phase end), m; less dust
-     * beyond. Burst and surface as in {@link #column}. To one meter: each step computes a full layer (entrainment integral),
+     * beyond. Burst and surface as in {@link #column}. To one meter: each step takes the entrainment integral,
      * and the client builds the pall at detonation ({@code PallField}).
      */
     public static double reach(double hobM, double yieldKt, boolean surfaceBurst, double visibilityM, Surface surface, double depth) {

@@ -54,6 +54,25 @@ class PallGroundTest {
         assertEquals(0, g.water(1500, -800), 1e-6);
     }
 
+    @Test
+    void theFirstMapIsWhatFillingGives() {
+        for (double under : new double[]{0, 0.5, 1}) {
+            PallField pall = new PallField(GROUND);
+            pall.water(under, under);
+            PallGround first = new PallGround(GROUND, pall), filled = new PallGround(GROUND, pall);
+            filled.fillKnown();
+            assertEquals(filled.hasWater(), first.hasWater());
+            assertEquals(filled.hasHard(), first.hasHard());
+            assertEquals(filled.low(), first.low());
+            assertEquals(filled.high(), first.high());
+            for (double x = -first.half(); x <= first.half(); x += first.half() / 8) {
+                assertEquals(filled.at(x, 700), first.at(x, 700));
+                assertEquals(filled.water(x, 700), first.water(x, 700));
+                assertEquals(filled.hard(x, 700), first.hard(x, 700));
+            }
+        }
+    }
+
     /**
      * We don’t know anything about the water under the pall - it’s all like under the epicenter ({@code NukeWater.under}): an explosion in the sea - above the
      *  sea, there is no land (dust and haze will not be in the table). The water under the epicenter has decided - the map is filled immediately, without waiting for the

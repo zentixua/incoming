@@ -386,7 +386,7 @@ public final class PallGround {
         dirty = false;
     }
 
-    private void fillKnown() {
+    void fillKnown() {
         float under = (float) pall.under();
         pullPush(known, 0);
         float a = Float.MAX_VALUE, b = -Float.MAX_VALUE;
