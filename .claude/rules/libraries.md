@@ -37,6 +37,7 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
 - A round of Incoming that explodes through the game goes on the list `data/zentix_explosions/tags/*/keeps_its_explosion.json` (`everyRoundKeepsItsExplosion`), or the explosions mod takes it for an ordinary one.
 - Other mods' explosions (`mod/explosions`): what no charge is but goes off as one stands by class in `WorldExplosions.NO_CHARGE` (a cannon's shot that strikes); a mod that shows an explosion by a packet of its own keeps still when `Takeover.took` it, through a `@Pseudo` mixin by name, no jar of it on
   the class path. A hook that no longer fits lets that mod show its own as well, it never stops the game (`defaultRequire` 0): with a new version of such a mod run `:explosions:runExplosionsTest` with 1 and the jars in `explosions/run/gametest/mods` (`OtherModsGameTests`; without them they pass over).
+- The fires mod has one hook, in the game's fire block; where another mod has written that anew there is no place for it: the game starts, `Hook` logs a warning and ordinary fire stays the game's.
 - A machine of Incoming is a thin cabin, not the steel its sound tells: its material is in `data/zentix_effects/data_maps/block/facts.json`, so a blast beside it breaks it.
 - The GameTest server has `doFireTick` off: a test of fire turns it on and back.
 - Destruction's physics library (Jolt) lies in the jar as data and runs in a class loader of its own (`run/Physics.java`): never `jarJar` it. Only `destruction/jolt` may name its classes.

@@ -22,12 +22,10 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -43,6 +41,7 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Running;
+import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Fall;
@@ -552,21 +551,12 @@ public final class Wreck {
 
     /**
      * A thing with something inside falls out as an item with what it keeps; the rest of its contents spill as it goes. Loot nobody has opened yet stays
-     * in the item unrolled: rolling it may search the world for a structure.
+     * in the item ({@link Unopened}).
      */
     private void spill(BlockState s, BlockPos p) {
         if (!writer.may(p)) return;
-        BlockEntity inside = level.getBlockEntity(p);
-        if (!level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) {
-            if (inside instanceof RandomizableContainer unopened) unopened.setLootTable(null);
-            return;
-        }
-        if (inside instanceof RandomizableContainer unopened && unopened.getLootTable() != null) {
-            ItemStack item = new ItemStack(s.getBlock());
-            item.applyComponents(inside.collectComponents());
-            unopened.setLootTable(null);
-            Block.popResource(level, p, item);
-        } else Block.dropResources(s, level, p, inside, cause.player(level), ItemStack.EMPTY);
+        if (Unopened.falls(level, p) || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
+        Block.dropResources(s, level, p, level.getBlockEntity(p), cause.player(level), ItemStack.EMPTY);
     }
 
     /** Bits of a block: some leave an item, those of one place in one heap. */

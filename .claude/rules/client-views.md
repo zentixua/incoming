@@ -17,6 +17,8 @@ view keeps (`FxViews.keep`): `LayerView` ours, the plain scene its distances, li
 place there.
 
 ## Pitfalls
+- Who draws among the world, before `AFTER_LEVEL`, draws into `FxViews.surface(camera)`, never `getMainRenderTarget`: a camera mod may draw into a framebuffer of its own.
+  Null: this view gets nothing. `incoming.viewfx.fire` (`INCOMING_VIEWFX_FIRE=1`) checks it with flames, in Vista and in such a framebuffer.
 - `FxViews` remembers the true primary camera and target outside nested rendering: camera mods can replace both
   Minecraft getters. Never assume the window or the current main-target getter identifies the output.
 - A secondary scope starts before nuclear fog/light preparation, saves all optical, history and plume state and

@@ -1,5 +1,6 @@
 package ua.zentix.fires;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -7,6 +8,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
@@ -36,6 +38,9 @@ public final class WorldFires {
     public WorldFires(IEventBus bus, ModContainer mod) {
         mod.registerConfig(ModConfig.Type.SERVER, SPEC);
         OrdinaryFire.register(bus, NeoForge.EVENT_BUS);
+        bus.addListener((FMLCommonSetupEvent e) -> {
+            if (!Hook.took()) LogUtils.getLogger().warn("Another mod has changed the game's fire: ordinary fire burns by its rules, not by those of {}", ID);
+        });
         Consequences.register(ORIGIN, new Consequences() {
             @Override
             public boolean spreads(Cause cause) {

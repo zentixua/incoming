@@ -3,16 +3,21 @@ package ua.zentix.lab;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -60,6 +65,25 @@ public final class FireGameTests {
         t.succeedWhen(() -> {
             for (int i = 0; i < 3; i++) t.assertBlockPresent(Blocks.AIR, a.above(i));
             for (int i = 0; i < 3; i++) t.assertTrue(THROUGH.contains(t.absolutePos(a.above(i))), "its fall is told");
+        });
+    }
+
+    /** Rolling it may search the world for a structure, and that holds the server. */
+    @GameTest(template = "pad", timeoutTicks = 3600)
+    public static void aChestNobodyOpenedBurnsWithItsLootUnrolled(GameTestHelper t) {
+        BlockPos a = new BlockPos(2, 2, 2);
+        t.setBlock(a, Blocks.CHEST);
+        ((RandomizableContainer) t.getBlockEntity(a)).setLootTable(BuiltInLootTables.SIMPLE_DUNGEON, 42);
+        Fires.light(t.getLevel(), t.absolutePos(a), cause(true));
+        t.assertTrue(Fires.burns(t.getLevel(), t.absolutePos(a)), "it is lit");
+        // seen every tick: what falls out may burn in the heat next to it
+        t.onEachTick(() -> {
+            if (t.getBlockState(a).is(Blocks.CHEST)) return;
+            var items = t.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(t.absolutePos(a)).inflate(4));
+            t.assertTrue(items.size() == 1, "one chest falls out, not " + items);
+            var loot = items.getFirst().getItem().get(DataComponents.CONTAINER_LOOT);
+            t.assertTrue(loot != null && loot.lootTable().equals(BuiltInLootTables.SIMPLE_DUNGEON) && loot.seed() == 42, "its loot is rolled or lost: " + loot);
+            t.succeed();
         });
     }
 
