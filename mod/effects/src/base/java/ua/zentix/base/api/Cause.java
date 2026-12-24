@@ -24,8 +24,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param event  one id for all that follows from one event
  * @param origin the mod whose wiring its consequences follow ({@link Consequences#register})
- * @param player who is answerable: claims ask about them, mobs blame them; null: nobody
- * @param by     what did it: a primed TNT, a creeper; null: a block or a command
+ * @param player who is answerable: claims are asked about them, mobs blame them; null: nobody
+ * @param by     what did it: a primed TNT, a creeper; null: a block or a command. Claims are asked about it when nobody is answerable,
+ *               or as the mod says ({@link Consequences#question})
  * @param may    what the world allows it
  */
 public record Cause(UUID event, ResourceLocation origin, @Nullable UUID player, @Nullable EntityType<?> by, WorldRules may) {

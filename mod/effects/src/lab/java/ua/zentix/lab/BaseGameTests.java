@@ -255,6 +255,23 @@ public final class BaseGameTests {
         t.succeed();
     }
 
+    /** Some claim mods let through an explosion without a source. */
+    @GameTest(template = "pad")
+    public static void claimsAskAboutWhatExploded(GameTestHelper t) {
+        Cause cause = new Cause(UUID.randomUUID(), Base.id("test"), null, EntityType.CREEPER, WorldRules.ALL);
+        List<EntityType<?>> asked = new ArrayList<>();
+        java.util.function.Consumer<ExplosionEvent.Detonate> claim = e -> {
+            if (cause.equals(OwnExplosions.cause(e.getExplosion()))) asked.add(e.getExplosion().getDirectSourceEntity().getType());
+        };
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, claim);
+        try {
+            t.assertTrue(BlockWriter.of(t.getLevel(), cause).may(t.absolutePos(new BlockPos(2, 2, 2))) && asked.equals(List.of(EntityType.CREEPER)), "asked about what exploded: " + asked);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
+        }
+        t.succeed();
+    }
+
     @GameTest(template = "pad")
     public static void lanesWork(GameTestHelper t) {
         UNITS.set(1000);

@@ -8,11 +8,15 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.ClaimAsk;
+import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Craft;
 
 /** What claim protection answers one event, and what it has refused it. */
@@ -27,6 +31,9 @@ public final class Claims {
     private final Cause cause;
     /** Chunks where any place was refused: claims go by chunk, and an event that comes back later in the same place is not asked again. */
     private final LongOpenHashSet refused = new LongOpenHashSet();
+
+    /** Stands for what exploded, which is gone by the time a wall falls or a fire spreads; never in the world. Some claim mods let through what has no source. */
+    private @Nullable Entity by;
 
     public Claims(ServerLevel level, Cause cause) {
         this.level = level;
@@ -78,7 +85,11 @@ public final class Claims {
     }
 
     /** Listeners read the world round the centre and may act there (Create Diesel Generators burns fuel within 2 blocks): the middle of a ready chunk, in air. */
-    private ClaimQuestion question(BlockPos near) {
-        return new ClaimQuestion(level, cause, new Vec3((near.getX() & ~15) + 8.5, level.getMaxBuildHeight() - 2.5, (near.getZ() & ~15) + 8.5));
+    private Explosion question(BlockPos near) {
+        Vec3 at = new Vec3((near.getX() & ~15) + 8.5, level.getMaxBuildHeight() - 2.5, (near.getZ() & ~15) + 8.5);
+        if (by == null && cause.by() != null) by = cause.by().create(level);
+        if (by != null) by.moveTo(at);
+        Explosion own = Consequences.of(cause).question(level, at, by, cause);
+        return own instanceof ClaimAsk ? own : new ClaimQuestion(level, cause, by, at);
     }
 }
