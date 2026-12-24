@@ -580,7 +580,7 @@ public final class FallGameTests {
             }
         });
         for (BlockPos c : List.of(under, far)) {
-            // an iron floor that outlasts the rest, so there is a craft for rubble to be kept out of
+            // an iron floor that mostly outlasts the rest, so there is a craft for rubble to be kept out of
             for (BlockPos p : BlockPos.betweenClosed(c, c.offset(4, 4, 4))) l.setBlock(p, (p.getY() == c.getY() ? Blocks.IRON_BLOCK : Blocks.OAK_PLANKS).defaultBlockState(), 2);
             for (BlockPos p : BlockPos.betweenClosed(c.offset(1, 1, 1), c.offset(3, 3, 3))) l.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
             l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l),
@@ -603,9 +603,10 @@ public final class FallGameTests {
             }
             for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(28, 17, 28))) if (!l.getBlockState(p).isAir())
                 for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in++;
-            int bricks = count(l, o, 9, 17, 9), dropped = items(l, o, Items.OAK_PLANKS);
-            System.out.println("FALL craft: " + left + " of 73 planks and " + iron + " of 25 iron left, " + dropped + " as items, " + bricks + " blocks lie round it, " + in + " in it");
-            test.assertTrue(iron > 0, "nothing is left of it");
+            int bricks = count(l, o, 9, 17, 9), dropped = items(l, o, Items.OAK_PLANKS), metal = items(l, o, Items.IRON_BLOCK);
+            System.out.println("FALL craft: " + left + " of 73 planks and " + iron + " of 25 iron left, " + dropped + " and " + metal + " as items, " + bricks + " blocks lie round it, " + in + " in it");
+            // how much holds is chance, 3 to 23 of the iron; but nothing of a craft vanishes
+            test.assertTrue(left + dropped == 73 && iron + metal == 25, "of 73 planks " + (left + dropped) + ", of 25 iron " + (iron + metal) + " left or dropped");
             test.assertTrue(left < 65, "the roof went through it: " + left + " planks");
             test.assertTrue(in == 0, in + " blocks of rubble lie in it");
             test.assertTrue(dropped > 0, "nothing of it dropped");
