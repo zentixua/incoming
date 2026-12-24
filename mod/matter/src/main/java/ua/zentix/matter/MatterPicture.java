@@ -577,6 +577,7 @@ public final class MatterPicture {
 
     /** Finds the tiles of the view that may show matter: {@code tiles.csh}. */
     private void tiles(View v, Screen s, float share) {
+        GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, s.tiles);
         GL43C.glClearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, 4L * s.tiled[0], 4L * s.tiled[1], GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
@@ -610,6 +611,7 @@ public final class MatterPicture {
             else { image(0, s.now, GL30C.GL_RGBA16F); image(1, s.aux, GL30C.GL_RGBA16F); int few = keep > 1 ? sparse / 2 : 0; GL20C.glUniform2i(q.at("HALF"), few, v.frame & 3); MatterGl.run((across / (few > 0 ? 2 : 1) + 8) / 8, (up / (few == 2 ? 2 : 1) + 8) / 8, 1); }
             MatterGl.barrier(); MatterGl.mark(f ? "front" : "march");
         }
+        GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);       // the rays marked their tiles
         tiles.use(); tiles.i("JOIN", 2); over((s.tiled[0] + 7) / 8); MatterGl.mark("tiles");
         // a step that is late stops the matter for a few frames: only a world that stands gets the still picture's join, and not at once
         int was = s.turn, is = s.turn ^= 1; long now = System.nanoTime(); if (v.seconds > 0) s.went = now; float goes = (float) Math.clamp(2 - 2 * (now - s.went) / 1e9 / STAND, 0, 1);
