@@ -283,7 +283,7 @@ public final class BlastGameTests {
     public static void dropsGoByTheGamesOwnRule(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = true;
-        BlockPos[] at = {floor(test, 40, 30, Blocks.DIRT), floor(test, 41, 30, Blocks.DIRT)};
+        BlockPos[] at = {floor(test, 40, 60, Blocks.DIRT), floor(test, 41, 60, Blocks.DIRT)};
         int[][] got = new int[2][2];
         var run = test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(at[0]) && level.isPositionEntityTicking(at[1]), "its chunks are not ready")).thenExecute(() -> {
             for (int k = 0; k < 2; k++) {
@@ -296,7 +296,7 @@ public final class BlastGameTests {
         });
         run.thenIdle(40).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(level, at[0], 40) && !Destruction.falls(level, at[1], 40), "it still falls")).thenExecute(() -> {
             for (int k = 0; k < 2; k++) {
-                BlockPos a = at[k].offset(-40, -4, -40), b = at[k].offset(40, 30, 40);
+                BlockPos a = at[k].offset(-60, -4, -60), b = at[k].offset(60, 30, 60);
                 got[k][0] = 11 * 9 * 5 - 9 * 7 * 4 - count(level, a, b, Blocks.BRICKS) - count(level, a, b, Blocks.BRICK_SLAB);
                 for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, net.minecraft.world.phys.AABB.encapsulatingFullBlocks(a, b)))
                     if (e.getItem().is(net.minecraft.world.item.Items.BRICKS) || e.getItem().is(net.minecraft.world.item.Items.BRICK_SLAB)) got[k][1] += e.getItem().getCount();

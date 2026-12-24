@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import ua.zentix.base.api.BlockFacts;
+import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.destruction.law.Stuff;
@@ -32,6 +33,28 @@ public final class Materials {
         int id = Block.getId(s);
         Stuff k = all[id];
         return k != null ? k : (all[id] = judge(s));
+    }
+
+    /**
+     * The same for a block in its place. Broken rock deep in the land is still land: cobbles with nothing but ground and more cobbles all round them.
+     * Those of a house have air on some side, so a wall of them is a wall.
+     */
+    public static Stuff of(BlockWindow w, int x, int y, int z) {
+        if (!w.known(x, y, z)) return Stuff.UNKNOWN;
+        BlockState s = w.at(x, y, z);
+        Stuff is = of(s);
+        if (!cobbles(s)) return is;
+        for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+            if (!w.known(x + dx, y + dy, z + dz)) continue;
+            BlockState n = w.at(x + dx, y + dy, z + dz);
+            if (!cobbles(n) && !of(n).natural()) return is;
+        }
+        return is.ground();
+    }
+
+    /** What rock is ground to ({@link #ground}), as far as it is not natural by itself. */
+    public static boolean cobbles(BlockState s) {
+        return s.is(Blocks.COBBLESTONE) || s.is(Blocks.COBBLED_DEEPSLATE);
     }
 
     /** Data was loaded anew. */

@@ -190,12 +190,14 @@ public final class FallGameTests {
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-14, -26, -14), o.offset(20, -1, 26))) l.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         House.flats(l, o, 17, 13, 5);
         int before = count(l, o, 17, 20, 13);
-        test.startSequence().thenIdle(2).thenExecute(() -> DeepCharge.go(l, o.offset(2, 0, 9), 2400, 10)).thenIdle(20).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+        test.startSequence().thenIdle(2).thenExecute(() -> DeepCharge.go(l, o.offset(2, 0, 9), 2400, 10))
+                // the laws are worked out beside the ticks, which do not wait here
+                .thenWaitUntil(() -> test.assertTrue(Destruction.falls(l, o, 60), "not begun")).thenIdle(20).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
             int after = count(l, o, 17, 20, 13), sunk = 0;
             // the pit is full of the house by now
             for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, -1, 6), o.offset(5, -1, 12))) if (!l.getBlockState(p).is(Blocks.STONE)) sunk++;
             System.out.println("FALL deep charge: " + before + " blocks, " + after + " after, " + sunk + " of 49 sunk");
-            test.assertTrue(after < before - 100, "the house stands");
+            test.assertTrue(after < before - 100, "the house stands: " + before + ", now " + after);
             test.assertTrue(sunk > 10, "the ground stands");
         }).thenSucceed();
     }

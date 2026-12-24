@@ -30,7 +30,7 @@ public final class Destruction {
 
     /** The window as the laws read it: any thread. */
     public static Cells cells(BlockWindow window) {
-        return (x, y, z) -> window.known(x, y, z) ? Materials.of(window.at(x, y, z)) : Stuff.UNKNOWN;
+        return (x, y, z) -> Materials.of(window, x, y, z);
     }
 
     /**
