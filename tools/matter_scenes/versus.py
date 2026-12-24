@@ -116,7 +116,8 @@ class Side:
         if r.returncode:
             raise RuntimeError(f"{self.name}: {(r.stdout + r.stderr)[-900:]}")
         got = json.loads((out / "capture.json").read_text())["frames"]
-        off = max(abs(f["age"] - f["t"]) for f in got)
+        # the effect may be two ticks old when the client first draws it: the frames of its first two ticks are not counted
+        off = max((abs(f["age"] - f["t"]) for f in got if f["t"] >= start + .1 - 1e-6), default=0)
         # half a tick: the clock is set frame by frame, so more means the game ran on without the film
         if len(got) != int((end - start) * self.a.fps + 1e-6) + 1 or off > .025:
             raise RuntimeError(f"{self.name}: {len(got)} frames, up to {off:.3f} s from their second")

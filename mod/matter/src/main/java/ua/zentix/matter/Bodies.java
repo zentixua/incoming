@@ -55,6 +55,8 @@ final class Bodies {
     private final List<Brick> touched = new ArrayList<>();
     /** Bricks whose openness was read from the blocks since the last drawing: no body is in it. */
     private final Set<Brick> opened = none();
+    /** The bodies last listed and the bricks each is near. */
+    private IdentityHashMap<Held, Set<Brick>> stand = new IdentityHashMap<>();
     double from, to;
     /** Counts of the last drawing, for checks: bodies, bricks, boxes at moments in the lists of their groups of cells. */
     int bodies, bricks, tests;
@@ -94,6 +96,12 @@ final class Bodies {
         List<Solid.Pose> out = new ArrayList<>(n); for (int i = 0; i < n; i++) out.add(p.on(n == 1 ? to : from + (to - from) * i / (n - 1)));
         return out;
     }
+
+    /** The smallest side of a level's cell, m. */
+    private static double least(int level) { return Math.min(MatterGrid.ACROSS[level], MatterGrid.UP[level]); }
+
+    /** Whether moment {@code i} of {@code n}, {@code stride} m apart, is drawn into a level: a cell apart is enough to shut every face on the way, and each more costs the card as much again. The last always. */
+    static boolean drawn(int i, int n, double stride, int level) { return (n - 1 - i) % Math.max((int) (least(level) / Math.max(stride, 1e-3) + 1e-6), 1) == 0; }
 
     private static double speed(Solid.Pose p, double far) { return Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz) + far * Math.sqrt(p.wx * p.wx + p.wy * p.wy + p.wz * p.wz); }
 
@@ -155,8 +163,8 @@ final class Bodies {
     boolean before(double now, float dt) {
         for (Held h : all) h.gone |= !Double.isNaN(h.stopped) && now - h.stopped >= STAYS && (now - h.stopped > WAITS || settled(h));
         all.removeIf(h -> h.gone); boolean other = drawn.size() != all.size(); for (Held h : all) other |= !drawn.contains(h);
-        // a drawing of long ago, before the air was empty, is none
-        if (other || on() && to < now + dt / 2) draw(now, now + dt, false); else if (!opened.isEmpty()) draw(from, to, true); else return false;
+        // a drawing of long ago, before the air was empty, is none, nor is one of half a longer step. Else only the bricks where one came or went: under a falling house some do at every step
+        if (to < now + .75 * dt && (other || on())) draw(now, now + dt, false); else if (other || !opened.isEmpty()) draw(from, to, true); else return false;
         return on();
     }
 
@@ -179,19 +187,19 @@ final class Bodies {
 
     /** The boxes near each brick, of the bodies the step takes; {@code again}: where they were drawn last, so that no brick is left with a body that has gone ({@link #data}, {@link #bodies}). */
     IdentityHashMap<Brick, List<Integer>> list(MatterGrid grid, double from, double to, boolean again, float ex, float ey, float ez) {
-        data.n = lists.n = 0; bodies = tests = 0; fastest = 0;
+        data.n = lists.n = 0; bodies = tests = 0; fastest = 0; stand = new IdentityHashMap<>();
         IdentityHashMap<Brick, List<Integer>> near = new IdentityHashMap<>();
         List<Held> order = new ArrayList<>(all); if (order.size() > MOST) order.sort(java.util.Comparator.comparingDouble(h -> -seen(again && h.shown != null ? h.shown : h.pose, h.solid, ex, ey, ez)));
         for (Held h : order) {
-            if (bodies == MOST) break;
+            if (bodies == MOST) { h.shown = null; continue; }      // taken later, it begins where it is then
             if (!again || h.shown == null) h.shown = h.pose;
-            boolean[] any = {false}; List<Solid.Pose> way = way(h, from, to);
+            Set<Brick> on = none(); List<Solid.Pose> way = way(h, from, to); double stride = (to - from) * speed(h.shown, far(h.solid)) / Math.max(way.size() - 1, 1);
             for (int i = 0; i < way.size(); i++) for (Solid.Box b : h.solid.boxes()) {
                 Placed p = place(b, way.get(i), i == way.size() - 1); boolean[] here = {false};
-                for (int l = 0; l < grid.deep; l++) if (counts(b, MatterGrid.ACROSS[l])) at(grid, l, p.low, p.high, ROUND, k -> { near.computeIfAbsent(k, x -> new ArrayList<>()).add(p.first); here[0] = true; });
-                if (here[0]) any[0] = true; else data.n -= BOX;
+                for (int l = 0; l < grid.deep; l++) if (counts(b, MatterGrid.ACROSS[l]) && drawn(i, way.size(), stride, l)) at(grid, l, p.low, p.high, ROUND, k -> { near.computeIfAbsent(k, x -> new ArrayList<>()).add(p.first); on.add(k); here[0] = true; });
+                if (!here[0]) data.n -= BOX;
             }
-            if (any[0]) { bodies++; double far = far(h.solid); fastest = Math.max(fastest, speed(h.shown, far)); }
+            if (!on.isEmpty()) { bodies++; stand.put(h, on); double far = far(h.solid); fastest = Math.max(fastest, speed(h.shown, far)); }
         }
         return near;
     }
@@ -219,10 +227,12 @@ final class Bodies {
     private void draw(double from, double to, boolean again) {
         long began = System.nanoTime();
         this.from = from; this.to = to;
-        IdentityHashMap<Brick, List<Integer>> near = list(engine.grid, from, to, again, engine.eyeX, engine.eyeY, engine.eyeZ);
+        IdentityHashMap<Held, Set<Brick>> stood = stand; IdentityHashMap<Brick, List<Integer>> near = list(engine.grid, from, to, again, engine.eyeX, engine.eyeY, engine.eyeZ);
+        Set<Brick> other = none(); other.addAll(opened);
+        if (again) { stood.forEach((h, on) -> { if (!stand.containsKey(h)) other.addAll(on); }); stand.forEach((h, on) -> { if (!stood.containsKey(h)) other.addAll(on); }); }
         drawn = none(); drawn.addAll(all); if (near.isEmpty() && !on()) { opened.clear(); return; }
         List<Brick> work = new ArrayList<>(); Set<Brick> seen = none();
-        for (List<Brick> of : again ? List.of(new ArrayList<>(opened)) : List.of(touched, new ArrayList<>(near.keySet()), new ArrayList<>(opened))) for (Brick b : of) if (engine.grid.at[b.slot] == b && seen.add(b)) work.add(b);
+        for (List<Brick> of : again ? List.of(new ArrayList<>(other)) : List.of(touched, new ArrayList<>(near.keySet()), new ArrayList<>(other))) for (Brick b : of) if (engine.grid.at[b.slot] == b && seen.add(b)) work.add(b);
         work.sort(java.util.Comparator.comparingInt(b -> b.slot));
         List<Brick> was = List.copyOf(touched); touched.clear(); for (Brick b : near.keySet()) touched.add(b); touched.sort(java.util.Comparator.comparingInt(b -> b.slot));
         for (Brick b : was) if (engine.grid.at[b.slot] == b && !near.containsKey(b)) engine.flag(b, false);

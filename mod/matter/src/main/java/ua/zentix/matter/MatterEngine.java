@@ -464,11 +464,17 @@ public final class MatterEngine {
 
     private void add(int kind, Runnable run) { works.add(new Works.Work(kind, costs.of(kind), () -> { if (total > 0) run.run(); }, false)); }
 
-    /** Parts a step needs for a release: gas fills at most an eighth of its cells, its push carries the air at most four metres. */
+    /**
+     * Share of its cells that the gas of a release fills in one part of a step: below the half at which a cell's air is parted ({@code stats.csh}). As much came in the first parts of every
+     * burst; with an eighth the little that was left was cut as finely, and a raid took two parts and more for each of its steps.
+     */
+    private static final double GAS = .4;
+
+    /** Parts a step needs for a release, by its gas and by its push: that carries the air at most four metres. */
     private double parts(Release r, float dt) {
         int l = levelFor(r); double volume = Math.max(r.volume(), 8 * MatterGrid.ACROSS[l] * MatterGrid.ACROSS[l] * MatterGrid.UP[l]);
         var a = r.amounts(); double push = Math.max(Math.abs(a.outward()), Math.sqrt(a.pushX() * a.pushX() + a.pushY() * a.pushY() + a.pushZ() * a.pushZ()));
-        return Math.max(a.gas() / (.12 * volume), push / volume * dt / (4 * Math.max(MatterGrid.ACROSS[l], 1)));
+        return Math.max(a.gas() / (GAS * volume), push / volume * dt / (4 * Math.max(MatterGrid.ACROSS[l], 1)));
     }
 
     /** The frame's time for preparing is up. */
