@@ -42,7 +42,9 @@ float billow(vec3 x, Octaves o, float cell, float foot) {
     if (o.c != uvec2(0)) { n += dot(whole(o.c), textureLod(NOISE, x * (broads(cell, foot) ? 1. / 16384. : .25) + .548, 0.) - .64); READ(1); }
     return n * 4.6;
 }
+// The threshold is no rarer than one in 250: a thinner share has the same lumps, thinner by as much. Without that the merest trace beside dense dust was
+// drawn as a 250th of it, and in cells of a hundred metres that is a dark cloud where there is none.
 float broken(float e, float m, float n, float got, float k) {
-    float q = clamp(e / max(m, 1e-6), .004, .996), known = min(got * k * k, .985); n *= k * sqrt(known / max(got * k * k, 1e-6));
-    return m / (1. + exp(-(log(q / (1. - q)) + 1.7 * n) / sqrt(1. - known)));
+    float r = e / max(m, 1e-6), q = clamp(r, .004, .996), known = min(got * k * k, .985); n *= k * sqrt(known / max(got * k * k, 1e-6));
+    return m * min(r * 250., 1.) / (1. + exp(-(log(q / (1. - q)) + 1.7 * n) / sqrt(1. - known)));
 }
