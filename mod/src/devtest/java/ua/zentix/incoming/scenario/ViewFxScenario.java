@@ -16,6 +16,9 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.net.ClientHooks;
@@ -40,6 +43,8 @@ final class ViewFxScenario {
     private final boolean vista = ModList.get().isLoaded("vista");
     private final int count = Math.clamp(Integer.getInteger("incoming.viewfx.feeds", 1), 1, 4);
     private final int raid = Math.clamp(Integer.getInteger("incoming.viewfx.strikes", 1), 1, 100);
+    /** A fire in sight of the player and of the feed in place of the nuke and the raid. */
+    private final boolean fire = Boolean.getBoolean("incoming.viewfx.fire");
     private final List<Object> feeds = new ArrayList<>();
     private final Path out = Minecraft.getInstance().gameDirectory.toPath().resolve("viewfx");
     private Camera primaryCamera;
@@ -58,6 +63,8 @@ final class ViewFxScenario {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, this::fog);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, this::before);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::after);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderLevelStageEvent e) -> bound(e, false));
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (RenderLevelStageEvent e) -> bound(e, true));
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::frame);
         try { Files.createDirectories(out); } catch (Exception ex) { throw new IllegalStateException(ex); }
@@ -84,8 +91,16 @@ final class ViewFxScenario {
         }
         if (vista && tick > 100 && tick < 520 && feeds.size() < count) connect();
         if (tick == 120) unsupportedTargets();
-        if (tick == 180) nuke(false);
-        if (tick == 360) {
+        if (fire && tick == 80) commands("fill 5 65 -5 6 67 -1 minecraft:oak_log");
+        if (fire && tick == 110) {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                for (int y = 65; y < 68; y++) for (int z = -5; z < 0; z++)
+                    Fires.light(server.overworld(), new BlockPos(6, y, z), Cause.of(Incoming.id("viewfx"), null, null, WorldRules.ALL));
+            });
+        }
+        if (!fire && tick == 180) nuke(false);
+        if (!fire && tick == 360) {
             ClientNuclear.reset();
             nuke(true);
             for (int i = 0; i < raid; i++) {
@@ -306,6 +321,60 @@ final class ViewFxScenario {
                     samples);
         }
     }
+
+    private int blocksDraw, blocksRead;
+
+    /** Flames are painted in the middle of the world: what is drawn after them must land where the rest did. */
+    private void bound(RenderLevelStageEvent event, boolean after) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && after && fire && tick > 250 && !ownDone && !secondary(event)) {
+            ownDone = true;
+            own(event);
+        }
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || !secondary(event)) return;
+        int d = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), r = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        if (after && (d != blocksDraw || r != blocksRead)) {
+            failures++;
+            if (failures < 6) Incoming.LOG.error("VIEWFX framebuffer after blocks: {}/{} was {}/{}, main {}", d, r, blocksDraw, blocksRead, Minecraft.getInstance().getMainRenderTarget().frameBufferId);
+        }
+        blocksDraw = d;
+        blocksRead = r;
+    }
+
+    /** The player's view of the fire once more, as a camera mod draws it that leaves the main target alone: into a framebuffer of its own. */
+    private void own(RenderLevelStageEvent seen) {
+        Minecraft mc = Minecraft.getInstance();
+        RenderTarget main = mc.getMainRenderTarget(), its = new com.mojang.blaze3d.pipeline.TextureTarget(200, 120, true, Minecraft.ON_OSX);
+        try {
+            its.setClearColor(0, 0, 0, 0);
+            its.clear(Minecraft.ON_OSX);
+            int[] before = pixels(main);
+            Camera camera = new Camera();
+            camera.setup(mc.level, mc.player, false, false, 1);
+            its.bindWrite(true);
+            viewCall("begin", camera);
+            ua.zentix.scene.Scene.painted(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES, seen.getLevelRenderer(), null,
+                    seen.getModelViewMatrix(), seen.getProjectionMatrix(), seen.getRenderTick(), seen.getPartialTick(), camera, seen.getFrustum()));
+            boolean bound = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) == its.frameBufferId;
+            viewCall("outerFrame");
+            long lit = Arrays.stream(pixels(its)).filter(p -> (p & 0xffffff) != 0).count();
+            boolean same = Arrays.equals(before, pixels(main));
+            if (lit < 50 || !same || !bound) failures++;
+            Incoming.LOG.info("VIEWFX own framebuffer: flame pixels {}, main untouched {}, still bound {}", lit, same, bound);
+        } finally {
+            its.destroyBuffers();
+            main.bindWrite(true);
+        }
+    }
+
+    private static int[] pixels(RenderTarget t) {
+        int[] all = new int[t.width * t.height];
+        t.bindRead();
+        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, all);
+        t.unbindRead();
+        return all;
+    }
+
+    private boolean ownDone;
 
     private void before(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;

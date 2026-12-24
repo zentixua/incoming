@@ -364,9 +364,9 @@ it stops.
 cube root of the charge (all radii here are estimates with a wide range, U.S. Army TM 5-855-1):
 
 - Deeper than about 13 blocks the blast stays underground. It leaves a cavity about 3 blocks in radius, crushes rock to
-  cobblestone or gravel out to about 10 blocks (chests and other blocks without a material entry stay), and brings down parts of the roofs of tunnels and caves out to about 27 blocks.
-  Gas and dust shoot out of the hole the bomb made, and the ground shakes. If the charge is less than about 17 blocks
-  deep, the cavity roof caves in all the way up a second later and leaves a pit on the surface.
+  cobblestone or gravel out to about 10 blocks (blocks with contents, such as chests, and wood stay), and brings down parts of the roofs of tunnels and caves out to about 27 blocks.
+  Gas and dust shoot out of the hole the bomb made, and the ground shakes. If the charge is less than about 19 blocks
+  deep in stone, or 27 in soil, the ground over the cavity caves in all the way up a second later and leaves a pit on the surface.
 - Shallower than about 13 blocks it blows a crater open: near the surface as wide as the law gives for a surface blast, without the doubling, widest
   (about one and a half times that) at around half that depth, and shrinking to nothing towards 13 blocks. The closer to the surface, the more of the charge goes into
   the air: blast wave, broken windows and the cloud above are those of a surface blast of that part of the charge.

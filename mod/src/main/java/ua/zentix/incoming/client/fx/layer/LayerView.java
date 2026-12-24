@@ -9,6 +9,7 @@ import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.render.PlumeRenderer;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.OpenAir;
+import ua.zentix.scene.view.OwnLight;
 import ua.zentix.scene.view.SceneDepth;
 
 /** What another view of the world keeps of our layer ({@link FxViews}). */
@@ -22,6 +23,7 @@ public final class LayerView implements FxViews.Kept {
     final FxBloom.ViewState bloom = new FxBloom.ViewState();
     final HeatPass.ViewState heat = new HeatPass.ViewState();
     final OpenAir.ViewState air = new OpenAir.ViewState();
+    final OwnLight.ViewState flames = new OwnLight.ViewState();
     final Solids.ViewState solids = new Solids.ViewState();
     final FxLayer.ViewState layer = new FxLayer.ViewState();
     final WaterDecal.ViewState water = new WaterDecal.ViewState();
@@ -34,7 +36,7 @@ public final class LayerView implements FxViews.Kept {
     @Override
     public void swap() {
         timing.swap(); flight.swap(); blasts.swap();
-        depth.swap(); nuke.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); solids.swap();
+        depth.swap(); nuke.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); flames.swap(); solids.swap();
         layer.swap(); water.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap(); matter.swap();
     }
 
@@ -45,7 +47,7 @@ public final class LayerView implements FxViews.Kept {
     @Override
     public void close() {
         timing.close();
-        depth.close(); nuke.close(); half.close(); bloom.close(); heat.close(); air.close(); solids.close();
+        depth.close(); nuke.close(); half.close(); bloom.close(); heat.close(); air.close(); flames.close(); solids.close();
         layer.close(); water.close(); matter.close();
     }
 }

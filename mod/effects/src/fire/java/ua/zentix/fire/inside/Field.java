@@ -43,6 +43,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.Wind;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldRules;
@@ -632,6 +633,7 @@ public final class Field implements Place, Fire.Told {
                 good.add(p.asLong());
                 Consequences.of(cause).weakened(level, p, 0, cause);
                 BlockState now = level.getBlockState(p);
+                if (now.hasBlockEntity()) Unopened.falls(level, p);
                 portion.add(p, now, now.getFluidState().createLegacyBlock());
             }
             for (BlockPos p : all) if (!good.contains(p.asLong())) refused.add(p.asLong());

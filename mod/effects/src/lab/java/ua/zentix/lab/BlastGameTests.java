@@ -278,6 +278,35 @@ public final class BlastGameTests {
         });
     }
 
+    /** Blocks an ordinary explosion grinds to bits drop by the game's own rule: all of them, or with the decay one of its radius. */
+    @GameTest(template = "pad", batch = "drops", timeoutTicks = 600)
+    public static void dropsGoByTheGamesOwnRule(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = true;
+        BlockPos[] at = {floor(test, 40, 60, Blocks.DIRT), floor(test, 41, 60, Blocks.DIRT)};
+        int[][] got = new int[2][2];
+        var run = test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(at[0]) && level.isPositionEntityTicking(at[1]), "its chunks are not ready")).thenExecute(() -> {
+            for (int k = 0; k < 2; k++) {
+                fill(level, at[k].offset(-5, 0, -4), at[k].offset(5, 4, 4), Blocks.BRICKS);
+                fill(level, at[k].offset(-4, 0, -3), at[k].offset(4, 3, 3), Blocks.AIR);
+                Vec3 c = Vec3.atCenterOf(at[k].offset(0, 1, 0));
+                // TNT by the rules' defaults keeps everything, a creeper decays
+                level.explode(null, c.x, c.y, c.z, 4, false, k == 0 ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.MOB);
+            }
+        });
+        run.thenIdle(40).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(level, at[0], 40) && !Destruction.falls(level, at[1], 40), "it still falls")).thenExecute(() -> {
+            for (int k = 0; k < 2; k++) {
+                BlockPos a = at[k].offset(-60, -4, -60), b = at[k].offset(60, 30, 60);
+                got[k][0] = 11 * 9 * 5 - 9 * 7 * 4 - count(level, a, b, Blocks.BRICKS) - count(level, a, b, Blocks.BRICK_SLAB);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, net.minecraft.world.phys.AABB.encapsulatingFullBlocks(a, b)))
+                    if (e.getItem().is(net.minecraft.world.item.Items.BRICKS) || e.getItem().is(net.minecraft.world.item.Items.BRICK_SLAB)) got[k][1] += e.getItem().getCount();
+            }
+            System.out.printf("LAB drops: TNT %d blocks gone, %d items; with decay %d, %d%n", got[0][0], got[0][1], got[1][0], got[1][1]);
+            test.assertTrue(got[0][0] > 20 && got[0][1] >= .95 * got[0][0], "TNT kept " + got[0][1] + " of " + got[0][0]);
+            test.assertTrue(got[1][0] > 20 && got[1][1] < .6 * got[1][0], "decay kept " + got[1][1] + " of " + got[1][0]);
+        }).thenSucceed();
+    }
+
     /** A block of TNT that stands apart lights from as far as players are used to: a creeper's blast at 4 blocks, TNT's at 6. */
     @GameTest(template = "pad", batch = "reach", timeoutTicks = 100)
     public static void tntLightsFromAfar(GameTestHelper test) {

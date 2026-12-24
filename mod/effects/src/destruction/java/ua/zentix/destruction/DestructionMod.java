@@ -2,6 +2,9 @@ package ua.zentix.destruction;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.level.ServerLevel;
+import ua.zentix.destruction.game.Aloft;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -38,6 +41,7 @@ public final class DestructionMod {
     public DestructionMod(IEventBus mod) {
         mod.addListener(FallPackets::register);
         Cracks.register(mod);
+        Aloft.register(mod);
         WorkBudget.lane(Base.id("falls"), 0, .4, server -> falls != null && falls.write());
         WorkBudget.lane(Base.id("glass"), 100, .2, server -> panes != null && panes.unit());
         var bus = NeoForge.EVENT_BUS;
@@ -56,6 +60,9 @@ public final class DestructionMod {
             if (e instanceof BlockEvent.EntityMultiPlaceEvent m) m.getReplacedBlockSnapshots().forEach(b -> Cracks.forget(l, b.getPos()));
             else Cracks.forget(l, e.getPos());
         });
+        bus.addListener((ChunkEvent.Load e) -> {
+            if (falls != null && e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c) falls.read(l, c);
+        });
         // last: a mod or a blast that ends now may still take blocks
         bus.addListener(EventPriority.LOWEST, (ServerStoppingEvent e) -> falls().finish(null));
         bus.addListener((ServerStoppedEvent e) -> {
@@ -65,6 +72,7 @@ public final class DestructionMod {
         });
         bus.addListener((LevelEvent.Unload e) -> {
             if (panes != null && e.getLevel() instanceof ServerLevel level) panes.forget(level);
+            if (falls != null && e.getLevel() instanceof ServerLevel level) falls.forget(level);
         });
         bus.addListener((TagsUpdatedEvent e) -> Materials.forget());
         bus.addListener((DataMapsUpdatedEvent e) -> Materials.forget());

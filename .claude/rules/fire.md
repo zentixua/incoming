@@ -38,6 +38,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   waits. The save is `Burnt`, an attachment of the chunk: three ints a cell and the causes once.
 - `light` where the chunks round a place are not in memory stands lit in the save and starts when they are. A caller that writes whole sections past the world tells it with
   `gust`: cells whose block is another now go, and what its wind denies goes out. `touched` says a chunk's blocks may have burnt away; `seen` is what a client sees burn.
+- A chest nobody has opened falls out with its loot unrolled (`base.api.Unopened`) before it is taken away: the game would roll it, and that may search the world for a structure.
 - Burnt blocks stay the blocks they are: no blocks of ours, so any mod's wood burns and removing the mod leaves whole blocks. `Seen` is what a client knows, one number a place
   (`Looks`), sent when it changes and with the chunk; it drops a mark when another block stands there.
 - Smoke uses up air like water does (`Harm`), so the bubbles warn before it hurts; only then the damage type `zentix_effects:smoke`.
@@ -48,6 +49,8 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   Steps are 1/30 s; between two the picture carries the solved gas on by its own speed (`since` in draw.fsh), or the flame stands still in every second frame of 60.
   It draws before glass, water, clouds and particles and writes depth where it covers a quarter, or they would draw over it. Smoke would end at that depth, and its shadow darken it like a wall in the sun, so smoke is given the world behind the flames (`SceneDepth.bare`), the flames are kept apart as well (`OwnLight`) and the engine lays them
   among the smoke as two see-through layers (`Matter.Shine`): each ray tells how much smoke it met before either (`FLAMES` in march.csh). With one layer the thin rim of a near flame stood where the far one behind the smoke does, and vanished in a hard edge. The coarse front volume cannot: smoke a metre before a flame and a metre behind are one to it, and fire shone through smoke in patches.
+  A camera feed has flames too: its own `OwnLight`, drawn into its own framebuffer (`FxViews.surface`). The gas is one for all who look, its cells as fine as the nearest eye of the
+  last 2 s needs (`Flames.eyes`): by the eye that asks, a feed far off made the player's flames anew in every frame.
 - What water ends looks wet (`Looks.wet`), so the client gives steam and a hiss only there (`Seen.quenched`): a flame that burns out leaves none.
 - `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
   On blocks a source shines from each side its flames are on, in the air there and with its whole strength (the game takes the strongest light, not the sum): a lamp in the middle of a wall

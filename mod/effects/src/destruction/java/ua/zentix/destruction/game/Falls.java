@@ -9,8 +9,12 @@ import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.DestructionMod;
 
 /** All running falls of a server. */
@@ -19,6 +23,63 @@ public final class Falls {
 
     private final List<Wreck> all = new ArrayList<>();
     private int ids, next;
+    /** This run of the server. */
+    final long run = java.util.UUID.randomUUID().getMostSignificantBits();
+
+    private record Left(ServerLevel level, LevelChunk chunk) {}
+
+    /** Chunks read with blocks that an earlier run left in the air. */
+    private final List<Left> left = new ArrayList<>();
+
+    /** A chunk has been read. */
+    public void read(ServerLevel level, LevelChunk c) {
+        if (Aloft.waits(c, run)) left.add(new Left(level, c));
+    }
+
+    public void forget(ServerLevel level) {
+        left.removeIf(l -> l.level == level);
+    }
+
+    /** One chunk a tick, once those round it are there. */
+    private void lay() {
+        for (int i = 0; i < left.size(); i++) {
+            Left l = left.get(i);
+            ChunkPos p = l.chunk.getPos();
+            // it left again, and is read again another time
+            if (l.level.getChunkSource().getChunkNow(p.x, p.z) != l.chunk) {
+                left.remove(i--);
+                continue;
+            }
+            if (!BlockWriter.of(l.level, Cause.of(Base.id("fall"), null, null, WorldRules.ALL)).ready(p.getMiddleBlockPosition(0))) continue;
+            left.remove(i);
+            DestructionMod.LOG.info("Destruction: {} blocks that were falling when the server went down lie down at {}", Aloft.lay(l.level, l.chunk), p);
+            return;
+        }
+    }
+
+    /** For tests: {@link Wreck#early} of the fall there. */
+    public int early(ServerLevel level, BlockPos at) {
+        for (Wreck w : all) if (w.near(level, at, 1)) return w.early();
+        return 0;
+    }
+
+    /** For tests: as if the server had crashed now and the world were read again: falls there are forgotten. Returns blocks that were in the air. */
+    public int crash(ServerLevel level, BlockPos at) {
+        int n = 0;
+        for (int i = all.size() - 1; i >= 0; i--) {
+            if (!all.get(i).near(level, at, Wreck.REACH)) continue;
+            Wreck w = all.remove(i);
+            w.crash();
+            ChunkPos c = new ChunkPos(w.centre);
+            for (int z = c.z - 6; z <= c.z + 6; z++) for (int x = c.x - 6; x <= c.x + 6; x++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+                if (chunk == null) continue;
+                n += Aloft.again(level, chunk);
+                read(level, chunk);
+            }
+        }
+        return n;
+    }
 
     /** The running fall the event belongs to, or a new one. */
     public Wreck at(ServerLevel level, BlockPos at, Cause cause) {
@@ -43,6 +104,7 @@ public final class Falls {
 
     /** Before the lanes of the tick. */
     public void tick(MinecraftServer server) {
+        if (!left.isEmpty()) lay();
         if (all.isEmpty()) return;
         for (int i = 0; i < all.size(); i++) {
             Wreck w = all.get(i);

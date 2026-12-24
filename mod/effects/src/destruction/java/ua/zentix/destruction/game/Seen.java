@@ -76,6 +76,6 @@ final class Seen implements Cells {
         if (known == null) known = stuff[n] = new Stuff[4096];
         int c = (y & 15) << 8 | (z & 15) << 4 | x & 15;
         Stuff a = known[c];
-        return a != null ? a : (known[c] = Materials.of(shot.at(x, y, z)));
+        return a != null ? a : (known[c] = Materials.of(shot, x, y, z));
     }
 }

@@ -88,17 +88,18 @@ final class PlainScene implements Surroundings, Scene.Host {
     private final class Kept implements FxViews.Kept {
         final SceneDepth.ViewState depth = new SceneDepth.ViewState();
         final OpenAir.ViewState air = new OpenAir.ViewState();
+        final OwnLight.ViewState flames = new OwnLight.ViewState();
         MatterView its = new MatterView();
         Fog itsFog = new Fog();
 
         @Override
         public void swap() {
-            depth.swap(); air.swap();
+            depth.swap(); air.swap(); flames.swap();
             MatterView v = view; view = its; its = v;
             Fog f = fog; fog = itsFog; itsFog = f;
         }
 
-        @Override public void close() { depth.close(); air.close(); its.close(); }
+        @Override public void close() { depth.close(); air.close(); flames.close(); its.close(); }
     }
 
     private void tick(ClientTickEvent.Post e) {

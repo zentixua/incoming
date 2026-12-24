@@ -43,11 +43,12 @@ final class Front {
     /**
      * Blocks that answer explosions themselves go here and now, the game's way.
      *
+     * @param items   share of the blocks ground to bits that leave an item; below 0: as destruction has it
      * @param allowed places left after claims and other mods had their say
      * @param filter  takes out of a list places they protect
      * @param lights  places the game's own rays have reached, of an explosion that lights: a wall that stands keeps fire out; empty: it does not
      */
-    Front(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, List<BlockPos> allowed, Consumer<List<BlockPos>> filter, List<BlockPos> lights) {
+    Front(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, float items, List<BlockPos> allowed, Consumer<List<BlockPos>> filter, List<BlockPos> lights) {
         this.level = level;
         this.lights = lights;
         Set<BlockPos> left = new HashSet<>(allowed);
@@ -86,7 +87,9 @@ final class Front {
         List<BlockPos> bent = new ArrayList<>(blast.bent.size());
         for (long l : blast.bent.keySet()) bent.add(BlockPos.of(l));
         if (!bent.isEmpty()) filter.accept(bent);
-        event = n == 0 && bent.isEmpty() ? null : Destruction.open(level, BlockPos.containing(x.center()), cause);
+        // a charge that claims let do nothing has not shaken the rock either
+        if (n > 0) Destruction.grind(level, cause, blast.contact);
+        event = n == 0 && bent.isEmpty() ? null : items < 0 ? Destruction.open(level, BlockPos.containing(x.center()), cause) : Destruction.open(level, BlockPos.containing(x.center()), cause, items);
         if (event != null) for (BlockPos p : bent) event.crack(p, blast.bent.get(p.asLong()));
         if (event != null && n == 0) event.close();
     }

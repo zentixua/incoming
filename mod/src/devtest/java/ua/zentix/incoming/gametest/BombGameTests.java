@@ -198,6 +198,35 @@ public final class BombGameTests {
         });
     }
 
+    /**
+     * Deep in rock, past a tunnel: stone round the hollow is cobbles, further off it is stone; the tunnel's roof has come down in places and lies on its floor;
+     * a chest in the crushed rock stays.
+     */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_crushes", skyAccess = true)
+    public static void deepChargeCrushesRockAndDropsTunnelRoofs(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        rock(h, new BlockPos(12, 1, 12), new BlockPos(51, 32, 51));
+        for (BlockPos p : BlockPos.betweenClosed(14, 8, 46, 50, 10, 48)) h.setBlock(p, Blocks.AIR);
+        h.setBlock(new BlockPos(32, 9, 40), Blocks.CHEST);
+        Vec3 charge = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 9, 32)));
+        generateNow(level, charge, 4);
+        Warheads.bunker(level, charge, charge.add(0, 24, 0), null, null);
+        h.succeedWhen(() -> {
+            h.assertTrue(StrikeWorld.get(level).idle(), "demolition work is underway");
+            int cobbles = 0, roof = 0, floor = 0;
+            for (BlockPos p : BlockPos.betweenClosed(20, 1, 20, 44, 21, 44)) if (h.getBlockState(p).is(Blocks.COBBLESTONE)) cobbles++;
+            for (int x = 14; x <= 50; x++) for (int z = 46; z <= 48; z++) {
+                if (h.getBlockState(new BlockPos(x, 11, z)).isAir()) roof++;
+                if (!h.getBlockState(new BlockPos(x, 8, z)).isAir()) floor++;
+            }
+            String got = "cobbles " + cobbles + ", of the roof gone " + roof + " of 111, on the floor " + floor;
+            ua.zentix.incoming.Incoming.LOG.info("BOMBCRUSH {}", got);
+            h.assertTrue(cobbles > 1500 && roof >= 15 && roof < 100 && floor >= 8, got);
+            h.assertTrue(h.getBlockState(new BlockPos(32, 9, 40)).is(Blocks.CHEST), "the chest is gone");
+            h.assertTrue(h.getBlockState(new BlockPos(32, 9, 43)).is(Blocks.STONE) && h.getBlockState(new BlockPos(32, 32, 32)).is(Blocks.STONE), "crushed too far");
+        });
+    }
+
     /** Explosion canceled by private (ExplosionEvent.Start), does not dig: no cavity, no crushing. */
     @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_cancelled", skyAccess = true)
     public static void cancelledBlastDigsNothing(GameTestHelper h) {

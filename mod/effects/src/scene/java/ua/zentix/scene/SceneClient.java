@@ -61,7 +61,10 @@ public final class SceneClient {
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> {
             // a shader pack draws into buffers of its own until the frame is done
             var here = ShaderPack.on() ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES;
-            if (e.getStage() == here && !Scene.lent()) Scene.painted(e);
+            if (e.getStage() != here || Scene.lent()) return;
+            // by the level's end a camera mod may have put the player's matrices back
+            var view = here == RenderLevelStageEvent.Stage.AFTER_LEVEL && FxViews.secondary(e.getCamera()) ? FxViews.event(e) : e;
+            if (view != null) Scene.painted(view);
         });
         NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeCameraAngles e) -> Senses.camera(e));
     }

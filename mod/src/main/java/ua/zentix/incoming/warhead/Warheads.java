@@ -9,6 +9,8 @@ import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
+import ua.zentix.destruction.game.Materials;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.nuclear.model.BlastDamage;
 import ua.zentix.incoming.nuclear.world.BlockResponse;
 import ua.zentix.incoming.strike.StrikeRules;
@@ -588,6 +590,10 @@ public final class Warheads {
         /** Material/depth/time sampled before excavation changes the source column. */
         private final S2C.Quake groundShock;
         private boolean told;
+        /** What the charge lies in. */
+        private Cut in = Cut.ROCK;
+        /** Ticks since it went off; the ground sinks at {@link #SINKS}. */
+        private int since;
         private final BuriedBlast law;
         /** Top above charge, excluding own bore. */
         private final int cover;
@@ -599,6 +605,8 @@ public final class Warheads {
         private final Cause cause;
         private final Shot shot;
         private int after;
+        /** The roof of the hollow stands this long, ticks (est.). */
+        private static final int SINKS = 20;
 
         BunkerBlast(ServerLevel level, Vec3 pos, Vec3 entry, @Nullable Entity direct, @Nullable UUID ownerId, ImpactWork.@Nullable Impact impact) {
             this.pos = pos;
@@ -617,7 +625,7 @@ public final class Warheads {
             // The TM depth-coupling factor already includes venting: W and scaled depth both use the full charge.
             this.groundShock = new S2C.Quake(pos, law.tnt(), law.depth(), mat.ordinal(), level.getGameTime());
             Vec3 top = new Vec3(pos.x, cover, pos.z);
-            double held = Math.max(law.chimney(), 2 * law.craterRadius(CraterModel.Soil.WET) + 1) + EDGE;
+            double held = Math.max(law.fracture(), 2 * law.craterRadius(CraterModel.Soil.WET) + 1) + EDGE;
             this.area = BlastArea.hold(level, pos, held, impact);
             try {
 
@@ -658,8 +666,13 @@ public final class Warheads {
                             new S2C.Vent(entry, ventMat.ordinal(), (float) air));
                 }
             }
+            if (shot.happened() && ++since == SINKS && !open && law.subsides(in) && area.rules().blockDamage() && area.rules().collapse()) {
+                Vec3 top = new Vec3(pos.x, cover, pos.z);
+                StrikeClouds.send(level, top, IncomingConfig.SERVER.farRange.get(), new S2C.Collapse(top, ventMat.ordinal(), (float) law.hollow(in)));
+            }
             if (!over) return true;
             if (!shot.happened()) return false;
+            if (since < SINKS) return true;
             return ++after < SurfaceBlast.FALLS_AT_MOST && Destruction.falls(level, BlockPos.containing(pos), Mth.ceil(SurfaceBlast.FALLS_WITHIN));
         }
 
@@ -674,6 +687,7 @@ public final class Warheads {
             if (open || cover <= pos.y) d = Detonation.of(pos, law.tnt(), cause);
             else {
                 Vec3 at = beside(level);
+                in = Materials.of(level.getBlockState(BlockPos.containing(at.x, pos.y, at.z))).cut();
                 d = Detonation.of(at, law.tnt(), cause).on(Direction.DOWN, at.y - pos.y);
             }
             return d.by(direct, ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner))).unseen();

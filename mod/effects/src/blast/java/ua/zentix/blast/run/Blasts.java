@@ -64,6 +64,7 @@ import ua.zentix.blast.law.Wave;
 import ua.zentix.blast.law.Worn;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -107,6 +108,11 @@ public final class Blasts {
         /** One scale for all that goes off on a face, or a block of TNT would dig the pit of a charge ten times its size; below ground the law digs wide enough. */
         double crater() {
             return order != null && order.what.deep() > 0 ? 1 : Blast.CRATER;
+        }
+
+        /** The game's own chance for an explosion of the game: all, or with the decay one of its radius. A charge by its kilograms leaves it to destruction. */
+        float items() {
+            return order != null ? -1 : x().getBlockInteraction() == Explosion.BlockInteraction.DESTROY_WITH_DECAY ? Math.min(1, 1 / Math.max(1, x().radius())) : 1;
         }
     }
 
@@ -436,6 +442,14 @@ public final class Blasts {
                 if (worn == null || Math.max(Math.abs(at.x - round.x), Math.max(Math.abs(at.y - round.y), Math.abs(at.z - round.z))) > Wave.FURTHEST) worn = cracks(level, round = at, 2 * Wave.FURTHEST + 2);
                 Cells cracks = worn;
                 BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
+                // roofs come down round the charge, not round the place it went in at
+                if (d.into() != null && d.deep() > 0) {
+                    int far = (int) Math.ceil(Opening.shaken(w.kg)) + 2;
+                    BlockPos in = BlockPos.containing(at.add(Vec3.atLowerCornerOf(d.into().getNormal()).scale(d.deep())));
+                    box = new BoundingBox(Math.min(box.minX(), in.getX() - far), Math.min(box.minY(), in.getY() - far), Math.min(box.minZ(), in.getZ() - far),
+                            Math.max(box.maxX(), in.getX() + far), Math.max(box.maxY(), in.getY() + far), Math.max(box.maxZ(), in.getZ() + far));
+                }
+                BoundingBox within = box;
                 BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), gone);
                 // a wall that is protected has no hole
                 List<BlockPos> through = new ArrayList<>(w.breaks ? d.pierced() : List.of());
@@ -449,7 +463,7 @@ public final class Blasts {
                 all.add(new Counted(w, left, seen, crafts, answer));
                 laws.add(() -> WorkBudget.background(() -> {
                     Direction into = d.into();
-                    Cells there = new Sections(left, box), open = holes.isEmpty() ? there : new Sections(pierced, box);
+                    Cells there = new Sections(left, within), open = holes.isEmpty() ? there : new Sections(pierced, within);
                     // the shaft a body has made in what it stands in is its way in, not a hollow: behind the face all is as it was
                     Cells cells = Worn.of(into == null || holes.isEmpty() ? open : (a, b, c) -> into.getStepX() * (a + .5 - at.x) + into.getStepY() * (b + .5 - at.y) + into.getStepZ() * (c + .5 - at.z) > 0 ? there.at(a, b, c) : open.at(a, b, c), cracks);
                     Blast big = new Blast();
@@ -594,7 +608,7 @@ public final class Blasts {
 
     private Front goes(ServerLevel level, Waiting w, List<BlockPos> list, BlockWindow window, Blast blast, Going g) {
         list.addAll(w.weak);
-        Front front = new Front(level, w.x(), w.cause, window, blast, list, places -> allowed(level, w, places), w.lights);
+        Front front = new Front(level, w.x(), w.cause, window, blast, w.items(), list, places -> allowed(level, w, places), w.lights);
         front.each(p -> g.until.put(p, level.getGameTime() + Going.TICKS));
         if (front.tick()) g.fronts.add(front);
         return front;
