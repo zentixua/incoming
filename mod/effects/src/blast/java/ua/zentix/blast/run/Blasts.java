@@ -95,11 +95,11 @@ public final class Blasts {
      * @param bodies whom it may reach; null: looked for when it goes off
      * @param weak   blocks that go whatever our law says
      * @param breaks blocks may go
-     * @param lights it lays fire, which the game does of an explosion that leaves the blocks too
+     * @param lights where the game would lay its fire when the blocks have gone; empty: it lights nothing, or the game does it
      * @param shut   chunks closed to it
      * @param order  a charge asked for by its kilograms; null: an explosion of the game
      */
-    record Waiting(Author author, Cause cause, Vec3 at, double kg, @Nullable List<LivingEntity> bodies, List<BlockPos> weak, boolean breaks, boolean lights, LongOpenHashSet shut, @Nullable Order order) {
+    record Waiting(Author author, Cause cause, Vec3 at, double kg, @Nullable List<LivingEntity> bodies, List<BlockPos> weak, boolean breaks, List<BlockPos> lights, LongOpenHashSet shut, @Nullable Order order) {
         Explosion x() {
             return author.x;
         }
@@ -349,7 +349,6 @@ public final class Blasts {
     private void done(ServerLevel level, Waiting w, Vec3 at, double kg, Shown.Seen seen, BlockWindow window, Blast blast, Going g) {
         List<BlockPos> blocks = reaches(level, w, at, kg, seen, blast, g);
         if (w.breaks) goes(level, w, blocks, window, blast, g);
-        else if (w.lights) Sparks.lay(level, w.x(), places -> allowed(level, w, places));
     }
 
     /**
@@ -595,7 +594,7 @@ public final class Blasts {
 
     private Front goes(ServerLevel level, Waiting w, List<BlockPos> list, BlockWindow window, Blast blast, Going g) {
         list.addAll(w.weak);
-        Front front = new Front(level, w.x(), w.cause, window, blast, list, places -> allowed(level, w, places));
+        Front front = new Front(level, w.x(), w.cause, window, blast, list, places -> allowed(level, w, places), w.lights);
         front.each(p -> g.until.put(p, level.getGameTime() + Going.TICKS));
         if (front.tick()) g.fronts.add(front);
         return front;

@@ -69,10 +69,15 @@ public final class ExplosionGameTests {
         ServerLevel level = t.getLevel();
         BlockPos at = floor(t, Blocks.STONE);
         Vec3 c = Vec3.atBottomCenterOf(at);
+        // it stands: what lies behind it stays dark
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(1, 0, -4), at.offset(1, 5, 4))) level.setBlockAndUpdate(p, Blocks.OBSIDIAN.defaultBlockState());
         level.explode(null, c.x, c.y, c.z, 3, true, blocks);
         t.succeedWhen(() -> {
             int n = 0;
-            for (BlockPos p : BlockPos.betweenClosed(at.offset(-3, -3, -3), at.offset(3, 3, 3))) if (level.getBlockState(p).is(Blocks.FIRE)) n++;
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-3, -3, -3), at.offset(3, 3, 3))) if (level.getBlockState(p).is(Blocks.FIRE)) {
+                t.assertTrue(p.getX() < at.getX() + 1, "fire behind the wall");
+                n++;
+            }
             t.assertTrue(n > 0, "no fire");
             if (blocks != Level.ExplosionInteraction.NONE) return;
             for (BlockPos p : BlockPos.betweenClosed(at.offset(-4, -4, -4), at.offset(4, -1, 4))) t.assertTrue(level.getBlockState(p).is(Blocks.STONE), "a block went");

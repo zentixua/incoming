@@ -43,6 +43,6 @@ public final class Ordered {
         }
         // on a face the point is in the block itself or before it by the way the numbers round: the wave begins before it
         Vec3 open = d.into() == null ? d.at() : d.at().relative(d.into(), -OFF);
-        Blasts.ALL.ask(level, new Blasts.Waiting(new Author(x), cause, open, d.kg(), null, List.of(), cause.may().breaks(), false, new LongOpenHashSet(), new Blasts.Order(d, then, gone)));
+        Blasts.ALL.ask(level, new Blasts.Waiting(new Author(x), cause, open, d.kg(), null, List.of(), cause.may().breaks(), List.of(), new LongOpenHashSet(), new Blasts.Order(d, then, gone)));
     }
 }
