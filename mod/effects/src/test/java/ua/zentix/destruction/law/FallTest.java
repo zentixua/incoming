@@ -270,22 +270,24 @@ class FallTest {
     }
 
     /** Two storeys of brick, 14 x 10, floors of boards, a flat roof of boards over a rim of wall: how much falls when only {@code foot} blocks of wall to each side of the corners are left under {@code from}. */
-    private static int storeysLose(int foot, int from) {
-        Town t = new Town().box(0, 0, 0, 13, 8, 9, Stuffs.BRICK).box(1, 1, 1, 12, 3, 8, Stuff.AIR).box(1, 4, 1, 12, 4, 8, Stuffs.BOARDS).box(1, 5, 1, 12, 8, 8, Stuff.AIR).box(-1, 9, -1, 14, 9, 10, Stuffs.BOARDS);
+    private static int storeysLose(int foot, int from, Stuff on) {
+        Town t = new Town().box(0, 0, 0, 13, 8, 9, Stuffs.BRICK).box(1, 1, 1, 12, 3, 8, Stuff.AIR).box(1, 4, 1, 12, 4, 8, Stuffs.BOARDS).box(1, 5, 1, 12, 8, 8, Stuff.AIR).box(-1, 9, -1, 14, 9, 10, Stuffs.BOARDS).box(-1, 10, -1, 14, 10, 10, on);
         Removals r = new Removals();
         for (int x = 0; x < 14; x++) for (int z = 0; z < 10; z++) for (int y = 1; y < from; y++)
             if (t.at(x, y, z).solid() && (Math.min(x, 13 - x) >= foot || Math.min(z, 9 - z) >= foot)) r.add(x, y, z, 0, 0, 0, false, false);
-        return go("two storeys, corners " + foot + ", walls gone under " + from, t, r).fell.size();
+        return go("two storeys, corners " + foot + ", walls gone under " + from + ", on it " + on.name(), t, r).fell.size();
     }
 
     /** Light boards are little load for a post, but they do not reach from one corner of a house to the next. */
     @Test
     void aRoofComesDownWithTheWallsOfItsHouse() {
         for (int from = 6; from <= 9; from++) {
-            assertTrue(storeysLose(1, from) > 200, "nothing but posts");
-            assertTrue(storeysLose(2, from) > 100, "two blocks of wall at each corner");
-            assertEquals(0, storeysLose(3, from), "a corner of three holds its part");
+            assertTrue(storeysLose(1, from, Stuff.AIR) > 200, "nothing but posts");
+            assertTrue(storeysLose(2, from, Stuff.AIR) > 100, "two blocks of wall at each corner");
+            assertEquals(0, storeysLose(3, from, Stuff.AIR), "a corner of three holds its part");
         }
+        // what lies on a roof does not carry it
+        for (Stuff on : new Stuff[]{Stuffs.TRIFLE, Stuffs.PLANT, Stuffs.LEAVES, Stuffs.FENCE}) assertTrue(storeysLose(2, 9, on) > 100, on.name());
     }
 
     /** Players build what no engineer would: a house beside its own foot, on a stalk. It stood, so a block mined off it does not fell it; half its foot does. */

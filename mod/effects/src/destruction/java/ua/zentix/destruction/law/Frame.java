@@ -822,18 +822,19 @@ public final class Frame {
 
     /**
      * The shortest way of every block from what holds it, in {@link #WAY}s of a reach: up and down it is free, sideways a step is the longer the less of a beam
-     * is there. {@code from}: the block before it on that way, -1 for none.
+     * is there. What is no part of a plate, a carpet, a fence, a crown, carries what stands on it and nothing else: it makes no beam deeper and bridges no gap.
+     * {@code from}: the block before it on that way, -1 for none.
      */
     private void way(int[] way, int[] from) {
         double[] share = new double[n];
         for (int i = 0; i < n; ) {
             // a run of blocks joined one over another
             int j = i;
-            while (up[j] >= 0 && on[up[j]]) j++;
+            while (up[j] >= 0 && on[up[j]] && stuff[j].solid() && stuff[j + 1].solid()) j++;
             double root = REACH * Math.sqrt(j - i + 1);
             for (; i <= j; i++) {
                 Stuff.Hold h = stuff[i].hold();
-                share[i] = stuff[i].form() == Stuff.Form.CROWN ? 0 : Math.sqrt(h.weight() / (h.pull() * left[i])) / root;
+                share[i] = !stuff[i].solid() ? 0 : Math.sqrt(h.weight() / (h.pull() * left[i])) / root;
             }
         }
         // buckets by the length of the way: steps are whole numbers and none is longer than STEP
@@ -860,16 +861,19 @@ public final class Frame {
                 for (int k = first[i]; k < first[i + 1]; k++) {
                     int e = bonds[k];
                     if (!on[e]) continue;
-                    int j = a[e] == i ? b[e] : a[e], one = kind[e] == 2 ? 0 : sideways(Math.max(share[i], share[j]));
+                    int j = a[e] == i ? b[e] : a[e];
+                    boolean plates = stuff[i].solid() && stuff[j].solid();
+                    if (!stuff[i].solid() && y[j] <= y[i]) continue;
+                    int one = kind[e] == 2 || !plates ? 0 : sideways(Math.max(share[i], share[j]));
                     waiting += nearer(i, j, at + one, way, from, bucket, next, prev);
-                    if (kind[e] != 0) continue;
+                    if (kind[e] != 0 || !plates) continue;
                     // across a corner of the slab
                     boolean alongX = x[i] != x[j];
                     for (int q = first[j]; q < first[j + 1]; q++) {
                         int f = bonds[q];
                         if (!on[f] || kind[f] != 0) continue;
                         int c = a[f] == j ? b[f] : a[f];
-                        if (x[j] != x[c] == alongX) continue;
+                        if (x[j] != x[c] == alongX || !stuff[c].solid()) continue;
                         waiting += nearer(j, c, at + sideways(1.4142 * Math.max(share[i], Math.max(share[j], share[c]))), way, from, bucket, next, prev);
                     }
                 }
@@ -915,7 +919,7 @@ public final class Frame {
             off[foot(i, way, from, foot)] = true;
             for (int k = first[i]; k < first[i + 1]; k++) if (on[bonds[k]]) {
                 int j = a[bonds[k]] == i ? b[bonds[k]] : a[bonds[k]];
-                if (way[j] > MEETS * WAY) off[foot(j, way, from, foot)] = true;
+                if (way[j] > MEETS * WAY && way[j] != Integer.MAX_VALUE) off[foot(j, way, from, foot)] = true;
             }
         }
         if (!any) return false;
