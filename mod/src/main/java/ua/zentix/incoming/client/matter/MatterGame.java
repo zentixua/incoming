@@ -223,7 +223,7 @@ public final class MatterGame {
         var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed();
         // the sea is known by its height too, where the client has neither chunk nor map of it yet
         Ground earth = a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z));
-        by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, earth), at, d.groundY(), late, d.seed())).vast(Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz)).glow(new Ball(a));
+        by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, earth), at, d.groundY(), late, d.seed())).vast(Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz), Mushroom.cell(d.yieldKt(), d.hobMetres(), d.surface(), d.scale())).glow(new Ball(a));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
 

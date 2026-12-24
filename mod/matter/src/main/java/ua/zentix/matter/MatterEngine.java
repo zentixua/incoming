@@ -259,17 +259,15 @@ public final class MatterEngine {
     public float tight() { return tight; }
     int byBrick() { return touch.byBrick(); }
 
-    /** Round clouds that keep their shape: middle and radius, four numbers each. */
+    /** Round clouds that keep their shape: middle, radius and the finest cells for them, m; five numbers each. */
     public float[] whole = {};
-    /** Cells across the radius of such a cloud. With twice as many its cap parted into towers of its own: the eddies between the cells' size and the cloud's are of the detail. */
-    private static final float KEEPS = 7;
 
-    /** The finest cells asked for at a place that lies in a cloud: a share of it. */
+    /** The finest cells asked for at a place that lies in such a cloud. */
     private float grain(float x, float y, float z, float slack) {
         float cell = 0;
-        for (int i = 0; i < whole.length; i += 4) {
-            float dx = x - whole[i], dy = y - whole[i + 1], dz = z - whole[i + 2], r = whole[i + 3], far = 1.3f / slack * r;
-            if (dx * dx + dy * dy + dz * dz < far * far) cell = Math.max(cell, r / KEEPS / slack);
+        for (int i = 0; i < whole.length; i += 5) {
+            float dx = x - whole[i], dy = y - whole[i + 1], dz = z - whole[i + 2], far = 1.3f / slack * whole[i + 3];
+            if (dx * dx + dy * dy + dz * dz < far * far) cell = Math.max(cell, whole[i + 4]);
         }
         return cell;
     }
@@ -279,7 +277,7 @@ public final class MatterEngine {
     private int levelFor(float x, float y, float z, float slack, float grain) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
-        while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] < Math.max(law.angle * tight / slack * d, grain)) l++;
+        while (l < grid.deep - 1 && (MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d || MatterGrid.ACROSS[l + 1] <= grain)) l++;
         return l;
     }
 

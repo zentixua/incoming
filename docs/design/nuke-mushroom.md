@@ -5,16 +5,17 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 
 ## The cloud
 - Cap, ring, stem, the dust drawn into it, the smoke of the fires and a water column are matter in the engine's solved air,
-  at life size: cells grow to 512 m (`docs/design/matter/`), so a cap of some kilometres is tens of cells across. Nothing
+  at life size: cells grow to 512 m (`docs/design/matter/`), so a cap of some kilometres is some thirty cells across, wherever it is seen
+  from (`Mushroom.cell`; with twice as many it falls apart). Nothing
   tells the cloud its shape: wind, a hill, a neighbouring burst or the fires' smoke meet it in the same air.
 - `matter/source/Mushroom` gives the causes:
   - **Lift.** The engine's air has one density and one stability; real air thins with height and the cloud's own water warms
     it, so the ball's heat alone would carry it two to three times lower. The missing lift comes from the balance of a rising
-    ball (Turner 1973) that must climb as the measured clouds did (`CloudModel`); it is given in a ring wider than the cloud's
-    own, since the flow draws it inward.
+    ball (Turner 1973) that must climb as the measured clouds did (`CloudModel`); it is given in the
+    cloud's own ring.
   - **Air for thin air.** A real cloud widens as the air thins; in the engine that share comes in as air.
   - **NO₂** of the ball, brown in and through the light; **drops** of the air taken in, which whiten the outside in 1–2 min
-    (`MushroomModel.capDrops`, DESIGN-nuke §1.3); **soil** when the ball touches the ground, by its share of a surface burst.
+    (`MushroomModel.capDrops`, DESIGN-nuke §1.3), born under the cap's middle, where that air comes in; **soil** when the ball touches the ground, by its share of a surface burst.
   - **Water** when the burst is on or low over water: `WaterModel`'s height and width by the law of every water blast
     (`WaterBlast.thrown`).
 - The stem is the wave's dust (`GroundWave.nuclear`) that the rising cloud draws in, so an airburst's stem starts late and may

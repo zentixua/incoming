@@ -51,6 +51,10 @@ draws with the eight, to the same bit. With them matter is drawn to 48 km (`REAC
 the picture hears of the new levels as their pages come (`run.sh vast` checks that smoke in the air stays seen); lumps in cells over 80 m come from a tiling of 16 km (`detail.glsl` `BROAD`). The page window of a level is 32 bricks high: over 4 km from the eye the march finds
 matter through the coarsest one, and the light of a node there asks the coarser bricks.
 
+`Event.vast(body)` also names the round body of the cloud, a ball at each age: within 1.3 of its radius no cells are finer than the event says
+(`MatterEngine.whole`), wherever the eye is. With cells that follow the eye alone the cap of a mushroom held together from 1400 m and parted into
+three or four towers from 700 m (lab and game); the lumps on it are of the picture's detail either way, and there are fewer bricks.
+
 **One matter, nested levels.** Where level L exists, level L+1 exists too and holds its average (two-way nesting). So:
 - every place has one truth, its finest level; the coarser copies are the same matter seen from further away;
 - dropping a fine brick changes nothing: its average already lives on below it. Adding one splits the coarse cells

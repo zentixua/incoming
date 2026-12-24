@@ -53,6 +53,12 @@ public final class Mushroom {
         return MatterSource.of(all);
     }
 
+    /**
+     * The finest cells for the cloud, blocks: a third of the ball's radius, for all of its rise. With half as large ones the cap held together from afar, where
+     * the cells are larger anyway, and close by it parted into three or four towers; its small lumps are of the picture's detail either way.
+     */
+    public static double cell(double kt, double hob, boolean surface, double scale) { return MushroomModel.shape(1, kt, hob, surface).capR() * scale / 3; }
+
     /** Where the cap is at an age, a ball: blocks from the burst's place, seconds of the engine. */
     public static DoubleFunction<Shape> cap(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ) {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter.Key> keys = new ArrayList<>();
