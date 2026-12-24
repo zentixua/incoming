@@ -21,6 +21,10 @@ import ua.zentix.destruction.law.Stuff;
 /** The shared facts of a block as the laws read them, and what lies in the pile when it has fallen. */
 public final class Materials {
     private static final Map<Block, BlockState> HALVES = new ConcurrentHashMap<>();
+    private static final Map<Stuff, Stuff> LAND = new ConcurrentHashMap<>();
+    private static final int[][] OVER = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+    /** Wider than the rock one charge grinds, blocks. */
+    private static final int INLAND = 24;
     /** By state number; an answer is immutable, so threads may race to write the same one. */
     private static volatile Stuff[] known = new Stuff[0];
 
@@ -44,12 +48,29 @@ public final class Materials {
         BlockState s = w.at(x, y, z);
         Stuff is = of(s);
         if (!cobbles(s)) return is;
+        boolean by = false;
         for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
             if (!w.known(x + dx, y + dy, z + dz)) continue;
             BlockState n = w.at(x + dx, y + dy, z + dz);
-            if (!cobbles(n) && !of(n).natural()) return is;
+            if (cobbles(n)) continue;
+            if (!of(n).natural()) return is;
+            // what is under it says nothing: a thick wall stands on the ground too
+            by |= dy >= 0;
         }
-        return is.ground();
+        return by || inland(w, x, y, z) ? LAND.computeIfAbsent(is, Stuff::ground) : is;
+    }
+
+    /** Whether cobbles go on into other ground, up or to a side: the core of a thick wall ends in air. */
+    private static boolean inland(BlockWindow w, int x, int y, int z) {
+        for (int[] o : OVER) for (int k = 2; k <= INLAND; k++) {
+            int nx = x + k * o[0], ny = y + k * o[1], nz = z + k * o[2];
+            if (!w.known(nx, ny, nz)) break;
+            BlockState s = w.at(nx, ny, nz);
+            if (cobbles(s)) continue;
+            if (of(s).natural()) return true;
+            break;
+        }
+        return false;
     }
 
     /** What rock is ground to ({@link #ground}), as far as it is not natural by itself. */
@@ -61,6 +82,7 @@ public final class Materials {
     public static void forget() {
         known = new Stuff[0];
         HALVES.clear();
+        LAND.clear();
     }
 
     private static Stuff judge(BlockState s) {

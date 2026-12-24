@@ -112,6 +112,8 @@ public final class Wreck {
     private BlockState[] looks = new BlockState[256];
     private int known;
     private volatile int early;
+    /** Without physics: bits of one look. */
+    private final List<Change> crumbs = new ArrayList<>();
     private List<Runnable> orders = new ArrayList<>();
     private CompletableFuture<byte[]> job;
     /** What the last job had to tell went out already, for a player who came up while it ran. */
@@ -231,6 +233,7 @@ public final class Wreck {
     }
 
     public void weakened(int x, int y, int z, float share) {
+        drops = Math.max(drops, DROPS);
         idle = 0;
         doubt(x, y, z);
         if (run != null) orders.add(() -> run.weakened(x, y, z, share));
@@ -438,15 +441,18 @@ public final class Wreck {
         if (found != null) for (int[] c : found.lies) stays.add(BlockPos.asLong(c[3], c[4], c[5]));
         // what an event throws has no way to fly here: it goes to bits, and leaves items as such
         for (int i = 0; i < took.size; i++) if (!by.containsKey(BlockPos.asLong(took.x[i], took.y[i], took.z[i]))) gone(took.x[i], took.y[i], took.z[i], true, by);
-        if (found == null) return;
-        for (int[] c : found.fell) gone(c[0], c[1], c[2], !stays.contains(BlockPos.asLong(c[0], c[1], c[2])), by);
-        for (int[] c : found.lies) {
-            Integer n = by.get(BlockPos.asLong(c[3], c[4], c[5]));
-            BlockState s = seen.state(c[3], c[4], c[5]);
-            if (n == null) continue;
-            lies(n, c[0], c[1], c[2], s, Materials.lies(s, new Quaternionf(), n));
-            to.moved(level, new BlockPos(c[3], c[4], c[5]), new BlockPos(c[0], c[1], c[2]), 0, cause);
+        if (found != null) {
+            for (int[] c : found.fell) gone(c[0], c[1], c[2], !stays.contains(BlockPos.asLong(c[0], c[1], c[2])), by);
+            for (int[] c : found.lies) {
+                Integer n = by.get(BlockPos.asLong(c[3], c[4], c[5]));
+                BlockState s = seen.state(c[3], c[4], c[5]);
+                if (n == null) continue;
+                lies(n, c[0], c[1], c[2], s, Materials.lies(s, new Quaternionf(), n));
+                to.moved(level, new BlockPos(c[3], c[4], c[5]), new BlockPos(c[0], c[1], c[2]), 0, cause);
+            }
         }
+        changes.addAll(crumbs);
+        crumbs.clear();
     }
 
     private void gone(int x, int y, int z, boolean bits, Map<Long, Integer> by) {
@@ -456,7 +462,8 @@ public final class Wreck {
         by.put(at, ++numbers);
         moves(new Change(Kind.LEAVES, numbers, at, s, null));
         if (!bits) return;
-        bits(numbers, s, new Vec3(x + .5, y + .5, z + .5));
+        // after all have left, or each would wait for the write of its own
+        crumbs.add(new Change(Kind.BITS, numbers, 0, s, new Vec3(x + .5, y + .5, z + .5)));
         to.moved(level, new BlockPos(x, y, z), null, -1, cause);
     }
 

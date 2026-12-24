@@ -49,6 +49,8 @@ public final class Aloft {
     private long run;
     /** Read from the save. */
     private List<One> left = List.of();
+    /** And the run they flew in. */
+    private long from;
 
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
@@ -76,7 +78,11 @@ public final class Aloft {
     static boolean waits(LevelChunk c, long run) {
         if (!c.hasData(TYPE)) return false;
         Aloft a = c.getData(TYPE);
-        if (!a.left.isEmpty() && a.run == run) a.left = List.of();
+        if (!a.left.isEmpty() && a.from == run) {
+            a.left = List.of();
+            if (a.now.isEmpty()) c.removeData(TYPE);
+            c.setUnsaved(true);
+        }
         return !a.left.isEmpty();
     }
 
@@ -129,7 +135,7 @@ public final class Aloft {
             long[] at = tag.getLongArray("at");
             int[] is = tag.getIntArray("is");
             Aloft a = new Aloft();
-            a.run = tag.getLong("run");
+            a.from = tag.getLong("run");
             a.left = new ArrayList<>();
             // a block of a mod that is gone reads as air
             for (int i = 0; i < at.length && i < is.length; i++)
@@ -155,7 +161,8 @@ public final class Aloft {
             tag.put("looks", names);
             tag.putLongArray("at", at);
             tag.putIntArray("is", is);
-            tag.putLong("run", a.run);
+            // what an earlier run left stays its own until it lies: this one lays it at once
+            tag.putLong("run", a.left.isEmpty() ? a.run : a.from);
             return tag;
         }
     }

@@ -82,7 +82,8 @@ public final class Destruction {
         BlockWriter.Portion rubble = new BlockWriter.Portion();
         for (int i = 0; i < r.grinds; i++) {
             BlockPos p = new BlockPos(r.ground[3 * i], r.ground[3 * i + 1], r.ground[3 * i + 2]);
-            if (!level.isLoaded(p)) continue;
+            // a chunk still being read would be waited for
+            if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) continue;
             BlockState s = level.getBlockState(p), to = Materials.ground(s);
             if (to != null) rubble.add(p, s, to);
         }

@@ -94,6 +94,24 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** What falls because fire or water took its support leaves items as after a strike. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
+    public static void aWeakenedHouseLeavesItems(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 31);
+        List<BlockPos> posts = new ArrayList<>();
+        for (int x = 0; x <= 8; x += 8) for (int z = 0; z <= 8; z += 8) for (int y = 0; y < 14; y++) posts.add(o.offset(x, y, z));
+        for (BlockPos p : posts) l.setBlock(p, Blocks.OAK_LOG.defaultBlockState(), 2);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(0, 14, 0), o.offset(8, 16, 8))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        for (BlockPos p : posts) if (p.getY() == o.getY() + 1) Destruction.weakened(l, p, 0, Cause.of(Base.id("lab_burnt"), null, null, WorldRules.ALL));
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(count(l, o.offset(0, 14, 0), 8, 2, 8) < 100, "it stands")).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int n = 0;
+            for (var e : l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(30))) if (e.getItem().is(net.minecraft.world.item.Items.BRICKS)) n += e.getItem().getCount();
+            System.out.println("LAB weakened: " + n + " bricks to pick up of 243");
+            test.assertTrue(n > 3 && n < 120, n + " items");
+        }).thenSucceed();
+    }
+
     /** Blocks of the box that nothing holds: no way to the ground over blocks that touch by a face or an edge, as in the law: roofs are stairs. */
     static int hanging(ServerLevel l, BlockPos o, int w, int h, int d) {
         return hanging(l, o, w, h, d, null, false);
