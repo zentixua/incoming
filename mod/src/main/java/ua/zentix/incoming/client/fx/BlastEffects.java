@@ -430,6 +430,13 @@ public final class BlastEffects {
             this.friction = 0.995f;
             setLifetime(life);
         }
+
+        /** Without size to the eye, with its own to the blocks it meets ({@link StrikeRehearsal}). */
+        Clod unseen() {
+            scale(0);
+            setSize(0.2f, 0.2f);
+            return this;
+        }
     }
 
     /**

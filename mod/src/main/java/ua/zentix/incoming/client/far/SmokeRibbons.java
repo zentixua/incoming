@@ -259,21 +259,21 @@ public final class SmokeRibbons {
                         JOINT, END_A, END_B));
     }
 
-    /** Trails of a strike's burning pieces, {@code puffs} long together, computed and thrown away ({@code StrikeRehearsal}). On the client thread, whose caches they use. */
-    static void warm(FarView view, int puffs) {
+    /**
+     * Trails of a strike's burning pieces, {@code puffs} long together, of the {@code n}-th age, heat and way to the eye, laid into {@code out} and planned no
+     * further ({@code StrikeRehearsal}). On the client thread, whose caches they use.
+     */
+    static void warm(FarView view, int puffs, int n, Out out) {
         Draw into = new Draw();
         FarSprites.End a = new FarSprites.End(), b = new FarSprites.End();
         StripJoint joint = new StripJoint();
-        Out none = new Out() {
-            @Override public boolean ribbon(FarSprites.End e, FarSprites.End f, int seed, float[] across) { return true; }
-            @Override public void veil(Veil veil, int light) {}
-        };
-        Vec3 at = view.camera().add(view.forward().x() * 40, view.forward().y() * 40, view.forward().z() * 40);
+        double far = 8 + 23 * (n % 6), hot = 2e4 * (1 << n % 7), old = 0.1 * Math.pow(1.35, n % 14);
+        Vec3 at = view.camera().add(view.forward().x() * far, view.forward().y() * far, view.forward().z() * far);
         ua.zentix.incoming.client.fx.smoke.Puffs p = new ua.zentix.incoming.client.fx.smoke.Puffs(
                 SiteAir.STANDARD, 0.5f, 0.5f, 0.5f, 1);
-        for (int i = 0; i < puffs; i++) p.add(i % 3, at.x + i % 3 * 5, at.y + 0.3 * i, at.z + 0.7 * i, 0.05 * i, 2e5, 900, 0.2, 1e-3, 1e-3, 3000, Double.NaN);
-        p.draw(1.2, (ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, alongA, alongB, ageA, ageB) ->
-                strip(into, view, none, ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, 1, alongA, alongB, ageA, ageB, 1, joint, a, b));
+        for (int i = 0; i < puffs; i++) p.add(i % 3, at.x + i % 3 * 5, at.y + 0.3 * i, at.z + 0.7 * i, 0.05 * i, hot, 600 + 100 * (n % 5), 0.2, 1e-3, n % 3 * 1e-3, 3000, Double.NaN);
+        p.draw(0.05 * puffs + old, (ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, alongA, alongB, ageA, ageB) ->
+                strip(into, view, out, ax, ay, az, sigmaA, sootA, dustA, bx, by, bz, sigmaB, sootB, dustB, r, g, bl, 1, alongA, alongB, ageA, ageB, 1, joint, a, b));
         p.end();
         into.forget();
         into.veilClear();

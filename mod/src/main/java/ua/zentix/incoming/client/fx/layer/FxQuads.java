@@ -499,6 +499,13 @@ public final class FxQuads {
         vertex(x + ax - bx, y + ay - by, z + az - bz, s.u0(), s.v1(), r, g, b, a, soft, unfold, light, fog);
     }
 
+    /** The frame's quads far to near, for {@link #screen}. */
+    int[] order() {
+        drawn = sort.sort(keys, n);
+        glowFrom = glowStart(drawn);
+        return drawn;
+    }
+
     /**
      * Sort the frame's quads far to near and upload them for {@link #drawRange} (and the glow pass, {@link #drawGlow});
      * the frame's memory stays for the next frame. false — nothing to draw.
@@ -506,9 +513,7 @@ public final class FxQuads {
     boolean prepare() {
         glowFrom = n;
         if (n == 0) return false;
-        int[] order = sort.sort(keys, n);
-        drawn = order;
-        glowFrom = glowStart(order);
+        int[] order = order();
         long dst = out.reserve(n * QUAD);
         for (int i = 0; i < n; i++) MemoryUtil.memCopy(stage + (long) order[i] * QUAD, dst + (long) i * QUAD, QUAD);
         ByteBufferBuilder.Result result = out.build();

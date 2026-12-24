@@ -210,6 +210,12 @@ public final class Fragments {
         if (rehearsing) {
             Fragment f = new Fragment(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, 0, LIFE_MAX, edge);
             for (int i = 0; i < 8; i++) f.tick();
+            // some go on in the game's own list, with whatever other mods do there, too small to be seen
+            if (RANDOM.nextInt(12) == 0) {
+                f.unseen = true;
+                f.setLifetime(60);
+                Minecraft.getInstance().particleEngine.add(f);
+            }
             return true;
         }
         // no slots — evict the farthest from the camera if farther than the new piece ({@link FarthestPool}): wave travels toward the camera, and
@@ -226,7 +232,7 @@ public final class Fragments {
         return true;
     }
 
-    /** Pieces are made, flown a few ticks and dropped: none is counted, drawn or kept ({@link StrikeRehearsal}). */
+    /** Pieces are made and flown a few ticks: none is counted or seen ({@link StrikeRehearsal}). */
     private static boolean rehearsing;
     /** Pieces of one source in it. */
     private static int tried;
@@ -344,6 +350,7 @@ public final class Fragments {
         private int delay, rest;
         /** First flight tick passed (bounds extracted from blocks). */
         private boolean out;
+        private boolean unseen;
         /** Vertical motion was blocked once: vanilla moves the particle no more ({@code stoppedByCollision}). */
         private boolean stopped;
         /** Hit a block other than from above (ceiling, canopy above): vanilla no longer moves it, but does not set onGround. */
@@ -506,6 +513,7 @@ public final class Fragments {
             if (delay > 0) return;
             float shrink = Mth.clamp((lifetime - age - partial) / SHRINK, 0, 1);
             if (shrink <= 0) return;
+            if (unseen) shrink = 0;
             Vec3 cam = camera.getPosition();
             float box = bbHeight * 0.5f;
             float px = (float) (Mth.lerp(partial, xo, x) - cam.x), py = (float) (Mth.lerp(partial, yo, y) - cam.y + box),

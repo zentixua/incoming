@@ -1,10 +1,12 @@
 package ua.zentix.incoming.client;
 
 import net.neoforged.fml.ModList;
+import ua.zentix.base.api.SiteAir;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.base.api.sound.BlastPulse;
 import ua.zentix.blast.client.BlastMix;
+import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.scene.sound.Envelope;
 import ua.zentix.incoming.nuclear.model.BlastLitter;
@@ -71,6 +73,14 @@ public final class StrikeWarm {
                 BlastSource s = BlastSource.of(w, false);
                 if (!(s.chargeKg() > 0) || s.chargeKg() > 2000) continue;
                 double d = 15 + 12 * i;
+                CloudModel m = new CloudModel(s, SiteAir.STANDARD);
+                double[] light = new double[5];
+                for (double t = 0.01; t < 60; t *= 1.15) {
+                    m.ballLight(t, light);
+                    m.emittedLight(t, light);
+                    sum += m.kelvin(t) + m.radius(t) + m.height(t) + m.ballRadius(t) + m.ballHeight(t) + m.ballKelvin(t) + m.driftX(t) + m.driftZ(t) + m.handoff(t) + m.picture(t)
+                            + m.cooling.sigmaH(t) + m.cooling.sigmaV(t) + m.thermal.sigmaH(t) + m.thermal.kelvin(t) + light[0];
+                }
                 BlastMix.Charge c = BlastSounds.charge(s);
                 double pa = BlastMix.pressure(c, d), phase = BlastMix.phase(c, d);
                 sum += BlastMix.at(c, d).near() + BlastMix.loudness(pa) + ShockAtBody.chemical(s.chargeKg(), s.surface(), d).hashCode() % 2;
