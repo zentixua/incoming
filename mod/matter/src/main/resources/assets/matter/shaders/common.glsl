@@ -6,7 +6,7 @@ struct Brick {
     ivec4 org;      // brick coordinates in its level, level
     ivec4 base;     // atlas texel of the apron corner, flags
     int par, poct;  // parent brick, octant in it (bits x y z)
-    int kids, grain;  // number of children; fourths of the way from its own lumps to the parent's (Brick.grain)
+    int kids, grain;  // number of children; fourths of the way from its own look to the parent's (Brick.grain)
     int child[8];
     int nb[27];     // neighbours of the same level, -1 where none
     int pad;
