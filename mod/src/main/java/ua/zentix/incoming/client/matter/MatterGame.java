@@ -306,7 +306,7 @@ public final class MatterGame {
         for (ClientNuclear.Active a : ClientNuclear.detonations()) nuclear(a);
     }
 
-    /** The detonations' smoke goes, what else hangs in the air is made again as for a joiner; the detonations that are left are to be given anew ({@link #nuclear}). */
+    /** The air anew: the detonations' smoke goes, sources still at work are made again as for a joiner, smoke whose source has ended goes too; the detonations that are left are to be given anew ({@link #nuclear}). */
     public static void again() { MATTER.again(); forget(); }
 
     private static void forget() { for (Matter.Event e : DETONATED) e.stop(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); NUCLEAR.clear(); }
