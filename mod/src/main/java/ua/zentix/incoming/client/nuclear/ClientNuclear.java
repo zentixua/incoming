@@ -548,6 +548,7 @@ public final class ClientNuclear {
         WARNINGS.clear();
         ClientLevel level = Minecraft.getInstance().level;
         long now = level == null ? 0 : level.getGameTime();
+        if (shownAndGone(old.values().stream().filter(a -> a.aged() < lifeTicks(a.d)).map(a -> a.d.id()).toList(), p.detonations())) MatterGame.again();
         for (Detonation d : p.detonations()) {
             // same detonation (respawn, replay position after it): as after seek, dust/pall/storm
             // retain history (cannot repeat the young storm's comparison with fire later)
@@ -560,6 +561,11 @@ public final class ClientNuclear {
         NukeDust.reset();
         NukePall.reset();
         NukeLight.reset();
+    }
+
+    /** Whether the world has forgotten a detonation the client still {@code shows} ({@code /incoming clear}): its smoke must go too. */
+    static boolean shownAndGone(List<Integer> shows, List<Detonation> known) {
+        return shows.stream().anyMatch(id -> known.stream().noneMatch(d -> d.id() == id));
     }
 
     /** A discontinuous marker invalidates the old playback epoch before any queued event can cross its front. */

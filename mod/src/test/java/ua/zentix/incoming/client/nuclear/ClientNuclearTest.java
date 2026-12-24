@@ -423,4 +423,15 @@ class ClientNuclearTest {
         double lag = anchor + (prevTau - anchorAt) - prev;
         assertTrue(lag >= 0 && lag <= 2.5, name + ": lag at the end " + lag);
     }
+
+    /** {@code /incoming clear}: what the client still shows and the world no longer knows takes its smoke with it; a respawn's list with the same ones changes nothing. */
+    @Test
+    void clearedDetonationTakesItsSmoke() {
+        java.util.function.IntFunction<ua.zentix.incoming.nuclear.Detonation> d = id -> new ua.zentix.incoming.nuclear.Detonation(id, new net.minecraft.world.phys.Vec3(0, 64, 0), 64, 15, true, 0, 0, 0, 20_000, 7, 1f, false, .42f,
+                ua.zentix.incoming.nuclear.Detonation.NO_DAY_TIME, false);
+        assertTrue(ClientNuclear.shownAndGone(java.util.List.of(1), java.util.List.of()));
+        assertTrue(ClientNuclear.shownAndGone(java.util.List.of(1, 2), java.util.List.of(d.apply(2))));
+        assertFalse(ClientNuclear.shownAndGone(java.util.List.of(1, 2), java.util.List.of(d.apply(1), d.apply(2), d.apply(3))));
+        assertFalse(ClientNuclear.shownAndGone(java.util.List.of(), java.util.List.of(d.apply(1))));
+    }
 }

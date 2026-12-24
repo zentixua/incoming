@@ -108,6 +108,10 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Boolean>> PLAYER_BROKE = REGISTER.register("player_broke",
             () -> AttachmentType.builder(() -> false).build());
 
+    /** Chunk of a world of 3.15.2 and earlier: number of the detonation whose flash lit fire there; only read ({@link ua.zentix.incoming.legacy.FlashFire}). */
+    public static final Supplier<AttachmentType<Integer>> FLASH_LAYER = REGISTER.register("flash_layer",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
+
     /** Chunk: flash traces on faces — soot and silhouettes ({@link ua.zentix.incoming.nuclear.flash.FlashMarks}); saved with the chunk. */
     public static final Supplier<AttachmentType<ua.zentix.incoming.nuclear.flash.FlashMarks>> FLASH_MARKS = REGISTER.register("flash_marks",
             () -> AttachmentType.builder(() -> ua.zentix.incoming.nuclear.flash.FlashMarks.EMPTY)

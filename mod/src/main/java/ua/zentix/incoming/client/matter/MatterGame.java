@@ -302,9 +302,12 @@ public final class MatterGame {
     /** The air is {@code ticks} older at once (a slept night): what hung in it has moved on with the wind unseen. The detonations are read again. */
     public static void jump(long ticks) {
         if (ticks < LONG) return;
-        MATTER.again(); forget();
+        again();
         for (ClientNuclear.Active a : ClientNuclear.detonations()) nuclear(a);
     }
+
+    /** The detonations' smoke goes, what else hangs in the air is made again as for a joiner; the detonations that are left are to be given anew ({@link #nuclear}). */
+    public static void again() { MATTER.again(); forget(); }
 
     private static void forget() { for (Matter.Event e : DETONATED) e.stop(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); NUCLEAR.clear(); }
 
