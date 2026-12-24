@@ -55,7 +55,7 @@ final class LabMushroom {
             if (storm != null) for (Emitter o : storm.give(t, dt, 7 + n)) { Release l = Release.of(o, X, base, Z, 0, dt); if (l != null) now.add(l); }
             Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius(), (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(cap.radius())} : new float[0]; e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
-            if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && e.time() >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); }
+            if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && e.time() >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             if (List.of(set.getOrDefault("states", "").split(":")).contains(String.valueOf(Math.round(e.time()))) && Math.abs(e.time() - Math.round(e.time())) < dt / 2) LabState.save(e, "mushroom", new File(out, "mushroom-" + Math.round(e.time()) + ".state"));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
                 shot++; profile(e, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(e.time()).x()).average().orElse(0));
@@ -148,6 +148,18 @@ final class LabMushroom {
         }
         for (int q = 0; q < top.length; q++) if (tell && at[q] != null) System.out.println("  low L" + q / 2 + (q % 2 > 0 ? " slit " : " open ") + at[q]);
         return top;
+    }
+
+    /** By level and height (the engine's, in bands of 250 m, the last takes all above): how much dust and smoke there is, how broken it is, and by how much the gas turns there, 1/s. */
+    static void billows(MatterEngine e) {
+        java.nio.FloatBuffer u = volume(e.u), m = volume(e.m), n = volume(e.n), c = volume(e.picture.carried[2]); int P = MatterEngine.PAD, w = e.ax * P, h = e.ay * P, W = e.ax * 10, H = e.ay * 10; int[] on = {4, 4 * w, 4 * w * h}; double[][][] sum = new double[MatterGrid.LEVELS][24][5];
+        for (Brick b : e.grid.at) if (b != null && b.kids < 8) for (int z = 0; z < 16; z += 2) for (int y = 0; y < 16; y += 2) for (int x = 0; x < 16; x += 2) {
+            int sx = b.slot % e.ax, sy = b.slot / e.ax % e.ay, sz = b.slot / (e.ax * e.ay), i = 4 * (((sz * P + z + 1) * h + sy * P + y + 1) * w + sx * P + x + 1), j = 4 * (((sz * 10 + z / 2 + 1) * H + sy * 10 + y / 2 + 1) * W + sx * 10 + x / 2 + 1);
+            float across = MatterGrid.ACROSS[b.level], up = MatterGrid.UP[b.level]; double load = m.get(i) + m.get(i + 1) + m.get(i + 2) + n.get(i) + n.get(i + 1), t = 0; if (load < 1e-4) continue; float[] cell = {across, up, across};
+            for (int a = 0; a < 3; a++) for (int k = 0; k < 3; k++) if (a != k) { double d = (u.get(i + on[k] + a) - u.get(i - on[k] + a)) / (2 * cell[k]); t += d * d; }
+            int band = (int) ((b.y * 16 + y) * up / 250); if (band < 0) continue; double[] q = sum[b.level][Math.min(band, 23)]; q[0] += load; q[1] += load * c.get(j + 3); q[2] += load * Math.sqrt(t); q[3] += load * u.get(i + 1); q[4]++;
+        }
+        for (int l = 0; l < sum.length; l++) for (int k = 0; k < 24; k++) { double[] q = sum[l][k]; if (q[4] > 0) System.out.printf(Locale.ROOT, "  billows L%d %4d m: %5.0f nodes, matter %.3f 1/m, broken %.2f, shear %.3f 1/s, up %.0f m/s%n", l, k * 250, q[4], q[0] / q[4], q[1] / q[0], q[2] / q[0], q[3] / q[0]); }
     }
 
     /** Most air that goes into a cell of hardly any and does not come out, m/s of an open face. */
