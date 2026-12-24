@@ -801,9 +801,16 @@ public final class Collapse {
                 y = best;
                 z = bz;
             }
-            if (caught(x, floor(c[k].y + .25f) + y0, y, z)) {
+            // a fence or a crown stands in the only place left: it stays, and a block laid over it would be one the world never gets
+            Stuff there = at(x, y, z);
+            if (there.hold().weight() > 0 || caught(x, floor(c[k].y + .25f) + y0, y, z)) {
                 crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
                 continue;
+            }
+            if (there.form() != Stuff.Form.VOID) {
+                // grass, a torch: crushed
+                crumbs.add(new Crumb(leave(x, y, z, there), x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, 0, 0, 0));
+                if (frame != null) frame.remove(x, y, z);
             }
             now.put(key(x, y, z), b);
             liesX[b] = x;
