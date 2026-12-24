@@ -36,8 +36,9 @@ float given(int b, vec3 x, vec3 h) {
     for (int k = 0; k < touch[BYBRICK + 2 * b + 1]; k++) {
         int i = touch[touch[BYBRICK + 2 * b] + k];
         vec3 d = x - src[i].p.xyz; if (src[i].kind == COLUMN) d -= src[i].ax * clamp(dot(d, src[i].ax) / max(dot(src[i].ax, src[i].ax), 1e-6), 0., 1.);
-        bool lay = src[i].kind == DISC || src[i].kind == RING; float r = src[i].p.w * (src[i].kind == BALL ? 1.35 : 1.) + 1.5 * h.x, up = lay ? src[i].high + src[i].p.w * .2 + 1.5 * h.y : r;
-        if (abs(d.y) < up && length(lay ? vec3(d.x, 0, d.z) : d) < r) w = 1.;
+        bool lay = src[i].kind == DISC || src[i].kind == RING; float R = max(src[i].p.w, .1), r = R * (src[i].kind == BALL ? 1.35 : 1.) + 1.5 * h.x, low = src[i].high + 1.5 * h.y;
+        // over a disc or a ring it fades up to half its radius and in its outer third: a burning town's would end at one height, a straight line through its cloud
+        if (lay) w = max(w, (1. - smoothstep(low + .1 * R, low + .5 * R, abs(d.y))) * (1. - smoothstep(r - .3 * R, r, length(d.xz)))); else if (length(d) < r) w = 1.;
     }
     for (int k = 0; k < WAVES; k++) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
@@ -113,10 +114,10 @@ void main() {
     float still = there ? brokenAt(b, p) : 0.;
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in
-    // large cells is as broken as one in small; past 16 m that ends, there it is haze
+    // large cells is as broken as one in small, a column kilometres high too
     vec3 lean = (mean(here + vec3(0, h.y, 0)) - mean(here - vec3(0, h.y, 0))) / (2. * h.y); vec3 own = vec3(lean.z, 0., -lean.x);
     w -= own * clamp(dot(w, own) / max(dot(own, own), 1e-9), 0., 1.);        // no more of it than there is: in a room there is none
-    float slow = pow(clamp(h.x, 1., 16.), .667);
+    float slow = pow(max(h.x, 1.), .667);
     float made = max(smoothstep(.08, .8, length(w) * slow), given(bi, here, h)), left = exp(-DT / (CALM * slow));
     // two things in one number: how broken it is, and past 1 how far the phase is drawn out. Smooth old haze shows no lumps to be drawn out
     r2.w = still = max(still * left, made); out_ *= smoothstep(.6, 1., still); vec2 w2 = max(vec2(still), min(4. * out_, 1.)) + max(out_ - .25, 0.) / .75; r0.w = w2.x; r1.w = w2.y;

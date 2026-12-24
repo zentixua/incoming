@@ -67,6 +67,13 @@ public final class OrderStatusRegressionGameTests {
 
     private OrderStatusRegressionGameTests() {}
 
+    /** The world reads its functions before the server's settings: every weapon's line must parse there too ({@code data/incoming/function/every_weapon.mcfunction}). */
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "world_functions")
+    public static void functionsWithOrdersLoadWithTheWorld(GameTestHelper h) {
+        h.assertTrue(h.getLevel().getServer().getFunctions().get(Incoming.id("every_weapon")).isPresent(), "a function with /incoming lines did not load at the start");
+        h.succeed();
+    }
+
     @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_accepted", skyAccess = true)
     public static void commandReadsSingleRoundDuringItsAcceptedEvent(GameTestHelper h) {
         String tag = "reviewAccepted";
