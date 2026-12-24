@@ -362,8 +362,8 @@ public final class OwnerGameTests {
     }
 
     /**
-     * Claim questions with the owner online elsewhere: what the libraries break and light is asked in the owner's name, as
-     * for any player's explosion; what the strike's own follow-ups change is asked with its projectile as the direct source.
+     * Claim questions with the owner online elsewhere: all that a strike changes, by its own follow-ups and by the
+     * libraries, is asked with its projectile as the direct source and never names the owner.
      */
     @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_claims", skyAccess = true)
     public static void claimQueriesKeepTheirAttribution(GameTestHelper h) {
@@ -374,16 +374,19 @@ public final class OwnerGameTests {
         drone.moveTo(at);
         drone.setDeltaMovement(0, -1, 0);
         List<ClaimQuery> queries = new ArrayList<>();
-        List<ua.zentix.base.inside.ClaimQuestion> questions = new ArrayList<>();
+        List<ClaimQuery> later = new ArrayList<>();
         listen(h, ExplosionEvent.Detonate.class, e -> {
-            if (e.getExplosion() instanceof ClaimQuery q && q.center().distanceTo(at) < 64) queries.add(q);
-            if (e.getExplosion() instanceof ua.zentix.base.inside.ClaimQuestion q && q.cause.player() != null && q.cause.player().equals(owner.getUUID())) questions.add(q);
+            if (!(e.getExplosion() instanceof ClaimQuery q)) return;
+            if (q.cause() == null ? q.center().distanceTo(at) < 64 : owner.getUUID().equals(q.cause().player())) (q.cause() == null ? queries : later).add(q);
         });
         Warheads.detonate(level, WeaponType.DRONE, at, drone, owner.getUUID());
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "the strike still runs");
-            h.assertFalse(queries.isEmpty() && questions.isEmpty(), "the strike asked no claim question");
-            for (var q : questions) h.assertTrue(q.getIndirectSourceEntity() == owner, "a library's question does not name the owner");
+            h.assertFalse(later.isEmpty(), "the libraries asked no claim question for the strike");
+            for (ClaimQuery q : later) {
+                h.assertTrue(q.getDirectSourceEntity() != null && q.getDirectSourceEntity().getType() == ModEntities.DRONE.get(), "a library's question lost the projectile as its source");
+                h.assertTrue(q.getIndirectSourceEntity() == null, "a library's question names the owner as its source");
+            }
             for (ClaimQuery q : queries) {
                 // a wreck part that lands asks for itself
                 if (q.getDirectSourceEntity() instanceof ua.zentix.incoming.entity.DebrisEntity) continue;

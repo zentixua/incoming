@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -14,6 +16,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.claim.Claims;
@@ -114,7 +117,7 @@ public final class ClaimGameTests {
             h.assertTrue(glass > 0, "no glass broke beside the claim");
             long[] after = Claims.counters();
             h.assertTrue(after[2] > before[2], "no claim query was refused: the follow-up writers never asked");
-            h.assertTrue(handler.queriesWithEntities == 0, "a claim query carried entities");
+            h.assertTrue(handler.queriesWithEntities == 0, "a claim query for blocks carried entities");
         });
     }
 
@@ -122,6 +125,8 @@ public final class ClaimGameTests {
      * Every writer asks by itself: a handler that filters only claim questions, not the lists of the charges, still keeps
      * the claimed chunks whole (crater, fuel, fire, fragments, glass, bomb cavity, falls, rubble, debris), while the
      * unclaimed side does change. The Shahed and the missile hit two blocks inside the claim, the Grad one block outside it.
+     * Nobody owns the strikes and the handler lets through what has no source, as FTB Chunks without
+     * {@code protect_unknown_explosions}: every question names the projectile, long after it is gone too.
      */
     @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_followups", skyAccess = true)
     public static void followUpsAskByThemselves(GameTestHelper h) {
@@ -132,12 +137,13 @@ public final class ClaimGameTests {
         Map<BlockPos, BlockState> was = RuleGameTests.snapshot(h);
         Handler handler = Handler.install(h, claimed);
         handler.queriesOnly = true;
+        handler.sourcedOnly = true;
         long[] before = Claims.counters();
-        Warheads.detonate(level, WeaponType.DRONE, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge - 2, 12, 14))), null, null,
+        Warheads.detonate(level, WeaponType.DRONE, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge - 2, 12, 14))), projectile(level, ModEntities.DRONE.get()), null,
                 RoundRef.of(UUID.randomUUID(), 0, "b2follow"));
-        Warheads.detonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge - 2, 12, 40))), null, null,
+        Warheads.detonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge - 2, 12, 40))), projectile(level, ModEntities.CRUISE_MISSILE.get()), null,
                 RoundRef.of(UUID.randomUUID(), 1, "b2follow"));
-        Warheads.detonate(level, WeaponType.ROCKET, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge + 1, 12, 26))), null, null,
+        Warheads.detonate(level, WeaponType.ROCKET, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge + 1, 12, 26))), projectile(level, ModEntities.ROCKET.get()), null,
                 RoundRef.of(UUID.randomUUID(), 2, "b2follow"));
         Vec3 surface = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge - 4, 12, 52)));
         BunkerBusterEntity bomb = ModEntities.BUNKER_BUSTER.get().create(level);
@@ -287,7 +293,7 @@ public final class ClaimGameTests {
             long[] at = {h.absolutePos(centre).asLong()};
             h.assertFalse(claims.allows(level, d, key, at, 1), "a lifted claim reopened a chunk the detonation was denied");
             h.assertTrue(handler.queries == asked, "a stored denial asked the handlers again");
-            h.assertTrue(handler.queriesWithEntities == 0, "a claim query carried entities");
+            h.assertTrue(handler.queriesWithEntities == 0, "a claim query for blocks carried entities");
         });
     }
 
@@ -328,6 +334,13 @@ public final class ClaimGameTests {
 
     // ---------------------------------------------------------------- fixture
 
+    /** What brings a strike in, falling. */
+    private static Entity projectile(ServerLevel level, EntityType<?> type) {
+        Entity e = type.create(level);
+        e.setDeltaMovement(0, -1, 0);
+        return e;
+    }
+
     /** Test claim handler: filters every {@code Detonate} by claimed chunk, as Open Parties and Claims and FTB Chunks do. */
     static final class Handler {
         private static Handler active;
@@ -336,6 +349,8 @@ public final class ClaimGameTests {
         boolean cancelStart;
         /** Filter claim questions only; the lists of the charges themselves pass. */
         boolean queriesOnly;
+        /** Explosions without a source entity pass unfiltered. */
+        boolean sourcedOnly;
         int queries, queriesWithEntities, cancelled;
 
         private Handler(LongOpenHashSet claimed) {
@@ -356,14 +371,9 @@ public final class ClaimGameTests {
             return handler;
         }
 
-        /** Ours or the libraries'. */
-        private static boolean question(net.minecraft.world.level.Explosion e) {
-            return e instanceof ClaimQuery || e instanceof ua.zentix.base.inside.ClaimQuestion;
-        }
-
         private static void onStart(ExplosionEvent.Start e) {
             Handler h = active;
-            if (h == null || !h.cancelStart || question(e.getExplosion()) || Warheads.chargeOf(e.getExplosion()) <= 0 && Warheads.rulesOf((ServerLevel) e.getLevel(), e.getExplosion()) == null) return;
+            if (h == null || !h.cancelStart || OwnExplosions.question(e.getExplosion()) || Warheads.chargeOf(e.getExplosion()) <= 0 && Warheads.rulesOf((ServerLevel) e.getLevel(), e.getExplosion()) == null) return;
             e.setCanceled(true);
             h.cancelled++;
         }
@@ -371,14 +381,14 @@ public final class ClaimGameTests {
         private static void onDetonate(ExplosionEvent.Detonate e) {
             Handler h = active;
             if (h == null) return;
-            boolean query = question(e.getExplosion());
+            boolean query = OwnExplosions.question(e.getExplosion());
             if (query) {
                 h.queries++;
-                // a library also asks whom it may hurt; what we ask for blocks carries none
-                if (e.getExplosion() instanceof ClaimQuery && !e.getAffectedEntities().isEmpty()) h.queriesWithEntities++;
+                // bodies are asked about by themselves
+                if (!e.getAffectedBlocks().isEmpty() && !e.getAffectedEntities().isEmpty()) h.queriesWithEntities++;
             }
             if (h.claimed.isEmpty()) return;
-            if (h.queriesOnly && !query) return;
+            if (h.queriesOnly && !query || h.sourcedOnly && e.getExplosion().getDirectSourceEntity() == null) return;
             e.getAffectedBlocks().removeIf(p -> h.claimed.contains(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4)));
         }
     }

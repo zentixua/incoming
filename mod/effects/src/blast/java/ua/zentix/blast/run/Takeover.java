@@ -91,8 +91,9 @@ public final class Takeover {
         for (BlockPos p : blocks) shut.remove(ChunkPos.asLong(p));
         Author author = new Author(x, spared);
         Blasts.ALL.add(level, new Blasts.Waiting(author, cause(level, x), x.center(), Charge.ofPower(x.radius()), bodies, author.weak(level, blocks),
-                x.interactsWithBlocks() && (was.isEmpty() || !blocks.isEmpty()), shut, null));
-        blocks.clear();
+                x.interactsWithBlocks() && (was.isEmpty() || !blocks.isEmpty()), Author.lights(x) && x.interactsWithBlocks() ? List.copyOf(blocks) : List.of(), shut, null));
+        // one that spares blocks has no use for the list but to lay fire: that stays the game's
+        if (x.interactsWithBlocks()) blocks.clear();
         asked = null;
         first = List.of();
         Quiet.make(x);
