@@ -20,7 +20,18 @@ public final class LabCells {
         this.full = full;
     }
 
+    /** Ground up to these heights, read as the game reads land it holds no chunks of ({@link BlockSource#ground}): sixteen heights a chunk. */
+    public static LabCells ground(java.util.function.IntBinaryOperator top) {
+        LabCells c = new LabCells((x, y, z) -> y < top.applyAsInt((x & ~3) + 2, (z & ~3) + 2)); c.top = top; return c;
+    }
+
+    private java.util.function.@org.jetbrains.annotations.Nullable IntBinaryOperator top;
+
     private GasUnit unit(int kind, int sx, int sy, int sz) {
+        if (top != null) {      // most of it is all air or all earth
+            int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE; for (int i = 0; i < 16; i++) { int h = top.applyAsInt(sx * 16 + (i & 3) * 4 + 2, sz * 16 + (i >> 2) * 4 + 2); low = Math.min(low, h); high = Math.max(high, h); }
+            boolean air = high <= sy * 16; if (air || low >= sy * 16 + 16) return units.computeIfAbsent(-1L - kind - (air ? 0 : 5), k -> { short[] ids = new short[4096]; java.util.Arrays.fill(ids, air ? ShapeTable.OPEN : ShapeTable.CLOSED); return pyramid.section(ids, table, kind); });
+        }
         long key = GasBricks.key(sx, sy, sz) * 5 + kind;
         GasUnit known = units.get(key);
         if (known != null) return known;

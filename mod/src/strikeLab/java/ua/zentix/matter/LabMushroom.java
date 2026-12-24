@@ -31,7 +31,7 @@ final class LabMushroom {
     static void run(File out, Map<String, String> set) throws Exception {
         float kt = LabScenes.f(set, "kt", 15), size = LabScenes.f(set, "size", .125f), hob = LabScenes.f(set, "hob", 0), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 120);
         pace = LabScenes.f(set, "pace", 1); boolean surface = hob == 0; double r = FireballModel.maxRadius(kt, surface), top = (hob + CloudModel.stabilizedTop(kt)) * size;
-        float X = LabScenes.f(set, "x", 0), Z = LabScenes.f(set, "z", 0); int base = (int) LabScenes.f(set, "base", 0); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16, base + 32); Ground earth = LabScenes.f(set, "water", 0) > 0 ? Ground.WATER : Ground.TURF; w.ground = earth.dust; w.hills = (x, z) -> base; MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine; e.law.ground = base;
+        float X = LabScenes.f(set, "x", 0), Z = LabScenes.f(set, "z", 0); int base = (int) LabScenes.f(set, "base", 0); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16 - (int) (2 * LabScenes.f(set, "relief", 0)), base + 32); Ground earth = LabScenes.f(set, "water", 0) > 0 ? Ground.WATER : Ground.TURF; w.ground = earth.dust; double relief = LabScenes.f(set, "relief", 0); if (set.containsKey("map")) { var world = map(set.get("map")); int off = (int) LabScenes.f(set, "origin", 0); java.util.function.IntBinaryOperator bare = (x, z) -> world.applyAsInt(x + off, z + off); double town = LabScenes.f(set, "town", 0); w.hills = town > 0 ? (x, z) -> bare.applyAsInt(x, z) + houses(x + off, z + off, town) : bare; } else w.hills = relief > 0 ? (x, z) -> land(x, z, base, relief, LabScenes.f(set, "town", 0)) : (x, z) -> base; if (LabScenes.f(set, "read", 0) > 0) w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine; e.law.ground = base;
         e.law.windX = LabScenes.f(set, "wind", 0); e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.angle = LabScenes.f(set, "angle", .011f); e.law.finest = (int) LabScenes.f(set, "finest", 4);
         List<Emitter> all = new ArrayList<>(Mushroom.of(kt, hob, surface, size, pace, e.law.windX, 0, earth).emitters());
         var body = Mushroom.cap(kt, hob, surface, size, pace, e.law.windX, 0);
@@ -41,8 +41,8 @@ final class LabMushroom {
             e.wave(NuclearHaze.wave(d).wave(), X, Z, 0, 5); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
         }
         LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(new Detonation(1, new Vec3(X, hob * size, Z), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true)) : null;
-        float far = (float) (top * LabScenes.f(set, "far", 1.6f)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2%n", r * size, top, all.stream().mapToDouble(x -> x.total().heat()).sum());
-        e.vast = LabScenes.f(set, "vast", top > 2000 ? 1 : 0) > 0; e.eye(X, base + 30, Z - far);
+        float far = LabScenes.f(set, "dist", (float) (top * LabScenes.f(set, "far", 1.6f))); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2%n", r * size, top, all.stream().mapToDouble(x -> x.total().heat()).sum());
+        e.vast = LabScenes.f(set, "vast", top > 2000 ? 1 : 0) > 0; if (set.containsKey("eyes")) { String[] at = set.get("eyes").split(":"); e.eye(Float.parseFloat(at[0]), Float.parseFloat(at[1]), Float.parseFloat(at[2])); } else e.eye(X, base + 30, Z - far);
         String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0; long t0 = System.nanoTime();
         double dust = LabScenes.f(set, "dust", 1.5f), reach = LabScenes.f(set, "reach", 6) * r * size;
         // goes on from a state saved before, whatever its cells
@@ -55,6 +55,8 @@ final class LabMushroom {
             if (storm != null) for (Emitter o : storm.give(t, dt, 7 + n)) { Release l = Release.of(o, X, base, Z, 0, dt); if (l != null) now.add(l); }
             Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius(), (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(cap.radius())} : new float[0]; e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
+            if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && e.time() >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); }
+            if (List.of(set.getOrDefault("states", "").split(":")).contains(String.valueOf(Math.round(e.time()))) && Math.abs(e.time() - Math.round(e.time())) < dt / 2) LabState.save(e, "mushroom", new File(out, "mushroom-" + Math.round(e.time()) + ".state"));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
                 shot++; profile(e, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(e.time()).x()).average().orElse(0));
                 lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(X, base + 30, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50)); else lab.shoot(0, 2, -1.7f * law, 0, .5f * law, 0, 50); lab.save("mushroom", 4);
@@ -92,6 +94,26 @@ final class LabMushroom {
         lab.save("storm", 2);
     }
 
+    /** A height map: a square of big-endian shorts, 16 m apart, its middle at 0 0; sea bed beyond it. */
+    private static java.util.function.IntBinaryOperator map(String file) throws java.io.IOException {
+        java.nio.ShortBuffer h = java.nio.ByteBuffer.wrap(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(file))).asShortBuffer(); int n = (int) Math.sqrt(h.remaining());
+        return (x, z) -> { int i = Math.floorDiv(x, 16) + n / 2, k = Math.floorDiv(z, 16) + n / 2; return i < 0 || k < 0 || i >= n || k >= n ? 63 : h.get(k * n + i); };
+    }
+
+    /** Houses up to {@code town} m high on a third of the land round the middle, 12 m wide. */
+    static int houses(int x, int z, double town) {
+        int a = Math.floorDiv(x, 12), b = Math.floorDiv(z, 12); long q = (a * 73856093L ^ b * 19349663L) * 0x9E3779B97F4A7C15L >>> 40;
+        return Math.hypot(x, z) < 2700 && q % 3 == 0 ? (int) (town * (.2 + .8 * (q >> 4 & 255) / 255.)) : 0;
+    }
+
+    /** An island of hills up to {@code relief} m high in a sea at the world's height 62, with houses up to {@code town} m high round its middle. */
+    private static int land(int x, int z, int base, double relief, double town) {
+        double h = relief * (Math.sin(x / 170.) * Math.cos(z / 130.) + .3 * Math.sin(x / 23. + z / 31.)), r = Math.hypot(x, z); int g = base + (int) Math.round(h);
+        int a = Math.floorDiv(x, 24), b = Math.floorDiv(z, 24); long q = (a * 73856093L ^ b * 19349663L) * 0x9E3779B97F4A7C15L >>> 40;
+        if (r < 1200 && Math.floorMod(x, 24) < 16 && Math.floorMod(z, 24) < 14 && q % 3 > 0) g += (int) (town * (.2 + .8 * (q >> 4 & 255) / 255.));
+        return Math.max(g, 62);
+    }
+
     /** Where the cloud's own water and dust are, beside the law, in metres of life: half-width by height, the top 2 % of it, and how far the wind has it there, blocks, beside where its lift is given. */
     private static void profile(MatterEngine e, double kt, double hob, boolean surface, double size, double top, double given) {
         int n = 24; double[] m = new double[n], r = new double[n], x = new double[n]; double all = 0, b = 1e6, step = 1.5 * top / n;
@@ -112,6 +134,20 @@ final class LabMushroom {
         for (int l = 0; l < top.length; l++) if (of[l] != null) { int i = at[l], t = i / 4, x = t % w % pad - 1, y = t / w % h % pad - 1, z = t / w / h % pad - 1; Brick b = of[l]; float c = MatterGrid.ACROSS[l], up = MatterGrid.UP[l];
             System.out.printf(Locale.ROOT, "  L%d %.0f m/s (%.0f %.0f %.0f) at %.0f %.0f %.0f, cell %d %d %d, open %.3f %.3f %.3f in %.3f, heat %.3f soot %.2g%n", l, top[l], u.get(i), u.get(i + 1), u.get(i + 2), (b.x * 16 + x + .5) * c, (b.y * 16 + y + .5) * up, (b.z * 16 + z + .5) * c, x, y, z, a.get(i), a.get(i + 1), a.get(i + 2), a.get(i + 3), m.get(i + 3), m.get(i)); 
             for (int c0 = -1; c0 < 2; c0++) for (int k = 1; k >= -2; k--) { int j = i + 4 * w * k + 4 * c0; if (k == 1) System.out.println("   x" + c0); System.out.printf(Locale.ROOT, "     y%+d open %.3f %.3f %.3f in %.3f, high x %.3f z %.3f, p %.3f, u %.1f %.1f %.1f src %.2g, high %.1f %.1f, heat %.3f%n", k, a.get(j), a.get(j + 1), a.get(j + 2), a.get(j + 3), a.get(j + 4), a.get(j + 4 * w * h + 2), p.get(j), u.get(j), u.get(j + 1), u.get(j + 2), u.get(j + 3), u.get(j + 4), u.get(j + 4 * w * h + 2), m.get(j + 3)); } }
+    }
+
+    /** The fastest air beside the ground, by level: over faces only partly open and over open faces of cells with a shut or partly open one. */
+    static float[] lowest(MatterEngine e, boolean tell) {
+        java.nio.FloatBuffer u = volume(e.u), a = volume(e.a), m = volume(e.m); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; int[] on = {4, 4 * w, 4 * w * h}; float[] top = new float[2 * MatterGrid.LEVELS]; String[] at = new String[top.length];
+        for (Brick b : e.grid.at) if (b != null) for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * w + b.slot % e.ax * MatterEngine.PAD + x + 1); boolean walls = false;
+            for (int k = 0; k < 3; k++) walls |= a.get(i + k) < 1 || a.get(i + on[k] + k) < 1; if (!walls) continue;
+            for (int k = 0; k < 3; k++) { float o = a.get(i + k), v = Math.abs(u.get(i + k)); if (o <= 0) continue; int q = 2 * b.level + (o < 1 ? 1 : 0); if (v <= top[q]) continue; top[q] = v; float c = MatterGrid.ACROSS[b.level], up = MatterGrid.UP[b.level];
+                at[q] = String.format(Locale.ROOT, "%.1f m/s by %d at %.0f %.0f %.0f, open %.3f %.3f %.3f/%.3f %.3f %.3f in %.3f, u %.1f %.1f %.1f/%.1f %.1f %.1f, heat %.3f, child %b", u.get(i + k), k, (b.x * 16 + x + .5) * c, (b.y * 16 + y + .5) * up, (b.z * 16 + z + .5) * c, a.get(i), a.get(i + 1), a.get(i + 2), a.get(i + on[0]), a.get(i + on[1] + 1), a.get(i + on[2] + 2), a.get(i + 3),
+                    u.get(i), u.get(i + 1), u.get(i + 2), u.get(i + on[0]), u.get(i + on[1] + 1), u.get(i + on[2] + 2), m.get(i + 3), b.kids > 0); }
+        }
+        for (int q = 0; q < top.length; q++) if (tell && at[q] != null) System.out.println("  low L" + q / 2 + (q % 2 > 0 ? " slit " : " open ") + at[q]);
+        return top;
     }
 
     /** Most air that goes into a cell of hardly any and does not come out, m/s of an open face. */

@@ -74,9 +74,9 @@ All levels step together at 1/20 s: coarse levels hold few bricks, and one clock
 different length. A frame takes the steps that are due (at most three, then the past is let go), and a moment whose gas or
 speed would cross more than about four of the finest cells is cut into up to six parts.
 
-1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). A slit, a face less than a quarter open, gets only its share of the correction:
-   a jet does not close again behind one, so what the air gained on its way in is lost (Borda and Carnot). With all of it back, a draught between hills, whose coarse cells are joined by such
-   faces, grew by 2 m/s each second for as long as a fire storm burned.
+1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). Beside a wall, a face where the air is faster than both
+   before and behind it gets no correction: a jet does not close again behind an opening, so what the air gained on its way in is lost there (Borda and Carnot). With the correction it got
+   that back, and a lasting draught between houses or hills went ever faster, by the square of its speed: 12 m/s a hundred seconds into a fire storm, 600 two minutes later.
 2. **Matter and heat:** flux-form semi-Lagrangian, one axis at a time (Lin and Rood 1996), van Leer slopes, each pass
    dividing by the air mass left by the passes before it, so uniform matter stays uniform. A flux stops at a closed face.
    Total matter is exact at any step length, never negative. Rounding to half floats is stochastic, in every pass that adds to a cell (`grain`, `grown`): plain rounding lost
@@ -88,7 +88,7 @@ speed would cross more than about four of the finest cells is cut into up to six
    players who saw the same first strike while the wind holds. Without them old heads and rings keep their shape for minutes. A cell takes the waves at least four cells long.
 5. **Pressure:** the levels are the multigrid. Coarse first, each level starts from the pressure of the one above plus its own
    detail of the last step and relaxes it (red-black, neighbour bricks read each other in every half-sweep); closed faces have
-   no flow, the outer edge takes the coarse level's pressure. Every cell with an open face has a pressure, however little air it holds, also when a byte rounds that to none: without one, air
+   no flow, the outer edge takes the coarse level's pressure, of its cells with air only (read with the ground's, it drew a draught along the ground wherever a level ends). Every cell with an open face has a pressure, however little air it holds, also when a byte rounds that to none: without one, air
    went in by the face and came out nowhere, 3 m/s faster each second (`run.sh hills`). No brick skips it: haze over a ridge without pressure piles up
    ×15 in half a minute (measured), with it ×1.0.
 6. **Settling:** coarse dust falls at its Stokes speed, lies down on upper faces and leaves the air.

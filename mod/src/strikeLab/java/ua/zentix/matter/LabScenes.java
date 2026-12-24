@@ -143,6 +143,21 @@ final class LabScenes {
         System.out.printf(Locale.ROOT, "%s: cover %.4f before, at least %.4f in %d frames, bricks %s%n", good ? "vast" : "FAILED vast", before, least, frames, Arrays.toString(e.bricksByLevel())); if (!good) System.exit(1);
     }
 
+    /** A burning quarter of close houses in the coarse cells of a detonation: the draughts between them blow for as long as it burns, and no faster with time. {@code town=} height of the houses, m. */
+    static void draught(Map<String, String> set) throws Exception {
+        double town = f(set, "town", 35), side = f(set, "side", 200); int fires = (int) f(set, "fires", 60); float end = f(set, "end", 90), dt = f(set, "dt", .2f), mw = f(set, "mw", 20);
+        LabWorld w = new LabWorld(-64, -64, 128, 128, 48, 112); w.hills = (x, z) -> 64 + LabMushroom.houses(x, z, town); w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills);
+        MatterLab lab = new MatterLab(w, (int) f(set, "slots", 128), new File(".")); MatterEngine e = lab.engine; e.vast = true; int fine = e.law.finest = (int) f(set, "finest", 6); e.law.windX = f(set, "wind", -3); e.law.ground = 64; e.eye(0, 90, 0);
+        java.util.Random r = new java.util.Random(5); float[] x = new float[fires], z = new float[fires]; for (int i = 0; i < fires; i++) { x[i] = (float) (side * (2 * r.nextDouble() - 1)); z[i] = (float) (side * (2 * r.nextDouble() - 1)); }
+        double heat = mw * 1e6 * Amounts.G / (Amounts.RHO * Amounts.CP * Amounts.T); int n = 0;
+        while (e.time() < end) {
+            List<Release> now = new ArrayList<>(); for (int i = 0; i < fires; i++) now.add(new Release(x[i], w.hills.applyAsInt((int) x[i], (int) z[i]), z[i], Shape.disc(0, 0, 0, 7, 5), new Amounts(3 * dt, 0, 0, 0, 0, heat * dt, 0, 0, 0, 0, 0), 0, 7 + i + n * fires, Ground.TOWN.dust, false));
+            e.step(dt, now); if (++n % Math.round(10 / dt) == 0) { lab.log("draught"); if (f(set, "where", 0) > 0) LabMushroom.lowest(e, true); }
+        }
+        float[] top = LabMushroom.lowest(e, false); float most = 0; for (int q = 2 * fine; q < 2 * fine + 4; q++) most = Math.max(most, top[q]);
+        boolean good = most > 1 && most < 7; System.out.printf(Locale.ROOT, "%s: %.1f m/s between houses after %.0f s%n", good ? "draught" : "FAILED draught", most, e.time()); if (!good) System.exit(1);
+    }
+
     /** Wind over hills in coarse cells, whose faces are open to cells that hold hardly any air or none: as much comes out of each as goes in. */
     static void hills() throws Exception {
         LabWorld w = new LabWorld(636, -64, 128, 128, -71, 97); w.hills = (x, z) -> 65 + (int) Math.round(60 * (Math.sin(x / 170.) * Math.cos(z / 130.) + .3 * Math.sin(x / 23. + z / 31.)));
