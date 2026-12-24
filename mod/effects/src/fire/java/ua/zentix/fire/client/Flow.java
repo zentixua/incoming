@@ -36,7 +36,7 @@ final class Flow {
     private static final String[] PARTS = {"curl", "advect", "div", "jacobi", "project", "clear", "empty", "look"};
     private static final int CURL = 0, ADVECT = 1, DIV = 2, JACOBI = 3, PROJECT = 4, CLEAR = 5, EMPTY = 6, LOOK = 7, PRESSURE = 5;
     /** How slowly plain steps of the pressure would end, 0..1: how far each is carried on follows from it. */
-    private static final double SLOW = .95;
+    private static final double SLOW = .9;
     /** Seconds a parcel burns; how fast it cools, 1/s; its lift, m/s² (hot gas: 1.7 g); curl; push off the face, m/s²; swelling, 1/s: tuned by the picture. */
     private static final float LIFE = .85f, COOL = 1.5f, LIFT = 17, SWIRL = 5, GUSH = 30, SWELL = 2.5f;
 
@@ -356,7 +356,8 @@ final class Flow {
         GL20.glUniformMatrix4fv(name(draw, "I"), false, new Matrix4f(m).invert().get(all));
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
         GlStateManager._bindTexture(0);
-        done();
+        // not the images: they are OwnLight's, and the next box writes into them too
+        apart();
         GlStateManager._glBindVertexArray(0);
     }
 
@@ -389,8 +390,12 @@ final class Flow {
     }
 
     private static void done() {
-        for (int i = 5; i >= 0; i--) read(i, 0);
+        apart();
         for (int i = 0; i < 2; i++) GL42.glBindImageTexture(i, 0, 0, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_RGBA16F);
+    }
+
+    private static void apart() {
+        for (int i = 5; i >= 0; i--) read(i, 0);
         GlStateManager._glUseProgram(0);
     }
 
