@@ -44,6 +44,19 @@ final class FirstDraws {
     private static final AtomicBoolean READY = new AtomicBoolean();
     /** Longest the code is run beforehand, ns. */
     private static final long CODE = 400_000_000;
+    /** Times a piece is drawn beforehand, in the player's view and in the sun's (est.: Java has its best code after some ten thousand faces). */
+    private static final int PLAYS = 240;
+    /** A piece of brick, planks and glass; none yet. */
+    @Nullable
+    private static volatile PieceMesh made;
+    private final int[] played = new int[2];
+
+    /** The piece to draw unseen in this view, null: enough of it, or it is not made yet. */
+    @Nullable
+    PieceMesh play(boolean sun) {
+        PieceMesh m = made;
+        return m == null || played[sun ? 1 : 0]++ >= PLAYS ? null : m;
+    }
 
     /** By kind the programs it was drawn with, the player's view and then the sun's; a camera's view may use others than the player's. */
     private final List<Set<ShaderInstance>> drawn = Stream.generate(FirstDraws::none).limit(KINDS.size() + CAST).toList();
@@ -117,43 +130,10 @@ final class FirstDraws {
             }
             long until = System.nanoTime() + CODE;
             try {
-                while (System.nanoTime() < until) FallsShown.rehearse(new PieceMesh(states, data, stood, x, y, z, 1.5f, 1.5f, 1.5f));
+                while (System.nanoTime() < until) made = new PieceMesh(states, data, stood, x, y, z, 1.5f, 1.5f, 1.5f);
             } catch (RuntimeException e) {
                 DestructionMod.LOG.debug("Pieces are drawn unprepared", e);
             }
         });
     }
-
-    /** Takes corners and keeps none. */
-    static final VertexConsumer NOWHERE = new VertexConsumer() {
-        @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setColor(int r, int g, int b, int a) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv(float u, float v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv1(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv2(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            return this;
-        }
-    };
 }

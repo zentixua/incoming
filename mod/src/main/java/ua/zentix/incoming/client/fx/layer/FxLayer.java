@@ -434,6 +434,11 @@ public final class FxLayer {
     /** A profile without darkness or foam. */
     private static final float[] NOTHING = new float[WaterDecal.SAMPLES];
 
+    /** Orders and plans quads nobody draws, as this frame's were ({@code StrikeRehearsal}). */
+    public static void rehearseOrder(FxQuads q) {
+        HalfPass.rehearse(q, VIEW_PROJECTION, Math.max(1, GlStateManager.Viewport.width()), Math.max(1, GlStateManager.Viewport.height()));
+    }
+
     /**
      * An invisible quad before the eye (no light, no occluder) that sends the frame through {@code pass}: the quads' own with a source's
      * probe, which the quad takes; the half-resolution target (a veil wide on screen); the glow (a glowing quad of no light, too large

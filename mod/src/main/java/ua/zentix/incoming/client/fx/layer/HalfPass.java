@@ -377,6 +377,18 @@ final class HalfPass {
         s.clear();
     }
 
+    /** The order and the plan of quads nobody draws ({@code StrikeRehearsal}), after the frame's own. */
+    static void rehearse(FxQuads q, Matrix4fc viewProjection, int w, int h) {
+        int n = q.size();
+        if (n == 0) return;
+        q.order();
+        boolean[] half = new boolean[n];
+        int[] at = new int[4 * n], trail = new int[n];
+        PLAN.begin((w + TILE - 1) / TILE, (h + TILE - 1) / TILE);
+        q.screen(viewProjection, w, h, TILE, WIDE, half, at, trail);
+        PLAN.classify(half, at, trail, n);
+    }
+
     /**
      * Draw the layer's quads (sorted and uploaded, {@link FxQuads#prepare}) with layer shader s onto the bound w×h frame:
      * full-resolution quads and smoke behind its tile's cut onto the frame, smoke in front of it into the target, then the

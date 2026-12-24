@@ -317,6 +317,11 @@ public final class FallsShown {
         RenderType first = firsts.next(buffers, null);
         if (first != null) buffers.endBatch(first);
         else if (Minecraft.getInstance().level != null && !firsts.cracks(Minecraft.getInstance().level)) firsts.bits(Minecraft.getInstance().level, eye);
+        PieceMesh play = firsts.play(false);
+        if (play != null) for (PieceMesh.Layer l : play.layers) {
+            put(buffers, null, l, unseen(play));
+            buffers.endBatch(l.type());
+        }
         if (all.isEmpty()) return;
         long t = System.nanoTime();
         for (RenderType type : draw(buffers, null, eye, view)) buffers.endBatch(type);
@@ -326,6 +331,8 @@ public final class FallsShown {
     /** The same bodies into the shadow map of a shader pack. */
     void shadows(MultiBufferSource buffers, PoseStack.Pose sun, Frustum view, Vec3 eye) {
         firsts.next(buffers, sun);
+        PieceMesh play = firsts.play(true);
+        if (play != null) for (PieceMesh.Layer l : play.layers) put(buffers, sun, l, unseen(play));
         if (!all.isEmpty()) draw(buffers, sun, eye, view);
     }
 
@@ -390,9 +397,10 @@ public final class FallsShown {
         return LevelRenderer.getLightColor(level, p);
     }
 
-    /** Draws it nowhere, for the machine to know the way. */
-    static void rehearse(PieceMesh m) {
-        for (PieceMesh.Layer l : m.layers) put(type -> FirstDraws.NOWHERE, null, l, new Placed(m, new Matrix3f().rotateX(1), 2, 3, 4));
+    /** Turned some way before the eye, a thousandth of a millimetre big. */
+    private Placed unseen(PieceMesh m) {
+        Vector3f to = Minecraft.getInstance().gameRenderer.getMainCamera().getLookVector();
+        return new Placed(m, new Matrix3f().rotateXYZ(random.nextFloat() * 6, random.nextFloat() * 6, 0).scale(1e-6f), to.x * 4, to.y * 4, to.z * 4);
     }
 
     private static int put(MultiBufferSource buffers, @Nullable PoseStack.Pose sun, PieceMesh.Layer l, Placed at) {
