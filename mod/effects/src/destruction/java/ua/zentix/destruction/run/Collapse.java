@@ -382,8 +382,8 @@ public final class Collapse {
         }
         for (int i = 0; i < px.size(); i++) {
             int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
-            // a place only weakened is a place to look at, not a block gone
-            if (!at(x, y, z).solid()) frame.remove(x, y, z);
+            // a place only weakened is a place to look at, not a block gone; where one went, rubble may lie by now
+            if (pending.containsKey(key(x, y, z)) || !at(x, y, z).solid()) frame.remove(x, y, z);
         }
         px.clear();
         py.clear();
@@ -790,7 +790,8 @@ public final class Collapse {
                     int q = i + off & 3, nx = x + (q == 0 ? 1 : q == 1 ? -1 : 0), nz = z + (q == 2 ? 1 : q == 3 ? -1 : 0);
                     if (at(nx, y, nz).solid()) continue;
                     int ny = lowest(nx, y, nz);
-                    if (ny < best) {
+                    // a heap leans on a fence, it does not run into it
+                    if (ny < best && at(nx, ny, nz).hold().weight() <= 0) {
                         best = ny;
                         bx = nx;
                         bz = nz;
