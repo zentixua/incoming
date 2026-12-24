@@ -45,6 +45,8 @@ public final class NukeDust {
      * light plates ({@code Fragments.Kind.LEAF}) that wind can carry; clods of dirt are too heavy.
      */
     private static final double TEARS_PSI = 1.5;
+    /** Litter blows past a body on the ground at most this high over it, blocks, even where the wave lofts no layer (est.: gusts toss leaves a house high). */
+    private static final double TOSSED = 8;
     /** Maximum front speed used for litter, blocks per tick: near ground zero the front travels tens of blocks per tick. */
     private static final double FRONT_SPEED = 4;
     /**
@@ -221,6 +223,11 @@ public final class NukeDust {
         return s.is(BlockTags.LEAVES) || s.is(BlockTags.DIRT);
     }
 
+    /** Whether the wave carries litter {@code above} blocks over the ground it tore it from, in a lofted layer {@code layer} blocks high: none flies past a viewer high in the air. */
+    static boolean reaches(double above, double layer) {
+        return above <= Math.max(layer, TOSSED);
+    }
+
     /**
      * One tick of wall passage: ground litter flies away from ground zero.
      */
@@ -238,6 +245,7 @@ public final class NukeDust {
         wind.at(ear.x, ear.y, ear.z, air);
         Vec3 away = new Vec3(ear.x - d.burst().x, 0, ear.z - d.burst().z);
         away = away.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : away.normalize();
+        double layer = a.wall.wall(a.seconds(0)).height();
         int n = (int) (Mth.clamp(psi * 12, 12, 90) * (1 - age / 60.0));
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int i = 0; i < n; i++) {
@@ -250,6 +258,7 @@ public final class NukeDust {
                 LevelChunk chunk = level.getChunkSource().getChunk(bx >> 4, bz >> 4, false);
                 if (chunk == null) continue;
                 m.set(bx, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, bx & 15, bz & 15), bz);
+                if (!reaches(p.y - m.getY(), layer)) continue;
                 BlockState cover = chunk.getBlockState(m);
                 if (litter(cover)) Fragments.torn(level, cover, m, Fragments.Kind.LEAF, p.x, Math.max(p.y, m.getY() + 1.2), p.z, air[0], 0, air[2], 0,
                         wind, 0, false);
