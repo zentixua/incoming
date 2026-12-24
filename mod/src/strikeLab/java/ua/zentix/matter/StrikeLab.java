@@ -35,6 +35,7 @@ public final class StrikeLab {
             case "pieces" -> LabScenes.pieces();
             case "vast" -> LabScenes.vast();
             case "corner" -> LabScenes.corner();
+            case "hills" -> LabScenes.hills();
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
             case "check" -> LabScenes.check(set);

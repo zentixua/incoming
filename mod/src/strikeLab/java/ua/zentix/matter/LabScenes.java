@@ -143,6 +143,15 @@ final class LabScenes {
         System.out.printf(Locale.ROOT, "%s: cover %.4f before, at least %.4f in %d frames, bricks %s%n", good ? "vast" : "FAILED vast", before, least, frames, Arrays.toString(e.bricksByLevel())); if (!good) System.exit(1);
     }
 
+    /** Wind over hills in coarse cells, whose faces are open to cells that hold hardly any air or none: as much comes out of each as goes in. */
+    static void hills() throws Exception {
+        LabWorld w = new LabWorld(636, -64, 128, 128, -71, 97); w.hills = (x, z) -> 65 + (int) Math.round(60 * (Math.sin(x / 170.) * Math.cos(z / 130.) + .3 * Math.sin(x / 23. + z / 31.)));
+        MatterLab lab = new MatterLab(w, 256, new File(".")); MatterEngine e = lab.engine; e.vast = true; e.law.finest = 7; e.law.windX = 8; e.law.ground = 65; e.eye(700, 95, -3000);
+        for (int k = 0; k < 60; k++) e.step(.2f, List.of(new Release(700, 65, 0, Shape.disc(0, 0, 0, 2100, 15), new Amounts(3e6, 0, 0, 0, 0, 3e6, 0, 0, 0, 0, 0), 0, 7 + k, Ground.TURF.dust, false)));
+        float leak = LabMushroom.leak(e); boolean good = leak < .2 && e.worstDivergence < .1;
+        System.out.printf(Locale.ROOT, "%s: leak %.2f m/s, divergence %.3f 1/s, speed %.0f m/s, bricks %s%n", good ? "hills" : "FAILED hills", leak, e.worstDivergence, e.topSpeed, Arrays.toString(e.bricksByLevel())); if (!good) System.exit(1);
+    }
+
     private static double cover(MatterLab lab) {
         lab.screen().forget(); lab.frame(new float[]{0, 8, -40, 0, 8, 0, 60}, null, 0, 0, false); float[] p = pixels(lab.screen().picture, lab.width, lab.height); double a = 0;
         for (int i = 3; i < p.length; i += 4) a += 1 - p[i]; return a * 4 / p.length;
