@@ -15,7 +15,7 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Craft;
-import ua.zentix.incoming.api.ClaimQuery;
+import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.incoming.warhead.Warheads;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.base.api.WorldClock;
@@ -92,8 +92,8 @@ public final class Blackouts {
      */
     public static void onExplosion(ExplosionEvent.Detonate e) {
         if (!(e.getLevel() instanceof ServerLevel level)) return;
-        // Incoming's claim question is no explosion (api.ClaimQuery)
-        if (e.getExplosion() instanceof ClaimQuery) return;
+        // a claim question is no explosion
+        if (OwnExplosions.question(e.getExplosion())) return;
         // a strike's explosion follows the rules its order was made under; any other explosion, the config now
         StrikeRules rules = Warheads.rulesOf(level, e.getExplosion());
         if (!(rules != null ? rules : StrikeRules.live()).grid()) return;

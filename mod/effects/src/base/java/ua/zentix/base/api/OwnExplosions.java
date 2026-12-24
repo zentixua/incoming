@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.world.level.Explosion;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.base.inside.ClaimQuestion;
 
 /**
  * Tells our explosions from everyone else's in the game's explosion events. Whoever takes ordinary explosions over must leave ours alone, and
@@ -33,14 +32,14 @@ public final class OwnExplosions {
         return question(explosion) || OURS.containsKey(explosion);
     }
 
-    /** No explosion at all: {@link BlockWriter} asks claim protection which blocks may change. */
+    /** No explosion at all: claim protection is asked which blocks may change, or which bodies may be hurt. */
     public static boolean question(Explosion explosion) {
-        return explosion instanceof ClaimQuestion;
+        return explosion instanceof ClaimAsk;
     }
 
-    /** Null: not ours. */
+    /** Null: not ours, or a question whose asker has not said. */
     public static @Nullable Cause cause(Explosion explosion) {
-        if (explosion instanceof ClaimQuestion q) return q.cause;
+        if (explosion instanceof ClaimAsk q) return q.cause();
         Own own = OURS.get(explosion);
         return own == null ? null : own.cause;
     }
