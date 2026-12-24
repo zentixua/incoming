@@ -180,6 +180,26 @@ public final class FxViews {
 
     public static int depth(int primary) { return scope == null || scope.entry == null ? primary : scope.entry.key.depth; }
 
+    /** What a view is drawn into. */
+    public record Surface(int framebuffer, int depth, int width, int height) {
+        public void bind() {
+            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
+            GlStateManager._viewport(0, 0, width, height);
+        }
+    }
+
+    /** That of the view this camera draws now; null: a view that gets nothing of ours. */
+    public static @Nullable Surface surface(Camera camera) {
+        if (secondary(camera)) {
+            if (scope == null || scope.entry == null || scope.camera != camera) return null;
+            Target t = scope.entry.key;
+            return new Surface(t.framebuffer, t.depth, t.width, t.height);
+        }
+        if (scope != null) return null;
+        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+        return new Surface(main.frameBufferId, main.getDepthTextureId(), main.width, main.height);
+    }
+
     /** Full-view coordinates, including while drawing into the half-resolution smoke or bloom target. */
     public static void screenSize(ShaderInstance shader) {
         if (scope != null && scope.entry != null) {

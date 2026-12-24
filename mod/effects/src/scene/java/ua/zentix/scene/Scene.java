@@ -29,6 +29,7 @@ import ua.zentix.matter.Solid;
 import ua.zentix.matter.Surroundings.Lamps;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.MatterSource;
+import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.OwnLight;
 
 /**
@@ -243,7 +244,8 @@ public final class Scene {
 
     /**
      * For flames and the like, which are not smoke: draws after blocks and creatures, before glass, water and smoke. Test the depth and write it, so that
-     * smoke behind a flame stays behind it. The main target and the event's view are set, depth is tested and written; leave the state as it was.
+     * smoke behind a flame stays behind it. Depth is tested and written, the event's view is set; what to draw into is {@link FxViews#surface}, for the
+     * event may be of a camera feed's own; leave the state as it was.
      * Under a shader pack this comes after the finished frame, water and glass included, still before smoke.
      */
     public static void paint(Consumer<RenderLevelStageEvent> painter) {
@@ -252,8 +254,10 @@ public final class Scene {
 
     /** The host calls it once a frame, at the place in the frame said above. */
     public static void painted(RenderLevelStageEvent e) {
-        if (PAINTERS.isEmpty()) return;
+        if (PAINTERS.isEmpty() || FxViews.surface(e.getCamera()) == null) return;
         OwnLight.take();
+        // a feed's own framebuffer goes on being drawn into
+        FxViews.saveTarget();
         // the game has put its view away by the end of the level, and a shader pack leaves depth writes off
         var view = RenderSystem.getModelViewStack();
         view.pushMatrix().set(e.getModelViewMatrix());
@@ -263,6 +267,7 @@ public final class Scene {
         for (var p : PAINTERS) p.accept(e);
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
+        FxViews.restoreTarget();
     }
 
     /**
