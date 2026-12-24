@@ -213,8 +213,8 @@ class DustModelTest {
     @Test
     void nuclearDustRisesPromptlyOnlyNearGroundZero() {
         DustModel.Surface soil = DustModel.Surface.REFERENCE;
-        assertTrue(DustModel.prompt(100, 0, 15, soil) > 0.99, "15 kt at 100 m: suspension");
-        assertTrue(DustModel.prompt(2000, 0, 15, soil) < 0.6, "15 kt at 2 km: mostly saltation");
+        assertTrue(new DustModel.Place(100, 0, 15, true, 20_000).prompt(soil) > 0.99, "15 kt at 100 m: suspension");
+        assertTrue(new DustModel.Place(2000, 0, 15, true, 20_000).prompt(soil) < 0.6, "15 kt at 2 km: mostly saltation");
         for (double r : new double[]{300, 600, 1000}) {
             double paved = DustModel.column(r, 0, 15, true, 20_000, DustModel.Surface.PAVED).mass();
             double ref = DustModel.column(r, 0, 15, true, 20_000, soil).mass();

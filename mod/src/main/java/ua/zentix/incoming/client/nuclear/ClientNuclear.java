@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Mushroom;
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
@@ -673,18 +674,23 @@ public final class ClientNuclear {
         }
     }
 
+    /** Rounds of {@link #warm}: with fewer the code of a burst is not compiled yet, and it takes three times as long. */
+    private static final int WARM = 40;
+
     /**
-     * Warm what detonation builds on the frame thread at packet arrival ({@link Active}: dust wall/pall, dust-layer
-     * laws {@code DustModel}, front-arrival tables): class loading and hotspot compilation for surface
-     * and airbursts. Otherwise first detonation per launch costs three times the frame time. Call in background once per launch
-     * ({@code IncomingClient.login}).
+     * Warm what detonation builds on the frame thread at packet arrival ({@link Active}: dust wall, pall and its ground; the mushroom and the
+     * wave's haze, {@link MatterGame#nuclear}): class loading, tables and compilation, for surface and airbursts. Call in background once
+     * per launch ({@code IncomingClient.login}); about a second of one core.
      */
     public static void warm() {
-        for (boolean surface : new boolean[]{true, false}) {
+        for (int i = 0; i < WARM; i++) {
+            boolean surface = i % 2 == 0;
             Detonation d = new Detonation(-1, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
             new BlastWall(d, false);
-            new PallField(d);
+            PallGround.warm(d, new PallField(d));
+            NuclearHaze.wave(d);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
+            Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);
         }
     }
 

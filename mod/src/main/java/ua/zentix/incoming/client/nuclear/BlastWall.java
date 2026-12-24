@@ -83,7 +83,7 @@ public final class BlastWall {
     private final double[] lifted = new double[NODES], phaseEnd = new double[NODES];
     /**
      * Per node: optical depth of all lofted material over hard ground ({@link DustModel.Surface#PAVED}: rock, roofs, roads, snow),
-     * and the share of dust rising at once behind the front ({@link DustModel#prompt}; the rest develops over
+     * and the share of dust rising at once behind the front ({@link DustModel.Place#prompt}; the rest develops over
      * {@link DustModel#SALTATION_S}).
      */
     private final double[] paved = new double[NODES], prompt = new double[NODES];
@@ -107,12 +107,12 @@ public final class BlastWall {
         double positive = 0, first = 0;
         for (int i = 0; i < NODES; i++) {
             double g = tableM * i / (NODES - 1);
-            DustModel.Column c = DustModel.column(g, hob, d.yieldKt(), d.surface(), d.visibility(), DustModel.Surface.REFERENCE);
-            lifted[i] = c.lifted();
-            paved[i] = DustModel.column(g, hob, d.yieldKt(), d.surface(), d.visibility(), DustModel.Surface.PAVED).lifted();
-            prompt[i] = DustModel.prompt(g, hob, d.yieldKt(), DustModel.Surface.REFERENCE);
-            positive = c.positive();
-            first = Math.max(first, c.first());
+            DustModel.Place at = new DustModel.Place(g, hob, d.yieldKt(), d.surface(), d.visibility());
+            lifted[i] = at.lifted(DustModel.Surface.REFERENCE);
+            paved[i] = at.lifted(DustModel.Surface.PAVED);
+            prompt[i] = at.prompt(DustModel.Surface.REFERENCE);
+            positive = at.positive();
+            first = Math.max(first, at.first());
             phaseEnd[i] = arrival(g) + positive;
             if (i > 0) phaseEnd[i] = Math.max(phaseEnd[i], phaseEnd[i - 1]);
         }

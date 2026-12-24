@@ -171,9 +171,10 @@ public final class PallField {
             destroyed[i] = DustModel.destroyed(BlastModel.psi(d.groundOverpressureKpa(radius(i))));
             spray[i] = WaterModel.spray(wind);
             sprayFrom[i] = Math.max(1, d.blocks(WaterModel.sprayHeight(wind)));
-            columns[i] = DustModel.column(rm, hob, y, d.surface(), d.visibility(), surface);
+            DustModel.Place at = new DustModel.Place(rm, hob, y, d.surface(), d.visibility());
+            columns[i] = at.column(surface);
             double soil = columns[i].mass();
-            paved[i] = soil > 0 ? Math.min(1, DustModel.column(rm, hob, y, d.surface(), d.visibility(), DustModel.Surface.PAVED).mass() / soil) : 1;
+            paved[i] = soil > 0 ? Math.min(1, at.mass(DustModel.Surface.PAVED) / soil) : 1;
             ceiling[i] = Math.max(MIN_TOP_BLOCKS, d.blocks(columns[i].ceiling()));
             fire[i] = ignite <= 0 ? 0 : 1 - smooth(ignite * 0.85, ignite * 1.05, rm);
             last = Math.max(last, arrival[i] + 20 * d.scale() * settledBy(columns[i]));
