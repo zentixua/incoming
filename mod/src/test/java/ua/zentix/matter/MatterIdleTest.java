@@ -34,4 +34,12 @@ class MatterIdleTest {
         assertTrue(Matter.rests(true, false, true));
         assertFalse(Matter.rests(false, false, true));
     }
+
+    /** Far from its origin a float has steps of centimetres and the smoke goes in blocks; within the reach of the largest cloud nothing is dropped. */
+    @Test
+    void aLeapAcrossTheWorldBeginsAnew() {
+        assertTrue(Matter.far(1e6, 0) && Matter.far(0, -1e6));
+        assertFalse(Matter.far(20_000, -20_000));
+        assertTrue(Math.ulp(65536f) < .01f);
+    }
 }

@@ -23,7 +23,7 @@ import java.util.Set;
 public final class MatterEngine {
     /** Atlas width of a brick with its apron. */
     static final int PAD = 18;
-    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 17;
+    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 18;
     /** Sources a step takes. */
     static final int MOST = 1024;
 
@@ -110,6 +110,8 @@ public final class MatterEngine {
     /** How often the air was clean before the matter now in it, and before that of the last reading. */
     private int clouds, cloud;
     public double worstDivergence, topSpeed;
+    /** Of the matter alone, against the wind and against the ground, whichever is less, m/s: how fast anything pulls it about. */
+    public double race;
     /** Mean height of soot and fine dust over the ground, m. */
     public double height;
     /** Cells that hold no number. */
@@ -872,7 +874,7 @@ public final class MatterEngine {
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, Brick[] of) {
-        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
         for (Brick b : of) if (b != null) {
@@ -887,7 +889,7 @@ public final class MatterEngine {
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
             int sides = d.get(i + 2); broken += d.get(i + 6);
             if (b.kids == 0) {
-                worstDivergence = Math.max(worstDivergence, (d.get(i + 4) & 0xffffffffL) / 1e4); double speed = (d.get(i + 5) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed);
+                worstDivergence = Math.max(worstDivergence, (d.get(i + 4) & 0xffffffffL) / 1e4); double speed = (d.get(i + 5) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed); race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }

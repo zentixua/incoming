@@ -7,7 +7,7 @@
 // What the gas carries for the picture's sake. Where the gas of a point was when its phase of
 // the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn, and how far the gas has left its bulk of late, its w: how broken the
 // matter is (0..1), made by shear and where matter is given, spent in calm. The phases' own w: the same, and over 1 how far the flow has drawn this phase's lumps out (0..1 more).
-// A second pair, renewed soon, stands in there (node.glsl); its w: how much of its second phase shows, for the lump here.
+// A second pair, renewed soon, stands in there (node.glsl); its first's w: how much of its second phase shows, for the lump here; its second's: the widths of both pairs' lumps.
 layout(rgba16f, binding = 0) uniform image3D O0;    // the two phases, and the way of late
 layout(rgba16f, binding = 1) uniform image3D O1;
 layout(rgba16f, binding = 2) uniform image3D O2;
@@ -72,11 +72,13 @@ float torn(vec3 a, vec3 b, vec3 c, vec3 d, vec3 h) {
     mat3 j = mat3((a + b - c - d) / (4. * h.x), (a - b + c - d) / (4. * h.y), (a - b - c + d) / (4. * h.z)); j[0].x += 1.; j[1].y += 1.; j[2].z += 1.;
     float v = determinant(j); return max(smoothstep(TORN.x, TORN.y, (dot(j[0], j[0]) + dot(j[1], j[1]) + dot(j[2], j[2])) / (3. * pow(max(v, .02), .6667))), 1. - smoothstep(.15, .4, v));
 }
+// Whole numbers: of the nearest node.
+float widthAt(int b, vec3 p) { return texelFetch(Q1, nodeTexel(b, clamp(ivec3(floor((p + 1.) * .5 + .5)), ivec3(0), ivec3(9))), 0).w; }
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q, at; if (!ringed(q)) return;
     vec3 c = vec3(q) * 2. - 1., p = c, v, h = CELL[br[bi].org.w], here = pos(bi, c); vec4 r0 = vec4(0), r1 = vec4(0), r2 = vec4(0), q0 = vec4(0), q1 = vec4(0); int b = bi; ivec3 to = nodeTexel(bi, q);
     if (BIRTH == 1) {
-        b = br[bi].par; if (b >= 0) { p = upf(bi, p); if (locate(b, p)) { p = nodeAt(b, p); r0 = textureLod(C0, p, 0.); r1 = textureLod(C1, p, 0.); r2 = textureLod(C2, p, 0.); q0 = textureLod(Q0, p, 0.); q1 = textureLod(Q1, p, 0.); } }
+        b = br[bi].par; if (b >= 0) { p = upf(bi, p); if (locate(b, p)) { float had = widthAt(b, p); p = nodeAt(b, p); r0 = textureLod(C0, p, 0.); r1 = textureLod(C1, p, 0.); r2 = textureLod(C2, p, 0.); q0 = textureLod(Q0, p, 0.); q1 = textureLod(Q1, p, 0.); q1.w = had; } }
         imageStore(O0, to, r0); imageStore(O1, to, r1); imageStore(O2, to, r2); imageStore(O3, to, q0); imageStore(O4, to, q1); return;
     }
     if (RIM == 1 && beside(bi, q, at) >= 0) { imageStore(O0, to, imageLoad(O0, at)); imageStore(O1, to, imageLoad(O1, at)); imageStore(O2, to, imageLoad(O2, at)); imageStore(O3, to, imageLoad(O3, at)); imageStore(O4, to, imageLoad(O4, at)); return; }
@@ -87,9 +89,9 @@ void main() {
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
     // presentation: a lump goes with the gas as far as it lives through it, and with the large motion for the rest: fast shear drew it out into strokes
-    float fast = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., TEAR / max(fast, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi; vec2 out_ = vec2(0);
+    float fast = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., TEAR / max(fast, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi; vec2 out_ = vec2(0), wide_ = vec2(widthOf(h.x));
     if (locate(bg, pg)) {
-        deep(bg, pg);
+        deep(bg, pg); vec2 had = widths(widthAt(bg, pg)); if (AGAIN.x == 0) wide_.x = had.x; if (AGAIN.y == 0) wide_.y = had.y;
         // presentation: from four places a cell away, their mean: neighbours even out, so a lump goes where its gas goes and is not drawn out into a stroke
         vec3 s0[4], s1[4];
         for (int i = 0; i < 4; i++) {
@@ -106,7 +108,7 @@ void main() {
     q0.xyz = AGAIN.y == 1 ? lifeSeed(PIECE.y) + r2.xyz : q0.xyz - v - back;
     q1.xyz = AGAIN.y == 2 ? lifeSeed(PIECE.y) + r2.xyz : q1.xyz - v - back;
     if (AGAIN.x > 0) out_[AGAIN.x - 1] = 0.;
-    q0.w = q1.w = moment(here + (mod(LIFEQ.x, 2.) < .5 ? q1.xyz : q0.xyz), h.x, LIFEQ);
+    q0.w = moment(here + (mod(LIFEQ.x, 2.) < .5 ? q1.xyz : q0.xyz), h.x, wide_.y, LIFEQ); q1.w = wide_.x + 16. * wide_.y;
     float still = there ? brokenAt(b, p) : 0.;
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in

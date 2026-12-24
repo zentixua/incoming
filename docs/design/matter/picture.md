@@ -34,11 +34,11 @@ light and transmittance in front of a point (layer quads, probes, glass).
   once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GOS`), not with the solutions, evenly in the time
   that is shown (`Turns`): a new solution comes up to a step late, so a turn begins a step after what left began again; another pace comes by and by, so that a strike
   does not turn the calm cloud beside it at once. `StrikeLab fire` and
-  `tools/matter_lab/jumps.py` measure it: no frame may differ from the last by over 1.35 of the median round it.
+  `tools/matter_lab/jumps.py` measure it (`define=QUICK` shows the second pair everywhere): no frame may differ from the last by over 1.35 of the median round it.
 - All levels carry one pattern: a coarse node goes on from what the finest brick at its place carries (`coords.csh` `deep`). Each level for itself drifted apart, and
   a brick that gave way to coarser cells changed its pattern, metres wide, within one frame.
 - Lumps are drawn below the cell, so the same smoke has larger ones in larger cells. A brick begins and ends with the lumps of its parent and moves to its own and back
-  over four steps (`Brick.grain`, in the size its nodes carry, so lumps do not end at a face); one that a source makes in clear air has its own at once, and one whose slot is needed goes at once.
+  over four steps (`Brick.grain`, in the size its nodes carry, so lumps do not end at a face), and the level its broken matter is spread over (`WIDE`) goes with it: a level nearer at once, thin edges were gone in a frame; one that a source makes in clear air has its own at once, and one whose slot is needed goes at once.
 - No brick is made finer than is asked for at its place, and one that stands goes only when a tenth less would be asked too (`MatterEngine.levelFor`). Else a
   neighbour's claim made them again a step after they went, forty at a time. One that is asked for stays while matter beside is about to enter it (`Brick.leaves`).
 - Fire light on matter above a quarter of white is held back (`light.csh` `FIRELIT`) and shaded by the billows' folds: cut at white, a
@@ -107,8 +107,9 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   hold nothing, so one ray gives the mean of both. The ground's shadow takes the mean too.
 - The place in the noise goes from the one solution's to the other's. Mixed as two pictures the lumps blur, 20 times a second. It is worked out once a frame at the nodes for the time shown (`place.csh`),
   whichever of the two a ray sees; read by the march from the other solution too, after its own, it took a third of the march on an RTX 4060 (2.0 of 6.5 ms).
-  A phase that began again between the two is not seen on the way: it is the earlier one's until the later one's time.
-- One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`) and has its own light with the next solution.
+  A phase that began again between the two is not seen on the way: it is the earlier one's until the later one's time. So is how far the turn of the soon renewed pair has got when it ends between them:
+  the later one tells of the next turn, and mixed in it made every lump that was left turn within a frame or two, a leap along the torn edges of a cloud.
+- One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`), in its ground too, towards which matter thins, and has its own light with the next solution.
 - So the solver runs ahead (`Pairs`): a step whose works the frames share is begun .05 s before the time shown reaches its beginning, and is done by then: three frames at 60. None begins over a
   solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame.
   Sources are laws of their age and are asked ahead. What bursts while the solver is ahead gives at once what it owes, and is seen from the next pair on: in smoke that stands (steps of .1 s) at
@@ -212,6 +213,8 @@ engine), when the player goes to another world or leaves, and when the engine is
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
 - **Other views** (camera feeds) have their own `Screen` and past (`ViewState`) and never step the engine. Their time counts in the frame's cost.
 - **Another world, a seek of a replay, leaving:** `Matter.reset` or `leave`; nothing of the old world stays, its level included.
+- **A leap across the world:** the engine's origin stays while matter is in the air. Over 65 thousand blocks from it (`Matter.far`) floats are too coarse, so what was left behind is dropped and
+  what is near the eye begins anew at a new origin.
 - **Effects quality OFF** is no matter at all: what is there goes at once, new strikes add none.
 - **Off.** Without OpenGL 4.3, after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
   and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which

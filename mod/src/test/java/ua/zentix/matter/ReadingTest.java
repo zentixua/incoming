@@ -24,6 +24,7 @@ class ReadingTest {
         for (String f : m.group(1).split(",\\s*")) { int n = f.contains("[") ? Integer.parseInt(f.replaceAll("\\D", "")) : 1; for (int i = 0; i < n; i++) at.add(f.replaceAll("\\[.*", "")); }
         assertEquals(MatterEngine.STAT, at.size());
         assertEquals(List.of("tau", "stir", "sides", "fine", "div", "speed", "broken", "sum"), at.subList(0, 8));
+        assertEquals("race", at.get(17));
     }
 
     /** A sum packed as the shader does it: thinnest smoke in one cell, the densest dust in all. */

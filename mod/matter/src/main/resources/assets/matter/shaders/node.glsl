@@ -13,9 +13,13 @@ const float SPREAD = .85;   // of a turn, which takes half a life less a step: o
 // Of a lump's turn the moment it comes at, 0..1: by waves of six metres that go with the phase that leaves, whose way to here is y. The same in every
 // level up to cells of a metre, or a piece that goes to coarser cells would turn at once; there nodes cut the waves short, so they are given higher: as many
 // lumps turn in any tenth of the time. turns: so far; second: how much of the second phase shows (Turns). March.csh takes the share from it at the frame's time.
-float moment(vec3 y, float cell, vec2 life) {
-    float o = max(1., cell), high = 1.1 + 2.9 * min(cell * cell, 1.); y = y * 1.05 / o + life.x * 1.7;
+// wide: 2^wide m, the cells the waves were chosen for (widths): the turn keeps them to its end, or a brick made or gone in the middle of it gave all its lumps other moments at once.
+float moment(vec3 y, float cell, float wide, vec2 life) {
+    float o = exp2(wide), high = 1.1 + 2.9 * min(cell * cell, 1.); y = y * 1.05 / o + life.x * 1.7;
     float turn = .5 + .5 * clamp(high * (1.1 * sin(y.x + 1.3 * sin(y.z * .8)) * sin(y.y * 1.1 + sin(y.x * .7)) + .66 * sin(y.z * 1.2 + 1.1 * sin(y.y * .9))), -1., 1.);
     return (life.y - SPREAD * turn) / (1. - SPREAD);
 }
+// Of both pairs, in one number: what a cell of h metres takes when a turn begins.
+float widthOf(float h) { return max(0., floor(log2(h) + .5)); }
+vec2 widths(float w) { w = floor(w + .5); return vec2(mod(w, 16.), floor(w / 16.)); }
 vec3 lifeSeed(float n) { return vec3(mod(floor(n) * 5.13, 13.) - 6.5); }       // another piece of the noise, the same for all that begin together
