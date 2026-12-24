@@ -143,7 +143,7 @@ final class LabScenes {
         System.out.printf(Locale.ROOT, "%s: cover %.4f before, at least %.4f in %d frames, bricks %s%n", good ? "vast" : "FAILED vast", before, least, frames, Arrays.toString(e.bricksByLevel())); if (!good) System.exit(1);
     }
 
-    /** Wind over hills in coarse cells, whose faces are open to cells that hold hardly any air or none: as much comes out of each as goes in, and the air is no faster than the wind drives it. */
+    /** Wind over hills in coarse cells, whose faces are open to cells that hold hardly any air or none: as much comes out of each as goes in. */
     static void hills() throws Exception {
         LabWorld w = new LabWorld(636, -64, 128, 128, -71, 97); w.hills = (x, z) -> 65 + (int) Math.round(60 * (Math.sin(x / 170.) * Math.cos(z / 130.) + .3 * Math.sin(x / 23. + z / 31.)));
         MatterLab lab = new MatterLab(w, 256, new File(".")); MatterEngine e = lab.engine; e.vast = true; e.law.finest = 7; e.law.windX = 8; e.law.ground = 65; e.eye(700, 95, -3000);
