@@ -74,7 +74,7 @@ All levels step together at 1/20 s: coarse levels hold few bricks, and one clock
 different length. A frame takes the steps that are due (at most three, then the past is let go), and a moment whose gas or
 speed would cross more than about four of the finest cells is cut into up to six parts.
 
-1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). Beside a wall, a face where the air is faster than both
+1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). Beside ground or a wall, a face where the air is faster than both
    before and behind it gets no correction: a jet does not close again behind an opening, so what the air gained on its way in is lost there (Borda and Carnot). With the correction it got
    that back, and a lasting draught between houses or hills went ever faster, by the square of its speed: 12 m/s a hundred seconds into a fire storm, 600 two minutes later.
 2. **Matter and heat:** flux-form semi-Lagrangian, one axis at a time (Lin and Rood 1996), van Leer slopes, each pass

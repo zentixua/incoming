@@ -406,7 +406,7 @@ jobs:
         timeout-minutes: 6
         run: tools/matter_lab/run.sh hills "$RUNNER_TEMP/hills"
 
-      # On the CPU display, about two minutes: a burning quarter of houses in the same cells; the draughts between them do not gain speed for ever (4.8 m/s, 10.5 without the law).
+      # On the CPU display, about two minutes: a burning quarter of houses in the same cells; the draughts between them do not gain speed for ever (4.6 m/s, 10.5 without the law).
       - name: Draughts between houses stay
         timeout-minutes: 8
         run: tools/matter_lab/run.sh draught "$RUNNER_TEMP/draught"

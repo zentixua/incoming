@@ -8,10 +8,11 @@ layout(binding = 1) uniform sampler3D A;
 uniform int DETAIL;
 // The parent's pressure at p. Ground has none: read with the air's, it would draw or push along the ground for good, and in a slit nothing holds that back.
 float above(int b, vec3 p) {
-    vec3 t = vec3(br[b].base.xyz) + 1. + p; if (!walled(b)) return textureLod(P, t / SZ, 0.).x;
-    ivec3 q = ivec3(floor(t - .5)); vec3 f = t - .5 - vec3(q); float s = 0., w = 0.;
-    for (int i = 0; i < 8; i++) { ivec3 o = oct(i); if (texelFetch(A, q + o, 0).w <= 0.) continue; vec3 g = mix(1. - f, f, vec3(o)); float k = g.x * g.y * g.z + 1e-6; s += k * texelFetch(P, q + o, 0).x; w += k; }
-    return w > 0. ? s / w : 0.;
+    vec3 t = vec3(br[b].base.xyz) + 1. + p; ivec3 q = ivec3(floor(t - .5)); vec3 f = t - .5 - vec3(q); float s = 0., w = 0.; bool air[8]; int n = 0;
+    for (int i = 0; i < 8; i++) { air[i] = texelFetch(A, q + oct(i), 0).w > 0.; if (air[i]) n++; }
+    if (n % 8 == 0) return textureLod(P, t / SZ, 0.).x;
+    for (int i = 0; i < 8; i++) if (air[i]) { vec3 o = vec3(oct(i)), g = mix(1. - f, f, o); float k = g.x * g.y * g.z + 1e-6; s += k * texelFetch(P, q + oct(i), 0).x; w += k; }
+    return s / w;
 }
 void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 27]; g %= 27;
