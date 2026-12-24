@@ -180,7 +180,11 @@ void main() {
             two = fract(float(i) * .61803) < MIX.x || MIX.x >= 1.;
 #endif
             // no compiler knows that these stay the same from sample to sample: it would read them once a brick and keep a dozen numbers through the loop, a block of registers more (NIL is 0)
-            int h = b + int(NIL) * i; vec3 lc = (nodeOf(h, high) + cellsOf(h, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            int h = b + int(NIL) * i;
+            // a brick that begins or ends is seen as its parent, by as many samples as fourths of the way: its matter, light and densest neighbourhood at once, or thin edges leapt when it went.
+            // Not beside walls, where the coarse cell leaves out a room's matter: there only the level it is spread over goes with it
+            bool as_ = fract(j + float(i) * .41421) < .25 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
+            vec3 lc = (nodeOf(h, high) + cellsOf(h, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[h].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
             float cell = CELL[br[h].org.w].x; bool empty_ = fl.w * cell < 1e-5 && room > 1.;
 #ifdef FRONT
@@ -201,12 +205,11 @@ void main() {
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
             if (g > .02 && !apart) { int up_ = br[h].par;
-                // a brick that begins or ends is spread as its parent is, over the next level: thin edges leapt when that level came nearer at once
-                if (up_ >= 0 && fract(j + float(i) * .41421) < .25 * float(br[h].grain)) { int more = br[up_].par; if (more >= 0) up_ = more; }
+                if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
                 if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
-            wide = most * clamp(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * cell), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e))), 2.5);
+            wide = most * clamp(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e))), 2.5);
 #ifndef FRONT
 #ifdef PLAIN
             k = 0.;
