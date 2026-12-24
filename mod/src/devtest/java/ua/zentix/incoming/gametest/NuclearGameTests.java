@@ -280,17 +280,19 @@ public final class NuclearGameTests {
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins", skyAccess = true)
     public static void collapsedBuildingLeavesRubble(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos tower = CENTER.east(9);
+        // A chunk's wind and its share of what drifts farther than Debris.REACH are taken at its middle, and with that middle almost at the burst
+        // nothing is left to find (Collapse.land). The site lies anywhere on the chunks, so the tower takes its place by its own: the middle is 15 blocks from the burst.
+        BlockPos any = h.absolutePos(CENTER.east(9));
+        BlockPos tower = CENTER.offset(9 + 2 - (any.getX() & 15), 0, 8 - (any.getZ() & 15)), center = tower.west(9);
         for (BlockPos p : BlockPos.betweenClosed(tower.offset(-1, 0, -4), tower.offset(1, 3, 4))) h.setBlock(p, Blocks.STONE_BRICKS);
         // every chunk plans from the untouched site, as in the queue (it keeps the old blocks for neighbors): the wind carries bricks over the chunk's edge
-        Detonation d = detonation(h, CENTER, 0, 15, 0.025f);
+        Detonation d = detonation(h, center, 0, 15, 0.025f);
         List<LevelChunk> chunks = chunks(h);
         List<RuinPlan> plans = new java.util.ArrayList<>();
         for (LevelChunk chunk : chunks) plans.add(RuinPlanner.plan(level, d, chunk));
         for (int i = 0; i < chunks.size(); i++) h.assertTrue(plans.get(i).apply(level, chunks.get(i), d, new ColumnScar.Budget(false)), "the plan is outdated");
         thrownTower(h, plans, tower);
-        // the tower's own bricks lie in a low pile at its base and downwind (Debris: a share of the fallen blocks; the wind, taken at the chunk's
-        // middle, carries them up to a dozen blocks here)
+        // the tower's own bricks lie in a low pile at its base and downwind (Debris: a share of the fallen blocks)
         int bricks = 0;
         for (BlockPos p : BlockPos.betweenClosed(tower.offset(-4, 0, -6), tower.offset(14, 2, 6))) if (h.getBlockState(p).is(Blocks.STONE_BRICKS)) bricks++;
         h.assertTrue(bricks > 0, "no rubble of the tower's bricks around " + tower.toShortString());

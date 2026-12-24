@@ -1,5 +1,8 @@
 package ua.zentix.incoming.client.render;
 
+import ua.zentix.scene.view.FxViews;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.Camera;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -64,6 +67,13 @@ public final class FarModels {
      * pixel); above {@link #FULL_ABOVE}, full meshes; between, keep previous choice (no boundary jitter).
      */
     public static final double COARSE_BELOW = 40, FULL_ABOVE = 48;
+    /** Whether a nearby body {@code size} blocks long takes the simplified parts too; other views (a screen, a scope of their own zoom) keep the full mesh. */
+    static boolean coarse(double size, Camera camera, ProjectilePose at) {
+        double pixel = ScreenProjection.pixel();
+        if (pixel <= 0 || FxViews.secondary(camera)) return false;
+        return size < COARSE_BELOW * pixel * camera.getPosition().distanceTo(new Vec3(at.x, at.y, at.z));
+    }
+
     /**
      * Atlas side, texels: ~9 MB video memory with mipmaps and depth; mipmap the whole atlas each frame with distant
      * models. Full atlas means remaining models in the frame use points.
