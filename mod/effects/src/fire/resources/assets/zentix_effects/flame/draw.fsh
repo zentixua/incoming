@@ -24,8 +24,10 @@ void main(){
   float T=1., last=1e9; int k=0; float TK[2]=float[2](1.,1.), md[2]=float[2](0.,0.), mw[2]=float[2](0.,0.); vec3 L[2]=vec3[2](vec3(0),vec3(0)); x+=STEP*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   for(int i=0;i<900&&x<e&&T>.01;i++,x+=STEP){
     vec3 p=d*x-lo;
-    // over tiles without fire at once, by whole steps: the rays' own offsets stay
-    ivec3 k3=ivec3(floor(p/(8.*h))); if(texelFetch(A,clamp(k3,ivec3(0),textureSize(A,0)-1),0).r<.5){ vec3 w=((vec3(k3)+step(0.,d))*8.*h-p)*inv; x+=STEP*max(0.,ceil(min(w.x,min(w.y,w.z))/STEP)-1.); continue; }
+    // over places without fire at once, by whole steps: the rays' own offsets stay
+    ivec3 k3=clamp(ivec3(floor(p/(4.*h))),ivec3(0),textureSize(A,0)-1); if(texelFetch(A,k3,0).r<.5){
+      float w4=4.*h; ivec3 k8=k3>>1; if(texelFetch(A,k8,1).r<.5){ w4=8.*h; k3=k8; }
+      vec3 w=((vec3(k3)+step(0.,d))*w4-p)*inv; x+=STEP*max(0.,ceil(min(w.x,min(w.y,w.z))/STEP)-1.); continue; }
     vec3 v=texture(V,p/size).xyz; float r=texture(S,(p-v*since)/size).r; if(r<=.005){ x+=STEP; continue; }
     r=flame(p,v,r); if(r<=.03) continue;
     float hot=clamp(r*.9+(texture(NO,(p+org-vec3(0,t*4.5,0))/vec3(1.6,2.8,1.6)).r-.5)*.7,0.,1.), thick; vec3 em;

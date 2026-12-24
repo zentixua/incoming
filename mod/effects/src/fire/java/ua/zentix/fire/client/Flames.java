@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -49,6 +50,9 @@ final class Flames {
 
     /** Ticks an eye that does not look any more still counts: a feed is not drawn in every frame. */
     private static final int LOOKS = 40;
+
+    /** @param cells which cells of a block are solid @param none none is @param cold what goes to the card of one that does not burn */
+    private record Shape(boolean[] cells, boolean none, byte[] cold) {}
 
     /** Burning blocks that share a box. */
     private static final class Blaze {
@@ -103,13 +107,14 @@ final class Flames {
     }
 
     private final List<Blaze> blazes = new ArrayList<>();
-    private final Map<Integer, Map<BlockState, boolean[]>> shapes = new HashMap<>();
+    private final Map<Integer, Map<BlockState, Shape>> shapes = new HashMap<>();
     private @Nullable ClientLevel level;
     /** Whoever looks, by what it is drawn into: the player and the camera feeds. The gas is one for all, as fine as the nearest of them needs. */
     private final Map<Integer, Eye> eyes = new HashMap<>();
     private final @Nullable Price price = Price.ON ? new Price() : null;
     private double time, owed, last;
     private long looked;
+    private boolean cold;
 
     void draw(RenderLevelStageEvent e) {
         Minecraft mc = Minecraft.getInstance();
@@ -120,6 +125,7 @@ final class Flames {
                 GlKeep keep = new GlKeep();
                 Flow.make();
                 keep.restore();
+                cold = true;
             }
         }
         if (level == null || !GL.getCapabilities().OpenGL44) return;
@@ -141,6 +147,10 @@ final class Flames {
         double now = (tick + e.getPartialTick().getGameTimeDeltaPartialTick(false)) / 20.;
         owed = Math.clamp(owed + now - last, 0, 2 * STEP + 1e-6);
         last = now;
+        if (cold) {
+            cold = false;
+            if (blazes.isEmpty()) warm(e, view, eye);
+        }
         if (blazes.isEmpty()) return;
         // Iris and Sodium go on from their own idea of the context
         GlKeep keep = new GlKeep();
@@ -159,12 +169,34 @@ final class Flames {
             time = (time + STEP) % 3600;
             Flow.step(blazes.stream().map(b -> b.flow).filter(Objects::nonNull).toList(), STEP, time, wind.x() * wind.speed(), wind.z() * wind.speed());
         }
+        Flow.look(seen.stream().map(b -> b.flow).toList());
         if (price != null) price.stamp();
         paint(e, view, eye, seen);
         if (price != null) {
             price.stamp();
             price.end(seen.size(), blazes.stream().mapToInt(b -> b.flow == null ? 0 : b.flow.tiles()).sum());
         }
+        keep.restore();
+        BufferUploader.invalidate();
+    }
+
+    /** All that a flame asks of the card once, on still air: a driver makes a program ready at its first use, and that is not to be in the frame of the first flame. */
+    private void warm(RenderLevelStageEvent e, FxViews.Surface view, Vec3 eye) {
+        GlKeep keep = new GlKeep();
+        keep.clear();
+        BlockPos at = BlockPos.containing(eye);
+        Blaze b = new Blaze(at);
+        int size = 4;
+        b.flow = new Flow(at.getX() - 2, at.getY() - 2, at.getZ() - 2, size, size, size, 6, null);
+        // first as if fire had left it, or the programs that clear are not asked
+        b.flow.solve(new boolean[size * size * size], 0, 0);
+        boolean[] all = new boolean[size * size * size];
+        Arrays.fill(all, true);
+        b.flow.solve(all, 0, 0);
+        Flow.step(List.of(b.flow), STEP, 0, 0, 0);
+        Flow.look(List.of(b.flow));
+        paint(e, view, eye, new ArrayList<>(List.of(b)));
+        b.free();
         keep.restore();
         BufferUploader.invalidate();
     }
@@ -341,7 +373,8 @@ final class Flames {
         var p = new BlockPos.MutableBlockPos();
         var known = shapes.computeIfAbsent(f.fine, k -> new HashMap<>());
         boolean moved = f.fading();
-        int from = Integer.MAX_VALUE, to = -1, fine = f.fine, low = Math.max(1, fine / 3);
+        int from = Integer.MAX_VALUE, to = -1, fine = f.fine;
+        byte[] air = new byte[2 * fine * fine * fine], hot = new byte[air.length];
         for (int z = 0, at = 0; z < f.bz; z++) {
             for (int y = 0; y < f.by; y++) {
                 for (int x = 0; x < f.bx; x++, at++) {
@@ -356,19 +389,12 @@ final class Flames {
                     if (fresh && burning == 0 && s.isAir()) continue;
                     from = Math.min(from, z);
                     to = z;
-                    boolean[] shape = s.isAir() ? null : known.computeIfAbsent(s, k -> shape(k, level, p, fine));
-                    // burning fuel lies in a place of air
-                    boolean thin = shape == null || shape[fine * fine * fine];
+                    Shape shape = s.isAir() ? null : known.computeIfAbsent(s, k -> shape(k, level, p, fine));
+                    byte[] cells = shape == null ? air : shape.cold;
+                    if (burning != 0) cells(shape, burning, fine, cells = hot);
+                    // by rows: a new box has millions of cells
                     for (int k = 0; k < fine; k++) {
-                        for (int j = 0; j < fine; j++) {
-                            for (int i = 0; i < fine; i++) {
-                                int cell = 2 * (x * fine + i + f.nx * (y * fine + j + f.ny * (z * fine + k)));
-                                boolean in = shape != null && shape[i + fine * (j + fine * k)];
-                                b.cells.put(cell, (byte) (in ? 255 : 0));
-                                // what has no body, a carpet of leaves or grass, burns at its foot
-                                b.cells.put(cell + 1, in || thin && j < low ? burning : 0);
-                            }
-                        }
+                        for (int j = 0; j < fine; j++) b.cells.put(2 * (x * fine + f.nx * (y * fine + j + f.ny * (z * fine + k))), cells, 2 * fine * (j + fine * k), 2 * fine);
                     }
                 }
             }
@@ -399,9 +425,19 @@ final class Flames {
         }
     }
 
-    /** Cells of a block that are solid; the last: none is. */
-    private static boolean[] shape(BlockState b, ClientLevel level, BlockPos p, int fine) {
-        boolean[] in = new boolean[fine * fine * fine + 1];
+    /** Solid and burning, two bytes a cell of one block; {@code its} null: air, where burning fuel may lie. */
+    private static void cells(@Nullable Shape its, byte burning, int fine, byte[] to) {
+        int low = Math.max(1, fine / 3);
+        for (int i = 0; i < to.length / 2; i++) {
+            boolean in = its != null && its.cells[i];
+            to[2 * i] = (byte) (in ? 255 : 0);
+            // what has no body, a carpet of leaves or grass, burns at its foot
+            to[2 * i + 1] = in || (its == null || its.none) && i / fine % fine < low ? burning : 0;
+        }
+    }
+
+    private static Shape shape(BlockState b, ClientLevel level, BlockPos p, int fine) {
+        boolean[] in = new boolean[fine * fine * fine];
         boolean none = true;
         for (AABB q : b.getCollisionShape(level, p).toAabbs()) {
             for (int k = 0; k < fine; k++) {
@@ -414,7 +450,8 @@ final class Flames {
                 }
             }
         }
-        in[fine * fine * fine] = none;
-        return in;
+        Shape its = new Shape(in, none, new byte[2 * in.length]);
+        cells(its, (byte) 0, fine, its.cold);
+        return its;
     }
 }
