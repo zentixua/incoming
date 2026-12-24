@@ -8,6 +8,7 @@ import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.locks.LockSupport;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -55,6 +56,8 @@ public final class Film {
     private int settled;
     private long clock, drawn, worst;
     private int most;
+    /** Of the game's own for building sections, all free. */
+    private static int buffers;
     private Process ffmpeg;
     private OutputStream out;
 
@@ -121,6 +124,7 @@ public final class Film {
             throw new IllegalStateException(x);
         }
         out = ffmpeg.getOutputStream();
+        buffers = mc.levelRenderer.getSectionRenderDispatcher().getFreeBufferCount();
         clock = Util.getNanos();
         Util.timeSource = () -> clock;
         filming = true;
@@ -155,9 +159,24 @@ public final class Film {
         p.setDeltaMovement(Vec3.ZERO);
     }
 
+    /**
+     * What this frame sent to be built is there for the next one, as in a game that keeps up. The game takes in a few sections a frame, the nearest
+     * first: with a machine's few buffers and thirty frames a second a big fall would leave walls standing in the picture that are long gone.
+     */
+    private static void catchUp(Minecraft mc) {
+        var d = mc.levelRenderer.getSectionRenderDispatcher();
+        // a task just handed over is in neither count for a moment
+        for (int quiet = 0; quiet < 3; ) {
+            d.uploadAllPendingUploads();
+            quiet = d.getToBatchCount() == 0 && d.getToUpload() == 0 && d.getFreeBufferCount() >= buffers ? quiet + 1 : 0;
+            LockSupport.parkNanos(200_000);
+        }
+    }
+
     private void after(RenderFrameEvent.Post e) {
         if (!filming) return;
         var mc = Minecraft.getInstance();
+        catchUp(mc);
         try (var im = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
             int[] px = im.getPixelsRGBA();
             var b = ByteBuffer.allocate(px.length * 4).order(ByteOrder.LITTLE_ENDIAN);
