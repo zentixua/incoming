@@ -173,6 +173,21 @@ final class LabMushroom {
         return most;
     }
 
+    /** By level: the mean speed east through the faces where finer cells begin, and where they end; null: no such faces. */
+    static double[][] sides(MatterEngine e) {
+        java.nio.FloatBuffer u = volume(e.u); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; double[][] all = new double[e.grid.deep][];
+        for (int l = 1; l < e.grid.deep; l++) {
+            double[] sum = new double[2]; int[] n = new int[2]; int up = MatterGrid.ratioUp(l - 1);
+            for (Brick b : e.grid.at) if (b != null && b.level == l && b.kids > 0) for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x : new int[]{0, 8}) {
+                int o = 2 * (y * up >> 4) + 4 * (z >> 3); boolean here = b.child[(x >> 3) + o] != null, west;
+                if (x == 8) west = b.child[o] != null; else { Brick q = null; for (Brick k : e.grid.at) if (k != null && k.level == l && k.x == b.x - 1 && k.y == b.y && k.z == b.z) q = k; west = q != null && q.child[1 + o] != null; }
+                if (here == west) continue; int s = here ? 0 : 1; n[s]++; sum[s] += u.get(4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * w + b.slot % e.ax * MatterEngine.PAD + x + 1));
+            }
+            if (n[0] > 0 && n[1] > 0) all[l] = new double[]{sum[0] / n[0], sum[1] / n[1]};
+        }
+        return all;
+    }
+
     private static java.nio.FloatBuffer volume(int t) {
         org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, t); int n = 4; for (int q : new int[]{org.lwjgl.opengl.GL11C.GL_TEXTURE_WIDTH, org.lwjgl.opengl.GL11C.GL_TEXTURE_HEIGHT, org.lwjgl.opengl.GL12C.GL_TEXTURE_DEPTH}) n *= org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, q);
         java.nio.FloatBuffer to = org.lwjgl.BufferUtils.createFloatBuffer(n); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, to); return to;

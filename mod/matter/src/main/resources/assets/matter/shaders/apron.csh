@@ -12,10 +12,11 @@ layout(binding = 3) uniform sampler3D T2;
 uniform int WHAT;                           // 0: matter, both volumes; 1: velocity; 2: velocity after the pressure step; 3: velocity where the level ends, the rest stands
 #define U T
 vec4 lin(sampler3D t, int b, vec3 p) { return textureLod(t, (vec3(br[b].base.xyz) + 1. + p) / SZ, 0.); }
-// The parent's speed at p from its open faces alone, as in birth.csh; one that a body covers is open and has the body's.
+// The parent's speed at p from its open faces alone, as in birth.csh; one that a body covers is open and has the body's. A neighbour's faces are its own: this one's
+// copy of them may be of the last step.
 float open_(int b, vec3 p, int a) {
     ivec3 i = ivec3(floor(p - .5)); vec3 f = p - .5 - vec3(i); float sum = 0., all_ = 0.;
-    for (int n = 0; n < 8; n++) { ivec3 o = oct(n), t = tex(b, i + o); vec3 w = mix(1. - f, f, vec3(o)); float k = w.x * w.y * w.z; if (whole(b, t, texelFetch(A, t, 0))[a] > 0.) { sum += k * texelFetch(T, t, 0)[a]; all_ += k; } }
+    for (int n = 0; n < 8; n++) { ivec3 o = oct(n), c = i + o; int d = b; find(d, c); ivec3 t = tex(d, c); vec3 w = mix(1. - f, f, vec3(o)); float k = w.x * w.y * w.z; if (whole(d, t, texelFetch(A, t, 0))[a] > 0.) { sum += k * texelFetch(T, t, 0)[a]; all_ += k; } }
     return all_ > 1e-4 ? sum / all_ : 0.;
 }
 void main() {

@@ -620,7 +620,7 @@ public final class MatterEngine {
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); touched(push); }
         bodies.after(time, next); airs(next);
-        average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
+        average(u, 2); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
 
     /** Air beside slow bodies may be this fast, m/s: gas set free there is. */
