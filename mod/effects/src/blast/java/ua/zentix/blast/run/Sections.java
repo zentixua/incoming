@@ -6,6 +6,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import ua.zentix.base.api.BlockWindow;
+import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 
@@ -61,7 +62,7 @@ final class Sections implements Cells {
             }
             BlockState state = window.at(a, b, c);
             if (state != last) of = answers.computeIfAbsent(last = state, Matter::of);
-            s[i] = of;
+            s[i] = Materials.cobbles(state) ? Materials.of(window, a, b, c) : of;
         }
         return s;
     }

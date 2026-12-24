@@ -67,6 +67,51 @@ public final class FallGameTests {
         return n;
     }
 
+    /** The server goes down in the middle of a fall: what was in the air is saved with the holes it left, and lies down when the world is read again. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
+    public static void whatFallsIsNotLostInACrash(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!Physics.ready()) {
+            test.succeed();
+            return;
+        }
+        BlockPos o = place(test, 30);
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 14, 8))) {
+            boolean wall = p.getX() == o.getX() || p.getX() == o.getX() + 8 || p.getZ() == o.getZ() || p.getZ() == o.getZ() + 8;
+            if (wall || (p.getY() - o.getY()) % 4 == 3) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        }
+        var event = Destruction.open(l, o, Cause.of(Base.id("lab_crash"), null, null, WorldRules.ALL));
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 1, 8))) if (!l.getBlockState(p).isAir()) event.remove(p, Vec3.ZERO, false);
+        event.close();
+        int[] n = new int[3];
+        test.startSequence().thenWaitUntil(() -> {
+            n[0] = count(l, o, 8, 20, 8);
+            test.assertTrue(n[0] < 350, "nothing falls: " + n[0]);
+        }).thenExecute(() -> n[1] = ua.zentix.destruction.DestructionMod.falls().crash(l, o)).thenExecuteAfter(20, () -> {
+            n[2] = count(l, o, 8, 20, 8);
+            System.out.printf("LAB crash: %d blocks stood or lay, %d were in the air, %d now%n", n[0], n[1], n[2]);
+            test.assertTrue(n[1] > 30 && n[2] == n[0] + n[1], "of " + n[1] + " in the air " + (n[2] - n[0]) + " came back");
+        }).thenSucceed();
+    }
+
+    /** What falls because fire or water took its support leaves items as after a strike. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
+    public static void aWeakenedHouseLeavesItems(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 31);
+        List<BlockPos> posts = new ArrayList<>();
+        for (int x = 0; x <= 8; x += 8) for (int z = 0; z <= 8; z += 8) for (int y = 0; y < 14; y++) posts.add(o.offset(x, y, z));
+        for (BlockPos p : posts) l.setBlock(p, Blocks.OAK_LOG.defaultBlockState(), 2);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(0, 14, 0), o.offset(8, 16, 8))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        for (BlockPos p : posts) if (p.getY() == o.getY() + 1) Destruction.weakened(l, p, 0, Cause.of(Base.id("lab_burnt"), null, null, WorldRules.ALL));
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(count(l, o.offset(0, 14, 0), 8, 2, 8) < 100, "it stands")).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int n = 0;
+            for (var e : l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(30))) if (e.getItem().is(net.minecraft.world.item.Items.BRICKS)) n += e.getItem().getCount();
+            System.out.println("LAB weakened: " + n + " bricks to pick up of 243");
+            test.assertTrue(n > 3 && n < 120, n + " items");
+        }).thenSucceed();
+    }
+
     /** Blocks of the box that nothing holds: no way to the ground over blocks that touch by a face or an edge, as in the law: roofs are stairs. */
     static int hanging(ServerLevel l, BlockPos o, int w, int h, int d) {
         return hanging(l, o, w, h, d, null, false);
@@ -163,12 +208,14 @@ public final class FallGameTests {
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-14, -26, -14), o.offset(20, -1, 26))) l.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         House.flats(l, o, 17, 13, 5);
         int before = count(l, o, 17, 20, 13);
-        test.startSequence().thenIdle(2).thenExecute(() -> DeepCharge.go(l, o.offset(2, 0, 9), 2400, 10)).thenIdle(20).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+        test.startSequence().thenIdle(2).thenExecute(() -> DeepCharge.go(l, o.offset(2, 0, 9), 2400, 10))
+                // the laws are worked out beside the ticks, which do not wait here
+                .thenWaitUntil(() -> test.assertTrue(Destruction.falls(l, o, 60), "not begun")).thenIdle(20).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
             int after = count(l, o, 17, 20, 13), sunk = 0;
             // the pit is full of the house by now
             for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, -1, 6), o.offset(5, -1, 12))) if (!l.getBlockState(p).is(Blocks.STONE)) sunk++;
             System.out.println("FALL deep charge: " + before + " blocks, " + after + " after, " + sunk + " of 49 sunk");
-            test.assertTrue(after < before - 100, "the house stands");
+            test.assertTrue(after < before - 100, "the house stands: " + before + ", now " + after);
             test.assertTrue(sunk > 10, "the ground stands");
         }).thenSucceed();
     }
@@ -341,23 +388,21 @@ public final class FallGameTests {
         for (BlockPos p : BlockPos.betweenClosed(o, o.offset(12, 5, 6))) if (!l.getBlockState(p).isAir() && out.size() < 180) out.add(p.immutable());
         List<BlockPos> rest = new ArrayList<>(), stand = new ArrayList<>(out);
         for (BlockPos p : BlockPos.betweenClosed(o, o.offset(32, 35, 12))) if (!l.getBlockState(p).isAir() && !out.contains(p)) rest.add(p.immutable());
-        // by the order of things and by shares, not by a clock: how long the laws take is the machine's matter
-        long[] at = new long[2];
+        // by the order of things, not by a clock: how long the laws take is the machine's matter
+        int[] early = new int[1];
         test.startSequence().thenIdle(40).thenExecute(() -> {
             var event = Destruction.open(l, o, House.cause());
             out.forEach(p -> event.remove(p, Vec3.ZERO, false));
             event.close();
-            at[0] = System.nanoTime();
         }).thenWaitUntil(() -> {
+            early[0] = Math.max(early[0], ua.zentix.destruction.DestructionMod.falls().early(l, o));
             // once gone is gone: rubble may lie down there later
             stand.removeIf(p -> l.getBlockState(p).isAir());
             test.assertTrue(stand.isEmpty(), stand.size() + " stand");
-        }).thenExecute(() -> at[1] = System.nanoTime())
-                .thenWaitUntil(() -> test.assertTrue(rest.stream().anyMatch(p -> l.getBlockState(p).isAir()), "nothing else falls")).thenExecute(() -> {
-            double first = (at[1] - at[0]) / 1e6, look = (System.nanoTime() - at[1]) / 1e6;
-            System.out.printf("FALL at once: %d left in %.0f ms, the first of the rest %.0f ms later%n", out.size(), first, look);
+            test.assertTrue(rest.stream().anyMatch(p -> l.getBlockState(p).isAir()), "nothing else falls");
+        }).thenExecute(() -> {
             // without the physics library a fall is one look, so all goes when it is over
-            test.assertTrue(!Physics.ready() || look > first, "they waited for the look at what stood on them: " + first + " ms, the rest " + look + " ms later");
+            test.assertTrue(!Physics.ready() || early[0] == out.size(), "they waited for the look at what stood on them: before it went " + early[0]);
         }).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenSucceed();
     }
 

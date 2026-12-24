@@ -432,11 +432,11 @@ sets alight. A file in your datapack at the same path adds its entries to Incomi
 | `breach` | `earth`, `poor`, `rock`, `dense`, `reinforced` | how hard a charge in contact finds it to blow through (U.S. Army FM 5-250): earth; timber and poor masonry; stone, brick and plain concrete; dense concrete; reinforced concrete. Without it: `soil` is earth, `rock` and `concrete` are rock |
 | `thickness` | metres, 1 if left out | how much material one full block stands for: a vanilla concrete block is a 0.2 m wall, a plank 0.04 m of boards. Slabs, stairs and other partial blocks count only the part of the path inside their shape |
 
-An entry changes how far the B-2's bomb goes into the block, how far the charge of any warhead that goes off against it
-blows through into a room or cave behind, and whether the bomb's underground blast crushes it: blocks of kind `rock` or
-`concrete` turn to gravel around the charge (natural stone to cobblestone or cobbled deepslate). A block without an entry
-counts as brick for the bomb (`s` 1, a full metre), is not crushed (chests and machines stay), and resists a charge by the tool that mines
-it. A block without an entry that is mined with an axe and has no container or machine inside counts as planks for both (0.04 m of boards) when its shape is not a full block; a full one (a log, a solid wooden block) counts as a bookshelf, a full metre of timber. Glass of any mod joins the shipped
+An entry changes how far the B-2's bomb goes into the block, and how far the charge of any warhead that goes off against it
+blows through into a room or cave behind. A block without an entry
+counts as brick for the bomb (`s` 1, a full metre), and resists a charge by the tool that mines
+it. The bomb's underground blast needs no entry: any whole block of stone or masonry around the charge turns to gravel (natural stone to
+cobblestone or cobbled deepslate); soil, wood, chests and machines stay. A block without an entry that is mined with an axe and has no container or machine inside counts as planks for both (0.04 m of boards) when its shape is not a full block; a full one (a log, a solid wooden block) counts as a bookshelf, a full metre of timber. Glass of any mod joins the shipped
 glazing entry (8 mm per full block) through the common `c:glass_blocks` and `c:glass_panes` tags. Otherwise a charge goes by the tool: axe as timber, shovel or hoe as earth, pickaxe up to cobblestone's hardness as stone, anything harder as reinforced
 concrete. No charge blows through a block with blast resistance 1200 or more.
 

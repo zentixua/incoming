@@ -501,14 +501,22 @@ public final class SurfaceGameTests {
         int top = bombTop(s);
         noDebris(h);
         int lo = BOMB_X - BOMB_HALF, hi = BOMB_X + BOMB_HALF, loZ = BOMB_Z - BOMB_HALF, hiZ = BOMB_Z + BOMB_HALF;
+        List<BlockPos> footing = new java.util.ArrayList<>();
         StrikeGameTests.afterTest(h, () -> {
             // the tower is higher than the wall of the site - away: neighboring batches fly over the world of dough
             for (BlockPos p : BlockPos.betweenClosed(new BlockPos(lo - 4, 9, loZ - 4), new BlockPos(hi + 4, top + 12, hiZ + 4))) {
                 BlockPos a = h.absolutePos(p);
                 if (!level.getBlockState(a).isAir()) level.setBlock(a, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
+            for (BlockPos a : footing) level.setBlock(a, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         });
         build(h, s, lo, hi, loZ, hiZ, top);
+        // the world of tests is a thin floor over nothing: the charge would knock holes in it as in the roof of a cave, and sand would run out below
+        for (int x = lo; x <= hi; x++) for (int z = loZ; z <= hiZ; z++) {
+            BlockPos a = h.absolutePos(new BlockPos(x, BASE, z));
+            for (int y = a.getY() - 1; y >= level.getMinBuildHeight(); y--) if (level.getBlockState(a.atY(y)).isAir()) footing.add(a.atY(y));
+        }
+        for (BlockPos a : footing) level.setBlock(a, Blocks.BEDROCK.defaultBlockState(), Block.UPDATE_CLIENTS);
         Vec3 surface = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(BOMB_X, top + 1, BOMB_Z)));
         BunkerBusterEntity bomb = ModEntities.BUNKER_BUSTER.get().create(level);
         bomb.drop(surface.add(0, 170, -145), BomberEntity.levelVelocity(0), surface, null, null);

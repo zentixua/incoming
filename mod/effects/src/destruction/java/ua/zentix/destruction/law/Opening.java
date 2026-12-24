@@ -29,6 +29,10 @@ public final class Opening {
     private static final double DRIVE = 1200;
     /** Radius of the hollow a buried charge leaves in soil, m for the cube root of its kilograms; how much more room broken ground takes (est.). */
     private static final double HOLLOW = .35, BULKING = .26;
+    /** Round the hollow rock is ground to rubble out to this many radii of it (est.; reviews: "several"). */
+    private static final double GROUND = 3;
+    /** The jolt brings down roofs of caves and tunnels this far, m for the cube root of its kilograms (est.; reviews: "tens of metres"), and how fast the nearest leave, m/s. */
+    private static final double SHAKEN = 2, SPALL = 3;
     /** What is not natural this high, blocks, ends the ground: a cave, a house. */
     private static final int POCKET = 4;
 
@@ -126,6 +130,7 @@ public final class Opening {
             out.vy[i] = (float) (out.vy[i] * k);
             out.vz[i] = (float) (out.vz[i] * k);
         }
+        if (deep > 0) jolt(cells, cx, cy, cz, deep, kg, out);
         out.radius = law * (out.struck.natural() ? scale : built) * out.struck.cut().crater;
         out.depth = out.radius / 2;
         out.volume = straight >= 0 ? 0 : Math.PI / 2 * out.radius * out.radius * out.depth;
@@ -149,7 +154,7 @@ public final class Opening {
      */
     private static void cavity(Cells cells, double cx, double cy, double cz, double deep, double kg, Removals out) {
         int ox = floor(cx), oy = floor(cy), oz = floor(cz);
-        double r = Math.min(HOLLOW * Math.cbrt(kg), deep) * cells.at(ox, oy, oz).cut().crater;
+        double r = Math.min(hollow(kg, cells.at(ox, oy, oz).cut()), deep);
         if (r < 1) return;
         Set<Long> taken = new HashSet<>();
         for (int i = 0; i < out.size; i++) taken.add(key(out.x[i], out.y[i], out.z[i]));
@@ -183,6 +188,46 @@ public final class Opening {
         }
         if (sinks) for (int[] c : columns) if (open.contains(key(c[0], 0, c[2])))
             for (int y = c[1] + 1; y <= Math.max(c[3], middle); y++) if (cells.at(c[0], y, c[2]).natural() && !taken.contains(key(c[0], y, c[2]))) out.loosen(c[0], y, c[2]);
+    }
+
+    /** Radius of the hollow {@code kg} deep in this material presses, m. */
+    public static double hollow(double kg, Cut in) {
+        return HOLLOW * Math.cbrt(Math.max(0, kg)) * in.crater;
+    }
+
+    /** Down to this depth, m, the ground over the hollow sinks: deeper, the broken ground fills it. The ground as one mass, without pockets. */
+    public static double sinks(double kg, Cut in) {
+        // a column over a ball stands on average two thirds of its radius over the middle, and is 4/3 of it high inside
+        return hollow(kg, in) * (4 / (3 * BULKING) + 2 / 3.);
+    }
+
+    /** How far the jolt of a buried charge brings down roofs, m. */
+    public static double shaken(double kg) {
+        return SHAKEN * Math.cbrt(Math.max(0, kg));
+    }
+
+    /**
+     * Round a hollow the pressure grinds rock and masonry to rubble in its place; further on the jolt throws off what hangs free: the lowest course
+     * of the roof of a cave or a tunnel, nearly all of it close by, single blocks at the edge. What people laid holds by its own laws.
+     */
+    private static void jolt(Cells cells, double cx, double cy, double cz, double deep, double kg, Removals out) {
+        int ox = floor(cx), oy = floor(cy), oz = floor(cz);
+        if (Math.min(hollow(kg, cells.at(ox, oy, oz).cut()), deep) < 1) return;
+        Set<Long> taken = new HashSet<>();
+        for (int i = 0; i < out.size; i++) taken.add(key(out.x[i], out.y[i], out.z[i]));
+        double far = shaken(kg);
+        int n = (int) Math.ceil(far);
+        for (int y = oy - n; y <= oy + n; y++) for (int z = oz - n; z <= oz + n; z++) for (int x = ox - n; x <= ox + n; x++) {
+            double dx = x + .5 - cx, dy = y + .5 - cy, dz = z + .5 - cz, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d > far) continue;
+            Stuff s = cells.at(x, y, z);
+            if (s.form() != Form.PLATE || taken.contains(key(x, y, z))) continue;
+            Stuff under = s.natural() ? cells.at(x, y - 1, z) : s;
+            // water under a roof bears it
+            if (under.form() == Form.VOID && under.density() == 0 && !taken.contains(key(x, y - 1, z))) {
+                if (Break.hash(x, y, z) < 1 - d / far) out.add(x, y, z, 0, -SPALL * (1 - d / far), 0, false, false);
+            } else if (s.cut().ordinal() >= Cut.ROCK.ordinal() && s.rubble() > 0 && d <= GROUND * hollow(kg, s.cut())) out.grind(x, y, z);
+        }
     }
 
     /** The last natural block up from here, over small pockets and a wall or a floor in the ground. */

@@ -307,7 +307,7 @@ class MatterSourceTest {
         double sand = Buried.of(near, 0, Ground.SAND, 0, 1).total().matter() - Buried.of(near, 0, Ground.TURF, 0, 1).total().matter();
         assertEquals(Math.PI * (near.fracture() * near.fracture() - 19 * 19) * Buried.SHAKEN, sand, 1e-6 * sand);
         assertEquals(sand, Buried.jolt(near, Ground.SAND, 1).total().matter(), 1e-6 * sand, "the game asks for the jolt alone");
-        assertEquals(Buried.of(near, 0, Ground.STONE, 0, 1).total().matter() > 0, near.subsides());
+        assertEquals(Buried.of(near, 0, Ground.STONE, 0, 1).total().matter() > 0, near.subsides(ua.zentix.destruction.law.Cut.ROCK));
         assertEquals(0, Buried.of(deep, 0, Ground.SAND, 0, 1).total().matter() - Buried.of(deep, 0, Ground.TURF, 0, 1).total().matter(), 1e-6);
     }
 
