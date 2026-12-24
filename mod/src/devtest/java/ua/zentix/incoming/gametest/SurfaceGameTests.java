@@ -352,7 +352,8 @@ public final class SurfaceGameTests {
             double rLo = Math.max(0, breachRadius(tnt) - FM_ROUND) / thickness;
             double rHi = (breachRadius(tnt) + FM_ROUND) / thickness;
             double rPanel = BlastDamage.breakRange(BlastModel.kpa(BRICK_PSI), tnt);
-            boolean breach = rLo > 1, none = rHi < 1;
+            // strength is uneven by place, 0.85 to 1.15, and the test stands elsewhere each run: in the weakest a charge just short of the slab opens it
+            boolean breach = rLo > 1, none = rHi < .85;
             // a hole is no wider than the charge cuts deep, in metres of the wall, however thin the plate
             double wide = breachRadius(tnt) - FM_ROUND;
             double vLo = breach ? count * Math.PI * wide * wide : 0, vHi = count * slabVolume(rHi, 1);
