@@ -79,6 +79,7 @@ void main() {
     vec3 c = vec3(q) * 2. - 1., p = c, v, h = CELL[br[bi].org.w], here = pos(bi, c); vec4 r0 = vec4(0), r1 = vec4(0), r2 = vec4(0), q0 = vec4(0), q1 = vec4(0); int b = bi; ivec3 to = nodeTexel(bi, q);
     if (BIRTH == 1) {
         b = br[bi].par; if (b >= 0) { p = upf(bi, p); if (locate(b, p)) { float had = widthAt(b, p); p = nodeAt(b, p); r0 = textureLod(C0, p, 0.); r1 = textureLod(C1, p, 0.); r2 = textureLod(C2, p, 0.); q0 = textureLod(Q0, p, 0.); q1 = textureLod(Q1, p, 0.); q1.w = had; } }
+        if (br[bi].grain == 0) { float own = widthOf(h.x); q1.w = own * 17.; }        // made in clear air: nothing of a parent's to keep
         imageStore(O0, to, r0); imageStore(O1, to, r1); imageStore(O2, to, r2); imageStore(O3, to, q0); imageStore(O4, to, q1); return;
     }
     if (RIM == 1 && beside(bi, q, at) >= 0) { imageStore(O0, to, imageLoad(O0, at)); imageStore(O1, to, imageLoad(O1, at)); imageStore(O2, to, imageLoad(O2, at)); imageStore(O3, to, imageLoad(O3, at)); imageStore(O4, to, imageLoad(O4, at)); return; }

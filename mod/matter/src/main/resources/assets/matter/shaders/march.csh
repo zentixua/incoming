@@ -166,9 +166,7 @@ void main() {
 #ifndef FRONT
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mix(t, te, j)) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
-        Octaves wa = spread(size_, foot(t), T < .35 ? size_ * .4 : 0., got); float begins = log2(size_ / cell);
-#else
-        float begins = .25 * float(br[b].grain);
+        Octaves wa = spread(size_, foot(t), T < .35 ? size_ * .4 : 0., got);
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FLAMES
@@ -204,7 +202,7 @@ void main() {
             float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
             if (g > .02 && !apart) { int up_ = br[h].par;
                 // a brick that begins or ends is spread as its parent is, over the next level: thin edges leapt when that level came nearer at once
-                if (up_ >= 0 && begins > 0. && fract(j + float(i) * .41421) < begins) { int more = br[up_].par; if (more >= 0) up_ = more; }
+                if (up_ >= 0 && fract(j + float(i) * .41421) < .25 * float(br[h].grain)) { int more = br[up_].par; if (more >= 0) up_ = more; }
                 if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }

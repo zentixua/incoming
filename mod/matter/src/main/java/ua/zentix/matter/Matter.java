@@ -535,7 +535,7 @@ public final class Matter {
             if (events.isEmpty()) return;
         }
         // a leap across the world: the origin stays while matter is there, and so far from it a float has steps of centimetres
-        if (engine != null && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
+        if (engine != null && !idle && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
         double now = around.now(partial);
         // a joiner's events come over many ticks: one older than the unseen past has got to begins that past again
         if (past && engine != null && events.stream().anyMatch(s -> Double.isNaN(s.given) && s.age(start + engine.end(), now) > LATE)) {
