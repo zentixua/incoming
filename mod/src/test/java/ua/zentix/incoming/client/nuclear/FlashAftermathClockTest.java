@@ -76,13 +76,15 @@ class FlashAftermathClockTest {
         S2C.NukeSync empty = new S2C.NukeSync(List.of(), List.of());
         try (var minecraft = mockStatic(Minecraft.class); var flash = mockStatic(FlashAftermath.class);
              var water = mockStatic(NukeWater.class); var light = mockStatic(NukeLight.class);
-             var echoes = mockConstruction(NukeEchoes.class)) {
+             var echoes = mockConstruction(NukeEchoes.class); var matter = mockStatic(MatterGame.class)) {
             minecraft.when(Minecraft::getInstance).thenReturn(client);
             when(level.getGameTime()).thenReturn(burstTick);
             try {
                 ClientNuclear.detonation(new S2C.NukeDetonation(det, 0, 1), true);
                 water.verify(() -> NukeWater.resolve(any(), eq(level)));
                 light.verify(() -> NukeLight.detonation(level));
+                matter.verify(() -> MatterGame.nuclear(any()));
+                matter.verify(() -> MatterGame.nuclear(any()));
                 assertEquals(1, echoes.constructed().size());
                 var clock = ArgumentCaptor.forClass(DoubleUnaryOperator.class);
                 flash.verify(() -> FlashAftermath.detonation(eq(det), clock.capture(), eq(0.0)));
@@ -113,7 +115,7 @@ class FlashAftermathClockTest {
         S2C.NukeSync empty = new S2C.NukeSync(List.of(), List.of());
         try (var minecraft = mockStatic(Minecraft.class); var flash = mockStatic(FlashAftermath.class);
              var water = mockStatic(NukeWater.class); var light = mockStatic(NukeLight.class);
-             var echoes = mockConstruction(NukeEchoes.class)) {
+             var echoes = mockConstruction(NukeEchoes.class); var matter = mockStatic(MatterGame.class)) {
             minecraft.when(Minecraft::getInstance).thenReturn(client);
             when(level.getGameTime()).thenReturn(100L);
             try {
@@ -121,6 +123,7 @@ class FlashAftermathClockTest {
                 flash.verify(() -> FlashAftermath.detonation(eq(other), any(DoubleUnaryOperator.class), eq(0.0)));
                 water.verify(() -> NukeWater.resolve(any(), eq(level)));
                 light.verify(() -> NukeLight.detonation(level));
+                matter.verify(() -> MatterGame.nuclear(any()));
                 assertEquals(1, echoes.constructed().size());
                 var active = ClientNuclear.detonations().getFirst();
                 active.tick();

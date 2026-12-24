@@ -343,9 +343,8 @@ public final class IncomingConfig {
 
         /**
          * The one effects setting ({@code ClientConfigMigration} folds the former {@code nuke_dust_quality} and {@code bloom}
-         * into it): the volumes' detail (client/fx/layer/PallPass {@code Quality}: nuclear fireball, mushroom, dust wall and
-         * pall, every strike's smoke and dust) and the glow around fire ({@code FxBloom.Mode}). OFF hides the strikes'
-         * smoke and dust, the nuclear dust wall and pall and the glow, and draws the rest at LOW.
+         * into it): the volumes' detail (every strike's and detonation's smoke and dust) and the glow around fire ({@code FxBloom.Mode}). OFF hides the strikes'
+         * smoke and dust, the nuclear cloud with them, and the glow, and draws the rest at LOW.
          */
         public enum EffectsQuality {
             OFF, LOW, MEDIUM, HIGH

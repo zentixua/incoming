@@ -27,12 +27,12 @@ public final class PackExamples {
             }
             """;
 
-    /** {@code data/incoming/tags/block/nuke_light.json}: a mod's sheet-metal wall breaks like a light structure. */
-    public static final String BLOCK_CLASS = """
+    /** {@code data/zentix_effects/data_maps/block/facts.json}: a mod's sheet-metal wall has the strength of metal. */
+    public static final String MATERIAL = """
             {
-              "values": [
-                { "id": "examplemod:sheet_metal_wall", "required": false }
-              ]
+              "values": {
+                "examplemod:sheet_metal_wall": { "material": "metal" }
+              }
             }
             """;
 

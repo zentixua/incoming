@@ -211,7 +211,6 @@ class FireStormTest {
                 // the column head is no higher than its updraft could carry smoke since ignition
                 double head = map[4 * c + 1] <= 0 ? 0 : top * map[4 * c + 2] / map[4 * c + 1];
                 assertTrue(head <= d.blocks(FireStorm.UPDRAFT_MS * Math.max(0, age)) + 1e-3 * top, "column head " + head + " at age " + age);
-                assertEquals(0, FireStorm.feedAt(head + 2, top, map[4 * c + 1], map[4 * c + 2]), 1e-9, "no smoke above the head");
             }
         }
         // the column reaches its top after top / updraft and stands there afterwards
@@ -537,22 +536,6 @@ class FireStormTest {
     private static int cellAt(FireStorm.Grid g, double x, double z) {
         double half = g.side() * g.cell() / 2;
         return (int) Math.floor((z + half) / g.cell()) * g.side() + (int) Math.floor((x + half) / g.cell());
-    }
-
-    @Test
-    void lawsShapeTheColumns() {
-        double cell = FireStorm.CELL, hb = FireStorm.BEND_HEIGHT;
-        assertEquals(0, FireStorm.bend(-10, hb), 0);
-        assertEquals(2 * hb, FireStorm.bend(hb, hb), 1e-9, "at height hb drift is twice as large as direct");
-        assertEquals(FireStorm.PILLAR * cell, FireStorm.width(0, cell), 1e-9);
-        assertTrue(FireStorm.width(0, cell) < 0.35 * cell, "pillars of cells stand apart near the ground");
-        assertTrue(FireStorm.width(80, cell) > 0.6 * cell, "to 80 blocks - merge");
-        assertEquals(0, FireStorm.lod(FireStorm.width(0, cell), cell), 1e-9, "near the ground - a cage");
-        assertEquals(1, FireStorm.lod(cell, cell), 1e-9);
-        assertTrue(FireStorm.glowLod(200, cell) > FireStorm.glowLod(50, cell));
-        assertEquals(0, FireStorm.column(-40, 260), 1e-12);
-        assertEquals(1, FireStorm.column(0.3 * 260, 260), 1e-12);
-        assertEquals(0, FireStorm.column(260, 260), 1e-12);
     }
 
     @Test

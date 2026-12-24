@@ -26,11 +26,16 @@ import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Jets;
 import ua.zentix.matter.source.MatterSource;
+import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.nuclear.NukeBall;
+import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.FlashLight;
+import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -207,14 +212,43 @@ public final class MatterGame {
         add(Fires.burning(watts, sootPerJoule, radius, seconds, 7), new Vec3(x, y, z), y, late, 7).steady();
     }
 
-    /** A nuclear detonation: the haze blanket of its wave and of its fires, by its own clock. The mushroom is not the engine's yet. */
+    /** A nuclear detonation: its cloud, the haze blanket of its wave and of its fires, by its own clock. */
     public static void nuclear(ClientNuclear.Active a) {
         Detonation d = a.d;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == NUCLEAR.put(d.id(), level)) return;
         Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); long late = a.aged();
         HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.wave(d), at, d.groundY(), late, d.seed())).left(age -> NuclearHaze.left(d, age))));
+        // the cloud goes by the detonation's own clock and size: its law's second is `scale` of ours
+        var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed();
+        // the sea is known by its height too, where the client has neither chunk nor map of it yet
+        Ground earth = a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z));
+        by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, earth), at, d.groundY(), late, d.seed())).vast(Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz), Mushroom.cell(d.yieldKt(), d.hobMetres(), d.surface(), d.scale())).glow(new Ball(a));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
+    }
+
+    /** What a detonation's fires give during the coming seconds ({@link NuclearHaze#columns}, {@link NuclearHaze#whirl}). */
+    public static void columns(Detonation d, List<ua.zentix.matter.source.Emitter> fires, long seed) {
+        if (!fires.isEmpty()) add(MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast();
+    }
+
+    /** The light of a detonation's fireball, by the black body its outside is ({@link FlashLight}). */
+    private record Ball(ClientNuclear.Active a) implements Matter.Glow {
+        private static final double[] LIGHT = new double[4];
+        /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
+        private static final double DARK = 1e-4;
+
+        @Override public double end() { return ua.zentix.incoming.nuclear.model.CloudModel.stabilizationSeconds(a.d.yieldKt()) * a.d.scale(); }
+
+        @Override
+        public void at(double age, double[] out) {
+            Detonation d = a.d; out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
+            FlashLight.source(s, d.yieldKt(), d.surface(), LIGHT); if (LIGHT[3] < DARK) return;
+            double along = NukeBall.driftAlong(d, s); out[0] = Math.cos(d.windDir()) * along; out[1] = d.blocks(s.capY()); out[2] = Math.sin(d.windDir()) * along; out[3] = d.blocks(s.capR());
+            // by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
+            double shown = NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9);
+            for (int c = 0; c < 3; c++) out[4 + c] = LIGHT[c] * shown;
+        }
     }
 
     /** It ages with the detonation, which follows the server's clock. */

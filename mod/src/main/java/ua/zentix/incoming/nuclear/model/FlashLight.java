@@ -19,7 +19,7 @@ public final class FlashLight {
 
     /**
      * Seen source: existing direct+diffuse transmission. Hidden source: only scattered light through openings.
-     * (est.) Angularly unresolved diffuse component, total minus beam, as MushroomField.ballFace; the empirical
+     * (est.) Angularly unresolved diffuse component, total minus beam, as {@code nukeBallFace} in nuke.glsl; the empirical
      * total-transmission fit can fall below the beam nearby, so the difference cannot be negative.
      */
     public static double transmission(boolean seen, double skyLevel, double total, double beam) {
@@ -91,7 +91,7 @@ public final class FlashLight {
 
     private static double profileCore(double t, double yieldKt, boolean surface) {
         // Cap radius is independent of burst height and stem dust; avoid constructing the dust table.
-        MushroomModel.Shape s = MushroomModel.shape(t, yieldKt, 0, surface, 0, null);
+        MushroomModel.Shape s = MushroomModel.shape(t, yieldKt, 0, surface);
         return FireballModel.AMBIENT_K + (temperature(t, yieldKt, surface, s.capR()) - FireballModel.AMBIENT_K)
                 / MushroomModel.edgeShare(t, yieldKt, surface);
     }

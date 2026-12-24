@@ -55,7 +55,7 @@ MC_JAR_SHA1 = "30c73b1c5da787909b2f73340419fdf13b9def88"
 MC_JAR_GRADLE = Path.home() / ".gradle/caches/neoformruntime/artifacts/minecraft_1.21.1_client.jar"
 ASIC = "gfx1032"
 # Allowed growth over a program's budget: code bytes and compiler memory move by a few percent with ordinary edits; the
-# regressions this check exists for were ×2.4 (fx_pall_composite: 412 KB → 986 KB of code, one PR) and ×7 in memory.
+# regressions this check exists for were ×2.4 (412 KB → 986 KB of code, one PR) and ×7 in memory.
 GROWTH = 0.10
 # A one-line edit of a tiny shader moves its code by more than 10 %
 CODE_SLACK = 2048

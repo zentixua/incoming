@@ -52,7 +52,7 @@ class FlashLightTest {
             double dt = 1.0 / 120;
             for (int i = 1; i <= Math.round(scene[4] / dt); i++) {
                 double t = i * dt;
-                MushroomModel.Shape s = MushroomModel.shape(t, y, scene[2], false, 0, null);
+                MushroomModel.Shape s = MushroomModel.shape(t, y, scene[2], false);
                 double distance = Math.hypot(scene[1], s.capY());
                 double fire = MushroomModel.light(s, y, false, distance) * ThermalModel.transmittance(distance, 20_000);
                 target = Sight.exposure(ambient, fire);
@@ -70,7 +70,7 @@ class FlashLightTest {
             // Includes the reported 1 Mt 20–33 s collapse, beyond the nominal 10 t_max interval.
             for (int i = 0; i <= 200; i++) {
                 double t = tm * Math.pow(40, i / 200.0);
-                MushroomModel.Shape s = MushroomModel.shape(t, y, surface ? 0 : 240 * Math.cbrt(y), surface, 0, null);
+                MushroomModel.Shape s = MushroomModel.shape(t, y, surface ? 0 : 240 * Math.cbrt(y), surface);
                 double temp = FlashLight.temperature(t, y, surface, s.capR());
                 double actual = Math.pow(temp, 4) * s.capR() * s.capR() / peak;
                 double pulse = FireballModel.brightness(t, y) / FireballModel.brightness(tm, y);
@@ -91,7 +91,7 @@ class FlashLightTest {
         for (double y : new double[]{1, 15, 1000}) for (boolean surface : new boolean[]{false, true}) {
             double tm = FireballModel.secondMaximumSeconds(y), rPeak = FireballModel.maxRadius(y, surface);
             for (int tau = 1; tau <= power.length; tau++) {
-                MushroomModel.Shape s = MushroomModel.shape(tau * tm, y, surface ? 0 : 240 * Math.cbrt(y), surface, 0);
+                MushroomModel.Shape s = MushroomModel.shape(tau * tm, y, surface ? 0 : 240 * Math.cbrt(y), surface);
                 double referenceK = FireballModel.PEAK_K * Math.pow(power[tau - 1] * rPeak * rPeak / (s.capR() * s.capR()), 0.25);
                 double expected = BlackBody.luminance(referenceK) * s.capR() * s.capR();
                 double actual = MushroomModel.light(s, y, surface, s.capR()) * s.capR() * s.capR();
@@ -105,7 +105,7 @@ class FlashLightTest {
     void emittingInteriorCannotKeepTheOldHotCoreBehindTheNewLimb() {
         for (double y : new double[]{1, 15, 1000}) for (boolean surface : new boolean[]{false, true}) {
             for (double t : new double[]{1, 3, 5, 6, 10, 20, 33}) {
-                MushroomModel.Shape s = MushroomModel.shape(t, y, surface ? 0 : 240 * Math.cbrt(y), surface, 0);
+                MushroomModel.Shape s = MushroomModel.shape(t, y, surface ? 0 : 240 * Math.cbrt(y), surface);
                 double core = FlashLight.coreTemperature(s, y, surface);
                 double edge = FlashLight.edgeShare(s, y, surface, core);
                 double emitting = FlashLight.temperature(t, y, surface, s.capR());
@@ -126,7 +126,7 @@ class FlashLightTest {
             // Fine independent running minimum: 4096 intervals versus the production 64.
             for (int i = 0; i <= 8192; i++) {
                 double t = start + (tr - start) * i / 4096;
-                MushroomModel.Shape shape = MushroomModel.shape(t, y, 0, surface, 0, null);
+                MushroomModel.Shape shape = MushroomModel.shape(t, y, 0, surface);
                 double limb = FlashLight.temperature(t, y, surface, shape.capR());
                 reference = Math.min(reference, FireballModel.AMBIENT_K
                         + (limb - FireballModel.AMBIENT_K) / MushroomModel.edgeShare(t, y, surface));

@@ -36,7 +36,7 @@ import ua.zentix.scene.view.FxViews;
 /**
  * Conventional-weapon flash/fire light on world and air shimmer above fire/ball: full-frame pass after pall and
  * before layer quads ({@code fx_heat}: laws there), without a new mod: frame copy, world distance ({@link SceneDepth}).
- * Nuclear fireball world light is separate in the pall pass ({@code fx_pall_composite}); this pass handles conventional balls/fire.
+ * Nuclear fireball world light is separate in the nuclear light pass ({@code fx_nuke}); this pass handles conventional balls/fire.
  * Block fire belongs to the game: it emits block light; this mod draws no light/shimmer over it (only over own sources).
  * <p>
  * <b>Shimmer.</b> Air refractive index n − 1 = {@value #N0} at 288 K (Edlén 1966, 550 nm), proportional to density,

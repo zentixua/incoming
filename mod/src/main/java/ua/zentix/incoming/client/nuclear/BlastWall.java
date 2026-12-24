@@ -55,22 +55,8 @@ public final class BlastWall {
      * coefficient 1 for weak distant waves; closer to ground zero decay is steeper and displacement smaller — upper estimate).
      */
     static final double CARRY = Math.exp(-1);
-    /**
-     * Eddy turn of the head's dust layer per block of wind path behind the front, per eddy diameter: eddies of the layer's size ({@link #TILE})
-     * spin at the turbulent velocity σ_u ≈ 2.5 u* (Panofsky &amp; Dutton 1984, neutral surface layer) on their radius, u* ≈ 0.04 U
-     * (Schlichting rough plate a few hundred metres behind the front, {@code DustModel.friction}): Ω = 5 u* / D, angle = 0.2 · (wind path)/D.
-     * Sense from the shear: wind faster aloft than at the ground — the top rolls outward while the wave's wind blows outward, back toward ground
-     * zero when it reverses ({@link #carriedShare}).
-     */
-    static final double EDDY = 0.2;
     /** Deepest negative phase of a nuclear blast wave, kPa: never more than about 4 psi below ambient (Glasstone &amp; Dolan 1977, §3.05). */
     static final double UNDER_MAX_KPA = BlastModel.kpa(4);
-    /**
-     * presentation: the eddies turn this many times faster than {@link #EDDY} — at the physical rate a 1 Mt head 5 km out turns 0.1 rad in its
-     * seconds of life, which no one sees from kilometres; at this gain about a quarter turn out and back. Where dust is, its amount and its
-     * height are unchanged: only the billow pattern turns.
-     */
-    static final double ROLL_GAIN = 8;
     /** Head hands over to pall from the wedge end (fraction of its length) to this fraction ({@link #handoff}). */
     static final double HANDOFF_FROM = 1, HANDOFF_TO = 1.5;
     /** No head when its extinction is below this, 1/m (visibility 4 km). */
@@ -280,49 +266,6 @@ public final class BlastWall {
         return at(lifted, groundM) / (PallField.column(0) * Math.max(top, 1e-3));
     }
 
-    /**
-     * Head-dust position in its own coordinates — where it was lofted: point (rx, rz — ground distance from
-     * ground zero, z — above terrain) minus displacement with wind behind the front ({@code carried} × {@link #carriedShare} at
-     * phase fraction u); air is stationary at ground level, above it follows the turbulent boundary-layer 1/7 law (z relative to wedge-end
-     * top {@code top}), upward — 0.02–0.08 of displacement (Kuhl §3.4: vertical layer speed is 0.02 u∞ at the bottom and 0.04–0.12 at
-     * the top). Head-billow noise uses these coordinates: billows stay where dust was torn away rather than traveling with the front.
-     */
-    static double[] origin(double rx, double rz, double z, double u, double top, double carried) {
-        double zr = Mth.clamp(z / Math.max(top, 0.001), 0, 1);
-        double x = carried * carriedShare(u) * Math.pow(zr, 1.0 / 7);
-        double len = Math.max(Math.hypot(rx, rz), 1e-3);
-        return new double[] {rx - rx / len * x, z - x * (0.02 + 0.06 * zr), rz - rz / len * x};
-    }
-
-    /**
-     * Eddy turn of head dust (radians, positive — top outward) at phase fraction {@code phase} since the front: {@link #EDDY} × {@link #ROLL_GAIN} ×
-     * wind path so far ({@code carried} × {@link #carriedShare}) / eddy diameter {@code size} (blocks).
-     */
-    static double rollAngle(double phase, double carried, double size) {
-        return ROLL_GAIN * EDDY * carried * carriedShare(phase) / Math.max(size, 1);
-    }
-
-    /**
-     * Dust-coordinate point (x, height, z: {@link #origin}) turned within its eddy, into {@code into}: eddies of diameter {@code size} side by side
-     * along the ground outward ({@code outX}, {@code outZ} — unit), resting on it; the turn {@code angle} is full at an eddy's centre and falls to
-     * zero at its rim (squared), so neighbouring eddies meet without a seam and dust outside them stays.
-     */
-    static void roll(double x, double y, double z, double outX, double outZ, double size, double angle, double[] into) {
-        double along = x * outX + z * outZ, half = 0.5 * size;
-        double centre = size * (Math.floor(along / size) + 0.5), dx = along - centre, dy = y - half;
-        double r = Math.sqrt(dx * dx + dy * dy) / half;
-        into[0] = x;
-        into[1] = y;
-        into[2] = z;
-        if (r >= 1) return;
-        double a = angle * (1 - r) * (1 - r), c = Math.cos(a), sn = Math.sin(a);
-        // the pattern turns by a (top outward); the point samples where its dust came from: turned back
-        double ex = c * dx - sn * dy, ey = sn * dx + c * dy;
-        into[0] = x + outX * (ex - dx);
-        into[1] = half + ey;
-        into[2] = z + outZ * (ex - dx);
-    }
-
     /** Wind immediately behind the front along the ground at ground distance {@code groundM} from ground zero, m/s. */
     double wind(double groundM) {
         return d.groundWind(d.blocks(Math.max(0, groundM)));
@@ -330,26 +273,13 @@ public final class BlastWall {
 
     /**
      * Dust displacement with wind behind the front at time t (model seconds), m: air displacement over the entire positive phase ({@link #CARRY})
-     * where the wedge middle is now. At its own location dust covers this distance over the phase — {@link #carriedShare} by phase fraction; during the
+     * where the wedge middle is now. At its own location dust covers this distance over the phase, u·e^(1 − u) of it by phase fraction u; during the
      * negative phase, wind reverses, weaker and longer (Glasstone and Dolan 1977, §3.05: pressure no more than
      * ~4 psi below atmospheric, phase longer than positive) — same Friedlander, returning dust toward ground zero.
      */
     double carried(double t) {
         double mid = Math.max(0, head(t) - 0.5 * length(t));
         return CARRY * wind(mid) * HobBlast.positivePhaseSeconds(mid, hob, d.yieldKt());
-    }
-
-    /**
-     * Fraction of wind displacement ({@link #carried}) covered by dust over fraction u of the positive phase since front arrival: air
-     * speed follows Friedlander wave pressure ({@code BlastPulse.friedlander}, same law as wind noise behind the front),
-     * ∫₀^u (1 − x)e^(−x) dx / e^(−1) = u·e^(1 − u). At positive-phase end — 1; negative-phase wind reverses
-     * (peak e^(−2) of the maximum, at 2t₊), and dust returns: 0.74 at 2t₊, 0.09 at 5t₊; total wave impulse is zero,
-     * and distant air returns to its original location. Deviation: a strong nearby wave decays more steeply (b &gt; 1), leaving residual
-     * displacement — absent here.
-     */
-    static double carriedShare(double u) {
-        if (u <= 0) return 0;
-        return u * Math.exp(1 - u);
     }
 
     /**

@@ -243,14 +243,14 @@ public final class NukeLight {
     /** Same light law for the player's eye at pulse acquisition and the frame camera at render time. */
     static FlashLight.Eye sample(ClientLevel level, ClientNuclear.Active a, Vec3 eye, float partial) {
         Detonation d = a.d;
-        MushroomModel.Shape shape = MushroomField.shape(a, partial);
+        MushroomModel.Shape shape = NukeBall.shape(a, partial);
         if (shape == null && a.seconds(partial) > 0) return FlashLight.Eye.DARK;
         double radius = FireballModel.maxRadius(d.yieldKt(), d.surface());
         Vec3 source = d.burst();
         double light = 0;
         if (shape != null) {
             double[] centre = new double[3], rgb = new double[4];
-            MushroomField.centre(a, shape, centre);
+            NukeBall.centre(a, shape, centre);
             source = new Vec3(centre[0], centre[1], centre[2]);
             FlashLight.source(shape, d.yieldKt(), d.surface(), rgb);
             light = rgb[3] * FlashLight.dilution(shape.capR(), d.metres(source.distanceTo(eye)));

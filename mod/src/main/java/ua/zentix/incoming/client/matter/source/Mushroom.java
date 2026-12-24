@@ -1,19 +1,23 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.blast.client.WaterBlast;
 import ua.zentix.incoming.nuclear.model.CloudModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
+import ua.zentix.incoming.nuclear.model.WaterModel;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.DoubleFunction;
 
 /**
- * The nuclear cloud's causes. The engine's air carries it: cap, ring, stem and the dust drawn in are the flow's. The one thing given by law is
- * the lift: the heat that a cloud of the measured size needs to rise as the measured ones did ({@link CloudModel}).
+ * The nuclear cloud's causes. The engine's air carries it: cap, ring, stem and the dust drawn in are the flow's. What is given by law is the lift, the
+ * heat that a cloud of the measured size needs to rise as the measured ones did ({@link CloudModel}), the ball's NO₂ and the water of the air it takes in.
  * <p>
  * Why not simply the ball's heat: the engine's air has one density and one stability, real air thins with height and the cloud's own water gives it
  * heat on the way, so the same heat carries a real cloud two to three times higher. The balance of a rising ball (Turner 1973) tells what is missing:
@@ -25,43 +29,176 @@ public final class Mushroom {
     /** Moments of the rise. */
     private static final int KEYS = 160;
     /** Places round the ring the lift is given in: at first they are one ball. */
-    private static final int LOBES = 8;
-    /** Seconds in which a ball of the density of hot gas comes to its speed: w/2g for 15 kt. */
-    private static final double START = 5;
+    private static final int LOBES = 16;
+    /** Hot gas has next to no weight, and moving aside half its own volume of air it gains 2g at most, m/s²: a ball comes to its speed no sooner. */
+    private static final double GAIN = 2 * 9.81;
+    /** A rising ball widens by this much of its way, by the air it takes in (Turner 1973: about a quarter; the engine's own, by the lab's mushroom). */
+    private static final double TAKES = .29;
+    /** Height in which the air thins e times, m. */
+    private static final double THIN = 9000;
+    /** Stability of the engine's air, 1/s² ({@code MatterEngine.Law}). */
+    private static final double STABLE = 1.5e-4;
 
-    /** Of the cloud at one moment, metres and seconds: middle, radius across, half height, speed. */
-    record Body(double y, double r, double half, double w) {
-        double volume() { return 4 / 3. * Math.PI * r * r * half; }
-    }
-
-    static Body body(double t, double kt, double hob, boolean surface) {
-        MushroomModel.Shape a = MushroomModel.shape(Math.max(t, .05), kt, hob, surface, 0, null), b = MushroomModel.shape(t + .5, kt, hob, surface, 0, null);
-        double half = .5 * (a.top() - a.capBottom()), y = a.capBottom() + half, next = .5 * (b.top() + b.capBottom());
-        return new Body(y, a.capR(), half, Math.max(0, (next - y) / (t + .5 - Math.max(t, .05))) * (1 - Math.exp(-t / START)));
+    /**
+     * @param scale blocks to a metre
+     * @param pace  seconds of the law in one of the engine's clock
+     * @param windX the world's wind 10 m up, m/s: the cloud goes with it while it still rises
+     * @param earth what a ball that touches the ground tears out of it
+     */
+    public static MatterSource of(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ, Ground earth) {
+        Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
+        double soil = MushroomModel.soil(kt, hob, surface); if (soil > 0 && earth != Ground.WATER) all.add(soil(r, soil, earth));
+        if (earth == Ground.WATER) all.addAll(water(r));
+        all.add(gas(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.add(drops(r));
+        return MatterSource.of(all);
     }
 
     /**
-     * The lift of a cloud of {@code kt} kilotons {@code hob} m over the ground in air of stability {@code stable}, 1/s²; {@code core}: radius it is given in
-     * over the cloud's; {@code wide}: the ring it is given in over the cloud's; {@code k}: how much of the balance's heat.
+     * The finest cells for the cloud, blocks: a third of the ball's radius, for all of its rise. With half as large ones the cap held together from afar, where
+     * the cells are larger anyway, and close by it parted into three or four towers; its small lumps are of the picture's detail either way.
      */
-    public static List<Emitter> lift(double kt, double hob, boolean surface, double stable, double core, double wide, double k) {
-        double end = 1.2 * CloudModel.stabilizationSeconds(kt); double[] age = new double[KEYS + 1], sum = new double[KEYS + 1]; Body[] at = new Body[KEYS + 1];
-        double before = 0, need = 0, spent = 0;
-        for (int i = 0; i <= KEYS; i++) {
-            double f = (double) i / KEYS; age[i] = end * f * f; at[i] = body(age[i], kt, hob, surface); if (i == 0) continue;
-            double dt = age[i] - age[i - 1], p = 1.5 * at[i].volume() * at[i].w, lifts = Math.max(0, (p - before) / dt); before = p;
-            Body mid = body(.5 * (age[i] + age[i - 1]), kt, hob, surface); spent += stable * mid.volume() * mid.w * dt;
-            need = Math.max(need, lifts + spent); sum[i] = need;
-        }
-        List<Emitter> ring = new ArrayList<>(); double all = need;
-        for (int n = 0; n < LOBES; n++) {
-            double turn = 2 * Math.PI * (n + .25) / LOBES; List<Emitter.Key> keys = new ArrayList<>();
+    public static double cell(double kt, double hob, boolean surface, double scale) { return MushroomModel.shape(1, kt, hob, surface).capR() * scale / 3; }
+
+    /** Where the cap is at an age, a ball: blocks from the burst's place, seconds of the engine. */
+    public static DoubleFunction<Shape> cap(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ) {
+        Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter.Key> keys = new ArrayList<>();
+        for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], (double) i / KEYS, r.ball(i, 0, 0, r.at[i].capR(), r.at[i].capR())));
+        return new Emitter(Amounts.NONE, keys, Dust.GREY, 0, 0)::shape;
+    }
+
+    /** Of the cloud at one moment, blocks and seconds of the engine, by the air it has taken in, not yet widened by the thin air of the height: middle, radius across, half height, speed. */
+    record Body(double y, double r, double half, double w) {
+        double volume() { return 4 / 3. * Math.PI * r * r * half; }
+
+        double momentum() { return 1.5 * volume() * w; }
+    }
+
+    /** The measured rise in moments, closer together at the start. */
+    private static final class Rise {
+        final double kt, hob, scale, pace, start; final boolean surface;
+        /** The ball grown to its full size. */
+        final MushroomModel.Shape ball;
+        final double[] age = new double[KEYS + 1], east = new double[KEYS + 1], south = new double[KEYS + 1]; final MushroomModel.Shape[] at = new MushroomModel.Shape[KEYS + 1];
+
+        Rise(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ) {
+            this.kt = kt; this.hob = hob; this.surface = surface; this.scale = scale; this.pace = pace; ball = law(1); double end = CloudModel.stabilizationSeconds(kt) / pace, fast = 0;
+            for (double t = 0; t < 30; t += .5) fast = Math.max(fast, 2 * (law(t + .5).capY() - law(t).capY()));
+            start = fast / GAIN / pace;
+            // the ball weighs next to nothing and goes with the wind of its height at once; what it takes in later comes with the wind of its own (common.glsl mean), and the cloud goes with what it is made of
+            double volume = body(1 / pace).volume(), share = 0;
             for (int i = 0; i <= KEYS; i++) {
-                MushroomModel.Shape s = MushroomModel.shape(Math.max(age[i], .05), kt, hob, surface, 0, null);
-                keys.add(new Emitter.Key(age[i], i == KEYS ? 1 : sum[i] / all, new Shape(Shape.Kind.BALL, wide * s.ringR() * Math.cos(turn), s.capY(), wide * s.ringR() * Math.sin(turn), 0, 0, 0, core * s.ringA(), 0, core * s.ringB())));
+                double f = (double) i / KEYS; age[i] = end * f * f; at[i] = law(age[i] * pace); double more = Math.max(volume, body(age[i]).volume()); if (i == 0) { share = aloft(0); continue; }
+                double was = share;
+                share = (share * volume + aloft(i) * (more - volume)) / more; volume = more; double way = (age[i] - age[i - 1]) * .5 * (was + share); east[i] = east[i - 1] + windX * way; south[i] = south[i - 1] + windZ * way;
             }
-            ring.add(new Emitter(new Amounts(0, 0, 0, 0, 0, k * all / LOBES, 0, 0, 0, 0, 0), keys, Dust.GREY, 0, 5 + n));
         }
-        return ring;
+
+        /** The law's cloud rises at full speed at once, hot gas comes to it ({@link #GAIN}): given higher than the gas is yet, water and lift would be a cloud of their own over it. */
+        double high(int i) { return ball.capY() + (at[i].capY() - ball.capY()) * (1 - Math.exp(-age[i] / start)); }
+
+        /** Wind at the cloud's height over that at 10 m. */
+        double aloft(int i) { return Math.pow(Math.clamp(high(i) * scale, .5, 1e4) / 10, .15); }
+
+        /** At {@code t} s of the law, metres. */
+        MushroomModel.Shape law(double t) { return MushroomModel.shape(Math.max(t, .05), kt, hob, surface); }
+
+        Body body(double t) {
+            double from = Math.max(t * pace, .05), to = from + .5; MushroomModel.Shape a = law(from), b = law(to); double half = .5 * (a.top() - a.capBottom()), y = a.capBottom() + half, next = .5 * (b.top() + b.capBottom());
+            double taken = Math.min(1, (ball.capR() + TAKES * Math.max(0, y - ball.capY())) / a.capR());
+            return new Body(y * scale, a.capR() * taken * scale, half * taken * scale, Math.max(0, (next - y) / (to - from)) * scale * pace * (1 - Math.exp(-t / start)));
+        }
+
+        static double share(double[] sum, int i) { return i == KEYS ? 1 : (sum[i] - sum[0]) / (sum[KEYS] - sum[0]); }
+
+        /** {@code total} given round the cloud's own ring by the shares {@code sum} of the moments. */
+        List<Emitter> ring(Amounts total, double[] sum, double turned, long seed) {
+            List<Emitter> ring = new ArrayList<>();
+            for (int n = 0; n < LOBES; n++) {
+                double turn = 2 * Math.PI * (n + turned) / LOBES; List<Emitter.Key> keys = new ArrayList<>();
+                for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(age[i], share(sum, i),
+                        ball(i, at[i].ringR() * Math.cos(turn), at[i].ringR() * Math.sin(turn), at[i].ringA(), at[i].ringB())));
+                ring.add(new Emitter(total.times(1. / LOBES), keys, Dust.GREY, 0, seed + n));
+            }
+            return ring;
+        }
+
+        Shape ball(int i, double x, double z, double r, double high) {
+            return new Shape(Shape.Kind.BALL, x * scale + east[i], high(i) * scale, z * scale + south[i], 0, 0, 0, r * scale, 0, high * scale);
+        }
+    }
+
+    private static List<Emitter> lift(Rise r) {
+        double[] sum = new double[KEYS + 1]; double spent = 0;
+        for (int i = 1; i <= KEYS; i++) {
+            // over half the age: the law's speed is of measured heights, and its small steps are not the air's
+            double t = r.age[i]; Body at = r.body(t), before = r.body(.5 * t), mid = r.body(.5 * (t + r.age[i - 1]));
+            spent += STABLE * mid.volume() * mid.w * (t - r.age[i - 1]); sum[i] = Math.max(sum[i - 1], Math.max(0, at.momentum() - before.momentum()) / (.5 * t) + spent);
+        }
+        return r.ring(new Amounts(0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0, 0), sum, .25, 5);
+    }
+
+    /** What the cloud widens by as the air thins with height: the engine's air is as dense everywhere, so there it is air that comes in. */
+    private static List<Emitter> thin(Rise r) {
+        double[] sum = new double[KEYS + 1];
+        for (int i = 1; i <= KEYS; i++) {
+            Body a = r.body(r.age[i - 1]), b = r.body(r.age[i]); double wide = b.y / r.scale / THIN;
+            sum[i] = sum[i - 1] + Math.max(0, b.y - a.y) / r.scale / THIN * b.volume() * Math.exp(wide);
+        }
+        return r.ring(new Amounts(0, 0, 0, 0, 0, 0, sum[KEYS], 0, 0, 0, 0), sum, .5, 15);
+    }
+
+    /**
+     * NO₂ of the ball as the engine's dust: its extinction is what it takes of blue, and of that share it passes on what it takes less in red and in
+     * green ({@link MushroomModel#NO2_CROSS}); green is the engine's mean of the two. Mixed with the drops by extinction, as light meets them.
+     */
+    static final Dust NITROGEN = nitrogen();
+
+    private static Dust nitrogen() {
+        double[] c = MushroomModel.NO2_CROSS; double red = 1 - c[0] / c[2], green = 1 - c[1] / c[2];
+        return new Dust("nitrogen", (float) red, (float) Math.max(.02, .5 * (2 * green - red)), false, false, 1);
+    }
+
+    /** What the ball holds from the first second: NO₂, brown in the light and through it. */
+    private static Emitter gas(Rise r) {
+        MushroomModel.Shape s = r.law(1); double area = s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale;
+        Shape ball = Shape.ball(0, s.capY() * r.scale, 0, s.capR() * .8 * r.scale);
+        return new Emitter(Amounts.matter(0, area, 0, 0), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), NITROGEN, 0, 3);
+    }
+
+    /** Soil that the cloud of a surface burst carries up, kg for each kiloton: .3 million tonnes for a megaton (Glasstone and Dolan 1977, 9.50 ff., est.). */
+    private static final double SOIL = 3e5;
+
+    /** Ground that a ball touching it takes in, share {@code part} of a surface burst's. */
+    private static Emitter soil(Rise r, double part, Ground earth) {
+        MushroomModel.Shape s = r.law(1); double kg = SOIL * r.kt * part * r.scale * r.scale;
+        Shape ball = Shape.ball(0, s.capR() * .5 * r.scale, 0, s.capR() * .8 * r.scale);
+        return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), earth.dust, 0, 4);
+    }
+
+    /** Tonnes of drops that fly up for each square metre of the column's side (est.: it is as white as it can be, and its fall drives out a surge one does not see through). */
+    private static final double SPRAY = .1;
+
+    /** The column of a burst on water ({@link WaterModel}): its water flies up at the speed that carries it so high, and falls. */
+    private static List<Emitter> water(Rise r) {
+        double wet = WaterModel.wetBurst(r.hob, r.kt); if (wet < .05) return List.of();
+        double high = WaterModel.columnHeight(r.kt) * wet * r.scale, across = WaterModel.columnRadius(r.kt) * r.scale;
+        return WaterBlast.thrown(high, across, 1000 * SPRAY * 2 * across * high, false, 35);
+    }
+
+    /** How far under the cap's middle its drops are born, of its half height: born in the middle they stood as a white tower over the smoke. */
+    private static final double UNDER = .6;
+
+    /**
+     * Water of the air that the cloud takes in as it rolls and rises: drops of it are what whitens the cap. The air comes in from below, up the middle of the
+     * ring, and there its water turns to drops, as many as the cap holds by {@link MushroomModel.Shape#capDrops}; the flow carries them up and over the cap.
+     * Round the ring's outside the air goes down past the cloud: drops born there stay behind and hang under the cap as a curtain.
+     */
+    private static Emitter drops(Rise r) {
+        double[] sum = new double[KEYS + 1]; for (int i = 0; i <= KEYS; i++) sum[i] = Math.max(i == 0 ? 0 : sum[i - 1], r.at[i].capDrops() * MushroomModel.capVolume(r.at[i]));
+        List<Emitter.Key> keys = new ArrayList<>(); for (int i = 0; i <= KEYS; i++) {
+            Shape mid = r.ball(i, 0, 0, r.at[i].ringA(), r.at[i].ringB()); double low = UNDER * .5 * (r.at[i].top() - r.at[i].capBottom()) * r.scale;
+            keys.add(new Emitter.Key(r.age[i], Rise.share(sum, i), new Shape(mid.kind(), mid.x(), Math.max(mid.y() - low, 0), mid.z(), 0, 0, 0, mid.radius(), 0, mid.height())));
+        }
+        return new Emitter(Amounts.matter(0, 0, 0, (sum[KEYS] - sum[0]) * r.scale * r.scale), keys, Dust.GREY, 0, 25);
     }
 }

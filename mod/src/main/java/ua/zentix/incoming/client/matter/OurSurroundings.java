@@ -12,6 +12,7 @@ import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.far.ClientStrikeClouds;
 import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.FireSmoke;
+import ua.zentix.incoming.client.nuclear.FireStorms;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.compat.FlashbackReplay;
 import ua.zentix.scene.Scene;
@@ -36,7 +37,7 @@ final class OurSurroundings extends OurLand implements Surroundings {
         return WorldLight.sky(f, sun[0], sun[1], sun[2], MatterPass.far);
     }
 
-    @Override public void lights(Lamps to) { FireSmoke.flames(to::at); Scene.lights(to); }
+    @Override public void lights(Lamps to) { FireSmoke.flames(to::at); FireStorms.lamps(to); Scene.lights(to); }
 
     @Override
     public MatterSettings settings() {

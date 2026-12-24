@@ -97,7 +97,7 @@ public final class DevHands {
         com.mojang.blaze3d.platform.GlStateManager._glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, read);
         if (jumps >= 2 && frames > 2) {
             Incoming.LOG.info(String.format(Locale.ROOT, "DEV pop frame %d luma %.0f/%.0f/%.0f -> %.0f/%.0f/%.0f; pall %s", frames,
-                    lastLuma[0], lastLuma[1], lastLuma[2], l[0], l[1], l[2], ua.zentix.incoming.client.fx.layer.PallPass.describe()));
+                    lastLuma[0], lastLuma[1], lastLuma[2], l[0], l[1], l[2], ua.zentix.incoming.client.fx.layer.NukePass.describe()));
         }
         System.arraycopy(l, 0, lastLuma, 0, 3);
     }
@@ -212,7 +212,7 @@ public final class DevHands {
             }
             case "describe" -> {
                 // what a client scenario's shot logs before its grab (ClientScenario.shot): the same calls at the same point
-                Incoming.LOG.info("DEV describe pall {}", ua.zentix.incoming.client.fx.layer.PallPass.describe());
+                Incoming.LOG.info("DEV describe pall {}", ua.zentix.incoming.client.fx.layer.NukePass.describe());
                 if (!ua.zentix.incoming.client.nuclear.ClientNuclear.detonations().isEmpty()) {
                     Incoming.LOG.info("DEV describe nuke {}", ua.zentix.incoming.client.nuclear.NukePall.describe());
                     Incoming.LOG.info("DEV describe wall {}", ua.zentix.incoming.client.nuclear.WallProbe.describe());
@@ -231,7 +231,7 @@ public final class DevHands {
                 done(id, "ok " + frames);
             }
             case "diag" -> {
-                PallSteps.apply(arg);
+                DiagSteps.apply(arg);
                 done(id, "ok");
             }
             default -> throw new IllegalArgumentException("unknown: " + line + " (cmd, reload, shot, hud, press, diag, age, skip, watch, smoke, describe)");

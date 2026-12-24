@@ -41,8 +41,6 @@ import ua.zentix.incoming.client.fx.Fragments;
 import ua.zentix.incoming.client.fx.GridEffects;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxLayer;
-import ua.zentix.incoming.client.fx.layer.PallPass;
-import ua.zentix.incoming.client.fx.layer.VolumeReload;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxPool;
 import ua.zentix.incoming.client.hud.Alerts;
@@ -190,7 +188,6 @@ public final class IncomingClient {
         e.registerReloadListener(ua.zentix.incoming.client.nuclear.NukeBallSurface.INSTANCE);
         e.registerReloadListener(Concussion.RELOAD);
         e.registerReloadListener(NukeFlash.RELOAD);
-        e.registerReloadListener(VolumeReload.LISTENER);
     }
 
     private static void keys(RegisterKeyMappingsEvent e) {
@@ -327,7 +324,6 @@ public final class IncomingClient {
      * thread ({@link ClientNuclear#warm}: dust wall and pall) and what an ordinary strike does.
      */
     private static void login(ClientPlayerNetworkEvent.LoggingIn e) {
-        PallPass.prepare();
         VoxyIngest.login();
         if (!nukeWarmed) {
             nukeWarmed = true;

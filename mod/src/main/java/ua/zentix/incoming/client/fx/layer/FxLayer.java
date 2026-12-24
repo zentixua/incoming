@@ -74,7 +74,7 @@ public final class FxLayer {
      */
     private static int rehearsed;
     /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the ring on water. */
-    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, WATER_PASS = 4, PASSES = 5;
+    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, WATER_PASS = 5, PASSES = 6;
 
     /**
      * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
@@ -120,33 +120,11 @@ public final class FxLayer {
             Incoming.LOG.error("Water decal shader failed to load: no dark blast ring on water", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall"), DefaultVertexFormat.POSITION), s -> PallPass.march = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_resolve"), DefaultVertexFormat.POSITION), s -> PallPass.resolve = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_composite"), DefaultVertexFormat.POSITION), s -> PallPass.composite = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_froxel"), DefaultVertexFormat.POSITION), s -> PallPass.froxel = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_froxel_sum"), DefaultVertexFormat.POSITION), s -> PallPass.froxelSum = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_mix"), DefaultVertexFormat.POSITION), s -> PallPass.mix = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_ball"), DefaultVertexFormat.POSITION), s -> NukePass.ball = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke"), DefaultVertexFormat.POSITION), s -> NukePass.frame = s);
         } catch (IOException ex) {
-            PallPass.march = PallPass.resolve = PallPass.composite = PallPass.froxel = PallPass.froxelSum = PallPass.mix = null;
-            Incoming.LOG.error("Nuclear dust pall shaders failed to load: no dust pall", ex);
-        }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_pall_foot"), DefaultVertexFormat.POSITION), s -> PallPass.footLighting = s);
-        } catch (IOException ex) {
-            PallPass.footLighting = null;
-            Incoming.LOG.error("Stem foot lighting shader failed to load: using stem lighting at the foot", ex);
-        }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_mush_taus"), DefaultVertexFormat.POSITION), s -> PallPass.mushTaus = s);
-        } catch (IOException ex) {
-            PallPass.mushTaus = null;
-            Incoming.LOG.error("Mushroom depth grid shader failed to load: mushroom ray steps compute their depths themselves", ex);
-        }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_mush_shadow"), DefaultVertexFormat.POSITION), s -> PallPass.shadow = s);
-        } catch (IOException ex) {
-            PallPass.shadow = null;
-            Incoming.LOG.error("Mushroom shadow shader failed to load: no mushroom shadow on the ground", ex);
+            NukePass.ball = NukePass.frame = null;
+            Incoming.LOG.error("Nuclear light shaders failed to load: no fireball, no light of it on the world", ex);
         }
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_heat"), DefaultVertexFormat.POSITION), s -> HeatPass.shader = s);
@@ -191,7 +169,7 @@ public final class FxLayer {
             lastClean = cleanMax / 1e6;
             lastCleanCpu = cleanCpu / 1e6;
             lastCollected = collected;
-            PallPass.second();
+            NukePass.second();
             GPU.second();
             HEAT.second();
             FxBloom.second();
@@ -252,7 +230,7 @@ public final class FxLayer {
         }
     }
 
-    /** The frame's fog colour (on screen, rgba), captured at {@code AFTER_ENTITIES}: vanilla's sky fog colour, the pall's airlight ({@code NukePall}). */
+    /** The frame's fog colour (on screen, rgba), captured at {@code AFTER_ENTITIES}: vanilla's sky fog colour, the airlight before distant matter ({@code NukePall}). */
     public static float[] fogColor() {
         return FOG.color;
     }
@@ -291,10 +269,9 @@ public final class FxLayer {
         ua.zentix.incoming.client.fx.FireSmoke.heat(sky.camera(), heat, air);
         ua.zentix.incoming.client.nuclear.IcbmArrivalRenderer.heat(sky.camera(), sky.partial(), heat, air);
         ua.zentix.incoming.client.fx.Exhaust.heat(sky.camera(), SmokeClock.seconds(sky.partial()), heat, air);
-        heat.eye(FarRenderer.flamesAtEye());
+        heat.eye(FarRenderer.flamesAtEye() + ua.zentix.incoming.client.nuclear.FireStorms.eye(sky.camera(), air));
         FarView view = sky.exposed(Sight.exposure(sky.ambient(), heat.atEye()));
         heat.exposure = view.exposure();
-        PallPass.beginFrame(NukePall.quality());
         int warmup = rehearsed;
         // far-model atlas with all meshes in video memory, before the frame is collected (warm-up restarts the atlas)
         if (warmup == QUADS_PASS) FarRenderer.warmup();
@@ -326,12 +303,11 @@ public final class FxLayer {
         // lights the world, on screen or not, so turning toward a fire finds its shadows ready
         HeatPass.solids(heat, level, view.camera());
         if (warmup < PASSES) rehearse(warmup, view);
-        PallPass.Frame pall = NukePall.frame(level, view.camera(), view.partial(), VIEW_PROJECTION, FRUSTUM);
-        // In-place recompilation can happen outside a resource reload. Stage it on primary frames as well.
-        if (!VolumeReload.active() && PallPass.cold()) pall = PallPass.warmupFrame();
+        NukePass.Frame nuke = NukePall.frame(level, view.camera(), view.partial());
+        // the pass's first draw compiles its programs: with nothing in it the frame stays as it is
+        if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
         lastQuads = QUADS.size();
-        if (QUADS.size() == 0 && pall == null && !WaterDecal.active() && !hot && !MatterPass.wants()) {
-            PallPass.reset();
+        if (QUADS.size() == 0 && nuke == null && !WaterDecal.active() && !hot && !MatterPass.wants()) {
             if (!FxViews.secondary()) SeeThrough.drew(false);
             // the quiet world before the first strike: nothing of the layer is measured in this frame
             ua.zentix.incoming.client.fx.StrikeRehearsal.frame(level, view);
@@ -344,6 +320,7 @@ public final class FxLayer {
         int models = FarRenderer.renderModels();
         LayerTimes.mark(LayerTimes.Pass.MODELS);
         var frame = mc.getMainRenderTarget();
+        SceneDepth.clouds(VIEW, (float) (level.effects().getCloudHeight() - view.camera().y), FOG.start, FOG.end, FOG.shape == com.mojang.blaze3d.shaders.FogShape.CYLINDER);
         int scene = SceneDepth.update(e.getProjectionMatrix(), FxViews.depth(frame.getDepthTextureId()), FxViews.width(frame.width), FxViews.height(frame.height), !FxViews.secondary());
         LayerTimes.mark(LayerTimes.Pass.DEPTH);
         // from here the layer is hidden by the opaque world, not by see-through blocks in front of it
@@ -357,13 +334,12 @@ public final class FxLayer {
             // the nearest surface: fx_water reads the distance texture's g)
             if (WaterDecal.active()) WaterDecal.draw(e, view, scene, FOG);
             LayerTimes.mark(LayerTimes.Pass.WATER);
-            // pall — before the quads: they lie on it with their own share of pall in front of them (fx.vsh)
-            boolean pallDrawn = pall != null && scene >= 0 && PallPass.draw(pall, scene, VIEW, e.getProjectionMatrix(), view.camera(),
-                    FOG.haze(view.range(), HAZE)) && pall != PallPass.warmupFrame();
-            if (!pallDrawn) PallPass.reset();
-            PallPass.Frame front = pallDrawn ? pall : PallPass.empty();
-            LayerTimes.mark(LayerTimes.Pass.PALL);
-            // light on the world and shimmer — on the pall frame, before the quads: the layer's smoke and fire lie over
+            // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
+            boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
+            NukePass.Frame front = nuclear ? nuke : NukePass.NONE;
+            boolean among = front.drawn > 0;
+            LayerTimes.mark(LayerTimes.Pass.NUKE);
+            // light on the world and shimmer — before the quads: the layer's smoke and fire lie over
             // it
             if (hot && scene >= 0) {
                 int timedHeat = HEAT.begin();
@@ -372,23 +348,22 @@ public final class FxLayer {
             }
             LayerTimes.mark(LayerTimes.Pass.HEAT);
             // matter engine: over the frame, under the quads
-            if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, pallDrawn ? PallPass.frame() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), FOG.color, FOG.thick(view.world()));
-            // probes — after the pall: its pass lays down the frame's maps and mushroom table, and the probe takes pall
-            // and mushroom transmittance
-            int seen = PROBES.update(scene, front, pallDrawn, VIEW, e.getProjectionMatrix(), view.pixel());
+            if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, among ? NukePass.picture() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), FOG.color, FOG.thick(view.world()));
+            int seen = PROBES.update(scene, front, VIEW, e.getProjectionMatrix(), view.pixel());
             LayerTimes.mark(LayerTimes.Pass.PROBES);
             RenderSystem.setShader(() -> s);
             RenderSystem.setShaderTexture(0, atlas);
             RenderSystem.setShaderTexture(1, scene >= 0 ? scene : atlas);
             RenderSystem.setShaderTexture(3, models > 0 ? models : atlas);
             RenderSystem.setShaderTexture(4, seen >= 0 ? seen : atlas);
-            RenderSystem.setShaderTexture(6, pallDrawn ? PallPass.frame() : atlas);
+            RenderSystem.setShaderTexture(6, among ? NukePass.picture() : atlas);
             // firestorm maps: fire light from below on the layer's quads
-            int fire0 = pallDrawn ? PallPass.fireMap(0) : -1, fire1 = pallDrawn ? PallPass.fireMap(1) : -1;
+            int fire0 = nuclear ? NukePass.fire(0) : -1, fire1 = nuclear ? NukePass.fire(1) : -1;
             RenderSystem.setShaderTexture(7, fire0 >= 0 ? fire0 : atlas);
             RenderSystem.setShaderTexture(8, fire1 >= 0 ? fire1 : atlas);
-            // pall and mushrooms in front of the quad (pall_front.glsl): terrain and water maps, frame mushrooms
-            PallPass.bindFront(s, front, pallDrawn, atlas);
+            // balls and shells in front of the quad (nuke.glsl)
+            NukePass.places(s, front);
+            s.safeGetUniform("NukeOn").set(among ? 1f : 0f);
             SceneDepth.bindSee(s);
             MatterPass.bindFront(s);
             light.turnOnLightLayer();
@@ -410,8 +385,10 @@ public final class FxLayer {
             s.safeGetUniform("FxFlameFlow").set(FxAtlas.FLAME_FLOW_U, FxAtlas.FLAME_FLOW_V, FxAtlas.FLAME_FLOW_TOP,
                     FxAtlas.FLAME_FLOW / FxAtlas.FLAME_SIZE);
             s.safeGetUniform("FxBallLight").set(LIGHTS.light);
-            s.safeGetUniform("PallFire0").set(fire0 >= 0 ? front.fire0.params : PallPass.empty().fire0.params);
-            s.safeGetUniform("PallFire1").set(fire1 >= 0 ? front.fire1.params : PallPass.empty().fire1.params);
+            s.safeGetUniform("PallFire0").set((fire0 >= 0 ? front : NukePass.NONE).fire0.params);
+            s.safeGetUniform("PallFire1").set((fire1 >= 0 ? front : NukePass.NONE).fire1.params);
+            s.safeGetUniform("PallFireAt0").set(front.fire0.at.x, front.fire0.at.y, front.fire0.at.z);
+            s.safeGetUniform("PallFireAt1").set(front.fire1.at.x, front.fire1.at.y, front.fire1.at.z);
             RenderSystem.enableBlend();
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                     GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
@@ -547,7 +524,6 @@ public final class FxLayer {
 
     /** Leaving the world or changing dimension. */
     public static void reset() {
-        PallPass.leaveWorld();
         frameNanos = frameMax = cleanMax = cleanCpu = 0;
         frames = ticks = collected = lastCollected = lastQuads = 0;
         lastMean = lastMax = lastClean = lastCleanCpu = 0;

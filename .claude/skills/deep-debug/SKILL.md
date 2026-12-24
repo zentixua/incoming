@@ -91,9 +91,7 @@ measurement (GPU time, shader packs, Voxy), while Artem is not playing (`tools/g
 - **Shaders**: the dev client held at the defect (look skill, "Iterate in the dev client": the burst once,
   `/tick freeze`, F3+T per change), a probe channel per term.
 
-Traps: Dynamic FPS caps to 15 FPS exactly after 300 s (`dynamic_fps.json` `{"idle":{"timeout":0}}`); scenarios pin a
-quality ladder step, compare only equal steps (frame time as in the game: `-Dincoming.pall.adaptive=true`);
-`-Dincoming.nukeDiag=true` logs a client line per debris piece, 170–190 ms/s of the render thread as the wave reaches
+Traps: Dynamic FPS caps to 15 FPS exactly after 300 s (`dynamic_fps.json` `{"idle":{"timeout":0}}`); `-Dincoming.nukeDiag=true` logs a client line per debris piece, 170–190 ms/s of the render thread as the wave reaches
 the viewer: frame-time windows at the front run without it; a recorder or a starved client drops debris as late
 (`nukeEvent … drop,server_late`), so its breach dust and their cost vanish from that run; in the `mushroom` scenario the firestorm sometimes dies out (check
 `burning` in SCENARIO lines before comparing); GPU clocks jump; a single-player run adds the integrated server's
@@ -136,8 +134,8 @@ files and the PR. A new gauge trap or probe goes into the area rule or this skil
   fraction of wall time: use it for shares inside the thread, never for milliseconds. Per-frame cost comes from a
   render-thread sampler and frame log in the scenario client (the `incoming.hitch` probe).
 - A frame log with `-Dincoming.fx.drain=true` includes `LayerTimes`' drain frame, `glFinish` at every pass mark once
-  every 2 s: at a 300 kt pall it costs ~150 ms against 42 ms frames. Measure frame time without the drain; take pass
-  shares from `SCENARIO nuke-layer` / `pall-parts` lines, not from a drained run. F3 never drains.
+  every 2 s: at a 300 kt burst it cost ~150 ms against 42 ms frames. Measure frame time without the drain; take pass
+  shares from `SCENARIO nuke-layer` lines, not from a drained run. F3 never drains.
 - The probe's per-frame GPU ms (GL timestamps) counts the GPU's idle gaps while the render thread waits for a core:
   at a 1 Mt city front frames showed 57–61 ms "GPU" at 8–46 % `nvidia-smi` utilisation, CPU-bound. Read GPU utilisation
   and `hitch-sched` run-queue wait before calling frames GPU-bound.
@@ -155,4 +153,4 @@ files and the PR. A new gauge trap or probe goes into the area rule or this skil
   packet gives the game mode, snapshots `set_time`, `move_entities` positions; read where he stood and when.
 - Shader probes: in the dev client (look skill, "Iterate in the dev client") the cloud ages once, then `/tick freeze`
   holds it; each edited shader goes in by `tools/dev_client.sh swap` (F3+T); after toggling a mode wait ~80 ticks (temporal history); a
-  probe channel writes one term's value as the pall output with alpha 0 (channel 39 = linear calibration ramp).
+  probe channel writes one term's value as the pass's output with alpha 0.

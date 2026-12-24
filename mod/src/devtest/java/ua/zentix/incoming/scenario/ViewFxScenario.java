@@ -256,12 +256,10 @@ final class ViewFxScenario {
         Object saved = field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "value");
         Object light = field(layer + "LayerView", saved, "light");
         Object depth = field(layer + "LayerView", saved, "depth");
-        Object pall = field(layer + "LayerView", saved, "pall");
         Object fx = field(layer + "LayerView", saved, "layer");
         String nuke = "ua.zentix.incoming.client.nuclear.NukeLight$ViewState";
         outer = List.of(field(nuke, light, "prepared"), field(nuke, light, "exposure"),
                 field(nuke, light, "bodyExposure"), field("ua.zentix.scene.view.SceneDepth$ViewState", depth, "current"),
-                new org.joml.Matrix4f((org.joml.Matrix4f) field(layer + "PallPass$ViewState", pall, "PREVIOUS")),
                 field(layer + "FxLayer$ViewState", fx, "FOG"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field("ua.zentix.incoming.client.render.ScreenProjection", null, "VIEW_PROJ")));
     }
@@ -279,7 +277,6 @@ final class ViewFxScenario {
         String layer = "ua.zentix.incoming.client.fx.layer.";
         return List.of(field(nuclear, null, "prepared"), field(nuclear, null, "exposure"),
                 field(nuclear, null, "bodyExposure"), field("ua.zentix.scene.view.SceneDepth", null, "current"),
-                new org.joml.Matrix4f((org.joml.Matrix4f) field(layer + "PallPass", null, "PREVIOUS")),
                 field(layer + "FxLayer", null, "FOG"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field("ua.zentix.incoming.client.render.ScreenProjection", null, "VIEW_PROJ")));
     }

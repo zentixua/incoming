@@ -92,10 +92,10 @@ public final class NukeHeat {
     }
 
     private static void ball(ClientNuclear.Active a, Vec3 eye, float partial, HeatPass.Frame f) {
-        MushroomModel.Shape s = MushroomField.shape(a, partial);
+        MushroomModel.Shape s = NukeBall.shape(a, partial);
         if (s == null) return;
         Detonation d = a.d;
-        MushroomField.centre(a, s, CENTRE);
+        NukeBall.centre(a, s, CENTRE);
         double bottom = d.groundY() + d.blocks(s.capBottom()), top = d.groundY() + d.blocks(s.top());
         double kelvin = MushroomModel.edgeTemperature(s.t(), d.yieldKt(), d.surface());
         // model m/s are the same blocks per game second: both distance and time scale by the same factor

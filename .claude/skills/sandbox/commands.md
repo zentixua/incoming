@@ -62,7 +62,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   4.5–59.5 m from the camera `cam 15 1.6 0 1.6`, n ≤ 12 rounds at once at the side-street crossings, none in the marker
   street: the eye inside a B-2 ×12 salvo's dust; the shot log's `veil set` lists the veil Gaussians, from which the
   law's transmittance to each marker follows.
-- `nuke <kt> [air|ground]`: `/incoming nuke now` 6 km away; `… also <dx> <dz> <delay s>` (up to 15 groups) adds
+- `nuke <kt> [air|ground]`: `/incoming nuke now` at the scene's point (stand back with `--cam`); `… also <dx> <dz> <delay s>` (up to 15 groups) adds
   detonations of that yield (dx, dz) m from the first, delay s after it on the client's world-tick clock (crossing
   waves, a nuke into old haze). `nuke <kt> … near [m] [dry]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
@@ -112,8 +112,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
   and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `INCOMING_VISTA=1`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
-- `diag <key>=<value>`: one diagnostic of the pall volume, as the scenario's `diag:` step (`PallSteps`: `rung=N` pins its
-  detail, `volume=0` turns it off); it stays set.
+- `diag <key>=<value>`: one diagnostic, as the scenario's `diag:` step (`DiagSteps`: `log=N`, `ground=`, `f3=0|1`, `key=…`).
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 The `debris` scene without a new client (`dry`: savanna site): at a fresh location a stone-brick house with glass panes

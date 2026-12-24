@@ -11,6 +11,7 @@ import ua.zentix.matter.blocks.ClientGas;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -84,6 +85,7 @@ public final class Matter {
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
         private @Nullable Glow glow;
+        private @Nullable DoubleFunction<Shape> body; private double cell;
         private boolean sudden, steady, wide, vast, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
@@ -123,6 +125,9 @@ public final class Matter {
 
         /** Its cloud grows kilometres high: the engine takes its coarsest cells to it. */
         public Event vast() { vast = true; return this; }
+
+        /** The same, and it is one round body, a ball at an age, blocks from its place: no cells there finer than {@code cell}, m, or it falls apart. */
+        public Event vast(DoubleFunction<Shape> body, double cell) { vast = true; this.body = body; this.cell = cell; return this; }
 
         /** Gives nothing more. What is in the air, and a front on its way, go on. */
         public void stop() { drop(e -> e == this); }
@@ -357,6 +362,11 @@ public final class Matter {
     /** Whether the engine cannot run here. */
     public boolean failed() { return pass.failed(); }
 
+    /** For measurements: the card's time of the last measured frame and how much larger than set its cells are; "failed", "idle". */
+    public String describe() {
+        return failed() ? "failed" : !any() ? "idle" : String.format(java.util.Locale.ROOT, "gpu %.2f ms, cells × %.2f", pass.cost().last, pass.cost().coarser);
+    }
+
     /** The player's view. */
     public MatterView view() { return pass.own; }
 
@@ -405,6 +415,16 @@ public final class Matter {
      * much of a joiner's past computed as the client that saw it did, its middle keeps the live height within .2 % to 300 s (with 30 s: 3 % too high at 60 s),
      * and it takes the card no longer than coarse cells, whose bricks are nearly as many. */
     static final double YOUNG = 90;
+
+    /** The round bodies in the air ({@link MatterEngine#whole}). */
+    private float[] whole(double t, double now) {
+        List<Event> round = events.stream().filter(s -> s.body != null && s.age(t, now) + STEP > 0).toList(); float[] all = new float[5 * round.size()]; int n = 0;
+        for (Event s : round) {
+            Shape b = s.body.apply(s.age(t, now));
+            all[n++] = (float) (s.at.x + b.x() - originX); all[n++] = (float) (s.at.y + b.y()); all[n++] = (float) (s.at.z + b.z() - originZ); all[n++] = (float) b.radius(); all[n++] = (float) s.cell;
+        }
+        return all;
+    }
 
     static boolean young(double age) { return age > -2 * STEP && age < YOUNG; }
 
@@ -608,7 +628,7 @@ public final class Matter {
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.whole = whole(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
@@ -645,7 +665,7 @@ public final class Matter {
             long before = EXACT ? System.nanoTime() : 0;
             MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
             if (single) break;
-            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, {} bricks, cells kept {} times coarser, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, engine.bricksInUse(), engine.tight(), engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
+            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, bricks {}, cells kept {} times coarser over {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }
         taken = step; caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");

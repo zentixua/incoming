@@ -204,7 +204,7 @@ mod jar.
   flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick budget, bulk damage); `warhead.md`
   (staged blast, glass, crater falls); `defense.md` (air defense); `launcher.md` (fixed launcher, redstone);
   `claims.md` (claim protection).
-- `nuclear.md` (nuke server side except ruins and fallout); `nuclear-client.md` (mushroom render, `client/nuclear/`);
+- `nuclear.md` (nuke server side except ruins and fallout); `nuclear-client.md` (fireball, mushroom, `client/nuclear/`);
   `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player chunk delivery); `nuclear-settle.md` (ruin
   settling); `grid.md` (blackout, lamps, chunk light).
 - `libraries.md` (the libraries' projects, jars and runs); `destruction.md` (what breaks, falls and lies: laws, running fall, pieces);
@@ -213,7 +213,7 @@ mod jar.
   `sable.md`; `dh.md` (Distant Horizons/LSS terrain, distant LODs); `voxy.md` (Voxy via Roxy).
 - `client.md` (client ticks, heightmaps, Iris, camera); `client-fx.md` (particles, effects layer, light); `client-views.md`
   (camera feeds); `client-fx-passes.md` (see-through, half resolution, water decal); `client-bloom.md`; `client-heat.md`;
-  `client-pall.md` (mushroom, Wilson cloud and firestorm volume); `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
+  `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
   (fire, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (fireball law and frames); `client-smoke.md`
   (thin smoke, launch jet, strikes the client did not see, time); `client-ribbons.md` (ribbon planning, veil); `matter.md` (matter engine: smoke, dust, haze; `mod/matter`, built without Incoming, which only uses it); `matter-blocks.md` (gas cells of blocks for the matter engine); `client-glsl.md` (our GLSL under Veil); `client-models.md`
   (OBJ); `client-sound.md` (sound laws, OpenAL); `client-sound-blast.md` (sound of explosions: mix, voices, echo); `client-sound-assets.md` (sound files, build_sounds.py);

@@ -1,0 +1,22 @@
+{
+    "vertex": "incoming:fx_depth",
+    "fragment": "incoming:fx_nuke_ball",
+    "samplers": [
+        { "name": "Sampler0" }
+    ],
+    "uniforms": [
+        { "name": "InvViewProj", "type": "matrix4x4", "count": 16, "values": [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0] },
+        { "name": "PallForward", "type": "float", "count": 3, "values": [0.0, 0.0, -1.0] },
+        { "name": "NukeAt", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+        { "name": "NukeLook", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+        { "name": "NukeShell", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+        { "name": "NukeGlow", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+        { "name": "NukeExposure", "type": "float", "count": 2, "values": [1.0, 1.0] },
+        { "name": "PallAir", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] },
+        { "name": "PallAirSky", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0] },
+        { "name": "PallAirFog", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 1.0] },
+        { "name": "PallSun", "type": "float", "count": 3, "values": [0.0, 1.0, 0.0] },
+        { "name": "PallSunLight", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0] },
+        { "name": "PallSkyLight", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0] }
+    ]
+}

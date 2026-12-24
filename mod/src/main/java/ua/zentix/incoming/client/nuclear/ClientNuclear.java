@@ -7,6 +7,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.matter.MatterGame;
+import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
@@ -16,6 +18,7 @@ import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.nuclear.NukeClock;
 import ua.zentix.incoming.util.StrikeClock;
 import ua.zentix.incoming.nuclear.radiation.RetinaScars;
@@ -43,8 +46,6 @@ public final class ClientNuclear {
     public static final class Active {
         public final Detonation d;
         public final boolean live;
-        /** Fireball/fire light on dust and water under epicenter ({@link CloudPuffs}). */
-        public final CloudPuffs puffs;
         /** The blast wave: its shock front and the Wilson cloud ({@link BlastWall}; the dust it lofts is the matter engine's, {@link MatterGame#nuclear}). */
         public final BlastWall wall;
         /** Water under burst ({@link NukeWater#resolve}): the column in the mushroom volume; the base surge is the matter engine's. */
@@ -103,7 +104,6 @@ public final class ClientNuclear {
             } else {
                 this.clock = new AgeClock(start, live);
             }
-            this.puffs = known == null ? new CloudPuffs(d) : known.puffs;
             this.wall = known == null ? new BlastWall(d) : known.wall;
             this.water = known == null ? new BurstWater() : known.water;
             this.pall = known == null ? new PallField(d) : known.pall;
@@ -115,6 +115,9 @@ public final class ClientNuclear {
             this.ground = known == null ? new PallGround(d, pall) : known.ground;
             this.sounds = new NukeSounds.Schedule(this);
         }
+
+        /** Water lies under the burst, as far as this client can tell. */
+        public boolean overWater() { return water.under() > .5; }
 
         /** Own client ticks since packet arrival (since replay seek afterward). */
         long age() {
@@ -675,6 +678,7 @@ public final class ClientNuclear {
             Detonation d = new Detonation(-1, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
             new BlastWall(d, false);
             new PallField(d);
+            Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
         }
     }
 
@@ -729,14 +733,14 @@ public final class ClientNuclear {
      * together in even shares, the youngest first (what one leaves goes to the older); known maps read nothing.
      */
     static void survey(List<Active> all, Vec3 eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
-                       @Nullable FarTerrain.Water hard, @Nullable FarTerrain.Water sand) {
+                       @Nullable FarTerrain.Water hard) {
         if (all.size() > 1) all.sort(Comparator.comparingDouble(a -> a.ticks(0)));
         int left = PallGround.TICK_BUDGET;
         for (int i = 0, n = all.size(); i < n; i++) {
             Active a = all.get(i);
             double wall = a.wall.reach(a.seconds(0));
             double seen = Math.hypot(eye.x - a.d.burst().x, eye.z - a.d.burst().z);
-            left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, sand, SurveyQueue.share(left, i, n, PallGround.PER_TICK));
+            left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, SurveyQueue.share(left, i, n, PallGround.PER_TICK));
         }
     }
 
@@ -776,8 +780,7 @@ public final class ClientNuclear {
         GroundChanges.tick();
         Sightline.Heights heights = ground(level);
         // column-top water for pall map (its matter); absent under ceiling (Nether), like terrain
-        FarTerrain.Water water = heights == null ? null : FarTerrain.water(level), hard = heights == null ? null : FarTerrain.hard(level),
-                sand = heights == null ? null : FarTerrain.sand(level);
+        FarTerrain.Water water = heights == null ? null : FarTerrain.water(level), hard = heights == null ? null : FarTerrain.hard(level);
         held = holds(level.tickRateManager().runsNormally(), ua.zentix.incoming.client.replay.Replay.active());
         for (Iterator<Active> it = DETONATIONS.values().iterator(); it.hasNext(); ) {
             Active a = it.next();
@@ -805,7 +808,7 @@ public final class ClientNuclear {
                 it.remove();
             }
         }
-        survey(SURVEYS, eye, heights, water, hard, sand);
+        survey(SURVEYS, eye, heights, water, hard);
         SURVEYS.clear();
         // warning lives until detonation (or cancel; server resends all), capped at location-wait deadline
         WARNINGS.values().removeIf(w -> now > w.detonateTime() + NuclearStrikes.GIVE_UP_TICKS + 100);
@@ -826,7 +829,7 @@ public final class ClientNuclear {
      * rate for counter).
      */
     private static double lifeTicks(Detonation d) {
-        return Math.max(CloudPuffs.lifeSeconds(d) * 20 * d.scale(), d.arrivalTicks(d.blocks(20_000)) + 200);
+        return Math.max(MushroomModel.lifeSeconds(d.yieldKt()) * 20 * d.scale(), d.arrivalTicks(d.blocks(20_000)) + 200);
     }
 
     // ---------------------------------------------------------------- rendering and sound

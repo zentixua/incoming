@@ -138,8 +138,8 @@ class ShaderSourceTest {
       * a sampler goes in {@code samplers}, everything else in {@code uniforms}, and the JSON has nothing extra. An
       * undeclared vanilla uniform is not set or bound: a sampler would read someone else's texture from its own block,
       * a number would be zero (a new map or a layer number added in one pass and forgotten in another). Except {@code
-      * sampler3D}: vanilla does not bind them, the layer sets them itself ({@code PallPass}). The variables of {@code
-      * include} files that a shader takes via {@code #moj_import} are its too ({@code pall_front.glsl}: the pall in
+      * sampler3D}: vanilla does not bind them, the layer sets them itself ({@code NukePass}). The variables of {@code
+      * include} files that a shader takes via {@code #moj_import} are its too ({@code nuke.glsl}: the balls in
       * front of a point for the layer's quads and probes).
      */
     @Test
@@ -180,164 +180,16 @@ class ShaderSourceTest {
     }
 
     /**
-      * Pall dust is matter of outside air: the pall's ray ({@code fx_pall}: step {@code pallStep}) and the pall's shadow on the
-      * world ({@code fx_pall_composite}) take the share of outside air at the point ({@code pallOpen}, {@link
-      * OpenAir}). Without it the pall stood in a mine shaft and a cave below it — a ray of several blocks to a wall
-      * went through thick dust (client scenario {@code pall-mine}).
-     */
-    @Test
-    void pallKnowsWhereTheOpenAirIs() throws IOException, URISyntaxException {
-        Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
-        assertTrue(body(Files.readString(core.resolveSibling("include").resolve("fx_pall.glsl")), "void pallStep(").contains("pallOpenHere("), "fx_pall: pallStep without pallOpen");
-        assertTrue(body(Files.readString(core.resolve("fx_pall_composite.fsh")), "void main(").contains("pallOpenHere("), "fx_pall_composite: shadow without pallOpen");
-    }
-
-    /**
-      * The sun over the pall passes the mushrooms on its straight line, as over the world: the pall's step ({@code
-      * fx_pall}: {@code pallStep}) takes the sunlight through the mushroom shadow map ({@code mushShadow}), the same as
-      * the output to the frame for the world. Without this the cap shadowed the stem from the sun, and the dust carpet
-      * under it glowed in full sun: a gray stem on a light brown carpet with a sharp border (host screenshots 3.6.0).
-      * The sun's beam and its diffuse light in the step pass only through it.
-     */
-    @Test
-    void pallUnderTheCapIsInItsShadow() throws IOException, URISyntaxException {
-        Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
-        String pall = Files.readString(core.resolveSibling("include").resolve("fx_pall.glsl")), step = blankComments(body(pall, "vec4 pallSource("));
-        assertTrue(blankComments(body(pall, "vec3 pallSunAt(")).contains("mushShadowFrom("), "fx_pall: sun over the pall without mushroom shadow");
-        assertTrue(step.contains("pallSunAt("), "fx_pall: shared dust source without mushroom shadow");
-        assertFalse(step.contains("PallSunLight"), "fx_pall: sun in pallStep — only through the mushroom shadow");
-        assertTrue(Files.readString(core.resolve("fx_pall_composite.fsh")).contains("mushShadow("), "the world — in the same shadow");
-    }
-
-    /**
-     * Past the drawn chunks a ray has no world depth: its floor search starts where it leaves the drawn cylinder on either axis
-     * (Sodium culls sections up and down too) and runs to the map edge, so the mushroom ends on the terrain, not under it.
-     */
-    @Test
-    void rayWithoutWorldEndsOnTheGround() throws IOException, URISyntaxException {
-        Path include = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/include").toURI());
-        String floor = blankComments(body(Files.readString(include.resolve("pall.glsl")), "float pallFloor("));
-        assertTrue(floor.contains("from / max(max(length(dir.xz), abs(dir.y)), 1e-3)"), "pallFloor: drawn chunks end up and down too");
-        String march = blankComments(body(Files.readString(include.resolve("fx_pall.glsl")), "void main("));
-        assertTrue(march.contains("PallFloorFrom, 1e6, FLOOR_STEPS"), "fx_pall: floor searched only within the pall's reach");
-        String mushrooms = blankComments(body(Files.readString(include.resolve("fx_pall.glsl")), "vec2 mushSetup("));
-        assertTrue(march.contains("mushSetup(dir, scene)"), "fx_pall: the ray's mushroom intervals end at its world distance");
-        assertTrue(mushrooms.contains("sp.y = min(sp.y, body.base.y / dir.y)"), "fx_pall: mushroom under the ground without a terrain map");
-    }
-
-    /**
      * The first-person hand under Iris gets no dust and no pall shadow, but a fireball lights it as it lights the world:
      * skipped by the whole composite, it stayed dark in a world the night flash made bright (3.11.0 check, 09.11).
      */
     @Test
     void fireballLightsTheHand() throws IOException, URISyntaxException {
         Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
-        String main = blankComments(body(Files.readString(core.resolve("fx_pall_composite.fsh")), "void main("));
-        int hand = main.indexOf("if (pallHand(depth))"), after = main.indexOf("return;", hand);
-        assertTrue(hand >= 0 && after > hand, "composite: no hand branch");
-        String branch = main.substring(hand, after);
-        assertTrue(branch.contains("ballLight("), "composite: the fireball does not light the hand");
-        assertFalse(branch.contains("froxelNear(") || branch.contains("upsample("), "composite: dust drawn over the hand");
-    }
-
-    /**
-     * The rays take the pall beyond the near volume's far boundary only, and every reader of the volume ends it there: otherwise
-     * near pall is counted twice or not at all.
-     */
-    @Test
-    void nearVolumeEndsWhereTheRaysBegin() throws IOException, URISyntaxException {
-        Path include = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/include").toURI());
-        Path core = include.resolveSibling("core");
-        String march = blankComments(body(Files.readString(include.resolve("fx_pall.glsl")), "void main("));
-        assertTrue(march.contains("nearT = PallFroxel.z / axis") && march.contains("t0 = max(t0, nearT)"),
-                "fx_pall: rays do not begin at the volume's far boundary");
-        String composite = blankComments(body(Files.readString(core.resolve("fx_pall_composite.fsh")), "void main("));
-        assertTrue(composite.contains("nearEnd = PallFroxel.z") && composite.contains("min(depth, nearEnd)"),
-                "composite: volume read past its far boundary");
-        String mix = blankComments(body(Files.readString(core.resolve("fx_pall_mix.fsh")), "void main("));
-        assertTrue(mix.contains("min(depth, PallFroxel.z)"), "fx_pall_mix: volume read past its far boundary");
-    }
-
-    /**
-     * Ordinary ray steps have one layout on every ray; the storm frame adds a finer grid of its own on top of them. When a ray
-     * through the frame took its steps from the rest of the ray, the pall behind the frame was sampled coarser than beside
-     * it: coarse steps let more light through clumped dust, and from a hill the frame stood in the far pall as a lighter
-     * rectangle with straight edges (3.11.0 check, 08.11).
-     */
-    @Test
-    void stormFrameKeepsTheOrdinarySteps() throws IOException, URISyntaxException {
-        Path include = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/include").toURI());
-        String pall = Files.readString(include.resolve("fx_pall.glsl"));
-        String along = blankComments(body(pall, "float along("));
-        assertTrue(pall.contains("float along(float u, float t0, float t1)"), "fx_pall: ordinary steps depend on the storm frame");
-        assertFalse(along.contains("PallFire"), "fx_pall: ordinary steps depend on the storm frame");
-        String march = blankComments(body(pall, "void main("));
-        assertTrue(march.contains("storm.x <= ta && ta < storm.y"), "fx_pall: the storm frame is not a fine interval");
-    }
-
-    /**
-     * The mean mushroom depth behind a point (view ray beyond it, away from a high sun) samples four points over kilometers; on a
-     * downward path the samples under the ground count nothing and drop under it one by one as the ray tilts, so the light of the
-     * haze below a viewer stepped in rings around the nadir. The path's samples end just under the ground plane; the stem's
-     * column under it (its matter has no floor) is taken apart ({@code MushroomStemFloorTest}).
-     */
-    @Test
-    void mushroomDepthPathEndsAtTheGround() throws IOException, URISyntaxException {
-        Path include = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/include").toURI());
-        String tau = blankComments(body(Files.readString(include.resolve("fx_pall.glsl")), "float mushTauOf("));
-        assertTrue(tau.contains("float plane = (p.y - m.base.y + 0.02 * m.capBot) / -v.y") && tau.contains("len = min(len, max(plane, 1.0));"),
-                "mushTauOf: a downward path's samples must end at the ground plane");
-        // (the stem's matter itself has no such floor: it stands on the real ground under it, MushroomStemFloorTest)
-        String stem = blankComments(body(Files.readString(include.resolve("mushroom.glsl")), "float mushStemSigma("));
-        assertFalse(stem.contains("capBot) return 0.0"), "the stem's matter is cut at no plane under the epicenter's ground");
-    }
-
-    /** Identical dust at a joint requires one shared light source, not two independent lighting solvers. */
-    @Test
-    void inflowAndCarpetUseOneLightingSource() throws IOException, URISyntaxException {
-        Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
-        String pall = Files.readString(core.resolveSibling("include").resolve("fx_pall.glsl"));
-        String layer = blankComments(body(pall, "void pallStep(")), stem = blankComments(body(pall, "vec4 mushAt("));
-        assertTrue(layer.contains("pallSource(p, cone, vec4(0.0), dustLight)"));
-        assertFalse(stem.contains("pallSource("), "the mushroom step has no built-in pall calculation");
-        assertTrue(stem.contains("mushFootLight(k, m, q)"));
-        assertTrue(pall.contains("pallSource(p, cone, vec4(m.base, sigma), light)"), "the pre-pass computes the same source");
-        assertTrue(stem.contains("mushFootLightShare("));
-        assertTrue(stem.contains("mix(source, carpetLight, fromCarpet)"));
-        String dense = blankComments(body(pall, "vec4 mushDense("));
-        assertTrue(dense.contains("mushInflowLobes("), "the inflow — by carpet puffs, not by jets stretched over the whole stem");
-        assertFalse(dense.contains("mushStemLobes("), "the original stem pattern is not re-rendered");
-        String slot = blankComments(body(pall, "void slot("));
-        assertEquals(1, slot.split("carpetFlowAt\\(", -1).length - 1, "the flow map is shared by all offset samples of the slot");
-        assertTrue(slot.contains("s.tau += liftedUp;") && slot.contains("s.slab += liftedSlab;"), "lifted dust shades itself");
-        assertTrue(slot.contains("mushFootRemoved(Sampler7, k, m, rho - r)"), "the column is limited by the radius of the narrowing band");
-        assertTrue(slot.contains("mushFootColumn(Sampler7, k, m, q.y) - removed"));
-        assertTrue(slot.contains("mushFootColumn(Sampler7, k, m, 0.0) - removed"), "the shared layer does not include dust outside the given radius");
-        String flow = blankComments(body(pall, "vec4 carpetFlow("));
-        assertFalse(flow.contains("for ("), "the step has no loop over the mushroom array");
-        assertFalse(pall.contains("Mush gMush["), "constant parameters are not copied into each pixel's private memory");
-        String mush = Files.readString(core.resolve("../include/mushroom.glsl"));
-        String gap = blankComments(body(mush, "float mushGap("));
-        assertTrue(gap.contains("mushFootBandAt(m, q.y)") && gap.contains("q.y < m.footMerge"));
-
-    }
-
-    /**
-      * The pall's frame is smaller than the full one: at an object's edge against the pall, the background's pall does
-      * not land on the object. Accumulation ({@code fx_pall_resolve}) takes the past in the lattice of rays ({@code
-      * pallLattice}) and clamps it by the neighbors at the same distance to the world ({@code pallAlike}); the output
-      * ({@code fx_pall_composite}: {@code upsample}) at an object narrower than the ray step looks for the nearest ray
-      * by distance. Without this the lattice in
-      * 5 blocks sank into the pall behind it, and along the block outlines ran a fringe of its color (client scenario
-      * {@code pall-mine}, {@code INCOMING_PALL=LOW}).
-     */
-    @Test
-    void pallKeepsTheBackgroundOffTheEdges() throws IOException, URISyntaxException {
-        Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
-        String resolve = body(Files.readString(core.resolve("fx_pall_resolve.fsh")), "void main(");
-        assertTrue(resolve.contains("pallLattice(") && resolve.contains("pallAlike("), "fx_pall_resolve: the past is not in the lattice of rays, or the limits have no distance");
-        String up = body(Files.readString(core.resolve("fx_pall_composite.fsh")), "vec4 upsample(");
-        assertTrue(up.contains("pallLattice(") && up.contains("pallAlike("), "fx_pall_composite: upsample without the lattice or similarity");
+        String main = blankComments(body(Files.readString(core.resolve("fx_nuke.fsh")), "void main("));
+        int light = main.indexOf("ballLight(p, n)"), hand = main.lastIndexOf("if (hand)");
+        assertTrue(light >= 0 && hand > light, "the hand's pixel is written after the ball's light is known");
+        assertTrue(main.substring(hand, main.indexOf("return;", hand)).contains("if (whole) fragColor = vec4(ballLit, 0.0);"), "the ball does not light the hand");
     }
 
     /**
@@ -384,7 +236,7 @@ class ShaderSourceTest {
                 }
             }
         }
-        assertTrue(found.contains("pallRelief") && found.contains("pallOpen"), "include functions not found: " + found);
+        assertTrue(found.contains("pallShown") && found.contains("nukeOpen"), "include functions not found: " + found);
         assertTrue(bad.isEmpty(), "calls not matching the declaration: " + bad);
     }
 
@@ -458,24 +310,13 @@ class ShaderSourceTest {
         return source.substring(open, i);
     }
 
-    @Test
-    void tableDimensionsMatchTheirShader() throws IOException, URISyntaxException {
-        Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
-        String source = Files.readString(core.resolveSibling("include").resolve("fx_pall.glsl"));
-        for (Object[] pair : new Object[][]{{"FOOT_LIGHT_AZ", PallPass.FOOT_LIGHT_AZ}, {"FOOT_LIGHT_R", PallPass.FOOT_LIGHT_R}, {"FOOT_LIGHT_H", PallPass.FOOT_LIGHT_H}, {"MUSH_TAU_N", PallPass.MUSH_TAU_N}}) {
-            Matcher m = Pattern.compile("const int " + pair[0] + " = (\\d+);").matcher(source);
-            assertTrue(m.find(), pair[0].toString());
-            assertEquals(pair[1], Integer.valueOf(m.group(1)));
-        }
-    }
-
     /**
       * A shader takes a file only as {@code #moj_import <incoming:name>} from {@code shaders/include}. An import in
       * quotes (relative to the file) the three loaders of the build read differently: NeoForge — as {@code
       * namespace:path} next to the shader, Forgified Fabric API (Fabric Rendering, {@code
       * ShaderProgramImportProcessorMixin}) adds to it the shader's namespace once more ({@code
-      * incoming:incoming:fx_pall.fsh} — the program is not created), and Veil on rebuild glues it to the path of the
-      * file itself. The base pre-pass ({@code fx_pall_foot}) took the pall's body in quotes and did not load in the
+      * incoming:incoming:fx_nuke.fsh} — the program is not created), and Veil on rebuild glues it to the path of the
+      * file itself.
       * build: the light at the base of the stem went without the table (host log 3.8.0).
      */
     @Test
@@ -500,7 +341,7 @@ class ShaderSourceTest {
       * Every {@code core} program as vanilla hands it out (the {@code #moj_import} files in their places) passes
       * parsing and printing by Veil (the glsl-processor of the version that is in the Sable build's Veil). Otherwise
       * Veil writes ERROR “Couldn't load vanilla shader” and leaves the shader without its rebuild. So it was with
-      * {@code fx_pall}: “#” in a comment the parser counts as a node label, and with a label the printer takes the hash
+      * “#” in a comment the parser counts as a node label, and with a label the printer takes the hash
       * of each function, and the hash of {@code return;} without a value throws ({@code GlslReturnNode.hashCode}, NPE).
      */
     @Test
@@ -581,7 +422,7 @@ class ShaderSourceTest {
     /**
       * Every module-level variable that is not a constant, uniform or stage input/output starts with a value (#656): a
       * program whose main never assigns one reads whatever the register held — zero on NVIDIA, anything on other drivers.
-      * Mesa reported 20 such globals of {@code fx_pall.glsl} read uninitialized in five nuclear programs (gMushes is a loop
+      * Mesa reported 20 such globals read uninitialized in five nuclear programs (gMushes is a loop
       * bound, gSunK a cache key).
      */
     @Test

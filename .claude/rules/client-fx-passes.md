@@ -34,17 +34,19 @@ layer call the same three stages; only the player's own view captures.
   looks). Queries are read when available, never waited for: a window coming into view is seen
   through within four frames.
 - `scene_depth` writes RG32F (r: what hides the layer; g: nearest surface, see-through or not) and hardware depth `hard`;
-  `FxGlass` is unit 16. One surface per pixel: behind it a fragment is T·light + opacity·X; the pall splits its medium
-  at the surface (`mediumTo`); shimmer bends only air in front; flash light relights behind as W = (frame − X)/T
+  `FxGlass` is unit 16. One surface per pixel: behind it a fragment is T·light + opacity·X; shimmer bends only air in front; flash light relights behind as W = (frame − X)/T
   (`seeRelit`); probes take T; the water decal and half upsampler key on g. Exactness: `SeeThroughGlslTest`.
-- The pall composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): readers
-  use g of a distance texture they already sample; lightmap is the mushroom table's row
-  (`MushroomField.LIGHTMAP_ROW`).
-- Known limits: smoke between two panes takes both tints; mushroom extinction at a pane uses its mean field; a vanilla
+- A program takes at most 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): readers use g of
+  a distance texture they already sample.
+- `OpenAir` (light of sky and lamps in blocks round the eye, 160×64×160): at most `OpenAir.FILL` section reads a frame,
+  unread is open (a fresh window cost 349 ms in one frame, `OpenAirTest`). A held section whose light layer the engine
+  replaced (`OpenAir.changed`) is reread nearest first; an engine handing a new layer each read (`OpenAir.engineCopies`)
+  latches to rotation, one INFO line.
+- Known limits: smoke between two panes takes both tints; a vanilla
   particle drawn in front of a pane takes its tint; relight behind a pane is inferred from the composited frame (exact
-  alone, 0.30 vs 0.22 under pall or rain); two coplanar panes mix over half a half-res pixel; an opaque
-  vanilla particle behind a pane hides the layer at the pane; past 256 m the pall split shares light by extinction; a
-  pane under dense pall keeps its unattenuated X; piston-moved glass is no surface; an effect's first frame tests world
+  alone, 0.30 vs 0.22 under dust or rain); two coplanar panes mix over half a half-res pixel; an opaque
+  vanilla particle behind a pane hides the layer at the pane; a pane under dense dust
+  keeps its unattenuated X; piston-moved glass is no surface; an effect's first frame tests world
   depth. Checks: `tools/see_through_check.sh` (sandbox `pane`), `tools/see_through_gl.py`.
 
 ## Rain and snow (`LateWeather`)
@@ -65,6 +67,8 @@ layer call the same three stages; only the player's own view captures.
   (~30–40 µs each), whole-quad decisions and per-run draw calls all cost more. `HalfPassTest` composes random tiles.
 - Cut and rectangle textures upload through an unpack buffer with new storage (from client memory: 14–18 ms a frame,
   `HalfPassUploadTest`, layer line `uploads`).
+- The game's clouds past the fog have the sky's colour, but their depth cut holes into smoke behind them: `SceneDepth.clouds`, called before `update`,
+  makes such pixels sky (not under a shader pack).
 
 ## Water decal (`WaterDecal`, `fx_water`: a nuclear wave's dark ring)
 - Full-frame pass before the quads, no hardware depth: place from `SceneDepth` and inverse matrices (distance along

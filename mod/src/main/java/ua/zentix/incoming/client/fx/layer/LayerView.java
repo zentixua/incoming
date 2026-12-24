@@ -18,7 +18,7 @@ public final class LayerView implements FxViews.Kept {
     final FarFlightView.ViewState flight = new FarFlightView.ViewState();
     final FarBlasts.ViewState blasts = new FarBlasts.ViewState();
     final SceneDepth.ViewState depth = new SceneDepth.ViewState();
-    final PallPass.ViewState pall = new PallPass.ViewState();
+    final NukePass.ViewState nuke = new NukePass.ViewState();
     final HalfPass.ViewState half = new HalfPass.ViewState();
     final FxBloom.ViewState bloom = new FxBloom.ViewState();
     final HeatPass.ViewState heat = new HeatPass.ViewState();
@@ -36,7 +36,7 @@ public final class LayerView implements FxViews.Kept {
     @Override
     public void swap() {
         timing.swap(); flight.swap(); blasts.swap();
-        depth.swap(); pall.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); flames.swap(); solids.swap();
+        depth.swap(); nuke.swap(); half.swap(); bloom.swap(); heat.swap(); air.swap(); flames.swap(); solids.swap();
         layer.swap(); water.swap(); far.swap(); puffs.swap(); plumes.swap(); light.swap(); matter.swap();
     }
 
@@ -47,7 +47,7 @@ public final class LayerView implements FxViews.Kept {
     @Override
     public void close() {
         timing.close();
-        depth.close(); pall.close(); half.close(); bloom.close(); heat.close(); air.close(); flames.close(); solids.close();
+        depth.close(); nuke.close(); half.close(); bloom.close(); heat.close(); air.close(); flames.close(); solids.close();
         layer.close(); water.close(); matter.close();
     }
 }

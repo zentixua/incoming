@@ -71,8 +71,7 @@ public final class Fx {
     }
 
     /**
-     * Water drop or clump: white-blue under world light (thick water spray scatters nearly all light, R∞ ≈ 0.9: as the mod's spray,
-     * {@code CloudPuffs.SPRAY}), real gravity, a streak of its last tick's path (motion blur). Smooth at any size: up close the 16-texel
+     * Water drop or clump: white-blue under world light (thick water spray scatters nearly all light, R∞ ≈ 0.9), real gravity, a streak of its last tick's path (motion blur). Smooth at any size: up close the 16-texel
      * spark sprite at 0.3–0.4 m would show 5 cm squares.
      */
     public static Spec drop() {

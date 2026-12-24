@@ -31,10 +31,9 @@ import ua.zentix.scene.view.SceneDepth;
  * centre and over the upper half of a surrounding circle (like block rays within render distance, {@code FarBlasts#clear}: the lower
  * disc near ground is hidden by ground below the source itself), then compares with distance to its front half, using the
  * same softness as its layer body. Glare quad reads its probe in the layer vertex shader ({@code fx.vsh}) by index
- * ({@link FxQuads#seenBy}). An off-screen source is invisible to the screen probe — caller rays decide visibility there. World depth cannot see the nuclear pall,
- * the matter engine's dust and mushroom volumes (fireball behind dust, another cap or stem) — the probe also
- * takes their transmission (pall to source front, {@code pall_front.glsl}, same code and parameters as layer
- * quads; mushrooms to its centre), in and out of frame; the source's own cap does not hide it. The layer does not clip glare and veil by pall or mushrooms again: eye
+ * ({@link FxQuads#seenBy}). An off-screen source is invisible to the screen probe — caller rays decide visibility there. World depth cannot see the
+ * matter engine's smoke and dust nor another fireball ({@code nukeThrough}) — the probe also takes their transmission up to
+ * the source, in and out of frame. The layer does not clip glare and veil by them again: eye
  * light comes from the source, rather than quad corners.
  */
 public final class SourceProbes {
@@ -79,11 +78,11 @@ public final class SourceProbes {
 
     /**
      * Compute frame probes from world-distance texture {@code scene} ({@link SceneDepth#update}) and frame pall
-     * {@code pall} with its mushrooms ({@link PallPass#bindFront}; {@code pallDrawn} — drawn): eye-relative view, frame
+     * {@code pall}: eye-relative view, frame
      * projection, pixel angle, rad. Visibility texture (fraction by probe index − 1: x — remainder by {@link #WIDTH}, y — quotient);
      * −1 — no probes or failure.
      */
-    int update(int scene, PallPass.Frame pall, boolean pallDrawn, Matrix4f view, Matrix4f projection, double pixel) {
+    int update(int scene, NukePass.Frame nuke, Matrix4f view, Matrix4f projection, double pixel) {
         ShaderInstance s = shader;
         if (n == 0 || s == null || scene < 0 || !ensure((n + WIDTH - 1) / WIDTH)) return -1;
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -95,7 +94,7 @@ public final class SourceProbes {
         RenderSystem.disableBlend();
         RenderSystem.setShader(() -> s);
         RenderSystem.setShaderTexture(0, scene);
-        PallPass.bindFront(s, pall, pallDrawn, scene);
+        NukePass.places(s, nuke);
         SceneDepth.bindSee(s);
         ua.zentix.incoming.client.matter.MatterPass.bindFront(s);
         s.safeGetUniform("SourceView").set(view);

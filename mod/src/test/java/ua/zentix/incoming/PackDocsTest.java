@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the files {@code PackExampleGameTests} loads into the game ({@link PackExamples}), and the numbers the guide gives for
  * the reinforced-concrete example are the laws' and appear in both pages: the B-2 bomb's path (Young, a full metre per
  * block) and the breach radius of each warhead's charge in reinforced concrete (FM 5-250), against walls of whole blocks;
- * the blast-class table's psi values for the thresholds kept as constants.
+ * and the pressure that strips plants.
  */
 class PackDocsTest {
     private static final List<Path> PAGES = List.of(Path.of("../docs/guide/packs.md"), Path.of("../docs/guide/ru/packs.md"));
@@ -42,7 +42,7 @@ class PackDocsTest {
     void guideShowsTheTestedFiles() throws Exception {
         for (Path page : PAGES) {
             String text = Files.readString(page);
-            for (String example : List.of(PackExamples.PENETRATION, PackExamples.BLOCK_CLASS, PackExamples.IGNITION, PackExamples.SHIELDING)) {
+            for (String example : List.of(PackExamples.PENETRATION, PackExamples.MATERIAL, PackExamples.IGNITION, PackExamples.SHIELDING)) {
                 assertTrue(text.contains("```json\n" + example + "```"), page + " does not show the tested example:\n" + example);
             }
         }
@@ -75,11 +75,9 @@ class PackDocsTest {
                 "стену до " + walls.get(WeaponType.MISSILE) + " блоков", "«Шахеда-136» — в " + walls.get(WeaponType.DRONE) + " блок")) {
             assertTrue(ru.contains(s), "ru/packs.md lacks \"" + s + "\"");
         }
-        // the blast-class table against the thresholds the game reads
-        assertTrue(en.contains("| `incoming:nuke_fragile` | " + BlockResponse.FRAGILE_PSI + " psi"), "fragile psi");
-        assertTrue(ru.contains("| `incoming:nuke_fragile` | " + String.valueOf(BlockResponse.FRAGILE_PSI).replace('.', ',') + " psi"), "fragile psi (ru)");
-        assertTrue(en.contains("| `incoming:nuke_plants` | " + Math.round(BlockResponse.PLANT_PSI) + " psi"), "plant psi");
-        assertTrue(ru.contains("| `incoming:nuke_plants` | " + Math.round(BlockResponse.PLANT_PSI) + " psi"), "plant psi (ru)");
+        // against the threshold the game reads
+        assertTrue(en.contains("strips it from about " + Math.round(BlockResponse.PLANT_PSI) + " psi"), "plant psi");
+        assertTrue(ru.contains("от " + Math.round(BlockResponse.PLANT_PSI) + " psi"), "plant psi (ru)");
     }
 
     /** The page with every run of whitespace as one space (the guide wraps lines anywhere). */
