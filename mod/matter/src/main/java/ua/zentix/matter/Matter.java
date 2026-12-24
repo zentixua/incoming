@@ -86,7 +86,7 @@ public final class Matter {
         private @Nullable DoubleFunction<Front> left;
         private @Nullable Glow glow;
         private @Nullable DoubleFunction<Shape> body; private double cell;
-        private boolean sudden, steady, wide, vast, live;
+        private boolean sudden, steady, wide, vast, kept, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
         /** Age at which it could have begun, but a step already had enough to do; NaN: it did not wait. */
@@ -249,9 +249,14 @@ public final class Matter {
     public Event add(MatterSource source, Vec3 at) { return add(source, at, at.y, around.now(0), 0); }
 
     /** A source at {@code at} over ground of height {@code ground}, begun when the air's clock stood at {@code born}, s; {@code seed}: of its front's unevenness. */
-    public Event add(MatterSource source, Vec3 at, double ground, double born, long seed) {
-        Event e = new Event(source, at, ground, born, seed);
-        if (none || pass.failed() || source.emitters().isEmpty() && source.wave() == null) return e;
+    public Event add(MatterSource source, Vec3 at, double ground, double born, long seed) { return add(source, at, ground, born, seed, false); }
+
+    /** The same for a source that is seen where the user has switched the rest off too ({@link Surroundings#on}). */
+    public Event keep(MatterSource source, Vec3 at, double ground, double born, long seed) { return add(source, at, ground, born, seed, true); }
+
+    private Event add(MatterSource source, Vec3 at, double ground, double born, long seed, boolean kept) {
+        Event e = new Event(source, at, ground, born, seed); e.kept = kept;
+        if (off && !kept || pass.failed() || source.emitters().isEmpty() && source.wave() == null) return e;
         // frames may not be drawn for long: what is over by now is not kept for them; what has a course of its own only its user can tell
         double now = around.now(0); drop(o -> o.burning == null && o.left == null && now - o.born > o.source.end() + PAST);
         if (!pass.ready() || EXACT) MatterWarm.stop(); else MatterWarm.end();
@@ -266,7 +271,7 @@ public final class Matter {
      * read, so its place is never open. Where no matter is it costs only the question where it is; of very many the {@link Bodies#MOST} that look largest count.
      */
     public Body add(Solid solid, Solid.Motion motion) {
-        Body b = new Body(solid, motion); if (none || pass.failed()) return b;
+        Body b = new Body(solid, motion); if (off || pass.failed()) return b;
         b.live = true; bodies.add(b); return b;
     }
 
@@ -333,14 +338,15 @@ public final class Matter {
     }
 
     /** The player wanted no matter at the last client tick. */
-    private boolean none;
+    private boolean off;
 
     /** Every client tick, paused or not: another world's matter goes at once, all of it once the air has been clean for {@link #CLEAN}. */
     public void tick(@Nullable ClientLevel level) {
         if (world != null && world != level) leave(level);
         drop(s -> s.level != level); leave(b -> b.level != level || b.stopping && !any());
-        none = !around.on(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
-        if (none) { drop(s -> true); leave(b -> true); free("effects quality is off"); }
+        off = !around.on(); if (off) { drop(s -> !s.kept); leave(b -> true); }
+        boolean none = off && events.isEmpty(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
+        if (none) free("effects quality is off");
         if (clean.over(any(), engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
 
