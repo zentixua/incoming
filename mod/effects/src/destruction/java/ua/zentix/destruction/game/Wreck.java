@@ -177,11 +177,11 @@ public final class Wreck {
 
     /**
      * Whether an event of {@code c} at the place belongs to this fall. Two falls in one house would each let the same blocks go, so they are one
-     * whoever began it, unless claims there answer the two players differently.
+     * whoever began it, unless claims there answer the two causes differently.
      */
     boolean takes(ServerLevel l, BlockPos p, Cause c) {
         if (broken || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
-        return Objects.equals(c.player(), cause.player()) || shot.same(BlockWriter.of(level, c));
+        return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
     }
 
     /** Whether one of its events was within this many blocks of a place. */
