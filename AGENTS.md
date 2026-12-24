@@ -53,6 +53,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 - **Bugs and play reports:** reproduce the reported symptom (or restate it exactly) before coding, fix the cause, add
   a regression test. A performance or look defect is measured before it is fixed (`deep-debug` skill). If a few
   attempts bring no measured progress, stop and find the root cause from the data instead of trying more knobs.
+  Cured means gone where it was seen: a lab whose conditions differ from the game's hides the fault.
 - **Review:** one round by a fresh session at high effort, reading the diff and surrounding code. Serious = player-visible
   wrong behaviour, crash, data loss, tick or frame budget breach; merge only with none open. Minor findings are fixed
   without another round.
