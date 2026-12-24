@@ -199,7 +199,7 @@ final class LabMushroom {
             if (held(b, x, y, z)) continue; int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * w + b.slot % e.ax * MatterEngine.PAD + x + 1);
             double up = MatterGrid.UP[b.level], low = (b.y * 16 + y) * up - e.law.ground, hi = Math.max(low + up, .5); low = Math.clamp(low, 0, hi - .1);
             double is = (Math.pow(hi, 1.15) - Math.pow(low, 1.15)) / (1.15 * (hi - low) * Math.pow(e.law.windHeight, .15));
-            for (int k = 0; k < 3; k++) if (a.get(i + k) > 0) { double d = Math.abs(u.get(i + k) - (k == 0 ? e.law.windX * is : k == 1 ? 0 : e.law.windZ * is)) / all; if (d > most[b.level]) { most[b.level] = d; where[b.level] = String.format(Locale.ROOT, "along %d %.2f, wind %.2f, brick %d %d %d cell %d %d %d, open %.3f", k, u.get(i + k), k == 0 ? e.law.windX * is : k == 1 ? 0 : e.law.windZ * is, b.x, b.y, b.z, x, y, z, a.get(i + k)); } }
+            for (int k = 0; k < 3; k++) if (a.get(i + k) > 0) { double d = Math.abs(u.get(i + k) - (k == 0 ? e.law.windX * is : k == 1 ? 0 : e.law.windZ * is)) / all; if (!Double.isFinite(d)) d = 1e9; if (d > most[b.level]) { most[b.level] = d; where[b.level] = String.format(Locale.ROOT, "along %d %.2f, wind %.2f, brick %d %d %d cell %d %d %d, open %.3f", k, u.get(i + k), k == 0 ? e.law.windX * is : k == 1 ? 0 : e.law.windZ * is, b.x, b.y, b.z, x, y, z, a.get(i + k)); } }
         }
         return most;
     }
@@ -228,7 +228,7 @@ final class LabMushroom {
         for (var i : one.entrySet()) {
             int l = i.getKey().get(0); float[] r = all[l], a = i.getValue(), b = two.get(i.getKey()); if (b == null) { r[3]++; continue; } r[2]++;
             for (int k = 0; k < 6; k++) {
-                float d = Math.abs(a[k] - b[k]); r[1] = Math.max(r[1], Math.abs(a[k])); r[4] = Math.max(r[4], Math.abs(a[k + 6] - b[k + 6]));
+                float d = Math.abs(a[k] - b[k]); if (!Float.isFinite(d)) { d = 1e9f; a[k] = 1; } r[1] = Math.max(r[1], Math.abs(a[k])); r[4] = Math.max(r[4], Math.abs(a[k + 6] - b[k + 6]));
                 if (d > r[0]) { r[0] = d; where[l] = String.format(Locale.ROOT, "side %d %.2f %.2f open %.3f %.3f cell %s", k, a[k], b[k], a[k + 6], b[k + 6], i.getKey()); }
             }
         }

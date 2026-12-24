@@ -17,5 +17,6 @@ float over(sampler3D t, sampler3D open_, int b, vec3 p, int a, vec3 h) {
         ivec3 o = oct(n), c = i + o; int d = b; find(d, c); ivec3 q = tex(d, c); vec3 w = mix(1. - f, f, vec3(o)); float k = w.x * w.y * w.z;
         if (k > 0. && whole(d, q, texelFetch(open_, q, 0))[a] > 0.) { sum += k * texelFetch(t, q, 0)[a]; all_ += k; if (a != 1) most += k * mean(vec3(x.x, (float(br[b].org.y * 16 + i.y + o.y) + .5) * H.y, x.z), H)[a]; }
     }
-    return all_ > 1e-4 ? (sum - most) / all_ + mean(x, h)[a] + gust(x, h.x, H.x)[a] : 0.;
+    if (all_ <= 1e-4) return 0.; sum /= all_; most /= all_;
+    return sum + (most == 0. ? 0. : clamp(sum / most, 0., 1.) * (mean(x, h)[a] - most)) + gust(x, h.x, H.x)[a];       // sheltered air has no such profile
 }

@@ -43,32 +43,34 @@ final class LabRooms {
     /**
      * New bricks take the wind of their parents, whose shut faces under the ground hold none: mixed in, they took more than half of it. And where the ground cuts the
      * tallest cells above their middle ({@code at} 65: a flat world's), all bricks were born in half the wind. Either shear rolled a rising ball over.
+     * Cells on the ground have the mean of the wind's profile over the part of them above it.
      */
     private static boolean ground(File out, Map<String, String> set) throws Exception {
         boolean fails = false; float wind = (float) f(set, "wind", 6);
         for (int at : set.containsKey("at") ? new int[]{(int) f(set, "at", 0)} : new int[]{0, 65}) {
             LabWorld w = new LabWorld(-64, -64, 128, 128, at - 16, at + 32); w.hills = (x, z) -> at; MatterLab lab = new MatterLab(w, (int) f(set, "bricks", 200), out); MatterEngine e = lab.engine;
-            e.vast = true; e.law.ground = at; e.law.windX = wind; e.law.angle = (float) f(set, "angle", .06); e.eye(-10, at + 5, -40); lab.upload(); double least = 9; long t0 = System.nanoTime();
+            e.vast = true; e.law.ground = at; e.law.windX = wind; e.law.angle = (float) f(set, "angle", .06); e.eye(-10, at + 5, -40); lab.upload(); double most = 0; for (double[] a : e.gusts.a) java.util.Arrays.fill(a, 0); long t0 = System.nanoTime();
             for (int k = 0; k < 10; k++) {
                 e.step(.1f, k > 0 ? List.of() : List.of(new Release(6, at + 3, 6, Shape.ball(0, 0, 0, 12), new Amounts(100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0), wind, 0, Dust.GREY, false)));
-                double low = low(e, at); least = Math.min(least, low / wind);
-                if (set.containsKey("log")) System.out.printf(Locale.ROOT, "ground %d t %.1f bricks %s: the lowest cells %.2f of %.2f m/s%n", at, e.time(), java.util.Arrays.toString(e.bricksByLevel()), low, wind);
+                double off = low(e, at, wind); most = Math.max(most, off);
+                if (set.containsKey("log")) System.out.printf(Locale.ROOT, "ground %d t %.1f bricks %s: the lowest cells %.3f off%n", at, e.time(), java.util.Arrays.toString(e.bricksByLevel()), off);
             }
-            boolean bad = !(least > 1); fails |= bad;
-            System.out.printf(Locale.ROOT, "ground at %d: %s; the lowest cells keep at least %.2f of the wind at 10 m, %.0f s%n", at, bad ? "FAILS" : "holds", least, (System.nanoTime() - t0) / 1e9); e.close();
+            boolean bad = !(most > 0 && most < .02); fails |= bad;
+            System.out.printf(Locale.ROOT, "ground at %d: %s; the lowest cells are at most %.3f of their wind off, %.0f s%n", at, bad ? "FAILS" : "holds", most, (System.nanoTime() - t0) / 1e9); e.close();
         }
         return fails;
     }
 
-    /** The east wind in the finest bricks' cells that stand on the ground, the mean, m/s. */
-    private static double low(MatterEngine e, int at) {
-        int pad = MatterEngine.PAD, ax = e.ax, ay = e.ay; java.nio.FloatBuffer v = org.lwjgl.system.MemoryUtil.memAllocFloat(ax * pad * ay * pad * e.az * pad * 4); double sum = 0; int n = 0;
+    /** How far the cells on the ground are from the wind's mean over their part above it, the worst brick without children, a share of that wind. */
+    private static double low(MatterEngine e, int at, double wind) {
+        int pad = MatterEngine.PAD, ax = e.ax, ay = e.ay; java.nio.FloatBuffer v = org.lwjgl.system.MemoryUtil.memAllocFloat(ax * pad * ay * pad * e.az * pad * 4); double most = 0;
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, e.u); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, v);
         for (Brick b : e.grid.at) {
-            if (b == null || !java.util.Arrays.stream(b.child).allMatch(java.util.Objects::isNull)) continue; int y = (int) Math.floor(at / MatterGrid.UP[b.level]) - 16 * b.y; if (y < 0 || y > 15) continue;
-            for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) { sum += v.get(4 * (b.slot % ax * pad + 1 + x + ax * pad * (b.slot / ax % ay * pad + 1 + y + ay * pad * (b.slot / (ax * ay) * pad + 1 + z)))); n++; }
+            if (b == null || !java.util.Arrays.stream(b.child).allMatch(java.util.Objects::isNull)) continue; int y = (int) Math.floor(at / MatterGrid.UP[b.level]) - 16 * b.y; if (y < 0 || y > 15) continue; double up = (y + 1 + 16 * b.y) * MatterGrid.UP[b.level] - at, sum = 0;
+            for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) { sum += v.get(4 * (b.slot % ax * pad + 1 + x + ax * pad * (b.slot / ax % ay * pad + 1 + y + ay * pad * (b.slot / (ax * ay) * pad + 1 + z)))); }
+            double off = Math.abs(sum / 256 / (wind * Math.pow(up / 10, .15) / 1.15) - 1); most = Double.isFinite(off) ? Math.max(most, off) : 1e9;
         }
-        org.lwjgl.system.MemoryUtil.memFree(v); return sum / n;
+        org.lwjgl.system.MemoryUtil.memFree(v); return most;
     }
 
     private static boolean house(File out, Map<String, String> set) throws Exception {

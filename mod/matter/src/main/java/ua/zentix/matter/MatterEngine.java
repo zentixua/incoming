@@ -762,7 +762,7 @@ public final class MatterEngine {
     /** New bricks and those beside them know the same speeds before anything moves with them. */
     private void seams(int l) {
         java.util.Set<Brick> near = new java.util.LinkedHashSet<>(); for (Brick b : grid.fresh) if (b.level == l) for (int i = 0; i < 27; i++) { Brick k = grid.get(l, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1); if (k != null) near.add(k); }
-        int[] list = near.stream().mapToInt(b -> b.slot).toArray(); send(spare, list, list.length);
+        int[] list = near.stream().mapToInt(b -> b.slot).toArray(); send(spare, list, list.length); if (bodies.on()) bodies.bind();
         MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); apron.i("WHAT", 1); apron.i("OFS", 0); MatterGl.read(0, u); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.run(list.length * 31, 1, 1); MatterGl.barrier();
     }
 
