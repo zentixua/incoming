@@ -417,6 +417,16 @@ jobs:
         timeout-minutes: 4
         run: tools/matter_lab/run.sh sides "$RUNNER_TEMP/sides"
 
+      # On the CPU display, a minute or two: an even wind stays even across every edge between levels (.01 of it; .60 where finer cells took the coarser ones' wind for their own).
+      - name: Even wind stays even
+        timeout-minutes: 6
+        run: tools/matter_lab/run.sh even "$RUNNER_TEMP/even" end=1
+
+      # On the CPU display, a minute: a town in the wind and the same seen in a mirror (.07 of the fastest air apart; .65 with sides unlike).
+      - name: Mirrored town alike
+        timeout-minutes: 6
+        run: tools/matter_lab/run.sh mirror "$RUNNER_TEMP/mirror"
+
       - uses: astral-sh/setup-uv@v6
       # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
       # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).

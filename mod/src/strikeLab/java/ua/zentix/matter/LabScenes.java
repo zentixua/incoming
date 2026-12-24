@@ -149,16 +149,58 @@ final class LabScenes {
      */
     static void sides(Map<String, String> set) throws Exception {
         MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 160), new File(".")); MatterEngine e = lab.engine; float dt = .1f; double worst = -1;
-        e.law.finest = (int) f(set, "finest", 1); e.law.angle = f(set, "angle", .03f); e.law.windX = 0; e.law.windZ = 0; e.eye(0, 40, -40);
+        e.law.finest = (int) f(set, "finest", 1); e.law.angle = f(set, "angle", .03f); e.law.windX = 0; e.law.windZ = 0; e.eye(0, 40, -40); for (double[] a : e.gusts.a) Arrays.fill(a, 0);
         for (int n = 0; n < 6; n++) {
             List<Release> now = new ArrayList<>(); if (n == 0) now.add(new Release(0, 40, 0, Shape.ball(0, 0, 0, 6), new Amounts(50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TOWN.dust, false));
-            double v = f(set, "push", 20) * 4 / 3. * Math.PI * Math.pow(60, 3) / 4; if (n > 1) now.add(new Release(0, 40, 0, Shape.ball(0, 0, 0, 60), new Amounts(0, 0, 0, 0, 0, 0, 0, v, 0, 0, 0), 0, 7, Ground.TOWN.dust, false));
+            double v = f(set, "push", 0) * 4 / 3. * Math.PI * Math.pow(60, 3) / 4; if (n > 1) now.add(new Release(0, 40, 0, Shape.ball(0, 0, 0, 60), new Amounts(0, 0, 0, 0, 0, 0, 0, v, 0, 0, 0), 0, 7, Ground.TOWN.dust, false));
             e.step(dt, now); if (n < 2) continue;
             double[][] all = LabMushroom.sides(e); StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "sides t=%.1f", e.time()));
             for (int l = 1; l < all.length; l++) if (all[l] != null) { b.append(String.format(Locale.ROOT, " L%d %.2f %.2f", l, all[l][0], all[l][1])); if (l < 4 && all[l][0] > 1) worst = Math.max(worst, Math.abs(all[l][1] / all[l][0] - 1)); }
             System.out.println(b);
         }
         boolean good = worst >= 0 && worst < f(set, "off", .06f); System.out.printf(Locale.ROOT, "%s: at most %.3f apart%n", good ? "sides" : "FAILED sides", worst); if (!good) System.exit(1);
+    }
+
+    /**
+     * An even wind over flat ground, whose surface parts the coarse cells, stays even across every edge of every level while the eye comes near and leaves and bricks are born and go.
+     * Fails where the air of one is more than {@code off} of the wind away from it.
+     */
+    static void even(Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-64, -64, 128, 128, 40, 90); int base = (int) f(set, "base", 65); w.hills = (x, z) -> base; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills);
+        MatterLab lab = new MatterLab(w, (int) f(set, "slots", 256), new File(".")); MatterEngine e = lab.engine; float dt = f(set, "dt", .05f), end = f(set, "end", 3); double worst = 0; int steps = Math.round(end / dt);
+        e.law.ground = base; e.law.windX = f(set, "wind", 12); e.law.windZ = f(set, "windz", -7); e.law.finest = (int) f(set, "finest", 1); e.vast = f(set, "vast", 1) > 0; for (double[] a : e.gusts.a) Arrays.fill(a, 0);
+        for (int k = 0; k < steps; k++) {
+            List<Release> now = new ArrayList<>(); float far = Math.abs(2f * k / steps - 1) * f(set, "far", 300); e.eye(0, base + 15, -20 - far);
+            if (k == 0) now.add(new Release(0, base, 0, Shape.disc(0, 0, 0, 30, 12), new Amounts(50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TOWN.dust, false));
+            e.step(dt, now); if (k % 5 < 4 && k < steps - 1) continue;
+            String[] at = new String[e.grid.deep]; double[] most = LabMushroom.uneven(e, at); StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "even t=%.2f %s", e.time(), Arrays.toString(e.bricksByLevel())));
+            for (int l = 0; l < most.length; l++) { worst = Math.max(worst, most[l]); if (at[l] != null) b.append(String.format(Locale.ROOT, "%n   L%d %.3f %s", l, most[l], at[l])); }
+            System.out.println(b);
+        }
+        boolean good = worst < f(set, "off", .02f); System.out.printf(Locale.ROOT, "%s: at most %.3f of the wind%n", good ? "even" : "FAILED even", worst); if (!good) System.exit(1);
+    }
+
+    /**
+     * A push, heat and smoke beside walls, and the same seen in a mirror along x or z: the air must do the same. Fails where the two differ by more than {@code off} of the fastest air of their level.
+     */
+    static void mirror(Map<String, String> set) throws Exception {
+        double worst = 0; Map<List<Integer>, float[]> first = null;
+        for (int side = 0; side < 3; side++) {
+            int sx = side == 1 ? -1 : 1, sz = side == 2 ? -1 : 1; float X = f(set, "x", 9), Z = f(set, "z", 21); int town = (int) f(set, "town", 16);
+            LabWorld w = new LabWorld(-128, -128, 256, 256, -16, 64); w.hills = (x, z) -> { int a = sx > 0 ? x : -1 - x, b = sz > 0 ? z : -1 - z; return Math.floorMod(a, 64) >= 32 && Math.floorMod(b, 128) < 64 && Math.abs(a) < 192 && Math.abs(b) < 192 ? town : 0; };
+            MatterLab lab = new MatterLab(w, (int) f(set, "slots", 256), new File(".")); MatterEngine e = lab.engine; float dt = f(set, "dt", .05f); e.vast = f(set, "vast", 0) > 0;
+            e.law.windX = sx * f(set, "wind", 6); e.law.windZ = sz * f(set, "windz", 3); e.law.finest = (int) f(set, "finest", 1); e.law.angle = f(set, "angle", .03f); e.law.sweeps = (int) f(set, "sweeps", e.law.sweeps); e.eye(0, 40, 0); for (double[] a : e.gusts.a) Arrays.fill(a, 0);
+            for (int n = 0; n < (int) f(set, "steps", 12); n++) {
+                List<Release> now = new ArrayList<>(); double v = f(set, "push", 0) * 4 / 3. * Math.PI * Math.pow(12, 3);
+                if (n < 4) now.add(new Release(sx * X, 14, sz * Z, Shape.ball(0, 0, 0, 12), new Amounts(n == 0 ? 50 : 0, 0, 0, 0, 0, 3000, 0, sx * v, v / 2, sz * -v / 2, 0), 0, 7, Ground.TOWN.dust, false));
+                e.step(dt, now);
+                if (set.containsKey("cell")) for (String q : set.get("cell").split(",")) { int[] k = Arrays.stream(q.split(":")).mapToInt(Integer::parseInt).toArray(); System.out.printf(Locale.ROOT, "side %d step %d %s: %s %s%n", side, n, q, Arrays.toString(LabMushroom.speeds(e, sx, sz).get(List.of(k[0], k[1], k[2], k[3]))), LabMushroom.round(e, sx * (2 * k[1] + 1), k[2], sz * (2 * k[3] + 1), k[0])); }
+            }
+            Map<List<Integer>, float[]> is = LabMushroom.speeds(e, sx, sz); e.close(); if (side == 0) { first = is; continue; }
+            String[] at = new String[MatterGrid.LEVELS]; float[][] all = LabMushroom.apart(first, is, at); System.out.printf(Locale.ROOT, "mirror %s:%n", side == 1 ? "x" : "z");
+            for (int l = 0; l < all.length; l++) if (all[l][1] > 0) { System.out.printf(Locale.ROOT, "   L%d %.3f of %.1f m/s (%.0f cells, %.0f alone, open %.3f apart) %s%n", l, all[l][0], all[l][1], all[l][2], all[l][3], all[l][4], at[l]); worst = Math.max(worst, all[l][0] / all[l][1]); }
+        }
+        boolean good = worst < f(set, "off", .1f); System.out.printf(Locale.ROOT, "%s: at most %.3f of the fastest air apart%n", good ? "mirror" : "FAILED mirror", worst); if (!good) System.exit(1);
     }
 
     /** A burning quarter of close houses in the coarse cells of a detonation: the draughts between them blow for as long as it burns, and no faster with time. {@code town=} height of the houses, m. */

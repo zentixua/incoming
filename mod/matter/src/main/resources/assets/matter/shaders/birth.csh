@@ -1,8 +1,10 @@
 #include common
+#include body
+#include over
 // A new brick takes the parent's matter, all of it whatever its blocks are, and velocity.
 layout(local_size_x = 6, local_size_y = 6, local_size_z = 6) in;
 layout(rgba16f, binding = 0) uniform writeonly image3D M;
-layout(rgba16f, binding = 1) uniform writeonly image3D V;
+layout(rgba16f, binding = 1) uniform image3D V;
 layout(r32f, binding = 2) uniform writeonly image3D P;
 layout(rgba16f, binding = 3) uniform writeonly image3D M2;
 layout(binding = 3) uniform sampler3D S2;
@@ -18,6 +20,7 @@ vec4 split(sampler3D t, int b, ivec3 q, vec3 d) {
     }
     return m;
 }
+uniform int SEAM;       // 1: the low faces of the new bricks that a brick beside has as its high ones: its air goes on, as past the high side the neighbour's own face stands
 int bi = 0;
 // Air of a cell that the parent cell's matter may go into: an even byte is a room apart from it.
 float air(ivec3 c) { float w = texelFetch(A, tex(bi, c), 0).w; return (int(w * 255. + .5) & 1) == 1 ? w : 0.; }
@@ -34,16 +37,16 @@ float share(ivec3 c, vec3 mid, out vec3 at) {
     if (sum > 0.) { at /= sum; return own * many / sum; }
     at = mid; float w = texelFetch(A, tex(bi, c), 0).w; return shut > 0. ? (w <= 0. ? many / shut : 0.) : w * many / all_;
 }
-vec4 lin(sampler3D t, int b, vec3 p) { return textureLod(t, (vec3(br[b].base.xyz) + 1. + p) / SZ, 0.); }
-// The parent's speed at p from its open faces alone: the ground's shut ones hold none, and each level born there took another quarter off the wind.
-float open_(int b, vec3 p, int a) {
-    ivec3 i = ivec3(floor(p - .5)); vec3 f = p - .5 - vec3(i); float sum = 0., all_ = 0.;
-    for (int n = 0; n < 8; n++) { ivec3 o = oct(n), t = tex(b, i + o); vec3 w = mix(1. - f, f, vec3(o)); float k = w.x * w.y * w.z; if (texelFetch(A, t, 0)[a] > 0.) { sum += k * texelFetch(U, t, 0)[a]; all_ += k; } }
-    return all_ > 1e-4 ? sum / all_ : 0.;
-}
 void main() {
     int g = int(gl_WorkGroupID.x); bi = list[OFS + g / 27]; g %= 27;
-    ivec3 c = ivec3(gl_LocalInvocationID) + 6 * ivec3(g % 3, (g / 3) % 3, g / 9) - 1; vec4 a4 = texelFetch(A, tex(bi, c), 0), m = vec4(0), m2 = vec4(0), u = vec4(0);
+    ivec3 c = ivec3(gl_LocalInvocationID) + 6 * ivec3(g % 3, (g / 3) % 3, g / 9) - 1;
+    if (SEAM == 1) {
+        if (any(lessThan(c, ivec3(0))) || any(greaterThan(c, ivec3(15))) || all(greaterThan(c, ivec3(0)))) return;
+        vec4 u = imageLoad(V, tex(bi, c)), a = texelFetch(A, tex(bi, c), 0);
+        for (int x = 0; x < 3; x++) if (c[x] == 0 && a[x] > 0.) { int b = br[bi].nb[13 - (x == 0 ? 1 : x == 1 ? 3 : 9)]; if (b < 0) continue; ivec3 q = c; q[x] = 16; u[x] = imageLoad(V, tex(b, q))[x]; }
+        imageStore(V, tex(bi, c), u); return;
+    }
+    vec4 a4 = texelFetch(A, tex(bi, c), 0), m = vec4(0), m2 = vec4(0), u = vec4(0);
     int b = br[bi].par;
     if (b >= 0) {
         vec3 p = upf(bi, vec3(c) + .5), at; ivec3 q = ivec3(floor(p)); vec3 d = p - vec3(q) - .5; float w = share(c, d, at); q = clamp(q, 0, 15);
@@ -52,7 +55,7 @@ void main() {
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0.) continue;
         vec3 p = vec3(c) + .5; p[a] -= .5; u[a] = wind(pos(bi, p), CELL[br[bi].org.w])[a]; b = br[bi].par;
-        if (b >= 0) { p = upf(bi, p); if (locate(b, p)) { p[a] += .5; u[a] = open_(b, p, a); } }
+        if (b >= 0) { p = upf(bi, p); if (locate(b, p)) u[a] = over(U, A, b, p, a, CELL[br[bi].org.w]); }
     }
-    imageStore(M, tex(bi, c), m); imageStore(M2, tex(bi, c), m2); imageStore(V, tex(bi, c), u); imageStore(P, tex(bi, c), vec4(0));
+    imageStore(M, tex(bi, c), m); imageStore(M2, tex(bi, c), m2); imageStore(V, tex(bi, c), unrounded(u, tex(bi, c))); imageStore(P, tex(bi, c), vec4(0));
 }

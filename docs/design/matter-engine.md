@@ -91,16 +91,19 @@ speed would cross more than about four of the finest cells is cut into up to six
    no flow, the outer edge takes the coarse level's pressure, of its cells with air only (read with the ground's, it drew a draught along the ground wherever a level ends). Every cell with an open face has a pressure, however little air it holds, also when a byte rounds that to none: without one, air
    went in by the face and came out nowhere, 3 m/s faster each second (`run.sh hills`). No brick skips it: haze over a ridge without pressure piles up
    ×15 in half a minute (measured), with it ×1.0.
-   Before the pressure the finer levels' speeds are averaged into the coarser ones, but the face past the high side of a finer brick (east, up, south) stays the
-   coarser level's own (`restrict.csh`, WHAT 2): the finer brick has it only in its apron, from the last step. Taken from there it had the pressure's pushes and never what
-   carries, drives or stops air: a level's sides were unlike by a quarter of a push (`run.sh sides`), and in a shaft between houses at such a side air went from 200 to 1200 m/s in half a second.
 6. **Settling:** coarse dust falls at its Stokes speed, lies down on upper faces and leaves the air.
 
-**What a level takes from the coarser one.** A new brick's speed, and the speed at a level's edge, are read from the coarser cells' open faces alone (`birth.csh`, `apron.csh`); 0 where all
-of them are shut. A face that a moving body covers counts as open and has the body's speed. Shut faces, those under the ground too, hold 0: mixed in, each level born on the ground took a quarter off the wind in its lowest cells, less than half of
-it was left at the finest, and that shear rolled a rising fireball over (`run.sh rooms … only=ground`).
-Where there is no coarser cell the wind is asked in the middle of the cell's part over the ground (`aloft`). The coarsest cells are 128 m tall, so on ground at 65 their own middle is under it: asked there, they
-and every cell born of them had half the wind.
+**What levels know of each other's speed.** The laws at every edge between them, on all sides alike; two scenes hold them, an even wind and a town seen in a mirror (`run.sh even`, `run.sh mirror`). A fault here shows far off and late: a
+runaway in a storm, a mushroom that leans. So a new place where one level reads another is tried on those two first.
+- **A brick carries all its faces**, also those past its high sides (east, up, south) where its level ends (`ENDS`, `cells.glsl`): advected, driven, pushed and projected as the low ones are; the coarser level then has the mean of them. Left to
+  the coarser level, or read from an apron of the last step, a side lost what the fine cells knew, and in a shaft between houses air went from 200 to 1200 m/s in half a second.
+- **A cell's wind is the mean over its own height above the ground** (`mean`), so a coarse cell has just what the finer ones in it have together. The coarsest are 128 m tall: asked in one point, a cell cut by the ground was wrong by up to half.
+- **Finer cells take what the air differs by from the wind of its level, over the wind of their own height** (`over.glsl`: at birth, in the aprons, in the advection that leaves the level). The coarse cell's speed itself blew 15 m/s half a metre over
+  the ground where 8 belong. Of the coarser cells' open faces alone, 0 where all are shut (a face that a moving body covers is open and has the body's speed): shut ones hold 0 and took a quarter off the wind at each level (`run.sh rooms … only=ground`).
+- **Air that comes in over an edge goes from the coarser speed to the finer within a cell** (`adv_u.csh`, `speed`). Taken from the coarser level at once, it lost what the last face knew at every step, however short.
+- **A neighbour's cells are asked, not the brick's apron**, wherever a coarser level is read: the apron may be of the last step, or hold a guess (the pressure's, `p_init.csh`). A new brick has the face its neighbour had there, and both know it before
+  matter moves (`MatterEngine.seams`).
+- **Speeds are rounded by chance too** (`unrounded`): a driver that rounds half floats toward nothing took 3 % of all motion a second.
 
 **Causes** give whole amounts for the step. A first pass sums the weights of the open cells a cause reaches in sight of its
 middle, a second shares the amounts by them, so a step adds exactly its amounts at any cell size and nothing behind a wall.

@@ -7,12 +7,12 @@ layout(binding = 0) uniform sampler3D P;
 layout(binding = 1) uniform sampler3D A;
 uniform int DETAIL;
 // The parent's pressure at p. Ground has none: read with the air's, it would draw or push along the ground for good, and in a slit nothing holds that back.
+// Past the brick's own cells the neighbour's are asked: the apron has what the level above guessed there, not what was found.
 float above(int b, vec3 p) {
-    vec3 t = vec3(br[b].base.xyz) + 1. + p; ivec3 q = ivec3(floor(t - .5)); vec3 f = t - .5 - vec3(q); float s = 0., w = 0.; bool air[8]; int n = 0;
-    for (int i = 0; i < 8; i++) { air[i] = texelFetch(A, q + oct(i), 0).w > 0.; if (air[i]) n++; }
-    if (n % 8 == 0) return textureLod(P, t / SZ, 0.).x;
-    for (int i = 0; i < 8; i++) if (air[i]) { vec3 o = vec3(oct(i)), g = mix(1. - f, f, o); float k = g.x * g.y * g.z + 1e-6; s += k * texelFetch(P, q + oct(i), 0).x; w += k; }
-    return s / w;
+    vec3 s = p - .5; ivec3 i = ivec3(floor(s)); vec3 f = s - vec3(i); float sum = 0., all_ = 0., v[8]; bool air[8]; int n = 0; bool own = all(greaterThanEqual(i, ivec3(0))) && all(lessThan(i, ivec3(15)));
+    for (int k = 0; k < 8; k++) { ivec3 c = i + oct(k); int d = b; if (!own) find(d, c); ivec3 t = tex(d, c); air[k] = texelFetch(A, t, 0).w > 0.; v[k] = texelFetch(P, t, 0).x; if (air[k]) n++; }
+    for (int k = 0; k < 8; k++) if (air[k] || n == 0) { vec3 o = vec3(oct(k)), g = mix(1. - f, f, o); float w = g.x * g.y * g.z + (n < 8 ? 1e-6 : 0.); sum += w * v[k]; all_ += w; }
+    return sum / all_;
 }
 void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 27]; g %= 27;
