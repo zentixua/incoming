@@ -253,7 +253,7 @@ public final class NukeRenderer {
     // ---------------------------------------------------------------- black rain
 
     /**
-     * Strips nearer than this, blocks, are not drawn, and whole from the second on: a drop is a texel wide, a 64th of a block, so beside the eye
+     * Strips nearer than the first distance, blocks, are not drawn; from the second they have their full strength: a drop is a texel wide, a 64th of a block, so beside the eye
      * its streak was a grey bar across the frame.
      */
     private static final double RAIN_FROM = 1, RAIN_WHOLE = 4;

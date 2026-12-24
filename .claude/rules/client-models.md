@@ -33,7 +33,7 @@ paths:
   like vanilla sky and chunks: this is not the entity path), uploaded on world entry (`FarRenderer` warmup); each frame
   submits part matrices and a draw call (CPU vertices cost up to 1 ms for a full B-2 in frame on the laptop). Add new
   parts to `FarModelsTest` (the entire model fits in the tile sphere `TILE_RADIUS × FarLook.size`). A nearby body shorter than
-  `COARSE_BELOW` pixels takes the same simplified parts (`FarModels.coarse`; a Shahed from about 100 blocks): each of its vertices is written anew every
+  `COARSE_BELOW` pixels takes the same simplified parts (`FarModels.coarse`; a Shahed from about 70 blocks at 1080 lines, 100 at 1600): each of its vertices is written anew every
   frame, under a shader pack twice. The `far-models`
   scenario captures “entity / packet path” pairs in the same pose and rows of all projectiles at 300–3000 blocks.
 - Models are life-size (block = meter); `gen_models.py` builds some models in its own units and scales them down on
