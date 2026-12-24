@@ -27,7 +27,7 @@ void main() {
             vec4 s1 = texelFetch(S, t - e, 0); float load = LOAD * .5 * (s2.y + texelFetch(S2, t - e, 0).y);
             u.y += DT * (.5 * (s.w + s1.w - FORCE.y * (s.y + s.z + s1.y + s1.z)) - 9.81 * load / (1. + load));
         }
-        vec3 turn, w = mean(x) + gust(x, h.x, turn);
+        vec3 turn, w = mean(aloft(x, h)) + gust(x, h.x, turn);
         u[a] += turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
         u[a] = clamp(u[a], -400., 400.);
     }

@@ -51,7 +51,7 @@ void main() {
     }
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0.) continue;
-        vec3 p = vec3(c) + .5; p[a] -= .5; u[a] = wind(pos(bi, p), CELL[br[bi].org.w].x)[a]; b = br[bi].par;
+        vec3 p = vec3(c) + .5; p[a] -= .5; u[a] = wind(pos(bi, p), CELL[br[bi].org.w])[a]; b = br[bi].par;
         if (b >= 0) { p = upf(bi, p); if (locate(b, p)) { p[a] += .5; u[a] = open_(b, p, a); } }
     }
     imageStore(M, tex(bi, c), m); imageStore(M2, tex(bi, c), m2); imageStore(V, tex(bi, c), u); imageStore(P, tex(bi, c), vec4(0));

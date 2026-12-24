@@ -96,6 +96,8 @@ speed would cross more than about four of the finest cells is cut into up to six
 **What a level takes from the coarser one.** A new brick's speed, and the speed at a level's edge, are read from the coarser cells' open faces alone (`birth.csh`, `apron.csh`); 0 where all
 of them are shut. A face that a moving body covers counts as open and has the body's speed. Shut faces, those under the ground too, hold 0: mixed in, each level born on the ground took a quarter off the wind in its lowest cells, less than half of
 it was left at the finest, and that shear rolled a rising fireball over (`run.sh rooms … only=ground`).
+Where there is no coarser cell the wind is asked in the middle of the cell's part over the ground (`aloft`). The coarsest cells are 128 m tall, so on ground at 65 their own middle is under it: asked there, they
+and every cell born of them had half the wind.
 
 **Causes** give whole amounts for the step. A first pass sums the weights of the open cells a cause reaches in sight of its
 middle, a second shares the amounts by them, so a step adds exactly its amounts at any cell size and nothing behind a wall.
