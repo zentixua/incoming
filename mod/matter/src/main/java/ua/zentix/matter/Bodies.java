@@ -163,8 +163,8 @@ final class Bodies {
     boolean before(double now, float dt) {
         for (Held h : all) h.gone |= !Double.isNaN(h.stopped) && now - h.stopped >= STAYS && (now - h.stopped > WAITS || settled(h));
         all.removeIf(h -> h.gone); boolean other = drawn.size() != all.size(); for (Held h : all) other |= !drawn.contains(h);
-        // a drawing of long ago, before the air was empty, is none. Else only the bricks where one came or went: under a falling house some do at every step
-        if (to < now + dt / 2 && (other || on())) draw(now, now + dt, false); else if (other || !opened.isEmpty()) draw(from, to, true); else return false;
+        // a drawing of long ago, before the air was empty, is none, nor is one of half a longer step. Else only the bricks where one came or went: under a falling house some do at every step
+        if (to < now + .75 * dt && (other || on())) draw(now, now + dt, false); else if (other || !opened.isEmpty()) draw(from, to, true); else return false;
         return on();
     }
 
@@ -191,7 +191,7 @@ final class Bodies {
         IdentityHashMap<Brick, List<Integer>> near = new IdentityHashMap<>();
         List<Held> order = new ArrayList<>(all); if (order.size() > MOST) order.sort(java.util.Comparator.comparingDouble(h -> -seen(again && h.shown != null ? h.shown : h.pose, h.solid, ex, ey, ez)));
         for (Held h : order) {
-            if (bodies == MOST) break;
+            if (bodies == MOST) { h.shown = null; continue; }      // taken later, it begins where it is then
             if (!again || h.shown == null) h.shown = h.pose;
             Set<Brick> on = none(); List<Solid.Pose> way = way(h, from, to); double stride = (to - from) * speed(h.shown, far(h.solid)) / Math.max(way.size() - 1, 1);
             for (int i = 0; i < way.size(); i++) for (Solid.Box b : h.solid.boxes()) {
