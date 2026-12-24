@@ -382,8 +382,8 @@ public final class Collapse {
         }
         for (int i = 0; i < px.size(); i++) {
             int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
-            // a place only weakened is a place to look at, not a block gone
-            if (!at(x, y, z).solid()) frame.remove(x, y, z);
+            // a place only weakened is a place to look at, not a block gone; where one went, rubble may lie by now
+            if (pending.containsKey(key(x, y, z)) || !at(x, y, z).solid()) frame.remove(x, y, z);
         }
         px.clear();
         py.clear();
@@ -790,7 +790,8 @@ public final class Collapse {
                     int q = i + off & 3, nx = x + (q == 0 ? 1 : q == 1 ? -1 : 0), nz = z + (q == 2 ? 1 : q == 3 ? -1 : 0);
                     if (at(nx, y, nz).solid()) continue;
                     int ny = lowest(nx, y, nz);
-                    if (ny < best) {
+                    // a heap leans on a fence, it does not run into it
+                    if (ny < best && at(nx, ny, nz).hold().weight() <= 0) {
                         best = ny;
                         bx = nx;
                         bz = nz;
@@ -801,9 +802,16 @@ public final class Collapse {
                 y = best;
                 z = bz;
             }
-            if (caught(x, floor(c[k].y + .25f) + y0, y, z)) {
+            // a fence or a crown stands in the only place left: it stays, and a block laid over it would be one the world never gets
+            Stuff there = at(x, y, z);
+            if (there.hold().weight() > 0 || caught(x, floor(c[k].y + .25f) + y0, y, z)) {
                 crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
                 continue;
+            }
+            if (there.form() != Stuff.Form.VOID) {
+                // grass, a torch: crushed
+                crumbs.add(new Crumb(leave(x, y, z, there), x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, 0, 0, 0));
+                if (frame != null) frame.remove(x, y, z);
             }
             now.put(key(x, y, z), b);
             liesX[b] = x;

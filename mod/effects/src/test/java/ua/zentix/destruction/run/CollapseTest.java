@@ -535,4 +535,25 @@ class CollapseTest {
             g.c.free();
         }
     }
+
+    /** What stands in the cell is known to the fall and to the world alike: rubble over a fence would be nowhere, and the fence would stay in the air when its own floor goes. */
+    @Test
+    void rubbleCrushesGrassAndLeavesAFence() {
+        Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || x == -1 && z == 4 && y <= 16 ? Stuffs.BRICK
+                : y > 0 || x == -1 && z == 4 ? Stuff.AIR : (x + z & 1) == 0 ? Stuffs.FENCE : Stuffs.PLANT, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, -1, 1, 4, -1, 13, 4);
+        c.close();
+        World w = run("a slab on fences and grass", c);
+        int crushed = 0;
+        for (int x = -40; x < 50; x++) for (int z = -40; z < 50; z++) {
+            if (x == -1 && z == 4) continue;
+            boolean lies = w.lies.contains(Town.key(x, 0, z));
+            // a fence goes only by a blow or a weight it does not bear
+            assertTrue(!lies || w.gone.contains(Town.key(x, 0, z)), "rubble in one cell with what stands at " + x + ", " + z);
+            if (lies && (x + z & 1) != 0) crushed++;
+        }
+        assertTrue(crushed > 5, crushed + " on grass");
+        c.free();
+    }
 }
