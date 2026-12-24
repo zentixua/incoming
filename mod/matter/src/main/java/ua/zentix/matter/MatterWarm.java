@@ -121,6 +121,7 @@ final class MatterWarm {
         }
         int x = Math.floorDiv(p.getX(), 1024) * 1024, z = Math.floorDiv(p.getZ(), 1024) * 1024; float ex = p.getX() - x, ey = p.getY(), ez = p.getZ() - z;
         blocks.frame(level, x, z, Vec3.atCenterOf(p)); blocks.roofed();       // the longer way of reading
+        land(ex, ez); MatterCalls.mark("land");
         engine.eye(ex, ey, ez); engine.law.ground = ey; engine.law.confinement = .1f;      // its program is there for a host that wants it
         // a step takes some frames, as in the game
         if (engine.busy()) { blocks.read(); prepare(); if (turn > 1 && !all()) draw(ex, ey, ez); return; }
@@ -136,6 +137,16 @@ final class MatterWarm {
         for (int i = 0; i < 8; i++) { blocks.walls(ex + i, ey + 1, ez); blocks.open(ex + i, ey + 1, ez, ex + i, ey + 20 + turn, ez + 30); }
         blocks.read(); share = 0; prepare(); turn++; if (left > 1 || all()) left--;
     }
+
+    /** Places of the ground asked by now. */
+    private static int asked;
+    /** Asks the ground round the eye, out to where only the map or far terrain knows it, as the first matter and its wave will. The answers are not kept: the way of reading is met here, not there. */
+    private static void land(float ex, float ez) {
+        long from = System.nanoTime();
+        do { double r = 24 * Math.pow(1.05, asked % 80), a = 2.4 * asked++; float x = ex + (float) (r * Math.cos(a)), z = ez + (float) (r * Math.sin(a)); blocks.height(x, z); blocks.kind(x, z); } while (System.nanoTime() - from < LOOK);
+    }
+    /** A frame's time for that, ns. */
+    private static final long LOOK = 1_000_000;
 
     /** Share of the step the frames have come to. */
     private static double share;
