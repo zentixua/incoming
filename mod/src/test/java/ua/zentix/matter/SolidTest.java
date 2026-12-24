@@ -33,6 +33,17 @@ class SolidTest {
         assertTrue(p.sound()); p.vx = Double.NaN; assertFalse(p.sound());
     }
 
+    /** A cell between two moments shuts every face on the way; more of them only cost, and in a raid's coarse cells they were most of the price of falling pieces. */
+    @Test
+    void aLevelTakesNoMoreMomentsOfAWayThanItsCells() {
+        for (double stride : new double[]{0, .01, .2, .5}) for (int l = 0; l < 6; l++) {
+            int n = 9, last = -1, first = -1, many = 0; double cell = Math.min(MatterGrid.ACROSS[l], MatterGrid.UP[l]);
+            for (int i = 0; i < n; i++) if (Bodies.drawn(i, n, stride, l)) { if (last >= 0) assertTrue((i - last) * stride <= cell + 1e-6, "level " + l); else first = i; last = i; many++; }
+            assertEquals(n - 1, last, "the end of the step"); assertTrue(first * stride <= cell, "from the step before");
+            assertTrue(many <= 1 + (n - 1) * stride / cell * 2, "level " + l + " takes " + many);
+        }
+    }
+
     /** Fast bodies leave no gap: two moments of the way are never farther apart than a fine cell, the spin counted, if the step is cut as asked. */
     @Test
     void theWayOfAFastBodyHasNoGaps() {
