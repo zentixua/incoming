@@ -91,6 +91,9 @@ speed would cross more than about four of the finest cells is cut into up to six
    no flow, the outer edge takes the coarse level's pressure, of its cells with air only (read with the ground's, it drew a draught along the ground wherever a level ends). Every cell with an open face has a pressure, however little air it holds, also when a byte rounds that to none: without one, air
    went in by the face and came out nowhere, 3 m/s faster each second (`run.sh hills`). No brick skips it: haze over a ridge without pressure piles up
    ×15 in half a minute (measured), with it ×1.0.
+   Before the pressure the finer levels' speeds are averaged into the coarser ones, but the face past the high side of a finer brick (east, up, south) stays the
+   coarser level's own (`restrict.csh`, WHAT 2): the finer brick has it only in its apron, from the last step. Taken from there it had the pressure's pushes and never what
+   carries, drives or stops air: a level's sides were unlike by a quarter of a push (`run.sh sides`), and in a shaft between houses at such a side air went from 200 to 1200 m/s in half a second.
 6. **Settling:** coarse dust falls at its Stokes speed, lies down on upper faces and leaves the air.
 
 **What a level takes from the coarser one.** A new brick's speed, and the speed at a level's edge, are read from the coarser cells' open faces alone (`birth.csh`, `apron.csh`); 0 where all

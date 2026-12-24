@@ -143,6 +143,24 @@ final class LabScenes {
         System.out.printf(Locale.ROOT, "%s: cover %.4f before, at least %.4f in %d frames, bricks %s%n", good ? "vast" : "FAILED vast", before, least, frames, Arrays.toString(e.bricksByLevel())); if (!good) System.exit(1);
     }
 
+    /**
+     * One push moves the air on all sides of finer cells alike: what a level ends with on its high sides (east, up, south) moves on as what it begins with.
+     * Fails where the two are more than {@code off} of each other apart.
+     */
+    static void sides(Map<String, String> set) throws Exception {
+        MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 160), new File(".")); MatterEngine e = lab.engine; float dt = .1f; double worst = -1;
+        e.law.finest = (int) f(set, "finest", 1); e.law.angle = f(set, "angle", .03f); e.law.windX = 0; e.law.windZ = 0; e.eye(0, 40, -40);
+        for (int n = 0; n < 6; n++) {
+            List<Release> now = new ArrayList<>(); if (n == 0) now.add(new Release(0, 40, 0, Shape.ball(0, 0, 0, 6), new Amounts(50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TOWN.dust, false));
+            double v = f(set, "push", 20) * 4 / 3. * Math.PI * Math.pow(60, 3) / 4; if (n > 1) now.add(new Release(0, 40, 0, Shape.ball(0, 0, 0, 60), new Amounts(0, 0, 0, 0, 0, 0, 0, v, 0, 0, 0), 0, 7, Ground.TOWN.dust, false));
+            e.step(dt, now); if (n < 2) continue;
+            double[][] all = LabMushroom.sides(e); StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "sides t=%.1f", e.time()));
+            for (int l = 1; l < all.length; l++) if (all[l] != null) { b.append(String.format(Locale.ROOT, " L%d %.2f %.2f", l, all[l][0], all[l][1])); if (l < 4 && all[l][0] > 1) worst = Math.max(worst, Math.abs(all[l][1] / all[l][0] - 1)); }
+            System.out.println(b);
+        }
+        boolean good = worst >= 0 && worst < f(set, "off", .06f); System.out.printf(Locale.ROOT, "%s: at most %.3f apart%n", good ? "sides" : "FAILED sides", worst); if (!good) System.exit(1);
+    }
+
     /** A burning quarter of close houses in the coarse cells of a detonation: the draughts between them blow for as long as it burns, and no faster with time. {@code town=} height of the houses, m. */
     static void draught(Map<String, String> set) throws Exception {
         double town = f(set, "town", 35), side = f(set, "side", 200); int fires = (int) f(set, "fires", 60); float end = f(set, "end", 90), dt = f(set, "dt", .2f), mw = f(set, "mw", 20);
