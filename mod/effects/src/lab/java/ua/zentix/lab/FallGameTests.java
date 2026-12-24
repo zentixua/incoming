@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -391,13 +392,15 @@ public final class FallGameTests {
         // by the order of things, not by a clock: how long the laws take is the machine's matter
         int[] early = new int[1];
         test.startSequence().thenIdle(40).thenExecute(() -> {
-            var event = Destruction.open(l, o, House.cause());
+            var event = Destruction.open(l, o, Cause.of(Base.id("lab_left"), null, null, WorldRules.ALL));
             out.forEach(p -> event.remove(p, Vec3.ZERO, false));
             event.close();
         }).thenWaitUntil(() -> {
             early[0] = Math.max(early[0], ua.zentix.destruction.DestructionMod.falls().early(l, o));
             // once gone is gone: rubble may lie down there later
             stand.removeIf(p -> l.getBlockState(p).isAir());
+            // without the physics library what lies down may be written in the same tick, and no tick shows the empty cell
+            if (!Physics.ready()) stand.removeIf(LEFT::contains);
             test.assertTrue(stand.isEmpty(), stand.size() + " stand");
             test.assertTrue(rest.stream().anyMatch(p -> l.getBlockState(p).isAir()), "nothing else falls");
         }).thenExecute(() -> {
@@ -409,7 +412,16 @@ public final class FallGameTests {
     /** What the lab's mod hears of the blocks that move. */
     private static final Map<BlockPos, BlockPos> CARRIED = new ConcurrentHashMap<>();
 
+    /** Blocks an event of ours let go. */
+    private static final Set<BlockPos> LEFT = ConcurrentHashMap.newKeySet();
+
     static {
+        Consequences.register(Base.id("lab_left"), new Consequences() {
+            @Override
+            public void moved(ServerLevel level, BlockPos from, BlockPos to, int piece, Cause cause) {
+                LEFT.add(from);
+            }
+        });
         Consequences.register(Base.id("lab_fire"), new Consequences() {
             @Override
             public void moved(ServerLevel level, BlockPos from, BlockPos to, int piece, Cause cause) {
