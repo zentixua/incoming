@@ -25,7 +25,7 @@ final class Gusts {
     static final double STILL = 1;
 
     /** Per wave: number (rad/m) and phase; motion for a spread of 1 m/s, and turn (rad/s for the same). */
-    private final double[][] k = new double[WAVES][3], a = new double[WAVES][3]; private final double[] first = new double[WAVES], turn = new double[WAVES], phase = new double[WAVES];
+    private final double[][] k = new double[WAVES][3]; final double[][] a = new double[WAVES][3]; private final double[] first = new double[WAVES], turn = new double[WAVES], phase = new double[WAVES];
     private final float[] waves = new float[4 * WAVES], ways = new float[4 * WAVES];
 
     Gusts() {

@@ -15,5 +15,5 @@ void main() {
 #ifdef SOLID
     if (bodied(bi)) u.xyz = clamp(u.xyz, -LIMIT, LIMIT);
 #endif
-    imageStore(O, tex(bi, c), vec4(mix(vec3(0), u.xyz, greaterThan(a.xyz, vec3(0))), u.w));
+    imageStore(O, tex(bi, c), unrounded(vec4(mix(vec3(0), u.xyz, greaterThan(a.xyz, vec3(0))), u.w), tex(bi, c)));
 }

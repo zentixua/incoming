@@ -21,7 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** A detonation's cloud, {@code size} times smaller than life: heat falls by its fourth power, the time and the air's stability stay, so the flow is alike. */
+/** A detonation's cloud, {@code size} times smaller than life: heat falls by its fourth power, the time and the air's stability stay, so the flow is alike.
+ * {@code game=1}: as the game has it, in its haze and fires, life size, steps, cells and wind; a fault of long steps or few fine cells hides itself elsewhere. */
 final class LabMushroom {
     private LabMushroom() {}
 
@@ -29,14 +30,14 @@ final class LabMushroom {
     private static float pace = 1;
 
     static void run(File out, Map<String, String> set) throws Exception {
-        float kt = LabScenes.f(set, "kt", 15), size = LabScenes.f(set, "size", .125f), hob = LabScenes.f(set, "hob", 0), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 120);
+        boolean game = LabScenes.f(set, "game", 0) > 0; float kt = LabScenes.f(set, "kt", 15), size = LabScenes.f(set, "size", game ? 1 : .125f), hob = LabScenes.f(set, "hob", 0), dt = LabScenes.f(set, "dt", game ? .05f : .1f), end = LabScenes.f(set, "end", 120);
         pace = LabScenes.f(set, "pace", 1); boolean surface = hob == 0; double r = FireballModel.maxRadius(kt, surface), top = (hob + CloudModel.stabilizedTop(kt)) * size;
-        float X = LabScenes.f(set, "x", 0), Z = LabScenes.f(set, "z", 0); int base = (int) LabScenes.f(set, "base", 65); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16 - (int) (2 * LabScenes.f(set, "relief", 0)), base + 32); Ground earth = LabScenes.f(set, "water", 0) > 0 ? Ground.WATER : Ground.TURF; w.ground = earth.dust; double relief = LabScenes.f(set, "relief", 0); if (set.containsKey("map")) { var world = map(set.get("map")); int off = (int) LabScenes.f(set, "origin", 0); java.util.function.IntBinaryOperator bare = (x, z) -> world.applyAsInt(x + off, z + off); double town = LabScenes.f(set, "town", 0); w.hills = town > 0 ? (x, z) -> bare.applyAsInt(x, z) + houses(x + off, z + off, town) : bare; } else w.hills = relief > 0 ? (x, z) -> land(x, z, base, relief, LabScenes.f(set, "town", 0)) : (x, z) -> base; if (LabScenes.f(set, "read", 0) > 0) w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 256), out); MatterEngine e = lab.engine; e.law.ground = base;
-        e.law.windX = LabScenes.f(set, "wind", 0); e.law.windZ = LabScenes.f(set, "windz", 0); e.law.ground = base; e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.angle = LabScenes.f(set, "angle", .011f); e.law.finest = (int) LabScenes.f(set, "finest", 4);
+        float X = LabScenes.f(set, "x", 0), Z = LabScenes.f(set, "z", 0); int base = (int) LabScenes.f(set, "base", 65); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16 - (int) (2 * LabScenes.f(set, "relief", 0)), base + 32); Ground earth = LabScenes.f(set, "water", 0) > 0 ? Ground.WATER : Ground.TURF; w.ground = earth.dust; double relief = LabScenes.f(set, "relief", 0); if (set.containsKey("map")) { var world = map(set.get("map")); int off = (int) LabScenes.f(set, "origin", 0); java.util.function.IntBinaryOperator bare = (x, z) -> world.applyAsInt(x + off, z + off); double town = LabScenes.f(set, "town", 0); w.hills = town > 0 ? (x, z) -> bare.applyAsInt(x, z) + houses(x + off, z + off, town) : bare; } else w.hills = relief > 0 ? (x, z) -> land(x, z, base, relief, LabScenes.f(set, "town", 0)) : (x, z) -> base; if (LabScenes.f(set, "read", 0) > 0) w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", game ? 448 : 256), out); MatterEngine e = lab.engine; e.law.ground = base;
+        e.law.windX = LabScenes.f(set, "wind", game ? -3.1f : 0); e.law.windZ = LabScenes.f(set, "windz", 0); e.law.ground = base; e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.angle = LabScenes.f(set, "angle", .011f); e.law.finest = (int) LabScenes.f(set, "finest", game ? 0 : 4);
         List<Emitter> all = new ArrayList<>(Mushroom.of(kt, hob, surface, size, pace, e.law.windX, e.law.windZ, earth).emitters());
         var body = Mushroom.cap(kt, hob, surface, size, pace, e.law.windX, e.law.windZ);
         // as the game has it: its wave and the smoke of its fires
-        if (LabScenes.f(set, "game", 0) > 0) {
+        if (game) {
             Detonation d = new Detonation(1, new Vec3(0, hob * size, 0), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
             e.wave(NuclearHaze.wave(d).wave(), X, Z, 0, 5); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
         }
@@ -44,7 +45,7 @@ final class LabMushroom {
         float far = LabScenes.f(set, "dist", (float) (top * LabScenes.f(set, "far", 1.6f))); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2%n", r * size, top, all.stream().mapToDouble(x -> x.total().heat()).sum());
         e.vast = LabScenes.f(set, "vast", top > 2000 ? 1 : 0) > 0; if (set.containsKey("eyes")) { String[] at = set.get("eyes").split(":"); e.eye(Float.parseFloat(at[0]), Float.parseFloat(at[1]), Float.parseFloat(at[2])); } else e.eye(X, base + 30, Z - far);
         String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0; long t0 = System.nanoTime();
-        double dust = LabScenes.f(set, "dust", 1.5f), reach = LabScenes.f(set, "reach", 6) * r * size;
+        double dust = LabScenes.f(set, "dust", game ? 0 : 1.5f), reach = LabScenes.f(set, "reach", 6) * r * size;
         // goes on from a state saved before, whatever its cells
         if (set.containsKey("state")) { LabState.load(e, new File(set.get("state"))); while (shot < shots.length && Float.parseFloat(shots[shot]) <= e.time()) shot++; }
         while (e.time() < end) {
@@ -184,6 +185,52 @@ final class LabMushroom {
                 if (here == west) continue; int s = here ? 0 : 1; n[s]++; sum[s] += u.get(4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * w + b.slot % e.ax * MatterEngine.PAD + x + 1));
             }
             if (n[0] > 0 && n[1] > 0) all[l] = new double[]{sum[0] / n[0], sum[1] / n[1]};
+        }
+        return all;
+    }
+
+    /** Whether finer bricks hold cell x, y, z of the brick. */
+    private static boolean held(Brick b, int x, int y, int z) { return b.kids > 0 && b.child[(x >> 3) + 2 * (y * MatterGrid.ratioUp(b.level - 1) >> 4) + 4 * (z >> 3)] != null; }
+
+    /** By level: how far the air of an open face is from the world's wind at most, of the wind 10 m up; {@code where}: which. */
+    static double[] uneven(MatterEngine e, String[] where) {
+        java.nio.FloatBuffer u = volume(e.u), a = volume(e.a); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; double[] most = new double[e.grid.deep]; double all = Math.hypot(e.law.windX, e.law.windZ);
+        for (Brick b : e.grid.at) if (b != null) for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            if (held(b, x, y, z)) continue; int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * w + b.slot % e.ax * MatterEngine.PAD + x + 1);
+            double up = MatterGrid.UP[b.level], low = (b.y * 16 + y) * up - e.law.ground, hi = Math.max(low + up, .5); low = Math.clamp(low, 0, hi - .1);
+            double is = (Math.pow(hi, 1.15) - Math.pow(low, 1.15)) / (1.15 * (hi - low) * Math.pow(e.law.windHeight, .15));
+            for (int k = 0; k < 3; k++) if (a.get(i + k) > 0) { double d = Math.abs(u.get(i + k) - (k == 0 ? e.law.windX * is : k == 1 ? 0 : e.law.windZ * is)) / all; if (!Double.isFinite(d)) d = 1e9; if (d > most[b.level]) { most[b.level] = d; where[b.level] = String.format(Locale.ROOT, "along %d %.2f, wind %.2f, brick %d %d %d cell %d %d %d, open %.3f", k, u.get(i + k), k == 0 ? e.law.windX * is : k == 1 ? 0 : e.law.windZ * is, b.x, b.y, b.z, x, y, z, a.get(i + k)); } }
+        }
+        return most;
+    }
+
+    /** The speeds through the faces of each cell no finer one holds and how open they are, by its place seen in a mirror ({@code sx}, {@code sz}: -1). */
+    static Map<List<Integer>, float[]> speeds(MatterEngine e, int sx, int sz) {
+        java.nio.FloatBuffer u = volume(e.u), a = volume(e.a); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; Map<List<Integer>, float[]> all = new java.util.HashMap<>();
+        for (Brick b : e.grid.at) if (b != null) for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            if (held(b, x, y, z)) continue; int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * w + b.slot % e.ax * MatterEngine.PAD + x + 1);
+            int cx = b.x * 16 + x, cz = b.z * 16 + z; if (sx < 0) cx = -1 - cx; if (sz < 0) cz = -1 - cz; int lo = i + (sx < 0 ? 4 : 0), hi = i + (sx < 0 ? 0 : 4), up = i + 4 * w, l = i + (sz < 0 ? 4 * w * h : 0), m = i + (sz < 0 ? 0 : 4 * w * h);
+            all.put(List.of(b.level, cx, b.y * 16 + y, cz), new float[]{sx * u.get(lo), sx * u.get(hi), u.get(i + 1), u.get(up + 1), sz * u.get(l + 2), sz * u.get(m + 2), a.get(lo), a.get(hi), a.get(i + 1), a.get(up + 1), a.get(l + 2), a.get(m + 2)});
+        }
+        return all;
+    }
+
+    /** Which of the bricks round a cell's own are there, with their children's number. */
+    static String round(MatterEngine e, int x2, int y, int z2, int l) {
+        int x = (x2 - 1) / 2 - (x2 < 0 && x2 % 2 == 0 ? 1 : 0), bx = Math.floorDiv(x2, 32), by = y >> 4, bz = Math.floorDiv(z2, 32); StringBuilder s = new StringBuilder();
+        for (int[] d : new int[][]{{0, 0, 0}, {-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}}) { Brick b = e.grid.get(l, bx + d[0], by + d[1], bz + d[2]); s.append(b == null ? " -" : " " + b.kids); }
+        return s.toString();
+    }
+
+    /** By level: how far two such are apart at most, the fastest air, cells of both, cells only one has, how far their openness is; {@code where}: which is the farthest. */
+    static float[][] apart(Map<List<Integer>, float[]> one, Map<List<Integer>, float[]> two, String[] where) {
+        float[][] all = new float[MatterGrid.LEVELS][5];
+        for (var i : one.entrySet()) {
+            int l = i.getKey().get(0); float[] r = all[l], a = i.getValue(), b = two.get(i.getKey()); if (b == null) { r[3]++; continue; } r[2]++;
+            for (int k = 0; k < 6; k++) {
+                float d = Math.abs(a[k] - b[k]); if (!Float.isFinite(d)) { d = 1e9f; a[k] = 1; } r[1] = Math.max(r[1], Math.abs(a[k])); r[4] = Math.max(r[4], Math.abs(a[k + 6] - b[k + 6]));
+                if (d > r[0]) { r[0] = d; where[l] = String.format(Locale.ROOT, "side %d %.2f %.2f open %.3f %.3f cell %s", k, a[k], b[k], a[k + 6], b[k + 6], i.getKey()); }
+            }
         }
         return all;
     }

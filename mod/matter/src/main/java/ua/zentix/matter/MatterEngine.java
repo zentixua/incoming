@@ -612,15 +612,15 @@ public final class MatterEngine {
     }
 
     private void velocity(float next) {
-        MatterGl.Program advU = now(this.advU), force = now(this.force); advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); over(advU, 8);
+        MatterGl.Program advU = now(this.advU), force = now(this.force); advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         aprons(phi, 1);
-        advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); over(advU, 8);
+        advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
         force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter);
-        MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); over(force, 8);
-        if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); touched(push); }
+        MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8);
+        if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
         bodies.after(time, next); airs(next);
-        average(u, 2); aprons(u, 3);      // the pressure asks the bricks beside themselves
+        average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
 
     /** Air beside slow bodies may be this fast, m/s: gas set free there is. */
@@ -652,12 +652,19 @@ public final class MatterEngine {
         MatterGl.mark("p_init");
     }
 
+    /** The same for the faces past the high sides of the bricks where their level ends ({@code cells.glsl}); beside the cells of the pass, for neither reads what the other writes. */
+    private void ends(MatterGl.Program q, int groups) { q.i("OFS", 0); q.i("ENDS", 1); MatterGl.run(groups, 1, 1); q.i("ENDS", 0); }
+
     void over(MatterGl.Program q, int groups) {
         q.i("OFS", 0); MatterGl.run(total * groups, 1, 1); MatterGl.barrier(); MatterGl.mark(q.name); }
 
     private void average(int t, int what) {
         MatterGl.Program restrict = now(this.restrict); restrict.use(); restrict.i("WHAT", what); MatterGl.read(0, t); MatterGl.write(0, t, MatterGl.RGBA16F);
-        for (int l = 1; l < grid.deep; l++) if (count[l] > 0) { restrict.i("OFS", offset[l]); MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier(); }
+        for (int l = 1; l < grid.deep; l++) {
+            if (count[l] == 0) continue; restrict.i("OFS", offset[l]);
+            if (what == 1) { restrict.i("ENDS", 1); MatterGl.run(count[l] * 2, 1, 1); restrict.i("ENDS", 0); }
+            MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier();
+        }
         MatterGl.mark("average");
     }
 
@@ -742,7 +749,7 @@ public final class MatterEngine {
             if (n == 0) continue;
             send(spare, list, n);
             birth.use(); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F); MatterGl.read(3, this.n); MatterGl.write(3, this.n, MatterGl.RGBA16F);
-            MatterGl.run(n * 27, 1, 1); MatterGl.barrier();
+            birth.i("SEAM", 0); MatterGl.run(n * 27, 1, 1); MatterGl.barrier(); birth.i("SEAM", 1); MatterGl.run(n * 27, 1, 1); MatterGl.barrier(); seams(l); send(spare, list, n);
             picture.born(n); picture.halves(n);
             stream.room(32).asIntBuffer().put(ALL); MatterStream.after(); for (int i = 0; i < n; i++) stream.to(live, list[i] * 32L, 0, 32);
         }
@@ -750,6 +757,13 @@ public final class MatterEngine {
         for (Brick k : grid.fresh) if (k.clear != Float.NEGATIVE_INFINITY) changed.add(k);      // matter of a parent cell whose place they know as filled goes to the open air beside
         buffers(); if (!grid.fresh.isEmpty()) picture.raised(); MatterGl.mark("birth");
         grid.settle();
+    }
+
+    /** New bricks and those beside them know the same speeds before anything moves with them. */
+    private void seams(int l) {
+        java.util.Set<Brick> near = new java.util.LinkedHashSet<>(); for (Brick b : grid.fresh) if (b.level == l) for (int i = 0; i < 27; i++) { Brick k = grid.get(l, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1); if (k != null) near.add(k); }
+        int[] list = near.stream().mapToInt(b -> b.slot).toArray(); send(spare, list, list.length); if (bodies.on()) bodies.bind();
+        MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); apron.i("WHAT", 1); apron.i("OFS", 0); MatterGl.read(0, u); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.run(list.length * 31, 1, 1); MatterGl.barrier();
     }
 
     /** Slots whose brick the card shows now. Into those a new brick's cells are sent only as its step takes over: {@link Brick#cells} holds them until then. */

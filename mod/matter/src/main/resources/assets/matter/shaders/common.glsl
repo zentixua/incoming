@@ -31,12 +31,15 @@ vec3 gust(vec3 p, float h, out vec3 change) {
     }
     return v;
 }
-vec3 mean(vec3 p) { return vec3(WIND.x, 0., WIND.z) * pow(clamp(p.y - WIND.y, .5, 1e4) / WIND.w, .15); }
-// Where the wind of a cell with its middle at p, h.y high, is asked: in the middle of what stands over the ground. The middle of a tall cell may be under it: that
-// cell had half the wind, and every finer one born of it.
-vec3 aloft(vec3 p, vec3 h) { float top = p.y + .5 * h.y; if (top > WIND.y && p.y - .5 * h.y < WIND.y) p.y = .5 * (top + WIND.y); return p; }
+// The mean wind of a cell with its middle at p, h.y high, over its part above the ground: so a coarse cell has just the mean of the finer ones in it, and no edge between levels
+// makes a draught. Asked in one point a cell cut by the ground had half its wind, and the finer ones born of it far too much.
+vec3 mean(vec3 p, vec3 h) {
+    float y = p.y - WIND.y, b = max(y + .5 * h.y, .5), a = clamp(y - .5 * h.y, 0., b - .1);
+    float m = y > 8. * h.y ? pow(y, .15) : (pow(b, 1.15) - (a > 0. ? pow(a, 1.15) : 0.)) / (1.15 * (b - a));      // high up the two are alike and their difference is lost in the rounding
+    return vec3(WIND.x, 0., WIND.z) * m / pow(WIND.w, .15);
+}
 // The world's wind at p for cells of h metres.
-vec3 wind(vec3 p, vec3 h) { vec3 change; return mean(aloft(p, h)) + gust(p, h.x, change); }
+vec3 wind(vec3 p, vec3 h) { vec3 change; return mean(p, h) + gust(p, h.x, change); }
 // Some air of the brick has a shut face over it (Brick.under): it may have no way out.
 // Flags of a brick (Brick.flags): 1 walls, 2 a body, 4 air under a shut face. Whoever asks for one leaves the others out.
 bool walled(int b) { return (br[b].base.w & 3) != 0; }
@@ -77,7 +80,10 @@ float rnd(uvec3 v) {
     v.x += v.y * v.z;
     return float(v.x & 0xffffu) / 65536.;
 }
-// Stochastic rounding to half floats: plain rounding loses matter, or makes it. at: another number each time.
-vec4 grain(vec4 x, uvec3 at) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return floor(x / e + rnd(at)) * e; }
+// Stochastic rounding to half floats: plain rounding loses matter, or makes it. What is one already stays, so a copy is the same number. at: another number each time.
+vec4 grain(vec4 x, uvec3 at) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.), f = x / e, i = floor(f); return (i + vec4(greaterThan(f - i, vec4(rnd(at))))) * e; }
 // More of it comes to texel t: what is there and what comes are hardly ever the same twice.
 vec4 grown(vec4 was, vec4 more, ivec3 t) { return grain(was + more, uvec3(t) + floatBitsToUint(vec3(was.x + more.x + more.y, was.y + more.z + more.w, was.z + was.w))); }
+// Velocity on its way to half floats at texel t. How it is rounded there is the driver's own affair; toward nothing (llvmpipe),
+// every pass takes a little of all motion: 3 % of the wind a second.
+vec4 unrounded(vec4 u, ivec3 t) { return grain(u, uvec3(t) + floatBitsToUint(vec3(u.x + u.y, u.y + u.z, u.z + u.w))); }

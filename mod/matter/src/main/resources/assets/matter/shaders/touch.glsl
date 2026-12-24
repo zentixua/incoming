@@ -9,4 +9,5 @@ void cell() {
     int g = int(gl_WorkGroupID.x) * 4; bi = touch[g] >> 3; eighth = touch[g] & 7; first = touch[g + 1]; near = touch[g + 2]; pair = touch[g + 3];
     c = ivec3(gl_LocalInvocationID) + 8 * oct(eighth);
 }
-bool reached(int k) { uint i = gl_LocalInvocationIndex; return (sees[(pair + k) * 16 + int(i >> 5)] >> (i & 31u) & 1u) != 0u; }
+bool reached(int k, uint i) { return (sees[(pair + k) * 16 + int(i >> 5)] >> (i & 31u) & 1u) != 0u; }
+bool reached(int k) { return reached(k, gl_LocalInvocationIndex); }
