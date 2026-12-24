@@ -11,7 +11,7 @@ import ua.zentix.matter.source.Shape;
 import ua.zentix.matter.source.Unevenness;
 
 /**
- * What a charge in water throws up: a column of drops, whose height and width go by the depth over ∜W, and the mist its fall drives out along the
+ * What a charge in water throws up: a column of drops, whose height and width go by the depth over ∜W, and the spray its fall drives out along the
  * water. Swisdak 1978, NSWC/WOL/TR 76-116 part II, table 14, for TNT; his numbers are for safe distances, seen ones are 1.4 times lower and 1.3 times
  * narrower. A deep charge heaves a low dome, a very deep one shows nothing.
  */
@@ -21,8 +21,13 @@ public final class WaterBlast {
     /** Of the energy so much lifts water: a million tonnes 1800 m high by 23 kt (Glasstone and Dolan, 2.52), kg·m a kilogram of TNT. */
     private static final double LIFTS = 1e9 * 1800 / 23e6;
     private static final double G = 9.81;
-    /** Drops of half a millimetre fall back; this share stays as mist of 50 µm (est.). */
-    private static final double DROP = 5e-4, MIST = .0015, MIST_DROP = 5e-5;
+    /** Drops of half a millimetre fall back; what their fall splashes up hides so much, m² a kilogram of the column (est.: .0015 of it in drops of 50 µm). */
+    private static final double DROP = 5e-4, SPRAY = .045;
+    /**
+     * All of it is mist, which the air carries off, under a column so high, m; of a lower one its height's share: water that falls slower breaks into
+     * coarser drops. The rest is a spray that is down again in seconds (est.).
+     */
+    private static final double FINE = 300;
     /** Not physical, for ordinary explosions only: the column of a TNT is 60 m high in life, over ponds of a dozen blocks. Half of it is seen whole from their shore. */
     static final double LOWER = .5;
     /** Water by the speed it leaves with, shares of the fastest: the top is a few thin jets, the foot a heavy dome (est.). */
@@ -96,9 +101,9 @@ public final class WaterBlast {
                 return Shape.column(Math.cos(az) * foot, 0, Math.sin(az) * foot, x * far, Math.max(.3, y * far - .5 * G * t * t), z * far, thick + .05 * far);
             }), Dust.WATER, 0, seed + 10 * c + i));
         }
-        // the slow water is back first and drives the mist out before the last has come down
-        double lands = 1.2 * speed / G, runs = radius, top = Math.max(.6, .1 * radius), s = 1.5 * speed / G, wind = Math.PI * radius * top * top * .3 * speed;
-        out.add(Emitter.of(Amounts.matter(0, 0, 0, mass * MIST * 3 / (2000 * MIST_DROP)).plus(Amounts.outward(wind)), lands, lands + s, 6, LandBlast.course(f -> 1 - Math.exp(-2 * f), f -> {
+        // the slow water is back first and drives the spray out before the last has come down
+        double lands = 1.2 * speed / G, runs = radius, top = Math.max(.6, .1 * radius), s = 1.5 * speed / G, wind = Math.PI * radius * top * top * .3 * speed, fine = Math.min(1, height / FINE);
+        out.add(Emitter.of(Amounts.matter(0, 0, mass * SPRAY * (1 - fine), mass * SPRAY * fine).plus(Amounts.outward(wind)), lands, lands + s, 6, LandBlast.course(f -> 1 - Math.exp(-2 * f), f -> {
             double at = radius * .5 + runs * (1 - Math.exp(-2 * f));
             return Shape.ring(0, Math.max(0, at - .7 * radius), at, top);
         }), Dust.WATER, .9, seed + 40));
