@@ -427,8 +427,13 @@ public final class WorkGameTests {
         level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level).withPermission(4)
                 .withSuppressedOutput(), String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d",
                 a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ()));
+        // the craft stays where it was assembled: Sable makes the ground under a new craft solid beside the tick, and on a loaded machine the craft sinks
+        // into it meanwhile, is thrown out or falls through, so the charge would meet it anywhere
+        CraftLauncherGameTests.command(level, "sable paused true", true);
+        StrikeGameTests.afterTest(h, () -> CraftLauncherGameTests.command(level, "sable paused false", true));
         Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         List<BlockPos> plot = new ArrayList<>();
+        String[] stood = {""};
         long[] at = {-1}, damaged = {-1}, detonatedAt = {-1}, tickAt = {System.nanoTime()};
         var body = new net.minecraft.world.entity.animal.Pig(net.minecraft.world.entity.EntityType.PIG, level) {
             @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
@@ -476,8 +481,7 @@ public final class WorkGameTests {
         });
         int[] waited = {0};
         h.onEachTick(() -> {
-            // at the pace of the game: Sable makes the ground solid and the laws are counted beside the tick, and at a test server's hundreds of ticks a
-            // second the craft had fallen through the ground, below the world, before either was ready
+            // at the pace of the game: the laws are counted beside the tick, and a test server makes hundreds of ticks a second
             RuinBackgroundGameTests.gamePace(tickAt);
             // Sable need not finish assembly in the same tick: explode once the platform beneath the craft is empty
             if (at[0] >= 0 || waited[0]++ != 5) return;
@@ -491,6 +495,7 @@ public final class WorkGameTests {
                     if (!level.getBlockState(p).isAir()) plot.add(p.immutable());
             }
             h.assertTrue(plot.size() == 45, "hull blocks " + plot.size());
+            stood[0] = "charge at " + c + ", craft " + Craft.near(level, c, 10).stream().map(s -> s.boundingBox().toMojang()).toList();
             detonatedAt[0] = level.getGameTime();
             Warheads.detonate(level, WeaponType.MISSILE, c, null, null);
         });
@@ -504,7 +509,8 @@ public final class WorkGameTests {
                     + (body.isAlive() ? "alive" : "dead") + " at " + body.position() + ", seen from the blast "
                     + net.minecraft.world.level.Explosion.getSeenPercent(c.add(0, 1 + 1e-5, 0), body) + ", per tick (hull standing/seen) " + trace);
             // a missile's charge three blocks from a hull of planks leaves little of it: some of the far row
-            h.assertTrue(left.size() <= plot.size() / 3, "craft blocks stand half a second after the wave: " + left);
+            h.assertTrue(left.size() <= plot.size() / 3, left.size() + " craft blocks stand half a second after the wave (detonated at " + detonatedAt[0] + ", reached the body at " + damaged[0]
+                    + ", " + stood[0] + ", per tick (hull standing/seen) " + trace + "): " + left);
         });
     }
 

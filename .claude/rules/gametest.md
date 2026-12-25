@@ -132,7 +132,8 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   `saveWithoutId` + `load` on a new entity (`RuleGameTests`, `OwnerGameTests`); an owner in another level is a real
   `ServerPlayer` on it in the player list (`OwnerGameTests.elsewhere`).
 - Sable craft (`CraftLauncherGameTests`): a fresh craft can fall through its platform before Sable builds collision (to
-  y −1373): hold it by teleporting every tick through `PhysicsPipeline` (`Hold`). Sable's `sub_level` commands do not
+  y −1373): hold it by teleporting every tick through `PhysicsPipeline` (`Hold`). A craft
+  that need not move: `sable paused true` for the level, `false` after the test (`craftBlocksGoRightAfterDamage`). Sable's `sub_level` commands do not
   parse UUID selectors here (silent failure): use the pipeline and `SubLevelContainer.removeSubLevel`; remove every
   craft a test made (a falling one broke a later timing-paced `collapse` test). Velocity set via the pipeline is
   reported (`getVelocity`) but not integrated horizontally: read laws from reported velocity. `Craft.center` is not
