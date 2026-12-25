@@ -69,7 +69,9 @@ const float HELD = 8.;
 // presentation: the same in clouds kilometres high (VAST: a program of its own, or every scene would pay its registers), by how much nearer the surface is or farther along the way to the sun over a billow's size, and not by the broken matter there:
 // that is all or nothing, and drew wool where a real cap has round knobs with dark creases. In turn: shade of a fold, its deepest, the way to the sun in cells, sunlight and skylight
 // that a crease loses, skylight that a fold does.
-const float KNOB = 5., KNOBS = 3., AWAY = .6, CREASE = 8., DIM = 4., SHADE = .9;
+// FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
+const float FULL = 3.;
+const float KNOB = 4., KNOBS = 1.5, AWAY = .6, CREASE = 4., DIM = 2., SHADE = .7;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over. ROUND: how much of the sun a knob's far side loses against the side turned to it; without it the lit sides were all one flat bright patch
 const float SUNNY = 1.47, OPEN = .5, WITHIN = .7, ROUND = .5;
@@ -228,6 +230,9 @@ void main() {
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
                 if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
+#ifdef VAST
+            fl.w = mix(fl.w, max(e, min(fl.w, FULL / size_)), vast_);
+#endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
             wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
 #ifndef FRONT

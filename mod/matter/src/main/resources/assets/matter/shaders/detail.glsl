@@ -16,10 +16,10 @@ const vec4 PART = vec4(.25, .125, .0625, .03125);
 const float BROAD = 80.;
 // presentation: share of the lumps' spread in cells of a hundred metres. There the band of half filled cells round a cloud is hundreds of metres wide,
 // wider than the cloud's own billows, and lumps by the whole spread stood in it as scraps torn off a ragged cap; by this share they stay on the cloud.
-const float HOLDS = .47;
+const float HOLDS = .4;
 #ifdef VAST
 // presentation: share of lumps 256, 128, 64 and 32 m wide in those clouds. On film a cap of 900 m is covered by round knobs 60 to 130 m wide, not by larger patches.
-const vec4 KNOBBED = vec4(.4, 1.1, 1.6, 1.3);
+const vec4 KNOBBED = vec4(.6, 1.2, 1.3, 1.);
 #endif
 // Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter.md).
 struct Octaves { uvec2 a, b, c; };
@@ -33,10 +33,10 @@ vec4 weights(float tile, float up_, vec4 grow, float cell, float foot, float lea
     vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * cell || l.x < foot) return vec4(0);
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 #ifdef VAST
-    if (tile > 500. && tile < 2000.) w *= mix(vec4(1.), KNOBBED, smoothstep(10., 30., cell));
+    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? KNOBBED : vec4(0.), smoothstep(10., 30., cell));
 #endif
     float s = dot(w, w); if (s < 4e-4) return vec4(0);
-    got += s; return w * mix(1., HOLDS, smoothstep(30., 100., cell));
+    got += s; return w * mix(1., HOLDS, smoothstep(15., 60., cell));
 }
 // cell: the size the lumps are drawn below, by the nodes (light.csh).
 Octaves spread(float cell, float foot, float least, out float got) {

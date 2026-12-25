@@ -44,7 +44,12 @@ void main() {
         vec3 turn, air = mean(x, h, MIXES), w = air + gust(x, h.x, turn);
         // the air that is mixed has the new wind now, not as slowly as air returns to it
         u[a] += air[a] - mean(x, h)[a] + turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
-        for (int i = 0; i < 8 && ROLL[i].w > 0.; i += 2) { vec4 to = roll(x, i); u[a] += (air[a] + to[a] - u[a]) * to.w; }
+        // inside one of them the air is that one's alone: a smaller cloud that follows under a large one held its middle back, and the top sank in
+        for (int i = 0; i < 8 && ROLL[i].w > 0.; i += 2) {
+            vec4 to = roll(x, i); if (to.w <= 0.) continue;
+            for (int j = 0; j < 8 && ROLL[j].w > 0.; j += 2) if (j != i) { vec3 q = (x - ROLL[j].xyz) / vec3(ROLL[j].w, ROLL[j + 1].w, ROLL[j].w), o = (x - ROLL[i].xyz) / vec3(ROLL[i].w, ROLL[i + 1].w, ROLL[i].w); if (dot(o, o) > dot(q, q)) to.w *= smoothstep(1., 2., dot(q, q)); }
+            u[a] += (air[a] + to[a] - u[a]) * to.w;
+        }
         u[a] = clamp(u[a], -400., 400.);
     }
     if (only >= 0) { vec4 o = imageLoad(O, t); o[only] = u[only]; u = o; }

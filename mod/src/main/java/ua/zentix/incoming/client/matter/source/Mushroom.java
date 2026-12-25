@@ -90,9 +90,11 @@ public final class Mushroom {
     }
 
     /** Of the cap's radius, and of its height under its middle, where its core is once it has rolled (est., by film of Grable at 12 s). */
-    private static final double CORE = .8, LOW = .3;
+    private static final double CORE = .55, LOW = .2;
     /** presentation: the rolled core's light over its own, or by day the smoke round it would show none of it. */
     private static final double SHOWN = 10;
+    /** How long the folds let it out, of the roll-up (est.: on film of Grable a slit of fire at 12 s, none at 30 s). */
+    private static final double OPENS = 1.2;
 
     /**
      * What of the cloud shines on its smoke, by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap rolls round and that
@@ -102,7 +104,8 @@ public final class Mushroom {
      */
     public static void shine(MushroomModel.Shape s, double kt, boolean surface, double[] out) {
         double roll = MushroomModel.rollUp(s.t(), kt, surface); BlackBody.light(FlashLight.coreTemperature(s, kt, surface), out);
-        for (int c = 0; c < 3; c++) out[c] *= 1 + (SHOWN - 1) * roll;
+        double late = s.t() / (OPENS * MushroomModel.rollUpSeconds(kt, surface)), shown = (1 + (SHOWN - 1) * roll) * Math.exp(-late * late * roll);
+        for (int c = 0; c < 3; c++) out[c] *= shown;
         out[3] = s.capY() - LOW * roll * (s.top() - s.capBottom()); out[4] = s.capR() * (1 - (1 - CORE) * roll);
     }
 
@@ -198,9 +201,11 @@ public final class Mushroom {
      * green ({@link MushroomModel#NO2_CROSS}); green is the engine's mean of the two. Mixed with the drops by extinction, as light meets them.
      */
     static final Dust NITROGEN = nitrogen();
+    /** presentation: of the light it passes on, or in full sun it is a pale yellow, where film shows a deep orange brown. */
+    private static final double DEEP = .72;
 
     private static Dust nitrogen() {
-        double[] c = MushroomModel.NO2_CROSS; double red = 1 - c[0] / c[2], green = 1 - c[1] / c[2];
+        double[] c = MushroomModel.NO2_CROSS; double red = DEEP * (1 - c[0] / c[2]), green = DEEP * (1 - c[1] / c[2]);
         return new Dust("nitrogen", (float) red, (float) Math.max(.02, .5 * (2 * green - red)), false, false, 1);
     }
 
@@ -217,7 +222,10 @@ public final class Mushroom {
      */
     private static final double UNDER = .62, NARROW = .8, FLAT = .8;
     /** Its NO₂ over the ball's own (est.: one does not see through it), and how long it gathers, of the cap's roll-up. */
-    private static final double SHELL = 2.5, GATHERS = 3;
+    private static final double SHELL = 4, GATHERS = 3;
+
+    /** Its gas reaches up towards the cap by this share of its half height more: the neck between them is of the same gas (est., by film: .8 of the bell across). */
+    private static final double NECK = .4;
 
     /** Where the bell is at an age, as {@link #cap}; radius 0 until the cap has left it behind. */
     public static DoubleFunction<Shape> bell(double kt, double hob, boolean surface, DoubleFunction<Shape> cap) {
@@ -230,7 +238,7 @@ public final class Mushroom {
         MushroomModel.Shape s = r.law(1); double area = SHELL * s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale, over = GATHERS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace, from = -1;
         DoubleFunction<Shape> bell = bell(r.kt, r.hob, r.surface, r.cap()); List<Emitter.Key> keys = new ArrayList<>();
         for (int i = 0; i <= KEYS; i++) { Shape at = bell.apply(r.age[i]); if (at.radius() <= 0) continue; if (from < 0) from = r.age[i];
-            keys.add(new Emitter.Key(r.age[i], Math.min(1, (r.age[i] - from) / over), new Shape(at.kind(), at.x(), at.y(), at.z(), 0, 0, 0, .8 * at.radius(), 0, .8 * at.height()))); }
+            keys.add(new Emitter.Key(r.age[i], Math.min(1, (r.age[i] - from) / over), new Shape(at.kind(), at.x(), at.y() + NECK * at.height(), at.z(), 0, 0, 0, .8 * at.radius(), 0, (.8 + NECK) * at.height()))); }
         return new Emitter(Amounts.matter(0, area, 0, 0), keys, NITROGEN, 0, 45);
     }
 
@@ -257,7 +265,7 @@ public final class Mushroom {
     }
 
     /** Of a surface burst's soil, what the air rushing in under a ball that did not touch the ground draws up in the stem (est., by film of Grable: a stem one does not see through). */
-    private static final double STEM = 1;
+    private static final double STEM = 1.5;
 
     /** Lift of the stem's hot dust for each cubic metre of the ball, m/s² (est.: under a high burst it comes up to the cloud by itself in some ten seconds). */
     private static final double HOT = 1.5;
@@ -273,7 +281,7 @@ public final class Mushroom {
     private static double touches(double kt, double hob, boolean surface) { return 1 - Math.clamp((hob / MushroomModel.shape(1, kt, Math.max(0, hob), surface).capR() - 1) / .4, 0., 1.); }
 
     /** The stem climbs so much faster than the cap under which it stands, and its radius of the ball's under a ball that lies on the ground (est., by film of Dog and of Grable at 12 s). */
-    private static final double CLIMBS = 1.7, SLIM = .19;
+    private static final double CLIMBS = 1.7, SLIM = .21;
     /** How long the ground feeds it, of the cap's roll-up (est.). */
     private static final double FEEDS = 4;
 
@@ -286,10 +294,10 @@ public final class Mushroom {
      */
     private static Emitter stem(Rise r, double part, Ground earth) {
         double rf = r.law(1).capR(), near = nearGround(r), kg = STEM * (1 - part) * near * near * SOIL * r.kt * r.scale * r.scale, until = FEEDS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
-        double lift = near * HOT * 4 / 3. * Math.PI * rf * rf * rf * Math.pow(r.scale, 4) * r.pace * r.pace; DoubleFunction<Shape> cap = r.cap(); double from = r.hob * r.scale;
+        double lift = near * HOT * 4 / 3. * Math.PI * rf * rf * rf * Math.pow(r.scale, 4) * r.pace * r.pace; DoubleFunction<Shape> cap = r.cap(), bell = bell(r.kt, r.hob, r.surface, cap); double from = r.hob * r.scale;
         List<Emitter.Key> keys = new ArrayList<>(); int n = 16;
         for (int i = 0; i <= n; i++) {
-            Shape c = cap.apply(until * i / n); double wide = slim(near) * c.radius(), top = Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
+            Shape c = cap.apply(until * i / n); double wide = slim(near) * c.radius(), top = Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, bell.apply(until * i / n).radius() > 0 ? bell.apply(until * i / n).y() : c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
             keys.add(new Emitter.Key(until * i / n, (double) i / n, Shape.column(0, 0, 0, lean * c.x(), top, lean * c.z(), wide)));
         }
         return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE).plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)), keys, earth.dust, .2, 6);
@@ -308,7 +316,7 @@ public final class Mushroom {
     private static List<Emitter> bank(Rise r, Ground earth) {
         double rf = r.law(1).capR(), near = nearGround(r); if (near <= 0) return List.of(); List<Emitter> all = new ArrayList<>(); java.util.Random random = new java.util.Random(77);
         for (int n = 0; n < HEAPS; n++) {
-            double turn = n * 2.39996 + .5 * random.nextDouble(), away = rf * (.9 + (FAR - .9) * Math.sqrt((n + .5) / HEAPS)), wide = rf * (.28 + .2 * random.nextDouble()), at = (1 + away / 500) / r.pace, m = r.scale, area = near * THICK * Math.PI * wide * wide * m * m;
+            double turn = n * 2.39996 + .5 * random.nextDouble(), away = rf * (.4 + (FAR - .4) * Math.sqrt((n + .5) / HEAPS)), wide = rf * (.28 + .2 * random.nextDouble()), at = (1 + away / 500) / r.pace, m = r.scale, area = near * THICK * Math.PI * wide * wide * m * m;
             Shape heap = Shape.ball(away * Math.cos(turn) * m, .65 * wide * m, away * Math.sin(turn) * m, wide * m);
             double lift = WARM * 4 / 3. * Math.PI * wide * wide * wide * Math.pow(m, 4) * r.pace * r.pace;
             Amounts dust = earth.dust(area, .1 * area);
