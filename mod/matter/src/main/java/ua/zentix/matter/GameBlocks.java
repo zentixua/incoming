@@ -51,15 +51,19 @@ final class GameBlocks implements MatterBlocks {
     /** Surfaces under the bricks not read yet, by level and place: a cloud opens many bricks one above another, and those under the coarsest lie in thousands of chunks. */
     private final List<Long2ObjectOpenHashMap<Columns>> columns = java.util.stream.Stream.generate(Long2ObjectOpenHashMap<Columns>::new).limit(MatterGrid.LEVELS).toList();
 
+    /** The lowest surface met so far over a brick's ground, and how many of its points were asked: a wave and a cloud ask for the same buried bricks over and over, by a hundred thousand in a step. */
+    private static final class Lowest { int y = Integer.MAX_VALUE, asked; final long made = System.nanoTime(); }
+    private final List<Long2ObjectOpenHashMap<Lowest>> lowest = java.util.stream.Stream.generate(Long2ObjectOpenHashMap<Lowest>::new).limit(MatterGrid.LEVELS).toList();
+
     GameBlocks(boolean exact) { this.exact = exact; }
 
     /** A frame begins; the origin moves by whole bricks of every level that is read, and only while the engine holds none. */
     void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
-        if (originX != this.originX || originZ != this.originZ) for (var l : columns) l.clear();
+        if (originX != this.originX || originZ != this.originZ) { for (var l : columns) l.clear(); for (var l : lowest) l.clear(); }
         this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); chunkX = Integer.MIN_VALUE;
         forget();
         // the wider the cells, the longer what breaks or falls meanwhile is nothing to them
-        long t = System.nanoTime(); for (int l = 0; l < MatterGrid.LEVELS; l++) { double keep = Math.clamp(MatterGrid.ACROSS[l] * .1, .1, 3) * 1e9; columns.get(l).values().removeIf(c -> t - c.made > keep); }
+        long t = System.nanoTime(); for (int l = 0; l < MatterGrid.LEVELS; l++) { double keep = Math.clamp(MatterGrid.ACROSS[l] * .1, .1, 3) * 1e9; columns.get(l).values().removeIf(c -> t - c.made > keep); lowest.get(l).values().removeIf(c -> t - c.made > keep); }
         near.clear(); topsOf = null;
         bricks.take(read::add);
         while (exact && bricks.pending() > 0) await();
@@ -200,8 +204,12 @@ final class GameBlocks implements MatterBlocks {
         int s = (int) (MatterGrid.ACROSS[l] * 16), high = (int) ((by + 1) * MatterGrid.UP[l] * 16), step = Math.max(1, s / 8), x0 = bx * s + originX, z0 = bz * s + originZ;
         chunkX = Integer.MIN_VALUE;
         if (high <= level.getMinBuildHeight()) return true;
-        for (int x = 0; x < s; x += step) for (int z = 0; z < s; z += step) if (!under(high, step < 8 ? top(x0 + x, z0 + z) : lone(x0 + x, z0 + z))) return false;
-        return !deep || closed(x0 >> 4, z0 >> 4, Math.max(1, s >> 4), high - (int) (MatterGrid.UP[l] * 16), high);
+        int n = (s + step - 1) / step; Lowest c = lowest.get(l).computeIfAbsent(ChunkPos.asLong(bx, bz), k -> new Lowest());
+        while (under(high, c.y)) {
+            if (c.asked == n * n) return !deep || closed(x0 >> 4, z0 >> 4, Math.max(1, s >> 4), high - (int) (MatterGrid.UP[l] * 16), high);
+            int x = x0 + c.asked / n * step, z = z0 + c.asked++ % n * step; c.y = Math.min(c.y, step < 8 ? top(x, z) : lone(x, z));
+        }
+        return false;
     }
 
     /** No air in the chunks there between the two heights, or none known. */
@@ -267,15 +275,12 @@ final class GameBlocks implements MatterBlocks {
 
     interface Open { boolean at(int x, int y, int z); }
 
-    /** First surfaces under a brick's cells and one beside them, sampled at {@link #points} a cell's side, with the least and most over each cell and over all. */
+    /** First surfaces under a brick's cells and one beside them, sampled up to 4 × 4 a cell, with the least and most over each cell and over all. */
     static final class Columns {
         final int k, n; int highest; final long made = System.nanoTime(); private final int l, bx, bz; private final java.util.function.IntBinaryOperator top; private int cell; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
 
-        /** One a block, up to 4; in cells of 64 m and more 2: each asks for the ground of a chunk of its own there, and a great burst opens a hundred such columns of bricks at once. */
-        static int points(int l) { return MatterGrid.ACROSS[l] >= 64 ? 2 : (int) Math.clamp(MatterGrid.ACROSS[l], 1, 4); }
-
         Columns(int l, int bx, int bz, java.util.function.IntBinaryOperator top) {
-            this.l = l; this.bx = bx; this.bz = bz; this.top = top; k = points(l); n = 19 * k; h = new int[n * n];
+            this.l = l; this.bx = bx; this.bz = bz; this.top = top; k = (int) Math.clamp(MatterGrid.ACROSS[l], 1, 4); n = 19 * k; h = new int[n * n];
         }
 
         /** Asks for the surfaces eight by eight until {@code enough} says so; whether all are known. */
