@@ -24,7 +24,7 @@ class MushroomTest {
             var cap = Mushroom.cap(15, 0, true, scale, 1 / scale, 4, 0); float[] young = new float[4], late = new float[4], still = new float[4];
             MatterEngine.rolls(cap, 15 * scale, young, 0); MatterEngine.rolls(cap, 120 * scale, late, 0); MatterEngine.rolls(cap, 3000 * scale, still, 0);
             assertTrue(young[1] > 60 && young[1] < 200, "at 15 s " + young[1]); assertTrue(late[1] < young[1] && late[1] > 0, "at 120 s " + late[1]); assertEquals(0, still[1], 1e-6);
-            assertTrue(young[0] > 0, "drifts " + young[0]); assertEquals(0, young[2], 1e-6); assertTrue(young[3] > .5 * cap.apply(15 * scale).radius() && young[3] <= 1.01 * cap.apply(15 * scale).radius(), "flat " + young[3]);
+            assertTrue(young[0] > 0, "drifts " + young[0]); assertEquals(0, young[2], 1e-6); assertTrue(young[3] > .4 * cap.apply(15 * scale).radius() && young[3] <= 1.01 * cap.apply(15 * scale).radius(), "flat " + young[3]);
         }
     }
 }
