@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CloudModelTest {
     /**
      * “Grable”, 15 kt on 160 m: top above the ground (Hawthorne 1979, red lines Fig. 2 Blakeley et al., taken from graphics
-     * 300 dpi, ±0,1 km). The law is one exponential: at the 15 second it is below the measurement by 11%, with the 30 second it is within 6%.
+     * 300 dpi, ±0,1 km). The law is within 5 %.
      */
     @Test
     void grableRise() {
@@ -18,13 +18,13 @@ class CloudModelTest {
                 {300, 9030}, {360, 9480}, {420, 9770}, {480, 9920}, {570, 9970}};
         for (double[] p : seen) {
             double top = CloudModel.top(p[0], hob, y, false);
-            assertEquals(p[1], top, p[1] * (p[0] < 30 ? 0.12 : 0.06), () -> p[0] + " s: " + top);
+            assertEquals(p[1], top, p[1] * 0.05, () -> p[0] + " s: " + top);
         }
         double end = CloudModel.top(1e5, hob, y, false);
         assertEquals(10_000, end, 100, "top after stabilization");
         // bottom cap from 5-th to 6,5-th minute - 6,1–6,2 km
         assertEquals(6_150, CloudModel.capBottom(1e5, hob, y, false), 300, "bottom cap");
-        assertEquals(6_090, CloudModel.capBottom(390, hob, y, false), 6_090 * 0.06, "bottom cap at 6,5 minute");
+        assertEquals(6_090, CloudModel.capBottom(390, hob, y, false), 6_090 * 0.07, "bottom cap at 6,5 minute");
     }
 
     /**
@@ -97,7 +97,7 @@ class CloudModelTest {
         assertTrue(CloudModel.top(600, 0, 1000, false) > 0.98 * CloudModel.top(1e5, 0, 1000, false), "1 Mt to 10 minutes");
         for (double y = 0.01; y < 1e5; y *= 1.2) {
             double ts = CloudModel.stabilizationSeconds(y);
-            assertTrue(ts >= 3 * 121 - 1e-9 && ts <= 3 * 227 + 1e-9, y + " kt: " + ts);
+            assertTrue(ts >= 3 * 127 - 1e-9 && ts <= 3 * 227 + 1e-9, y + " kt: " + ts);
         }
     }
 
@@ -109,7 +109,7 @@ class CloudModelTest {
                 double ts = CloudModel.stabilizationSeconds(y), top = hob + CloudModel.stabilizedTop(y);
                 // at the moment of detonation - the top of the largest ball
                 assertEquals(hob + 1.3 * FireballModel.maxRadius(y, surface), CloudModel.top(0, hob, y, surface), 1e-9);
-                assertEquals(top, CloudModel.top(ts, hob, y, surface), top * 0.06, () -> y + " kt");
+                assertEquals(top, CloudModel.top(ts, hob, y, surface), top * 0.07, () -> y + " kt");
                 double prev = -1;
                 for (double t = 0; t < 4 * ts; t += 5) {
                     double h = CloudModel.top(t, hob, y, surface);

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.base.api.SiteAir;
 import ua.zentix.matter.Matter;
 import net.minecraft.client.Minecraft;
@@ -235,9 +236,9 @@ public final class MatterGame {
         if (!fires.isEmpty()) add(MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast();
     }
 
-    /** The light of a detonation's fireball, by the black body its outside is ({@link FlashLight}). */
+    /** The light of a detonation's fireball by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap rolls round and that shows under it. */
     private record Ball(ClientNuclear.Active a) implements Matter.Glow {
-        private static final double[] LIGHT = new double[4];
+        private static final double[] LIGHT = new double[5];
         /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
         private static final double DARK = 1e-4;
 
@@ -246,8 +247,8 @@ public final class MatterGame {
         @Override
         public void at(double age, double[] out) {
             Detonation d = a.d; out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
-            FlashLight.source(s, d.yieldKt(), d.surface(), LIGHT); if (LIGHT[3] < DARK) return;
-            double along = NukeBall.driftAlong(d, s); out[0] = Math.cos(d.windDir()) * along; out[1] = d.blocks(s.capY()); out[2] = Math.sin(d.windDir()) * along; out[3] = d.blocks(s.capR());
+            Mushroom.shine(s, d.yieldKt(), d.surface(), LIGHT); if (Math.max(LIGHT[0], LIGHT[1]) < DARK) return;
+            double along = NukeBall.driftAlong(d, s); out[0] = Math.cos(d.windDir()) * along; out[1] = d.blocks(LIGHT[3]); out[2] = Math.sin(d.windDir()) * along; out[3] = d.blocks(LIGHT[4]);
             // by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
             double shown = NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9);
             for (int c = 0; c < 3; c++) out[4 + c] = LIGHT[c] * shown;

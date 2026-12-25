@@ -66,6 +66,10 @@ const float FOLD = 1.2;                    // presentation: deepest shade of a f
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
 // of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
 const float HELD = 8.;
+// presentation: the same in clouds kilometres high (VAST: a program of its own, or every scene would pay its registers), by how much nearer the surface is or farther along the way to the sun over a billow's size, and not by the broken matter there:
+// that is all or nothing, and drew wool where a real cap has round knobs with dark creases. In turn: shade of a fold, its deepest, the way to the sun in cells, sunlight and skylight
+// that a crease loses, skylight that a fold does.
+const float KNOB = 7., KNOBS = 5., AWAY = 1., CREASE = 12., DIM = 5., SHADE = .6;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
 vec3 within(int b, bool walls, vec3 c, out bool apart) {
@@ -241,7 +245,12 @@ void main() {
                     vec4 c1 = textureLod(Q0, now_, 0.); READ(1); if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w)) { c1 = textureLod(Q1, now_, 0.); READ(1); } c0.xyz = c1.xyz; }
 #endif
                 vec3 x0 = EYE + d * s + c0.xyz;
-                vec3 to = SUN * cell * .18;
+#ifdef VAST
+                float vast = smoothstep(30., 100., size_);      // by the nodes' size: by the cell's own a level would end as a line
+                vec3 to = SUN * mix(cell * .18, size_ * AWAY, vast);
+#else
+                const float vast = 0.; vec3 to = SUN * cell * .18;
+#endif
                 float nz = billow(x0, wa, size_, foot(t)), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
@@ -256,9 +265,13 @@ void main() {
 #else
                 if (T * e0 * st > .03)
 #endif
-                { float n1 = billow(x0 + to, wa, size_, foot(t)); more = (broken(e, fl.w, n1, got, k) - e) * min(cell * 1.6, HELD / fl.w); more *= FOLD / (FOLD + abs(more)); }
+                { float n1 = billow(x0 + to, wa, size_, foot(t)); more = (broken(e, fl.w, n1, got, k) - e) * min(cell * 1.6, HELD / fl.w);
+#ifdef VAST
+                  more = mix(more, KNOB * (n1 - nz) * k * min(fl.w * cell, 1.5), vast);
+#endif
+                  float most_ = mix(FOLD, KNOBS, vast); more *= most_ / (most_ + abs(more)); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
-                li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.4 * more - .6 * pit); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
+                li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; fold = exp(-mix(.4, SHADE, vast) * more - mix(.6, DIM, vast) * pit); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
             } else
 #endif
             lifted(li, h, high, lc, d, fl.w, T);

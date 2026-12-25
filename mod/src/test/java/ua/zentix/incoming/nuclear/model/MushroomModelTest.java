@@ -50,13 +50,13 @@ class MushroomModelTest {
     }
 
     @Test
-    void capCarriesSoilOnlyWhenTheBallTouchesTheGround() {
+    void capCarriesSoilOnlyNearTheGround() {
         double rf = FireballModel.maxRadius(2, false);
         assertEquals(1, MushroomModel.soil(2, 0, true), 0);
         assertEquals(1, MushroomModel.soil(2, 500, true), 0, "ground - always with soil");
-        assertEquals(1, MushroomModel.soil(2, rf, false), 1e-12, "the ball touches the ground");
+        assertEquals(.02, MushroomModel.soil(15, 160, false), .005, "Grable: at the fallout-free height");
         // 2 kt on 302 m (ball 92 m): there is only condensation in the cap - when cooled it is white
-        assertEquals(0, MushroomModel.soil(2, 302, false), 0);
+        assertEquals(0, MushroomModel.soil(2, 302, false), 1e-6);
         double last = 1;
         for (double h = 0; h <= 3 * rf; h += rf / 16) {
             double s = MushroomModel.soil(2, h, false);
@@ -171,7 +171,7 @@ class MushroomModelTest {
         for (double kt : new double[]{1, 15, 1000}) {
             double hob = 240 * Math.cbrt(kt), tr = MushroomModel.rollUpSeconds(kt, false);
             assertEquals(0, MushroomModel.shape(0.2 * tr, kt, hob, false).capDrops(), 0, kt + " kt: drops in a ball");
-            MushroomModel.Shape rolled = MushroomModel.shape(tr, kt, hob, false);
+            MushroomModel.Shape rolled = MushroomModel.shape(CloudModel.stabilizationSeconds(kt), kt, hob, false);
             assertEquals(MushroomModel.DROP_SIGMA, rolled.capDrops(), 1e-12, kt + " kt: drops in a ring");
             for (double t = 0.5; t < MushroomModel.lifeSeconds(kt); t *= 1.7) {
                 MushroomModel.Shape s = MushroomModel.shape(t, kt, hob, false);
