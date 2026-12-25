@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Mods left out of every game copy launched for frames, takes and clips: they change nothing on screen or in sound
-and can block a headless start. Matched by mod id read from the jar, never by file name; only copies are pruned,
+and can block a headless start, or take a device of the computer from its owner. Matched by mod id read from the jar, never by file name; only copies are pruned,
 never the player's instance (tools/paths.py MC).
 
 Python: headless_mods.prune(mods_dir) -> removed file names; shell: python3 tools/headless_mods.py <mods dir>...
 Add a mod only when verified screen- and sound-neutral and able to block a start (account, update or telemetry
-only); when unsure, keep the mod."""
+only) or to take a device; when unsure, keep the mod."""
 import json
 import os
 import sys
@@ -19,6 +19,7 @@ import paths  # noqa: E402
 EXCLUDED = {
     "essential": "Essential: the update and login prompt blocks a headless start",
     "essential-loader": "Essential loader: the update prompt blocks a headless start",
+    "voicechat": "Simple Voice Chat: opens the microphone past alsoft.conf, with disabled=true too, and other programs lose it",
 }
 
 
