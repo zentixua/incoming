@@ -72,7 +72,7 @@ the memory and the time of a step have a ceiling whatever the raid.
 ## 4. One step
 All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
 different length. A frame takes the steps that are due (at most three, then the past is let go), and a moment whose gas or
-speed would cross more than about four of the finest cells is cut into up to six parts.
+speed would cross more than about four of its own cells is cut into up to six parts.
 
 1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). Beside ground or a wall, a face where the air is faster than both
    before and behind it gets no correction: a jet does not close again behind an opening, so what the air gained on its way in is lost there (Borda and Carnot). With the correction it got
@@ -130,6 +130,8 @@ flows through it. Distant terrain without blocks gives the ground height. Doors 
 A blast in a house, its crater and the walls that fall after it are where a flow runs away first. Four laws keep it (`run.sh rooms`):
 - **Shut air gives way.** Gas made in a room without an outlet has no pressure that solves it, so a pressure begun from the last step's grew unseen, and all of it acted in one step when a wall went (35 to 184 m/s). In a brick
   with such air (`Brick.under`) a cell that has a wall and a shut face over it takes the term of a pocket between bodies (`GIVE`, 1/16 1/m², at most 1/16 of the cell's own openings, `SHARE`; est., not physical). Air under open sky has none, on the ground beside a house or over a cave either.
+  It gives way to the pressure over that of the level above there (`above.glsl`), never to the pressure's own height: 900 m from a burst of 15 kt that is 4000 everywhere, and by it every eave of a burning village
+  drew in 250 1/s of air for nothing (up to 2100 m/s; `run.sh eaves`).
 - **Gas keeps its amount in coarse cells.** `restrict.csh` hands up the gas made, spread over the coarse cell's air as the card holds it: a hole of a few blocks under solid ground is less air than the least a byte can say (1/255), and the mean over the fine cells'
   air gave the coarsest cell many times the gas there was, a pressure of 14 900 there and jets of 900 m/s 30 m away.
 - **Torn air makes no matter.** Where the flow parts by more than half a cell in a step (`tears`, `stats.csh`) the next step keeps the ways of the matter in order there, as beside a body: else more is taken from a cell than it holds.

@@ -115,6 +115,8 @@ public final class MatterEngine {
     /** How often the air was clean before the matter now in it, and before that of the last reading. */
     private int clouds, cloud;
     public double worstDivergence, topSpeed;
+    /** Cells that the fastest gas of the last reading crosses in a second, by the cells it is in. */
+    double crossed;
     /** Of the matter alone, against the wind and against the ground, whichever is less, m/s: how fast anything pulls it about. */
     public double race;
     /** Mean height of soot and fine dust over the ground, m. */
@@ -452,8 +454,7 @@ public final class MatterEngine {
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
         work(1); deepen(); end = time + dt;
-        int fine = 0; while (fine < 4 && grid.levels.get(fine).isEmpty()) fine++;
-        double hard = topSpeed * dt / (4 * Math.max(MatterGrid.ACROSS[fine], 1));   // the fastest gas crosses at most about four of the finest cells a step
+        double hard = crossed * dt / 4;   // the fastest gas crosses at most about four of its own cells a step: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
@@ -676,7 +677,7 @@ public final class MatterEngine {
             boolean root = l == grid.deep - 1;
             pInit.use(); pInit.i("OFS", offset[l]); pInit.i("DETAIL", 1); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F);
             MatterGl.run(count[l] * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("p_init");
-            parted.use(); parted.i("OFS", offset[l]); MatterGl.read(0, u); MatterGl.write(0, phi, GL30C.GL_RG32F); MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier(); MatterGl.mark("parted");
+            parted.use(); parted.i("OFS", offset[l]); MatterGl.read(0, u); MatterGl.read(2, p); MatterGl.write(0, phi, GL30C.GL_RG32F); MatterGl.run(count[l] * 8, 1, 1); MatterGl.barrier(); MatterGl.mark("parted");
             smooth.use(); smooth.i("OFS", offset[l]); MatterGl.read(0, p); MatterGl.write(0, p, MatterGl.R32F); MatterGl.write(1, phi, GL30C.GL_RG32F);
             int n = root ? 12 : law.sweeps;
             for (int k = 0; k < 2 * n; k++) {
@@ -957,7 +958,7 @@ public final class MatterEngine {
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, Brick[] of) {
-        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; swiftest = leakiest = unnumbered = null; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; crossed = 0; swiftest = leakiest = unnumbered = null; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
         for (Brick b : of) if (b != null) {
@@ -975,6 +976,7 @@ public final class MatterEngine {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
                 if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
+                crossed = Math.max(crossed, speed / Math.max(MatterGrid.ACROSS[b.level], 1));
                 race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);

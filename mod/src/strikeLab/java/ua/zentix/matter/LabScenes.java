@@ -200,6 +200,21 @@ final class LabScenes {
     }
 
     /**
+     * Roofs on posts with a small fire under each, while 900 m off a great ball of gas swells and pushes all the air there. What stands under a roof only goes with that air. Fails where more
+     * than {@code off} 1/s of air comes out of a cell or goes in for nothing: giving way to the height of the pressure itself, not to its height over the air round it, every roof drew air out of nowhere.
+     */
+    static void eaves(Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); MatterLab lab = new MatterLab(w, (int) f(set, "slots", 200), new File(".")); MatterEngine e = lab.engine; float dt = f(set, "dt", .1f); double worst = 0, leak = 0; int steps = Math.round(f(set, "end", 2) / dt); List<Release> fires = new ArrayList<>();
+        for (int i = 0; i < 4; i++) { int x = 14 * i - 28, high = 3 + i; w.box(x, high, -4, x + 9, high + 1, 5, 2); for (int k = 0; k < 4; k++) w.box(x + 8 * (k & 1), 0, -4 + 8 * (k >> 1), x + 1 + 8 * (k & 1), high, -3 + 8 * (k >> 1), 2); if (i > 1) w.box(x, 0, 4, x + 9, high, 5, 2);
+            fires.add(new Release(x + 4.5f, .3f, .5f, Shape.column(0, 0, 0, 0, 1, 0, .6), Amounts.heat(1e5 * dt).plus(Amounts.matter(2 * dt, 0, 0, 0)), .5f, 7 + i, Dust.GREY, false)); }
+        e.eye(0, 6, -16); e.vast = true;
+        for (int k = 0; k < steps; k++) {
+            List<Release> now = new ArrayList<>(fires); now.add(new Release(0, 200, 900, Shape.ball(0, 0, 0, 300), Amounts.gas(4.5e7 * dt), 0, 3, Dust.GREY, false)); e.step(dt, now); worst = Math.max(worst, e.topSpeed); leak = Math.max(leak, e.worstDivergence); System.out.printf(Locale.ROOT, "eaves t=%.2f %.1f m/s, leak %.2f 1/s %s%n", e.time(), e.topSpeed, e.worstDivergence, Arrays.toString(e.bricksByLevel()));
+        }
+        boolean good = worst > 0 && leak < f(set, "off", 5); System.out.printf(Locale.ROOT, "%s: at most %.1f m/s, leak %.2f 1/s%n", good ? "eaves" : "FAILED eaves", worst, leak); if (!good) System.exit(1);
+    }
+
+    /**
      * A dense ball of cloud under a sun in the zenith, seen from the side: the sun is on all of its upper half, on the walls that stand in it too, whichever way they face. Fails where, a little over its
      * middle, less than {@code off} of the light that its top has over its shaded underside is seen. Without lumps, whose creases are dark by intent.
      */
