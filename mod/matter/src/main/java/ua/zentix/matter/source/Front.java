@@ -74,6 +74,15 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
         return end;
     }
 
+    /** Age when it has gone by at {@code at} m from the point and the wind behind it has lifted its dust, s; the warm ground goes on giving its heat. */
+    public double passes(double at) {
+        if (at <= r[0]) return arrival[0] + duration[0];
+        if (at >= outer()) return arrival[r.length - 1] + duration[r.length - 1];
+        int i = node(at);
+        double f = (at - r[i]) / (r[i + 1] - r[i]);
+        return mix(arrival, i, f) + mix(duration, i, f);
+    }
+
     /** Its row for this kind of ground; -1: none. */
     private int row(Dust kind) {
         for (int k = 0; k < kinds.size(); k++) if (kinds.get(k) == kind) return k;

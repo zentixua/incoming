@@ -75,6 +75,8 @@ the memory and the time of a step have a ceiling whatever the raid.
 All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
 different length. A frame takes the steps that are due (at most three, then the past is let go), and a moment whose gas or
 speed would cross more than about four of its own cells is cut into up to six parts.
+The steps are twice as long once nothing seen is younger than 4 s and no front has still to pass the eye: of 15 kt in such steps from second 6 on, dust and widths by
+height at seconds 20 and 30 are within a few percent (`run.sh mushroom game=1 state= dt=.1`), and a step costs the same.
 
 1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). Beside ground or a wall, a face where the air is faster than both
    before and behind it gets no correction: a jet does not close again behind an opening, so what the air gained on its way in is lost there (Borda and Carnot). With the correction it got
