@@ -40,7 +40,7 @@ float through(float y, float mixed) { return y <= 0. ? 0. : y < mixed ? y / mixe
 // makes a draught. Asked in one point a cell cut by the ground had half its wind, and the finer ones born of it far too much.
 vec3 mean(vec3 p, vec3 h, float mixed) {
     float y = p.y - WIND.y, b = max(y + .5 * h.y, .5), a = clamp(y - .5 * h.y, 0., b - .1), m;
-    if (a >= EVEN) m = pow(EVEN, .15);
+    if (a >= max(EVEN, mixed)) m = pow(EVEN, .15);
     else if (b <= mixed) m = below(mixed) / mixed;
     else if (a >= mixed && b <= EVEN && y > 8. * h.y) m = pow(y, .15);     // the two are alike there and their difference is lost in the rounding
     else m = (through(b, mixed) - through(a, mixed)) / (b - a);

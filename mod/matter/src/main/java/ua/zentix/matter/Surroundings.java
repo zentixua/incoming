@@ -15,7 +15,7 @@ public interface Surroundings extends Land {
     /** Wind near the ground now, or {@code ago} seconds before. */
     default Wind wind(ClientLevel level, double ago) { return Wind.STILL; }
 
-    /** Way of the air to the east and the south 10 m up, m/s; the lowest air is mixed to {@code stirred} m above the ground (0 to 100), as by a great cloud that draws it in. */
+    /** Way of the air to the east and the south 10 m up, m/s; the lowest air is mixed to {@code stirred} m above the ground, as by a great cloud that draws it in. */
     record Wind(double x, double z, double stirred) {
         public static final Wind STILL = new Wind(0, 0);
 

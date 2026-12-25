@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WindProfileTest {
     @Test
     void aTallCellHasTheMeanOfTheLowOnesInIt() {
-        for (double stirred : new double[]{0, 37, 100}) {
+        for (double stirred : new double[]{0, 37, 100, 250}) {
             double sum = 0; for (int i = 0; i < 256; i++) sum += WindProfile.mean(i, i + 1, stirred);
             assertEquals(sum / 256, WindProfile.mean(0, 256, stirred), 1e-9);
         }
@@ -22,9 +22,9 @@ class WindProfileTest {
     @Test
     void theCloudMixesTheGroundsAirAndLeavesIt() {
         double life = MushroomModel.lifeSeconds(15);
-        assertEquals(WindProfile.EVEN, Mushroom.stirred(15, 0, true, 1, 1, 2), 0); assertEquals(WindProfile.EVEN, Mushroom.stirred(15, 0, true, 1, 1, CloudModel.stabilizationSeconds(15)), 0);
+        double young = Mushroom.stirred(15, 0, true, 1, 1, 2); assertTrue(young >= WindProfile.EVEN && young < Mushroom.stirred(15, 0, true, 1, 1, CloudModel.stabilizationSeconds(15)));
         assertEquals(.4 * .1 * MushroomModel.shape(1, 15, 0, true).capR(), Mushroom.stirred(15, 0, true, .1, 10, .1), 1e-9, "a small one alike");
         assertEquals(0, Mushroom.stirred(15, 0, true, 1, 1, life), 0); assertEquals(0, Mushroom.stirred(15, 0, true, 1, 1, Double.NaN), 0);
-        assertTrue(Mushroom.stirred(15, 0, true, 1, 1, life - 1) < 1);
+        assertTrue(Mushroom.stirred(15, 0, true, 1, 1, life - 1) < 5);
     }
 }
