@@ -153,6 +153,19 @@ vec2 nukeBall(vec4 at, vec3 dir, float pixel) {
     return vec2(along - sqrt(max(r2 - off * off, 0.0)), clamp((at.w - off) / soft + 0.5, 0.0, 1.0));
 }
 
+// Share of the ball still standing where a ray crosses it: left of the whole ball, across the share of its width the ray goes through, up the height of the ray's
+// middle from the ball's, in radii. Its gas thins from the rim, where there is least of it, and from below, where cold air is drawn in: a round edge of one thickness
+// would stand about the cloud inside like glass (presentation)
+float nukeBallLeft(float left, float across, float up) {
+    return smoothstep(0.0, 0.5, 1.5 * left - 1.0 + across * smoothstep(-0.9, 0.3, up));
+}
+
+float nukeBallStands(vec4 at, float left, vec3 dir) {
+    float along = dot(at.xyz, dir), d2 = dot(at.xyz, at.xyz), r = max(at.w, 1e-3);
+    if (d2 < r * r) return nukeBallLeft(left, 1.0, 1.0);
+    return nukeBallLeft(left, sqrt(max(1.0 - (d2 - along * along) / (r * r), 0.0)), (dir.y * along - at.y) / r);
+}
+
 // The shell where the ray up to end passes it, twice at most: (distance, optical depth, distance, optical depth). It is Gaussian across: the depth of
 // one pass is √π·half-thickness·extinction over the cosine of the ray to it, no less than 0.35; past its rim it fades. None under the ground
 vec4 nukeShell(vec4 at, vec4 look, vec4 shell, vec3 dir, float end) {
@@ -182,7 +195,7 @@ float nukeThrough(mat4 at, mat4 look, mat4 shell, vec3 dir, float len, bool own)
         through *= exp(-s.y - s.w);
         if (own && distance(at[i].xyz, dir * len) < 1.5 * at[i].w) continue;
         vec2 b = nukeBall(at[i], dir, 0.0);
-        if (b.x < len) through *= 1.0 - b.y * look[i].x;
+        if (b.x < len) through *= 1.0 - b.y * nukeBallStands(at[i], look[i].x, dir);
     }
     return through;
 }

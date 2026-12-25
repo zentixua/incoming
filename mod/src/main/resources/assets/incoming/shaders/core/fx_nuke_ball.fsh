@@ -57,7 +57,7 @@ vec3 airLight(vec3 dir) {
 
 vec4 ballSeen(int i, vec3 dir, float end, float pixel) {
     vec2 b = nukeBall(NukeAt[i], dir, pixel);
-    float a = b.y * NukeLook[i].x;
+    float a = b.y * nukeBallStands(NukeAt[i], NukeLook[i].x, dir);
     if (a <= 0.0 || b.x > end) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 n = dir * b.x - NukeAt[i].xyz;
     if (b.x <= 0.0) n = dir;
