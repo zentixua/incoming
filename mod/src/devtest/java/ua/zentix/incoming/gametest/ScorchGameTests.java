@@ -690,6 +690,45 @@ public final class ScorchGameTests {
         h.succeed();
     }
 
+    /**
+     * The flash marks all ground in view by the pass of what players see, long before the wave: 15 kt 1200 blocks away, wave 0.35. When only chunks 20 ticks from their wave
+     * went there, the ground burnt in squares seconds after the flash, just before the dust wall. The pass that comes after craters and ruins is not called here.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_view", skyAccess = true)
+    public static void flashMarksTheWholeViewAtOnce(GameTestHelper h) {
+        Burning.allow(h);
+        ServerLevel level = h.getLevel();
+        fillBiome(h, 0, 63, Biomes.PLAINS);
+        BlockPos lo = h.absolutePos(BlockPos.ZERO), hi = h.absolutePos(new BlockPos(63, 0, 63));
+        int x0 = gridSide(Math.min(lo.getX(), hi.getX()), Math.max(lo.getX(), hi.getX()))[0], z0 = gridSide(Math.min(lo.getZ(), hi.getZ()), Math.max(lo.getZ(), hi.getZ()))[0];
+        int ground = h.absolutePos(new BlockPos(0, 11, 0)).getY();
+        for (int x = x0 - RuinPlanner.REACH; x < x0 + 3 + RuinPlanner.REACH; x++) for (int z = z0 - RuinPlanner.REACH; z < z0 + 3 + RuinPlanner.REACH; z++) level.getChunk(x, z);
+        List<LevelChunk> inside = new ArrayList<>();
+        for (int x = x0; x < x0 + 3; x++) for (int z = z0; z < z0 + 3; z++) inside.add(level.getChunk(x, z));
+        ChunkPos mid = new ChunkPos(x0 + 1, z0 + 1);
+        Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 1200.5, ground + 2, mid.getMiddleBlockZ() + 0.5),
+                ground + 1, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, 0.35f);
+        long now = d.gameTime() + (long) Math.ceil(d.pulseTicks());
+        for (LevelChunk c : inside) h.assertTrue(FlashScorch.deadline(d, c.getPos()) > now + 40, "the wave is far from the pulse's end");
+        long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
+        java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
+        ScarQueue.seenForTest(view::contains);
+        FlashScorch flash = FlashScorch.forTest(d, keys, new ColumnScar.Budget(true));
+        try {
+            WorkClock clock = WorkClock.counting(1_000_000L);
+            for (int pass = 0; pass < 10 && flash.appliedChunks() < keys.length; pass++) {
+                clock.start(1_000_000_000L);
+                flash.workUrgent(level, now, clock);
+                RuinWorkers.awaitForTest(RuinWorkers.Priority.SEEN, 60_000);
+            }
+            h.assertTrue(flash.appliedChunks() == keys.length, "marked by the pulse's end: " + flash.appliedChunks() + " of " + keys.length);
+        } finally {
+            ScarQueue.seenForTest(null);
+            for (LevelChunk c : inside) Burning.out(level, c);
+        }
+        h.succeed();
+    }
+
     /** New lane tick (6 ms, server has time) and 2 ms of seen ruins before the flash layer (pulse, front, seen ruins). */
     private static void lane(WorkClock clock, long[] time) {
         clock.start(6_000_000L, () -> true, 2_000_000L);

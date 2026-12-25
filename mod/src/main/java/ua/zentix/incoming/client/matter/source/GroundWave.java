@@ -75,7 +75,7 @@ public final class GroundWave {
      * What a wave tears from a meadow or a field is dark damp earth with its litter, not the pale fines a crater throws. presentation: the wall of Silo S3E09, whose brown
      * is as deep, day and evening; wet soil is as dark.
      */
-    private static final Dust TORN = Dust.of("wave", .26, .19, .12);
+    private static final Dust TORN = Dust.of("wave", .27, .18, .10);
     /** Dust of each kind of ground in a wave. */
     private static final List<Dust> DUSTS = Arrays.stream(Ground.values()).map(g -> g == Ground.TURF || g == Ground.SOIL ? TORN : Ground.DUSTS.get(g.ordinal())).toList();
 
