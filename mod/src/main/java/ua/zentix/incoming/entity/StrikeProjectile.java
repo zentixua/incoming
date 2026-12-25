@@ -1842,6 +1842,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** This client tick's position from queue; empty — predict on credit from last received position ({@link ArrivalQueue}). */
     private void clientLerp() {
+        arrivals.diving(flightPhase() == FlightPhase.TERMINAL);
         ArrivalQueue.Sample s = arrivals.next(getX(), getY(), getZ(), getYRot(), getXRot());
         if (clientRail()) return;
         if (s != null) lerpPositionAndRotationStep(1, s.x(), s.y(), s.z(), s.yRot(), s.xRot());
