@@ -409,7 +409,7 @@ night: the bomb's ball is smoke by day 3 s after the blast and still glows at ni
 
 The hot smoke rises and draws the air beneath it in and up, with the dust lying there: that is the column under the cloud. The cloud
 takes in air as it climbs, so it widens, cools and thins, and stops where it is no warmer than the air around it. Wind grows
-over the first hundred metres above the ground and is even higher up, so the cloud leans and stretches downwind. The sun lights the smoke from its side and shines through its thin edges, a thick cloud
+over the first hundred metres above the ground and is steady above that, so the cloud leans and stretches downwind. The sun lights the smoke from its side and shines through its thin edges, a thick cloud
 shades itself, and a fireball or a burning crater lights the smoke around it.
 
 The light falling on the ground has an energy budget: 0.24% of the charge energy in visible light, and 30% of the
