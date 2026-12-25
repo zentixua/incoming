@@ -6,8 +6,11 @@ import ua.zentix.matter.source.Front;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
+import ua.zentix.incoming.nuclear.model.Fragility;
 import ua.zentix.incoming.nuclear.model.HobBlast;
+import ua.zentix.incoming.nuclear.model.ThermalModel;
 import ua.zentix.incoming.nuclear.model.WaterModel;
+import ua.zentix.incoming.nuclear.world.RuinPlanner;
 import ua.zentix.base.api.StandardAtmosphere;
 
 import java.util.function.DoublePredicate;
@@ -51,7 +54,7 @@ public final class GroundWave {
             for (Ground g : Ground.values()) {
                 DustModel.Surface s = g.nuclear();
                 if (g != Ground.WATER && s == null) continue;
-                double kg = g == Ground.WATER ? 0 : at.mass(s);
+                double kg = g == Ground.WATER ? 0 : g == Ground.SOIL ? at.mass(s) + (at.mass(DustModel.Surface.COVERED) - at.mass(s)) * bared(r[i], hob, kt, surfaceBurst, visibilityM) : at.mass(s);
                 // spray comes as optical depth already
                 Amounts a = g == Ground.WATER ? Amounts.matter(0, 0, 0, SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind)) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
                 int k = g.ordinal();
@@ -61,6 +64,20 @@ public final class GroundWave {
             }
         }
         return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S);
+    }
+
+    /** Share of a meadow that is bare earth without any burst (est.). */
+    private static final double BARE = .01;
+
+    /**
+     * Share of the bare earth met at {@code r} m that was turf until this same burst's light or wave bared it ({@link RuinPlanner#BURN_Q}, {@link RuinPlanner#STRIP_PSI}): the
+     * client learns of it before the wave is there. Its roots still hold it, so it gives turf's dust: as a dry field it hid a meadow a kilometre from 15 kt for minutes in
+     * dust fifty times as thick. (est.: a ploughed field that near is taken for turf too.)
+     */
+    static double bared(double r, double hob, double kt, boolean surfaceBurst, double visibilityM) {
+        double q = ThermalModel.fluenceCalPerCm2(Math.max(1, Math.hypot(r, hob)), kt, surfaceBurst, visibilityM);
+        double of = Math.max(Fragility.probability(q, RuinPlanner.BURN_Q, RuinPlanner.BURN_BETA), Fragility.probability(HobBlast.psi(r, hob, kt), RuinPlanner.STRIP_PSI, RuinPlanner.STRIP_BETA));
+        return of / (of + BARE);
     }
 
     /**

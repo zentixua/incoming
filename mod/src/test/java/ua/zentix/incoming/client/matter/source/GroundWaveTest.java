@@ -1,0 +1,25 @@
+package ua.zentix.incoming.client.matter.source;
+
+import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.nuclear.model.DustModel;
+import ua.zentix.matter.source.Front;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class GroundWaveTest {
+    /** A meadow that this burst's own flash burnt to earth before the wave came gives a meadow's dust; far off bare earth is a field, and there is no step between. */
+    @Test
+    void earthBaredByTheBurstItselfDustsAsTurf() {
+        double kt = 15, seen = 20_000; Front w = GroundWave.nuclear(kt, 0, true, seen, 100);
+        double[] soil = w.fine()[Ground.SOIL.ordinal()], turf = w.fine()[Ground.TURF.ordinal()], r = w.r(); double before = -1;
+        for (int i = 0; i < r.length - 1; i++) {
+            double bared = GroundWave.bared(r[i], 0, kt, true, seen), field = new DustModel.Place(r[i], 0, kt, true, seen).mass(DustModel.Surface.FIELD);
+            if (bared > .98) assertEquals(turf[i], soil[i], .03 * Math.max(turf[i], field * Grains.MIX_FINE), r[i] + " m");
+            if (r[i] > 4000) assertTrue(bared < .05, r[i] + " m: " + bared);
+            if (before >= 0) assertTrue(bared <= before + 1e-9 && before - bared < .5, r[i] + " m: " + before + " to " + bared);
+            before = bared;
+        }
+        assertTrue(GroundWave.bared(945, 0, kt, true, seen) > .98);
+    }
+}
