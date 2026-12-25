@@ -186,15 +186,15 @@ final class LabScenes {
      */
     static void calm(Map<String, String> set) throws Exception {
         LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, (int) f(set, "slots", 200), new File(".")); MatterEngine e = lab.engine;
-        float dt = f(set, "dt", .05f), end = f(set, "end", 10); double worst = -1; int steps = Math.round(end / dt); e.vast = true; e.law.angle = f(set, "angle", .04f); for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 100, -f(set, "far", 4000));
+        float dt = f(set, "dt", .05f), end = f(set, "end", 10); double worst = -1, given = 0; int steps = Math.round(end / dt); e.vast = true; e.law.angle = f(set, "angle", .04f); for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 100, -f(set, "far", 4000));
         for (int k = 0; k < steps; k++) {
             e.step(dt, k > 0 ? List.of() : List.of(new Release(0, 2000, 0, Shape.ball(0, 0, 0, 800), new Amounts(1e7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
-            if (k % 100 != 99 && k < steps - 1) continue;
+            if (k == 0) given = e.held(null)[0]; if (k % 100 != 99 && k < steps - 1) continue;
             if (set.containsKey("log")) LabMushroom.billows(e); double[] is = LabMushroom.broken(e); StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "calm t=%.2f %s", e.time(), Arrays.toString(e.bricksByLevel())));
             for (int l = 0; l < is.length; l++) if (Double.isFinite(is[l])) { double law = Math.exp(-dt * k / (e.picture.calm * Math.pow(Math.max(MatterGrid.ACROSS[l], 1), .667))); b.append(String.format(Locale.ROOT, " L%d %.3f law %.3f", l, is[l], law)); if (k == steps - 1 && worst < 0) worst = Math.abs(is[l] - law); }
             System.out.println(b);
         }
-        boolean good = worst >= 0 && worst < f(set, "off", .005f); System.out.printf(Locale.ROOT, "%s: %.4f off%n", good ? "calm" : "FAILED calm", worst); if (!good) System.exit(1);
+        double held = e.held(null)[0] / given; boolean good = worst >= 0 && worst < f(set, "off", .005f) && Math.abs(held - 1) < .01; System.out.printf(Locale.ROOT, "%s: %.4f off, %.4f of the matter there%n", good ? "calm" : "FAILED calm", worst, held); if (!good) System.exit(1);
     }
 
     /**
