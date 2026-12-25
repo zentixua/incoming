@@ -66,7 +66,7 @@ public final class Mushroom {
     /** Where the cap is at an age, a ball: blocks from the burst's place, seconds of the engine. */
     public static DoubleFunction<Shape> cap(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ) {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter.Key> keys = new ArrayList<>();
-        for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], (double) i / KEYS, r.ball(i, 0, 0, r.at[i].capR(), r.at[i].capR())));
+        for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], (double) i / KEYS, r.ball(i, 0, 0, r.at[i].capR(), .5 * (r.at[i].top() - r.at[i].capBottom()))));
         return new Emitter(Amounts.NONE, keys, Dust.GREY, 0, 0)::shape;
     }
 

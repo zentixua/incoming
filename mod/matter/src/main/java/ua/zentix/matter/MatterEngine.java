@@ -33,6 +33,8 @@ public final class MatterEngine {
         public float windX, windZ, windHeight = 10, ground;
         /** The lowest air is mixed up to this height above {@link #ground}, m, and its wind even there ({@link ua.zentix.matter.source.WindProfile}); 0: not mixed. */
         public float stirred;
+        /** How much of its own law's motion a round cloud takes on in the time it rises by its radius ({@link MatterEngine#rolls}); 0: none (est.). */
+        public float rolls = 2.5f;
         public float confinement = 0, dustWeight = .03f, fall = .95272726f, stable = 1.5e-4f;
         /** Heat radiated by hot matter, by its buoyancy, 1/s per m/s²: none, the sources give what is left after radiation. */
         public float cooling;
@@ -270,6 +272,22 @@ public final class MatterEngine {
 
     /** Round clouds that keep their shape: middle, radius and the finest cells for them, m; five numbers each. */
     public float[] whole = {};
+    /** Their motion: speed over the ground and half their height, four numbers each; none: the flow alone shapes them. */
+    public float[] rolls = {};
+    private final float[] roll = new float[32];
+
+    /** {@link #rolls} of a body that is {@code body} at an age: what it does within half a second. */
+    public static void rolls(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float[] to, int at) {
+        ua.zentix.matter.source.Shape a = body.apply(Math.max(age - .25, 0)), b = body.apply(Math.max(age, 0) + .25); double dt = age + .25 - Math.max(age - .25, 0);
+        to[at] = (float) ((b.x() - a.x()) / dt); to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = (float) ((b.z() - a.z()) / dt); to[at + 3] = (float) (.5 * (a.height() + b.height()));
+    }
+
+    /** {@code ROLL} of force.csh. */
+    private float[] roll() {
+        java.util.Arrays.fill(roll, 0);
+        for (int i = 0; i < Math.min(rolls.length / 4, 4); i++) { System.arraycopy(whole, 5 * i, roll, 8 * i, 4); System.arraycopy(rolls, 4 * i, roll, 8 * i + 4, 4); }
+        return roll;
+    }
 
     /** The finest cells asked for at a place that lies in such a cloud. */
     private float grain(float x, float y, float z, float slack) {
@@ -618,7 +636,7 @@ public final class MatterEngine {
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
-        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred);
+        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); org.lwjgl.opengl.GL20C.glUniform4fv(force.at("ROLL"), roll());
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
         bodies.after(time, next); airs(next);

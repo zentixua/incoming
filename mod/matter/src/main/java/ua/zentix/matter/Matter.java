@@ -425,10 +425,11 @@ public final class Matter {
 
     /** The round bodies in the air ({@link MatterEngine#whole}). */
     private float[] whole(double t, double now) {
-        List<Event> round = events.stream().filter(s -> s.body != null && s.age(t, now) + STEP > 0).toList(); float[] all = new float[5 * round.size()]; int n = 0;
+        List<Event> round = events.stream().filter(s -> s.body != null && s.age(t, now) + STEP > 0).toList(); float[] all = new float[5 * round.size()]; engine.rolls = new float[4 * round.size()]; int n = 0;
         for (Event s : round) {
             Shape b = s.body.apply(s.age(t, now));
             all[n++] = (float) (s.at.x + b.x() - originX); all[n++] = (float) (s.at.y + b.y()); all[n++] = (float) (s.at.z + b.z() - originZ); all[n++] = (float) b.radius(); all[n++] = (float) s.cell.applyAsDouble(b.radius());
+            MatterEngine.rolls(s.body, s.age(t, now), engine.rolls, 4 * (n / 5 - 1));
         }
         return all;
     }

@@ -9,12 +9,21 @@ layout(binding = 3) uniform sampler3D W;
 layout(binding = 4) uniform sampler3D S2;
 uniform float LOAD;     // weight of thrown grains over the air's, by their extinction, m
 uniform float MIXES;    // STIRRED from now on
+uniform vec4 ROLL[8];   // round clouds that rise (MatterEngine.whole), two each: middle and radius; the way it goes, m/s, and its half height in w. Radius 0: no more
+uniform float ROLLS;    // how much of its own law's motion such a cloud takes on in the time it rises by its radius
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
 vec3 h = vec3(0);
 vec4 wF(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(W, tex(b, n), 0); return texelFetch(W, tex(bi, clamp(q, -1, 16)), 0); }
 vec3 conf(ivec3 q) {
     vec3 g = vec3(wF(q + ivec3(1, 0, 0)).w - wF(q - ivec3(1, 0, 0)).w, wF(q + ivec3(0, 1, 0)).w - wF(q - ivec3(0, 1, 0)).w, wF(q + ivec3(0, 0, 1)).w - wF(q - ivec3(0, 0, 1)).w);
     return FORCE.x * h.x * cross(g / (length(g) + 1e-4), wF(q).xyz);
+}
+// Air in and round a cloud that rises as one ring: Hill's vortex inside, what flows round a ball outside. xyz: m/s beside the air it is in, w: its share.
+vec4 roll(vec3 x, int i) {
+    vec4 at = ROLL[i], to = ROLL[i + 1]; vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float r = dot(q, q); if (r >= 4. || to.y <= 0.) return vec4(0); vec3 v;
+    if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
+    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); }
+    v.xz *= at.w / to.w; return vec4(v * to.y, min(ROLLS * DT * to.y / at.w, 1.) * (1. - smoothstep(2., 4., r)));
 }
 void main() {
     cell(); if (none() || covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = whole(bi, t, texelFetch(A, t, 0)); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
@@ -32,6 +41,7 @@ void main() {
         vec3 turn, air = mean(x, h, MIXES), w = air + gust(x, h.x, turn);
         // the air that is mixed has the new wind now, not as slowly as air returns to it
         u[a] += air[a] - mean(x, h)[a] + turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
+        for (int i = 0; i < 8 && ROLL[i].w > 0.; i += 2) { vec4 to = roll(x, i); u[a] += (air[a] + to[a] - u[a]) * to.w; }
         u[a] = clamp(u[a], -400., 400.);
     }
     if (only >= 0) { vec4 o = imageLoad(O, t); o[only] = u[only]; u = o; }

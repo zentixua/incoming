@@ -63,6 +63,9 @@ const float LONG = .35, SHORT = .08;     // steps in cells
 const float LEAST = .001;               // cover and light that no display shows
 const vec3 LAST = vec3(.030, .024, .017);  // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
+// Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
+// of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
+const float HELD = 8.;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
 vec3 within(int b, bool walls, vec3 c, out bool apart) {
@@ -253,9 +256,9 @@ void main() {
 #else
                 if (T * e0 * st > .03)
 #endif
-                { float n1 = billow(x0 + to, wa, size_, foot(t)); more = min((broken(e, fl.w, n1, got, k) - e) * cell * 1.6, FOLD); }
+                { float n1 = billow(x0 + to, wa, size_, foot(t)); more = (broken(e, fl.w, n1, got, k) - e) * min(cell * 1.6, HELD / fl.w); more *= FOLD / (FOLD + abs(more)); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
-                li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.25 * max(more, 0.) - .6 * pit); li.y *= fold; e = e0;
+                li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.4 * more - .6 * pit); li.y *= fold; e = e0;
             } else
 #endif
             lifted(li, h, high, lc, d, fl.w, T);
