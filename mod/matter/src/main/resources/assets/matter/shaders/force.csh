@@ -9,7 +9,7 @@ layout(binding = 3) uniform sampler3D W;
 layout(binding = 4) uniform sampler3D S2;
 uniform float LOAD;     // weight of thrown grains over the air's, by their extinction, m
 uniform float MIXES;    // STIRRED from now on
-uniform vec4 ROLL[8];   // round clouds that rise (MatterEngine.whole), two each: middle and radius; the way it goes, m/s, and its half height in w. Radius 0: no more
+uniform vec4 ROLL[8];   // round clouds that rise (MatterEngine.whole), two each: middle and radius; how it moves, m/s (only its rise is asked), and its half height in w. Radius 0: no more
 uniform float ROLLS;    // how much of its own law's motion such a cloud takes on in the time it rises by its radius
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
 vec3 h = vec3(0);

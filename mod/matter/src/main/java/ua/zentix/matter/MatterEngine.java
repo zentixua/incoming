@@ -279,7 +279,7 @@ public final class MatterEngine {
     /** {@link #rolls} of a body that is {@code body} at an age: what it does within half a second. */
     public static void rolls(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float[] to, int at) {
         ua.zentix.matter.source.Shape a = body.apply(Math.max(age - .25, 0)), b = body.apply(Math.max(age, 0) + .25); double dt = age + .25 - Math.max(age - .25, 0);
-        to[at] = (float) ((b.x() - a.x()) / dt); to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = (float) ((b.z() - a.z()) / dt); to[at + 3] = (float) (.5 * (a.height() + b.height()));
+        to[at] = (float) ((b.x() - a.x()) / dt); to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = (float) ((b.z() - a.z()) / dt); to[at + 3] = (float) Math.max(.5 * (a.height() + b.height()), .1 * (a.radius() + b.radius()));
     }
 
     /** {@code ROLL} of force.csh. */

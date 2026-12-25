@@ -258,7 +258,7 @@ void main() {
 #endif
                 { float n1 = billow(x0 + to, wa, size_, foot(t)); more = (broken(e, fl.w, n1, got, k) - e) * min(cell * 1.6, HELD / fl.w); more *= FOLD / (FOLD + abs(more)); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
-                li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.4 * more - .6 * pit); li.y *= fold; e = e0;
+                li.x = max(li.x + more, li.x * .25) + .9 * pit; fold = exp(-.4 * more - .6 * pit); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
             } else
 #endif
             lifted(li, h, high, lc, d, fl.w, T);
