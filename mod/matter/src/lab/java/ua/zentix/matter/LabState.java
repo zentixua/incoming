@@ -76,7 +76,7 @@ final class LabState {
             for (Brick b : all) { b.walls = true; e.open(b); }
             e.gusts.begin(0, 0, 0, e.time, e.law.windX, e.law.windZ);
             // states of an older lab end here
-            try { e.steps = i.readInt(); e.topSpeed = i.readDouble(); e.tight = i.readFloat(); } catch (java.io.EOFException none) { e.steps = 0; }
+            try { e.steps = i.readInt(); e.topSpeed = i.readDouble(); int fine = 0; while (fine < 4 && e.grid.levels.get(fine).isEmpty()) fine++; e.crossed = e.topSpeed / Math.max(MatterGrid.ACROSS[fine], 1); e.tight = i.readFloat(); } catch (java.io.EOFException none) { e.steps = 0; }
             double[] t = new double[6]; try { for (int k = 0; k < 6; k++) t[k] = i.readDouble(); } catch (java.io.EOFException none) { t = new double[6]; }        // the detail's phases begin anew: worn lumps may show
             e.picture.turns(t);
         }
