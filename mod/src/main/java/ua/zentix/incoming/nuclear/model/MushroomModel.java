@@ -35,7 +35,8 @@ public final class MushroomModel {
      * water content {@link #WATER} 0.5 g/m³ is the middle of cumulus 0.1–1 g/m³; effective radius {@link #DROP_RADIUS} 10
      * µm matches cumulus. Stabilized 15 kt cap (1.7 km across ring cross-section) has τ ≈ 130, 1 kt (0.6 km) ≈ 47.
      * Droplets arrive with air entrained as the cap rolls into a ring: fireball is hot gas without droplets, droplet
-     * share follows ring share {@link #rollUp} ((est.): sources give no condensation time).
+     * share follows ring share {@link #rollUp} and the way risen: air has to rise to cool until its water condenses ({@link #DRY_M},
+     * {@link #WET_M}, (est.) by film of Grable: brown under the cap at 12 s, whitish at 30 s).
      */
     static final double WATER = 0.5e-3, DROP_RADIUS = 10e-6, WATER_DENSITY = 1000;
     /** Cap-droplet extinction, 1/m (0.075): {@code 3·WATER/(2·WATER_DENSITY·DROP_RADIUS)}. */
@@ -61,6 +62,9 @@ public final class MushroomModel {
      * than red, hence brown.
      */
     public static final double[] NO2_CROSS = {5.74e-24, 1.33e-23, 4.64e-23};
+
+    /** Way risen at which the first of the cap's water condenses and at which all has, m. */
+    static final double DRY_M = 700, WET_M = 3500;
 
     private MushroomModel() {}
 
@@ -194,15 +198,13 @@ public final class MushroomModel {
     }
 
     /**
-     * Soil fraction in cap matter, 0..1. Fireball touching ground (surface burst; airburst no higher than fireball radius) means flows
-     * beneath cap draw lofted ground into it, making cooled cloud dust-gray; above two radii cap has only
-     * condensate and bomb vapor, whitening like an ordinary cloud (G&D 2.08); smooth between, like stem catching up with
-     * cap ({@link #shape}).
+     * Share of a surface burst's soil that the cap of a burst at a height takes in, 0..1: next to none at the fallout-free height, 55·W^0.4 m (G&D 1977, 2.128);
+     * between, exponential (est.): Grable, 15 kt at 160 m, .02: a cap grey above, brown with NO₂ under it. Higher, the cap has only
+     * condensate and bomb vapor and whitens like an ordinary cloud (G&D 2.08).
      */
     public static double soil(double yieldKt, double hobM, boolean surface) {
         if (surface) return 1;
-        double rf = FireballModel.maxRadius(yieldKt, false);
-        return 1 - smooth(rf, 2 * rf, Math.max(0, hobM));
+        return Math.exp(-4 * Math.max(0, hobM) / (55 * Math.pow(yieldKt, .4)));
     }
 
     /**
@@ -224,7 +226,7 @@ public final class MushroomModel {
         double capBot = Math.max(hob, CloudModel.capBottom(t, hob, yieldKt, surface));
         double rise = clamp((top - start) / Math.max(1, endTop - start), 0, 1);
         double spread = 1 + 0.25 * clamp((t - stab) / stab, 0, 2);
-        double capR = (rf * 1.1 + (CloudModel.capRadius(yieldKt) - rf * 1.1) * Math.pow(rise, 0.8)) * spread;
+        double capR = (rf + (CloudModel.capRadius(yieldKt) - rf) * Math.pow(1 - Math.pow(1 - rise, 1.5), 1.25)) * spread;
         // cap no lower than fireball: while CloudModel top is lower, cap top follows its own height
         double capH = Math.max(rf, top - capBot);
         top = capBot + capH;
@@ -240,7 +242,7 @@ public final class MushroomModel {
         // the thermal's vortex ring: major radius grows from zero (fireball) to a fraction of cap radius, edge at cap radius
         double ringR = RING * capR * roll, ringA = capR - ringR, ringB = lerp(ballR, 0.4 * capH, roll);
         // droplets arrive with entrained air as fireball rolls into ring; spreading into an anvil, cap dilutes with area
-        double capDrops = DROP_SIGMA * roll * life / (spread * spread);
+        double capDrops = DROP_SIGMA * roll * smooth(DRY_M, WET_M, top - start) * life / (spread * spread);
         // Detonation NO₂ fills the entire volume: fireball (green τ across at one second ≈ 8 for 1 kt, 15 for 15 kt, 52 for
         // 1 Mt) is opaque from it
         double capNo2 = NO2_SHARE * NOX_PER_KT * yieldKt * life / Math.max(volume(capR, capH), 1);

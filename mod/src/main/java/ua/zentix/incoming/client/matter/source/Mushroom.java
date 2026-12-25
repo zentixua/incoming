@@ -1,8 +1,10 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.blast.client.WaterBlast;
 import ua.zentix.incoming.nuclear.model.CloudModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
+import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.nuclear.model.WaterModel;
 import ua.zentix.matter.source.Amounts;
@@ -49,9 +51,9 @@ public final class Mushroom {
      */
     public static MatterSource of(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ, Ground earth) {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
-        double soil = MushroomModel.soil(kt, hob, surface); if (soil > 0 && earth != Ground.WATER) all.add(soil(r, soil, earth));
+        double soil = MushroomModel.soil(kt, hob, surface); if (soil > 0 && earth != Ground.WATER) { all.add(soil(r, soil, earth)); all.add(stem(r, soil, earth)); }
         if (earth == Ground.WATER) all.addAll(water(r));
-        all.add(gas(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.add(drops(r));
+        all.add(gas(r)); all.add(wake(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.add(drops(r));
         return MatterSource.of(all);
     }
 
@@ -84,6 +86,23 @@ public final class Mushroom {
     public static double stirred(double kt, double hob, boolean surface, double scale, double pace, double age) {
         double t = age * pace, risen = CloudModel.stabilizationSeconds(kt), life = MushroomModel.lifeSeconds(kt); if (!(t > 0) || t >= life) return 0;
         return STIRS * scale * MushroomModel.shape(Math.max(Math.min(t, risen), .05), kt, Math.max(0, hob), surface).capR() * Math.min(1, (life - t) / (life - risen));
+    }
+
+    /** Of the cap's radius, and of its height under its middle, where its core is once it has rolled (est., by film of Grable at 12 s). */
+    private static final double CORE = .8, LOW = .3;
+    /** presentation: the rolled core's light over its own, or by day the smoke round it would show none of it. */
+    private static final double SHOWN = 10;
+
+    /**
+     * What of the cloud shines on its smoke, by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap rolls round and that
+     * shows under it, orange up to 15 s at 15 kt while the outside is long grey.
+     *
+     * @param out red, green, blue over noon white, height of its middle and its radius, m
+     */
+    public static void shine(MushroomModel.Shape s, double kt, boolean surface, double[] out) {
+        double roll = MushroomModel.rollUp(s.t(), kt, surface); BlackBody.light(FlashLight.coreTemperature(s, kt, surface), out);
+        for (int c = 0; c < 3; c++) out[c] *= 1 + (SHOWN - 1) * roll;
+        out[3] = s.capY() - LOW * roll * (s.top() - s.capBottom()); out[4] = s.capR() * (1 - (1 - CORE) * roll);
     }
 
     /** Of the cloud at one moment, blocks and seconds of the engine, by the air it has taken in, not yet widened by the thin air of the height: middle, radius across, half height, speed. */
@@ -186,6 +205,18 @@ public final class Mushroom {
         return new Emitter(Amounts.matter(0, area, 0, 0), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), NITROGEN, 0, 3);
     }
 
+    /** NO₂ of the air round the ball over the ball's own (est., by film of Grable: a bell of brown gas as dense as the cap hangs under it). */
+    private static final double SHELL = .5;
+
+    /** The air that the flash and the wave round the ball turned to NO₂: not as hot, it comes after the cap, up the middle, and hangs under it as a brown bell. */
+    private static Emitter wake(Rise r) {
+        MushroomModel.Shape s = r.law(1); double area = SHELL * s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale, over = .6 * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
+        List<Emitter.Key> keys = new ArrayList<>();
+        for (int i = 0; i <= KEYS; i++) { Shape mid = r.ball(i, 0, 0, r.at[i].ringA(), r.at[i].ringB()); double low = .8 * .5 * (r.at[i].top() - r.at[i].capBottom()) * r.scale;
+            keys.add(new Emitter.Key(r.age[i], Math.min(1, r.age[i] / over), new Shape(mid.kind(), mid.x(), Math.max(mid.y() - low, 0), mid.z(), 0, 0, 0, mid.radius(), 0, mid.height()))); }
+        return new Emitter(Amounts.matter(0, area, 0, 0), keys, NITROGEN, 0, 45);
+    }
+
     /** Soil that the cloud of a surface burst carries up, kg for each kiloton: .3 million tonnes for a megaton (Glasstone and Dolan 1977, 9.50 ff., est.). */
     private static final double SOIL = 3e5;
 
@@ -194,6 +225,16 @@ public final class Mushroom {
         MushroomModel.Shape s = r.law(1); double kg = SOIL * r.kt * part * r.scale * r.scale;
         Shape ball = Shape.ball(0, s.capR() * .5 * r.scale, 0, s.capR() * .8 * r.scale);
         return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), earth.dust, 0, 4);
+    }
+
+    /** Of a surface burst's soil, what the air rushing in under a ball that did not touch the ground draws up in the stem (est., by film of Grable: a stem one does not see through). */
+    private static final double STEM = .15;
+
+    /** Dust under a ball that passed over the ground, stirred up by its wave and drawn in as it rises: the stem. A ball on the ground ({@code part} 1) has it in its {@link #soil}. */
+    private static Emitter stem(Rise r, double part, Ground earth) {
+        double rf = r.law(1).capR(), near = 1 - Math.clamp((r.hob / rf - 1) / 2, 0., 1.), kg = STEM * (1 - part) * near * SOIL * r.kt * r.scale * r.scale, until = .6 * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
+        Shape low = Shape.disc(0, 0, 0, .5 * rf * r.scale, .8 * rf * r.scale);
+        return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), List.of(new Emitter.Key(0, 0, low), new Emitter.Key(until, 1, low)), earth.dust, .6, 6);
     }
 
     /** Tonnes of drops that fly up for each square metre of the column's side (est.: it is as white as it can be, and its fall drives out a surge one does not see through). */
@@ -207,7 +248,7 @@ public final class Mushroom {
     }
 
     /** How far under the cap's middle its drops are born, of its half height: born in the middle they stood as a white tower over the smoke. */
-    private static final double UNDER = .6;
+    private static final double UNDER = .15;
 
     /**
      * Water of the air that the cloud takes in as it rolls and rises: drops of it are what whitens the cap. The air comes in from below, up the middle of the

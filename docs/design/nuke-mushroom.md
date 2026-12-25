@@ -15,7 +15,9 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
     cloud's own ring.
   - **Air for thin air.** A real cloud widens as the air thins; in the engine that share comes in as air.
   - **NO₂** of the ball, brown in and through the light; **drops** of the air taken in, which whiten the outside in 1–2 min
-    (`MushroomModel.capDrops`, DESIGN-nuke §1.3), born under the cap's middle, where that air comes in; **soil** when the ball touches the ground, by its share of a surface burst.
+    (`MushroomModel.capDrops`, DESIGN-nuke §1.3), born in the cap's middle once it has risen (DESIGN-nuke §1.3); **soil** by its share of a surface burst's, and the
+    **stem's** dust under a ball that passed over the ground; the **bell** of NO₂ under the cap, of the air round the ball.
+  - **Light** of the core that the cap rolls round (`Mushroom.shine`).
   - **Water** when the burst is on or low over water: `WaterModel`'s height and width by the law of every water blast
     (`WaterBlast.thrown`).
 - The stem is the wave's dust (`GroundWave.nuclear`) that the rising cloud draws in, so an airburst's stem starts late and may
