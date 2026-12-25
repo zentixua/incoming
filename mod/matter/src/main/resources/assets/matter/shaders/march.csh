@@ -66,15 +66,15 @@ const float FOLD = 1.2;                    // presentation: deepest shade of a f
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
 // of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
 const float HELD = 8.;
-// presentation: the same in clouds kilometres high (VAST: a program of its own, or every scene would pay its registers), by how much nearer the surface is or farther along the way to the sun over a billow's size, and not by the broken matter there:
-// that is all or nothing, and drew wool where a real cap has round knobs with dark creases. In turn: shade of a fold, its deepest, the way to the sun in cells, sunlight and skylight
-// that a crease loses, skylight that a fold does.
+// presentation: clouds kilometres high (VAST: a program of its own, or every scene would pay its registers) have the light of a solid body of round knobs. A knob is lit by its slope: towards the sun where the sun
+// comes, towards the sky in the shade, a slope over NEAR_ of a cell and not from knob to knob: a place a knob away is another knob, and light and shade fell in patches, as on cotton wool.
+// Only the bottom of a crease is dark, from DEEP down. Slope and crease go by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and their light and shade were a fur on every knob. In turn: how fast a slope takes light, how much of the sun's and of the sky's it takes, sunlight and skylight that a crease loses.
+const float KNOB = 5., ROUND = 1., TURNED = .6, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 const float FULL = 3.;
-const float KNOB = 4., KNOBS = 1.5, AWAY = .6, CREASE = 4., DIM = 2., SHADE = .7;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
-// as the sun, and a cap was pale all over. ROUND: how much of the sun a knob's far side loses against the side turned to it; without it the lit sides were all one flat bright patch
-const float SUNNY = 1.8, OPEN = .3, WITHIN = .7, ROUND = .5;
+// as the sun, and a cap was pale all over.
+const float SUNNY = .78, OPEN = .35, WITHIN = .7;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
 vec3 within(int b, bool walls, vec3 c, out bool apart) {
@@ -224,7 +224,7 @@ void main() {
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
-            float vast_ = smoothstep(10., 30., size_), shut = mix(1., SUNNY * (1. - ROUND), vast_);
+            float vast_ = smoothstep(10., 30., size_), shut = mix(1., SUNNY, vast_), slope = 0.;
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
@@ -252,12 +252,15 @@ void main() {
                 vec3 x0 = EYE + d * s + c0.xyz;
 #ifdef VAST
                 float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
-                vec3 to = SUN * mix(cell * .18, max(size_, 64.) * AWAY, vast);
+                vec3 to = mix(SUN * cell * .18, normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * max(size_, 40.) * NEAR_, vast);
 #else
                 const float vast = 0.; vec3 to = SUN * cell * .18;
 #endif
                 float nz = billow(x0, wa, size_, foot(t)), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
+#ifdef VAST
+                nz = mix(nz, knobs, vast);
+#endif
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
                 if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { TICK(backs); s -= st; st = max(st * .35, cell * SHORT); 
                     s = max(s, first - (1. - j) * st);
@@ -271,14 +274,18 @@ void main() {
 #endif
                 { float n1 = billow(x0 + to, wa, size_, foot(t)); more = (broken(e, fl.w, n1, got, k) - e) * min(cell * 1.6, HELD / fl.w);
 #ifdef VAST
-                  more = mix(more, KNOB * (n1 - nz) * k * min(fl.w * cell, 1.5), vast);
+                  slope = KNOB * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
-                  float most_ = mix(FOLD, KNOBS, vast); more *= most_ / (most_ + abs(more)); }
-                float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
-                li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; fold = exp(-mix(.4, SHADE, vast) * more - mix(.6, DIM, vast) * pit); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
+                  more *= FOLD / (FOLD + abs(more)); }
+                float pit = max(-nz
 #ifdef VAST
-                shut = mix(1., SUNNY * (1. - ROUND * (1. + more / KNOBS)) * exp(-3. * pit), vast);
+                    - DEEP * vast
 #endif
+                    , 0.) * k * min(fl.w * cell, 1.5);
+#ifdef VAST
+                pit /= 1. + 4. * pit * vast;    // and no darker however wide the hollow: a lump of 256 m missing was a black crescent on the sunny side
+#endif
+                li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; fold = exp(-.4 * more - mix(.6, DIM, vast) * pit); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
             }
 #endif
             vec3 al = a.rgb / a.w, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
@@ -289,13 +296,17 @@ void main() {
             // the sky's light comes down from grain to grain, and at each the matter keeps its share of every colour: under dust little blue is left.
             // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does (light.csh)
             vec3 fade = sqrt((1.001 - al) * (1. - .6 * al)), sky = SKYC * pow(vec3(max(li.y, 1e-3)), 3. * fade / (fade.r + fade.g + fade.b));
-            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (vec3(.20, .19, .14) * li.w + LAST * AIRC.w)); vec3 plain = ms;
+            vec3 up = vec3(.20, .19, .14);
+#ifdef VAST
+            up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
+#endif
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + LAST * AIRC.w)); vec3 plain = ms;
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
 #endif
 #ifdef VAST
-            sc *= shut; open *= mix(1., OPEN, vast_); gl *= mix(1., WITHIN, vast_);
+            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); gl *= mix(1., WITHIN, vast_);
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);

@@ -15,15 +15,16 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
     cloud's own ring.
   - **Air for thin air.** A real cloud widens as the air thins; in the engine that share comes in as air.
   - **NO₂** of the ball, brown in and through the light; **drops** of the air taken in, which whiten the outside in 1–2 min
-    (`MushroomModel.capDrops`, DESIGN-nuke §1.3), born in the cap's middle once it has risen (DESIGN-nuke §1.3); **soil** by its share of a surface burst's, and the
-    **stem's** dust under a ball that passed over the ground: a column that grows from the ground after the cap, 1.7 times as fast (`CLIMBS`), a fifth of the cap wide,
+    (`MushroomModel.capDrops`, DESIGN-nuke §1.3), born in the cap's middle once it has risen (DESIGN-nuke §1.3), over land three quarters of them soot, soil and gas, grey brown (`CAP`, `FOUL`, presentation); **soil** by its share of a surface burst's, and the
+    **stem's** dust under a ball that passed over the ground: a column that grows from the ground after the cap, 1.7 times as fast (`CLIMBS`), a sixth of the cap wide (`SLIM`), up to the foot of the bell, whose brown its dust would bleach,
     thinner under a higher burst. Given at the ground alone, it came up as separate puffs in coarse cells;
-    the **bell** under the cap, a second, smaller one of the same motion (`bell`): NO₂ of the air round a ball that the ground threw back; none from 1.4 ball radii up (`touches`);
+    the **bell** under the cap, a second, smaller one of the same motion (`bell`): NO₂ of the air round a ball that the ground threw back; none from 1.4 ball radii up (`touches`). Its gas is given up to the cap (`NECK`): on film the neck between them is .8 of the bell across;
     the **bank** of hot dust heaps round the foot (`bank`), where the wave's own dust is an even sheet.
-  - **Light** of the core that the cap rolls round (`Mushroom.shine`).
+  - **Light** of the core that the cap rolls round (`Mushroom.shine`): the folds shut it in some fifteen seconds at 15 kt (`OPENS`), or it lights the second cap like another blast.
   - **Water** when the burst is on or low over water: `WaterModel`'s height and width by the law of every water blast
     (`WaterBlast.thrown`).
 - A high burst's stem starts apart from the cloud, with clean air between them, and comes up to it later; from three ball radii up there is none.
+- Finer cells are asked for a third of its radius round the cloud as well (`Mushroom.fine`, `ROOM`): the top rises 25 m in a step, and in the coarse cells above it was a flat slab over the cap till finer ones came.
 - `NuclearHaze` gives each burning place's soot and heat; columns, their merging and the smoke's top are the flow's. Fire
   whirls are turning air. `FireStorms` gives the fires to the engine as lamps, so their smoke glows from below.
 - Life size and time are judged without the game first: `strikeLab` (`LabMushroom`, `LabStorm`).

@@ -50,6 +50,29 @@ class MushroomTest {
         }
     }
 
+    /** The stem's dust given in the second cap would bleach its brown: it is given up to its foot. */
+    @Test
+    void stemEndsUnderTheSecondCap() {
+        var cap = Mushroom.cap(15, 160, false, 1, 1, 0, 0); var bell = Mushroom.bell(15, 160, false, cap); int seen = 0;
+        for (var e : Mushroom.of(15, 160, false, 1, 1, 0, 0, Ground.SOIL).emitters()) for (double t = 12; t < 40; t += 4) {
+            Shape at = e.shape(t); if (at.kind() != Shape.Kind.COLUMN) continue; Shape b = bell.apply(t); seen++;
+            assertTrue((at.y() + at.ay()) <= b.y() - .5 * b.height(), t + " s: " + (at.y() + at.ay()) + " of " + b.y());
+        }
+        assertTrue(seen > 0);
+    }
+
+    /** Its top must not rise out of the finer cells before they are asked for there: three steps of a tenth of a second and a cell more. */
+    @Test
+    void finerCellsAreAskedForAheadOfTheRisingTop() {
+        for (double kt : new double[]{1, 15, 300}) {
+            var law = Mushroom.cap(kt, 0, true, 1, 1, 0, 0);
+            for (double t = 1; t < 60; t += .5) {
+                Shape now = law.apply(t), soon = law.apply(t + .3); float[] f = Mushroom.fine(kt, 0, true, 1, now);
+                assertTrue(f[9] > soon.y() + soon.height() && f[10] > soon.radius(), kt + " kt, " + t + " s: " + f[9] + " of " + (soon.y() + soon.height()));
+            }
+        }
+    }
+
     /** The second cap comes at once in its full size: the engine must not take that for a gust. */
     @Test
     void secondCapWidensNoFasterThanTheFirst() {

@@ -56,7 +56,7 @@ public final class Mushroom {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
         double soil = MushroomModel.soil(kt, hob, surface) * touches(kt, hob, surface); if (soil > 1e-3 && earth != Ground.WATER) all.add(soil(r, soil, earth)); if (soil < 1 && nearGround(r) > 0 && earth != Ground.WATER) all.add(stem(r, soil, earth));
         if (earth == Ground.WATER) all.addAll(water(r));
-        if (earth.nuclear() != null) all.addAll(bank(r, earth)); all.add(gas(r)); if (touches(kt, hob, surface) > 0) all.add(wake(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.add(drops(r));
+        if (earth.nuclear() != null) all.addAll(bank(r, earth)); all.add(gas(r)); if (touches(kt, hob, surface) > 0) all.add(wake(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.addAll(drops(r, earth == Ground.WATER));
         return MatterSource.of(all);
     }
 
@@ -202,7 +202,7 @@ public final class Mushroom {
      */
     static final Dust NITROGEN = nitrogen();
     /** presentation: of the light it passes on, or in full sun it is a pale yellow, where film shows a deep orange brown. */
-    private static final double DEEP = .72;
+    private static final double DEEP = .6;
 
     private static Dust nitrogen() {
         double[] c = MushroomModel.NO2_CROSS; double red = DEEP * (1 - c[0] / c[2]), green = DEEP * (1 - c[1] / c[2]);
@@ -242,16 +242,20 @@ public final class Mushroom {
         return new Emitter(Amounts.matter(0, area, 0, 0), keys, NITROGEN, 0, 45);
     }
 
+    /** Finer cells round the cloud too, by this share of its radius: bricks are made there only where its gas comes near. At its very edge the top it rose with came
+     * into cells four times as large and was a flat slab over it, until the law's edge was there a third of a second later. */
+    private static final double ROOM = .3;
+
     /**
      * Where the cloud needs finer cells than the eye's distance asks for ({@link ua.zentix.matter.MatterEngine#thin}): x, z, foot, top, radius and widest cells, blocks, of the stem, or it
      * is a chain of lumps, and of the cap while it is young, or it is half as wide again as its law.
      */
     public static float[] fine(double kt, double hob, boolean surface, double scale, Shape cap) {
         double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * cap.radius(), low = cap.y() - cap.height(); float x = (float) cap.x(), z = (float) cap.z();
-        DoubleUnaryOperator cell = cell(kt, hob, surface, scale); Shape bell = bell(kt, hob, surface, age -> cap).apply(0); float widest = (float) (.95 * cell.applyAsDouble(cap.radius()));
+        DoubleUnaryOperator cell = cell(kt, hob, surface, scale); Shape bell = bell(kt, hob, surface, age -> cap).apply(0); float widest = (float) (.95 * cell.applyAsDouble(cap.radius())); double by = ROOM * cap.radius(), of = ROOM * bell.radius();
         return new float[]{.3f * x, .3f * z, -1, (float) low, (float) (3 * wide), (float) (.55 * wide),
-                x, z, (float) low, (float) (cap.y() + cap.height()), (float) cap.radius(), widest,
-                (float) bell.x(), (float) bell.z(), (float) (bell.y() - bell.height()), (float) (bell.y() + bell.height()), (float) bell.radius(), widest};
+                x, z, (float) (low - by), (float) (cap.y() + cap.height() + by), (float) (cap.radius() + by), widest,
+                (float) bell.x(), (float) bell.z(), (float) (bell.y() - bell.height() - of), (float) (bell.y() + bell.height() + of), (float) (bell.radius() + of), widest};
     }
 
     /** Soil that the cloud of a surface burst carries up, kg for each kiloton: .3 million tonnes for a megaton (Glasstone and Dolan 1977, 9.50 ff., est.). */
@@ -281,7 +285,7 @@ public final class Mushroom {
     private static double touches(double kt, double hob, boolean surface) { return 1 - Math.clamp((hob / MushroomModel.shape(1, kt, Math.max(0, hob), surface).capR() - 1) / .4, 0., 1.); }
 
     /** The stem climbs so much faster than the cap under which it stands, and its radius of the ball's under a ball that lies on the ground (est., by film of Dog and of Grable at 12 s). */
-    private static final double CLIMBS = 1.7, SLIM = .145;
+    private static final double CLIMBS = 1.7, SLIM = .17;
     /** How long the ground feeds it, of the cap's roll-up (est.). */
     private static final double FEEDS = 4;
 
@@ -297,7 +301,7 @@ public final class Mushroom {
         double lift = near * HOT * 4 / 3. * Math.PI * rf * rf * rf * Math.pow(r.scale, 4) * r.pace * r.pace; DoubleFunction<Shape> cap = r.cap(), bell = bell(r.kt, r.hob, r.surface, cap); double from = r.hob * r.scale;
         List<Emitter.Key> keys = new ArrayList<>(); int n = 16;
         for (int i = 0; i <= n; i++) {
-            Shape c = cap.apply(until * i / n); double wide = slim(near) * c.radius(), top = Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, bell.apply(until * i / n).radius() > 0 ? bell.apply(until * i / n).y() : c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
+            Shape c = cap.apply(until * i / n), b = bell.apply(until * i / n); double wide = slim(near) * c.radius(), top = Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, b.radius() > 0 ? b.y() - .7 * b.height() : c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
             keys.add(new Emitter.Key(until * i / n, (double) i / n, Shape.column(0, 0, 0, lean * c.x(), top, lean * c.z(), wide)));
         }
         return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE).plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)), keys, earth.dust, .2, 6);
@@ -335,14 +339,20 @@ public final class Mushroom {
         return WaterBlast.thrown(high, across, 1000 * SPRAY * 2 * across * high, false, 35);
     }
 
+    /** presentation: what fouls the drops of a cap over land, and its share of what they hide: on film of Grable the cap is grey brown, not the white of a cloud. */
+    private static final Dust CAP = new Dust("cap", .68f, .2f, false, false, 1);
+    private static final double FOUL = .75;
+
     /**
      * Water of the air that the cloud takes in as it rolls and rises: drops of it are what whitens the cap. The air comes in from below, up the middle of the
      * ring, and there its water turns to drops, as many as the cap holds by {@link MushroomModel.Shape#capDrops}; the flow carries them up and over the cap.
-     * Round the ring's outside the air goes down past the cloud: drops born there stay behind and hang under the cap as a curtain.
+     * Round the ring's outside the air goes down past the cloud: drops born there stay behind and hang under the cap as a curtain. Over land soot, soil and brown gas come up with them.
      */
-    private static Emitter drops(Rise r) {
+    private static List<Emitter> drops(Rise r, boolean clean) {
         double[] sum = new double[KEYS + 1]; for (int i = 0; i <= KEYS; i++) sum[i] = Math.max(i == 0 ? 0 : sum[i - 1], r.at[i].capDrops() * MushroomModel.capVolume(r.at[i]));
         List<Emitter.Key> keys = new ArrayList<>(); for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], Rise.share(sum, i), r.ball(i, 0, 0, r.at[i].ringA(), r.at[i].ringB())));
-        return new Emitter(Amounts.matter(0, 0, 0, (sum[KEYS] - sum[0]) * r.scale * r.scale), keys, Dust.GREY, 0, 25);
+        double all = (sum[KEYS] - sum[0]) * r.scale * r.scale, foul = clean ? 0 : FOUL;
+        List<Emitter> of = new ArrayList<>(List.of(new Emitter(Amounts.matter(0, 0, 0, (1 - foul) * all), keys, Dust.GREY, 0, 25)));
+        if (foul > 0) of.add(new Emitter(Amounts.matter(0, foul * all, 0, 0), keys, CAP, 0, 25)); return of;
     }
 }
