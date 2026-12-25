@@ -272,6 +272,11 @@ public final class MatterEngine {
 
     /** Round clouds that keep their shape: middle, radius and the finest cells for them, m; five numbers each. */
     public float[] whole = {};
+    /**
+     * Upright columns too thin for the cells that the eye's distance asks for: x, z, foot, top, radius and the widest cells for them, m; six numbers each. A stem two cells wide is a
+     * chain of lumps with holes between.
+     */
+    public float[] thin = {};
     /** Their motion: speed over the ground and half their height, four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     private final float[] roll = new float[32];
@@ -299,12 +304,23 @@ public final class MatterEngine {
         return cell;
     }
 
-    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1, grain(x, y, z, 1)); }
+    /** The widest cells for a box, by the thin columns that meet it. */
+    private float widest(float x, float y, float z, float s, float t, float slack) {
+        float cell = Float.MAX_VALUE;
+        for (int i = 0; i < thin.length; i += 6) {
+            float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack;
+            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * tight);
+        }
+        return cell;
+    }
 
-    private int levelFor(float x, float y, float z, float slack, float grain) {
+    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1, grain(x, y, z, 1), widest(x, y, z, 0, 0, 1)); }
+
+    private int levelFor(float x, float y, float z, float slack, float grain, float widest) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
         while (l < grid.deep - 1 && (MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d || MatterGrid.ACROSS[l + 1] <= grain)) l++;
+        while (l > law.finest && MatterGrid.ACROSS[l] > widest) l--;
         return l;
     }
 
@@ -313,7 +329,7 @@ public final class MatterEngine {
 
     private int levelFor(int level, int x, int y, int z, float slack) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
-        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack));
+        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack), widest(x * s, y * t, z * s, s, t, slack));
     }
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
