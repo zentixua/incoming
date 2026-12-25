@@ -9,26 +9,53 @@ import java.util.function.DoubleUnaryOperator;
  * <p>
  * It lifts dust only where it passes over open ground. The engine gives a column of ground its dust on the first surface
  * under open sky and nowhere else, so nothing rises inside a closed house; smoke and dust still blow in through an opening with the air.
- * No push goes with it.
+ * No push goes with it, unless the wind behind it throws the air near the ground ahead and then up ({@code hurl.csh}): such a front stands up as a wall of lobes.
  *
  * @param r        nodes, m from the point, rising
  * @param arrival  when it comes, s
  * @param duration how long it lifts dust there, s ({@link #rising} of the share of it)
  * @param top      top of the layer it leaves, m
  * @param kinds    the kinds of ground it lifts something from; another gives nothing
+ * @param dusts    the dust each of them gives here, whose colour the front has; by itself the ground's own kind
  * @param fine     by kind and node: fine dust, m² per m² of ground
  * @param coarse   coarse dust
  * @param mist     spray and snow powder
  * @param heat     buoyancy of heated ground, m³/s² (m⁴/s² per m²), given off evenly over {@code warm}
  * @param warm     how long the ground gives its heat, s
+ * @param ahead    how fast the air near the ground is thrown ahead, m/s
+ * @param up       how fast it is thrown up after that, m/s; it lifts the dust to about {@code top}. 0: this front only lifts dust. The throw lasts by {@code duration}, {@link #THROW} at least
  */
-public record Front(double[] r, double[] arrival, double[] duration, double[] top, List<Dust> kinds, double[][] fine, double[][] coarse, double[][] mist,
-                    double[] heat, double warm) {
+public record Front(double[] r, double[] arrival, double[] duration, double[] top, List<Dust> kinds, List<Dust> dusts, double[][] fine, double[][] coarse, double[][] mist,
+                    double[] heat, double warm, double[] ahead, double[] up) {
+    /** Shortest time a throw takes, s: two or three steps. In less, some rings of the ground would be met between two steps and not thrown at all. */
+    public static final double THROW = .25;
+
+    /** One that only lifts dust. */
+    public Front(double[] r, double[] arrival, double[] duration, double[] top, List<Dust> kinds, double[][] fine, double[][] coarse, double[][] mist, double[] heat, double warm) {
+        this(r, arrival, duration, top, kinds, kinds, fine, coarse, mist, heat, warm, new double[r.length], new double[r.length]);
+    }
+
+    /** The same front with a wind that throws the air, by its nodes. */
+    public Front thrown(double[] ahead, double[] up) { return new Front(r, arrival, duration, top, kinds, dusts, fine, coarse, mist, heat, warm, ahead, up); }
+
+    /** The same front whose dust from each of its kinds of ground is one of these. */
+    public Front of(List<Dust> dusts) { return new Front(r, arrival, duration, top, kinds, dusts, fine, coarse, mist, heat, warm, ahead, up); }
+
     public Front {
         kinds = List.copyOf(kinds);
+        dusts = List.copyOf(dusts);
         if (r.length < 2) throw new IllegalArgumentException("a front needs two distances");
         for (int i = 1; i < r.length; i++) if (!(r[i] > r[i - 1])) throw new IllegalArgumentException("distances out of order: " + r[i - 1] + ", " + r[i]);
-        if (fine.length != kinds.size() || coarse.length != kinds.size() || mist.length != kinds.size()) throw new IllegalArgumentException("a row for each kind of ground");
+        if (fine.length != kinds.size() || coarse.length != kinds.size() || mist.length != kinds.size() || dusts.size() != kinds.size()) throw new IllegalArgumentException("a row for each kind of ground");
+        if (ahead.length != r.length || up.length != r.length) throw new IllegalArgumentException("a throw for each distance");
+        duration = duration.clone();
+        for (int i = 0; i < r.length; i++) if (up[i] > 0) duration[i] = Math.max(duration[i], THROW);
+    }
+
+    /** Whether it drives the air anywhere. */
+    public boolean throwing() {
+        for (double v : up) if (v > 0) return true;
+        return false;
     }
 
     /** Share of a place's dust in the air after share {@code s} of the time it is lifted ({@code wave.csh} has the same): early quickly, then as the wind dies. */
@@ -39,19 +66,19 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
 
     /**
      * The same front where a metre is {@code scale} blocks and all lasts as many times longer, coming when {@code arrival} says: s at blocks
-     * from the point. A square metre gives the same dust; the layers are lower with the scale.
+     * from the point. A square metre gives the same dust; the layers are lower with the scale, the air is thrown as fast.
      */
     public Front scaled(double scale, DoubleUnaryOperator arrival) {
         double[] at = new double[r.length], when = new double[r.length], lasts = new double[r.length], high = new double[r.length], warms = new double[r.length];
         for (int i = 0; i < r.length; i++) {
             at[i] = r[i] * scale; when[i] = arrival.applyAsDouble(at[i]); lasts[i] = duration[i] * scale; high[i] = top[i] * scale; warms[i] = heat[i] * scale * scale;
         }
-        return new Front(at, when, lasts, high, kinds, fine, coarse, mist, warms, warm);
+        return new Front(at, when, lasts, high, kinds, dusts, fine, coarse, mist, warms, warm, ahead, up);
     }
 
     /** The same front over ground soaked by rain: grains that stick together stay where they lie, powder and warmth go up as before. */
     public Front soaked() {
-        return new Front(r, arrival, duration, top, kinds, new double[kinds.size()][r.length], new double[kinds.size()][r.length], mist, heat, warm);
+        return new Front(r, arrival, duration, top, kinds, dusts, new double[kinds.size()][r.length], new double[kinds.size()][r.length], mist, heat, warm, ahead, up);
     }
 
     /** Dust thinner than this optical depth, seen from above, gets no bricks. */
@@ -81,6 +108,12 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
         int i = node(at);
         double f = (at - r[i]) / (r[i + 1] - r[i]);
         return mix(arrival, i, f) + mix(duration, i, f);
+    }
+
+    /** The dust it gives over this kind of ground. */
+    public Dust dust(Dust kind) {
+        int k = row(kind);
+        return k < 0 ? kind : dusts.get(k);
     }
 
     /** Its row for this kind of ground; -1: none. */

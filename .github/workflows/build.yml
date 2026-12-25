@@ -442,6 +442,11 @@ jobs:
         timeout-minutes: 6
         run: tools/matter_lab/run.sh eaves "$RUNNER_TEMP/eaves"
 
+      # On the CPU display, a minute or two: dust under a great burst's front runs ahead, then up, then stands as high as its crest, at the speeds of a film's wave.
+      - name: Great front throws its dust ahead and up
+        timeout-minutes: 8
+        run: tools/matter_lab/run.sh surge "$RUNNER_TEMP/surge" check=1 trees=0 finest=2 slots=256 from=1.5
+
       - uses: astral-sh/setup-uv@v6
       # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
       # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).

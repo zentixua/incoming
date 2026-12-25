@@ -1,12 +1,13 @@
 // The fronts' maps (Waves.java): what a wave finds on the ground and when it comes.
 layout(binding = 5) uniform sampler2DArray GROUND;  // by wave: surface height, fine and coarse dust of a square metre, top of its layer + 1000 by the ground's kind
-layout(binding = 6) uniform sampler2DArray COURSE;  // by distance: arrival, seconds it lasts, buoyancy a square metre of heated ground gives (m3/s2) and the seconds it takes
+layout(binding = 6) uniform sampler2DArray COURSE;  // by distance: arrival, seconds it lasts, buoyancy a square metre of heated ground gives (m3/s2) and the seconds it takes; second row: thrown.glsl
 layout(binding = 7) uniform sampler2DArray LARGE;   // the same for wide waves, layers from 16 on
 uniform vec4 WAT[16], WAGE[16]; uniform int WAVES;  // centre xz, reach, layer | age at the step's ends
-vec4 course(int k, float r) {
+vec4 course(int k, float r, int row) {
     float n = r / WAT[k].z * 64. - .5; int i = int(max(floor(n), 0.)), l = int(WAT[k].w);
-    return mix(texelFetch(COURSE, ivec3(i, 0, l), 0), texelFetch(COURSE, ivec3(min(i + 1, 63), 0, l), 0), clamp(n - float(i), 0., 1.));
+    return mix(texelFetch(COURSE, ivec3(i, row, l), 0), texelFetch(COURSE, ivec3(min(i + 1, 63), row, l), 0), clamp(n - float(i), 0., 1.));
 }
+vec4 course(int k, float r) { return course(k, r, 0); }
 // Height, fine, coarse, top between the map's places; the kind is the nearest one's.
 vec4 ground(int k, vec2 q, out int kind) {
     int l = int(WAT[k].w); vec2 p = (q / WAT[k].z * .5 + .5) * (l < 16 ? 128. : 512.) - .5, b = floor(p), f = p - b; vec4 s = vec4(0); kind = 0;

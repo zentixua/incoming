@@ -4,6 +4,7 @@
 #include vel
 #include source
 #include waves
+#include thrown
 // The dust and heat the fronts lift from the ground they pass, in place.
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(rgba16f, binding = 1) uniform image3D O2;
@@ -13,15 +14,16 @@ layout(std430, binding = 3) buffer Lifted { uint low, high; };
 shared uint gL, gW;       // parts, and whole 32 m2: a coarse group under a great wave lifts more than one word of parts holds
 uniform vec4 KIND[12];     // by ground: red, blue of its dust; share that is mist, share of the heat it took that it gives back
 float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - exp(-2. * x) * (y * y / 2. - y / 2. + .25)) / .216166; } // DustModel.lifted
+const float LOW = .25;     // presentation: dust that is thrown is born in this lowest part of its layer, a cell at least, and the air carries it to the crest
 void lift() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
     float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 s = vec4(0), s2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;
     vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5);
     for (int k = 0; k < WAVES; k++) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
-        vec4 t = course(k, r); float share = lifted((WAGE[k].y - t.x) / t.y) - lifted((WAGE[k].x - t.x) / t.y), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
+        vec4 t = course(k, r), th = thrown(k, r); if (th.y > 0.) t.x += late(q, th.z) * t.y; float share = lifted((WAGE[k].y - t.x) / t.y) - lifted((WAGE[k].x - t.x) / t.y), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
         if (share <= 0. && warm <= 0.) continue;
-        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), in_ = min(lo + h.y, g.x + top) - max(lo, g.x);
+        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(th.y > 0. ? max(LOW * g.w, h.y) : g.w, .5), in_ = min(lo + h.y, g.x + top) - max(lo, g.x);
         if (in_ <= 0.) continue;
         // only under open air: the map of surfaces is too coarse for the walls of a room
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
