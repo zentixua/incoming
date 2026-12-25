@@ -88,9 +88,6 @@ vec3 within(int b, bool walls, vec3 c, out bool apart) {
 vec3 cellsOf(int b, vec3 x) { return x / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.; }          // a place in the brick's cells
 vec3 nodeOf(int b, int high) { return vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1.; }
 vec4 cellAt(int b, vec3 c, int high, out bool apart) { bool w = walled(b); return textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + within(b, w, c, apart)) / SZ, high), 0.); }
-// The light in dense matter is that of the air before its face (light.csh), and grows weaker with what the ray has met. dense: optical depth of a cell, by a size of cells that has no step
-// where a level ends: there the picture had a straight edge.
-float deeper(float dense, float T) { return -log(max(T, .05)) * smoothstep(.5, 1.5, dense); }
 // The sky's light on matter that a fire lights too. The blue of a night is what the eye makes of light too weak for colour: beside a fire it sees the
 // flame's own hue, and what the sky adds is faint and grey; so it is wherever the eye looks, once the fire's light reaches it. Added as it is, the
 // blue turned every cloud lit by a fire pink and violet. By day nothing changes, and the program of the day has none of it.
@@ -215,10 +212,9 @@ void main() {
                 a = cellAt(h, c, high, apart); READ(1);
             }
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
-#ifdef FRONT
-            float size_ = textureLod(GLOW, lc, 0.).w; READ(1);
+#ifndef FRONT
+            li.x += 1e-5 * size_;                               // nothing to the eye: used here, size_ lets the compiler do with 96 registers and not 112 (registers.py)
 #endif
-            li.x += deeper(fl.w * size_, T);
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;

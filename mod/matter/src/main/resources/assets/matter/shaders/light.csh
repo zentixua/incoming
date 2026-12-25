@@ -66,17 +66,18 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
     }
     return o;
 }
-// How far of n cells of level L the way from p along d is open: a closed face, or blocks, shut it.
-float way(vec3 p, vec3 d, int L, int n) {
-    int b0 = finest(L, p); READ(1); if (b0 < 0) return float(n); ivec3 g0 = ivec3(floor(p / CELL[br[b0].org.w]));
-    for (int i = 1; i <= n; i++) {
-        vec3 x = p + d * float(i); int b = finest(L, x); READ(1); if (b < 0) return float(n);
-        ivec3 g = ivec3(floor(x / CELL[br[b].org.w]));
-        if (br[b0].org.w == br[b].org.w) for (int a = 0; a < 3; a++) if (g[a] != g0[a]) { if ((d[a] > 0. ? shut(b, g, a) : shut(b0, g0, a)) < .5) return float(i - 1); }
-        READ(1); if (texelFetch(A, tex(b, g - br[b].org.xyz * 16), 0).w < .5) return float(i - 1);
-        b0 = b; g0 = g;
+// How far the way from p along d is open, in parts of d, n at most: cell by cell, for a closed face, or blocks, shut it.
+float way(vec3 p, vec3 d, int L, float n) {
+    vec3 h = CELL[L], g = p / h, one = 1. / max(abs(d / h), vec3(1e-6)), f = fract(g), t = mix(f, 1. - f, greaterThan(d, vec3(0))) * one; ivec3 q = ivec3(floor(g)), s = ivec3(sign(d)), g0 = q, g1;
+    vec4 a0 = vec4(1), a1; int b0 = finest(L, p), b; if (b0 >= 0) { g0 = ivec3(floor(p / CELL[br[b0].org.w])); a0 = texelFetch(A, tex(b0, g0 - br[b0].org.xyz * 16), 0); } READ(2);
+    for (int i = 0; i < 20; i++) {
+        int a = t.x <= t.y && t.x <= t.z ? 0 : t.y <= t.z ? 1 : 2; float at = t[a]; if (at >= n) return n;
+        q[a] += s[a]; t[a] += one[a]; vec3 x = (vec3(q) + .5) * h; b = finest(L, x); READ(2); if (b < 0) return at;
+        g1 = ivec3(floor(x / CELL[br[b].org.w])); a1 = texelFetch(A, tex(b, g1 - br[b].org.xyz * 16), 0);
+        if (a1.w < .5 || b0 >= 0 && br[b0].org.w == br[b].org.w && g1 != g0 && (d[a] > 0. ? a1[a] : a0[a]) < .5) return max(at - .02, 0.);
+        b0 = b; g0 = g1; a0 = a1;
     }
-    return float(n);
+    return 0.;
 }
 void meet(int bi, vec3 c, float m) {        // the eighths this node speaks for
     for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[(HIGH * int(SZ.x * SZ.y * SZ.z / 5832. + .5) + bi) * 8 + i], floatBitsToUint(m)); }
@@ -152,7 +153,8 @@ void main() {
     // A face has the light of the air before it, not of the dark inside: from out of the matter, the shortest way in cells, by where it thins. Taken towards the eye, a face that stands aslant had
     // the light of a place still inside: a cloud under a high sun was lit only where it faces the viewer, with straight edges
     float face = smoothstep(.5, 1.5, m * size) * min(length(thin) / max(look.w, 1e-9) * 3., 1.);
-    if (face > .05) { vec3 d = normalize(thin) * h * size / h.x; p += d * min(way(p, d, L, 3), 3. * face); }
+    // A fire's light is taken at the node itself: it stands near, and a few cells out it is another light
+    vec3 own = p; if (face > .05) { vec3 d = normalize(thin) * h * size / h.x; p += d * way(p, d, L, 3. * face); }
     vec4 over, by; if (RIM == 1 && lit && coarser(bi, c, over, by)) { sun = over.x; sky = over.y; low = over.w; glow = by.rgb; size = by.w; m = max(m, over.z); }
     else if (lit && (held < 0 || live[held].near == 0u)) {
         sun = min(depth(p, SUN, L, 5, 5, 1e9), NONE - 1.);
@@ -175,12 +177,12 @@ void main() {
         low = exp(-.42 * down) * exp(-.42 * under); pale = 1.;
         }
         for (int i = 0; i < min(nBall.x, 64); i++) {
-            vec3 e = ball[i].p.xyz - p; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
+            vec3 e = ball[i].p.xyz - own; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
             if (r < R) w = 1. - .5 * r / R;
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * w < 2e-3) continue;
-            glow += ball[i].c.rgb * w * exp(-.42 * depth(p, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
+            glow += ball[i].c.rgb * w * exp(-.42 * depth(own, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
         }
-        if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(p, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
+        if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(own, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
         // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice

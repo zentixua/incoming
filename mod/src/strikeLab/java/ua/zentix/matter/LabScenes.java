@@ -201,9 +201,10 @@ final class LabScenes {
 
     /**
      * A dense ball of cloud under a sun in the zenith, seen from the side: the sun is on all of its upper half, on the walls that stand in it too, whichever way they face. Fails where, a little over its
-     * middle, less than {@code off} of the light that its top has over its shaded underside is seen.
+     * middle, less than {@code off} of the light that its top has over its shaded underside is seen. Without lumps, whose creases are dark by intent.
      */
     static void sunny(File out, Map<String, String> set) throws Exception {
+        MatterPicture.defines = java.util.stream.Stream.concat(Arrays.stream(MatterPicture.defines), java.util.stream.Stream.of("PLAIN")).toArray(String[]::new);
         LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, (int) f(set, "slots", 300), out); MatterEngine e = lab.engine;
         float r = 800, far = 5000, wide = 24; double worst = 1; e.vast = true; e.law.angle = f(set, "angle", .011f); for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 2000, -far); lab.width = 480; lab.height = 480; lab.light = MatterLab.Light.of("noon");
         for (int k = 0; k < 4; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(0, 2000, 0, Shape.ball(0, 0, 0, r), new Amounts(0, f(set, "dust", 1e8f), 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
@@ -214,7 +215,7 @@ final class LabScenes {
             double top = light(i, 0, .6 * r, .1 * r, metre), under = light(i, 0, -.6 * r, .1 * r, metre);
             for (double side = -.6; side < .7; side += .3) { double is = (light(i, side * r, .2 * r, .12 * r, metre) - under) / (top - under); System.out.printf(Locale.ROOT, "sunny from %d, %+.1f aside: %.3f%n", turn, side, is); worst = Math.min(worst, is); }
         }
-        boolean good = worst > f(set, "off", .5f); System.out.printf(Locale.ROOT, "%s: at least %.3f of the light of the top%n", good ? "sunny" : "FAILED sunny", worst); if (!good) System.exit(1);
+        boolean good = worst > f(set, "off", .8f); System.out.printf(Locale.ROOT, "%s: at least %.3f of the light of the top%n", good ? "sunny" : "FAILED sunny", worst); if (!good) System.exit(1);
     }
 
     /** Mean light of the picture's square {@code half} m round a place beside and over its middle. */

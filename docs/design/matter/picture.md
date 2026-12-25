@@ -62,8 +62,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
 Nodes two cells apart, 10³ a brick. The sun's depth, five sky directions, the sunlit ground below, and up to 64 balls of
 light are each traced through matter and block faces; a closed face shuts the way, so a room is lit through its door. A
 node inside a block answers for the air beside it. In dense matter a node near a face takes the light of the air before that
-face: it looks for it up to three cells out, the way the matter thins, as far as no block shuts the way, and the march makes it
-weaker with what the ray has met. Not towards the eye: a face that stands aslant then has the light of a place still inside, and a
+face: it looks for it up to three cells of the picture's size out, the way the matter thins, cell by cell as far as no face or
+block shuts the way. A fire's and a lamp's light it takes at its own place, for they stand near. Not towards the eye: a face that stands aslant then has the light of a place still inside, and a
 cloud under a high sun is lit only where it faces the viewer, with straight edges (`run.sh sunny`). The air beside matter has
 its light too, for a face lies between nodes in the matter and nodes in the air. The march adds what a node cannot hold: the billow's own shade toward the
 sun and in its creases.
