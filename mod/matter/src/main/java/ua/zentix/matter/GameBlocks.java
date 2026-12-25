@@ -267,12 +267,15 @@ final class GameBlocks implements MatterBlocks {
 
     interface Open { boolean at(int x, int y, int z); }
 
-    /** First surfaces under a brick's cells and one beside them, sampled up to 4 × 4 a cell, with the least and most over each cell and over all. */
+    /** First surfaces under a brick's cells and one beside them, sampled at {@link #points} a cell's side, with the least and most over each cell and over all. */
     static final class Columns {
         final int k, n; int highest; final long made = System.nanoTime(); private final int l, bx, bz; private final java.util.function.IntBinaryOperator top; private int cell; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
 
+        /** One a block, up to 4; in cells of 64 m and more 2: each asks for the ground of a chunk of its own there, and a great burst opens a hundred such columns of bricks at once. */
+        static int points(int l) { return MatterGrid.ACROSS[l] >= 64 ? 2 : (int) Math.clamp(MatterGrid.ACROSS[l], 1, 4); }
+
         Columns(int l, int bx, int bz, java.util.function.IntBinaryOperator top) {
-            this.l = l; this.bx = bx; this.bz = bz; this.top = top; k = (int) Math.clamp(MatterGrid.ACROSS[l], 1, 4); n = 19 * k; h = new int[n * n];
+            this.l = l; this.bx = bx; this.bz = bz; this.top = top; k = points(l); n = 19 * k; h = new int[n * n];
         }
 
         /** Asks for the surfaces eight by eight until {@code enough} says so; whether all are known. */

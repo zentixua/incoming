@@ -49,7 +49,7 @@ public final class Matter {
      * a double step does not show between frames beside the cloud either. */
     static final double EARLY = 4;
 
-    /** Whether something of this age, s, needs the short steps; {@code wave}: when its front has passed. */
+    /** Whether something of this age, s, needs the short steps; {@code wave}: when its front has passed the eye. */
     static boolean early(double age, double wave) { return age > -2 * STEP && age < Math.max(EARLY, wave); }
     /**
      * Seconds of one step while a sudden event inside a building throws its matter. In a room of 9 m a whole step takes more out of a cell than it
@@ -648,7 +648,7 @@ public final class Matter {
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0;
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
-            step = coarse || !past && !EXACT && behind > LAG || events.stream().noneMatch(s -> !s.steady && early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().end())) ? 2 * STEP : STEP;
+            step = coarse || !past && !EXACT && behind > LAG || events.stream().noneMatch(s -> !s.steady && early(s.age(t, now), s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z)))) ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
             // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
             if (whole && step == STEP && Pairs.begins(now, t + STEP, false)) step = 2 * STEP;

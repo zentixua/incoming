@@ -8,8 +8,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WavesTest {
+    /** A nuclear front asks for the short steps until it has passed the eye, not while the ground it warmed gives its heat for a minute more. */
+    @Test
+    void aFrontAsksForShortStepsUntilItHasPassedTheEye() {
+        double[] nothing = {0, 0, 0}, warm = {1, 1, 0};
+        Front law = new Front(new double[]{100, 1100, 8100}, new double[]{0, 2, 22}, new double[]{.5, 1, 2}, nothing, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
+        assertEquals(62, law.end(), 1e-9);
+        assertEquals(.5, law.passes(0), 1e-9); assertEquals(1.75, law.passes(600), 1e-9); assertEquals(13.5, law.passes(4600), 1e-9); assertEquals(24, law.passes(20_000), 1e-9);
+        assertTrue(Matter.early(5, law.passes(4600))); assertFalse(Matter.early(5, law.passes(600))); assertTrue(Matter.early(3, law.passes(600)));
+    }
+
     /** More kinds of ground than the shader's table holds: the nearest one of the same behaviour stands in. */
     @Test
     void aFullTableOfGroundKindsTakesTheNearest() {
