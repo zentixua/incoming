@@ -74,7 +74,7 @@ const float KNOB = 5., ROUND = 1., TURNED = .6, NEAR_ = .3, DEEP = .4, CREASE = 
 const float FULL = 3.;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over.
-const float SUNNY = .78, OPEN = .35, WITHIN = .7;
+const float SUNNY = .78, OPEN = .42, WITHIN = .7;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
 vec3 within(int b, bool walls, vec3 c, out bool apart) {
@@ -224,7 +224,7 @@ void main() {
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
-            float vast_ = smoothstep(10., 30., size_), shut = mix(1., SUNNY, vast_), slope = 0.;
+            float vast_ = smoothstep(10., 30., size_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }

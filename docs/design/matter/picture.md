@@ -27,6 +27,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
     It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob.
   - Only the bottom of a crease is dark (`DEEP`, `CREASE`, `DIM`), to a limit: a wide hollow was a black crescent.
   - A cell that nobody sees through is full, however much denser its neighbours are (`FULL`): by the share e / m alone gas beside a dense stem was cut away, a stem came out half as wide, and a second cap in pieces.
+  - Nothing of a cell is spread over its parent's (`WIDE`): beside a body full to its edge the parent's mean of it stood as a flat slab over the cap.
   - The sky (`OPEN`), the ground and the light inside (`WITHIN`) give less: half of the brightness was the sky's, the same from all sides, and the cap was flat and pale.
 - The noise is read where the gas was when its phase began. A sheared lump is a hair within half a second (a ring's shear is 5-10
   per second), so a lump follows its own gas only for a while: its way apart from the bulk's (the flow three levels coarser) fades with 0.25 s
