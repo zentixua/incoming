@@ -635,7 +635,7 @@ public final class Matter {
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.whole = whole(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.whole = whole(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes

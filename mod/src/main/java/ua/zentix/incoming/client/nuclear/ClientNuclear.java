@@ -485,6 +485,13 @@ public final class ClientNuclear {
         return DETONATIONS.containsKey(id);
     }
 
+    /** How high above the ground the clouds here had mixed the air {@code ago} s before this frame, blocks ({@link Mushroom#stirred}). */
+    public static double stirred(double ago) {
+        double most = 0;
+        for (Active a : DETONATIONS.values()) { Detonation d = a.d; most = Math.max(most, Mushroom.stirred(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), age(d.id()) - ago)); }
+        return most;
+    }
+
     /** Motion age M of detonation {@code id} as this frame shows it, s: what it put into the air is as old; NaN: unknown here. */
     public static double age(int id) {
         Active a = DETONATIONS.get(id);

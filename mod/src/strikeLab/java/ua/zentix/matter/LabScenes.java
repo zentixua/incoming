@@ -162,13 +162,13 @@ final class LabScenes {
     }
 
     /**
-     * An even wind over flat ground, whose surface parts the coarse cells, stays even across every edge of every level while the eye comes near and leaves and bricks are born and go.
+     * A steady wind over flat ground, whose surface parts the coarse cells, its lowest 60 m mixed, stays as it is across every edge of every level while the eye comes near and leaves and bricks are born and go.
      * Fails where the air of one is more than {@code off} of the wind away from it.
      */
     static void even(Map<String, String> set) throws Exception {
         LabWorld w = new LabWorld(-64, -64, 128, 128, 40, 90); int base = (int) f(set, "base", 65); w.hills = (x, z) -> base; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills);
         MatterLab lab = new MatterLab(w, (int) f(set, "slots", 256), new File(".")); MatterEngine e = lab.engine; float dt = f(set, "dt", .05f), end = f(set, "end", 3); double worst = 0; int steps = Math.round(end / dt);
-        e.law.ground = base; e.law.windX = f(set, "wind", 12); e.law.windZ = f(set, "windz", -7); e.law.finest = (int) f(set, "finest", 1); e.vast = f(set, "vast", 1) > 0; for (double[] a : e.gusts.a) Arrays.fill(a, 0);
+        e.law.ground = base; e.law.windX = f(set, "wind", 12); e.law.windZ = f(set, "windz", -7); e.law.stirred = f(set, "stirred", 60); e.law.finest = (int) f(set, "finest", 1); e.vast = f(set, "vast", 1) > 0; for (double[] a : e.gusts.a) Arrays.fill(a, 0);
         for (int k = 0; k < steps; k++) {
             List<Release> now = new ArrayList<>(); float far = Math.abs(2f * k / steps - 1) * f(set, "far", 300); e.eye(0, base + 15, -20 - far);
             if (k == 0) now.add(new Release(0, base, 0, Shape.disc(0, 0, 0, 30, 12), new Amounts(50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TOWN.dust, false));

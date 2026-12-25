@@ -54,6 +54,7 @@ final class LabMushroom {
             if (t < 2 - 1e-3) now.add(new Release(X, base, Z, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
             for (Emitter o : all) { Release l = Release.of(o, X, base, Z, t, t + dt); if (l != null) now.add(l); }
             if (storm != null) for (Emitter o : storm.give(t, dt, 7 + n)) { Release l = Release.of(o, X, base, Z, 0, dt); if (l != null) now.add(l); }
+            e.law.stirred = (float) Mushroom.stirred(kt, hob, surface, size, pace, t) * LabScenes.f(set, "stirs", 1);
             Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius(), (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(cap.radius())} : new float[0]; e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && e.time() >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
@@ -198,7 +199,7 @@ final class LabMushroom {
         for (Brick b : e.grid.at) if (b != null) for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
             if (held(b, x, y, z)) continue; int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * w + b.slot % e.ax * MatterEngine.PAD + x + 1);
             double up = MatterGrid.UP[b.level], low = (b.y * 16 + y) * up - e.law.ground, hi = Math.max(low + up, .5); low = Math.clamp(low, 0, hi - .1);
-            double is = (Math.pow(hi, 1.15) - Math.pow(low, 1.15)) / (1.15 * (hi - low) * Math.pow(e.law.windHeight, .15));
+            double is = ua.zentix.matter.source.WindProfile.mean(low, hi, e.law.stirred);
             for (int k = 0; k < 3; k++) if (a.get(i + k) > 0) { double d = Math.abs(u.get(i + k) - (k == 0 ? e.law.windX * is : k == 1 ? 0 : e.law.windZ * is)) / all; if (!Double.isFinite(d)) d = 1e9; if (d > most[b.level]) { most[b.level] = d; where[b.level] = String.format(Locale.ROOT, "along %d %.2f, wind %.2f, brick %d %d %d cell %d %d %d, open %.3f", k, u.get(i + k), k == 0 ? e.law.windX * is : k == 1 ? 0 : e.law.windZ * is, b.x, b.y, b.z, x, y, z, a.get(i + k)); } }
         }
         return most;

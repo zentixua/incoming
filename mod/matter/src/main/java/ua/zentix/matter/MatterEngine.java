@@ -31,6 +31,8 @@ public final class MatterEngine {
     public static final class Law {
         /** World wind at {@link #windHeight} above {@link #ground}, m/s. */
         public float windX, windZ, windHeight = 10, ground;
+        /** The lowest air is mixed up to this height above {@link #ground}, m, and its wind even there ({@link ua.zentix.matter.source.WindProfile}): 0 to 100. */
+        public float stirred;
         public float confinement = 0, dustWeight = .03f, fall = .95272726f, stable = 1.5e-4f;
         /** Heat radiated by hot matter, by its buoyancy, 1/s per m/s²: none, the sources give what is left after radiation. */
         public float cooling;
@@ -686,7 +688,7 @@ public final class MatterEngine {
 
     void air(MatterGl.Program q, float dt) { q.use(); q.f("DT", dt); wind(q); }
 
-    private void wind(MatterGl.Program q) { q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); gusts.give(q, law.windX, law.windZ); }
+    private void wind(MatterGl.Program q) { q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); q.f("STIRRED", law.stirred); gusts.give(q, law.windX, law.windZ); }
 
     private void upload(List<Release> now) {
         int n = Math.min(now.size(), MOST);

@@ -68,7 +68,7 @@ final class LabRooms {
         for (Brick b : e.grid.at) {
             if (b == null || !java.util.Arrays.stream(b.child).allMatch(java.util.Objects::isNull)) continue; int y = (int) Math.floor(at / MatterGrid.UP[b.level]) - 16 * b.y; if (y < 0 || y > 15) continue; double up = (y + 1 + 16 * b.y) * MatterGrid.UP[b.level] - at, sum = 0;
             for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) { sum += v.get(4 * (b.slot % ax * pad + 1 + x + ax * pad * (b.slot / ax % ay * pad + 1 + y + ay * pad * (b.slot / (ax * ay) * pad + 1 + z)))); }
-            double off = Math.abs(sum / 256 / (wind * Math.pow(up / 10, .15) / 1.15) - 1); most = Double.isFinite(off) ? Math.max(most, off) : 1e9;
+            double off = Math.abs(sum / 256 / (wind * ua.zentix.matter.source.WindProfile.mean(0, up, 0)) - 1); most = Double.isFinite(off) ? Math.max(most, off) : 1e9;
         }
         org.lwjgl.system.MemoryUtil.memFree(v); return most;
     }

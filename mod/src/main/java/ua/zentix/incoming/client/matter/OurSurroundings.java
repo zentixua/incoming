@@ -12,6 +12,7 @@ import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.far.ClientStrikeClouds;
 import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.FireSmoke;
+import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.nuclear.FireStorms;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.compat.FlashbackReplay;
@@ -27,7 +28,7 @@ final class OurSurroundings extends OurLand implements Surroundings {
     @Override
     public Wind wind(ClientLevel level, double ago) {
         var w = ua.zentix.base.api.Wind.at(level.getGameTime() - Math.round(ago * 20)).low();
-        return new Wind(w.x() * w.speed(), w.z() * w.speed());
+        return new Wind(w.x() * w.speed(), w.z() * w.speed(), ClientNuclear.stirred(ago));
     }
 
     /** The sun as our own sky has it: a detonation's top sees it longer, a flash dims it for the eye. */

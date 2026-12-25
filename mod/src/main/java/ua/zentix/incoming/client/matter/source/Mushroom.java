@@ -10,6 +10,7 @@ import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
+import ua.zentix.matter.source.WindProfile;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,6 +70,21 @@ public final class Mushroom {
         return new Emitter(Amounts.NONE, keys, Dust.GREY, 0, 0)::shape;
     }
 
+    /**
+     * Height of the mixed air at the ground over the cloud's own (est.): the air drawn in runs along the ground about as fast as the cloud rises, its friction speed is .05
+     * of that, and it mixes upward at .4 of the friction speed; the rest is the blast wave's stirring.
+     */
+    private static final double STIRS = .03;
+
+    /**
+     * How high above the ground the cloud has mixed the lowest air, blocks, {@code age} s of the engine after the burst: all of its wind is one there. Without it the cloud winds up
+     * the slower air of the ground in its ring, and one side climbs over the other. It settles while the cloud disperses.
+     */
+    public static double stirred(double kt, double hob, boolean surface, double scale, double pace, double age) {
+        double t = age * pace, risen = CloudModel.stabilizationSeconds(kt), life = MushroomModel.lifeSeconds(kt); if (!(t > 0) || t >= life) return 0;
+        return Math.min(WindProfile.EVEN, STIRS * scale * MushroomModel.shape(Math.max(Math.min(t, risen), .05), kt, Math.max(0, hob), surface).capY()) * Math.min(1, (life - t) / (life - risen));
+    }
+
     /** Of the cloud at one moment, blocks and seconds of the engine, by the air it has taken in, not yet widened by the thin air of the height: middle, radius across, half height, speed. */
     record Body(double y, double r, double half, double w) {
         double volume() { return 4 / 3. * Math.PI * r * r * half; }
@@ -101,7 +117,7 @@ public final class Mushroom {
         double high(int i) { return ball.capY() + (at[i].capY() - ball.capY()) * (1 - Math.exp(-age[i] / start)); }
 
         /** Wind at the cloud's height over that at 10 m. */
-        double aloft(int i) { return Math.pow(Math.clamp(high(i) * scale, .5, 1e4) / 10, .15); }
+        double aloft(int i) { return WindProfile.at(high(i) * scale); }
 
         /** At {@code t} s of the law, metres. */
         MushroomModel.Shape law(double t) { return MushroomModel.shape(Math.max(t, .05), kt, hob, surface); }
