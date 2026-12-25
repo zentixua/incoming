@@ -74,7 +74,7 @@ const float FULL = 3.;
 const float KNOB = 4., KNOBS = 1.5, AWAY = .6, CREASE = 4., DIM = 2., SHADE = .7;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over. ROUND: how much of the sun a knob's far side loses against the side turned to it; without it the lit sides were all one flat bright patch
-const float SUNNY = 1.47, OPEN = .5, WITHIN = .7, ROUND = .5;
+const float SUNNY = 1.8, OPEN = .3, WITHIN = .7, ROUND = .5;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
 vec3 within(int b, bool walls, vec3 c, out bool apart) {

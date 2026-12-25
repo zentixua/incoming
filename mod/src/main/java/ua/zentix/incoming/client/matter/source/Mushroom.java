@@ -281,7 +281,7 @@ public final class Mushroom {
     private static double touches(double kt, double hob, boolean surface) { return 1 - Math.clamp((hob / MushroomModel.shape(1, kt, Math.max(0, hob), surface).capR() - 1) / .4, 0., 1.); }
 
     /** The stem climbs so much faster than the cap under which it stands, and its radius of the ball's under a ball that lies on the ground (est., by film of Dog and of Grable at 12 s). */
-    private static final double CLIMBS = 1.7, SLIM = .21;
+    private static final double CLIMBS = 1.7, SLIM = .145;
     /** How long the ground feeds it, of the cap's roll-up (est.). */
     private static final double FEEDS = 4;
 
