@@ -62,7 +62,7 @@ final class LabMushroom {
             if (List.of(set.getOrDefault("states", "").split(":")).contains(String.valueOf(Math.round(e.time()))) && Math.abs(e.time() - Math.round(e.time())) < dt / 2) LabState.save(e, "mushroom", new File(out, "mushroom-" + Math.round(e.time()) + ".state"));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
                 shot++; profile(e, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(e.time()).x()).average().orElse(0));
-                lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(X, base + 30, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50)); else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); } lab.save("mushroom", 4);
+                lab.frames = 4; float law = (float) CloudModel.top(e.time() * pace, hob, kt, surface) * size; if (set.containsKey("eye")) lab.shoot(X, base + 30, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50)); else if (set.containsKey("yaw")) { for (String y : set.get("yaw").split(":")) { double turn = Math.toRadians(Float.parseFloat(y)); lab.shoot(X + 6000 * (float) Math.sin(turn), base + 185, Z - 6000 * (float) Math.cos(turn), X, base + 1650, Z, 19); } } else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); } lab.save("mushroom", 4);
             }
         }
     }

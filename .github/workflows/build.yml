@@ -432,6 +432,11 @@ jobs:
         timeout-minutes: 4
         run: tools/matter_lab/run.sh calm "$RUNNER_TEMP/calm"
 
+      # On the CPU display, seconds: the sun in the zenith is on all of a cloud's upper half, whichever way it faces (.55 of the top's light at least; -.10 where the light was taken towards the eye).
+      - name: Sunlit cloud on every side
+        timeout-minutes: 4
+        run: tools/matter_lab/run.sh sunny "$RUNNER_TEMP/sunny"
+
       - uses: astral-sh/setup-uv@v6
       # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
       # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).

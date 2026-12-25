@@ -16,6 +16,8 @@ import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.warhead.BuriedBlast;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -195,6 +197,31 @@ final class LabScenes {
             System.out.println(b);
         }
         double held = e.held(null)[0] / given; boolean good = worst >= 0 && worst < f(set, "off", .005f) && Math.abs(held - 1) < .01; System.out.printf(Locale.ROOT, "%s: %.4f off, %.4f of the matter there%n", good ? "calm" : "FAILED calm", worst, held); if (!good) System.exit(1);
+    }
+
+    /**
+     * A dense ball of cloud under a sun in the zenith, seen from the side: the sun is on all of its upper half, on the walls that stand in it too, whichever way they face. Fails where, a little over its
+     * middle, less than {@code off} of the light that its top has over its shaded underside is seen.
+     */
+    static void sunny(File out, Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, (int) f(set, "slots", 300), out); MatterEngine e = lab.engine;
+        float r = 800, far = 5000, wide = 24; double worst = 1; e.vast = true; e.law.angle = f(set, "angle", .011f); for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 2000, -far); lab.width = 480; lab.height = 480; lab.light = MatterLab.Light.of("noon");
+        for (int k = 0; k < 4; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(0, 2000, 0, Shape.ball(0, 0, 0, r), new Amounts(0, f(set, "dust", 1e8f), 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+        for (int turn : new int[]{0, 30, 45}) {
+            double a = Math.toRadians(turn); float[] c = {far * (float) Math.sin(a), 2000, -far * (float) Math.cos(a), 0, 2000, 0, wide}; BufferedImage i = null; e.eye(c[0], c[1], c[2]); lab.screen().forget();
+            for (int k = 0; k < 16; k++) i = lab.frame(c, k == 0 ? null : c, k, 0, k == 15);
+            ImageIO.write(i, "png", new File(out, "sunny" + turn + ".png")); double metre = lab.height / 2. / (far * Math.tan(Math.toRadians(wide / 2)));
+            double top = light(i, 0, .6 * r, .1 * r, metre), under = light(i, 0, -.6 * r, .1 * r, metre);
+            for (double side = -.6; side < .7; side += .3) { double is = (light(i, side * r, .2 * r, .12 * r, metre) - under) / (top - under); System.out.printf(Locale.ROOT, "sunny from %d, %+.1f aside: %.3f%n", turn, side, is); worst = Math.min(worst, is); }
+        }
+        boolean good = worst > f(set, "off", .5f); System.out.printf(Locale.ROOT, "%s: at least %.3f of the light of the top%n", good ? "sunny" : "FAILED sunny", worst); if (!good) System.exit(1);
+    }
+
+    /** Mean light of the picture's square {@code half} m round a place beside and over its middle. */
+    private static double light(BufferedImage i, double x, double y, double half, double metre) {
+        double sum = 0; int n = 0, h = (int) Math.max(half * metre, 2), at = (int) (i.getWidth() / 2 + x * metre), down = (int) (i.getHeight() / 2 - y * metre);
+        for (int v = down - h; v <= down + h; v++) for (int u = at - h; u <= at + h; u++) { int c = i.getRGB(u, v); sum += Math.pow((.2126 * (c >> 16 & 255) + .7152 * (c >> 8 & 255) + .0722 * (c & 255)) / 255, 2.2); n++; }
+        return sum / n;
     }
 
     /**
