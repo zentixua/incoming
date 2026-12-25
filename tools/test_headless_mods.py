@@ -54,6 +54,7 @@ class CopyTest(unittest.TestCase):
             with open(os.path.join(mc, "options.txt"), "w") as f:
                 f.write("lang:en_us\n")
             jar(os.path.join(mc, "mods", "essential.jar"), "essential")
+            jar(os.path.join(mc, "mods", "voicechat-neoforge.jar"), "voicechat")
             jar(os.path.join(mc, "mods", "sodium.jar"), "sodium")
             dest = os.path.join(out, "copy")
             with mock.patch.object(prod_client.paths, "MC", mc):

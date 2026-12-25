@@ -48,7 +48,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Blocks shut air in too: `Brick.under` marks a brick with a shut face over air; there a walled cell under such a face gives way (`parted.csh`), never open air. Ask a flag of a brick by `walled`, `bodied`, `roofed`, never the whole word (`BrickFlagsTest`). A rate a coarse cell gets by its air is an amount over that air as the byte holds it,
   never a mean of the fine rates: 1/255 is the least a byte says (`restrict.csh`). Changed bricks go through `filled.csh`; a new program must run in the rehearsal (`MatterWarm`, here `MatterEngine.change`) or the first event waits for it.
 - `[matter] RUNAWAY` in a log (`Runaway`) is a fault of the solver: matter was made, or the air stays faster than a source drives it. `run.sh rooms` holds it; which level starts it is seen from the pressure of each level after its sweeps, coarsest first. Matter made in calm air: hang a `Balance` on the engine (`MatterEngine.watch`, matterLab), it names the pass and the brick; a watch must leave the bindings of the pass as they were.
-- `run.sh bodies` holds the bodies; without them, and without torn air, `.state` files stay equal to the byte.
+- `run.sh bodies` holds the bodies; without them and torn air `.state` files stay equal to the byte.
 
 ## Time
 - A step is 0.05 s, 0.1 s where nothing young bursts (`Event.steady`: a fire's breath), shared out over the frames (`begin`, `work`). The picture lies between the last two
@@ -100,8 +100,9 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
   `fx.smoke.Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `Matter.seen`, `MatterPass.bindFront`).
-- `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. It tells OpenGL and the game's cache (`GlStateManager`) alike: a cache off by the active unit binds the game's next texture where nobody reads it (seen: cracks in garbage beside a fire, with Sodium; lab scene `cracks-fire`). In exact mode anything left
-  changed is an ERROR line `[matter] left changed`.
+  It divides the picture by `keptBefore` (`front.glsl`).
+- `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. It tells OpenGL and the game's cache (`GlStateManager`) alike: a cache off by the active unit binds the game's next texture where nobody reads it (seen: cracks in garbage beside a fire, with Sodium; lab scene `cracks-fire`). In exact mode what is left
+  changed is an ERROR line.
 - One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
   the wrong texture without a word (the carried detail once read the waves' ground).
 - `barrier()` orders a group's shared variables only. A buffer one call writes before it and others use after it is a race that the CPU renderer never shows and
