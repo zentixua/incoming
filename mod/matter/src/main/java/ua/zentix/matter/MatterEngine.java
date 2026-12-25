@@ -686,7 +686,7 @@ public final class MatterEngine {
 
     void air(MatterGl.Program q, float dt) { q.use(); q.f("DT", dt); wind(q); }
 
-    private void wind(MatterGl.Program q) { q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); gusts.give(q, law.windX, law.windZ); }
+    private void wind(MatterGl.Program q) { q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); q.i("TICK", steps); gusts.give(q, law.windX, law.windZ); }
 
     private void upload(List<Release> now) {
         int n = Math.min(now.size(), MOST);
