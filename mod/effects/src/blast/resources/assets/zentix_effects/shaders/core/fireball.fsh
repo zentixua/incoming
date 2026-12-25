@@ -36,6 +36,13 @@ vec4 front(vec2 on, float s) {
     return textureLod(MatterFront, vec3(on, (log2(s + 1.0) * 31.0 / 12.0 + 0.5) / 32.0), 0.0);
 }
 
+// as the engine's assets/matter/shaders/front.glsl, which says why
+const float ENDS = 0.025;
+float keptBefore(float v, float w, float p) {
+    float share = clamp((1.5e-4 - log2(max(v, ENDS))) / (1.5e-4 - log2(max(w, ENDS))), 0.0, 1.0), k = pow(clamp(p, ENDS, 1.0), share);
+    return clamp(max(p, k * smoothstep(ENDS, 0.06, k)), 0.0, 1.0);
+}
+
 void main() {
     vec2 at = (uv * Glare + 1.0) * 0.5;
     float i = floor(Picture), next = min(i + 1.0, 47.0), m = Picture - i;
@@ -56,8 +63,7 @@ void main() {
         vec2 on = gl_FragCoord.xy / Screen;
         // the volume only says what share of the smoke stands before the fire: its shape and light are the picture's
         vec4 v = front(on, Far), w = front(on, 4000.0), p = textureLod(MatterSeen, on, 0.0);
-        float share = clamp((1e-4 - log(max(v.a, 1e-5))) / (1e-4 - log(max(w.a, 1e-5))), 0.0, 1.0);
-        float hides = 1.0 - exp(share * log(clamp(p.a, 1e-5, 1.0)));
+        float hides = 1.0 - keptBefore(v.a, w.a, p.a);
         vec3 lit = p.rgb * clamp((v.rgb + 1e-5) / (w.rgb + 1e-5), 0.0, 1.0) / max(hides, 1e-3);
         c.rgb = c.rgb * (1.0 - hides * Smoke) + c.a * shown(lit) * hides * Smoke;
     }

@@ -60,8 +60,8 @@ float face(vec3 d) {
 // the light and the depth divide: all of it before a surface is the whole picture, and a surface's edge leaves no line in the cloud.
 vec4 before(vec2 uv, float g, float e, vec4 c) {
     vec4 a = matterBefore(uv, g), w = matterBefore(uv, e);
-    vec3 light = clamp((a.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.); float depth = clamp((1e-4 - log(max(a.a, 1e-5))) / (1e-4 - log(max(w.a, 1e-5))), 0., 1.);
-    return vec4(c.rgb * light, exp(depth * log(max(c.a, 1e-5))));
+    vec3 light = clamp((a.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.);
+    return vec4(c.rgb * light, keptBefore(a.a, w.a, c.a));
 }
 // The part of the picture c before the flame at distance g, as the rays around saw it: smoke a step before a flame and a step behind it are
 // one to the coarse front volume, and flames shone through smoke in patches. The amount, not its share of the whole: a ray that ends at a
