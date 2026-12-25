@@ -131,7 +131,7 @@ public final class MatterPicture {
     private final MatterEngine e;
     private final MatterGl.Program coords, look, light, wide, resolve, composite, shade, halves, halfNodes, place, raise, tiles;
     /** The march over the frame and the one for what is drawn among the matter: by day, then the same with the colours of a night; the first of both again for a frame with flames in it. */
-    private final MatterGl.Program[] marches = new MatterGl.Program[6];
+    private final MatterGl.Program[] marches = new MatterGl.Program[MARCHES + 4];
     /*
      * The picture holds two solutions and shows the time between them: a ray sees one of the two all its way, the later with a share that goes from 0 to 1, so when the next
      * takes over nothing leaps. One alone, carried on with its velocity, knew only that matter moves: that it thins, grows, mixes and is lit otherwise came all at once, 20 times
@@ -165,6 +165,10 @@ public final class MatterPicture {
     /** Extra {@code #define} lines, for the lab's counters. */
     static String[] defines = {};
 
+    private static final int PROGRAMS = 24;
+    /** Marches of matter in small cells; after them those of clouds kilometres high ({@code VAST}) behind the front half: by day, by night, among flames, both. */
+    private static final int MARCHES = 6;
+
     private static MatterGl.Program program(int i) {
         return switch (i) {
             case 0 -> MatterGl.program("coords");
@@ -186,12 +190,16 @@ public final class MatterPicture {
             case 16 -> MatterGl.program("march", with(defines, "FLAMES"));
             case 17 -> MatterGl.program("march", with(with(defines, "NIGHT"), "FLAMES"));
             case 18 -> MatterGl.program("raise");
+            case 20 -> MatterGl.program("march", with(defines, "VAST"));
+            case 21 -> MatterGl.program("march", with(with(defines, "VAST"), "NIGHT"));
+            case 22 -> MatterGl.program("march", with(with(defines, "VAST"), "FLAMES"));
+            case 23 -> MatterGl.program("march", with(with(with(defines, "VAST"), "NIGHT"), "FLAMES"));
             default -> MatterGl.program("tiles");
         };
     }
 
     /** Compiles program {@code i} of the picture; false: there is none. */
-    static boolean prepare(int i) { if (i < 20) program(i); return i < 20; }
+    static boolean prepare(int i) { if (i < PROGRAMS) program(i); return i < PROGRAMS; }
 
     private static String[] with(String[] switches, String one) { String[] all = java.util.Arrays.copyOf(switches, switches.length + 1); all[switches.length] = one; return all; }
 
@@ -202,7 +210,7 @@ public final class MatterPicture {
 
     MatterPicture(MatterEngine engine) {
         e = engine;
-        coords = program(0); light = program(1); marches[0] = program(2); marches[1] = program(3); marches[2] = program(10); marches[3] = program(11); marches[4] = program(16); marches[5] = program(17);
+        coords = program(0); light = program(1); marches[0] = program(2); marches[1] = program(3); marches[2] = program(10); marches[3] = program(11); marches[4] = program(16); marches[5] = program(17); for (int i = 0; i < 4; i++) marches[MARCHES + i] = program(20 + i);
         resolve = program(4); composite = program(5); shade = program(6); look = program(7); halves = program(12); halfNodes = program(13); wide = program(14); place = program(15); raise = program(18); tiles = program(19);
         constants();
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
@@ -220,7 +228,7 @@ public final class MatterPicture {
         shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, 2 * SHADOW * (NEAR + 1));
     }
 
-    void constants() { for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, marches[0], marches[1], marches[2], marches[3], marches[4], marches[5], shade, resolve, composite, halves, halfNodes, place, raise, tiles}) e.pictured(q); }
+    void constants() { for (MatterGl.Program q : marches) e.pictured(q); for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, shade, resolve, composite, halves, halfNodes, place, raise, tiles}) e.pictured(q); }
 
     /** Bytes of one solution's part of {@link #seen}. */
     private long half() { return e.ax * e.ay * e.az * 32L; }
@@ -241,6 +249,7 @@ public final class MatterPicture {
             String[] s = switches; if (i == 2 || i == 3 || i == 5) s = with(s, "NIGHT"); if (i == 1 || i == 3) s = with(s, "FRONT"); if (i > 3) s = with(s, "FLAMES");
             e.pictured(marches[i] = MatterGl.program("march", s));
         }
+        for (int i = 0; i < 4; i++) { String[] s = with(switches, "VAST"); if (i % 2 == 1) s = with(s, "NIGHT"); if (i > 1) s = with(s, "FLAMES"); e.pictured(marches[MARCHES + i] = MatterGl.program("march", s)); }
     }
 
     void close() {
@@ -595,7 +604,7 @@ public final class MatterPicture {
         int night = night(v.sunLight, v.skyLight) ? 2 : 0;
         double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
         for (int side = 0; side < 2; side++) {
-            MatterGl.Program q = marches[side == 0 && behind.shine != null ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
+            MatterGl.Program q = marches[side == 0 && e.grid.deep > MatterGrid.SHALLOW ? MARCHES + night / 2 + (behind.shine != null ? 2 : 0) : side == 0 && behind.shine != null ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
             q.use(); half(q, s); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;

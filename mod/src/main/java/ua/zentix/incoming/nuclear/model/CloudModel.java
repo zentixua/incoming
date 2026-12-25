@@ -4,7 +4,7 @@ package ua.zentix.incoming.nuclear.model;
  * Nuclear mushroom: cap height and size, stabilization time, rise. Meters, seconds, kilotons.
  * <p>
  * Rise uses one law for fireball and cloud: cloud top moves from the top of the maximum-sized fireball to the stabilized top
- * exponentially with time constant τ, h(t) = h₀ + (h∞ − h₀)·(1 − e^(−t/τ)); the fireball center rises with it
+ * by a stretched exponential, h(t) = h₀ + (h∞ − h₀)·(1 − e^(−s)), s = ((t + 1)^p − 1)/τ^p ({@link #way}); the fireball center rises with it
  * ({@link FireballModel#centreHeight}): the fireball is the same cap before rollup.
  * <p>
  * <b>Measurements</b>: Nevada test clouds (Hawthorne 1979, DNA 1251-1-EX; top and bottom are red lines in fig. 2 of Blakeley
@@ -17,9 +17,9 @@ package ua.zentix.incoming.nuclear.model;
  * 2, 4, 6, 10 and 12 miles above burst (table 2.12, “rough averages”); stabilized 1 Mt ≈ 21.5 km and 10 Mt ≈
  * 30 km (fig. 2.16: the cloud meets the tropopause, while 10 Mt penetrates it).
  * <p>
- * Fitted ({@code CloudModelTest}): Grable τ = 121 s with top at 10 km (RMS 4.0 % over 13 points, worst
- * 11 % at 15 s); Wasp τ = 227 s and top 5.66 km above burst (0.9 %, worst 2.6 %); table
- * 2.12 τ = 144 s with top 21.5 km (11 %, worst 18 %: rise there is nearly uniform, stopping at the tropopause, while the exponential
+ * Fitted ({@code CloudModelTest}): Grable τ = 127 s, p = .9 with top at 10 km (RMS 2 % over 13 points, worst
+ * 4 %; the plain exponential was 11 % low at 15 s, where the cloud is seen best); Wasp τ = 227 s and top 5.66 km above burst (0.9 %, worst 2.6 %); table
+ * 2.12 τ = 144 s with top 21.5 km, both p = 1 (11 %, worst 18 %: rise there is nearly uniform, stopping at the tropopause, while the exponential
  * smooths it).
  * Between 1 and 15 kt, top grows as Y^0.20, close to the ¼ law for a thermal in stable air (Morton, Taylor, Turner
  * 1956: height ∝ buoyancy^¼·N^−½). Their rise time ∝ 1/N, independent of yield: Wasp τ twice that of
@@ -37,7 +37,9 @@ public final class CloudModel {
      */
     private static final double[] TOP_Y = {1, 15, 1000, 10000};
     private static final double[] TOP_M = {5660, 9840, 21500, 30000};
-    private static final double[] TAU_S = {227, 121, 144, 144};
+    private static final double[] TAU_S = {227, 127, 144, 144};
+    /** Power of time in the rise: under 1 the cloud is quicker at first, as a rising ball that takes in air is. */
+    private static final double[] POWER = {1, .9, 1, 1};
     /** 15 kt cap radius, m, and growth exponent: 1 Mt → ~10 km ((est.): no radius measurements, sources give 1.5–2.3 km). */
     private static final double CAP_RADIUS_15KT = 2000;
     private static final double CAP_RADIUS_EXP = 0.38;
@@ -58,7 +60,7 @@ public final class CloudModel {
     }
 
     /**
-     * Stabilization time, s: three top-rise time constants (95 % of height): 1 kt ~11 min, 15 kt ~6 min, 1 Mt
+     * Stabilization time, s: three top-rise time constants (93-95 % of height): 1 kt ~11 min, 15 kt ~6 min, 1 Mt
      * ~7 min (98 % by 10 minutes, “about 10 minutes” in Glasstone and Dolan, §2.15).
      */
     public static double stabilizationSeconds(double yieldKt) {
@@ -71,16 +73,26 @@ public final class CloudModel {
      */
     public static double top(double t, double hobM, double yieldKt, boolean surface) {
         double start = start(hobM, yieldKt, surface), end = end(hobM, yieldKt, surface);
-        return start + (end - start) * (1 - Math.exp(-Math.max(0, t) / riseTau(yieldKt)));
+        return start + (end - start) * (1 - Math.exp(-way(t, yieldKt)));
+    }
+
+    /** Time of the rise in time constants; a second is taken off the start, where the power alone has no speed limit. */
+    private static double way(double t, double yieldKt) {
+        double p = power(yieldKt);
+        return (Math.pow(Math.max(0, t) + 1, p) - 1) / Math.pow(riseTau(yieldKt), p);
+    }
+
+    private static double power(double yieldKt) {
+        return Math.exp(logLine(yieldKt, POWER, false));
     }
 
     /**
      * Cloud-top rise speed at time t, m/s: derivative of {@link #top}, dropping to zero at stabilization. Immediately after
-     * burst, (h∞ − h₀)/τ: 1 kt 25 m/s, 15 kt 79, 1 Mt 139 (table 2.12: first-minute average ~134).
+     * burst 1 kt 25 m/s, 15 kt 110, 1 Mt 139 (table 2.12: first-minute average ~134).
      */
     public static double riseSpeed(double t, double hobM, double yieldKt, boolean surface) {
-        double start = start(hobM, yieldKt, surface), end = end(hobM, yieldKt, surface), tau = riseTau(yieldKt);
-        return (end - start) / tau * Math.exp(-Math.max(0, t) / tau);
+        double start = start(hobM, yieldKt, surface), end = end(hobM, yieldKt, surface), p = power(yieldKt);
+        return (end - start) * p * Math.pow(Math.max(0, t) + 1, p - 1) / Math.pow(riseTau(yieldKt), p) * Math.exp(-way(t, yieldKt));
     }
 
     /** Cap lower edge at time t, m: fraction {@link #CAP_BOTTOM} of the path from burst to top. */
@@ -89,7 +101,7 @@ public final class CloudModel {
         return base + CAP_BOTTOM * (top(t, hobM, yieldKt, surface) - base);
     }
 
-    /** Top-rise time constant, s: 1 kt 227, 15 kt 121, 1 Mt and above 144 ({@link #TAU_S}). */
+    /** Top-rise time constant, s: 1 kt 227, 15 kt 127, 1 Mt and above 144 ({@link #TAU_S}). */
     static double riseTau(double yieldKt) {
         return Math.exp(logLine(yieldKt, TAU_S, false));
     }
