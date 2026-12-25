@@ -103,7 +103,8 @@ runaway in a storm, a mushroom that leans. So a new place where one level reads 
 - **Air that comes in over an edge goes from the coarser speed to the finer within a cell** (`adv_u.csh`, `speed`). Taken from the coarser level at once, it lost what the last face knew at every step, however short.
 - **A neighbour's cells are asked, not the brick's apron**, wherever a coarser level is read: the apron may be of the last step, or hold a guess (the pressure's, `p_init.csh`). A new brick has the face its neighbour had there, and both know it before
   matter moves (`MatterEngine.seams`).
-- **Speeds are rounded by chance too** (`unrounded`): a driver that rounds half floats toward nothing took 3 % of all motion a second.
+- **Speeds are rounded by chance too** (`unrounded`): a driver that rounds half floats toward nothing took 3 % of all motion a second. So is how broken the matter is (`kept` in `coords.csh`): a step takes less off than a half float
+  tells apart, and a storm's column lost its lumps in 100 s, three times too soon (`run.sh calm`). The chance is another each step (`TICK`): with the same one, what stands still would be rounded the same way for ever.
 
 **Causes** give whole amounts for the step. A first pass sums the weights of the open cells a cause reaches in sight of its
 middle, a second shares the amounts by them, so a step adds exactly its amounts at any cell size and nothing behind a wall.

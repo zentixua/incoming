@@ -294,7 +294,7 @@ final class Bodies {
      * @param scratch a volume nobody needs now
      */
     void out(int m, int n, int scratch) {
-        MatterGl.Program q = engine.out; q.use(); MatterGl.read(0, engine.u); MatterGl.read(1, engine.a); MatterGl.read(2, scratch);
+        MatterGl.Program q = engine.out; q.use(); q.i("TICK", engine.steps); MatterGl.read(0, engine.u); MatterGl.read(1, engine.a); MatterGl.read(2, scratch);
         List<Brick> on = touched; IntArray head = new IntArray(); for (Brick b : on) if (engine.grid.at[b.slot] == b) { head.add(b.slot); head.add(0); head.add(0); head.add(0); }
         int groups = head.n / ENTRY; if (groups == 0) return; data.n = lists.n = 0; send(head);
         MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F); MatterGl.write(2, scratch, MatterGl.RGBA16F);

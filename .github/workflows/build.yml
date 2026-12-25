@@ -427,6 +427,11 @@ jobs:
         timeout-minutes: 6
         run: tools/matter_lab/run.sh mirror "$RUNNER_TEMP/mirror"
 
+      # On the CPU display, seconds: the lumps of a great cloud at rest smooth by their law (.0002 off; .07 with the driver's own rounding of what a step takes off).
+      - name: Lumps of a calm cloud last
+        timeout-minutes: 4
+        run: tools/matter_lab/run.sh calm "$RUNNER_TEMP/calm"
+
       - uses: astral-sh/setup-uv@v6
       # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
       # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).
