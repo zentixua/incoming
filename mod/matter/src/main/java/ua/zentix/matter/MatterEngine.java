@@ -132,6 +132,10 @@ public final class MatterEngine {
     /** So long after a violent source its air may still be fast, s. */
     private static final double CALMS = .15;
     final Runaway runaway = new Runaway(); String fault;
+    /** Of the last reading: where the air was fastest and where it took or gave most, for {@link #where}. */
+    private Brick swiftest, leakiest;
+    /** What was given in the last steps, the latest last, for {@link #where}. */
+    private final java.util.ArrayDeque<List<Release>> lately = new java.util.ArrayDeque<>();
     /** Highest finest-level brick with matter, for checks. */
     public float top;
 
@@ -544,6 +548,23 @@ public final class MatterEngine {
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
         if (total == 0) { changed.clear(); return; }
         watch("bricks", m, n); fill(); watch("filled", m, n); frame(dt); upload(now); MatterCalls.mark("sources");
+        lately.addLast(now); if (lately.size() > 16) lately.removeFirst();
+    }
+
+    /** Places of a fault in the world, whose engine begins at ({@code x}, {@code z}): the fastest air, the worst leak, and what was given last nearest to the fastest. */
+    String where(double x, double z) {
+        if (swiftest == null) return "nowhere";
+        Release by = null; double least = Double.POSITIVE_INFINITY; double[] at = middle(swiftest);
+        for (List<Release> step : lately) for (Release r : step) { double far = Math.sqrt((r.x() - at[0]) * (r.x() - at[0]) + (r.y() - at[1]) * (r.y() - at[1]) + (r.z() - at[2]) * (r.z() - at[2])); if (far <= least) { least = far; by = r; } }
+        return "fastest in " + place(swiftest, x, z) + ", worst leak in " + place(leakiest, x, z) + (by == null ? ", nothing given lately"
+                : String.format(java.util.Locale.ROOT, ", given %.0f m from there: %s at %.0f %.0f %.0f, %s", least, by.shape(), by.x() + x, by.y(), by.z() + z, by.amounts()));
+    }
+
+    private static double[] middle(Brick b) { double h = 16 * MatterGrid.ACROSS[b.level]; return new double[] {(b.x + .5) * h, (b.y + .5) * 16 * MatterGrid.UP[b.level], (b.z + .5) * h}; }
+
+    private static String place(Brick b, double x, double z) {
+        if (b == null) return "none"; double[] at = middle(b);
+        return String.format(java.util.Locale.ROOT, "cells of %.1f m round %.0f %.0f %.0f", MatterGrid.ACROSS[b.level], at[0] + x, at[1], at[2] + z);
     }
 
     /** The bodies, where there is anything to carry, and the matter's first way with the flow that has no divergence left. */
@@ -936,7 +957,7 @@ public final class MatterEngine {
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, Brick[] of) {
-        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; swiftest = leakiest = null; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
         for (Brick b : of) if (b != null) {
@@ -951,7 +972,10 @@ public final class MatterEngine {
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
             int sides = d.get(i + 2); broken += d.get(i + 6);
             if (b.kids == 0) {
-                worstDivergence = Math.max(worstDivergence, (d.get(i + 4) & 0xffffffffL) / 1e4); double speed = (d.get(i + 5) & 0x7fffffff) / 100.; topSpeed = Math.max(topSpeed, speed); race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
+                double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
+                if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
+                if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
+                race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }

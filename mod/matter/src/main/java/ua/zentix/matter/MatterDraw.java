@@ -151,7 +151,7 @@ final class MatterDraw {
 
     /** The state of the matter in the log: enough to tell from a player's log alone whether smoke that is missing was lost, or is there and not drawn. */
     private void tell(MatterEngine e, Matter.Frame f, MatterPicture.View v, MatterPicture.Screen screen) {
-        if (e.fault != null) { Matter.LOG.warn("{}, bricks {} {}", e.fault, e.bricksInUse(), Arrays.toString(e.bricksByLevel())); e.fault = null; }
+        if (e.fault != null) { Matter.LOG.warn("{}, bricks {} {}; {}", e.fault, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.where(matter.originX, matter.originZ)); e.fault = null; }
         if (!f.own() || matter.past()) return;
         String line = sight == null ? null : sight.tell(e); if (line != null) Matter.LOG.info(line);
         long now = System.nanoTime();
