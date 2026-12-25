@@ -619,7 +619,7 @@ public final class MatterEngine {
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
         force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred);
-        MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); mixed = law.stirred;
+        MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
         bodies.after(time, next); airs(next);
         average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
