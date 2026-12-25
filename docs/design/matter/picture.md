@@ -19,7 +19,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
   pixel or calm are its unknown part and soften the edge. The mean stays e whatever is drawn, so nothing jumps where a level
   or a range begins.
 - Billows are round lobes with creases (cell noise, squared distance), 4 octaves in one texture, tiled at 1024, 64 and 4 m:
-  the same billow in every level.
+  the same billow in every level. In cells of a hundred metres they part by half as much (`HOLDS`): the band of half filled cells
+  round a cloud is wider there than its own billows, and the whole spread tore a mushroom's cap into scraps.
 - The noise is read where the gas was when its phase began. A sheared lump is a hair within half a second (a ring's shear is 5-10
   per second), so a lump follows its own gas only for a while: its way apart from the bulk's (the flow three levels coarser) fades with 0.25 s
   (`coords.csh` `LATE`, presentation). An eddy moves it and does not draw it out. When this was done by beginning again every 0.4 s, the pattern sprang back each time.
