@@ -100,7 +100,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
   `fx.smoke.Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `Matter.seen`, `MatterPass.bindFront`).
-  It divides the picture by `keptBefore` (`front.glsl`, which says why).
+  It divides the picture by `keptBefore` (`front.glsl`).
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. It tells OpenGL and the game's cache (`GlStateManager`) alike: a cache off by the active unit binds the game's next texture where nobody reads it (seen: cracks in garbage beside a fire, with Sodium; lab scene `cracks-fire`). In exact mode what is left
   changed is an ERROR line.
 - One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
