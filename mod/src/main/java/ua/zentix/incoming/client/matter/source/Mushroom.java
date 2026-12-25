@@ -10,6 +10,7 @@ import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
+import ua.zentix.matter.source.WindProfile;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -65,8 +66,24 @@ public final class Mushroom {
     /** Where the cap is at an age, a ball: blocks from the burst's place, seconds of the engine. */
     public static DoubleFunction<Shape> cap(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ) {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter.Key> keys = new ArrayList<>();
-        for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], (double) i / KEYS, r.ball(i, 0, 0, r.at[i].capR(), r.at[i].capR())));
+        for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], (double) i / KEYS, r.ball(i, 0, 0, r.at[i].capR(), .5 * (r.at[i].top() - r.at[i].capBottom()))));
         return new Emitter(Amounts.NONE, keys, Dust.GREY, 0, 0)::shape;
+    }
+
+    /**
+     * Height of the mixed air at the ground over the cloud's radius (est.): the ball itself has thrown aside the air it stands in, the wave behind it stirs the lowest tens
+     * of metres, and then the air drawn in along the ground does; the wind above
+     * the lowest hundred metres is even anyway, so there it matters little how high.
+     */
+    private static final double STIRS = .4;
+
+    /**
+     * How high above the ground the cloud has mixed the lowest air, blocks, {@code age} s of the engine after the burst: all of its wind is one there. Without it the cloud winds up
+     * the slower air of the ground in its ring, and one side climbs over the other. It settles while the cloud disperses.
+     */
+    public static double stirred(double kt, double hob, boolean surface, double scale, double pace, double age) {
+        double t = age * pace, risen = CloudModel.stabilizationSeconds(kt), life = MushroomModel.lifeSeconds(kt); if (!(t > 0) || t >= life) return 0;
+        return STIRS * scale * MushroomModel.shape(Math.max(Math.min(t, risen), .05), kt, Math.max(0, hob), surface).capR() * Math.min(1, (life - t) / (life - risen));
     }
 
     /** Of the cloud at one moment, blocks and seconds of the engine, by the air it has taken in, not yet widened by the thin air of the height: middle, radius across, half height, speed. */
@@ -101,7 +118,7 @@ public final class Mushroom {
         double high(int i) { return ball.capY() + (at[i].capY() - ball.capY()) * (1 - Math.exp(-age[i] / start)); }
 
         /** Wind at the cloud's height over that at 10 m. */
-        double aloft(int i) { return Math.pow(Math.clamp(high(i) * scale, .5, 1e4) / 10, .15); }
+        double aloft(int i) { return WindProfile.at(high(i) * scale); }
 
         /** At {@code t} s of the law, metres. */
         MushroomModel.Shape law(double t) { return MushroomModel.shape(Math.max(t, .05), kt, hob, surface); }

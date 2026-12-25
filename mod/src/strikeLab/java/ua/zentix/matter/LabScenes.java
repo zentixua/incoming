@@ -162,7 +162,7 @@ final class LabScenes {
     }
 
     /**
-     * An even wind over flat ground, whose surface parts the coarse cells, stays even across every edge of every level while the eye comes near and leaves and bricks are born and go.
+     * A steady wind over flat ground, whose surface parts the coarse cells, its lowest air mixed higher and higher, stays as it should be across every edge of every level while the eye comes near and leaves and bricks are born and go.
      * Fails where the air of one is more than {@code off} of the wind away from it.
      */
     static void even(Map<String, String> set) throws Exception {
@@ -170,7 +170,7 @@ final class LabScenes {
         MatterLab lab = new MatterLab(w, (int) f(set, "slots", 256), new File(".")); MatterEngine e = lab.engine; float dt = f(set, "dt", .05f), end = f(set, "end", 3); double worst = 0; int steps = Math.round(end / dt);
         e.law.ground = base; e.law.windX = f(set, "wind", 12); e.law.windZ = f(set, "windz", -7); e.law.finest = (int) f(set, "finest", 1); e.vast = f(set, "vast", 1) > 0; for (double[] a : e.gusts.a) Arrays.fill(a, 0);
         for (int k = 0; k < steps; k++) {
-            List<Release> now = new ArrayList<>(); float far = Math.abs(2f * k / steps - 1) * f(set, "far", 300); e.eye(0, base + 15, -20 - far);
+            List<Release> now = new ArrayList<>(); float far = Math.abs(2f * k / steps - 1) * f(set, "far", 300); e.law.stirred = f(set, "stirred", 250f * k / steps); e.eye(0, base + 15, -20 - far);
             if (k == 0) now.add(new Release(0, base, 0, Shape.disc(0, 0, 0, 30, 12), new Amounts(50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TOWN.dust, false));
             e.step(dt, now); if (k % 5 < 4 && k < steps - 1) continue;
             String[] at = new String[e.grid.deep]; double[] most = LabMushroom.uneven(e, at); StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "even t=%.2f %s", e.time(), Arrays.toString(e.bricksByLevel())));

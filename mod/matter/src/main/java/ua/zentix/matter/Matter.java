@@ -425,10 +425,11 @@ public final class Matter {
 
     /** The round bodies in the air ({@link MatterEngine#whole}). */
     private float[] whole(double t, double now) {
-        List<Event> round = events.stream().filter(s -> s.body != null && s.age(t, now) + STEP > 0).toList(); float[] all = new float[5 * round.size()]; int n = 0;
+        List<Event> round = events.stream().filter(s -> s.body != null && s.age(t, now) + STEP > 0).toList(); float[] all = new float[5 * round.size()]; engine.rolls = new float[4 * round.size()]; int n = 0;
         for (Event s : round) {
             Shape b = s.body.apply(s.age(t, now));
             all[n++] = (float) (s.at.x + b.x() - originX); all[n++] = (float) (s.at.y + b.y()); all[n++] = (float) (s.at.z + b.z() - originZ); all[n++] = (float) b.radius(); all[n++] = (float) s.cell.applyAsDouble(b.radius());
+            MatterEngine.rolls(s.body, s.age(t, now), engine.rolls, 4 * (n / 5 - 1));
         }
         return all;
     }
@@ -635,7 +636,7 @@ public final class Matter {
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.whole = whole(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z();
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.whole = whole(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
