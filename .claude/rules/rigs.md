@@ -112,6 +112,9 @@ Commands and catalogs: skill `client-runs`.
 - Stop background scripts by PID: `pkill -f <pattern>` also matches and kills your own shell.
 - Test clients never open host audio: `PIPEWIRE_REMOTE`/`PULSE_SERVER` point to nonexistent sockets (`nested_kwin.sh`
   and the `xvfb-run` path); OpenAL's "wave" driver writes scenario audio to a file. New launch scripts do the same.
+- Nor the microphone: Simple Voice Chat opens it through ALSA past both of these, and every program of the laptop's owner
+  loses it. `prod_client.py` switches the mod off in the copy (`disabled=true`); any other start of the whole pack on the
+  laptop does the same, and `fuser /dev/snd/pcm*c` during the run shows no java.
 - Nested KWin only via `tools/nested_kwin.sh` (own `dbus-run-session` bus and `XDG_*_HOME`): on the shared bus it
   registers with the desktop's kglobalaccel and on exit disables all Artem's KWin shortcuts (Alt+Tab), and writes the
   shared kwinrc. Check `busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component isActive`
