@@ -35,17 +35,18 @@ vec3 gust(vec3 p, float h, out vec3 change) {
 const float EVEN = 100.;
 uniform float STIRRED;
 float below(float y) { return y < EVEN ? pow(y, 1.15) / 1.15 : pow(EVEN, 1.15) / 1.15 + (y - EVEN) * pow(EVEN, .15); }
-float through(float y) { return y <= 0. ? 0. : y < STIRRED ? y / STIRRED * below(STIRRED) : below(y); }
+float through(float y, float mixed) { return y <= 0. ? 0. : y < mixed ? y / mixed * below(mixed) : below(y); }
 // The mean wind of a cell with its middle at p, h.y high, over its part above the ground: so a coarse cell has just the mean of the finer ones in it, and no edge between levels
 // makes a draught. Asked in one point a cell cut by the ground had half its wind, and the finer ones born of it far too much.
-vec3 mean(vec3 p, vec3 h) {
+vec3 mean(vec3 p, vec3 h, float mixed) {
     float y = p.y - WIND.y, b = max(y + .5 * h.y, .5), a = clamp(y - .5 * h.y, 0., b - .1), m;
     if (a >= EVEN) m = pow(EVEN, .15);
-    else if (b <= STIRRED) m = below(STIRRED) / STIRRED;
-    else if (a >= STIRRED && b <= EVEN && y > 8. * h.y) m = pow(y, .15);     // the two are alike there and their difference is lost in the rounding
-    else m = (through(b) - through(a)) / (b - a);
+    else if (b <= mixed) m = below(mixed) / mixed;
+    else if (a >= mixed && b <= EVEN && y > 8. * h.y) m = pow(y, .15);     // the two are alike there and their difference is lost in the rounding
+    else m = (through(b, mixed) - through(a, mixed)) / (b - a);
     return vec3(WIND.x, 0., WIND.z) * m / pow(WIND.w, .15);
 }
+vec3 mean(vec3 p, vec3 h) { return mean(p, h, STIRRED); }
 // The world's wind at p for cells of h metres.
 vec3 wind(vec3 p, vec3 h) { vec3 change; return mean(p, h) + gust(p, h.x, change); }
 // Some air of the brick has a shut face over it (Brick.under): it may have no way out.

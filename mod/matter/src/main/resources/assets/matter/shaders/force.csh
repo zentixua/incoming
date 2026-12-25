@@ -2,12 +2,13 @@
 #include cells
 #include vel
 #include body
-// Buoyancy, weight of dust, vorticity confinement, pull of the world wind and the change of its eddies; the sources' push follows (push.csh).
+// Buoyancy, weight of dust, vorticity confinement, pull of the world wind, the mixing of its lowest air and the change of its eddies; the sources' push follows (push.csh).
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D W;
 layout(binding = 4) uniform sampler3D S2;
 uniform float LOAD;     // weight of thrown grains over the air's, by their extinction, m
+uniform float MIXES;    // STIRRED from now on
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
 vec3 h = vec3(0);
 vec4 wF(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(W, tex(b, n), 0); return texelFetch(W, tex(bi, clamp(q, -1, 16)), 0); }
@@ -28,8 +29,9 @@ void main() {
             vec4 s1 = texelFetch(S, t - e, 0); float load = LOAD * .5 * (s2.y + texelFetch(S2, t - e, 0).y);
             u.y += DT * (.5 * (s.w + s1.w - FORCE.y * (s.y + s.z + s1.y + s1.z)) - 9.81 * load / (1. + load));
         }
-        vec3 turn, w = mean(x, h) + gust(x, h.x, turn);
-        u[a] += turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
+        vec3 turn, air = mean(x, h, MIXES), w = air + gust(x, h.x, turn);
+        // the air that is mixed has the new wind now, not as slowly as air returns to it
+        u[a] += air[a] - mean(x, h)[a] + turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
         u[a] = clamp(u[a], -400., 400.);
     }
     if (only >= 0) { vec4 o = imageLoad(O, t); o[only] = u[only]; u = o; }

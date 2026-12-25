@@ -21,10 +21,9 @@ class WindProfileTest {
 
     @Test
     void theCloudMixesTheGroundsAirAndLeavesIt() {
-        double before = 0, end = CloudModel.stabilizationSeconds(15), life = MushroomModel.lifeSeconds(15);
-        for (double t = 0; t <= end; t += .5) { double h = Mushroom.stirred(15, 0, true, 1, 1, t); assertTrue(h >= before && h - before < 10, t + " s: " + h); before = h; }
-        assertEquals(WindProfile.EVEN, before, 0);
-        assertEquals(.1 * Mushroom.stirred(15, 0, true, 1, 1, 20), Mushroom.stirred(15, 0, true, .1, 10, 2), 1e-9, "a small one alike");
+        double life = MushroomModel.lifeSeconds(15);
+        assertEquals(WindProfile.EVEN, Mushroom.stirred(15, 0, true, 1, 1, 2), 0); assertEquals(WindProfile.EVEN, Mushroom.stirred(15, 0, true, 1, 1, CloudModel.stabilizationSeconds(15)), 0);
+        assertEquals(.4 * .1 * MushroomModel.shape(1, 15, 0, true).capR(), Mushroom.stirred(15, 0, true, .1, 10, .1), 1e-9, "a small one alike");
         assertEquals(0, Mushroom.stirred(15, 0, true, 1, 1, life), 0); assertEquals(0, Mushroom.stirred(15, 0, true, 1, 1, Double.NaN), 0);
         assertTrue(Mushroom.stirred(15, 0, true, 1, 1, life - 1) < 1);
     }

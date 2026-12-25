@@ -71,10 +71,10 @@ public final class Mushroom {
     }
 
     /**
-     * Height of the mixed air at the ground over the cloud's own (est.): the air drawn in runs along the ground about as fast as the cloud rises, its friction speed is .05
-     * of that, and it mixes upward at .4 of the friction speed; the rest is the blast wave's stirring.
+     * Height of the mixed air at the ground over the cloud's radius (est.): the ball itself has thrown aside the air it stands in, the wave behind it stirs the lowest tens
+     * of metres, and then the air drawn in along the ground does, .4 of its friction speed high each second: 70 to 100 m in the first minute at 15 kt.
      */
-    private static final double STIRS = .03;
+    private static final double STIRS = .4;
 
     /**
      * How high above the ground the cloud has mixed the lowest air, blocks, {@code age} s of the engine after the burst: all of its wind is one there. Without it the cloud winds up
@@ -82,7 +82,7 @@ public final class Mushroom {
      */
     public static double stirred(double kt, double hob, boolean surface, double scale, double pace, double age) {
         double t = age * pace, risen = CloudModel.stabilizationSeconds(kt), life = MushroomModel.lifeSeconds(kt); if (!(t > 0) || t >= life) return 0;
-        return Math.min(WindProfile.EVEN, STIRS * scale * MushroomModel.shape(Math.max(Math.min(t, risen), .05), kt, Math.max(0, hob), surface).capY()) * Math.min(1, (life - t) / (life - risen));
+        return Math.min(WindProfile.EVEN, STIRS * scale * MushroomModel.shape(Math.max(Math.min(t, risen), .05), kt, Math.max(0, hob), surface).capR()) * Math.min(1, (life - t) / (life - risen));
     }
 
     /** Of the cloud at one moment, blocks and seconds of the engine, by the air it has taken in, not yet widened by the thin air of the height: middle, radius across, half height, speed. */
