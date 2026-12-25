@@ -255,7 +255,7 @@ final class LabMushroom {
         return all;
     }
 
-    private static java.nio.FloatBuffer volume(int t) {
+    static java.nio.FloatBuffer volume(int t) {
         org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, t); int n = 4; for (int q : new int[]{org.lwjgl.opengl.GL11C.GL_TEXTURE_WIDTH, org.lwjgl.opengl.GL11C.GL_TEXTURE_HEIGHT, org.lwjgl.opengl.GL12C.GL_TEXTURE_DEPTH}) n *= org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, q);
         java.nio.FloatBuffer to = org.lwjgl.BufferUtils.createFloatBuffer(n); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, to); return to;
     }

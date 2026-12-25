@@ -79,7 +79,7 @@ final class Waves {
 
     Waves(MatterStream stream) {
         this.stream = stream;
-        map = texture(SIDE, SIDE, MOST); large = texture(LARGE, LARGE, FEW); course = texture(NODES, 1, MOST + FEW);
+        map = texture(SIDE, SIDE, MOST); large = texture(LARGE, LARGE, FEW); course = texture(NODES, 2, MOST + FEW);
     }
 
     private static int texture(int w, int h, int d) {
@@ -99,9 +99,12 @@ final class Waves {
             waves.remove(old); old.over = true; taken[old.layer] = false; if (layer == to) layer = old.layer;
         }
         taken[layer] = true;
-        float[] c = new float[NODES * 4]; double outer = law.outer();
-        for (int i = 0; i < NODES; i++) { double r = outer * (i + .5) / NODES; c[4 * i] = (float) at(law, law.arrival(), r); c[4 * i + 1] = (float) Math.max(at(law, law.duration(), r), .01); c[4 * i + 2] = (float) at(law, law.heat(), r); c[4 * i + 3] = (float) law.warm(); }
-        upload(course, 0, 0, NODES, 1, layer, c);
+        float[] c = new float[NODES * 8]; double outer = law.outer();
+        for (int i = 0, k = 4 * NODES; i < NODES; i++, k += 4) {
+            double r = outer * (i + .5) / NODES; c[4 * i] = (float) at(law, law.arrival(), r); c[4 * i + 1] = (float) Math.max(at(law, law.duration(), r), .01); c[4 * i + 2] = (float) at(law, law.heat(), r); c[4 * i + 3] = (float) law.warm();
+            c[k] = (float) at(law, law.ahead(), r); c[k + 1] = (float) at(law, law.up(), r); c[k + 2] = (float) Math.max(at(law, law.top(), r), 1);
+        }
+        upload(course, 0, 0, NODES, 2, layer, c);
         Wave w = new Wave(law, x, z, now, age, uneven, seed, layer, wide ? LARGE : SIDE); waves.add(w); return w;
     }
 
@@ -148,7 +151,7 @@ final class Waves {
     private static final float HALF_HOUSE = 7;
     private static final int POINTS = 5;
 
-    /** The ground of one cell of a wave's map: its mean height, the dust a square metre of it gives, and the kind that gives most of it. */
+    /** The ground of one cell of a wave's map: its mean height, the dust a square metre of it gives, and the dust of the kind that gives most of it. */
     record Patch(float height, float fine, float coarse, Dust kind) {}
 
     /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
@@ -165,7 +168,7 @@ final class Waves {
             Amounts a = law.lifted(kinds[k], r, 0, 1e9); double share = (double) times[k] / (n * n), f = (a.fine() + a.mist()) * share, c = a.coarse() * share;
             fine += f; coarse += c; if (f + c > most) { most = f + c; kind = kinds[k]; }
         }
-        return new Patch((float) (height / (n * n)), (float) fine, (float) coarse, kind);
+        return new Patch((float) (height / (n * n)), (float) fine, (float) coarse, law.dust(kind));
     }
 
     private static double at(Front law, double[] v, double at) {
@@ -207,6 +210,15 @@ final class Waves {
 
     boolean running() { return !waves.isEmpty(); }
 
+    /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
+    private static final double LATE = .2;
+
+    /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
+    boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer())) return true; return false; }
+
+    /** Slower than this, m/s, a throw makes no lobes to see, and its dust gets the bricks of a layer. */
+    private static final double THROWN = 8;
+
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time. */
     boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
         waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) { taken[w.layer] = false; w.over = true; } return over; });
@@ -217,9 +229,9 @@ final class Waves {
             for (int j = p.j; j < p.j + w.piece; j += 2) for (int i = p.i; i < p.i + w.piece; i += 2) {
                 int k = (j * w.side + i) * 4;
                 if (w.map[k + 1] + w.map[k + 2] < Front.SEEN) continue;
-                float dx = (i + .5f) * w.cell - w.outer, dz = (j + .5f) * w.cell - w.outer; double r = Math.hypot(dx, dz), a = at(w.law, w.law.arrival(), r);
-                if (a > w.ageAt(until) || a + at(w.law, w.law.duration(), r) < w.ageAt(from)) continue;
-                e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2]);
+                float dx = (i + .5f) * w.cell - w.outer, dz = (j + .5f) * w.cell - w.outer; double r = Math.hypot(dx, dz), a = at(w.law, w.law.arrival(), r); boolean thrown = at(w.law, w.law.up(), r) > THROWN;
+                if (a > w.ageAt(until) || a + (thrown ? 1 + LATE : 1) * at(w.law, w.law.duration(), r) < w.ageAt(from)) continue;
+                e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2], thrown);
             }
         }
         return true;

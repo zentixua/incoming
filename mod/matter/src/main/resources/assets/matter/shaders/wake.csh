@@ -23,7 +23,7 @@ bool swept(vec3 lo, vec3 hi) {
     for (int k = 0; k < WAVES; k++) {
         vec2 a = lo.xz - WAT[k].xy, b = hi.xz - WAT[k].xy; vec2 near = max(max(a, -b), vec2(0)), far = max(abs(a), abs(b)); float r0 = length(near), r1 = min(length(far), WAT[k].z);
         if (r0 >= WAT[k].z) continue;
-        vec4 t0 = course(k, r0), t1 = course(k, r1); if (t0.x > WAGE[k].y || t1.x + max(max(t1.y, t1.w), max(t0.y, t0.w)) < WAGE[k].x) continue;
+        vec4 t0 = course(k, r0), t1 = course(k, r1); if (t0.x > WAGE[k].y || t1.x + 1.2 * max(max(t1.y, t1.w), max(t0.y, t0.w)) /* 1.2: late() */ < WAGE[k].x) continue;
         for (int i = 0; i < 5; i++) { int n; vec4 g = ground(k, i == 4 ? .5 * (a + b) : vec2((i & 1) == 0 ? a.x : b.x, i < 2 ? a.y : b.y), n); if (g.x < hi.y && g.x + max(g.w, .5) > lo.y) return true; }
     }
     return false;

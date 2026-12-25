@@ -22,6 +22,15 @@ class WavesTest {
         assertTrue(Matter.early(5, law.passes(4600))); assertFalse(Matter.early(5, law.passes(600))); assertTrue(Matter.early(3, law.passes(600)));
     }
 
+    /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */
+    @Test
+    void aFrontThrowsAsFastAtAnyScaleAndInRain() {
+        double[] r = {0, 100}, none = {0, 0}, one = {1, 1}, fast = {50, 40}; double[][] row = {one};
+        Front throwing = new Front(r, none, one, one, List.of(Dust.SAND), row, row, row, none, 1).thrown(fast, fast), still = new Front(r, none, one, one, List.of(Dust.SAND), row, row, row, none, 1);
+        for (Front f : List.of(throwing, throwing.scaled(.1, at -> at), throwing.soaked())) { assertTrue(f.throwing()); assertEquals(50, f.ahead()[0]); assertEquals(40, f.up()[1]); }
+        assertFalse(still.throwing()); assertFalse(still.scaled(.1, at -> at).throwing());
+    }
+
     /** More kinds of ground than the shader's table holds: the nearest one of the same behaviour stands in. */
     @Test
     void aFullTableOfGroundKindsTakesTheNearest() {
@@ -47,5 +56,6 @@ class WavesTest {
             }, law, 0, 0, 36, 50);
             assertEquals(9. * 100 / (36 * 36), p.fine(), .4, "house " + off + " m off"); assertEquals(64.8, p.height(), .5); assertEquals(Dust.EARTH, p.kind());
         }
+        assertEquals(Dust.GREY, law.of(List.of(Dust.SAND, Dust.GREY)).scaled(.5, at -> at).dust(Dust.EARTH)); assertEquals(Dust.SNOW, law.dust(Dust.SNOW));
     }
 }
