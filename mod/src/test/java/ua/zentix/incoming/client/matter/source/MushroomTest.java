@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.matter.MatterEngine;
+import ua.zentix.matter.source.Shape;
 
 class MushroomTest {
     /** A cap of a few cells is a box, one of very many falls apart: a tenth of the ball, a fifth of the grown cap, at every yield and map scale. */
@@ -23,8 +24,46 @@ class MushroomTest {
         for (double scale : new double[]{.1, 1}) {
             var cap = Mushroom.cap(15, 0, true, scale, 1 / scale, 4, 0); float[] young = new float[4], late = new float[4], still = new float[4];
             MatterEngine.rolls(cap, 15 * scale, young, 0); MatterEngine.rolls(cap, 120 * scale, late, 0); MatterEngine.rolls(cap, 3000 * scale, still, 0);
-            assertTrue(young[1] > 60 && young[1] < 200, "at 15 s " + young[1]); assertTrue(late[1] < young[1] && late[1] > 0, "at 120 s " + late[1]); assertEquals(0, still[1], 1e-6);
-            assertTrue(young[0] > 0, "drifts " + young[0]); assertEquals(0, young[2], 1e-6); assertTrue(young[3] > .4 * cap.apply(15 * scale).radius() && young[3] <= 1.01 * cap.apply(15 * scale).radius(), "flat " + young[3]);
+            assertTrue(young[1] > 50 && young[1] < 200, "at 15 s " + young[1]); assertTrue(late[1] < young[1] && late[1] > 0, "at 120 s " + late[1]); assertEquals(0, still[1], 1e-6);
+            assertTrue(young[0] > 0 && young[0] < young[1], "widens " + young[0]); assertTrue(young[2] >= 0 && young[2] < young[1], "grows " + young[2]); assertTrue(young[3] > .4 * cap.apply(15 * scale).radius() && young[3] <= 1.01 * cap.apply(15 * scale).radius(), "flat " + young[3]);
         }
+    }
+
+    /** Buoyancy is a volume by an acceleration, m⁴/s²: at a tenth of the size and ten times the pace a heap of dust at the foot rises its own height in a tenth of the time. */
+    @Test
+    void heapsAtTheFootRiseByTheScale() {
+        for (double hob : new double[]{0, 160}) {
+            double large = heat(hob, 1), small = heat(hob, .1); assertTrue(large > 0); assertEquals(1, small / (large * Math.pow(.1, 4) * 100), .02, "burst at " + hob + " m");
+        }
+    }
+
+    /** By film: under a cloud from near the ground a second, smaller cap hangs apart from the first; under one from high up there is none, and its stem is the thinner. */
+    @Test
+    void lowBurstHasASecondCapAndAHighOneAThinnerStem() {
+        for (double scale : new double[]{.1, 1}) {
+            var low = Mushroom.cap(15, 160, false, scale, 1 / scale, 0, 0); var high = Mushroom.cap(21, 432, false, scale, 1 / scale, 0, 0);
+            for (double t : new double[]{12, 30}) {
+                Shape cap = low.apply(t * scale), bell = Mushroom.bell(15, 160, false, low).apply(t * scale); assertTrue(bell.radius() > .6 * cap.radius() && bell.radius() < cap.radius(), "at " + t + " s " + bell.radius());
+                assertTrue(bell.y() < cap.y() - cap.height(), "its middle is under the cap"); assertEquals(0, Mushroom.bell(21, 432, false, high).apply(t * scale).radius(), 0);
+                float[] a = Mushroom.fine(15, 160, false, scale, cap), b = Mushroom.fine(21, 432, false, scale, high.apply(t * scale)); assertTrue(b[4] / high.apply(t * scale).radius() < a[4] / cap.radius());
+            }
+        }
+    }
+
+    /** The second cap comes at once in its full size: the engine must not take that for a gust. */
+    @Test
+    void secondCapWidensNoFasterThanTheFirst() {
+        for (double kt : new double[]{1, 15, 100, 1000}) for (boolean surface : new boolean[]{true, false}) {
+            var cap = Mushroom.cap(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, 1, 1, 0, 0); var bell = Mushroom.bell(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, cap); float[] of = new float[8];
+            for (double t = .1; t < 90; t += .1) {
+                MatterEngine.rolls(cap, t, of, 0); MatterEngine.rolls(bell, t, of, 4);
+                assertTrue(of[4] <= Math.abs(of[0]) + 1e-3 && of[6] <= Math.abs(of[2]) + 1e-3, kt + " kt, " + t + " s: " + of[4] + " of " + of[0]);
+            }
+        }
+    }
+
+    /** Of the hot dust only: the cap's lift is by the engine's own air, which does not shrink with the map. */
+    private static double heat(double hob, double scale) {
+        return Mushroom.of(15, hob, hob == 0, scale, 1 / scale, 0, 0, Ground.SOIL).emitters().stream().map(e -> e.total()).filter(a -> a.fine() > 0).mapToDouble(a -> a.heat()).sum();
     }
 }

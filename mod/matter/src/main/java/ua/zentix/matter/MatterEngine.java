@@ -276,14 +276,20 @@ public final class MatterEngine {
 
     /** Round clouds that keep their shape: middle, radius and the finest cells for them, m; five numbers each. */
     public float[] whole = {};
-    /** Their motion: speed over the ground and half their height, four numbers each; none: the flow alone shapes them. */
+    /**
+     * Upright columns too thin for the cells that the eye's distance asks for: x, z, foot, top, radius and the widest cells for them, m; six numbers each. A stem two cells wide is a
+     * chain of lumps with holes between.
+     */
+    public float[] thin = {};
+    /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     private final float[] roll = new float[32];
 
     /** {@link #rolls} of a body that is {@code body} at an age: what it does within half a second. */
     public static void rolls(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float[] to, int at) {
         ua.zentix.matter.source.Shape a = body.apply(Math.max(age - .25, 0)), b = body.apply(Math.max(age, 0) + .25); double dt = age + .25 - Math.max(age - .25, 0);
-        to[at] = (float) ((b.x() - a.x()) / dt); to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = (float) ((b.z() - a.z()) / dt); to[at + 3] = (float) Math.max(.5 * (a.height() + b.height()), .1 * (a.radius() + b.radius()));
+        boolean whole = a.radius() > 0 && b.radius() > 0;      // one that comes or goes in this time does not widen from nothing
+        to[at] = whole ? (float) ((b.radius() - a.radius()) / dt) : 0; to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = whole ? (float) ((b.height() - a.height()) / dt) : 0; to[at + 3] = (float) Math.max(.5 * (a.height() + b.height()), .1 * (a.radius() + b.radius()));
     }
 
     /** {@code ROLL} of force.csh. */
@@ -303,12 +309,23 @@ public final class MatterEngine {
         return cell;
     }
 
-    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1, grain(x, y, z, 1)); }
+    /** The widest cells for a box, by the thin columns that meet it. */
+    private float widest(float x, float y, float z, float s, float t, float slack) {
+        float cell = Float.MAX_VALUE;
+        for (int i = 0; i < thin.length; i += 6) {
+            float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack;
+            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * tight / slack);
+        }
+        return cell;
+    }
 
-    private int levelFor(float x, float y, float z, float slack, float grain) {
+    private int levelFor(float x, float y, float z) { return levelFor(x, y, z, 1, grain(x, y, z, 1), widest(x, y, z, 0, 0, 1)); }
+
+    private int levelFor(float x, float y, float z, float slack, float grain, float widest) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
         while (l < grid.deep - 1 && (MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d || MatterGrid.ACROSS[l + 1] <= grain)) l++;
+        while (l > law.finest && MatterGrid.ACROSS[l] > widest) l--;
         return l;
     }
 
@@ -317,7 +334,7 @@ public final class MatterEngine {
 
     private int levelFor(int level, int x, int y, int z, float slack) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
-        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack));
+        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack), widest(x * s, y * t, z * s, s, t, slack));
     }
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }

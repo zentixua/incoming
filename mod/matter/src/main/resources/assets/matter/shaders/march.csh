@@ -69,7 +69,10 @@ const float HELD = 8.;
 // presentation: the same in clouds kilometres high (VAST: a program of its own, or every scene would pay its registers), by how much nearer the surface is or farther along the way to the sun over a billow's size, and not by the broken matter there:
 // that is all or nothing, and drew wool where a real cap has round knobs with dark creases. In turn: shade of a fold, its deepest, the way to the sun in cells, sunlight and skylight
 // that a crease loses, skylight that a fold does.
-const float KNOB = 7., KNOBS = 5., AWAY = 1., CREASE = 12., DIM = 5., SHADE = .6;
+const float KNOB = 5., KNOBS = 3., AWAY = .6, CREASE = 8., DIM = 4., SHADE = .9;
+// And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
+// as the sun, and a cap was pale all over. ROUND: how much of the sun a knob's far side loses against the side turned to it; without it the lit sides were all one flat bright patch
+const float SUNNY = 1.47, OPEN = .5, WITHIN = .7, ROUND = .5;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
 vec3 within(int b, bool walls, vec3 c, out bool apart) {
@@ -218,6 +221,9 @@ void main() {
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
+#ifdef VAST
+            float vast_ = smoothstep(10., 30., size_), shut = mix(1., SUNNY * (1. - ROUND), vast_);
+#endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
                 if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
@@ -240,8 +246,8 @@ void main() {
 #endif
                 vec3 x0 = EYE + d * s + c0.xyz;
 #ifdef VAST
-                float vast = smoothstep(30., 100., size_);      // by the nodes' size: by the cell's own a level would end as a line
-                vec3 to = SUN * mix(cell * .18, size_ * AWAY, vast);
+                float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
+                vec3 to = SUN * mix(cell * .18, max(size_, 64.) * AWAY, vast);
 #else
                 const float vast = 0.; vec3 to = SUN * cell * .18;
 #endif
@@ -265,6 +271,9 @@ void main() {
                   float most_ = mix(FOLD, KNOBS, vast); more *= most_ / (most_ + abs(more)); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; fold = exp(-mix(.4, SHADE, vast) * more - mix(.6, DIM, vast) * pit); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
+#ifdef VAST
+                shut = mix(1., SUNNY * (1. - ROUND * (1. + more / KNOBS)) * exp(-3. * pit), vast);
+#endif
             }
 #endif
             vec3 al = a.rgb / a.w, sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
@@ -279,6 +288,9 @@ void main() {
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
+#endif
+#ifdef VAST
+            sc *= shut; open *= mix(1., OPEN, vast_); gl *= mix(1., WITHIN, vast_);
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);

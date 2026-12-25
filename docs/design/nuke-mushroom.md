@@ -8,7 +8,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   at life size: cells grow to 512 m (`docs/design/matter/`), so a cap of some kilometres is some thirty cells across, wherever it is seen
   from (`Mushroom.cell`: a tenth of its radius, so the young cap is round too; with twice as many cells the grown one falls apart). Nothing
   tells the cloud its shape: wind, a hill, a neighbouring burst or the fires' smoke meet it in the same air.
-- `matter/source/Mushroom` gives the causes:
+- `matter/source/Mushroom` gives the causes; their sizes are measured on film of Grable (15 kt at 160 m, 7 to 30 s) and Dog (21 kt at 432 m):
   - **Lift.** The engine's air has one density and one stability; real air thins with height and the cloud's own water warms
     it, so the ball's heat alone would carry it two to three times lower. The missing lift comes from the balance of a rising
     ball (Turner 1973) that must climb as the measured clouds did (`CloudModel`); it is given in the
@@ -16,12 +16,14 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   - **Air for thin air.** A real cloud widens as the air thins; in the engine that share comes in as air.
   - **NO₂** of the ball, brown in and through the light; **drops** of the air taken in, which whiten the outside in 1–2 min
     (`MushroomModel.capDrops`, DESIGN-nuke §1.3), born in the cap's middle once it has risen (DESIGN-nuke §1.3); **soil** by its share of a surface burst's, and the
-    **stem's** dust under a ball that passed over the ground; the **bell** of NO₂ under the cap, of the air round the ball.
+    **stem's** dust under a ball that passed over the ground: a column that grows from the ground after the cap, 1.7 times as fast (`CLIMBS`), a fifth of the cap wide,
+    thinner under a higher burst. Given at the ground alone, it came up as separate puffs in coarse cells;
+    the **bell** under the cap, a second, smaller one of the same motion (`bell`): NO₂ of the air round a ball that the ground threw back; none from 1.4 ball radii up (`touches`);
+    the **bank** of hot dust heaps round the foot (`bank`), where the wave's own dust is an even sheet.
   - **Light** of the core that the cap rolls round (`Mushroom.shine`).
   - **Water** when the burst is on or low over water: `WaterModel`'s height and width by the law of every water blast
     (`WaterBlast.thrown`).
-- The stem is the wave's dust (`GroundWave.nuclear`) that the rising cloud draws in, so an airburst's stem starts late and may
-  never reach the cap.
+- A high burst's stem starts apart from the cloud, with clean air between them, and comes up to it later; from three ball radii up there is none.
 - `NuclearHaze` gives each burning place's soot and heat; columns, their merging and the smoke's top are the flow's. Fire
   whirls are turning air. `FireStorms` gives the fires to the engine as lamps, so their smoke glows from below.
 - Life size and time are judged without the game first: `strikeLab` (`LabMushroom`, `LabStorm`).

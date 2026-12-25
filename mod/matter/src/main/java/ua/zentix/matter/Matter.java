@@ -14,6 +14,7 @@ import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -85,7 +86,7 @@ public final class Matter {
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
         private @Nullable Glow glow;
-        private @Nullable DoubleFunction<Shape> body; private java.util.function.DoubleUnaryOperator cell;
+        private final List<Round> round = new ArrayList<>(2); private @Nullable DoubleFunction<float[]> thin;
         private boolean sudden, steady, wide, vast, kept, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
@@ -126,8 +127,13 @@ public final class Matter {
         /** Its cloud grows kilometres high: the engine takes its coarsest cells to it. */
         public Event vast() { vast = true; return this; }
 
-        /** The same, and it is one round body, a ball at an age, blocks from its place: no cells there finer than {@code cell} of its radius of the moment, m, or it falls apart. */
-        public Event vast(DoubleFunction<Shape> body, java.util.function.DoubleUnaryOperator cell) { vast = true; this.body = body; this.cell = cell; return this; }
+        /**
+         * The same, and it is a round body, a ball at an age, blocks from its place (radius 0: not there): no cells there finer than {@code cell} of its radius of the moment, m, or it falls
+         * apart. Called again, one more body.
+         */
+        public Event vast(DoubleFunction<Shape> body, DoubleUnaryOperator cell) { vast = true; round.add(new Round(body, cell)); return this; }
+        /** Where at an age it needs finer cells than the eye's distance asks for ({@link MatterEngine#thin}), blocks from its place. */
+        public Event thin(DoubleFunction<float[]> thin) { this.thin = thin; return this; }
 
         /** Gives nothing more. What is in the air, and a front on its way, go on. */
         public void stop() { drop(e -> e == this); }
@@ -423,13 +429,28 @@ public final class Matter {
      * and it takes the card no longer than coarse cells, whose bricks are nearly as many. */
     static final double YOUNG = 90;
 
-    /** The round bodies in the air ({@link MatterEngine#whole}). */
-    private float[] whole(double t, double now) {
-        List<Event> round = events.stream().filter(s -> s.body != null && s.age(t, now) + STEP > 0).toList(); float[] all = new float[5 * round.size()]; engine.rolls = new float[4 * round.size()]; int n = 0;
-        for (Event s : round) {
-            Shape b = s.body.apply(s.age(t, now));
-            all[n++] = (float) (s.at.x + b.x() - originX); all[n++] = (float) (s.at.y + b.y()); all[n++] = (float) (s.at.z + b.z() - originZ); all[n++] = (float) b.radius(); all[n++] = (float) s.cell.applyAsDouble(b.radius());
-            MatterEngine.rolls(s.body, s.age(t, now), engine.rolls, 4 * (n / 5 - 1));
+    /** A round body of an event at an age, and the finest cells for its radius. */
+    private record Round(DoubleFunction<Shape> body, DoubleUnaryOperator cell) {}
+
+    /** The round bodies in the air ({@link MatterEngine#whole}, {@link MatterEngine#rolls}), the first of each event before the others: the engine moves only so many. */
+    private void whole(double t, double now) {
+        List<Event> in = events.stream().filter(s -> !s.round.isEmpty() && s.age(t, now) + STEP > 0).toList(); int most = in.stream().mapToInt(s -> s.round.size()).max().orElse(0), n = 0; float[] all = new float[5 * most * in.size()], rolls = new float[4 * most * in.size()];
+        for (int k = 0; k < most; k++) for (Event s : in) {
+            if (k >= s.round.size()) continue;
+            Round r = s.round.get(k); double age = s.age(t, now); Shape b = r.body.apply(age); if (b.radius() <= 0) continue;
+            int i = 5 * n; all[i] = (float) (s.at.x + b.x() - originX); all[i + 1] = (float) (s.at.y + b.y()); all[i + 2] = (float) (s.at.z + b.z() - originZ); all[i + 3] = (float) b.radius(); all[i + 4] = (float) r.cell.applyAsDouble(b.radius());
+            MatterEngine.rolls(r.body, age, rolls, 4 * n++);
+        }
+        engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n);
+    }
+
+    /** The places of the events in the air that need finer cells ({@link MatterEngine#thin}). */
+    private float[] thin(double t, double now) {
+        float[] all = {};
+        for (Event s : events) {
+            if (s.thin == null || s.age(t, now) + STEP <= 0) continue;
+            float[] one = s.thin.apply(s.age(t, now)).clone(); for (int i = 0; i < one.length; i += 6) { one[i] += (float) (s.at.x - originX); one[i + 1] += (float) (s.at.z - originZ); one[i + 2] += (float) s.at.y; one[i + 3] += (float) s.at.y; }
+            int n = all.length; all = Arrays.copyOf(all, n + one.length); System.arraycopy(one, 0, all, n, one.length);
         }
         return all;
     }
@@ -636,7 +657,7 @@ public final class Matter {
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); engine.whole = whole(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now); engine.thin = thin(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes

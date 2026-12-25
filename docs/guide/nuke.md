@@ -157,8 +157,8 @@ burns from the fires lit through its windows; open green country around it does 
 The wave sweeps away any remaining wisps of smoke from flash-heated surfaces as it reaches them.
 
 With the default ground burst, the dust column joins the mushroom cap. With an explicitly selected air burst
-at the standard burst height, the column starts rising later, with a billowing upper edge, and stays below the
-faster-rising cap. The gap is expected; in the first seconds, dust near the ground can hide the short column entirely.
+at the standard burst height, the column is thinner and starts apart from the cloud, with clean air between them, and
+comes up to it later. Under a burst close to the ground a second, smaller brown cap hangs below the first.
 
 The cap stands kilometres above the haze, so it keeps the sun longer than the ground. As the sun sets, its light on the
 cloud turns golden, then red, and the edge of the earth's shadow climbs the stem and the cap; a large cap stays lit for a
