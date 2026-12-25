@@ -132,8 +132,8 @@ public final class MatterEngine {
     /** So long after a violent source its air may still be fast, s. */
     private static final double CALMS = .15;
     final Runaway runaway = new Runaway(); String fault;
-    /** Of the last reading: where the air was fastest and where it took or gave most, for {@link #where}. */
-    private Brick swiftest, leakiest;
+    /** Of the last reading: where the air was fastest, where it took or gave most and where cells hold no number, for {@link #where}. */
+    private Brick swiftest, leakiest, unnumbered;
     /** What was given in the last steps, the latest last, for {@link #where}. */
     private final java.util.ArrayDeque<List<Release>> lately = new java.util.ArrayDeque<>();
     /** Highest finest-level brick with matter, for checks. */
@@ -514,7 +514,7 @@ public final class MatterEngine {
     private void later(Runnable rest) { works.later(rest); }
 
     private void room(List<Release> now, int from) {
-        if (from == 0 && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; clean(); }
+        if (from == 0 && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             if (i > from && enough()) { MatterCalls.mark("room"); later(at(now, i)); return; }
             Release s = now.get(i); room(s); given += s.amounts().soot(); dust += s.amounts().fine();
@@ -553,10 +553,10 @@ public final class MatterEngine {
 
     /** Places of a fault in the world, whose engine begins at ({@code x}, {@code z}): the fastest air, the worst leak, and what was given last nearest to the fastest. */
     String where(double x, double z) {
-        if (swiftest == null) return "nowhere";
+        if (swiftest == null) return "worst leak in " + place(leakiest, x, z) + ", no number in " + place(unnumbered, x, z);
         Release by = null; double least = Double.POSITIVE_INFINITY; double[] at = middle(swiftest);
         for (List<Release> step : lately) for (Release r : step) { double far = Math.sqrt((r.x() - at[0]) * (r.x() - at[0]) + (r.y() - at[1]) * (r.y() - at[1]) + (r.z() - at[2]) * (r.z() - at[2])); if (far <= least) { least = far; by = r; } }
-        return "fastest in " + place(swiftest, x, z) + ", worst leak in " + place(leakiest, x, z) + (by == null ? ", nothing given lately"
+        return "fastest in " + place(swiftest, x, z) + ", worst leak in " + place(leakiest, x, z) + (unnumbered == null ? "" : ", no number in " + place(unnumbered, x, z)) + (by == null ? ", nothing given lately"
                 : String.format(java.util.Locale.ROOT, ", given %.0f m from there: %s at %.0f %.0f %.0f, %s", least, by.shape(), by.x() + x, by.y(), by.z() + z, by.amounts()));
     }
 
@@ -957,7 +957,7 @@ public final class MatterEngine {
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, Brick[] of) {
-        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; swiftest = leakiest = null; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; swiftest = leakiest = unnumbered = null; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
         for (Brick b : of) if (b != null) {
@@ -970,7 +970,7 @@ public final class MatterEngine {
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
-            int sides = d.get(i + 2); broken += d.get(i + 6);
+            int sides = d.get(i + 2); broken += d.get(i + 6); if (d.get(i + 6) != 0) unnumbered = b;
             if (b.kids == 0) {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
