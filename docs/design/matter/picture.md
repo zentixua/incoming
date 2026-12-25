@@ -21,9 +21,10 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - Billows are round lobes with creases (cell noise, squared distance), 4 octaves in one texture, tiled at 1024, 64 and 4 m:
   the same billow in every level. In cells of a hundred metres they part by half as much (`HOLDS`): the band of half filled cells
   round a cloud is wider there than its own billows, and the whole spread tore a mushroom's cap into scraps.
-- A billow shades itself (`march.csh`). In cells up to 30 m by the matter that the detail adds or takes on the way to the sun; in clouds kilometres high (cells from
-  100 m, by the nodes' size, between them a crossfade) by the noise itself, over a billow's size, and its creases are dark (`KNOB` and the next, presentation): the broken matter there is
-  all or nothing, and drew wool where film of a real cap has round knobs with dark creases.
+- A billow shades itself (`march.csh`). In cells up to 30 m by the matter that the detail adds or takes on the way to the sun; in clouds kilometres high (`VAST`; the
+  light's nodes over 30 m, from 10 m a crossfade) by the noise itself, over a billow's size, and its creases are dark (`KNOB` and the next, presentation): the broken matter there is
+  all or nothing, and drew wool where film of a real cap has round knobs with dark creases. There a knob's side to the sun is brighter than the one away from it (`SUNNY`, `ROUND`), and
+  the sky (`OPEN`) and the light inside (`WITHIN`) give less: half of the brightness was the sky's, the same from all sides, and the cap was flat and pale.
 - The noise is read where the gas was when its phase began. A sheared lump is a hair within half a second (a ring's shear is 5-10
   per second), so a lump follows its own gas only for a while: its way apart from the bulk's (the flow three levels coarser) fades with 0.25 s
   (`coords.csh` `LATE`, presentation). An eddy moves it and does not draw it out. When this was done by beginning again every 0.4 s, the pattern sprang back each time.
@@ -61,7 +62,11 @@ light and transmittance in front of a point (layer quads, probes, glass).
 ## Light
 Nodes two cells apart, 10³ a brick. The sun's depth, five sky directions, the sunlit ground below, and up to 64 balls of
 light are each traced through matter and block faces; a closed face shuts the way, so a room is lit through its door. A
-node inside a block answers for the air beside it. The march adds what a node cannot hold: the billow's own shade toward the
+node inside a block answers for the air beside it. In dense matter a node near a face takes the light of the air before that
+face: it looks for it up to three cells of the picture's size out, the way the matter thins, cell by cell as far as no face or
+block shuts the way. A fire's and a lamp's light it takes at its own place, for they stand near. Not towards the eye: a face that stands aslant then has the light of a place still inside, and a
+cloud under a high sun is lit only where it faces the viewer, with straight edges (`run.sh sunny`). The air beside matter has
+its light too, for a face lies between nodes in the matter and nodes in the air. The march adds what a node cannot hold: the billow's own shade toward the
 sun and in its creases.
 
 **Lamps** (`light.csh` `lamps`). The game's block light near the eye (`Surroundings.Near`) says how bright the lamps leave a place and, by where it

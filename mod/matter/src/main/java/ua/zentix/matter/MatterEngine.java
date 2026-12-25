@@ -277,14 +277,14 @@ public final class MatterEngine {
      * chain of lumps with holes between.
      */
     public float[] thin = {};
-    /** Their motion: speed over the ground and half their height, four numbers each; none: the flow alone shapes them. */
+    /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     private final float[] roll = new float[32];
 
     /** {@link #rolls} of a body that is {@code body} at an age: what it does within half a second. */
     public static void rolls(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float[] to, int at) {
         ua.zentix.matter.source.Shape a = body.apply(Math.max(age - .25, 0)), b = body.apply(Math.max(age, 0) + .25); double dt = age + .25 - Math.max(age - .25, 0);
-        to[at] = (float) ((b.x() - a.x()) / dt); to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = (float) ((b.z() - a.z()) / dt); to[at + 3] = (float) Math.max(.5 * (a.height() + b.height()), .1 * (a.radius() + b.radius()));
+        to[at] = (float) ((b.radius() - a.radius()) / dt); to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = (float) ((b.height() - a.height()) / dt); to[at + 3] = (float) Math.max(.5 * (a.height() + b.height()), .1 * (a.radius() + b.radius()));
     }
 
     /** {@code ROLL} of force.csh. */

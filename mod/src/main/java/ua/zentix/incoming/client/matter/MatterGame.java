@@ -48,6 +48,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.base.api.DustTop;
+import java.util.function.DoubleFunction;
+import java.util.function.DoubleUnaryOperator;
 import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Map;
@@ -227,7 +229,9 @@ public final class MatterGame {
         var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed();
         // the sea is known by its height too, where the client has neither chunk nor map of it yet
         Ground earth = a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z));
-        by(d, add(Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz, earth), at, d.groundY(), late, d.seed(), true)).vast(Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wx, wz), Mushroom.cell(d.yieldKt(), d.hobMetres(), d.surface(), d.scale())).glow(new Ball(a));
+        double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface(); DoubleFunction<Shape> cap = Mushroom.cap(kt, hob, surface, scale, 1 / scale, wx, wz); DoubleUnaryOperator cell = Mushroom.cell(kt, hob, surface, scale);
+        by(d, add(Mushroom.of(kt, hob, surface, scale, 1 / scale, wx, wz, earth), at, d.groundY(), late, d.seed(), true)).vast(cap, cell).vast(Mushroom.bell(kt, hob, surface, cap), cell)
+                .thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age))).glow(new Ball(a));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
 

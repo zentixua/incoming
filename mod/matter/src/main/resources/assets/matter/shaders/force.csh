@@ -9,7 +9,7 @@ layout(binding = 3) uniform sampler3D W;
 layout(binding = 4) uniform sampler3D S2;
 uniform float LOAD;     // weight of thrown grains over the air's, by their extinction, m
 uniform float MIXES;    // STIRRED from now on
-uniform vec4 ROLL[8];   // round clouds that rise (MatterEngine.whole), two each: middle and radius; how it moves, m/s (only its rise is asked), and its half height in w. Radius 0: no more
+uniform vec4 ROLL[8];   // round clouds that rise (MatterEngine.whole), two each: middle and radius; how fast it widens, rises and grows in half its height, m/s, and that half height in w. Radius 0: no more
 uniform float ROLLS;    // how much of its own law's motion such a cloud takes on in the time it rises by its radius
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
 vec3 h = vec3(0);
@@ -19,11 +19,14 @@ vec3 conf(ivec3 q) {
     return FORCE.x * h.x * cross(g / (length(g) + 1e-4), wF(q).xyz);
 }
 // Air in and round a cloud that rises as one ring: Hill's vortex inside, what flows round a ball outside. xyz: m/s beside the air it is in, w: its share.
+const float EGG = .08;                      // a rising round cloud is narrower above its middle by this share of its radius and wider under it (est., by film)
 vec4 roll(vec3 x, int i) {
-    vec4 at = ROLL[i], to = ROLL[i + 1]; vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float r = dot(q, q); if (r >= 4. || to.y <= 0.) return vec4(0); vec3 v;
+    vec4 at = ROLL[i], to = ROLL[i + 1]; vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q); if (r >= 4. || to.y <= 0.) return vec4(0); vec3 v;
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
     else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); }
-    v.xz *= at.w / to.w; return vec4(v * to.y, min(ROLLS * DT * to.y / at.w, 1.) * (1. - smoothstep(2., 4., r)));
+    v.xz *= at.w / to.w * egg;
+    // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
+    v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * (1. - smoothstep(2., 4., r)));
 }
 void main() {
     cell(); if (none() || covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = whole(bi, t, texelFetch(A, t, 0)); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);

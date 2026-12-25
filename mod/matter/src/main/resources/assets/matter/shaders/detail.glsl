@@ -33,7 +33,7 @@ vec4 weights(float tile, float up_, vec4 grow, float cell, float foot, float lea
     vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * cell || l.x < foot) return vec4(0);
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 #ifdef VAST
-    if (tile > 500. && tile < 2000.) w *= mix(vec4(1.), KNOBBED, smoothstep(30., 100., cell));
+    if (tile > 500. && tile < 2000.) w *= mix(vec4(1.), KNOBBED, smoothstep(10., 30., cell));
 #endif
     float s = dot(w, w); if (s < 4e-4) return vec4(0);
     got += s; return w * mix(1., HOLDS, smoothstep(30., 100., cell));

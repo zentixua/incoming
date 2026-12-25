@@ -51,9 +51,11 @@ draws with the eight, to the same bit. With them matter is drawn to 48 km (`REAC
 the picture hears of the new levels as their pages come (`run.sh vast` checks that smoke in the air stays seen); lumps in cells over 80 m come from a tiling of 16 km (`detail.glsl` `BROAD`). The page window of a level is 32 bricks high: over 4 km from the eye the march finds
 matter through the coarsest one, and the light of a node there asks the coarser bricks.
 
-`Event.vast(body)` also names the round body of the cloud, a ball at each age: within 1.3 of its radius no cells are finer than the event says for
+`Event.vast(body)` also names a round body of the cloud, a ball at each age (called again, one more: the mushroom's second cap): within 1.3 of its radius no cells are finer than the event says for
 that radius (`MatterEngine.whole`; for the mushroom a tenth of it while it is a ball, a fifth once it has grown), wherever the eye is. With cells that follow the eye alone the cap of a mushroom held together from 1400 m and parted into
 three or four towers from 700 m (lab and game); the lumps on it are of the picture's detail either way, and there are fewer bricks.
+The other way round, `Event.thin` names upright columns that need finer cells than the eye's distance asks for (`MatterEngine.thin`; coarser again as bricks run short): a stem two cells wide is a chain of lumps with
+holes between, and a young cap in cells of 64 m is a tenth wider than its law.
 
 **One matter, nested levels.** Where level L exists, level L+1 exists too and holds its average (two-way nesting). So:
 - every place has one truth, its finest level; the coarser copies are the same matter seen from further away;
@@ -101,7 +103,7 @@ runaway in a storm, a mushroom that leans. So a new place where one level reads 
 - **The world's wind** (`WindProfile`, `mean`) grows with the height in the lowest 100 m (power .15) and is even above, as by day. A great cloud mixes the lowest air up to a height of its own (`Surroundings.Wind.stirred`; the nuclear one: .4 of
   its radius, `Mushroom.stirred`): that air then has one wind, everywhere at once, so nothing is drawn or pushed; the forces bring the air in the bricks to it in the same step (`even` mixes it higher and higher). Left to the slow return to the wind it came a minute late. Unmixed, a cloud 2 km up winds the slower air of the ground up in its ring for a minute, and its upwind side climbs out as a second head.
 - **A cloud that rises as one ring** (`MatterEngine.whole`, `rolls`; only the nuclear one) is brought to the motion its law's speed and size give: Hill's vortex inside, the flow round a ball outside
-  (`force.csh`, `roll`), all of it in .4 of the time it rises by its radius (est.). Given the lift alone it had to wind itself up, and with five cells to its radius any unevenness tipped it over: a cap in front, a slanted funnel from the side.
+  (`force.csh`, `roll`), a little narrower above than below (`EGG`), and its widening and growth with it, all of it in .4 of the time it rises by its radius (est.). Given the lift alone it had to wind itself up, and with five cells to its radius any unevenness tipped it over: a cap in front, a slanted funnel from the side.
   The billows stay the flow's own.
 - **Finer cells take what the air differs by from the wind of its level, over the wind of their own height** (`over.glsl`: at birth, in the aprons, in the advection that leaves the level). The coarse cell's speed itself blew 15 m/s half a metre over
   the ground where 8 belong. Of the coarser cells' open faces alone, 0 where all are shut (a face that a moving body covers is open and has the body's speed): shut ones hold 0 and took a quarter off the wind at each level (`run.sh rooms … only=ground`).
