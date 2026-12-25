@@ -291,6 +291,9 @@ public final class MatterPicture {
 
     /** The one that is seen wherever the flow has left its lumps whole, and the one that stands in where it has not ({@code coords.csh}). */
     private final Pair[] pairs = {new Pair(), new Pair()};
+    /** Where both clocks are, to go on from there with {@link #turns(double[])}: a picture that begins them anew shows a phase as worn as it was with all its weight. */
+    double[] turns() { Turns a = pairs[0].turns, b = pairs[1].turns; return new double[] {a.ended, a.gone, a.rate, b.ended, b.gone, b.rate}; }
+    void turns(double[] was) { for (int i = 0; i < 2; i++) { Turns t = pairs[i].turns; t.ended = (int) was[3 * i]; t.gone = was[3 * i + 1]; t.rate = was[3 * i + 2]; } }
     /** Seconds a phase of the first lives: as long as a cloud keeps its face (presentation). */
     static final double LONG = 3.2;
     /** {@code node.glsl}. */
