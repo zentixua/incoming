@@ -116,21 +116,6 @@ def no_idle(dest):
         json.dump(conf, f, indent=2)
 
 
-def no_microphone(dest):
-    """Simple Voice Chat switched off in the copy: it opens the microphone through ALSA by itself (neither alsoft.conf nor
-    nested_kwin.sh closes that way) and takes it from every program of the laptop's owner while the client runs."""
-    if os.path.realpath(dest) == os.path.realpath(paths.MC):
-        raise ValueError(f"{dest} is the player's own instance: only copies are changed")
-    path = os.path.join(dest, "config", "voicechat", "voicechat-client.properties")
-    lines = []
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            lines = [ln.rstrip("\n") for ln in f if ln.split("=", 1)[0].strip() != "disabled"]
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines + ["disabled=true"]) + "\n")
-
-
 def world_name(world):
     """The name of the world in the copy: --world is the name of the player's world or the path to the world directory."""
     return os.path.basename(os.path.normpath(world))
@@ -240,7 +225,6 @@ def main():
         jar = max(glob.glob(os.path.join(paths.MOD, "build", "scenario-libs", "incoming-*-scenario.jar")), key=os.path.getmtime)
         shutil.copy2(jar, os.path.join(dest, "mods"))
     os.makedirs(os.path.join(dest, "logs"), exist_ok=True)
-    no_microphone(dest)  # every launch, a directory prepared earlier too
 
     props = dict(p.split("=", 1) for p in a.prop)
     if a.scenario:

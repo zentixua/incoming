@@ -54,6 +54,7 @@ class CopyTest(unittest.TestCase):
             with open(os.path.join(mc, "options.txt"), "w") as f:
                 f.write("lang:en_us\n")
             jar(os.path.join(mc, "mods", "essential.jar"), "essential")
+            jar(os.path.join(mc, "mods", "voicechat-neoforge.jar"), "voicechat")
             jar(os.path.join(mc, "mods", "sodium.jar"), "sodium")
             dest = os.path.join(out, "copy")
             with mock.patch.object(prod_client.paths, "MC", mc):
@@ -64,26 +65,6 @@ class CopyTest(unittest.TestCase):
     def test_prod_client_prunes_copy_and_no_copy(self):
         with open(os.path.join(TOOLS, "prod_client.py"), encoding="utf-8") as f:
             self.assertEqual(len(re.findall(r"(?m)^\s*headless_mods\.prune\(", f.read())), 2)  # copy and --no-copy
-
-    def test_voice_chat_never_opens_the_microphone(self):
-        import prod_client
-        with tempfile.TemporaryDirectory() as mc, tempfile.TemporaryDirectory() as dest:
-            with mock.patch.object(prod_client.paths, "MC", mc):
-                prod_client.no_microphone(dest)  # no config yet
-                path = os.path.join(dest, "config", "voicechat", "voicechat-client.properties")
-                with open(path, encoding="utf-8") as f:
-                    self.assertEqual(f.read(), "disabled=true\n")
-                with open(path, "w", encoding="utf-8") as f:
-                    f.write("# off?\ndisabled=false\nvoice_chat_volume=1.0\n")
-                prod_client.no_microphone(dest)
-                with open(path, encoding="utf-8") as f:
-                    self.assertEqual(f.read(), "# off?\nvoice_chat_volume=1.0\ndisabled=true\n")
-                with self.assertRaises(ValueError):
-                    prod_client.no_microphone(mc)
-
-    def test_every_launch_closes_the_microphone(self):
-        with open(os.path.join(TOOLS, "prod_client.py"), encoding="utf-8") as f:
-            self.assertRegex(f.read(), r"(?m)^    no_microphone\(dest\)")
 
 
 if __name__ == "__main__":
