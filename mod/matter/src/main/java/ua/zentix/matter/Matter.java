@@ -539,6 +539,15 @@ public final class Matter {
     /** The same in a frame of over {@link #STEP} s, ns: it takes whole steps, but a first look at a house of many bricks in one of them would make the next as long. */
     private static final long LONG = 10_000_000;
 
+    /**
+     * The same in the second after a great burst, ns. Its first steps read the ground and the blocks of hundreds of bricks, .4 s of the thread: in slices of 6 ms the whole cloud stood still for a second
+     * and more, then came at once. The flash fills the picture meanwhile, so a longer frame is not seen.
+     */
+    private static final long BLIND = 15_000_000;
+
+    /** Whether a great burst's flash fills the picture. */
+    private boolean blinds(double now) { return events.stream().anyMatch(s -> s.vast && s.age(now, now) >= 0 && s.age(now, now) < 1); }
+
     /** Time a slow frame still has for preparing, ns: as {@link #SLICE}, up to twice {@link #LONG} while the matter falls behind. */
     private long left(long opened) { return (long) (LONG * Math.min(1 + behind / STEP, 2)) - (System.nanoTime() - opened); }
 
@@ -702,7 +711,7 @@ public final class Matter {
         if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         if (whole) through(opened); else {
-            engine.slice = single ? Math.max((long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
+            engine.slice = single ? Math.max((blinds(now) ? BLIND : (long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE)) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
         }
         // a cloud's first step is late by nature: whole in the burst's own frame it would hold that up
         if (single && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);

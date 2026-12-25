@@ -20,8 +20,8 @@ void main() {
         vec2 to = q / max(r, 1.) * th.x * lies * smoothstep(0., .08, s) * (1. - smoothstep(.27, .5, s));
         for (int a = 0; a < 3; a += 2) if (open[a] > 0. && (only < 0 || a == only)) u[a] += (to[a >> 1] - u[a]) * hold;
         if (only < 0 && y < low) {
-            float f = .55 * unoise(17, vec3(q / th.z, 0)) + .45 * unoise(18, vec3(q / (.4 * th.z), s * 3.));
-            u.w += SWELLS * th.y / low * smoothstep(.04, .2, s) * (1. - smoothstep(.4, .75, s)) * smoothstep(.4, .7, f);
+            float f = .4 * unoise(17, vec3(q / th.z, 0)) + .33 * unoise(18, vec3(q / (.4 * th.z), s * 3.)) + .27 * unoise(19, vec3(q / (.18 * th.z), s * 3.));
+            u.w += SWELLS * th.y / low * smoothstep(.04, .2, s) * (1. - smoothstep(.4, .75, s)) * smoothstep(.41, .67, f);
         }
     }
     if (any_) imageStore(O, t, unrounded(u, t));
