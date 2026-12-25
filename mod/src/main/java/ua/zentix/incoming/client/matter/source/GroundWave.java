@@ -72,12 +72,20 @@ public final class GroundWave {
     }
 
     /**
-     * What a wave tears from a meadow or a field is dark damp earth with its litter, not the pale fines a crater throws. presentation: the wall of Silo S3E09, whose brown
-     * is as deep, day and evening; wet soil is as dark.
+     * Dust of each kind of ground in a wave: dark damp earth with its litter, a town's crumbs with soot and earth in them, not the pale fines a crater throws. presentation: the
+     * wall of Silo S3E09 is of one dark brown over fields and houses, day and evening. Snow and spray are as they are.
      */
-    private static final Dust TORN = Dust.of("wave", .27, .18, .10);
-    /** Dust of each kind of ground in a wave. */
-    private static final List<Dust> DUSTS = Arrays.stream(Ground.values()).map(g -> g == Ground.TURF || g == Ground.SOIL ? TORN : Ground.DUSTS.get(g.ordinal())).toList();
+    private static final List<Dust> DUSTS = Arrays.stream(Ground.values()).map(g -> switch (g) {
+        case TURF, SOIL -> Dust.of("wave", .27, .18, .10);
+        case TOWN, STONE -> Dust.of("wave town", .30, .26, .21);
+        case BRICK -> Dust.of("wave brick", .30, .21, .15);
+        case WOOD -> Dust.of("wave wood", .27, .19, .11);
+        case SAND -> Dust.of("wave sand", .42, .33, .20);
+        case SNOW, WATER -> g.dust;
+    }).toList();
+
+    /** The dust of ground {@code g} in the wave, and in all that stands up behind it. */
+    static Dust dust(Ground g) { return DUSTS.get(g.ordinal()); }
 
     /**
      * Depth from above of what the wave takes from a meadow or a wood besides the soil its roots hold: dead grass, leaf mould, ash of the flash, crumbs of torn turf, where all

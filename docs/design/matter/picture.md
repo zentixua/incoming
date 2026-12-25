@@ -223,6 +223,8 @@ engine), when the player goes to another world or leaves, and when the engine is
   front volume says only how the picture divides at the pane (`before` in `composite.csh`), so nothing changes where all matter is before it. Its rows are
   16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
   pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
+- **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). A slice of the front volume is a third of its distance deep, so read
+  at the ball's face it holds the gas behind the face too, square at its bricks. `beforeFace` reads it a slice and two before the face and carries it on.
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and

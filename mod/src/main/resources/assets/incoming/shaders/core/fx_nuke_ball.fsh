@@ -55,13 +55,37 @@ vec3 airLight(vec3 dir) {
     return pallAirLightOf(dir, PallAirSky, PallAirFog);
 }
 
+// How far the ball boils, 0..1: smooth at the breakaway of its front, whole after a rise of its own radius (the pattern's frames go by that rise)
+float ballBoils(vec4 look) {
+    return smoothstep(0.0, 0.2, max(look.y, 0.0) / float(textureSize(PallBall, 0).z)) * look.z;
+}
+
+// Knobs of the boiling gas at direction n, 0 in the creases to 1: they roll down over the ball as it rises (presentation; in test films knobs of a
+// fifth of the radius stand on it within a second)
+float ballKnobs(vec4 look, vec3 n) {
+    vec3 p = n * 3.2 + vec3(0.0, max(look.y, 0.0) * 0.05, 0.0);
+    return clamp((0.7 * nukeNoise(p) + 0.3 * nukeCells(p * 4.3 + 31.0) - 0.22) / 0.56, 0.0, 1.0);
+}
+
 vec4 ballSeen(int i, vec3 dir, float end, float pixel) {
     vec2 b = nukeBall(NukeAt[i], dir, pixel);
     float a = b.y * nukeBallStands(NukeAt[i], NukeLook[i].x, dir);
     if (a <= 0.0 || b.x > end) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 n = dir * b.x - NukeAt[i].xyz;
     if (b.x <= 0.0) n = dir;
-    vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], normalize(n)));
+    n = normalize(n);
+    float boils = ballBoils(NukeLook[i]), knobs = 1.0, rim = 0.0;
+    if (boils > 0.0 && b.x > 0.0) {
+        knobs = ballKnobs(NukeLook[i], n);
+        // the creases bite into the edge by a seventh of the radius, and the gas there is thin
+        vec3 to = dir * dot(NukeAt[i].xyz, dir) - NukeAt[i].xyz;
+        float off = length(to) / NukeAt[i].w, edge = 1.0 - 0.15 * boils * (1.0 - ballKnobs(NukeLook[i], to / max(length(to), 1e-3)));
+        a *= 1.0 - smoothstep(edge - 0.05 * boils - 1e-4, edge, off);
+        rim = smoothstep(0.55, 1.0, off / edge);
+        if (a <= 0.002) return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+    // creases and the rim have mixed with cold air
+    vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], n) * (1.0 - boils * (0.16 * (1.0 - knobs) + 0.10 * rim)));
     float air = pallAir(PallAir, b.x, dir.y), key = dot(NukeGlow[i].rgb, PALL_LUMA) * air;
     vec3 film = nukeFilm3(e * (air * NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y)));
     vec3 frame = pallLinear3(pallShown(e * (air * NukeExposure.x), 1.0));
