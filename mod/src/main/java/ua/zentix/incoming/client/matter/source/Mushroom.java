@@ -35,10 +35,10 @@ public final class Mushroom {
     /** Places round the ring the lift is given in: at first they are one ball. */
     private static final int LOBES = 16;
     /**
-     * Hot gas has next to no weight, and moving aside half its own volume of air it gains 2g, m/s²; the wave thrown back by the ground pushes it up as well, here as much again
-     * (est., by film of Grable: at the measured height by 12 s; by 2g alone it is a tenth low).
+     * Hot gas has next to no weight, and moving aside half its own volume of air it gains 2g, m/s²; the wave thrown back by the ground pushes a ball near it up as well, here as much again
+     * ({@link #touches}; est., by film of Grable: at the measured height by 12 s; by 2g alone it is a tenth low).
      */
-    private static final double GAIN = 4 * 9.81;
+    private static final double GAIN = 2 * 9.81;
     /** A rising ball widens by this much of its way, by the air it takes in (Turner 1973: about a quarter; the engine's own, by the lab's mushroom). */
     private static final double TAKES = .29;
     /** Height in which the air thins e times, m. */
@@ -124,7 +124,7 @@ public final class Mushroom {
             this.kt = kt; this.hob = hob; this.surface = surface; this.scale = scale; this.pace = pace; ball = law(1); double end = CloudModel.stabilizationSeconds(kt) / pace, fast = 0;
             double was = law(0).capY();
             for (double t = .5; t <= 30; t += .5) { double y = law(t).capY(); fast = Math.max(fast, 2 * (y - was)); was = y; }
-            start = fast / GAIN / pace;
+            start = fast / (GAIN * (1 + touches(kt, hob, surface))) / pace;
             // the ball weighs next to nothing and goes with the wind of its height at once; what it takes in later comes with the wind of its own (common.glsl mean), and the cloud goes with what it is made of
             double volume = body(1 / pace).volume(), share = 0;
             for (int i = 0; i <= KEYS; i++) {
