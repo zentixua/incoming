@@ -45,25 +45,49 @@ public final class GroundWave {
             arrival[i] = HobBlast.arrivalSeconds(r[i], hob, kt);
             DustModel.Place at = new DustModel.Place(r[i], hob, kt, surfaceBurst, visibilityM);
             duration[i] = at.positive();
-            top[i] = at.first();
             // the last node ends the table: nothing beyond it, and no step there
             if (i == NODES - 1) continue;
             // the layer over heated ground grows to b² = 2(1 + 2A)·H/(ρ·c_p·Γ): the heat H back from its top b
             heat[i] = KINEMATIC * at.buoyant() * at.buoyant();
             double wind = BlastModel.windSpeed(HobBlast.psi(r[i], hob, kt) * BlastModel.KPA_PER_PSI) * Math.sqrt(HobBlast.alongGround(r[i], hob, kt));
+            top[i] = crest(wind, duration[i]);
+            double litter = LITTER * DustModel.destroyed(HobBlast.psi(r[i], hob, kt)), bared = bared(r[i], hob, kt, surfaceBurst, visibilityM);
             for (Ground g : Ground.values()) {
                 DustModel.Surface s = g.nuclear();
                 if (g != Ground.WATER && s == null) continue;
-                double kg = g == Ground.WATER ? 0 : g == Ground.SOIL ? at.mass(s) + (at.mass(DustModel.Surface.COVERED) - at.mass(s)) * bared(r[i], hob, kt, surfaceBurst, visibilityM) : at.mass(s);
+                double kg = g == Ground.WATER ? 0 : g == Ground.SOIL ? at.mass(s) + (at.mass(DustModel.Surface.COVERED) - at.mass(s)) * bared : at.mass(s);
                 // spray comes as optical depth already
                 Amounts a = g == Ground.WATER ? Amounts.matter(0, 0, 0, SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind)) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
+                double loose = g == Ground.TURF ? litter : g == Ground.SOIL ? litter * bared : 0;
                 int k = g.ordinal();
-                fine[k][i] = a.fine();
-                coarse[k][i] = a.coarse();
+                fine[k][i] = a.fine() + loose * HANGS;
+                coarse[k][i] = a.coarse() + loose * (1 - HANGS);
                 mist[k][i] = a.mist();
             }
         }
         return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S);
+    }
+
+    /**
+     * Depth from above of what the wave takes from a meadow or a wood besides the soil its roots hold: dead grass, leaf mould, ash of the flash, crumbs of torn turf, where all
+     * that stands breaks ({@link DustModel#destroyed}, the law of a town's debris). presentation: the wall of Silo S3E09 is opaque over grass and trees alike. Some half a
+     * millimetre of ground. Nearly all of it is coarse and falls within a minute; share {@code HANGS} is the haze that stays.
+     */
+    static final double LITTER = 10, HANGS = .2;
+    /**
+     * Fastest throw of the dust behind the front, m/s (est.: nearer to the burst the wind outruns what grains can follow in the tenths of a second it takes), and for what share of
+     * the positive phase it flies up. presentation: Silo S3E09, 50 m/s and .5 s where the law gives 50 m/s and .86 s.
+     */
+    private static final double FASTEST = 90, FLIES = .58;
+
+    /** Speed the dust is thrown with, along the wave and then up, by the wind at the ground behind the front, m/s. */
+    static double thrown(double wind) {
+        return wind / Math.pow(1 + Math.pow(wind / FASTEST, 4), .25);
+    }
+
+    /** Crest of the wall the throw leaves, m. */
+    static double crest(double wind, double positive) {
+        return Math.max(1, FLIES * positive * thrown(wind));
     }
 
     /** Share of a meadow that is bare earth without any burst (est.). */

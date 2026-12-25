@@ -22,4 +22,20 @@ class GroundWaveTest {
         }
         assertTrue(GroundWave.bared(945, 0, kt, true, seen) > .98);
     }
+
+    /** The wall is opaque over a meadow as over a town, stands a tree and a half high and is lower far out; most of its dust falls (Silo S3E09, 15 kt on the ground). */
+    @Test
+    void theWallStandsOverAMeadowToo() {
+        Front w = GroundWave.nuclear(15, 0, true, 20_000, 100); double[] r = w.r(); int turf = Ground.TURF.ordinal(); double was = 0;
+        for (int i = 0; i < r.length - 1; i++) {
+            double depth = w.fine()[turf][i] + w.coarse()[turf][i];
+            if (r[i] < 2000) assertTrue(depth > .05 * DustModel.K_MIX, r[i] + " m: depth " + depth);
+            if (r[i] > 1300 && r[i] < 1700) assertEquals(24, w.top()[i], 4, r[i] + " m");
+            if (r[i] > 1000 && r[i] < 4000 && was > 0) assertTrue(w.top()[i] < was, r[i] + " m");
+            if (r[i] > 1000 && depth > 1) assertTrue(w.fine()[turf][i] < .3 * depth, r[i] + " m: hangs");
+            was = w.top()[i];
+        }
+        assertEquals(49, GroundWave.thrown(50), 2);
+        assertTrue(GroundWave.thrown(550) < 91);
+    }
 }
