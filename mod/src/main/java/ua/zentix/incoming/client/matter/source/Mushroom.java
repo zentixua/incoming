@@ -215,14 +215,14 @@ public final class Mushroom {
      * The bell: the air that the flash and the wave round the ball heated and turned to NO₂ rises after the cap as a ring of its own, brown, smaller, and stays under it. Of the cap's height over
      * the ground, its radius and its half height (est., by film of Grable at 12 and 30 s: middle at half of the whole height, .73 and .62 of the cap across).
      */
-    private static final double UNDER = .62, NARROW = .8, FLAT = .7;
+    private static final double UNDER = .62, NARROW = .8, FLAT = .8;
     /** Its NO₂ over the ball's own (est.: one does not see through it), and how long it gathers, of the cap's roll-up. */
     private static final double SHELL = 2.5, GATHERS = 3;
 
     /** Where the bell is at an age, as {@link #cap}; radius 0 until the cap has left it behind. */
     public static DoubleFunction<Shape> bell(double kt, double hob, boolean surface, DoubleFunction<Shape> cap) {
         boolean none = touches(kt, hob, surface) <= 0;
-        return age -> { Shape c = cap.apply(age); boolean apart = !none && (1 - UNDER) * c.y() > .68 * (1 + FLAT) * c.height();
+        return age -> { Shape c = cap.apply(age); boolean apart = !none && (1 - UNDER) * c.y() > .64 * (1 + FLAT) * c.height();
             return new Shape(Shape.Kind.BALL, UNDER * c.x(), UNDER * c.y(), UNDER * c.z(), 0, 0, 0, apart ? NARROW * c.radius() : 0, 0, FLAT * c.height()); };
     }
 

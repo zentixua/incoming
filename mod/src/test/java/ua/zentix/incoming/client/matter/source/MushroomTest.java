@@ -50,6 +50,18 @@ class MushroomTest {
         }
     }
 
+    /** The second cap comes at once in its full size: the engine must not take that for a gust. */
+    @Test
+    void secondCapWidensNoFasterThanTheFirst() {
+        for (double kt : new double[]{1, 15, 100, 1000}) for (boolean surface : new boolean[]{true, false}) {
+            var cap = Mushroom.cap(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, 1, 1, 0, 0); var bell = Mushroom.bell(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, cap); float[] of = new float[8];
+            for (double t = .1; t < 90; t += .1) {
+                MatterEngine.rolls(cap, t, of, 0); MatterEngine.rolls(bell, t, of, 4);
+                assertTrue(of[4] <= Math.abs(of[0]) + 1e-3 && of[6] <= Math.abs(of[2]) + 1e-3, kt + " kt, " + t + " s: " + of[4] + " of " + of[0]);
+            }
+        }
+    }
+
     /** Of the hot dust only: the cap's lift is by the engine's own air, which does not shrink with the map. */
     private static double heat(double hob, double scale) {
         return Mushroom.of(15, hob, hob == 0, scale, 1 / scale, 0, 0, Ground.SOIL).emitters().stream().map(e -> e.total()).filter(a -> a.fine() > 0).mapToDouble(a -> a.heat()).sum();

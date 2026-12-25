@@ -288,7 +288,8 @@ public final class MatterEngine {
     /** {@link #rolls} of a body that is {@code body} at an age: what it does within half a second. */
     public static void rolls(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float[] to, int at) {
         ua.zentix.matter.source.Shape a = body.apply(Math.max(age - .25, 0)), b = body.apply(Math.max(age, 0) + .25); double dt = age + .25 - Math.max(age - .25, 0);
-        to[at] = (float) ((b.radius() - a.radius()) / dt); to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = (float) ((b.height() - a.height()) / dt); to[at + 3] = (float) Math.max(.5 * (a.height() + b.height()), .1 * (a.radius() + b.radius()));
+        boolean whole = a.radius() > 0 && b.radius() > 0;      // one that comes or goes in this time does not widen from nothing
+        to[at] = whole ? (float) ((b.radius() - a.radius()) / dt) : 0; to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = whole ? (float) ((b.height() - a.height()) / dt) : 0; to[at + 3] = (float) Math.max(.5 * (a.height() + b.height()), .1 * (a.radius() + b.radius()));
     }
 
     /** {@code ROLL} of force.csh. */
@@ -313,7 +314,7 @@ public final class MatterEngine {
         float cell = Float.MAX_VALUE;
         for (int i = 0; i < thin.length; i += 6) {
             float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack;
-            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * tight);
+            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * tight / slack);
         }
         return cell;
     }

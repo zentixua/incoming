@@ -212,7 +212,7 @@ Notation: `Y` yield, kt; `R` slant range from explosion center, m (= blocks); `H
   height, Glasstone/Dolan 2.128). Under a ball that does not touch the ground the wave stirs up the stem's dust.
   Round the foot the ground's crust, heated by the flash, bursts and billows up by its own heat: a bank of heaps 230 m high and 1.5 km wide
   at 15 kt ((est.): film of Grable; `Mushroom.bank`), up to three ball radii of burst height. NO₂ of the air round
-  a ball near the ground ((est.): 2.5 times the ball's) comes after the cap and hangs under it as a second, smaller brown cap (.8 of the first one across, .62 of its height, by film of Grable).
+  a ball near the ground ((est.): 2.5 times the ball's) comes after the cap and hangs under it as a second, smaller brown cap (.8 of the first one across, its middle at .62 of the height, by film of Grable).
 - Light in the cloud: its core (`FlashLight.coreTemperature`, 1700 K to 15 s at 15 kt) under the cap, the outside is long grey
   (`Mushroom.shine`; ten times its own light, presentation).
 - Cap droplets/NO₂ (`MushroomModel`): drops whiten reflected light, NO₂ keeps transmitted/interior brown
