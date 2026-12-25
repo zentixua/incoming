@@ -123,7 +123,8 @@ paths:
   `REST_RECHECK`. The craft check runs every tick: Sable pushes an entity only inside its own `move`, so a sleeping wreck
   would let an arriving hull pass through (`wreck_rest_craft`). Never loads a chunk. `wreck_rest`, scenario `wreck-rest`.
 - Client position via `ArrivalQueue`, played out on the server's clock (the n-th position received is server tick n): a
-  fixed lag behind, bounded prediction past the last position (longer through a stall), never backward; after a long
+  fixed lag behind, bounded prediction past the last position (longer through a stall), never backward; on the last
+  dive no lag (`diving`), or the body flies into its own fireball: the blast is shown as it comes; after a long
   quiet spell the rate restarts, a round that stood shows the newest position; big jumps are immediate
   (`ArrivalQueueTest`). Predict from the last received position and its step: predicting from own position drifts
   hundreds of blocks below 20 TPS. First-frame rotation comes from the spawn packet (`recreateFromPacket`), or the model
