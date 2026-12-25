@@ -35,6 +35,9 @@ class GroundWaveTest {
             if (r[i] > 1000 && depth > 1) assertTrue(w.fine()[turf][i] < .3 * depth, r[i] + " m: hangs");
             was = w.top()[i];
         }
+        for (int i = 0; i < r.length - 1; i++) assertTrue(w.up()[i] > 0 && w.up()[i] == w.ahead()[i], r[i] + " m: thrown ahead and up");
+        assertEquals("wave", w.dusts().get(turf).name());
+        assertEquals("wave", GroundWave.left(w, 30).dusts().get(turf).name(), "one who comes later sees the same dust");
         assertEquals(49, GroundWave.thrown(50), 2);
         assertTrue(GroundWave.thrown(550) < 91);
     }

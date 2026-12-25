@@ -13,6 +13,8 @@ import ua.zentix.incoming.nuclear.model.WaterModel;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
 import ua.zentix.base.api.StandardAtmosphere;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.DoublePredicate;
 
 /**
@@ -38,7 +40,7 @@ public final class GroundWave {
         double inside = Math.max(inner, 1), outer = reach(kt, hob, surfaceBurst, visibilityM);
         if (!(outer > inside)) outer = inside * 2;
         int kinds = Ground.values().length;
-        double[] r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES];
+        double[] r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES], up = new double[NODES];
         double[][] fine = new double[kinds][NODES], coarse = new double[kinds][NODES], mist = new double[kinds][NODES];
         for (int i = 0; i < NODES; i++) {
             r[i] = inside * Math.pow(outer / inside, i / (NODES - 1.0));
@@ -51,6 +53,7 @@ public final class GroundWave {
             heat[i] = KINEMATIC * at.buoyant() * at.buoyant();
             double wind = BlastModel.windSpeed(HobBlast.psi(r[i], hob, kt) * BlastModel.KPA_PER_PSI) * Math.sqrt(HobBlast.alongGround(r[i], hob, kt));
             top[i] = crest(wind, duration[i]);
+            up[i] = thrown(wind);
             double litter = LITTER * DustModel.destroyed(HobBlast.psi(r[i], hob, kt)), bared = bared(r[i], hob, kt, surfaceBurst, visibilityM);
             for (Ground g : Ground.values()) {
                 DustModel.Surface s = g.nuclear();
@@ -65,8 +68,16 @@ public final class GroundWave {
                 mist[k][i] = a.mist();
             }
         }
-        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S);
+        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S).thrown(up, up).of(DUSTS);
     }
+
+    /**
+     * What a wave tears from a meadow or a field is dark damp earth with its litter, not the pale fines a crater throws. presentation: the wall of Silo S3E09, whose brown
+     * is as deep, day and evening; wet soil is as dark.
+     */
+    private static final Dust TORN = Dust.of("wave", .26, .19, .12);
+    /** Dust of each kind of ground in a wave. */
+    private static final List<Dust> DUSTS = Arrays.stream(Ground.values()).map(g -> g == Ground.TURF || g == Ground.SOIL ? TORN : Ground.DUSTS.get(g.ordinal())).toList();
 
     /**
      * Depth from above of what the wave takes from a meadow or a wood besides the soil its roots hold: dead grass, leaf mould, ash of the flash, crumbs of torn turf, where all
@@ -148,6 +159,6 @@ public final class GroundWave {
                 m[k][i] = k == water ? 0 : mist[k][i] * fines;
             }
         }
-        return new Front(w.r(), when, lasts, high, w.kinds(), f, c, m, new double[n], w.warm());
+        return new Front(w.r(), when, lasts, high, w.kinds(), f, c, m, new double[n], w.warm()).of(w.dusts());
     }
 }
