@@ -75,6 +75,9 @@ float torn(vec3 a, vec3 b, vec3 c, vec3 d, vec3 h) {
 }
 // Whole numbers: of the nearest node.
 float widthAt(int b, vec3 p) { return texelFetch(Q1, nodeTexel(b, clamp(ivec3(floor((p + 1.) * .5 + .5)), ivec3(0), ivec3(9))), 0).w; }
+// On their way to half floats, not left to the driver: one that cuts the rest off (llvmpipe) took a cloud's lumps in wide cells away in a minute and a half and held them back, for a step
+// changes w there by less than a half float tells apart. w is rounded by chance, right in the mean; places to the nearest: by chance, lumps would tremble.
+vec4 kept(vec4 x, ivec3 t) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return vec4(floor(x.xyz / e.xyz + .5) * e.xyz, unrounded(x, t).w); }
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q, at; if (!ringed(q)) return;
     vec3 c = vec3(q) * 2. - 1., p = c, v, h = CELL[br[bi].org.w], here = pos(bi, c); vec4 r0 = vec4(0), r1 = vec4(0), r2 = vec4(0), q0 = vec4(0), q1 = vec4(0); int b = bi; ivec3 to = nodeTexel(bi, q);
@@ -121,5 +124,5 @@ void main() {
     float made = max(smoothstep(.08, .8, length(w) * slow), given(bi, here, h)), left = exp(-DT / (CALM * slow));
     // two things in one number: how broken it is, and past 1 how far the phase is drawn out. Smooth old haze shows no lumps to be drawn out
     r2.w = still = max(still * left, made); out_ *= smoothstep(.6, 1., still); vec2 w2 = max(vec2(still), min(4. * out_, 1.)) + max(out_ - .25, 0.) / .75; r0.w = w2.x; r1.w = w2.y;
-    imageStore(O0, to, r0); imageStore(O1, to, r1); imageStore(O2, to, r2); imageStore(O3, to, q0); imageStore(O4, to, q1);
+    imageStore(O0, to, kept(r0, to)); imageStore(O1, to, kept(r1, to)); imageStore(O2, to, kept(r2, to)); imageStore(O3, to, kept(q0, to)); imageStore(O4, to, kept(q1, to));
 }

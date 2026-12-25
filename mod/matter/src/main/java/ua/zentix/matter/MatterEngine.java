@@ -547,7 +547,7 @@ public final class MatterEngine {
         // the changed bricks first, then those beside them, which take what comes over the edge
         java.util.Set<Brick> near = new java.util.LinkedHashSet<>(changed); for (Brick b : changed) for (int i = 0; i < 27; i++) { Brick n = grid.get(b.level, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1); if (n != null) near.add(n); }
         int[] list = near.stream().mapToInt(b -> b.slot).toArray(); int own = (int) near.stream().limit(changed.size()).filter(changed::contains).count(); changed.clear();
-        send(spare, list, list.length); buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("OFS", 0); MatterGl.read(1, a); MatterGl.read(2, phi);
+        send(spare, list, list.length); buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("TICK", steps); filled.i("OFS", 0); MatterGl.read(1, a); MatterGl.read(2, phi);
         MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F); MatterGl.write(2, phi, MatterGl.RGBA16F); MatterGl.write(3, u, MatterGl.RGBA16F);
         for (int w = 0; w < 3; w++) { filled.i("WHAT", w); MatterGl.run(w == 0 ? own * 8 : w == 1 ? list.length * 8 : own * 27, 1, 1); MatterGl.barrier(); }
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists); MatterGl.mark("filled");
@@ -556,7 +556,7 @@ public final class MatterEngine {
     /** The bricks that go give their parents all they hold, the finest first: a parent that goes too gives it on. */
     private void leave() {
         if (grid.gone.isEmpty()) return;
-        int[] list = new int[grid.slots]; buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("OFS", 0); filled.i("WHAT", 3); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F);
+        int[] list = new int[grid.slots]; buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("TICK", steps); filled.i("OFS", 0); filled.i("WHAT", 3); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F);
         for (int l = 0; l < grid.deep - 1; l++) {
             int k = 0; for (Brick b : grid.gone) if (b.level == l) { list[k++] = b.slot; Brick p = b.parent; if (grid.at[p.slot] == p && p.clear != Float.NEGATIVE_INFINITY) changed.add(p); }     // it may know the place as filled
             if (k == 0) continue;
@@ -691,7 +691,7 @@ public final class MatterEngine {
     /** {@link Law#stirred} that the air in the bricks has: the forces bring it to the new one, cells born before them in a step begin with the old. */
     private float mixed;
 
-    private void wind(MatterGl.Program q) { if (steps == 0) mixed = law.stirred; q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); q.f("STIRRED", mixed); gusts.give(q, law.windX, law.windZ); }
+    private void wind(MatterGl.Program q) { if (steps == 0) mixed = law.stirred; q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); q.f("STIRRED", mixed); q.i("TICK", steps); gusts.give(q, law.windX, law.windZ); }
 
     private void upload(List<Release> now) {
         int n = Math.min(now.size(), MOST);

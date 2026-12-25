@@ -164,6 +164,16 @@ final class LabMushroom {
         for (int l = 0; l < sum.length; l++) for (int k = 0; k < 24; k++) { double[] q = sum[l][k]; if (q[4] > 0) System.out.printf(Locale.ROOT, "  billows L%d %4d m: %5.0f nodes, matter %.3f 1/m, broken %.2f, shear %.3f 1/s, up %.0f m/s%n", l, k * 250, q[4], q[0] / q[4], q[1] / q[0], q[2] / q[0], q[3] / q[0]); }
     }
 
+    /** How broken the matter of each level is, the mean by its amount; NaN: a level without any; 1e9: a number there is none. */
+    static double[] broken(MatterEngine e) {
+        java.nio.FloatBuffer m = volume(e.m), c = volume(e.picture.carried[2]); int P = MatterEngine.PAD, w = e.ax * P, h = e.ay * P, W = e.ax * 10, H = e.ay * 10; double[] sum = new double[MatterGrid.LEVELS], all = new double[MatterGrid.LEVELS];
+        for (Brick b : e.grid.at) if (b != null && b.kids < 8) for (int z = 0; z < 16; z += 2) for (int y = 0; y < 16; y += 2) for (int x = 0; x < 16; x += 2) {
+            int sx = b.slot % e.ax, sy = b.slot / e.ax % e.ay, sz = b.slot / (e.ax * e.ay), i = 4 * (((sz * P + z + 1) * h + sy * P + y + 1) * w + sx * P + x + 1), j = 4 * (((sz * 10 + z / 2 + 1) * H + sy * 10 + y / 2 + 1) * W + sx * 10 + x / 2 + 1);
+            double load = m.get(i) + m.get(i + 1) + m.get(i + 2); sum[b.level] += load * c.get(j + 3); all[b.level] += load;
+        }
+        for (int l = 0; l < sum.length; l++) sum[l] = all[l] == 0 ? Double.NaN : Double.isFinite(sum[l] / all[l]) ? sum[l] / all[l] : 1e9; return sum;
+    }
+
     /** Most air that goes into a cell of hardly any and does not come out, m/s of an open face. */
     static float leak(MatterEngine e) {
         java.nio.FloatBuffer u = volume(e.u), a = volume(e.a); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; float most = 0; int[] on = {4, 4 * w, 4 * w * h};
