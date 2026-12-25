@@ -27,4 +27,17 @@ class MushroomTest {
             assertTrue(young[0] > 0, "drifts " + young[0]); assertEquals(0, young[2], 1e-6); assertTrue(young[3] > .4 * cap.apply(15 * scale).radius() && young[3] <= 1.01 * cap.apply(15 * scale).radius(), "flat " + young[3]);
         }
     }
+
+    /** Buoyancy is a volume by an acceleration, m⁴/s²: at a tenth of the size and ten times the pace a heap of dust at the foot rises its own height in a tenth of the time. */
+    @Test
+    void heapsAtTheFootRiseByTheScale() {
+        for (double hob : new double[]{0, 160}) {
+            double large = heat(hob, 1), small = heat(hob, .1); assertTrue(large > 0); assertEquals(1, small / (large * Math.pow(.1, 4) * 100), .02, "burst at " + hob + " m");
+        }
+    }
+
+    /** Of the hot dust only: the cap's lift is by the engine's own air, which does not shrink with the map. */
+    private static double heat(double hob, double scale) {
+        return Mushroom.of(15, hob, hob == 0, scale, 1 / scale, 0, 0, Ground.SOIL).emitters().stream().map(e -> e.total()).filter(a -> a.fine() > 0).mapToDouble(a -> a.heat()).sum();
+    }
 }

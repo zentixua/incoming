@@ -255,7 +255,7 @@ public final class Mushroom {
         for (int n = 0; n < HEAPS; n++) {
             double turn = n * 2.39996 + .5 * random.nextDouble(), away = rf * (.9 + (FAR - .9) * Math.sqrt((n + .5) / HEAPS)), wide = rf * (.28 + .2 * random.nextDouble()), at = (1 + away / 500) / r.pace, m = r.scale, area = near * THICK * Math.PI * wide * wide * m * m;
             Shape heap = Shape.ball(away * Math.cos(turn) * m, .5 * wide * m, away * Math.sin(turn) * m, wide * m);
-            double lift = WARM * 4 / 3. * Math.PI * wide * wide * wide * Math.pow(m, 4) * r.pace * r.pace / m;
+            double lift = WARM * 4 / 3. * Math.PI * wide * wide * wide * Math.pow(m, 4) * r.pace * r.pace;
             Amounts dust = earth.dust(area, .1 * area);
             all.add(new Emitter(dust.plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)), List.of(new Emitter.Key(at, 0, heap), new Emitter.Key(at + 2.5 / r.pace, 1, heap)), earth.dust, .6, 60 + n));
         }
