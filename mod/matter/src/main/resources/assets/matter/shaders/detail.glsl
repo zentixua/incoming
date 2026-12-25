@@ -16,10 +16,12 @@ const vec4 PART = vec4(.25, .125, .0625, .03125);
 const float BROAD = 80.;
 // presentation: share of the lumps' spread in cells of a hundred metres. There the band of half filled cells round a cloud is hundreds of metres wide,
 // wider than the cloud's own billows, and lumps by the whole spread stood in it as scraps torn off a ragged cap; by this share they stay on the cloud.
-const float HOLDS = .47;
-#ifdef VAST
+#ifndef VAST
+const float HOLDS = .47, HOLD0 = 30., HOLD1 = 100.;
+#else
+const float HOLDS = .6, HOLD0 = 15., HOLD1 = 60.;
 // presentation: share of lumps 256, 128, 64 and 32 m wide in those clouds. On film a cap of 900 m is covered by round knobs 60 to 130 m wide, not by larger patches.
-const vec4 KNOBBED = vec4(.4, 1.1, 1.6, 1.3);
+const vec4 KNOBBED = vec4(.9, 1.8, 1.2, .7);
 #endif
 // Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter.md).
 struct Octaves { uvec2 a, b, c; };
@@ -33,10 +35,10 @@ vec4 weights(float tile, float up_, vec4 grow, float cell, float foot, float lea
     vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * cell || l.x < foot) return vec4(0);
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 #ifdef VAST
-    if (tile > 500. && tile < 2000.) w *= mix(vec4(1.), KNOBBED, smoothstep(10., 30., cell));
+    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? KNOBBED : vec4(0.), smoothstep(10., 30., cell));
 #endif
     float s = dot(w, w); if (s < 4e-4) return vec4(0);
-    got += s; return w * mix(1., HOLDS, smoothstep(30., 100., cell));
+    got += s; return w * mix(1., HOLDS, smoothstep(HOLD0, HOLD1, cell));
 }
 // cell: the size the lumps are drawn below, by the nodes (light.csh).
 Octaves spread(float cell, float foot, float least, out float got) {
@@ -44,10 +46,16 @@ Octaves spread(float cell, float foot, float least, out float got) {
     o.a = packed_(small(cell) ? weights(.25, .558644, grow, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, cell, foot, least, got)); o.b = packed_(weights(64., 5.735820, grow, cell, foot, least, got));
     o.c = packed_(broads(cell, foot) ? weights(16384., 58.892700, grow, cell, foot, least, got) : weights(4., 1.790050, grow, cell, foot, least, got)); return o;
 }
+#ifdef VAST
+float knobs = 0.;                               // billow's lumps of the widest tiling alone, 256 to 32 m: the shape that takes the light
+#endif
 // Known part of the threshold at a place whose carried coordinates are x.
 float billow(vec3 x, Octaves o, float cell, float foot) {
     float n = 0.;
     if (o.a != uvec2(0)) { n += dot(whole(o.a), textureLod(NOISE, x * (small(cell) ? 4. : 1. / 1024.) + 140.288, 0.) - .64); READ(1); }
+#ifdef VAST
+    knobs = n * 4.6;
+#endif
     if (o.b != uvec2(0)) { n += dot(whole(o.b), textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64); READ(1); }
     if (o.c != uvec2(0)) { n += dot(whole(o.c), textureLod(NOISE, x * (broads(cell, foot) ? 1. / 16384. : .25) + .548, 0.) - .64); READ(1); }
     return n * 4.6;

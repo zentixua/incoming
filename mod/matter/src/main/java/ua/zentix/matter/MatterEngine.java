@@ -33,8 +33,8 @@ public final class MatterEngine {
         public float windX, windZ, windHeight = 10, ground;
         /** The lowest air is mixed up to this height above {@link #ground}, m, and its wind even there ({@link ua.zentix.matter.source.WindProfile}); 0: not mixed. */
         public float stirred;
-        /** How much of its own law's motion a round cloud takes on in the time it rises by its radius ({@link MatterEngine#rolls}); 0: none (est.). */
-        public float rolls = 2.5f;
+        /** How much of its own law's motion a round cloud takes on in the time it rises by its radius ({@link MatterEngine#rolls}); 0: none (est.). At 2.5 the hot ring outran the middle: a flat top with a dent. */
+        public float rolls = 7;
         public float confinement = 0, dustWeight = .03f, fall = .95272726f, stable = 1.5e-4f;
         /** Heat radiated by hot matter, by its buoyancy, 1/s per m/s²: none, the sources give what is left after radiation. */
         public float cooling;

@@ -216,7 +216,7 @@ final class LabScenes {
 
     /**
      * A dense ball of cloud under a sun in the zenith, seen from the side: the sun is on all of its upper half, on the walls that stand in it too, whichever way they face. Fails where, a little over its
-     * middle, less than {@code off} of the light that its top has over its shaded underside is seen. Without lumps, whose creases are dark by intent.
+     * middle, less than {@code off} of the light that its top has over its shaded underside is seen (light taken towards the viewer: .28; how much of the sky a great cloud's shade takes moves a sound one between .79 and .86). Without lumps, whose creases are dark by intent.
      */
     static void sunny(File out, Map<String, String> set) throws Exception {
         MatterPicture.defines = java.util.stream.Stream.concat(Arrays.stream(MatterPicture.defines), java.util.stream.Stream.of("PLAIN")).toArray(String[]::new);
@@ -230,7 +230,7 @@ final class LabScenes {
             double top = light(i, 0, .6 * r, .1 * r, metre), under = light(i, 0, -.6 * r, .1 * r, metre);
             for (double side = -.6; side < .7; side += .3) { double is = (light(i, side * r, .2 * r, .12 * r, metre) - under) / (top - under); System.out.printf(Locale.ROOT, "sunny from %d, %+.1f aside: %.3f%n", turn, side, is); worst = Math.min(worst, is); }
         }
-        boolean good = worst > f(set, "off", .8f); System.out.printf(Locale.ROOT, "%s: at least %.3f of the light of the top%n", good ? "sunny" : "FAILED sunny", worst); if (!good) System.exit(1);
+        boolean good = worst > f(set, "off", .7f); System.out.printf(Locale.ROOT, "%s: at least %.3f of the light of the top%n", good ? "sunny" : "FAILED sunny", worst); if (!good) System.exit(1);
     }
 
     /** Mean light of the picture's square {@code half} m round a place beside and over its middle. */

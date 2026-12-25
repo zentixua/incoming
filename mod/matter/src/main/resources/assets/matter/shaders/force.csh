@@ -19,7 +19,7 @@ vec3 conf(ivec3 q) {
     return FORCE.x * h.x * cross(g / (length(g) + 1e-4), wF(q).xyz);
 }
 // Air in and round a cloud that rises as one ring: Hill's vortex inside, what flows round a ball outside. xyz: m/s beside the air it is in, w: its share.
-const float EGG = .08;                      // a rising round cloud is narrower above its middle by this share of its radius and wider under it (est., by film)
+const float EGG = .18;                      // a rising round cloud is narrower above its middle by this share of its radius and wider under it (est., by film)
 vec4 roll(vec3 x, int i) {
     vec4 at = ROLL[i], to = ROLL[i + 1]; vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q); if (r >= 4. || to.y <= 0.) return vec4(0); vec3 v;
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
@@ -44,7 +44,12 @@ void main() {
         vec3 turn, air = mean(x, h, MIXES), w = air + gust(x, h.x, turn);
         // the air that is mixed has the new wind now, not as slowly as air returns to it
         u[a] += air[a] - mean(x, h)[a] + turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
-        for (int i = 0; i < 8 && ROLL[i].w > 0.; i += 2) { vec4 to = roll(x, i); u[a] += (air[a] + to[a] - u[a]) * to.w; }
+        // inside one of them the air is that one's alone: a smaller cloud that follows under a large one held its middle back, and the top sank in
+        for (int i = 0; i < 8 && ROLL[i].w > 0.; i += 2) {
+            vec4 to = roll(x, i); if (to.w <= 0.) continue;
+            for (int j = 0; j < 8 && ROLL[j].w > 0.; j += 2) if (j != i && ROLL[j + 1].y > 0.) { vec3 q = (x - ROLL[j].xyz) / vec3(ROLL[j].w, ROLL[j + 1].w, ROLL[j].w), o = (x - ROLL[i].xyz) / vec3(ROLL[i].w, ROLL[i + 1].w, ROLL[i].w); if (dot(o, o) > dot(q, q)) to.w *= smoothstep(1., 2., dot(q, q)); }
+            u[a] += (air[a] + to[a] - u[a]) * to.w;
+        }
         u[a] = clamp(u[a], -400., 400.);
     }
     if (only >= 0) { vec4 o = imageLoad(O, t); o[only] = u[only]; u = o; }

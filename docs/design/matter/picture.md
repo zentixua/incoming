@@ -19,12 +19,16 @@ light and transmittance in front of a point (layer quads, probes, glass).
   pixel or calm are its unknown part and soften the edge. The mean stays e whatever is drawn, so nothing jumps where a level
   or a range begins.
 - Billows are round lobes with creases (cell noise, squared distance), 4 octaves in one texture, tiled at 1024, 64 and 4 m:
-  the same billow in every level. In cells of a hundred metres they part by half as much (`HOLDS`): the band of half filled cells
-  round a cloud is wider there than its own billows, and the whole spread tore a mushroom's cap into scraps.
-- A billow shades itself (`march.csh`). In cells up to 30 m by the matter that the detail adds or takes on the way to the sun; in clouds kilometres high (`VAST`; the
-  light's nodes over 30 m, from 10 m a crossfade) by the noise itself, over a billow's size, and its creases are dark (`KNOB` and the next, presentation): the broken matter there is
-  all or nothing, and drew wool where film of a real cap has round knobs with dark creases. There a knob's side to the sun is brighter than the one away from it (`SUNNY`, `ROUND`), and
-  the sky (`OPEN`) and the light inside (`WITHIN`) give less: half of the brightness was the sky's, the same from all sides, and the cap was flat and pale.
+  the same billow in every level. In cells of 60 m and more they part by .6 of it (`HOLDS`): the band of half filled cells
+  round a cloud is wider there than its own billows, and the whole spread tore a mushroom's cap into scraps. There lumps of 128 m weigh most and none is larger than 256 (`KNOBBED`).
+- A billow shades itself (`march.csh`). In cells up to 30 m by the matter that the detail adds or takes on the way to the sun. Clouds kilometres high (`VAST`; the
+  light's nodes over 30 m, from 10 m a crossfade) are solid bodies of round knobs on film, and have the light of such a body:
+  - A knob is lit by its slope (`KNOB`, `NEAR_`): towards the sun where the sun comes, towards the sky in the shade. Compared with a place a knob away, light and shade fell in patches, as on cotton wool.
+    It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob.
+  - Only the bottom of a crease is dark (`DEEP`, `CREASE`, `DIM`), to a limit: a wide hollow was a black crescent.
+  - A cell that nobody sees through is full, however much denser its neighbours are (`FULL`): by the share e / m alone gas beside a dense stem was cut away, a stem came out half as wide, and a second cap in pieces.
+  - Nothing of a cell is spread over its parent's (`WIDE`): beside a body full to its edge the parent's mean of it stood as a flat slab over the cap.
+  - The sky (`OPEN`), the ground and the light inside (`WITHIN`) give less: half of the brightness was the sky's, the same from all sides, and the cap was flat and pale.
 - The noise is read where the gas was when its phase began. A sheared lump is a hair within half a second (a ring's shear is 5-10
   per second), so a lump follows its own gas only for a while: its way apart from the bulk's (the flow three levels coarser) fades with 0.25 s
   (`coords.csh` `LATE`, presentation). An eddy moves it and does not draw it out. When this was done by beginning again every 0.4 s, the pattern sprang back each time.
