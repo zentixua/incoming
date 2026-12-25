@@ -66,6 +66,19 @@ float depth(vec3 p, vec3 d, int L, int PER, int N, float reach) {
     }
     return o;
 }
+// How far the way from p along d is open, in parts of d, n at most: cell by cell, for a closed face, or blocks, shut it.
+float way(vec3 p, vec3 d, int L, float n) {
+    vec3 h = CELL[L], g = p / h, one = 1. / max(abs(d / h), vec3(1e-6)), f = fract(g), t = mix(f, 1. - f, greaterThan(d, vec3(0))) * one; ivec3 q = ivec3(floor(g)), s = ivec3(sign(d)), g0 = q, g1;
+    vec4 a0 = vec4(1), a1; int b0 = finest(L, p), b; if (b0 >= 0) { g0 = ivec3(floor(p / CELL[br[b0].org.w])); a0 = texelFetch(A, tex(b0, g0 - br[b0].org.xyz * 16), 0); } READ(2);
+    for (int i = 0; i < 20; i++) {
+        int a = t.x <= t.y && t.x <= t.z ? 0 : t.y <= t.z ? 1 : 2; float at = t[a]; if (at >= n) return n;
+        q[a] += s[a]; t[a] += one[a]; vec3 x = (vec3(q) + .5) * h; b = finest(L, x); READ(2); if (b < 0) return at;
+        g1 = ivec3(floor(x / CELL[br[b].org.w])); a1 = texelFetch(A, tex(b, g1 - br[b].org.xyz * 16), 0);
+        if (a1.w < .5 || b0 >= 0 && br[b0].org.w == br[b].org.w && g1 != g0 && (d[a] > 0. ? a1[a] : a0[a]) < .5) return max(at - .02, 0.);
+        b0 = b; g0 = g1; a0 = a1;
+    }
+    return 0.;
+}
 void meet(int bi, vec3 c, float m) {        // the eighths this node speaks for
     for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[(HIGH * int(SZ.x * SZ.y * SZ.z / 5832. + .5) + bi) * 8 + i], floatBitsToUint(m)); }
 }
@@ -74,12 +87,13 @@ int finer(int b, inout vec3 c) {
     int L = br[b].org.w; if (L == 0) return -1;
     c *= RAT[L - 1]; ivec3 o = ivec3(floor(c / 16.)); c -= vec3(o) * 16.; return br[b].child[o.x + 2 * o.y + 4 * o.z];
 }
+const float NONE = 20.;                     // depth toward the sun where nobody asked for it
 // Light at node x (in nodes) of brick n, by its nodes that have any, with the densest matter there in place of the phase; false: none has.
 bool mean(int n, vec3 x, out vec4 l, out vec4 g) {
     l = vec4(0); g = vec4(0); vec3 i = min(floor(x), 8.), f = x - i; float sum = 0.;
     for (int k = 0; k < 8; k++) {
-        vec3 o = vec3(oct(k)), w3 = mix(1. - f, f, o); ivec3 t = inHalf(nodeTexel(n, ivec3(i + o)), HIGH); float w = w3.x * w3.y * w3.z, m = texelFetch(FLOWN, t, 0).w; if (w <= 0. || m <= 1e-6) continue;
-        vec4 a = texelFetch(LIT, t, 0); a.z = m; l += w * a; g += w * texelFetch(GLOWN, t, 0); sum += w;
+        vec3 o = vec3(oct(k)), w3 = mix(1. - f, f, o); ivec3 t = inHalf(nodeTexel(n, ivec3(i + o)), HIGH); float w = w3.x * w3.y * w3.z, m = texelFetch(FLOWN, t, 0).w; if (w <= 0.) continue;
+        vec4 a = texelFetch(LIT, t, 0); if (a.x >= NONE) continue; a.z = m; l += w * a; g += w * texelFetch(GLOWN, t, 0); sum += w;
     }
     if (sum < .05) return false;
     l /= sum; g /= sum; return true;
@@ -106,8 +120,8 @@ vec3 lamps(vec3 p, int L) {
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
-    if (live[bi].near == 0u) { imageStore(LIGHT, to, vec4(20, 0, .5, 0)); imageStore(GLOW, to, vec4(0)); imageStore(FLOW, to, vec4(0)); return; }
-    int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.; vec4 look = vec4(0);
+    if (live[bi].near == 0u) { imageStore(LIGHT, to, vec4(NONE, 0, .5, 0)); imageStore(GLOW, to, vec4(0)); imageStore(FLOW, to, vec4(0)); return; }
+    int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.; vec4 look = vec4(0); vec3 thin = vec3(0);
     if (RIM == 1) {
         ivec3 t; if (beside(bi, q, t) >= 0) {
             t = inHalf(t, HIGH);
@@ -123,21 +137,29 @@ void main() {
         l.z = texelFetch(LIT, to, 0).z; imageStore(LIGHT, to, l); imageStore(GLOW, to, g); return;
     }
     // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
-    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); m = max(m, a.w); look += a; } }
+    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); m = max(m, a.w); look += a; thin -= (vec3(oct(i & 7)) * 2. - 1.) * a.w; } }
     READ(16);
     meet(bi, c, m);
+    // the air beside matter: the picture asks for its light between the nodes of the face behind it
+    bool lit = m > 1e-6;
+    for (int i = 0; i < 8 && !lit; i++) { int b = bi; vec3 x = c + (vec3(oct(i)) * 2. - 1.) * 3.5; if (locate(b, x)) lit = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.).w > 1e-6; READ(1); }
     // a node inside blocks answers for the air beside it
     vec3 p = c;
     const vec3 SIDE[7] = vec3[7](vec3(.3), vec3(-.3), vec3(.3, 1.2, .3), vec3(1.3, .3, .3), vec3(-1.3, .3, .3), vec3(.3, .3, 1.3), vec3(.3, .3, -1.3));
     for (int i = 0; i < 7; i++) { READ(1); if (texelFetch(A, tex(bi, ivec3(clamp(floor(c + SIDE[i]), -1., 16.))), 0).w > .3) { p = c + SIDE[i]; break; } }
     p = pos(bi, p);
-    float sun = 20., sky = 0., low = 0.; vec3 glow = vec3(0);
+    float sun = NONE, sky = 0., low = 0.; vec3 glow = vec3(0);
     float size = h.x * exp2(.25 * float(br[bi].grain));       // a brick that begins or ends has its parent's; on the nodes, or lumps would end at its faces
-    vec4 over, by; if (RIM == 1 && m > 1e-6 && coarser(bi, c, over, by)) { sun = over.x; sky = over.y; low = over.w; glow = by.rgb; size = by.w; m = max(m, over.z); }
-    else if (m > 1e-6 && (held < 0 || live[held].near == 0u)) {
-        sun = depth(p, SUN, L, 5, 5, 1e9);
+    // A face has the light of the air before it, not of the dark inside: from out of the matter, the shortest way in cells, by where it thins. Taken towards the eye, a face that stands aslant had
+    // the light of a place still inside: a cloud under a high sun was lit only where it faces the viewer, with straight edges
+    float face = smoothstep(.5, 1.5, m * size) * min(length(thin) / max(look.w, 1e-9) * 3., 1.);
+    // A fire's light is taken at the node itself: it stands near, and a few cells out it is another light
+    vec3 own = p; if (face > .05) { vec3 d = normalize(thin) * h * size / h.x; p += d * way(p, d, L, 3. * face); }
+    vec4 over, by; if (RIM == 1 && lit && coarser(bi, c, over, by)) { sun = over.x; sky = over.y; low = over.w; glow = by.rgb; size = by.w; m = max(m, over.z); }
+    else if (lit && (held < 0 || live[held].near == 0u)) {
+        sun = min(depth(p, SUN, L, 5, 5, 1e9), NONE - 1.);
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
-        bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(FLOWN, was_, 0).w > 1e-6;
+        bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(LIT, was_, 0).x < NONE;
         if (keep) { vec4 was = texelFetch(LIT, was_, 0); sky = was.y; low = was.w; } else {
         // by diffusion light fades with sqrt((1 - a)(1 - .6 a)), a the matter's albedo: .42 for a dust of .7. Spray and snow pass more on and are white in the shade too
         vec3 al = min(look.rgb / max(look.w, 1e-9), vec3(1.)), fade = sqrt((1.001 - al) * (1. - .6 * al)); pale = min((fade.r + fade.g + fade.b) / 1.26, 1.);
@@ -155,12 +177,12 @@ void main() {
         low = exp(-.42 * down) * exp(-.42 * under); pale = 1.;
         }
         for (int i = 0; i < min(nBall.x, 64); i++) {
-            vec3 e = ball[i].p.xyz - p; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
+            vec3 e = ball[i].p.xyz - own; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
             if (r < R) w = 1. - .5 * r / R;
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * w < 2e-3) continue;
-            glow += ball[i].c.rgb * w * exp(-.42 * depth(p, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
+            glow += ball[i].c.rgb * w * exp(-.42 * depth(own, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
         }
-        if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(p, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
+        if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(own, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
         // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
