@@ -211,7 +211,7 @@ final class LabScenes {
         for (int k = 0; k < steps; k++) {
             List<Release> now = new ArrayList<>(fires); now.add(new Release(0, 200, 900, Shape.ball(0, 0, 0, 300), Amounts.gas(4.5e7 * dt), 0, 3, Dust.GREY, false)); e.step(dt, now); worst = Math.max(worst, e.topSpeed); leak = Math.max(leak, e.worstDivergence); System.out.printf(Locale.ROOT, "eaves t=%.2f %.1f m/s, leak %.2f 1/s %s%n", e.time(), e.topSpeed, e.worstDivergence, Arrays.toString(e.bricksByLevel()));
         }
-        boolean good = worst > 0 && leak < f(set, "off", 5); System.out.printf(Locale.ROOT, "%s: at most %.1f m/s, leak %.2f 1/s%n", good ? "eaves" : "FAILED eaves", worst, leak); if (!good) System.exit(1);
+        boolean good = worst > 0 && e.broken == 0 && leak < f(set, "off", 5); System.out.printf(Locale.ROOT, "%s: at most %.1f m/s, leak %.2f 1/s%n", good ? "eaves" : "FAILED eaves", worst, leak); if (!good) System.exit(1);
     }
 
     /**

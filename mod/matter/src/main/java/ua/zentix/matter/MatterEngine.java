@@ -976,7 +976,7 @@ public final class MatterEngine {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
                 if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
-                crossed = Math.max(crossed, speed / Math.max(MatterGrid.ACROSS[b.level], 1));
+                crossed = Math.max(crossed, speed / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), 1));
                 race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
