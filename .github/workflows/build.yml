@@ -437,6 +437,11 @@ jobs:
         timeout-minutes: 4
         run: tools/matter_lab/run.sh sunny "$RUNNER_TEMP/sunny"
 
+      # On the CPU display, seconds: under a roof no air comes from nowhere while a great burst far off pushes all of it (a leak of 1.8 1/s; 237 where shut air gave way to the pressure's own height).
+      - name: Air under roofs beside a great burst
+        timeout-minutes: 6
+        run: tools/matter_lab/run.sh eaves "$RUNNER_TEMP/eaves"
+
       - uses: astral-sh/setup-uv@v6
       # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a
       # solution shown all at once, was a jerk several times a second (docs/design/matter/picture.md).
