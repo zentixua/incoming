@@ -54,9 +54,9 @@ class MushroomModelTest {
         double rf = FireballModel.maxRadius(2, false);
         assertEquals(1, MushroomModel.soil(2, 0, true), 0);
         assertEquals(1, MushroomModel.soil(2, 500, true), 0, "ground - always with soil");
-        assertEquals(.02, MushroomModel.soil(15, 160, false), .005, "Grable: at the fallout-free height");
+        assertEquals(.08, MushroomModel.soil(15, 160, false), .01, "Grable: at the fallout-free height");
         // 2 kt on 302 m (ball 92 m): there is only condensation in the cap - when cooled it is white
-        assertEquals(0, MushroomModel.soil(2, 302, false), 1e-6);
+        assertEquals(0, MushroomModel.soil(2, 302, false), 1e-3);
         double last = 1;
         for (double h = 0; h <= 3 * rf; h += rf / 16) {
             double s = MushroomModel.soil(2, h, false);

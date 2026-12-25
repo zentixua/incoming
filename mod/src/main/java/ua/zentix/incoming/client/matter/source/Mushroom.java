@@ -51,9 +51,9 @@ public final class Mushroom {
      */
     public static MatterSource of(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ, Ground earth) {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
-        double soil = MushroomModel.soil(kt, hob, surface); if (soil > 0 && earth != Ground.WATER) { all.add(soil(r, soil, earth)); all.add(stem(r, soil, earth)); }
+        double soil = MushroomModel.soil(kt, hob, surface); if (soil > 1e-3 && earth != Ground.WATER) all.add(soil(r, soil, earth)); if (soil < 1 && nearGround(r) > 0 && earth != Ground.WATER) all.add(stem(r, soil, earth));
         if (earth == Ground.WATER) all.addAll(water(r));
-        all.add(gas(r)); all.add(wake(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.add(drops(r));
+        if (earth.nuclear() != null) all.addAll(bank(r, earth)); all.add(gas(r)); all.add(wake(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.add(drops(r));
         return MatterSource.of(all);
     }
 
@@ -228,13 +228,38 @@ public final class Mushroom {
     }
 
     /** Of a surface burst's soil, what the air rushing in under a ball that did not touch the ground draws up in the stem (est., by film of Grable: a stem one does not see through). */
-    private static final double STEM = .15;
+    private static final double STEM = .4;
+
+    /** How much a ball stirs the ground under it, 1 up to its own radius over it, 0 from three (est.). */
+    private static double nearGround(Rise r) { return 1 - Math.clamp((r.hob / r.law(1).capR() - 1) / 2, 0., 1.); }
 
     /** Dust under a ball that passed over the ground, stirred up by its wave and drawn in as it rises: the stem. A ball on the ground ({@code part} 1) has it in its {@link #soil}. */
     private static Emitter stem(Rise r, double part, Ground earth) {
-        double rf = r.law(1).capR(), near = 1 - Math.clamp((r.hob / rf - 1) / 2, 0., 1.), kg = STEM * (1 - part) * near * SOIL * r.kt * r.scale * r.scale, until = .6 * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
+        double rf = r.law(1).capR(), kg = STEM * (1 - part) * nearGround(r) * SOIL * r.kt * r.scale * r.scale, until = 1.2 * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
         Shape low = Shape.disc(0, 0, 0, .5 * rf * r.scale, .8 * rf * r.scale);
         return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), List.of(new Emitter.Key(0, 0, low), new Emitter.Key(until, 1, low)), earth.dust, .6, 6);
+    }
+
+    /** Heaps of the bank of dust round the foot, and how far out they stand, of the ball's radius (est., by film of Grable: twice the cap's width at 12 s, 230 m high). */
+    private static final int HEAPS = 18;
+    private static final double FAR = 3.6;
+    /** Optical depth through a heap; its lift for each cubic metre, m/s² (est.: carries it up its own height in ten seconds). */
+    private static final double THICK = 12, WARM = 1.6;
+
+    /**
+     * The bank of dust round the foot. The flash heats the ground to a crust that bursts, the wave stirs the hot dust up a moment later, and it billows up by its own heat, here more and there less:
+     * a wall of heaps, not a sheet. Only near a ball that is itself near the ground.
+     */
+    private static List<Emitter> bank(Rise r, Ground earth) {
+        double rf = r.law(1).capR(), near = nearGround(r); if (near <= 0) return List.of(); List<Emitter> all = new ArrayList<>(); java.util.Random random = new java.util.Random(77);
+        for (int n = 0; n < HEAPS; n++) {
+            double turn = n * 2.39996 + .5 * random.nextDouble(), away = rf * (.9 + (FAR - .9) * Math.sqrt((n + .5) / HEAPS)), wide = rf * (.28 + .2 * random.nextDouble()), at = (1 + away / 500) / r.pace, m = r.scale, area = near * THICK * Math.PI * wide * wide * m * m;
+            Shape heap = Shape.ball(away * Math.cos(turn) * m, .5 * wide * m, away * Math.sin(turn) * m, wide * m);
+            double lift = WARM * 4 / 3. * Math.PI * wide * wide * wide * Math.pow(m, 4) * r.pace * r.pace / m;
+            Amounts dust = earth.dust(area, .1 * area);
+            all.add(new Emitter(dust.plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)), List.of(new Emitter.Key(at, 0, heap), new Emitter.Key(at + 2.5 / r.pace, 1, heap)), earth.dust, .6, 60 + n));
+        }
+        return all;
     }
 
     /** Tonnes of drops that fly up for each square metre of the column's side (est.: it is as white as it can be, and its fall drives out a surge one does not see through). */
@@ -247,9 +272,6 @@ public final class Mushroom {
         return WaterBlast.thrown(high, across, 1000 * SPRAY * 2 * across * high, false, 35);
     }
 
-    /** How far under the cap's middle its drops are born, of its half height: born in the middle they stood as a white tower over the smoke. */
-    private static final double UNDER = .15;
-
     /**
      * Water of the air that the cloud takes in as it rolls and rises: drops of it are what whitens the cap. The air comes in from below, up the middle of the
      * ring, and there its water turns to drops, as many as the cap holds by {@link MushroomModel.Shape#capDrops}; the flow carries them up and over the cap.
@@ -257,10 +279,7 @@ public final class Mushroom {
      */
     private static Emitter drops(Rise r) {
         double[] sum = new double[KEYS + 1]; for (int i = 0; i <= KEYS; i++) sum[i] = Math.max(i == 0 ? 0 : sum[i - 1], r.at[i].capDrops() * MushroomModel.capVolume(r.at[i]));
-        List<Emitter.Key> keys = new ArrayList<>(); for (int i = 0; i <= KEYS; i++) {
-            Shape mid = r.ball(i, 0, 0, r.at[i].ringA(), r.at[i].ringB()); double low = UNDER * .5 * (r.at[i].top() - r.at[i].capBottom()) * r.scale;
-            keys.add(new Emitter.Key(r.age[i], Rise.share(sum, i), new Shape(mid.kind(), mid.x(), Math.max(mid.y() - low, 0), mid.z(), 0, 0, 0, mid.radius(), 0, mid.height())));
-        }
+        List<Emitter.Key> keys = new ArrayList<>(); for (int i = 0; i <= KEYS; i++) keys.add(new Emitter.Key(r.age[i], Rise.share(sum, i), r.ball(i, 0, 0, r.at[i].ringA(), r.at[i].ringB())));
         return new Emitter(Amounts.matter(0, 0, 0, (sum[KEYS] - sum[0]) * r.scale * r.scale), keys, Dust.GREY, 0, 25);
     }
 }

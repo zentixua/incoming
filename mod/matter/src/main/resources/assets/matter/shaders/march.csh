@@ -224,6 +224,9 @@ void main() {
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
+#ifdef VAST
+            float shut = 1.;
+#endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
                 if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
@@ -272,6 +275,9 @@ void main() {
                   float most_ = mix(FOLD, KNOBS, vast); more *= most_ / (most_ + abs(more)); }
                 float pit = max(-nz, 0.) * k * min(fl.w * cell, 1.5);
                 li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; fold = exp(-mix(.4, SHADE, vast) * more - mix(.6, DIM, vast) * pit); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
+#ifdef VAST
+                shut = mix(1., pow(fold, .7), vast);
+#endif
             } else
 #endif
             lifted(li, h, high, lc, d, fl.w, T);
@@ -279,6 +285,9 @@ void main() {
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
             vec4 ph = whole(phases);
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
+#ifdef VAST
+            sc *= shut;      // presentation: what light the grains hand on is lost in a crease too
+#endif
             vec3 ms = al / (1.25 - .25 * al);
             // the sky's light comes down from grain to grain, and at each the matter keeps its share of every colour: under dust little blue is left.
             // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does (light.csh)

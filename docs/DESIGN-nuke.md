@@ -208,8 +208,10 @@ Notation: `Y` yield, kt; `R` slant range from explosion center, m (= blocks); `H
 - Cap bottom 0.6 of burst-to-top path (Grable 6.1 of 10 km, Wasp 3.2 of 5.3). Cap radius ~2 km for 15 kt, ~10 km for
   1 Mt ((est.): no radius measurements, sources 1.5–2.3 km for 15 kt); on the way 390 m at 12 s and 660 m at 30 s for 15 kt at
   160 m, by film of Grable (400 and 710 m, whole height over width 1.87 and 1.86).
-- Soil in the cap: all of a surface burst's at the ground, e^(−4 h/55 W^0.4) of it at a height ((est.): next to none at the fallout-free
-  height, Glasstone/Dolan 2.128). Under a ball that does not touch the ground the wave stirs up the stem's dust. NO₂ of the air round
+- Soil in the cap: all of a surface burst's at the ground, e^(−2.5 h/55 W^0.4) of it at a height ((est.): next to none at the fallout-free
+  height, Glasstone/Dolan 2.128). Under a ball that does not touch the ground the wave stirs up the stem's dust.
+  Round the foot the ground's crust, heated by the flash, bursts and billows up by its own heat: a bank of heaps 230 m high and 1.5 km wide
+  at 15 kt ((est.): film of Grable; `Mushroom.bank`), up to three ball radii of burst height. NO₂ of the air round
   the ball ((est.): half as much as the ball's) comes after the cap and hangs under it as a brown bell.
 - Light in the cloud: its core (`FlashLight.coreTemperature`, 1700 K to 15 s at 15 kt) under the cap, the outside is long grey
   (`Mushroom.shine`; ten times its own light, presentation).
@@ -217,7 +219,7 @@ Notation: `Y` yield, kt; `R` slant range from explosion center, m (= blocks); `H
   (Glasstone/Dolan §2.08; Taylor/Minge 1963, AFSC 61-142-1 pp. 201–202). Droplet depth τ = 3·LWP/(2·ρw·r_e)
   (Stephens 1978), water content 0.5 g/m³, r_e = 10 µm (cumulus values, (est.)): extinction 0.075 1/m, stabilized 15 kt
   ring-crossing τ ≈ 130 (~36 after forward-peak removal, delta-Eddington); droplets arrive with air entrained during
-  rollup and with the way risen, from .7 to 3.5 km ((est.): film of Grable is brown at 12 s, whitish at 30). NO₂: 10²⁹ NOx molecules/kt (NRC 1985 ch. 6; Gilmore 1975 0.8–1.5·10³²/Mt),
+  rollup and with the way risen, from .7 to 3.5 km or .4 of the whole way ((est.): film of Grable is brown at 12 s, whitish at 30). NO₂: 10²⁹ NOx molecules/kt (NRC 1985 ch. 6; Gilmore 1975 0.8–1.5·10³²/Mt),
   NO₂ fraction 0.1 (est.), throughout cap volume; frame-channel absorption cross-sections Bogumil et al. 2003,
   243 K, blue eight times red. No color clocks: small cap dense NO₂, rolled ring reflected ochre (15 kt screen
   ~0.60 0.48 0.31, hue 35°; 1 kt darker 0.36 0.26 0.15), transmitted reddish-brown 17°; growth dilutes NO₂, outside
