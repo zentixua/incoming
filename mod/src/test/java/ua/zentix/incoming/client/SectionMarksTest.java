@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A chunk sent again is drawn anew exactly where a cell changed or lies within a block of one that did. */
 class SectionMarksTest {
@@ -80,9 +81,21 @@ class SectionMarksTest {
     }
 
     @Test
+    void aSectionOfOneBlockSentAsAnotherIsDrawnAgain() {
+        PalettedContainer<BlockState> held = stone(), sent = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.WATER.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES);
+        PalettedContainer<BlockState> before = SectionMarks.copy(held);
+        FriendlyByteBuf packet = new FriendlyByteBuf(Unpooled.buffer());
+        sent.write(packet);
+        held.read(packet);
+        assertEquals(SectionMarks.ALL, SectionMarks.blocks(before, held));
+    }
+
+    @Test
     void lightMarksWhereItChanged() {
         DataLayer was = new DataLayer(15), now = new DataLayer(15);
         assertEquals(0, SectionMarks.light(was, now, false));
+        assertEquals(SectionMarks.ALL, SectionMarks.light(was, new DataLayer(14), false));
+        assertTrue(was.isDefinitelyHomogenous() && now.isDefinitelyHomogenous(), "no array for a layer of one value");
         now.set(15, 4, 4, 3);
         assertEquals(touched(15, 4, 4), SectionMarks.light(was, now, false));
         // no block light is darkness, no sky light comes from above

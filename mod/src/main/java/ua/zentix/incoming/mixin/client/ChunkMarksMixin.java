@@ -3,12 +3,13 @@ package ua.zentix.incoming.mixin.client;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
+import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.DataLayer;
@@ -20,6 +21,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ua.zentix.incoming.client.SectionMarks;
 
@@ -36,21 +38,32 @@ public abstract class ChunkMarksMixin {
     @Shadow
     private ClientLevel level;
 
-    /** Held chunks sent again whose light has not come in yet: masks of their sections. */
-    @Unique
-    private final Long2ObjectOpenHashMap<int[]> incoming$changed = new Long2ObjectOpenHashMap<>();
     @Unique
     @Nullable
     private SectionMarks.Shot incoming$before;
+    /** Masks of the sections of the chunk just read; null: it is new to the client. */
+    @Unique
+    @Nullable
+    private int[] incoming$changed;
+    /** The same of the chunk whose light comes in now: its light waits in a queue, later packets for the chunk behind it. */
+    @Unique
+    @Nullable
+    private int[] incoming$lighting;
     /** What the layer of light just read touches. */
     @Unique
     private int incoming$lit;
+    /** The packet of biomes being read: its chunks, and what of them and round them has a colour. */
+    @Unique
+    private final LongOpenHashSet incoming$repainted = new LongOpenHashSet();
+    @Unique
+    @Nullable
+    private SectionMarks.Coloured incoming$coloured;
 
     @Inject(method = "updateLevelChunk", at = @At("HEAD"))
     private void incoming$before(int x, int z, ClientboundLevelChunkPacketData data, CallbackInfo ci) {
+        incoming$changed = null;
         LevelChunk held = level.getChunkSource().getChunk(x, z, false);
         incoming$before = held == null ? null : SectionMarks.Shot.of(held);
-        if (held == null) incoming$changed.remove(ChunkPos.asLong(x, z));
     }
 
     @Inject(method = "updateLevelChunk", at = @At("RETURN"))
@@ -58,20 +71,30 @@ public abstract class ChunkMarksMixin {
         SectionMarks.Shot before = incoming$before;
         incoming$before = null;
         LevelChunk held = before == null ? null : level.getChunkSource().getChunk(x, z, false);
-        if (held != null) incoming$changed.compute(ChunkPos.asLong(x, z), (k, masks) -> before.changed(held, masks));
+        if (held != null) incoming$changed = before.changed(held);
+    }
+
+    @ModifyArg(method = "handleLevelChunkWithLight", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientLevel;queueLightUpdate(Ljava/lang/Runnable;)V"))
+    private Runnable incoming$withItsMasks(Runnable light) {
+        int[] masks = incoming$changed;
+        incoming$changed = null;
+        if (masks == null) return light;
+        return () -> {
+            incoming$lighting = masks;
+            try {
+                light.run();
+            } finally {
+                incoming$lighting = null;
+            }
+        };
     }
 
     @WrapOperation(method = "enableChunkLight", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;setSectionDirtyWithNeighbors(III)V"))
     private void incoming$markChanged(ClientLevel level, int x, int y, int z, Operation<Void> mark) {
-        int[] masks = incoming$changed.get(ChunkPos.asLong(x, z));
-        if (masks == null) mark.call(level, x, y, z);
-        else SectionMarks.mark(level, x, y, z, masks[level.getSectionIndexFromSectionY(y)]);
-    }
-
-    @Inject(method = "enableChunkLight", at = @At("RETURN"))
-    private void incoming$marked(LevelChunk chunk, int x, int z, CallbackInfo ci) {
-        incoming$changed.remove(ChunkPos.asLong(x, z));
+        if (incoming$lighting == null) mark.call(level, x, y, z);
+        else SectionMarks.mark(level, x, y, z, incoming$lighting[level.getSectionIndexFromSectionY(y)]);
     }
 
     @WrapOperation(method = "readSectionList", at = @At(value = "INVOKE",
@@ -89,10 +112,22 @@ public abstract class ChunkMarksMixin {
         else SectionMarks.mark(level, x, y, z, incoming$lit);
     }
 
+    @Inject(method = "handleChunksBiomes", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/game/ClientboundChunksBiomesPacket;chunkBiomeData()Ljava/util/List;", ordinal = 0))
+    private void incoming$repaint(ClientboundChunksBiomesPacket packet, CallbackInfo ci) {
+        incoming$repainted.clear();
+        for (var chunk : packet.chunkBiomeData()) incoming$repainted.add(chunk.pos().toLong());
+        incoming$coloured = new SectionMarks.Coloured(level);
+    }
+
     /** New biomes: only what they colour is drawn anew. In a town that is the odd lawn and tree, not every floor and wall. */
     @WrapWithCondition(method = "handleChunksBiomes", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/LevelRenderer;setSectionDirty(III)V"))
     private boolean incoming$coloured(LevelRenderer renderer, int x, int y, int z) {
-        return SectionMarks.coloured(level, x, y, z);
+        return incoming$coloured == null || incoming$coloured.redrawn(x, y, z, incoming$repainted.contains(ChunkPos.asLong(x, z)));
+    }
+
+    @Inject(method = "handleChunksBiomes", at = @At("RETURN"))
+    private void incoming$repainted(ClientboundChunksBiomesPacket packet, CallbackInfo ci) {
+        incoming$coloured = null;
     }
 }
