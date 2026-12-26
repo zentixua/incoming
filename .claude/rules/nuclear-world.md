@@ -155,7 +155,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - `FlashFaces`: the layer belongs to the queue's detonation passed to `apply`, never `ctx.d` (prebuilt: ID −1, time 0).
   `RuinPlan.EMPTY` gets no scorch.
 - `ScorchedBiomes` keep `nuke_keeps_biome`, dry/cold climates and equal or worse own biomes; written like `/fillbiome`,
-  in the plan (`RuinPlan.biomes`, in `differs`), sent via `resendBiomesForChunks`, LODs via `applyToCopy`.
+  in the plan (`RuinPlan.biomes`, in `differs`), sent after the blocks (`send`), LODs via `applyToCopy`.
 
 ## Flash layer (`FlashScorch`)
 - Artem's decision: everything light does to the world happens with the flash; the wave only supplies pressure. One
