@@ -30,6 +30,18 @@ class DaylightTest {
         for (int c = 0; c < 3; c++) assertEquals(1, sun[c] * low + sky[c], 1e-6);
     }
 
+    /** What stands square to a low sun is lit more by it than its shade by the sky; and the sky never gives more of the light as the sun climbs. */
+    @Test
+    void lowSunStillMakesLightAndShade() {
+        float[] sun = new float[3], sky = new float[3], before = {1, 1, 1};
+        for (int degrees = 1; degrees <= 90; degrees++) {
+            Daylight.part(Math.sin(Math.toRadians(degrees)), 1, WHITE, sun, sky);
+            for (int c = 0; c < 3; c++) assertTrue(sky[c] <= before[c] + 1e-6, "the sky at " + degrees + " degrees: " + sky[c]);
+            if (degrees >= 10) assertTrue(sun[0] > 2 * sky[0], "the sun at " + degrees + " degrees: " + sun[0] + " and the sky " + sky[0]);
+            before = sky.clone();
+        }
+    }
+
     @Test
     void withoutASunAllLightIsTheSkys() {
         float[] sun = new float[3], sky = new float[3], night = {.02f, .02f, .03f};
