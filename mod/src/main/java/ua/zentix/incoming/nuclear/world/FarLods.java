@@ -402,17 +402,18 @@ public final class FarLods {
             return;
         }
         feedRings(level, now);
-        int room = DhUpdates.room(level) - reading.size();
+        int room = DhUpdates.room(level) - reading.size(), ruinRoom = DhUpdates.ruinRoom(level) - reading.size();
         NuclearWorld nuclear = NuclearWorld.get(level);
         NuclearEvents events = NuclearEvents.get(level);
         int started = 0, visits = 0;
         // ruins first, then trace; light gets remainder, at least quarter of visits: ruin requests awaiting plans
         // rotate round-robin
         int ruinVisits = Math.min(ruinQueue.size(), lightQueue.isEmpty() ? VISITS : VISITS - VISITS / 4);
-        for (int n = ruinVisits; n > 0 && started < PER_TICK && reading.size() < READS && room > 0; n--) {
+        for (int n = ruinVisits; n > 0 && started < PER_TICK && reading.size() < READS && ruinRoom > 0; n--) {
             visits++;
             if (visit(level, ruinQueue, nuclear, events, now)) {
                 started++;
+                ruinRoom--;
                 room--;
             }
         }
@@ -624,7 +625,7 @@ public final class FarLods {
         int biomes = plan == null ? 0 : plan.applyToCopy(s.sections(), f.biomes(), f.minSection());
         if (biomes < 0) return new Built(chunk, null, false, lights, "stale plan");
         ProtoChunk copy = new ua.zentix.incoming.compat.LodSections.DiskCopy(s.pos(), s.sections(), disk,
-                LevelHeightAccessor.create(f.minY(), f.height()), f.biomes());
+                LevelHeightAccessor.create(f.minY(), f.height()), f.biomes(), plan == null ? 0 : plan.lowered());
         copy.setPersistedStatus(ChunkStatus.FULL);
         return new Built(chunk, copy, plan != null && plan.changedBlocks() + biomes > 0, lights, null, scorch);
     }

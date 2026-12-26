@@ -14,9 +14,10 @@ only: no caps, stems or outlines.
   (mass × mass extinction); heat as buoyancy, m⁴/s² (g·Q/(ρ·c_p·T)); gas, m³; push, m⁴/s (momentum over air density), with a part directed
   away from the axis. `Emitter.rate` gives them per second.
 - **Front** (`GroundWave` makes a detonation's, `LandBlast.wave` of the explosions library a charge's): by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
-  A front may also throw the air near the ground (`ahead`, `up` by distance, `hurl.csh`): along the ground, then up in tongues as wide as the crest is high, then no more. The dust, born low, is carried
-  to the crest by that air, so the wall has lobes and hollows of its own and not a layer's flat top: as wide as the crest is high, two fifths and a fifth of that (`hurl.csh`), or a lobe that rises close by is smooth. Reference: the wave in Silo S3E09 (2:08), followed picture by picture: 50 m/s ahead at .15-.25 s after
-  the edge, 40-55 up at .25-.45, nothing after .65; crest 25 m, full height 100 m behind the edge, no curl over it. CI holds the order and the speeds (`run.sh surge check=1`).
+  A front may also throw the air near the ground (`ahead`, `up` by distance, `hurl.csh`): along the ground, then up in tongues as wide as the crest is high, then no more. What still rises over the crest is stopped, else the wall
+  grew to twice its crest in two seconds. Where it stands differs from place to place (`stands` in `thrown.glsl`: ridges,
+  hollows, flutes along its way, long swells), or its top is a lid. The dust is born nearly to that height right behind the edge, so the face is steep and opaque; the thrown air shapes it, so the wall has lobes and hollows of its own and not a layer's flat top: as wide as the crest is high, two fifths and a fifth of that (`hurl.csh`), or a lobe that rises close by is smooth. Reference: the wave in Silo S3E09 (2:08), followed picture by picture: at an edge of 200 m/s the dust goes 25-65 m/s ahead and 25-45 up, and nearly
+  stands from .3 s after the edge; opaque to two thirds of the crest in .12 s, at the crest of 25 m in .3 s, then no growth and no curl over it. CI holds the order and the speeds (`run.sh surge check=1`).
 - **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. Where
   a ball throws more it reaches farther, not denser (radius × weight^⅓): a denser patch inside opaque matter is not seen. On the ground more is
   denser. presentation.

@@ -43,9 +43,8 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   with your own agent's `Co-Authored-By:`.
 - **Checks fit the change**, as in any normal team: `./gradlew build` and the touched area's GameTest for code; CI for
   docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
-  review changed it), with before/after frames or WAV in the PR. The laptop GPU, whole-pack takes and the scene bench
-  are for one final pre-release check of changes that can affect frame cost, diagnosing a reported GPU-side
-  defect, or when Artem asks.
+  review changed it), with before/after frames or WAV in the PR. Whole-pack takes and the scene bench are
+  for changes that can affect frame cost and defects seen only on the GPU.
 - **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
   seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
   silently: Artem sees both.

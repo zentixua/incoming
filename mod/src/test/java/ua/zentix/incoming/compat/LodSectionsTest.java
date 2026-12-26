@@ -177,7 +177,7 @@ class LodSectionsTest {
                 if (b != s[i].getBlockState(x, y, z)) s[i].setBlockState(x, y, z, b, false);
             }
         }
-        return new LodSections.DiskCopy(new ChunkPos(5, -2), s, prints, LevelHeightAccessor.create(0, 64), biomes);
+        return new LodSections.DiskCopy(new ChunkPos(5, -2), s, prints, LevelHeightAccessor.create(0, 64), biomes, 0);
     }
 
     /**

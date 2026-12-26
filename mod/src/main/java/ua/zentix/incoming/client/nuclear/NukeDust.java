@@ -47,6 +47,8 @@ public final class NukeDust {
     private static final double TEARS_PSI = 1.5;
     /** Litter blows past a body on the ground at most this high over it, blocks, even where the wave lofts no layer (est.: gusts toss leaves over a house's roof). */
     private static final double TOSSED = 20;
+    /** The part of the wave's layer it flies in: on film of such a wave bits go low and forward, none over the wall's top. */
+    private static final double LOW = .6;
     /** Maximum front speed used for litter, blocks per tick: near ground zero the front travels tens of blocks per tick. */
     private static final double FRONT_SPEED = 4;
     /**
@@ -223,9 +225,9 @@ public final class NukeDust {
         return s.is(BlockTags.LEAVES) || s.is(BlockTags.DIRT);
     }
 
-    /** Whether the wave carries litter {@code above} blocks over the ground it tore it from, in a lofted layer {@code layer} blocks high: none flies past a viewer high in the air. */
+    /** Whether the wave carries litter {@code above} blocks over the ground it tore it from, in a lofted layer {@code layer} blocks high: none flies past a viewer high in the air or over the wall. */
     static boolean reaches(double above, double layer) {
-        return above <= Math.max(layer, TOSSED);
+        return above <= Math.max(LOW * layer, TOSSED);
     }
 
     /**

@@ -33,7 +33,7 @@ vec3 shown(vec3 c) {
 }
 
 vec4 front(vec2 on, float s) {
-    return textureLod(MatterFront, vec3(on, (log2(s + 1.0) * 31.0 / 12.0 + 0.5) / 32.0), 0.0);
+    return textureLod(MatterFront, vec3(on, (log2(s + 1.0) * 31.0 / 12.0 + 0.5) / 37.0), 0.0);
 }
 
 // as the engine's assets/matter/shaders/front.glsl, which says why
@@ -62,7 +62,7 @@ void main() {
     if (Smoke > 0.0) {
         vec2 on = gl_FragCoord.xy / Screen;
         // the volume only says what share of the smoke stands before the fire: its shape and light are the picture's
-        vec4 v = front(on, Far), w = front(on, 4000.0), p = textureLod(MatterSeen, on, 0.0);
+        vec4 v = front(on, Far), w = front(on, 15600.0), p = textureLod(MatterSeen, on, 0.0);
         float hides = 1.0 - keptBefore(v.a, w.a, p.a);
         vec3 lit = p.rgb * clamp((v.rgb + 1e-5) / (w.rgb + 1e-5), 0.0, 1.0) / max(hides, 1e-3);
         c.rgb = c.rgb * (1.0 - hides * Smoke) + c.a * shown(lit) * hides * Smoke;
