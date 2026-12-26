@@ -3,7 +3,7 @@
 // one leave a net of dots (resolve.csh). Once for a ray, a quarter of the pixels, and only where matter is near: the join itself reads it four times.
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;    // four pictures side by side: mean, how far rays differ from it, mean of a wider window, the later solution less the earlier
-layout(r16f, binding = 1) uniform writeonly image2D OF;      // how far a ray is from the next, share of how far from any: 1 is grain, 0 folds; below 0: nothing is known
+layout(rg16f, binding = 1) uniform writeonly image2D OF;     // how far a ray is from the next, share of how far from any: 1 is grain, 0 folds; below 0: nothing is known | nearest matter hereabouts, m
 layout(binding = 0) uniform sampler2D NOW;
 layout(binding = 1) uniform sampler2D AUX;
 uniform vec4 PIX;                                           // size, angle of a pixel
@@ -11,6 +11,7 @@ uniform vec2 MIX;                                           // the later solutio
 #include rays
 uniform ivec4 AREA;                                         // where there may be matter: first pixel, one past the last
 #include alike
+#include apart
 #include tile
 const int FAR = 3; const vec3 EYES = vec3(.2126, .7152, .0722);
 shared uint seen_, close_;                                  // whether any ray a pixel of the group judges by met matter; the nearest of it or of the scene, cm
@@ -28,14 +29,14 @@ void main() {
     barrier();
     ivec2 z = imageSize(OF); if (any(greaterThanEqual(r, z))) return;
     if (seen_ == 0u || float(close_) * .01 * PIX.z >= .081 || outside(q)) { imageStore(OF, r, vec4(-1)); return; }
-    vec2 x = texelFetch(AUX, q, 0).xy; vec4 wm = vec4(0), wm2 = vec4(0), wf = vec4(0), wm1 = vec4(0); float wn = 0., wfn = 0., wn1 = 0., wf1 = 0.;     // *1: the later solution's
+    vec2 x = texelFetch(AUX, q, 0).xy; vec4 self = texelFetch(NOW, q, 0), wm = vec4(0), wm2 = vec4(0), wf = vec4(0), wm1 = vec4(0); float wn = 0., wfn = 0., wn1 = 0., wf1 = 0.;     // *1: the later solution's
     // How far rays side by side differ, along rows and columns: sum, weights, and those of pairs that see both solutions. The one before is kept, not read again
     vec3 rows = vec3(0), cols = vec3(0);
     for (int j = -FAR; j <= FAR; j++) {
         vec4 last = vec4(0); float lg = 0., lw = 0.;
         for (int i = -FAR; i <= FAR; i++) {
-            ivec2 p = q + 2 * ivec2(i, j); if (outside(p) || !alike(texelFetch(AUX, p, 0).xy, x)) { lw = 0.; continue; }
-            vec4 v = texelFetch(NOW, p, 0); float r2 = float(i * i + j * j) * 4., g = side(p), w = exp(-.07 * r2), u = exp(-.02 * r2);
+            ivec2 p = q + 2 * ivec2(i, j); if (outside(p) || !alike(texelFetch(AUX, p, 0).xy, texelFetch(NOW, p, 0).a, x, self.a)) { lw = 0.; continue; }
+            vec4 v = texelFetch(NOW, p, 0); float r2 = float(i * i + j * j) * 4., g = side(p), l = together(v, texelFetch(AUX, p, 0).x, self, x.x), w = l * exp(-.07 * r2), u = l * exp(-.02 * r2);
             wm += w * v; wm2 += w * v * v; wn += w; wm1 += g * w * v; wn1 += g * w; wf += u * v; wfn += u; wf1 += g * u;
             rows += pair(v, last, g, lg, lw); last = v; lg = g; lw = w;
         }
@@ -43,14 +44,14 @@ void main() {
     for (int i = -2; i <= 2; i += 2) {      // every second column tells enough
         vec4 last = vec4(0); float lg = 0., lw = 0.;
         for (int j = -FAR; j <= FAR; j++) {
-            ivec2 p = q + 2 * ivec2(i, j); if (outside(p) || !alike(texelFetch(AUX, p, 0).xy, x)) { lw = 0.; continue; }
-            vec4 v = texelFetch(NOW, p, 0); float g = side(p); cols += pair(v, last, g, lg, lw); last = v; lg = g; lw = exp(-.28 * float(i * i + j * j));
+            ivec2 p = q + 2 * ivec2(i, j); if (outside(p) || !alike(texelFetch(AUX, p, 0).xy, texelFetch(NOW, p, 0).a, x, self.a)) { lw = 0.; continue; }
+            vec4 v = texelFetch(NOW, p, 0); float g = side(p); cols += pair(v, last, g, lg, lw); last = v; lg = g; lw = together(v, texelFetch(AUX, p, 0).x, self, x.x) * exp(-.28 * float(i * i + j * j));
         }
     }
     float steps = rows.y + 2. * cols.y, step_ = rows.x + 2. * cols.x, mixed = rows.z + 2. * cols.z;
     if (steps == 0.) { imageStore(OF, r, vec4(-1)); return; }
     vec4 d = wn1 > .02 * wn && wn1 < .98 * wn ? wm1 / wn1 - (wm - wm1) / (wn - wn1) : vec4(0); float of1 = wn1 / wn; step_ = max(step_ - mixed * dot(d.rgb * d.rgb, EYES), 0.);
     wm /= wn; vec4 of = max(wm2 / wn - wm * wm - of1 * (1. - of1) * d * d, 0.);
-    imageStore(OF, r, vec4(min(step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9), 100.)));
+    imageStore(OF, r, vec4(min(step_ / steps / max(2. * dot(of.rgb, EYES), 1e-9), 100.), float(close_) * .01, 0., 0.));
     imageStore(O, r, wm + (MIX.x - of1) * d); imageStore(O, r + ivec2(z.x, 0), sqrt(of)); imageStore(O, r + ivec2(0, z.y), wf / wfn + (MIX.x - wf1 / wfn) * d); imageStore(O, r + z, d);
 }

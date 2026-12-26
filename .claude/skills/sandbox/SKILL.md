@@ -17,6 +17,7 @@ tools/sandbox.sh stop                                    # when done
 ```
 Results: `mod/run/sandbox/fx/out/<name>/`. `swap` alone puts the changed code and resources in; exit code 3: this change needs `restart`
 (new fields, methods or lambdas on a plain JVM, mixins, registrations, static initializers; `sandbox.sh jbr` installs a JVM that takes the first three).
+The matter engine compiles its shaders once a session: after a change in the shaders of `mod/matter` stop and start; a swap says ok and draws the old ones.
 
 ## Which mods
 `start` runs Incoming; `start --mods explosions,fires` those mods of `mod/settings.gradle` instead, `--mods none` only the libraries. The libraries' scenes

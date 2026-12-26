@@ -156,7 +156,11 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   Where neighbours agree there are folds, and the wide window blurred them (at 20 m 0.42 of the detail kept for 0.57; with this test 0.55). With
   time held (.4 s on) and the eye still nothing gets it. The nearest matter among the rays beside finds the
   past for them all: by its own ray a pixel whose ray slipped by a near lobe had none while its neighbour had one, and old and new picture stood as a net
-  when the head turned. What crosses the screen fast (from .01 to .04 rad a frame: 4 to 16 pixels of the half picture at 1080) has it without that test: no fold is seen there, and edges of lobes pass for them. There the past is also held close to the window: pasts of near and far lobes side by side are a net too. With no past at all the whole window gives the picture, or a lone bright ray is a dot. The wide
+  when the head turned. What crosses the screen fast (from .01 to .04 rad a frame: 4 to 16 pixels of the half picture at 1080) has it without that test: no fold is seen there, and edges of lobes pass for them. There the past is also held close to the window: pasts of near and far lobes side by side are a net too. With no past at all the whole window gives the picture, or a lone bright ray is a dot.
+  Thin haze that flies past the eye before a far wall of dust calls the wide window too. A ray that ends in the far wall and one that goes on into the sky are not averaged then, nor is a past
+  judged by both (`apart.glsl`): the wall was smeared over the sky, the haze came late along its edge, and the true sky stood there as a bright broken line ([before, after](edge.jpg)). That haze is near is read from the
+  nearest matter of the group of rays: a ray itself tells the mean distance of all it crosses. Rays that stop at different things are joined only where the further one meets hardly more
+  matter (`alike.glsl`), or the sky shines round every chip in thick dust. The wide
   window is counted once a ray, a quarter of the pixels, in a pass of its own (`wide.csh`) and only in tiles where matter is near; the join reads it at the four rays around a pixel. Memory
   shared by a group of pixels, to read rays once for all of them, cost a card more than every read it saved: 1.4 ms a frame with no smoke in view (RTX 4060).
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
