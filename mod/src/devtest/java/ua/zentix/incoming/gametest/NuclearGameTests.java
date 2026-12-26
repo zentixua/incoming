@@ -2407,6 +2407,8 @@ public final class NuclearGameTests {
                     for (ChunkPos p : new ChunkPos[]{f, g}) {
                         var holder = chunks.chunkMap.getVisibleChunkIfPresent(p.toLong());
                         h.assertTrue(chunks.getChunkNow(p.x, p.z) != null && holder.getGenerationRefCount() == 0, p + " loading");
+                        // nor does an earlier batch's strike: its fall holds the ground around it to its end
+                        h.assertTrue(ticketsAround(chunks, p).size() == 1, p + " is held by others too: " + ticketsAround(chunks, p));
                     }
                 })
                 .thenExecute(() -> {
@@ -2458,18 +2460,29 @@ public final class NuclearGameTests {
                 .thenSucceed();
     }
 
+    /** Tickets that may hold {@code p}: of chunks the levels reach it from. */
+    private static List<String> ticketsAround(net.minecraft.server.level.ServerChunkCache chunks, ChunkPos p) {
+        List<String> out = new java.util.ArrayList<>();
+        chunks.chunkMap.getDistanceManager().tickets.forEach((key, at) -> {
+            int away = new ChunkPos(key).getChessboardDistance(p);
+            for (var t : at) if (t.getTicketLevel() + away <= net.minecraft.server.level.ChunkLevel.MAX_LEVEL) out.add(new ChunkPos(key) + " " + t);
+        });
+        return out;
+    }
+
     /** Remove the ticket chunk and bring its holder to wait for unloading: not in the visible map, but in memory (full chunk). */
     private static void toPendingUnload(GameTestHelper h, net.minecraft.server.level.ServerChunkCache chunks, ChunkPos p) {
         chunks.removeRegionTicket(HOLD, p, 0, p);
         // ticket levels, transfer of removed holders to pendingUnloads; without a time reserve, the unloading queue is not sorted,
         //  and no more than 200 holders are transferred per call (ChunkMap.processUnloads) - a removed ticket releases hundreds of
-        //  around the chunk, earlier batches may have left thousands more, and in what order, the coordinate hash decides: we call until it reaches it
+        //  around the chunk, and in what order, the coordinate hash decides: we call until it reaches it
         int ticks = 0;
-        while ((ticks < 16 || ticks < 1000 && chunks.chunkMap.toDrop.contains(p.toLong())) && !chunks.chunkMap.pendingUnloads.containsKey(p.toLong())) {
+        while (ticks < 16 && !chunks.chunkMap.pendingUnloads.containsKey(p.toLong())) {
             chunks.tick(() -> false, false);
             ticks++;
         }
-        h.assertTrue(chunks.chunkMap.pendingUnloads.containsKey(p.toLong()), p + " did not wait for unloading for " + ticks + " tick chunks");
+        h.assertTrue(chunks.chunkMap.pendingUnloads.containsKey(p.toLong()), p + " did not wait for unloading for " + ticks + " tick chunks: tickets "
+                + ticketsAround(chunks, p) + ", holder " + chunks.chunkMap.getUpdatingChunkIfPresent(p.toLong()) + ", unload queue " + chunks.chunkMap.toDrop.size());
         // visible map - without it
         chunks.runDistanceManagerUpdates();
         h.assertTrue(chunks.chunkMap.getVisibleChunkIfPresent(p.toLong()) == null, p + " still in the visible map");
