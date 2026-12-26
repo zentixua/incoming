@@ -403,6 +403,8 @@ public final class MatterEngine {
     private static final int WORK = 900, PARTS = 6;
     /** What a source could not give within the parts its step had: given in the next steps, so a crowded sky never costs more and loses nothing. */
     private List<Release> owed = new ArrayList<>();
+    /** Parts a second of the flow needed in the last step. */
+    private double parts;
 
     /** A part of a step still to be taken: matter first, then velocity, then pressure; frames share them out. */
     private final Works works = new Works(System::nanoTime);
@@ -475,11 +477,11 @@ public final class MatterEngine {
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
-        double[] parts = new double[now.size()];
-        for (int i = 0; i < parts.length; i++) { hard = Math.max(hard, parts[i] = parts(now.get(i), dt)); if (parts[i] > 1) driven = end + CALMS; }
-        hard = Math.max(hard, bodies.parts(grid, time, dt));
+        double[] of = new double[now.size()];
+        for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
+        hard = Math.max(hard, bodies.parts(grid, time, dt)); parts = hard / dt;
         int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
-        List<Release> given = share(now, parts, n, owed); float d = dt / n;
+        List<Release> given = share(now, of, n, owed); float d = dt / n;
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known
             float next = i < n - 1 ? d : dt;
@@ -494,6 +496,9 @@ public final class MatterEngine {
         // the light of the solution comes in the last of the step's frames, after its works
         works.begun(costs.of(Costs.LIGHT));
     }
+
+    /** Whether a step of {@code dt} would need more parts than it may have, as the last one went: a jet still blows, and in a long step its air would cross cells unseen. */
+    boolean violent(double dt) { return parts * dt > PARTS; }
 
     /** Sources the next step can still take beside what is owed. */
     int places() { return MOST - owed.size(); }
