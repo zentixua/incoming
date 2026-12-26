@@ -31,6 +31,26 @@ public final class ClientLodBatches {
 
     ClientLodBatches() {}
 
+    /** CPU time of the game so far, ns, or -1. Its own counter: {@code getCpuLoad} has one sample for the whole JVM, which other mods take too. */
+    private static final java.util.function.LongSupplier PROCESS = java.lang.management.ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os
+            ? os::getProcessCpuTime : () -> -1;
+    /** The load is measured over no less than this, and over no more: a longer time holds the quiet before a strike. */
+    private static final long LOAD_LEAST = 500_000_000, LOAD_MOST = 2_000_000_000;
+    private long loadWall, loadProcess;
+    private boolean measuring;
+
+    /** Percent of {@code cores} the game has used since the last measure; -1: it is too soon, or too long ago. */
+    int load(long wall, long process, int cores) {
+        long past = wall - loadWall;
+        if (process < 0 || measuring && past < LOAD_LEAST) return -1;
+        boolean good = measuring && past <= LOAD_MOST;
+        long used = process - loadProcess;
+        measuring = true;
+        loadWall = wall;
+        loadProcess = process;
+        return good ? Math.clamp(100 * used / (past * cores), 0, 100) : -1;
+    }
+
     /** Record a mark; a lower ID than the last starts a new server session. */
     void mark(S2C.LodBatchFinished packet) {
         if (packet.id() <= marked) acknowledged = 0;
@@ -53,7 +73,7 @@ public final class ClientLodBatches {
             diagPolls = 0;
             diagQueueMax = 0;
         }
-        return new C2S.LodBatchReceived(acknowledged);
+        return new C2S.LodBatchReceived(acknowledged, load(System.nanoTime(), PROCESS.getAsLong(), Runtime.getRuntime().availableProcessors()));
     }
 
     static void finish(S2C.LodBatchFinished packet, IPayloadContext context) {

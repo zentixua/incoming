@@ -150,6 +150,22 @@ public final class DhGameTests {
         });
     }
 
+    /** A chunk where a tower has fallen goes before all that wait, though it was marked last. */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_fallen", skyAccess = true)
+    public static void fallenTowerGoesFirst(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Sent sent = sink(h);
+        ChunkPos tower = new ChunkPos(h.absolutePos(CENTER));
+        long now = level.getGameTime();
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunk(tower.x + x, tower.z + z);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) if (x != 0 || z != 0) DhUpdates.mark(level, new ChunkPos(tower.x + x, tower.z + z), now);
+        DhUpdates.markFallen(level, tower, now, 60);
+        h.succeedWhen(() -> {
+            h.assertTrue(sent.count(new ChunkPos(tower.x + 2, tower.z + 2)) == 1, "not all have gone");
+            h.assertTrue(sent.count(tower) == 1 && sent.chunks.getLong(0) == tower.toLong(), "the tower waited behind the grass");
+        });
+    }
+
     /**
      * A copy of a chunk from the disk with the ruins from the plan ({@link FarLods#testCopy}: save data, parsed as a chunk not in the world) -
      *  block to block is the same as the chunk after a real replacement, and the biomes are the same. Daylight detectors on the
