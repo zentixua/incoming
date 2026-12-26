@@ -54,7 +54,7 @@ public final class Mushroom {
      */
     public static MatterSource of(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ, Ground earth) {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
-        double soil = MushroomModel.soil(kt, hob, surface) * touches(kt, hob, surface); if (soil > 1e-3 && earth != Ground.WATER) all.add(soil(r, soil, earth)); if (soil < 1 && nearGround(r) > 0 && earth != Ground.WATER) all.addAll(stem(r, soil, earth));
+        double soil = MushroomModel.soil(kt, hob, surface) * touches(kt, hob, surface); if (soil > 1e-3 && earth != Ground.WATER) all.add(soil(r, soil, earth)); if (nearGround(r) > 0 && earth != Ground.WATER) all.addAll(stem(r, earth));
         if (earth == Ground.WATER) all.addAll(water(r));
         if (earth.nuclear() != null) all.addAll(bank(r, earth)); all.add(gas(r)); if (touches(kt, hob, surface) > 0) all.addAll(wake(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.addAll(drops(r, earth == Ground.WATER));
         return MatterSource.of(all);
@@ -372,10 +372,11 @@ public final class Mushroom {
 
     /**
      * Dust under a ball that passed over the ground, stirred up by its wave and drawn up after it: the stem. It grows from the ground into the wake, till it
-     * comes up to the cloud and follows it. The higher the burst, the less dust and the thinner. A ball on the ground ({@code part} 1) has it in its {@link #soil}.
+     * comes up to the cloud and follows it. The higher the burst, the less dust and the thinner. A ball on the ground has it too, beside the {@link #soil} it took in at once:
+     * by that alone its stem was a thread under a wide cap.
      */
-    private static List<Emitter> stem(Rise r, double part, Ground earth) {
-        double rf = r.law(1).capR(), near = nearGround(r), kg = STEM * (1 - part) * near * near * SOIL * r.kt * r.scale * r.scale, until = FEEDS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
+    private static List<Emitter> stem(Rise r, Ground earth) {
+        double rf = r.law(1).capR(), near = nearGround(r), kg = STEM * near * near * SOIL * r.kt * r.scale * r.scale, until = FEEDS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
         double lift = near * HOT * 4 / 3. * Math.PI * rf * rf * rf * Math.pow(r.scale, 4) * r.pace * r.pace; DoubleFunction<Shape> cap = r.cap(), bell = bell(r.kt, r.hob, r.surface, r.pace, cap); double from = r.hob * r.scale;
         Amounts all = earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE).plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)); List<Emitter> strands = new ArrayList<>(); java.util.Random random = new java.util.Random(31); int n = 16;
         double grown = cap.apply(THICKENS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace).radius();

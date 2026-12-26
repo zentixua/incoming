@@ -308,8 +308,8 @@ void main() {
 #endif
             vec3 al = a.rgb / a.w, fire = vec3(0);
 #if defined(VAST) && !defined(FRONT)
-            float out_ = 1.; for (int b = 0; b < 4 && HOT[b].w > 0.; b++) out_ *= 1. - inHot(b, EYE + d * s);
-            if (out_ < 1.) { fire = (1. - out_) * burns(HOTTEST * clamp((li.w - out_) / (1. - out_), 0., 1.) * (1. + TORN * CORE[0].z * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
+            float out_ = 1., torn = 0.; for (int b = 0; b < 4 && HOT[b].w > 0.; b++) { float in_ = inHot(b, EYE + d * s); out_ *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
+            if (out_ < 1.) { fire = (1. - out_) * burns(HOTTEST * clamp((li.w - out_) / (1. - out_), 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
 #endif
 #if defined(VAST) && !defined(FRONT)
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1.1, 1.4, distance(EYE + d * s, SKIN[b].xyz) / max(SKIN[b].w, 1e-3))));
