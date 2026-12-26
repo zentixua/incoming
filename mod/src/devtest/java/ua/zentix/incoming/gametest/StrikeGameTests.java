@@ -3247,13 +3247,18 @@ public final class StrikeGameTests {
         Vec3 at = top(h, RUNWAY_TARGET);
         watcher.setPos(at.x, at.y, at.z);
         level.players().add(watcher);
+        UUID owner = UUID.randomUUID();
         BomberEntity bomber = ModEntities.BOMBER.get().create(level);
-        bomber.launch(top(h, new BlockPos(16, 3, 20)), top(h, RUNWAY_TARGET), null, UUID.randomUUID());
+        bomber.launch(top(h, new BlockPos(16, 3, 20)), top(h, RUNWAY_TARGET), null, owner);
         bomber.setRoute(null);
         level.addFreshEntity(bomber);
         UUID id = bomber.getUUID();
         boolean[] left = {false}, gone = {false};
-        afterTest(h, () -> level.players().remove(watcher));
+        afterTest(h, () -> {
+            level.players().remove(watcher);
+            // its bomb is still falling when the B-2 has gone: it went off in the next test
+            new ArrayList<>(StrikeWorld.projectiles(level)).stream().filter(p -> owner.equals(p.ownerId())).forEach(Entity::discard);
+        });
         h.onEachTick(() -> {
             var virtual = ua.zentix.incoming.strike.FarFlights.flights(level).stream().filter(p -> p.getUUID().equals(id) && p.isVirtual()).findFirst();
             if (virtual.isPresent() && !left[0]) {

@@ -60,7 +60,12 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   coordinate hashes. Background plans use a 5×5 window (`requestWindow`); a neighbour absent on disk is solid mass like
   the world edge, else view-edge chunks reach players intact (`readyPlanSameWithoutNeighbours`,
   `windowWithoutNeighboursOnDisk`). Ruins wait for ready chunks within `RuinPlanner.REACH`.
-- `ChunkShot` snapshots stay valid while section fingerprints match (a darkened lamp is the same lamp).
+- `ChunkShot` snapshots stay valid while section fingerprints match (a darkened lamp is the same lamp). Ruins written into
+  their own chunk keep them too (`ChunkShot.ruinedBy`): a new number there makes every neighbour solve its fractures
+  again (`ruinsKeepNeighboursFractures`). Solvers read blocks from the flat window (`RuinWindow.spread`).
+- Speed of a dense city: benches `-PgametestOnly=nuke_city_lag` (chunks in view still whole behind the front) and
+  `nuke_city_cost` (ms a chunk of one thread; a faster solver keeps the digests). The log's "Ruin cost" has the plans
+  by overpressure and the fractures solved.
 - `RuinWorkers` code (`Blast`, `Collapse`, `RuinPlanner.finish`) never calls world or block code; block properties
   come from `Blast.Props`, filled by the server from palettes (`Blast.publish`). Guarded by
   `backgroundSolversCallNoWorld` (bytecode walk), `backgroundPlanMatchesServerPlan`, `diskPlanMatchesMemoryPlan`. A plan

@@ -31,7 +31,7 @@ import ua.zentix.incoming.nuclear.Detonation;
  * path did not lengthen, and hanging masonry formerly held by a row between supports on both sides only while still held by
  * such row ({@link #unspanned}). Only wave-deprived support falls: {@code after > L}
  * and ({@code before ≤ L}, or {@code after ≥ before + 3}, avoiding slits around floor holes, or unsupported before strike
- * and touching broken block); already “hanging” natural arches/overhangs stand.</li>
+ * and touching broken block); already “hanging” arches/overhangs of a ground mass ({@link #MASS}) stand.</li>
  * <li>Computed only if wave broke load-bearing block with survivors above or beside it; uses chunk
  * window (±16 blocks), falls within chunk (exact within 8 blocks around it: support paths shorter than {@link #C}).</li>
  * <li>Leaves attach to trunks (like game: no farther than 6 leaves); fall without trunk.</li>
@@ -217,6 +217,15 @@ final class Collapse {
     // ---------------------------------------------------------------- solution
 
     private void run() {
+        w.spread(yb, yt);
+        try {
+            solve();
+        } finally {
+            w.fold();
+        }
+    }
+
+    private void solve() {
         // third wave round: survivors near neighbors' breaches (exact within 9 blocks around chunk, support read reach)
         IntArrayList breaks = new IntArrayList();
         for (int k = 0; k < 9; k++) {
@@ -332,7 +341,7 @@ final class Collapse {
         }
         // structure unsupported even before strike within {@link #C} (hall wider than 2C, blocks on floating
         // platform): everything touching broken/falling blocks falls, cascading through connections to fixed point.
-        // Ground does not fall this way: preexisting natural “hanging” arches/overhangs stand. Nuclear only: around a
+        // A mass of ground does not fall this way: preexisting natural “hanging” arches/overhangs stand. Nuclear only: around a
         // ruined district a floating remnant would read wrong; a conventional hit on a hall roof wider than the game's
         // spans (est. numbers, real trusses span it) would otherwise bring down the whole roof
         IntArrayList queue = new IntArrayList();
@@ -344,8 +353,8 @@ final class Collapse {
             for (int wz = LO - C; wz < HI + C; wz++) {
                 for (int wx = LO - C; wx < HI + C; wx++) {
                     int i = idx(wx, y, wz);
-                    if (!unsupported(i, wx, y, wz, down)) continue;
-                    if (touches(wx, y, wz, gone) || touches(wx, y, wz, down)) {
+                    if (before[i] < INF || after[i] < INF) continue;
+                    if ((touches(wx, y, wz, gone) || touches(wx, y, wz, down)) && unsupported(i, wx, y, wz, down)) {
                         set(down, i);
                         queue.add(i);
                     }
@@ -436,18 +445,63 @@ final class Collapse {
         return true;
     }
 
-    /** Non-ground load-bearing block unsupported within {@link #C} before/after strike, not yet falling. */
+    /**
+     * Load-bearing block unsupported within {@link #C} before/after strike, not yet falling. Ground counts when it is laid
+     * as a slab or a wall (the floors of a tower that leans are stone and terracotta too), not as part of a {@link #mass}.
+     */
     private boolean unsupported(int i, int wx, int y, int wz, long[] down) {
         if (bit(gone, i) || bit(down, i) || before[i] < INF || after[i] < INF) return false;
         Blast.Props p = props(wx, y, wz);
-        return p.bearing() && !p.fixed() && p.response().kind() != BlockResponse.Kind.GROUND;
+        return p.bearing() && !p.fixed() && (p.response().kind() != BlockResponse.Kind.GROUND || !mass(wx, y, wz));
     }
 
-    /** Touches broken/falling load-bearing block (nearby flower, torch, leaves do not start cascade). */
+    /** Side of the largest solid cube ending at a cell (its low corner away), up to {@link #MASS}; null until asked. */
+    @org.jetbrains.annotations.Nullable
+    private byte[] cubes;
+    /** Side of the solid cube, blocks, from which ground is a mass and not a plate: thicker than the wave's law breaks through. */
+    private static final int MASS = Blast.THICK + 1;
+
+    /** Whether the block was part of a solid mass before the wave: some cube of {@link #MASS} blocks holds it. */
+    private boolean mass(int wx, int y, int wz) {
+        if (cubes == null) cubes = cubes();
+        for (int dy = 0; dy < MASS; dy++) {
+            for (int dz = 0; dz < MASS; dz++) {
+                for (int dx = 0; dx < MASS; dx++) {
+                    if (inside(wx + dx, y + dy, wz + dz) && cubes[idx(wx + dx, y + dy, wz + dz)] == MASS) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private byte[] cubes() {
+        byte[] out = new byte[SIDE * SIDE * h];
+        for (int y = yb; y <= yt; y++) {
+            for (int wz = 0; wz < SIDE; wz++) {
+                for (int wx = 0; wx < SIDE; wx++) {
+                    int i = idx(wx, y, wz);
+                    if (!bit(bear, i)) continue;
+                    int least = y == yb || wz == 0 || wx == 0 ? 0 : MASS - 1;
+                    for (int k = 1; k < 8 && least > 0; k++) {
+                        least = Math.min(least, out[i - (k & 1) - (k >> 1 & 1) * SIDE - (k >> 2) * SIDE * SIDE]);
+                    }
+                    out[i] = (byte) (least + 1);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Touches broken/falling load-bearing block (nearby flower, torch, leaves do not start cascade; a tree felled whole does
+     * not bring down the ground it stood on).
+     */
     private boolean touches(int wx, int y, int wz, long[] bits) {
+        boolean ground = props(wx, y, wz).response().kind() == BlockResponse.Kind.GROUND;
         for (Direction dir : DIRECTIONS) {
             int nx = wx + dir.getStepX(), ny = y + dir.getStepY(), nz = wz + dir.getStepZ();
-            if (inside(nx, ny, nz) && bit(bits, idx(nx, ny, nz)) && props(nx, ny, nz).bearing()) return true;
+            if (inside(nx, ny, nz) && bit(bits, idx(nx, ny, nz)) && props(nx, ny, nz).bearing()
+                    && !(ground && felled(idx(nx, ny, nz)))) return true;
         }
         return false;
     }

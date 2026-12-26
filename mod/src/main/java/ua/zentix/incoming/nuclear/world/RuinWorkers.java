@@ -445,7 +445,10 @@ public final class RuinWorkers {
         return size + " (working " + active + ", lowered " + lowered + ", raised " + raised + ", tasks abandoned " + expired + ")";
     }
 
-    /** All pool-thread solver buffers, bytes ((est.) for 48×48 window through world height: 7 bytes per position). */
+    /**
+     * All pool-thread solver buffers, bytes ((est.) for 48×48 window through world height: 7 bytes per position). Without the
+     * windows' softly held buffers ({@link RuinWindow#spread}): counted, they left disk settlement of a 24-thread machine no room.
+     */
     static long bufferBytes(int height) {
         return (long) Math.max(size, pool == null ? 0 : pool.getPoolSize()) * RuinWindow.SIDE * RuinWindow.SIDE * height * 7;
     }
