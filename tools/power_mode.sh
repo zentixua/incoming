@@ -33,12 +33,12 @@ case "${1:-}" in
   end)
     [ -s "$file" ] || exit 0
     read -r was < "$file"; now=$(mode)
-    rm -f "$file"
     echo "power mode at the end: $now, card limit $(limit)"
     if [ "$now" = balanced ] && [ "$was" != balanced ]; then
       timeout 10 powerprofilesctl set "$was" 2>/dev/null
       echo "power mode: back to $(mode)"
     fi
+    rm -f "$file"   # last: an interrupted end is repeated by the job's stop hook
     ;;
   *) echo "usage: $0 begin|check|end <file>" >&2; exit 2 ;;
 esac
