@@ -143,6 +143,28 @@ class CollapseTest {
         c.free();
     }
 
+    /** A craft under way takes a block along on its deck, and one that cannot get on drags it: the block comes to rest on it all the same. */
+    @Test
+    void aBlockOnACraftUnderWayComesToRest() {
+        for (boolean held : new boolean[]{false, true}) for (float speed : new float[]{.3f, 1, 2, 3, 6}) for (float up : new float[]{0, .5f}) for (int in = 0; in < 2; in++) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 20 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+            Hull h = craft(Stuffs.METAL);
+            c.open();
+            c.remove(0, 20, 0, 0, 0, 0, false);
+            c.close();
+            int t = 0;
+            for (; t < 1200 && (t < 2 || c.active()); t++) {
+                float way = held ? 0 : speed * t / 20;
+                h.place(-2 + way, (in == 1 ? 17.5f : 14.5f) + (held ? 0 : up * way), -2, new Quaternionf(), speed, up * speed, 0);
+                c.hulls(java.util.List.of(h));
+                for (int i = 0; i < 3; i++) c.step();
+                c.taken();
+            }
+            assertTrue(t < 200, "a block on a craft, held " + held + ", " + speed + " m/s, up " + up + ", inside " + in + ": " + t + " ticks, " + c.waits());
+            c.free();
+        }
+    }
+
     @Test
     void aBlockThatHitsACraftInTheAirGivesItItsSpeed() {
         Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 20 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);

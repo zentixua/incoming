@@ -278,6 +278,7 @@ public final class Collapse {
         StringBuilder b = new StringBuilder("due ").append(due).append(", frame ").append(frame != null && !frame.quiet()).append(", craft ").append(hulls.size()).append(", pieces ").append(pieces.size());
         for (Piece p : pieces.subList(0, Math.min(5, pieces.size())))
             b.append("; of ").append(p.size()).append(" for ").append(time - p.born).append(" s at ").append(p.at).append(", speed ").append(p.speed).append(", spin ").append(p.spin);
+        for (Hull h : hulls) b.append("; craft at ").append(h.at()).append(", speed ").append(h.speed());
         return b.toString();
     }
 
@@ -608,6 +609,7 @@ public final class Collapse {
         Vector3f d = new Vector3f(p.speed).sub(p.speedWas).add(0, G * DT, 0), change = new Vector3f(d);
         float blow = d.length();
         if (s <= BIG) blow += .5f * p.radius * d.set(p.spin).sub(p.spinWas).length();
+        aboard = null;
         if (blow > .05f) press(p, blow, change);
         float lost = p.kg * (p.speedWas.lengthSquared() - p.speed.lengthSquared()) / 2;
         boolean young = time - p.born <= .12f;
@@ -628,7 +630,8 @@ public final class Collapse {
             chip(p);
             return false;
         }
-        float moves = p.speed.length() + .5f * p.spin.length();
+        // on a craft it rests when it goes as the craft does: one under way would carry it along for ever
+        float moves = (aboard == null ? p.speed.length() : p.speed.distance(aboard.speed())) + .5f * p.spin.length();
         p.still = moves < .6f ? p.still + 1 : Math.max(0, p.still - 1);
         // slow and long on its way, but on something: at the top of its flight a piece is slow too
         boolean lain = time - p.born > 5 && moves < 2 && s <= 40 && blow > .5f * G * DT;
@@ -745,6 +748,9 @@ public final class Collapse {
         return bears > 0 && p.mass > bears;
     }
 
+    /** The craft the piece looked at last touched. */
+    private Hull aboard;
+
     /** The load of a blow, or of a weight at rest, on the standing blocks right under the piece. */
     private void press(Piece p, float blow, Vector3f change) {
         if (frame == null && hulls.isEmpty()) return;
@@ -768,6 +774,7 @@ public final class Collapse {
         for (int i = 0; i < under; i++) frame.press(nodes[i], load);
         for (int i = 0; on > 0 && i < hulls.size(); i++) {
             float share = (float) hit.get(i).size() / on;
+            if (share > .5f) aboard = hulls.get(i);
             if (share > 0) hulls.get(i).struck(p.mass * share, change.x, change.y, change.z);
             for (int cell : hit.get(i)) hulls.get(i).press(cell, load);
         }
