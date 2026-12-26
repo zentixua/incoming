@@ -23,7 +23,7 @@ The checklists below are a menu of probes and where they live; take what the que
 ## Checklist: server (ticks, freezes, stutter)
 
 Where: netcup (`./gradlew runServer`, or a Crafty test server on a golden copy: `game-servers` skill), not the cloud:
-JFR `ExecutionSample` barely works in the cloud VM. Never touch the play servers (25565–25567) or their worlds without Artem's word.
+JFR `ExecutionSample` barely works in the cloud VM. Never touch the game servers (25565, 25567) or their worlds without Artem's word.
 
 - **Always on in every Gradle run and `prod_client.py`** (build.gradle): a JFR ring of the last 30 minutes dumped on
   exit to `<run dir>/run.jfr` and the GC/safepoint log `<run dir>/gc.log` (`prod_client.py`: in its `logs/`); while running, `jcmd <pid> JFR.dump
