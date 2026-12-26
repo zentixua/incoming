@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -21,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * {@code BlockCollisions} does for shapes taller than a block) is air, has an empty collision shape, stands clear of the
  * swept box (its cube, or the bounds of its shape) or, beside the box's own
  * blocks, keeps within its block, for the sweep passes over those too; a section that
- * holds only air answers for all its blocks at once. So a piece beside a wall is answered too, and only one about to touch it is swept. Unloaded chunks hold nothing, as for the sweep
+ * holds only air answers for all its blocks at once, a column above its highest block too. So a piece beside a wall is answered too, and only one about to touch it is swept. Unloaded chunks hold nothing, as for the sweep
  * ({@code getChunkForCollisions}). With true, the sweep would return the motion unchanged; with false, ask it.
  * Never reads unloaded chunks ({@code getChunkNow}).
  */
@@ -47,27 +48,28 @@ public final class OpenBox {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
                 if (chunk == null) continue;
                 int ax = Math.max(x0, cx << 4), bx = Math.min(x1, (cx << 4) + 15), az = Math.max(z0, cz << 4), bz = Math.min(z1, (cz << 4) + 15);
-                for (int y = y0; y <= y1; ) {
-                    LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
-                    int top = Math.min(y1, (y >> 4 << 4) + 15);
-                    if (!section.hasOnlyAir()) {
-                        for (int yy = y; yy <= top; yy++) {
-                            for (int x = ax; x <= bx; x++) {
-                                for (int z = az; z <= bz; z++) {
-                                    BlockState s = section.getBlockState(x & 15, yy & 15, z & 15);
-                                    if (s.isAir()) continue;
-                                    // the blocks round it are swept for what stands out of its own block, as a fence does
-                                    boolean beside = x == x0 || x == x1 || z == z0 || z == z1 || yy == low || yy == high;
-                                    if (beside && !s.hasLargeCollisionShape() && !s.is(Blocks.MOVING_PISTON)) continue;
-                                    VoxelShape shape = s.getCollisionShape(level, pos.set(x, yy, z));
-                                    if (shape == Shapes.block()) {
-                                        if (sx0 < x + 1 && sx1 > x && sy0 < yy + 1 && sy1 > yy && sz0 < z + 1 && sz1 > z) return false;
-                                    } else if (!shape.isEmpty() && shape.bounds().intersects(sx0 - x, sy0 - yy, sz0 - z, sx1 - x, sy1 - yy, sz1 - z)) return false;
-                                }
+                // over a street nothing stands above its paving: a column is asked up to its own highest block
+                Heightmap tops = chunk.hasPrimedHeightmap(Heightmap.Types.WORLD_SURFACE) ? chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE) : null;
+                for (int x = ax; x <= bx; x++) {
+                    for (int z = az; z <= bz; z++) {
+                        int top = tops == null ? y1 : Math.min(y1, tops.getHighestTaken(x & 15, z & 15));
+                        for (int y = y0; y <= top; y++) {
+                            LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
+                            if (section.hasOnlyAir()) {
+                                y |= 15;
+                                continue;
                             }
+                            BlockState s = section.getBlockState(x & 15, y & 15, z & 15);
+                            if (s.isAir()) continue;
+                            // the blocks round it are swept for what stands out of its own block, as a fence does
+                            boolean beside = x == x0 || x == x1 || z == z0 || z == z1 || y == low || y == high;
+                            if (beside && !s.hasLargeCollisionShape() && !s.is(Blocks.MOVING_PISTON)) continue;
+                            VoxelShape shape = s.getCollisionShape(level, pos.set(x, y, z));
+                            if (shape == Shapes.block()) {
+                                if (sx0 < x + 1 && sx1 > x && sy0 < y + 1 && sy1 > y && sz0 < z + 1 && sz1 > z) return false;
+                            } else if (!shape.isEmpty() && shape.bounds().intersects(sx0 - x, sy0 - y, sz0 - z, sx1 - x, sy1 - y, sz1 - z)) return false;
                         }
                     }
-                    y = top + 1;
                 }
             }
         }
