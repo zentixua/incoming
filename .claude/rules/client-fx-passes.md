@@ -81,8 +81,10 @@ layer call the same three stages; only the player's own view captures.
   8/9) to 0.037 at the draw edge.
 - Under a shader pack (`IrisApi.isShaderPackInUse` by reflection) waves move the top: band widened `PACK_DROP` down,
   `PACK_RISE` up, `PACK_STEP` between vertices, `PACK_JITTER` for TAA jitter (`WaterDecalGlslTest`); swaying foliage still leaves rare dots; the decal darkens
-  what the pack drew. Beyond 0.8 draw distance the surface is sea level (DH draws whole-block water): sea-level beaches
-  and gullies below it darken, lakes above do not.
+  what the pack drew. Beyond 0.8 draw distance the surface is sea level (DH draws whole-block water): lakes above it take no ring.
+- A pack's TAA jitter moves a height at 900 m by ±0.2 block, more than parts water from land: a plain at sea level blinked at
+  15 Hz. Past the draw distance, and wherever the shift exceeds `SURE`, a ring lies by known water: loaded chunks block by block
+  (`NearWater`), else, near sea level, its owner's coarse map (`WaterDecal.Waters`: `PallGround`); never by height alone.
 - Ripple and foam noise is per ring from its centre (world coordinates in float lose fractions, modulo tears); foam
   streaks along the wind in the ring's polar frame with the angle in 24 world-axis sectors (camera-relative angles drag
   the pattern as the camera circles). Ring profiles: own 64×4 RGBA8 texture.
