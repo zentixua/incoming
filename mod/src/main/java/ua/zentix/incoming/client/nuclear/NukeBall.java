@@ -88,7 +88,7 @@ public final class NukeBall {
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             Detonation d = a.d; MushroomModel.Shape s = shape(a, partial);
             if (s == null || MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()) >= 1) continue;
-            centre(a, s, CENTRE); double r = d.blocks(s.capR());
+            centre(a, s, CENTRE); double r = seen(s, d);
             out[n] = (float) (CENTRE[0] - eye.x); out[n + 1] = (float) (CENTRE[2] - eye.z); out[n + 2] = (float) Math.max(r, 1); out[n + 3] = 1;
             out[n + 4] = (float) (CENTRE[1] - r - eye.y);
             if ((n += 8) == out.length) return;

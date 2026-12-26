@@ -122,7 +122,7 @@ float met(float flame, float T, float light) {
 }
 #endif
 #if defined(VAST) && !defined(FRONT)
-uniform vec4 SKIN, HUE;                         // a body whose skin is young: middle and radius; how it tints the light it scatters, and how young it is, 0: none
+uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young: middle and radius; how it tints the light it scatters, and how young it is, 0: none and none after it
 #endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
@@ -294,7 +294,7 @@ void main() {
 #endif
             vec3 al = a.rgb / a.w;
 #if defined(VAST) && !defined(FRONT)
-            al *= mix(vec3(1), HUE.rgb, HUE.w * smoothstep(1.4, 1.1, distance(EYE + d * s, SKIN.xyz) / max(SKIN.w, 1e-3)));
+            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1.1, 1.4, distance(EYE + d * s, SKIN[b].xyz) / max(SKIN[b].w, 1e-3))));
 #endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }

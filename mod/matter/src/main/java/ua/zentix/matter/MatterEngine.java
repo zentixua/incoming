@@ -201,8 +201,8 @@ public final class MatterEngine {
 
     /** The events there are, or one about to begin, make a cloud kilometres high: the next step has the coarsest levels too, until the air is clean again. */
     public boolean vast;
-    /** A body in it whose skin is still young: middle and radius, m, then how it tints the light it scatters, and how young it is, 0 to 1. For the picture alone. */
-    public final float[] skin = new float[8];
+    /** Bodies in it whose skin is still young, the youngest first: middle and radius, m, then how it tints the light it scatters, and how young it is, 0 to 1. For the picture alone. */
+    public final float[] skin = new float[3 * 8];
 
     private void deepen() { int was = grid.deep; if (grid.deepen(vast) && grid.deep != was) constants(); }
 

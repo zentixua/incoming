@@ -112,8 +112,9 @@ public final class Mushroom {
     /** presentation: what the skin of a young cap leaves of the light, soot and burnt soil among its brown gas: on film of Grable rust brown beside the fire, all but black at 8 s. */
     private static final float[] BURNT = {.5f, .33f, .24f};
 
-    /** The skin of the cap while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: whole while it is a ball, gone as it has rolled up and air is mixed in all through. */
-    public static float[] skin(MushroomModel.Shape s, double kt, boolean surface, Shape cap) {
+    /** The skin of the cap while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: whole while it is a ball, gone as it has rolled up and air is mixed in all through; {@code s} null: the cloud has dispersed. */
+    public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap) {
+        if (s == null) return new float[8];
         double u = Math.clamp((MushroomModel.rollUp(s.t(), kt, surface) - .3) / .7, 0., 1.);
         return new float[]{(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) cap.radius(), BURNT[0], BURNT[1], BURNT[2], (float) (1 - u * u * (3 - 2 * u))};
     }

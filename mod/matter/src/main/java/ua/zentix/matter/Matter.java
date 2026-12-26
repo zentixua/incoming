@@ -136,7 +136,7 @@ public final class Matter {
         public Event thin(DoubleFunction<float[]> thin) { this.thin = thin; return this; }
 
         /**
-         * Its skin at an age while it is young ({@link MatterEngine#skin}): middle from its place and radius, blocks, tint, how young. A picture has one, the youngest.
+         * Its skin at an age while it is young ({@link MatterEngine#skin}): middle from its place and radius, blocks, tint, how young. A picture has three, the youngest.
          */
         public Event skin(DoubleFunction<float[]> byAge) { skin = byAge; return this; }
 
@@ -449,14 +449,16 @@ public final class Matter {
         engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n);
     }
 
-    /** The youngest skin among the events in the air. */
+    /** The youngest skins among the events in the air. */
     private void skin(double t, double now) {
-        engine.skin[7] = 0;
+        List<float[]> all = new ArrayList<>(); java.util.Arrays.fill(engine.skin, 0);
         for (Event s : events) {
             if (s.skin == null || s.age(t, now) < 0) continue;
-            float[] one = s.skin.apply(s.age(t, now)); if (one[7] <= engine.skin[7]) continue;
-            System.arraycopy(one, 0, engine.skin, 0, 8); engine.skin[0] += (float) (s.at.x - originX); engine.skin[1] += (float) s.at.y; engine.skin[2] += (float) (s.at.z - originZ);
+            float[] one = s.skin.apply(s.age(t, now)).clone(); if (one[7] <= 0) continue;
+            one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); all.add(one);
         }
+        all.sort((a, b) -> Float.compare(b[7], a[7]));
+        for (int i = 0; i < Math.min(all.size(), engine.skin.length / 8); i++) System.arraycopy(all.get(i), 0, engine.skin, 8 * i, 8);
     }
 
     /** The places of the events in the air that need finer cells ({@link MatterEngine#thin}). */
