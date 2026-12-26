@@ -84,7 +84,7 @@ The sun's depth of every node is found each step. The sky and the ground, which 
 
 The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. Dust of albedo 0.7 is the
 measure (0.42 of the depth, `light.csh`, in the matter's own share: walls shade all alike); paler matter, spray and snow, passes more on and stays
-white in the shade. The
+white in the shade. Darker matter passes less on, on its way and in its folds: in clouds with `vast` parts, in cells under 10 to 30 m (`DARK`); ordinary soot keeps the measure's. The
 air before a dark underside gives light too, 3 % of the horizon's over 300 m, more than the matter there does. All the way to the horizon it is the
 horizon's colour; near, it is daylight scattered once, by what haze and clean air take of each colour: with the game's saturated horizon for it the
 middle of a raid's clouds was blue-black. Deep inside, a share of daylight is always left, dark and warm (`LAST`, presentation); none
@@ -96,7 +96,8 @@ a dense sample the light is looked for; and which waves the detail has. The last
 finds its light a little otherwise, and a border seen along its plane stood as a straight edge in the smoke.
 
 **Colour of the light** (`scene/light/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
-mod's own air: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes. Overhead
+mod's own air, along the beam's slant way: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes.
+The eye is adapted to both alike: the game's ground is as bright at 10° as at noon, so there the beam is 2.0, 1.6 and 1.0 and the sky 0.65, 0.72 and 0.83 (![low sun](low-sun.jpg) sun at 10° from the left; above, all the loss made up by the sky). Overhead
 the sky gives 0.17, 0.20 and 0.27 of the light in red, green and blue, so the shade is 1.6 times bluer than red. The frame's own sky colour is 5.3
 times bluer and must not light matter: it is what the eye sees of the sky, saturated by the game, and made clouds violet.
 
