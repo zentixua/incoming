@@ -229,9 +229,10 @@ public final class MatterGame {
         var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed();
         // the sea is known by its height too, where the client has neither chunk nor map of it yet
         Ground earth = a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z));
-        double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface(); DoubleFunction<Shape> cap = Mushroom.cap(kt, hob, surface, scale, 1 / scale, wx, wz); DoubleUnaryOperator cell = Mushroom.cell(kt, hob, surface, scale);
+        double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface(); DoubleFunction<Shape> cap = a.cap(); DoubleUnaryOperator cell = Mushroom.cell(kt, hob, surface, scale);
         by(d, add(Mushroom.of(kt, hob, surface, scale, 1 / scale, wx, wz, earth), at, d.groundY(), late, d.seed(), true)).vast(cap, cell).vast(Mushroom.bell(kt, hob, surface, cap), cell)
-                .thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age))).glow(new Ball(a));
+                .thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age))).glow(new Ball(a))
+                .skin(age -> Mushroom.skin(MushroomModel.shape(Math.max(age / scale, .05), kt, hob, surface), kt, surface, cap.apply(age)));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
 
@@ -252,7 +253,7 @@ public final class MatterGame {
         public void at(double age, double[] out) {
             Detonation d = a.d; out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
             Mushroom.shine(s, d.yieldKt(), d.surface(), LIGHT); if (Math.max(LIGHT[0], LIGHT[1]) < DARK) return;
-            double along = NukeBall.driftAlong(d, s); out[0] = Math.cos(d.windDir()) * along; out[1] = d.blocks(LIGHT[3]); out[2] = Math.sin(d.windDir()) * along; out[3] = d.blocks(LIGHT[4]);
+            Shape cap = a.cap().apply(age); out[0] = cap.x(); out[1] = d.blocks(LIGHT[3]); out[2] = cap.z(); out[3] = d.blocks(LIGHT[4]);
             // by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
             double shown = NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9);
             for (int c = 0; c < 3; c++) out[4 + c] = LIGHT[c] * shown;

@@ -60,6 +60,7 @@ final class LabMushroom {
             Shape bell = Mushroom.bell(kt, hob, surface, body).apply(t); if (e.whole.length > 0 && bell.radius() > 0 && LabScenes.f(set, "bell", 1) > 0) {
                 e.whole = java.util.Arrays.copyOf(e.whole, 10); e.whole[5] = X + (float) bell.x(); e.whole[6] = base + (float) bell.y(); e.whole[7] = Z + (float) bell.z(); e.whole[8] = (float) bell.radius(); e.whole[9] = (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(bell.radius());
                 e.rolls = java.util.Arrays.copyOf(e.rolls, 8); MatterEngine.rolls(Mushroom.bell(kt, hob, surface, body), t, e.rolls, 4); }
+            System.arraycopy(Mushroom.skin(MushroomModel.shape(Math.max(t * pace, .05), kt, hob, surface), kt, surface, cap), 0, e.skin, 0, 8); e.skin[0] += X; e.skin[1] += base; e.skin[2] += Z;
             float[] fine = Mushroom.fine(kt, hob, surface, size, cap); for (int i = 0; i < fine.length; i += 6) { fine[i] += X; fine[i + 1] += Z; fine[i + 2] += base; fine[i + 3] += base; } e.thin = LabScenes.f(set, "fine", 1) > 0 ? fine : new float[0];
             e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));

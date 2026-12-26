@@ -45,6 +45,8 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 - The ball burns to 8–9 s of 15 kt, as on film of Grable (presentation). It is shown between its skin's temperature and its core's (`NukeBall.SKIN`): the fire shows between the
   knobs. The crust grows down from the top, the bottom glows last (`ballPattern`, `nukeBallLeft`), and as the ball gives way, gas too cold to shine is left to the cloud. The light on
   the world stays the skin's (`FlashLight.source`).
+- Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin is dark rust brown while the cap is a
+  ball, as on film of Grable, pale once it has rolled up (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): 15 kt all brown to 6 s, half at 9 s, pale from 12 s.
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
 - `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil

@@ -20,6 +20,16 @@ class MushroomTest {
 
     /** The engine turns the ring by the speed the law's cloud rises at: from the ball on, up, with the wind, slower as it nears its height, and none once there. */
     @Test
+    void skinIsDarkWhileTheCapIsABallAndPaleOnceItHasRolledUp() {
+        var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 1;
+        for (double t = 1; t <= 14; t += .5) {
+            float[] skin = Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 160, false), 15, false, cap.apply(t));
+            assertEquals(cap.apply(t).radius(), skin[3], 1e-3); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
+            if (t <= 6) assertTrue(was > .9, was + " at " + t); if (t >= 13) assertEquals(0, was, .01);
+        }
+    }
+
+    @Test
     void ringTurnsAsFastAsItRises() {
         for (double scale : new double[]{.1, 1}) {
             var cap = Mushroom.cap(15, 0, true, scale, 1 / scale, 4, 0); float[] young = new float[4], late = new float[4], still = new float[4];

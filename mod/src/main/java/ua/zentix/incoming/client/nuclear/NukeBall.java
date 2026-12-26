@@ -6,6 +6,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.base.api.BlackBody;
+import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
@@ -47,6 +48,15 @@ public final class NukeBall {
         double core = FlashLight.coreTemperature(s, kt, surface); return core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core);
     }
 
+    /**
+     * Radius of the ball in the picture, blocks. Its gas spreads outward by one of the cells it is computed in, over a quarter of the time in which it rolls up; drawn by the
+     * law's bare radius, the fire was a disk with a hard edge before a larger ball of its own smoke.
+     */
+    static double seen(MushroomModel.Shape s, Detonation d) {
+        double r = d.blocks(s.capR());
+        return r + Mushroom.cell(d.yieldKt(), Math.max(0, d.hobMetres()), d.surface(), d.scale()).applyAsDouble(r) * MushroomModel.smooth(0, .25 * MushroomModel.rollUpSeconds(d.yieldKt(), d.surface()), s.t());
+    }
+
     /** Share of the ball in the picture at luminance {@code l}, white being 1. */
     static double bright(double l) { double x = Math.clamp(Math.log(Math.max(l, 1e-9) / DIM) / Math.log(WHOLE / DIM), 0, 1); return x * x * (3 - 2 * x); }
 
@@ -63,7 +73,7 @@ public final class NukeBall {
         // a ball no brighter than what stands round it is dark gas, and that is the smoke's to show
         left *= bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure());
         ballSurface(s.t(), d.hobMetres(), d.yieldKt(), d.surface(), NukeBallSurface.rises(), SURFACE);
-        f.at.setColumn(i, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) d.blocks(s.capR())));
+        f.at.setColumn(i, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) seen(s, d)));
         f.look.setColumn(i, COLUMN.set((float) left, (float) SURFACE[0], (float) SURFACE[1], ground));
         f.glow.setColumn(i, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) kelvin));
         return true;
@@ -95,21 +105,15 @@ public final class NukeBall {
     }
 
     /**
-     * World cap center (ball center while a ball), blocks: x, y, z into {@code out}; mushroom axis at this height has drifted
-     * by its wind share. Ball light source ({@link MushroomModel#light}).
+     * World cap center (ball center while a ball), blocks: x, y, z into {@code out}, gone with the wind as its smoke has ({@link ClientNuclear.Active#cap}): by a drift of its
+     * own the fire stood beside its smoke, two bodies. Ball light source ({@link MushroomModel#light}).
      */
     static void centre(ClientNuclear.Active a, MushroomModel.Shape s, double[] out) {
         Detonation d = a.d;
-        double along = driftAlong(d, s);
-        out[0] = d.burst().x + Math.cos(d.windDir()) * along;
+        var cap = a.cap().apply(d.blocks(s.t()));
+        out[0] = d.burst().x + cap.x();
         out[1] = d.groundY() + d.blocks(s.capY());
-        out[2] = d.burst().z + Math.sin(d.windDir()) * along;
-    }
-
-    /** Downwind cap-center drift, blocks: mushroom axis at its height ({@link #centre}). */
-    public static double driftAlong(Detonation d, MushroomModel.Shape s) {
-        double share = MushroomModel.driftShare(d.blocks(s.capY()), Math.max(d.blocks(s.endTop()), 1));
-        return d.blocks(d.windSpeed() * s.t()) * share;
+        out[2] = d.burst().z + cap.z();
     }
 
     /**
