@@ -630,8 +630,8 @@ public final class Collapse {
             chip(p);
             return false;
         }
-        // on a craft it rests when it goes as the craft does: one under way would carry it along for ever
-        float moves = (aboard == null ? p.speed.length() : p.speed.distance(aboard.speed())) + .5f * p.spin.length();
+        // beside a craft it rests on the ground or on the craft: one under way would carry it along for ever, one that pushes in vain goes past it for ever
+        float moves = (aboard == null ? p.speed.length() : Math.min(p.speed.length(), p.speed.distance(aboard.speed()))) + .5f * p.spin.length();
         p.still = moves < .6f ? p.still + 1 : Math.max(0, p.still - 1);
         // slow and long on its way, but on something: at the top of its flight a piece is slow too
         boolean lain = time - p.born > 5 && moves < 2 && s <= 40 && blow > .5f * G * DT;

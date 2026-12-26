@@ -165,6 +165,27 @@ class CollapseTest {
         }
     }
 
+    /** A craft that pushes in vain says it is under way: a block that lies on the ground beside it is at rest all the same. */
+    @Test
+    void aBlockBesideACraftThatIsHeldBackComesToRest() {
+        for (float speed : new float[]{1, 3, 6}) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 3 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+            Hull h = craft(Stuffs.METAL);
+            c.open();
+            c.remove(0, 3, 0, 0, 0, 0, false);
+            c.close();
+            int t = 0;
+            for (; t < 1200 && (t < 2 || c.active()); t++) {
+                h.place(1.1f, 0, -2, new Quaternionf(), speed, 0, 0);
+                c.hulls(java.util.List.of(h));
+                for (int i = 0; i < 3; i++) c.step();
+                c.taken();
+            }
+            assertTrue(t < 200, "beside a craft held back at " + speed + " m/s: " + t + " ticks, " + c.waits());
+            c.free();
+        }
+    }
+
     @Test
     void aBlockThatHitsACraftInTheAirGivesItItsSpeed() {
         Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 20 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
