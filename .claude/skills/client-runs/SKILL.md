@@ -81,9 +81,9 @@ Prism's libraries and ForgeWrapper; scenarios from `./gradlew scenarioJar` (`bui
 `rigs.md`. Scenarios: `nuke-profile` (a detonation measured), `strike-profile` (server ticks around strikes and
 teleports, `--prop incoming.profile.steps=…`), `leak` (who holds the world after leaving to the menu: entries with
 `incoming.leak.*` commands, a class histogram and a JFR sample with paths to roots, needing
-`-XX:VMThreadStackSize=8192`; log lines `SCENARIO leak … holder`), `replay` (a Flashback replay in the build's
-`tools/pack_dir.py` directory with the recording mods and quicksave: saved, opened, played back, rewound through strikes
-and the nuke without live explosions or flashes).
+`-XX:VMThreadStackSize=8192`; log lines `SCENARIO leak … holder`), `replay` (a Flashback replay in a game
+directory made by open-skies-friends' `tools/pack_dir.py`, with the recording mods and quicksave: saved, opened, played
+back, rewound through strikes and the nuke without live explosions or flashes).
 
 ## Laptop jobs
 - `tools/laptop_job.sh [--gpu [--wait]|--light|--soft] [--full --acceptance] <name> -- <command>`; `--status` shows what
