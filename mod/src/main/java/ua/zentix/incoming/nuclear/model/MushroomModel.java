@@ -250,16 +250,11 @@ public final class MushroomModel {
         return new Shape(t, life, capBot + capH, capBot, capY, capR, ringR, ringA, ringB, capDrops, capNo2, endTop);
     }
 
-    /** Wind drift at height h as fraction of wind path over time t: top drifts farther than bottom. */
-    public static double driftShare(double h, double endTop) {
-        return clamp(h / Math.max(endTop, 1), 0, 1);
-    }
-
     private static double lerp(double a, double b, double f) {
         return a + (b - a) * f;
     }
 
-    static double smooth(double e0, double e1, double x) {
+    public static double smooth(double e0, double e1, double x) {
         double f = clamp((x - e0) / (e1 - e0), 0, 1);
         return f * f * (3 - 2 * f);
     }

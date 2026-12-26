@@ -89,4 +89,16 @@ class MushroomTest {
     private static double heat(double hob, double scale) {
         return Mushroom.of(15, hob, hob == 0, scale, 1 / scale, 0, 0, Ground.SOIL).emitters().stream().map(e -> e.total()).filter(a -> a.fine() > 0).mapToDouble(a -> a.heat()).sum();
     }
+
+    @Test
+    void skinIsDarkWhileTheCapIsABallAndPaleOnceItHasRolledUp() {
+        var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 1;
+        for (double t = 1; t <= 14; t += .5) {
+            float[] skin = Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 160, false), 15, false, cap.apply(t));
+            assertEquals(cap.apply(t).radius(), skin[3], 1e-3); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
+            if (t <= 6) assertTrue(was > .9, was + " at " + t); if (t >= 13) assertEquals(0, was, .01);
+        }
+        // a cloud long dispersed, asked for by a joiner
+        for (double kt : new double[]{.1, 15, 1000}) assertEquals(0, Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(1e6, kt, 0, true), kt, true, cap.apply(1e6))[7]);
+    }
 }

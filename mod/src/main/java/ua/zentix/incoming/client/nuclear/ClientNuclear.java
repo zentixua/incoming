@@ -217,6 +217,17 @@ public final class ClientNuclear {
             return motionTicksAt(ticks(partialTick));
         }
 
+        private @org.jetbrains.annotations.Nullable java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> cap;
+
+        /** Where its cap is at an age, s of ours, blocks from the burst's place on the ground: the engine's cloud, its ball of fire and their light go by this one way. */
+        public java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> cap() {
+            if (cap == null) {
+                var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low();
+                cap = ua.zentix.incoming.client.matter.source.Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wind.x() * wind.speed(), wind.z() * wind.speed());
+            }
+            return cap;
+        }
+
         /** The motion age M now in model seconds (world scale applied, as {@link #seconds}). */
         public double airSeconds(float partialTick) {
             return airTicks(partialTick) / (20.0 * d.scale());

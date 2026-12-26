@@ -86,7 +86,7 @@ public final class Matter {
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
         private @Nullable Glow glow;
-        private final List<Round> round = new ArrayList<>(2); private @Nullable DoubleFunction<float[]> thin;
+        private final List<Round> round = new ArrayList<>(2); private @Nullable DoubleFunction<float[]> thin, skin;
         private boolean sudden, steady, wide, vast, kept, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
@@ -134,6 +134,11 @@ public final class Matter {
         public Event vast(DoubleFunction<Shape> body, DoubleUnaryOperator cell) { vast = true; round.add(new Round(body, cell)); return this; }
         /** Where at an age it needs finer cells than the eye's distance asks for ({@link MatterEngine#thin}), blocks from its place. */
         public Event thin(DoubleFunction<float[]> thin) { this.thin = thin; return this; }
+
+        /**
+         * Its skin at an age while it is young ({@link MatterEngine#skin}): middle from its place and radius, blocks, tint, how young. A picture has three, the youngest.
+         */
+        public Event skin(DoubleFunction<float[]> byAge) { skin = byAge; return this; }
 
         /** Gives nothing more. What is in the air, and a front on its way, go on. */
         public void stop() { drop(e -> e == this); }
@@ -444,6 +449,18 @@ public final class Matter {
         engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n);
     }
 
+    /** The youngest skins among the events in the air. */
+    private void skin(double t, double now) {
+        List<float[]> all = new ArrayList<>(); java.util.Arrays.fill(engine.skin, 0);
+        for (Event s : events) {
+            if (s.skin == null || s.age(t, now) < 0) continue;
+            float[] one = s.skin.apply(s.age(t, now)).clone(); if (one[7] <= 0) continue;
+            one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); all.add(one);
+        }
+        all.sort((a, b) -> Float.compare(b[7], a[7]));
+        for (int i = 0; i < Math.min(all.size(), engine.skin.length / 8); i++) System.arraycopy(all.get(i), 0, engine.skin, 8 * i, 8);
+    }
+
     /** The places of the events in the air that need finer cells ({@link MatterEngine#thin}). */
     private float[] thin(double t, double now) {
         float[] all = {};
@@ -666,7 +683,7 @@ public final class Matter {
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now); engine.thin = thin(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now); engine.thin = thin(t, now); skin(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
