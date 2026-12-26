@@ -61,6 +61,11 @@ public final class RuinWorkers {
     private static final int ADAPT_EVERY = 20;
     /** Pool tasks per active thread: queue one tick ahead. */
     private static final int QUEUE_PER_THREAD = 4;
+    /**
+     * Same for {@link Priority#SEEN}: tasks enter only once a tick, and a thread finishes about fifteen light plans
+     * (3 ms each) in a tick, so four of them left the threads idle for most of it behind a city's front.
+     */
+    private static final int SEEN_QUEUE_PER_THREAD = 16;
 
     /** Pool queue priorities: earlier means more important. */
     public enum Priority {
@@ -144,12 +149,18 @@ public final class RuinWorkers {
         return Math.max(2, active * QUEUE_PER_THREAD);
     }
 
+    /** Tasks of {@code priority} and higher held in the pool at once. */
+    private static int capacity(Priority priority) {
+        int n = capacity();
+        return priority == Priority.SEEN ? n / QUEUE_PER_THREAD * SEEN_QUEUE_PER_THREAD : n;
+    }
+
     /**
-     * Whether another {@code priority} task admitted: pool tasks at its priority and higher below {@link #capacity}.
+     * Whether another {@code priority} task admitted: pool tasks at its priority and higher below its {@link #capacity(Priority)}.
      * Lower priorities excluded from count: queue puts this task before them.
      */
     public static boolean admit(Priority priority) {
-        return inFlight(priority) < capacity();
+        return inFlight(priority) < capacity(priority);
     }
 
     /** Pool tasks at {@code priority} and higher (running/queued). */

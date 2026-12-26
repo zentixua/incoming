@@ -66,8 +66,10 @@ public final class ScarQueue {
         int held;
         /** Due: in ready queue ({@link #readySeen}/{@link #readyUnseen}), not {@link #byDue}. */
         boolean ready;
-        /** Waits for room in the ruin pool ({@link #poolWait}), in neither {@link #byDue} nor a ready queue. */
+        /** Waits for room in the ruin pool ({@link #poolWait}, {@link #poolWaitSeen}), in neither {@link #byDue} nor a ready queue. */
         boolean pooled;
+        /** Its turn in {@link #poolWaitSeen} came: goes to the pool now, past those still waiting. */
+        boolean turn;
         /** Awaiting neighbors (loaded-world edge): may never contribute detonation work. */
         boolean waitsNeighbours;
         /** Awaited neighbor radius ({@link #waitNeighbours}; 0 if chunk itself below full loading). */
@@ -159,7 +161,14 @@ public final class ScarQueue {
      * Retries on independent timers hand a freed slot to whichever chunk comes due first: the nearest chunk of a 1 kt
      * burst on a two-thread pool then waits about twice as long (mean 145 against 74 ticks, {@code nuke_pipeline}).
      */
-    private final PriorityQueue<Job> poolWait = new PriorityQueue<>(Comparator.<Job>comparingLong(j -> j.wave).thenComparingLong(j -> j.chunk));
+    private final PriorityQueue<Job> poolWait = new PriorityQueue<>(BY_WAVE);
+    /**
+     * The same for chunks in view: {@link #queue} takes them from here one by one while the pool has room, behind the
+     * finished plans, which wait only to be placed. Retried every tick, each looked over its 25 neighbours again: 3000
+     * chunks of a city behind the front took more than half of the nuclear lane so.
+     */
+    private final PriorityQueue<Job> poolWaitSeen = new PriorityQueue<>(BY_WAVE);
+    private static final Comparator<Job> BY_WAVE = Comparator.<Job>comparingLong(j -> j.wave).thenComparingLong(j -> j.chunk);
     /** Tick of the last full release of {@link #poolWait} (every {@link #ADMIT_RETRY} ticks). */
     private long poolSweep = Long.MIN_VALUE;
     /** Retry delay for chunk/neighbors below full loading, ticks. */
@@ -291,10 +300,28 @@ public final class ScarQueue {
      * [21] disk-read queue window neighbors ({@link RuinContext#requestWindow}), [22] not whole on disk,
      * [23] maximum player wait from first post-wave send request ({@link #withholds}) to ruins (ticks),
      * [24]/[25] maximum visible-chunk lag for ready/on-site plans (ticks),
-     * [26] visible chunks replanned before wave ({@link #lookAhead}: ready plan stale or absent).
+     * [26] visible chunks replanned before wave ({@link #lookAhead}: ready plan stale or absent),
+     * from [{@link #LAGS}] visible chunks by lag, one place a tick, the last {@link #LAG_TICKS} and more ({@link #seenLag}).
      */
     private final Map<Integer, long[]> preparedStats = new HashMap<>();
-    private static final int STATS = 27;
+    private static final int LAGS = 27, LAG_TICKS = 400;
+    private static final int STATS = LAGS + LAG_TICKS + 1;
+
+    /** A visible chunk ruined {@code lag} ticks behind the wave. */
+    private static void seenLag(long[] st, long lag) {
+        st[LAGS + (int) Math.min(lag, LAG_TICKS)]++;
+    }
+
+    /** Lag (ticks) that 99 % of the visible chunks did not exceed. */
+    private static int lag99(long[] st) {
+        long all = 0;
+        for (int i = LAGS; i < STATS; i++) all += st[i];
+        long above = all / 100;
+        int lag = LAG_TICKS;
+        while (lag > 0 && (above -= st[LAGS + lag]) >= 0) lag--;
+        return lag;
+    }
+
     /**
      * In-memory-at-detonation chunks awaiting ruins (by detonation ID): when empty, immediately log criterion lines,
      * without awaiting entire queue (test scenario may finish sooner).
@@ -321,9 +348,15 @@ public final class ScarQueue {
         return jobs.size();
     }
 
-    private void pool(Job job) {
+    private void pool(Job job, boolean seen) {
         job.pooled = true;
-        poolWait.add(job);
+        (seen ? poolWaitSeen : poolWait).add(job);
+    }
+
+    /** A chunk in view waits for the pool ({@link #poolWaitSeen}); jobs removed since are dropped on the way. */
+    private boolean seenWaitsPool() {
+        while (!poolWaitSeen.isEmpty() && jobs.get(poolWaitSeen.peek().chunk) != poolWaitSeen.peek()) poolWaitSeen.poll().pooled = false;
+        return !poolWaitSeen.isEmpty();
     }
 
     /**
@@ -425,7 +458,7 @@ public final class ScarQueue {
         }
         for (Job j : background) if (jobs.get(j.chunk) == j) inBackground++;
         return jobs.size() + " jobs (" + neighbours + " wait neighbours, " + held + " hold tickets, " + inBackground + " in background, "
-                + ready + " ready, " + due + " due, " + poolWait.size() + " wait the pool, " + later + " before their wave; " + ahead + " detonations ahead)";
+                + ready + " ready, " + due + " due, " + (poolWait.size() + poolWaitSeen.size()) + " wait the pool, " + later + " before their wave; " + ahead + " detonations ahead)";
     }
 
     /**
@@ -522,10 +555,10 @@ public final class ScarQueue {
      * B: sent before ruins): when all in-memory-at-detonation chunks ruined, and at end.
      */
     private static void criteria(int detonation, long[] st, String when) {
-        Incoming.LOG.info("Ruins for detonation #{} ({}): lag behind the wave near players up to {} ticks (prepared plan {}, planned on the spot {}), "
+        Incoming.LOG.info("Ruins for detonation #{} ({}): lag behind the wave near players up to {} ticks, 99 % of them up to {} (prepared plan {}, planned on the spot {}), "
                         + "elsewhere up to {}; stale plan {}, re-planned ahead of the wave near players {}; "
                         + "a player waited for chunk ruins up to {} ticks (from the first chunk request after the wave)",
-                detonation, when, st[2], st[24], st[25], st[5], st[1], st[26], st[23]);
+                detonation, when, st[2], lag99(st), st[24], st[25], st[5], st[1], st[26], st[23]);
         Incoming.LOG.info("Ruins for detonation #{}: {} chunks loaded at detonation, {} of them with loaded neighbours; from prepared plan {} ({} % of all, "
                         + "{} % of chunks with neighbours); on a player's screen without neighbours {}",
                 detonation, st[9], st[10], st[11], percent(st[11], st[9]), percent(st[20], st[10]), st[19]);
@@ -553,7 +586,7 @@ public final class ScarQueue {
      * the short busy deadline.
      */
     public boolean seenWaiting() {
-        if (!readySeen.isEmpty()) return true;
+        if (!readySeen.isEmpty() || seenWaitsPool()) return true;
         for (Scan s : scans) if (s.chunks == null || s.next < s.seen) return true;
         return false;
     }
@@ -607,6 +640,7 @@ public final class ScarQueue {
         if (j == null) return null;
         if (background.contains(j)) return "plan in the background";
         if (parked.containsKey(chunk)) return "plan waits for neighbours, own ticket r" + j.held;
+        if (j.pooled) return "waits for the ruin pool";
         if (j.waitsNeighbours) return "waits for neighbours, own ticket r" + j.held + (j.mayHold ? "" : " (under another ticket)");
         if (j.ready) return readySeen.contains(j) ? "in the ready queue, visible" : "in the ready queue";
         return j.due > now ? "due in " + (j.due - now) : "due now";
@@ -822,7 +856,8 @@ public final class ScarQueue {
         Long2ObjectOpenHashMap<RuinPlan> plans = prepared.get(d.id());
         RuinContext ctx = NuclearWorld.get(level).ruins(level, d, now);
         if (plans != null && plans.containsKey(job.chunk) || !background(ctx, job.chunk) || ctx.running(job.chunk)) return AheadTry.DROP;
-        if (!RuinWorkers.admit(RuinWorkers.Priority.SEEN) || heap.tight()) {
+        // not the pool's whole depth: a due chunk stands behind what was planned ahead
+        if (RuinWorkers.inFlight(RuinWorkers.Priority.SEEN) >= RuinWorkers.capacity() || heap.tight()) {
             planAheadRefused++;
             return AheadTry.FULL;
         }
@@ -1013,6 +1048,7 @@ public final class ScarQueue {
         assembling.clear();
         byDue.clear();
         poolWait.clear();
+        poolWaitSeen.clear();
         ahead.clear();
         planAhead.clear();
         planAheadReading.clear();
@@ -1205,6 +1241,11 @@ public final class ScarQueue {
             if (inspected > 0 && clock.overdueVisible(SEEN_BUSY_NANOS)) return;
             Job job;
             if (!readySeen.isEmpty()) job = readySeen.removeFirst();
+            else if (RuinWorkers.admit(RuinWorkers.Priority.SEEN) && seenWaitsPool()) {
+                job = poolWaitSeen.poll();
+                job.pooled = false;
+                job.turn = true;
+            }
             else if (lookAheadNext(level, now, clock)) continue;
             else if (!seenOnly && !readyUnseen.isEmpty() && clock.canStart() && !(inspected > 0 && clock.overdue())) job = readyUnseen.removeFirst();
             else return;
@@ -1369,7 +1410,10 @@ public final class ScarQueue {
                 diagSource = "prepared";
                 appliedPrepared++;
                 st[0]++;
-                if (seen) st[24] = Math.max(st[24], lag);
+                if (seen) {
+                    st[24] = Math.max(st[24], lag);
+                    seenLag(st, lag);
+                }
                 st[3] += took;
                 st[4] = Math.max(st[4], took);
                 var memory = atDetonation.get(d.id());
@@ -1424,11 +1468,11 @@ public final class ScarQueue {
         if (applied) buried(level, d, free);
         if (!applied && !server && NukeDiag.ON) Incoming.LOG.info("DIAG stale {} plan {}: {}", diagSource, chunk.getPos(), plan.staleCells(chunk, d));
         if (!applied && !server) {
-            // background-build positions changed: rebuild on server thread from current chunk
+            // background-build positions changed: rebuild from current chunk
             // (otherwise intact chunk gets ruin mark). Server-thread plan built this tick, valid
             stalePlans++;
             st[1]++;
-            ctx.planOnServer(key);
+            ctx.stale(key);
             return AGAIN;
         }
         var memory = atDetonation.get(d.id());
@@ -1441,7 +1485,10 @@ public final class ScarQueue {
         thrown(level, d, chunk, debris);
         appliedFresh++;
         st[6]++;
-        if (seen) st[25] = Math.max(st[25], lag);
+        if (seen) {
+            st[25] = Math.max(st[25], lag);
+            seenLag(st, lag);
+        }
         st[7] += took;
         st[8] = Math.max(st[8], took);
         deferLogs(level, d, plan);
@@ -1628,11 +1675,19 @@ public final class ScarQueue {
             this.background.add(job);
             return LOOKED;
         }
+        boolean turn = job.turn;
+        job.turn = false;
+        if (submit && seen && !turn && (seenWaitsPool() || !RuinWorkers.admit(priority))) {
+            // the pool is full, or others wait for it: wait in wave order, before the look over the window's 25 chunks
+            waited(job, NukeDiag.Wait.ADMIT);
+            pool(job, true);
+            return LOOKED;
+        }
         if (submit && !seen && !windowAdmitted(level, job, ctx, d.id(), now)) {
             // the pool or the detonation takes no more unseen plans: read no window for it (its snapshots would wait in
             // the detonation's memory); wait for pool room in wave order, or look again when a plan may be collected
             waited(job, NukeDiag.Wait.ADMIT);
-            if (ctx.takesTask()) pool(job);
+            if (ctx.takesTask()) pool(job, false);
             else {
                 job.due = now + ADMIT_RETRY;
                 byDue.add(job);
@@ -1652,7 +1707,7 @@ public final class ScarQueue {
             if (reading == 0 && !seen) {
                 // the pool filled while the window was read: wait for room in wave order
                 leaveAssembly(level, job.chunk);
-                pool(job);
+                pool(job, false);
                 return LOOKED;
             }
             job.due = now + 1;
