@@ -74,7 +74,7 @@ asked first then had them all, and the fireball's smoke stood as a square in its
 
 ## 4. One step
 All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
-different length. A frame takes the steps that are due (at most three, then the past is let go), and a moment whose gas or
+different length. A frame takes the steps that are due (at most three; more than 1 s late, or .3 s and a frame where the card already makes the frames slow, the past is let go), and a moment whose gas or
 speed would cross more than about four of its own cells is cut into up to six parts.
 The steps are twice as long once nothing seen is younger than 2 s (a great burst, or a jet whose air would need more than those six parts: 4 s) and no front has still to pass the eye: of 15 kt in such steps from second 6 on, dust and widths by
 height at seconds 20 and 30 are within a few percent (`run.sh mushroom game=1 state= dt=.1`), and a step costs the same.

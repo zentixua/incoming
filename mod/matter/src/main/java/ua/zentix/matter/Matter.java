@@ -611,6 +611,12 @@ public final class Matter {
     double behind;
     /** Behind by more, s, the steps are twice as long. */
     private static final double LAG = .2;
+    /** The card's time for a frame, ms, over which steps that catch up would make slow frames slower still. */
+    private static final double HEAVY = 20;
+
+    /** Whether the time the matter is {@code late}, s, is let go. A short stall is caught up; but where frames of {@code pace} s are slow by the card's own doing, two steps in each to catch up make them
+     * longer, and the matter later. Only the air's motion is lost: what the events give goes by the clock. */
+    static boolean letGo(double late, double pace, double card) { return late > 1 || pace >= STEP && card > HEAVY && late > pace + 1.5 * LAG; }
     /** Length of the last step looked at, s. */
     private float taken = STEP;
 
@@ -692,7 +698,7 @@ public final class Matter {
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
         // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
         if (past && caught) past = false;
-        if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
+        if (!past && !EXACT && letGo(now - start - engine.end(), pace, pass.cost().last)) start = now - engine.end() - STEP;
         engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;

@@ -37,6 +37,7 @@ class MatterTest {
     void aSlowCardGivesUpFineStepsOfThePast() {
         assertTrue(Matter.keepsUp(2.9, 0)); assertFalse(Matter.keepsUp(3.1, 6));
         assertTrue(Matter.keepsUp(5, 16)); assertFalse(Matter.keepsUp(11, 1000));
+        assertFalse(Matter.letGo(.9, .07, 10)); assertFalse(Matter.letGo(.9, .03, 40)); assertTrue(Matter.letGo(.4, .07, 40)); assertFalse(Matter.letGo(.4, .3, 40)); assertTrue(Matter.letGo(1.1, .02, 5));
         assertFalse(Matter.hopeless(29, 0)); assertTrue(Matter.hopeless(31, 31)); assertFalse(Matter.hopeless(40, 400));
     }
 
