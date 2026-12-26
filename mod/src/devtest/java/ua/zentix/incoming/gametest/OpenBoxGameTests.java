@@ -32,7 +32,9 @@ public final class OpenBoxGameTests {
         BlockState[] blocks = {Blocks.OAK_FENCE.defaultBlockState(), Blocks.STONE_SLAB.defaultBlockState(), Blocks.WHITE_CARPET.defaultBlockState(),
                 Blocks.GLASS_PANE.defaultBlockState(), Blocks.OAK_LEAVES.defaultBlockState(), Blocks.COBBLESTONE_WALL.defaultBlockState(),
                 Blocks.SHORT_GRASS.defaultBlockState(), Blocks.STONE.defaultBlockState()};
-        BlockPos base = h.absolutePos(new BlockPos(2, 4, 2));
+        // in the open air over the ground, with a floor of its own
+        BlockPos base = h.absolutePos(new BlockPos(2, 24, 2));
+        for (BlockPos p : BlockPos.betweenClosed(base.offset(-6, -2, -7), base.offset(22, -2, 7))) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
         for (int i = 0; i < blocks.length; i++) level.setBlock(base.offset(2 * i, 0, 0), blocks[i], 2);
         Random r = new Random(5);
         int clear = 0, open = 0;
@@ -49,10 +51,11 @@ public final class OpenBoxGameTests {
             }
             if (swept.equals(step)) open++;
         }
-        // a shortcut that asks for a block of air around the whole step answers one in seven, this one four in ten
+        // what is left stands in the corner of the swept box and out of the way of the step itself
         Incoming.LOG.info("Open box: {} of {} unchanged steps answered", clear, open);
-        h.assertTrue(clear > open / 3, "shortcut answered " + clear + " of " + open + " unchanged steps");
-        Vec3 sky = Vec3.atLowerCornerOf(base).add(0, 40, 0);
+        h.assertTrue(clear > open * .85, "shortcut answered " + clear + " of " + open + " unchanged steps");
+        for (BlockPos p : BlockPos.betweenClosed(base.offset(-6, -2, -7), base.offset(22, 0, 7))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        Vec3 sky = Vec3.atLowerCornerOf(base).add(0, 20, 0);
         h.assertTrue(OpenBox.clear(level, sky.x, sky.y, sky.z, sky.x + 0.2, sky.y + 0.2, sky.z + 0.2, 0.3, -0.5, 0.1), "open sky not clear");
         h.succeed();
     }
