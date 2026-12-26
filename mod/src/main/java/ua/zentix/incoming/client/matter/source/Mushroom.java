@@ -62,10 +62,11 @@ public final class Mushroom {
 
     /**
      * The finest cells for the cloud when its cap is so wide, blocks: a tenth of the cap's radius while it is still the ball, where fewer make it a box; a fifth
-     * from 1.75 of the ball's on. With finer ones the grown cap parts into towers, or tips over in the wind.
+     * from 1.75 of the ball's on. With finer ones the grown cap parts into towers, or tips over in the wind. Never less than the whole ball's: finer cells of its
+     * first second stood on under the coarser ones above, and a dark line went across the fire where they met.
      */
     public static DoubleUnaryOperator cell(double kt, double hob, boolean surface, double scale) {
-        double ball = MushroomModel.shape(1, kt, hob, surface).capR() * scale; return radius -> radius * (.1 + .1 * Math.clamp((radius / ball - 1.25) / .5, 0., 1.));
+        double ball = MushroomModel.shape(1, kt, hob, surface).capR() * scale; return radius -> Math.max(ball, radius) * (.1 + .1 * Math.clamp((radius / ball - 1.25) / .5, 0., 1.));
     }
 
     /** Where the cap is at an age, a ball: blocks from the burst's place, seconds of the engine. */
@@ -321,9 +322,9 @@ public final class Mushroom {
      * is a chain of lumps, and of the cap while it is young, or it is half as wide again as its law.
      */
     public static float[] fine(double kt, double hob, boolean surface, double scale, Shape cap, Shape bell) {
-        double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * cap.radius(), low = bell.radius() > 0 ? bell.y() : cap.y() - cap.height(); float x = (float) cap.x(), z = (float) cap.z();
+        double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * Math.max(ball * scale, cap.radius()), low = bell.radius() > 0 ? bell.y() : cap.y() - cap.height(), under = bell.radius() > 0 ? Math.max(1, bell.y() - 1.1 * bell.height()) : low; float x = (float) cap.x(), z = (float) cap.z();
         DoubleUnaryOperator cell = cell(kt, hob, surface, scale); float widest = (float) (.95 * cell.applyAsDouble(cap.radius())); double by = ROOM * cap.radius(), of = ROOM * bell.radius();
-        return new float[]{.3f * x, .3f * z, -1, (float) low, (float) (3 * wide), (float) (.24 * wide),
+        return new float[]{.3f * x, .3f * z, -1, (float) under, (float) (3 * wide), (float) (.24 * wide),
                 x, z, (float) (low - by), (float) (cap.y() + cap.height() + by), (float) (cap.radius() + by), widest,
                 (float) bell.x(), (float) bell.z(), (float) (bell.y() - bell.height() - of), (float) (bell.y() + bell.height() + of), (float) (bell.radius() + of), widest};
     }
