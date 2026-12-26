@@ -54,7 +54,7 @@ import java.util.List;
  * {@link #MAX_TOPPLE} wide across topple there). Third uses all neighbors' breaches ({@link #remnants}). Trees topple
  * as whole trunks before per-block wave processing.</li>
  * <li>Indestructible blocks (strength &lt; 0 or ≥ 50: bedrock, obsidian, barrier, light) neither break nor fall,
- * and support like ground ({@link Props#fixed}).</li>
+ * and what nobody can dig supports like ground ({@link Props#anchored}).</li>
  * </ul>
  * Reach: each block decision reads at most 16 blocks away, neighboring-chunk width in window.
  */
@@ -102,7 +102,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
      * {@link #flashHash}). {@code stuff} is what the block is made of for the shared strength law ({@link Break}).
      */
     record Props(BlockResponse response, boolean air, boolean full, boolean bearing, int span, boolean fluid, boolean waterlogged, boolean leaves,
-                 boolean log, boolean fixed, boolean rubble, boolean wood, int flags, int lightBlock, int emission, VoxelShape occludeUp,
+                 boolean log, boolean fixed, boolean anchored, boolean rubble, boolean wood, int flags, int lightBlock, int emission, VoxelShape occludeUp,
                  VoxelShape occludeDown, BlockState normal, int flash, Stuff stuff) {
         /** Opaque to heightmap {@code RuinPlan.HEIGHTMAP_TYPES[i]}: bit {@code 1 << i}. */
         static final int OPAQUE = 1;
@@ -236,7 +236,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
         else if (log || r.kind() == BlockResponse.Kind.NONE || r.kind() == BlockResponse.Kind.GROUND || r.thresholdPsi() >= 12) span = 6;
         else span = 4;
         boolean waterlogged = !liquid && st.hasProperty(BlockStateProperties.WATERLOGGED) && st.getValue(BlockStateProperties.WATERLOGGED);
-        // indestructible (bedrock, barrier, light, portal frame, obsidian): never falls or detaches, provides support
+        // no wave breaks it (bedrock, barrier, light, portal frame, obsidian); of these what nobody can dig hangs by itself and holds the rest
         float destroy = st.getBlock().defaultDestroyTime();
         boolean fixed = !st.isAir() && !liquid && (destroy < 0 || destroy >= 50);
         // for background plan completion ({@code RuinPlanner.finish}): light, fire, heightmaps, ground obtained here on server thread
@@ -273,7 +273,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
         if (FallingBlock.isFree(st)) flags |= Props.FREE;
         var fuel = Kindling.of(st);
         if (fuel != null) flags |= (java.util.Arrays.asList(Props.FUELS).indexOf(fuel) + 1) << Props.FUEL_SHIFT;
-        return new Props(r, st.isAir(), full, bearing, span, liquid, waterlogged, leaves, log, fixed, destroy >= 1, st.is(BlockTags.MINEABLE_WITH_AXE),
+        return new Props(r, st.isAir(), full, bearing, span, liquid, waterlogged, leaves, log, fixed, fixed && destroy < 0, destroy >= 1, st.is(BlockTags.MINEABLE_WITH_AXE),
                 flags, st.getLightBlock(at, BlockPos.ZERO), st.getLightEmission(at, BlockPos.ZERO),
                 LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.UP), LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.DOWN),
                 RuinPlan.normal(st), FlashChar.material(st) | FlashChar.hash(st.getBlock()) << 2, fixed ? FIRM : Materials.of(st));

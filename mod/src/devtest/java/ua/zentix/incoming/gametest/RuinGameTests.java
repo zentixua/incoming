@@ -485,6 +485,22 @@ public final class RuinGameTests {
         h.succeed();
     }
 
+    /** An obsidian shaft on a floor of planks goes down with the house: no wave breaks it, but nothing holds it in the air. */
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed_falls", skyAccess = true)
+    public static void obsidianFallsWithItsHouse(GameTestHelper h) {
+        BlockPos at = new BlockPos(44, 12, 30);
+        h.setBlock(at.below(), Blocks.STONE);
+        for (int y = 0; y < 4; y++) h.setBlock(at.above(y), Blocks.GLASS);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) h.setBlock(at.offset(dx, 4, dz), Blocks.OAK_PLANKS);
+        for (int y = 5; y < 9; y++) h.setBlock(at.above(y), Blocks.OBSIDIAN);
+        Detonation d = atPsi(h, CENTER.west(10), true, at, 8);
+        scarAll(h, d, new ColumnScar.Budget(false));
+        String where = " (" + psi(d, h, at) + ")";
+        h.assertFalse(h.getBlockState(at).is(Blocks.GLASS), "the glass is intact: the test did not check anything" + where);
+        for (int y = 5; y < 9; y++) h.assertFalse(h.getBlockState(at.above(y)).is(Blocks.OBSIDIAN), "obsidian hangs on " + y + where);
+        h.succeed();
+    }
+
     /**
      * tick liquid: a wave knocks out glass blocks in a checkerboard pattern over a water spill 32×32 (large water - does not drain;
      *  glass does not break in water: the water behind it does not give a drop) with ~3 psi - water under each tick. The chunk plan sets tick no more than the limit per second, the rest - in
