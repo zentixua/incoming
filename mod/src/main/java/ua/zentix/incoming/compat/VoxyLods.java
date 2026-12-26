@@ -113,6 +113,11 @@ public final class VoxyLods {
      * 26.12.2026: 13 911 chunks in 26 s held all cores at 91-99 % for ten seconds, 8 FPS).
      */
     static final int CHUNKS_A_TICK = 12;
+    /**
+     * And while that processor is full: in the first seconds of the same strike 14 of its 16 threads were busy, the frame waited for a core and ran a third slower on it (26.12.2026).
+     * What stood tallest still goes, and the rest is made up for as soon as there is room (est.).
+     */
+    static final int CHUNKS_AT_LEAST = 4;
     /** Most a tick while the player's processor has cores to spare: from the sixth second on half of that laptop's had nothing to do, and the towers of the far city still waited (est.). */
     static final int CHUNKS_AT_MOST = 48;
     /** The pace grows below the first and falls above the second load of the player's processor, percent ({@link C2S.LodBatchReceived#load}). */
@@ -235,8 +240,8 @@ public final class VoxyLods {
         /** Event loop: the player's processor is {@code load} percent busy; -1: not known. */
         void loaded(int load) {
             if (load < 0) return;
-            if (load < SPARE) pace = Math.min(pace * 1.4f, CHUNKS_AT_MOST);
-            else if (load > FULL) pace = Math.max(pace * .7f, CHUNKS_A_TICK);
+            if (load < SPARE) pace = Math.clamp(pace * 1.4f, CHUNKS_A_TICK, CHUNKS_AT_MOST);
+            else if (load > FULL) pace = pace > CHUNKS_A_TICK ? Math.max(pace * .7f, CHUNKS_A_TICK) : CHUNKS_AT_LEAST;
         }
 
         /** Server thread, every tick: top up the event loop's stock and let it send. Never waits for the network. */

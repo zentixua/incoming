@@ -3,6 +3,7 @@ package ua.zentix.incoming.util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -15,7 +16,8 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
  * (5 % of the render thread during the passage of a 300 kt front).
  * <p>
  * Conservative: true only when every block the sweep may test (the swept box widened by one block, as vanilla's
- * {@code BlockCollisions} does for shapes taller than a block) is air or has an empty collision shape; a section that
+ * {@code BlockCollisions} does for shapes taller than a block) is air, has an empty collision shape or, beside the box's own
+ * blocks, keeps within its block, for the sweep passes over those too; a section that
  * holds only air answers for all its blocks at once. Unloaded chunks hold nothing, as for the sweep
  * ({@code getChunkForCollisions}). With true, the sweep would return the motion unchanged; with false, ask it.
  * Never reads unloaded chunks ({@code getChunkNow}).
@@ -31,6 +33,7 @@ public final class OpenBox {
         int z0 = Mth.floor(Math.min(minZ, minZ + dz) - 1.0E-7) - 1, z1 = Mth.floor(Math.max(maxZ, maxZ + dz) + 1.0E-7) + 1;
         // a step this long is not a particle's: leave it to the sweep
         if (x1 - x0 > 32 || y1 - y0 > 32 || z1 - z0 > 32) return false;
+        int low = y0, high = y1;
         y0 = Math.max(y0, level.getMinBuildHeight());
         y1 = Math.min(y1, level.getMaxBuildHeight() - 1);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -48,6 +51,9 @@ public final class OpenBox {
                                 for (int z = az; z <= bz; z++) {
                                     BlockState s = section.getBlockState(x & 15, yy & 15, z & 15);
                                     if (s.isAir()) continue;
+                                    // the blocks round it are swept for what stands out of its own block, as a fence does
+                                    boolean beside = x == x0 || x == x1 || z == z0 || z == z1 || yy == low || yy == high;
+                                    if (beside && !s.hasLargeCollisionShape() && !s.is(Blocks.MOVING_PISTON)) continue;
                                     if (!s.getCollisionShape(level, pos.set(x, yy, z)).isEmpty()) return false;
                                 }
                             }
