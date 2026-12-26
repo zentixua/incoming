@@ -67,7 +67,7 @@ final class LabScenes {
                 long t0 = System.nanoTime();
                 while (e.time() < age - 1e-3) {
                     boolean coarse = kind == 1 && e.time() >= young && age - e.time() > fine; e.law.finest = coarse ? (int) f(set, "finest", 2) : 0;
-                    float dt = Matter.early(e.time(), 0) ? .05f : .05f * f(set, "step", 2);
+                    float dt = Matter.early(e.time(), false, 0) ? .05f : .05f * f(set, "step", 2);
                     List<Release> now = new ArrayList<>();
                     for (Emitter m : source.emitters()) { Release r = Release.of(m, 0, 0, 0, e.time(), e.time() + dt); if (r != null) now.add(r); }
                     e.step(dt, now);
