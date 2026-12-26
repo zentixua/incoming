@@ -649,7 +649,12 @@ public final class DhGameTests {
         List<ChunkPos> area = new ArrayList<>();
         for (int x = t.x - reach; x <= t.x + reach; x++) for (int z = t.z - reach; z <= t.z + reach; z++) area.add(new ChunkPos(x, z));
         for (ChunkPos c : area) h.assertTrue(level.getChunkSource().chunkMap.getVisibleChunkIfPresent(c.toLong()) == null, "chunk " + c + " already in memory");
-        for (ChunkPos c : area) level.getChunk(c.x, c.z);
+        for (ChunkPos c : area) {
+            level.getChunk(c.x, c.z);
+            // saved by day: the detector's power on disk differs from the plan's, which counts any power as one detector
+            BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, c.getMiddleBlockPosition(0));
+            level.setBlock(top, Blocks.DAYLIGHT_DETECTOR.defaultBlockState().setValue(net.minecraft.world.level.block.DaylightDetectorBlock.POWER, 9), 2);
+        }
         Vec3 target = new Vec3(t.getMiddleBlockX() + 0.5, level.getHeight(Heightmap.Types.MOTION_BLOCKING, t.getMiddleBlockX(), t.getMiddleBlockZ()),
                 t.getMiddleBlockZ() + 0.5);
         double scale = IncomingConfig.SERVER.nukeEffectsScale.get();

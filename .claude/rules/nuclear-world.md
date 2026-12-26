@@ -43,7 +43,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   background, the first stale replacement too, the second on the server (`seenChunkPlannedLongBeforeWave`,
   `staleSeenPlanReplannedBeforeWave`, `staleBackgroundPlanRebuiltOnServer`).
 - The world's own changes must not stale plans (a visible city would replan at once): `RuinPlan.normal` ignores daylight
-  detector power; `RuinPlan.unburnt` accepts flash fire and burned flammables only in layer-reached chunks no player
+  detector power, disk copies for the distance too; `RuinPlan.unburnt` accepts flash fire and burned flammables only in layer-reached chunks no player
   broke a block in (`PLAYER_BROKE`; `PlanCurrentTest`, `minedPlankMakesPlanStaleBeforeTheFlash`).
   `-Dincoming.nukeDiag=true` logs stale-plan blocks and zone stalls ("DIAG").
 - Neighbours load only per `RuinPlan.neighbourRadius`: world-path positions ≤ 2 blocks from the edge or near Sable craft
