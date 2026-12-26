@@ -290,7 +290,7 @@ public final class MatterEngine {
      * chain of lumps with holes between. They keep them while the rest is up to {@link #SPARED} times coarser: when bricks run short the mist and dust about it give way first.
      */
     public float[] thin = {};
-    /** By the bricks of a nuclear mushroom in its mist, 448 in all: 1.3 to 2.5 (est.). */
+    /** By the bricks of a great cloud in its mist, 448 in all: 1.3 to 2.5 (est.). */
     private static final float SPARED = 3;
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
