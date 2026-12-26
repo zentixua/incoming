@@ -79,13 +79,14 @@ class NukeExposureTest {
     }
 
     /**
-     * The fireball does not become a flat disc (FX complaint 23.10: 15 kt at 3–5 s looked like a flat solar disc): at 1–5 s,
+     * The fireball does not become a flat disc (FX complaint 23.10: 15 kt at 3–5 s looked like a flat solar disc) once its surface is under 100 whites (15 kt from about 4 s), and blinds
+     * without grey spots while it is over 2000 ({@link NukeExposure#blinds}): at 1–5 s,
      * surface temperature variation, the fireball pattern (10th and 90th sphere percentiles), as drawn by {@code fx_nuke_ball}:
-     * T = T_ambient + ΔT_core·edge share·p, gives at least 10 % of the bright surface brightness on screen (5 % in the first second, when it is white-hot), day and night
+     * T = T_ambient + ΔT·p round the picture's own ({@link NukeBall#shown}), gives at least 6 % of the bright surface brightness on screen, day and night
      * (camera exposed for fire), while the fireball remains a sphere (ring share below .15); for 15 kt this covers all of 1–5 s. In white-wall measure (the old path), contrast is zero.
      */
     @Test
-    void fireballKeepsItsPatternFromOneToFiveSeconds() {
+    void fireballBlindsAndThenKeepsItsPattern() {
         NukeBallSurface.Data d = pattern();
         StringBuilder log = new StringBuilder();
         for (double y : new double[]{1, 15}) {
@@ -100,16 +101,17 @@ class NukeExposureTest {
                     double lo = 1 + (percentile(d, ball[0], 0.1) - 1) * contrast * ball[1];
                     double hi = 1 + (percentile(d, ball[0], 0.9) - 1) * contrast * ball[1];
                     MushroomModel.Shape shape = MushroomModel.shape(t, y, hob, surface);
-                    double core = ua.zentix.incoming.nuclear.model.FlashLight.coreTemperature(shape, y, surface), share = ua.zentix.incoming.nuclear.model.FlashLight.edgeShare(shape, y, surface, core);
-                    double amb = FireballModel.AMBIENT_K, dT = core - amb;
+                    double skin = NukeBall.shown(shape, y, surface);
+                    double amb = FireballModel.AMBIENT_K, dT = skin - amb;
                     for (double adapt : new double[]{DAY, NIGHT}) {
-                        double gain = NukeExposure.gain(BlackBody.luminance(amb + dT * share) * adapt, adapt);
-                        double bright = shown(amb + dT * share * hi, adapt, gain), dark = shown(amb + dT * share * lo, adapt, gain);
+                        double own = BlackBody.luminance(amb + dT), gain = NukeExposure.gain(own * adapt, adapt) * NukeExposure.blinds(own);
+                        double bright = shown(amb + dT * hi, adapt, gain), dark = shown(amb + dT * lo, adapt, gain);
                         double spread = (bright - dark) / bright;
                         log.append(String.format(Locale.ROOT, "%n%2.0f kt %s %.1f s %s: screen %.3f…%.3f, contrast %.3f (previously %.3f)", y,
                                 surface ? "ground" : "air", t, adapt == DAY ? "day" : "night", dark, bright, spread,
-                                (clipped(amb + dT * share * hi, adapt) - clipped(amb + dT * share * lo, adapt)) / clipped(amb + dT * share * hi, adapt)));
-                        assertTrue(spread >= (t < 1.4 ? 0.05 : 0.10), "flat disc:" + log);
+                                (clipped(amb + dT * hi, adapt) - clipped(amb + dT * lo, adapt)) / clipped(amb + dT * hi, adapt)));
+                        if (own < 100) assertTrue(spread >= .06, "flat disc:" + log);
+                        if (own > 2000) assertTrue(dark > .93, "a ball that should blind is grey:" + log);
                     }
                 }
             }

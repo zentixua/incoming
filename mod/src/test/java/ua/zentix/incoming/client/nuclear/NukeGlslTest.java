@@ -55,6 +55,8 @@ class NukeGlslTest {
                 assertEquals(NukeExposure.gain(key, adapt), gain.call(Map.of("key", key, "adapt", adapt)), 1e-9, "key " + key);
             }
         }
+        GlslFunction blinds = GlslFunction.parse(GLSL, "nukeBallBlinds");
+        for (double l = 0; l < 1e6; l = l * 1.3 + 0.1) assertEquals(NukeExposure.blinds(l), blinds.call(Map.of("l", l)), 1e-9, "l " + l);
         for (double x = -0.5; x < 30; x += 0.01) {
             assertEquals(NukeExposure.film(x), film.call(Map.of("x", x)), 1e-12, "x " + x);
             assertEquals(NukeExposure.white(x), white.call(Map.of("top", x)), 1e-12, "x " + x);

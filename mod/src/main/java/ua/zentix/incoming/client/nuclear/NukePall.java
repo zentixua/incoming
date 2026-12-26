@@ -194,14 +194,17 @@ public final class NukePall {
         near.removeIf(a -> !shown(a, partial));
         f.drawn = Math.min(near.size(), NukeBall.BALLS);
         // farthest first; the free columns are the last
-        double high = 0;
-        for (int i = 0; i < f.drawn; i++) {
-            ClientNuclear.Active a = near.get(f.drawn - 1 - i);
-            NukeBall.write(a, i, eye, partial, f);
-            if (!a.wall.slot(a.seconds(partial), WALL)) continue;
+        double high = 0; int detonations = f.drawn, spare = NukeBall.BALLS - detonations; int[] fire = new int[detonations];
+        // the nearest has its fires first
+        for (int n = 0; n < detonations && spare > 0; n++) spare -= fire[n] = Math.min(spare, NukeBall.fires(near.get(n), partial, eye));
+        for (int n = 0, i = 0; n < detonations; n++, i++) {
+            int from = detonations - 1 - n; ClientNuclear.Active a = near.get(from);
+            NukeBall.write(a, i, eye, partial, f); int own = i; NukeBall.fires(a, i + 1, fire[from], eye, partial, f); i += fire[from]; f.drawn += fire[from];
+            // without a shell the column stays empty: its first number would be how flat the ball is
+            if (!a.wall.slot(a.seconds(partial), WALL) || WALL[18] <= 0) continue;
             float y = (float) (a.d.groundY() - eye.y) + WALL[19];
-            f.shell.setColumn(i, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));
-            if (WALL[18] > 0) high = Math.max(high, y + 0.85 * WALL[16]);
+            f.shell.setColumn(own, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));
+            high = Math.max(high, y + 0.85 * WALL[16]);
         }
         // the sun at a low angle is brighter up there than at the eye: the highest shell's, for all of them
         if (high > 0) { SKY.sunAt(SKY.eyeUp + high, BEAM); f.sunLight.set(BEAM[0], BEAM[1], BEAM[2]); }
@@ -222,11 +225,11 @@ public final class NukePall {
                 level.getShade(Direction.EAST, true));
     }
 
-    /** The detonation still has its fireball, or a Wilson cloud round it. */
+    /** The detonation still has its fireball or a fire that goes on from it, or a Wilson cloud round it. */
     private static boolean shown(ClientNuclear.Active a, float partial) {
         if (a.wall.wilsonReach(a.seconds(partial)) > 0) return true;
         ua.zentix.incoming.nuclear.model.MushroomModel.Shape s = NukeBall.shape(a, partial);
-        return s != null && ua.zentix.incoming.nuclear.model.MushroomModel.rollUp(s.t(), a.d.yieldKt(), a.d.surface()) < 1;
+        return s != null && (ua.zentix.incoming.nuclear.model.MushroomModel.rollUp(s.t(), a.d.yieldKt(), a.d.surface()) < 1 || ua.zentix.incoming.client.matter.source.Mushroom.hot(s.t(), a.d.yieldKt(), a.d.surface()) > 0);
     }
 
     /**

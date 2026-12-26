@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.scene.light.Sight;
+
 /**
  * Nuclear fireball exposure and frame exposure during the flash — presentation, not physics: ball brightness (black body at its temperature),
  * size, time, light pulse and energy belong to the models ({@code FireballModel}, {@code MushroomModel}); this only controls
@@ -11,8 +13,8 @@ package ua.zentix.incoming.client.nuclear;
  * exposure for its entire burn; a nuclear core dims by ~4 000 times over 0.5–10 s, so one exposure would produce a white disk
  * at the start or a black one at the end. Thus the camera is set for fire and follows it partially ({@link #gain}): the visible
  * ball surface (cap-edge temperature) of brightness L (noon white walls, without eye adaptation) lies on the curve K·L^β
- * ({@link #KEY}, {@link #FOLLOW}): white while it is thousands of whites bright (15 kt to ~2 s), then yellow
- * and orange, and from ~5 s, when it is dimmer than the frame's white, as the frame itself shows it. The exposure is never handed over: a handover while the ball
+ * ({@link #KEY}, {@link #FOLLOW}): blinding while it is hundreds of whites bright ({@link #blinds}, 15 kt to ~4 s), then yellow
+ * and orange as it rolls up under its crust. The exposure is never handed over: a handover while the ball
  * faded made it brighter again for a moment. The surface temperature variation (ball pattern, billow tongues) remains visible; identical by day and
  * night: the camera is set for fire, not the sky (x = E·(1 + (E/(K·L^β))²)^−½, E = L × eye adaptation). Reference is the surface, not the inner core: as the cap
  * rolls into a ring (from ~3.4 s for 15 kt) its outside cools by mixing with air, and the hot interior between billows is the cloud's to show. Same curve as a conventional ball: per-channel ACES
@@ -39,6 +41,8 @@ public final class NukeExposure {
     public static final double FOLLOW = 0.05;
     /** Overexposure above white: channel-coupling share, as for a conventional ball ({@code pack.py}: white). */
     public static final double WHITE = 0.35;
+    /** presentation ({@link #blinds}): surface brightness at which half of the overexposure is there, noon white walls; the most of it. */
+    public static final double BLINDS = 100, OVER = 4;
     /** Time constant for frame exposure catching up with the flash, s (presentation: camera auto-exposure). */
     public static final double ADAPT_S = 0.2;
 
@@ -51,6 +55,27 @@ public final class NukeExposure {
     public static double gain(double key, double adapt) {
         double r = Math.pow(Math.max(key, 0), 1 - FOLLOW) * Math.pow(Math.max(adapt, 1e-9), FOLLOW) / KEY;
         return 1 / Math.sqrt(1 + r * r);
+    }
+
+    /**
+     * presentation: how many times over its own exposure the ball stands on the picture while its surface is {@code l} noon white walls bright: blinding and all but without spots
+     * while it is hundreds of them and more (15 kt to about 4 s), as on film of Grable, and by its own exposure, with its pattern, from some tens down (15 kt from 6 s). At one exposure from
+     * the first moment the ball was a spotted grey disk, duller than its glare round it. What stands round the ball keeps {@link #gain}.
+     */
+    public static double blinds(double l) {
+        double x = l / BLINDS;
+        return 1 + OVER * x * x / (1 + x * x);
+    }
+
+    /** The glow round a ball that {@link #blinds} at its most, in whites. */
+    private static final double GLOW = .3;
+
+    /**
+     * presentation: how bright the ball is to its glare while it {@link #blinds}, in whites, over what its exposure says: the light a blinding ball spreads in the lens and the air is a modest glow round it
+     * (the wide white halo on film of Grable is mostly the film's own). By its exposure alone the ball had none by day from 2 s.
+     */
+    public static double halo(double l) {
+        return (blinds(l) - 1) / OVER * GLOW / Sight.SCATTER;
     }
 
     /** Per-channel film curve (ACES, Narkowicz 2016 approximation): input is exposed light, output linear 0..1. */

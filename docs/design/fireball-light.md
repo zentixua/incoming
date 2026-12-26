@@ -230,8 +230,10 @@ The two reviews measured each round. Their findings are why the proposal reads a
 - **Change 1, the eye's veiling glare.** It is sized by the ball's real light at the eye × E_f, with the
   Stiles–Holladay tail (10·E/θ², falling faster beyond 30°) instead of the present 10° cap. It is drawn only outside
   the ball's disc: the existing rule of the bloom pass, no glow over the glowing body. So the ball's own pixels show
-  the ball and its pattern (`NukeExposureTest.fireballKeepsItsPatternFromOneToFiveSeconds`). Its peak stays below the
-  ball's on-screen value, with the half-step noise the bloom and the smoke veil use against 8-bit rings.
+  the ball and its pattern (`NukeExposureTest.fireballBlindsAndThenKeepsItsPattern`). Its peak stays below the
+  ball's on-screen value, with the half-step noise the bloom and the smoke veil use against 8-bit rings. By day the ball's
+  exposure alone leaves it none from 2 s: while the ball blinds, `NukeExposure.halo` keeps a modest glow (presentation; the
+  wide white halo on film is mostly the film's own).
 - **Change 2, lit air (aureole).** The air along each view ray scatters the ball's light forward (G&D §7.19), with
   Henyey–Greenstein in the existing `Sight.Air` haze. It is brightest beside the ball and spread over the whole sky:
   the glowing haze around the ball on the Priscilla film. An analytic term like the present `Haze` extinction: no

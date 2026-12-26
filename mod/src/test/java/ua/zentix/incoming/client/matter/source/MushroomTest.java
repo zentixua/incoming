@@ -95,10 +95,28 @@ class MushroomTest {
         var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 1;
         for (double t = 1; t <= 14; t += .5) {
             float[] skin = Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 160, false), 15, false, cap.apply(t));
-            assertEquals(cap.apply(t).radius(), skin[3], 1e-3); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
+            assertEquals(1.3 * cap.apply(t).radius(), skin[3], 1e-3); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
             if (t <= 6) assertTrue(was > .9, was + " at " + t); if (t >= 13) assertEquals(0, was, .01);
         }
         // a cloud long dispersed, asked for by a joiner
         for (double kt : new double[]{.1, 15, 1000}) assertEquals(0, Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(1e6, kt, 0, true), kt, true, cap.apply(1e6))[7]);
+    }
+
+    /** A ball burst on the ground is but part of one: lifted as a whole one its smoke stood as a grey column out of the ball's top (100 kt from the fourth second). */
+    @Test
+    void aBallOnTheGroundIsLiftedLessThanAWholeOne() {
+        double ground = lifted(100, 0, 4), air = lifted(100, 900, 4);
+        assertTrue(ground < .8 * air, ground + " of " + air); assertTrue(ground > .1 * air, ground + " of " + air);
+    }
+
+    /** Lift of the cloud given by {@code age}, without the hot dust's. */
+    private static double lifted(double kt, double hob, double age) {
+        double sum = 0;
+        for (var e : Mushroom.of(kt, hob, hob == 0, 1, 1, 0, 0, Ground.SOIL).emitters()) {
+            if (e.total().heat() <= 0 || e.total().fine() > 0) continue;
+            double share = 0; for (var k : e.keys()) if (k.age() <= age) share = k.share();
+            sum += share * e.total().heat();
+        }
+        return sum;
     }
 }

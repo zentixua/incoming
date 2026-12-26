@@ -70,8 +70,8 @@
   },
   "fx_nuke_ball": {
    "code_vert": 476,
-   "code_frag": 41756,
-   "memory_mb": 79,
+   "code_frag": 45140,
+   "memory_mb": 82,
    "scratch": 0
   },
   "fx_probe": {

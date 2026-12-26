@@ -56,6 +56,12 @@ float nukeBallGain(float key, float adapt) {
     return 1.0 / sqrt(1.0 + r * r);
 }
 
+// How many times over its own exposure a ball stands while its surface is l noon white walls bright: blinding while it is hundreds (NukeExposure.blinds)
+float nukeBallBlinds(float l) {
+    float x = l / 100.0;
+    return 1.0 + 4.0 * x * x / (1.0 + x * x);
+}
+
 // Per-channel film curve (ACES, Narkowicz 2016 approximation): exposed light → linear 0..1
 float nukeFilm(float x) {
     float v = max(x, 0.0);
@@ -123,7 +129,18 @@ float nukeNoise(vec3 p) {
 // ---------------------------------------------------------------- detonations of the frame (NukePass.Frame), farthest first; column i of each:
 //   at    = (centre of the ball from the eye; its radius, blocks, 0: rolled up)
 //   look  = (how much of the ball is still a ball; its pattern: frame position from -1 (none yet), share; ground under it from the eye)
-//   shell = (Wilson cloud: middle from the eye; radius; half-thickness; extinction in its middle, 1/block, 0: none)
+//   shell = (Wilson cloud: middle from the eye; radius; half-thickness; extinction in its middle, 1/block, 0: none, and then the first is how flat the ball is, height over radius, 0: round, and the second 1 for a fire of the ball before it)
+
+// How much taller the space is made in which a flat ball is round
+float nukeTall(vec4 shell) {
+    if (shell.w > 0.0 || shell.x <= 0.0) return 1.0;
+    return 1.0 / shell.x;
+}
+
+// A fire that follows the ball of its detonation in the columns
+bool nukeFollows(vec4 shell) {
+    return shell.w <= 0.0 && shell.y > 0.0;
+}
 
 // The ball on the ray: distance (0: the eye is in it), and the share of the pixel it takes, whose width at one block is pixel
 vec2 nukeBall(vec4 at, vec3 dir, float pixel) {
@@ -176,8 +193,14 @@ float nukeThrough(mat4 at, mat4 look, mat4 shell, vec3 dir, float len, bool own)
         vec4 s = nukeShell(at[i], look[i], shell[i], dir, len);
         through *= exp(-s.y - s.w);
         if (own && distance(at[i].xyz, dir * len) < 1.5 * at[i].w) continue;
-        vec2 b = nukeBall(at[i], dir, 0.0);
-        if (b.x < len) through *= 1.0 - b.y * nukeBallStands(at[i], look[i].x, dir);
+        // of the ring's band only a rim is drawn: it hides next to nothing
+        if (nukeTall(shell[i]) > 3.0) continue;
+        vec3 tall = vec3(1.0, nukeTall(shell[i]), 1.0), d = dir * tall;
+        float longer = length(d);
+        vec4 ball = vec4(at[i].xyz * tall, at[i].w);
+        d /= longer;
+        vec2 b = nukeBall(ball, d, 0.0);
+        if (b.x < len * longer) through *= 1.0 - b.y * nukeBallStands(ball, look[i].x, d);
     }
     return through;
 }

@@ -230,7 +230,7 @@ public final class MatterGame {
         Ground earth = a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z));
         double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface(); DoubleFunction<Shape> cap = a.cap(); DoubleUnaryOperator cell = Mushroom.cell(kt, hob, surface, scale);
         by(d, add(Mushroom.of(kt, hob, surface, scale, 1 / scale, wx, wz, earth), at, d.groundY(), late, d.seed(), true)).vast(cap, cell).vast(Mushroom.bell(kt, hob, surface, cap), cell)
-                .thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age))).glow(new Ball(a))
+                .thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age))).glow(new Ball(a, 0), new Ball(a, 1))
                 .skin(age -> Mushroom.skin(MushroomModel.shape(Math.max(age / scale, .05), kt, hob, surface), kt, surface, cap.apply(age)));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
@@ -240,9 +240,9 @@ public final class MatterGame {
         if (!fires.isEmpty()) add(MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast().steady();
     }
 
-    /** The light of a detonation's fireball by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap rolls round and that shows under it. */
-    private record Ball(ClientNuclear.Active a) implements Matter.Glow {
-        private static final double[] LIGHT = new double[5];
+    /** The light of a detonation's fire on its smoke, ball {@code n} of {@link Mushroom#shine}. */
+    private record Ball(ClientNuclear.Active a, int n) implements Matter.Glow {
+        private static final double[] LIGHT = new double[7];
         /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
         private static final double DARK = 1e-4;
 
@@ -251,11 +251,12 @@ public final class MatterGame {
         @Override
         public void at(double age, double[] out) {
             Detonation d = a.d; out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
-            Mushroom.shine(s, d.yieldKt(), d.surface(), LIGHT); if (Math.max(LIGHT[0], LIGHT[1]) < DARK) return;
-            Shape cap = a.cap().apply(age); out[0] = cap.x(); out[1] = cap.y() + d.blocks(LIGHT[3] - s.capY()); out[2] = cap.z(); out[3] = d.blocks(LIGHT[4]);
+            Mushroom.shine(n, s, d.yieldKt(), Math.max(0, d.hobMetres()), d.surface(), a.cap().apply(age), d.scale(), LIGHT);
+            if (LIGHT[3] <= 0 || Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
+            System.arraycopy(LIGHT, 0, out, 0, 4);
             // by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
             double shown = NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9);
-            for (int c = 0; c < 3; c++) out[4 + c] = LIGHT[c] * shown;
+            for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * shown;
         }
     }
 

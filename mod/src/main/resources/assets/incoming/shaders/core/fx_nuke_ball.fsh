@@ -77,16 +77,22 @@ float ballKnobs(vec4 look, vec3 n) {
 }
 
 // The boiling of the nearest ball on the ray: the share of it left at its torn edge, and how much colder its creases and its rim are, mixed with cold air. The creases bite
-// into the edge by a seventh of the radius. Only of the nearest, and so once a pixel: in the loop over the balls AMD's compiler lays it out four times
-vec2 ballBoiling(vec3 dir) {
-    int i = -1;
+// into the edge by a seventh of the radius. Only of the nearest, i, and so once a pixel: in the loop over the balls AMD's compiler lays it out four times
+vec2 ballBoiling(vec3 way, out int i) {
+    i = -1;
+    float near = 1e9;
     for (int k = 0; k < 4; k++) {
         // a little wider than the ball: pixels its edge covers in part lie outside it, and stood as a dotted ring
-        vec3 c = cross(NukeAt[k].xyz, dir);
-        if (dot(c, c) < 1.05 * NukeAt[k].w * NukeAt[k].w && dot(NukeAt[k].xyz, dir) > 0.0) i = k;
+        vec3 tall = vec3(1.0, nukeTall(NukeShell[k]), 1.0), d = normalize(way * tall), c = cross(NukeAt[k].xyz * tall, d);
+        float r2 = NukeAt[k].w * NukeAt[k].w, along = dot(NukeAt[k].xyz * tall, d), at = (along - sqrt(max(r2 - dot(c, c), 0.0))) / length(way * tall);
+        if (r2 > 0.0 && dot(c, c) < 1.05 * r2 && along > 0.0 && at < near) {
+            i = k;
+            near = at;
+        }
     }
     if (i < 0) return vec2(1.0);
-    vec4 at = NukeAt[i], look = NukeLook[i];
+    vec3 tall = vec3(1.0, nukeTall(NukeShell[i]), 1.0), dir = normalize(way * tall);
+    vec4 at = vec4(NukeAt[i].xyz * tall, NukeAt[i].w), look = NukeLook[i];
     float boils = ballBoils(look), along = dot(at.xyz, dir), gone = along - sqrt(max(at.w * at.w - dot(at.xyz, at.xyz) + along * along, 0.0));
     if (boils <= 0.0 || gone <= 0.0) return vec2(1.0);
     vec3 to = dir * along - at.xyz;
@@ -100,17 +106,31 @@ vec2 ballBoiling(vec3 dir) {
     return vec2(1.0 - smoothstep(edge - 0.05 * boils - 1e-4, edge, off), 1.0 - boils * (0.16 * (1.0 - knobs) + 0.10 * smoothstep(0.55, 1.0, off / edge)));
 }
 
-vec4 ballSeen(int i, vec3 dir, float end, float pixel, vec2 boil) {
-    vec2 b = nukeBall(NukeAt[i], dir, pixel);
-    float a = b.y * nukeBallStands(NukeAt[i], NukeLook[i].x, dir);
+vec4 ballSeen(int i, vec3 dir, float end, float pixel, vec2 boil, float mine, out float far) {
+    vec3 tall = vec3(1.0, nukeTall(NukeShell[i]), 1.0), way = dir * tall;
+    float longer = length(way);
+    way /= longer;
+    vec4 at = vec4(NukeAt[i].xyz * tall, NukeAt[i].w);
+    vec2 b = nukeBall(at, way, pixel);
+    float left = nukeBallStands(at, NukeLook[i].x, way);
+    vec3 n = way * b.x - at.xyz;
+    if (b.x <= 0.0) n = way;
+    b.x /= longer;
+    far = b.x;
+    // of a flat one, the ring of a cap, only its rim on this side shows, between the crust over it and the smoke under it
+    vec3 face = normalize(n);
+    float turned = dot(face.xz, -normalize(way.xz + vec2(1e-5, 0.0))) / max(length(face.xz), 1e-3);
+    left *= mix(1.0, (1.0 - smoothstep(0.35, 0.8, abs(face.y))) * smoothstep(-0.35, 0.1, turned), step(3.0, tall.y));
+    // one behind another has no boiling of its own here: without its outermost seventh, or the smooth rim stood as a line
+    boil = mix(vec2(1.0 - ballBoils(NukeLook[i]) * (1.0 - smoothstep(0.4, 0.55, abs(dot(face, way)))), 1.0), boil, mine);
+    // what gives way cools through orange first: white fire let through stood as milky glass before the dark smoke
+    float a = b.y * smoothstep(0.0, 0.35, left);
     if (a <= 0.0 || b.x > end) return vec4(0.0, 0.0, 0.0, 1.0);
-    vec3 n = dir * b.x - NukeAt[i].xyz;
-    if (b.x <= 0.0) n = dir;
-    vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], normalize(n)) * boil.y);
+    vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], face) * boil.y * mix(0.6, 1.0, left));
     // as the ball gives way, gas too cold to shine beside the frame's white is smoke, and that is the cloud's to show in daylight: left here it was a navy rag about the fire
-    a *= boil.x * mix(smoothstep(0.02, 0.3, dot(e, PALL_LUMA) * NukeExposure.x), 1.0, smoothstep(0.75, 1.0, NukeLook[i].x));
+    a *= boil.x * mix(smoothstep(0.02, 0.3, dot(e, PALL_LUMA) * NukeExposure.x), 1.0, smoothstep(0.75, 1.0, min(NukeLook[i].x, left)));
     float air = pallAir(PallAir, b.x, dir.y), key = dot(NukeGlow[i].rgb, PALL_LUMA) * air;
-    vec3 seen = nukeFilm3(e * (air * NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y)));
+    vec3 seen = nukeFilm3(e * (air * NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y) * nukeBallBlinds(key)));
     return vec4(display3(seen + pallLinear3(airLight(dir)) * (1.0 - air) * (1.0 - seen)) * a, 1.0 - a);
 }
 
@@ -145,14 +165,30 @@ void main() {
     float pixel = length(normalize(next.xyz / next.w) - dir);
     float end = pallScene(texelFetch(Sampler0, full, 0).r) / max(dot(dir, PallForward), 1e-3);
     vec4 seen = vec4(0.0, 0.0, 0.0, 1.0);
-    vec2 boil = ballBoiling(dir);
-    // the farthest detonation first; the ball stands inside its shell
+    float front = 1e9, far;
+    int nearest;
+    vec2 boil = ballBoiling(dir, nearest);
+    // the farthest detonation first; the ball stands inside its shell, and so do the fires that follow it in the columns
+    vec4 clear = vec4(0.0, 0.0, 0.0, 1.0), fire = clear, mist = clear;
+    float blinding = 0.0;
     for (int i = 0; i < 4; i++) {
-        vec4 hit = nukeShell(NukeAt[i], NukeLook[i], NukeShell[i], dir, end);
-        seen = over(shellSeen(i, dir, hit.z, hit.w), seen);
-        seen = over(ballSeen(i, dir, end, pixel, boil), seen);
-        seen = over(shellSeen(i, dir, hit.x, hit.y), seen);
+        if (!nukeFollows(NukeShell[i])) {
+            // a ball thousands of whites bright blinds through the mist before it too: laid over the finished picture the shell greyed it
+            seen = over(over(mix(mist, clear, (1.0 - fire.a) * blinding), fire), seen);
+            vec4 hit = nukeShell(NukeAt[i], NukeLook[i], NukeShell[i], dir, end);
+            seen = over(shellSeen(i, dir, hit.z, hit.w), seen);
+            mist = shellSeen(i, dir, hit.x, hit.y);
+            blinding = 1.0 - 1.0 / nukeBallBlinds(dot(NukeGlow[i].rgb, PALL_LUMA));
+            fire = clear;
+            front = 1e9;
+        }
+        // the torn edge of the nearest tears no hole in the balls behind it
+        vec4 ball = ballSeen(i, dir, end, pixel, boil, float(i == nearest), far);
+        // fires of one cloud stand in each other: what is behind goes behind
+        fire = far > front ? over(fire, ball) : over(ball, fire);
+        front = ball.a < 1.0 ? min(front, far) : front;
     }
+    seen = over(over(mix(mist, clear, (1.0 - fire.a) * blinding), fire), seen);
     if (!pallValid(seen)) seen = vec4(0.0, 0.0, 0.0, 1.0);
     fragColor = seen;
 }
