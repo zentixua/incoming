@@ -163,7 +163,7 @@ public final class WorkScheduler {
         String pace = ChunkLoadPace.of(server).report();
         if (WINDOW[3] + WINDOW[4] + WINDOW[5] > 0) {
             Incoming.LOG.info("Mod work over 30 s: server tick avg {} ms (max {}), of which mod lanes avg — "
-                            + "impacts {}, nuke {}, blackout {} ms; the rest (vanilla, other mods) {} ms; "
+                            + "impacts {}, nuke {}, blackout {} ms; the rest (the game, other mods, ours outside the lanes) {} ms; "
                             + "impact early window {}% of ticks, early avg {} ms, late avg {} ms; mandatory unload debt {}% of ticks; {}",
                     ms(WINDOW[1] / n), ms(WINDOW[2]), ms(WINDOW[3] / n), ms(WINDOW[4] / n), ms(WINDOW[5] / n),
                     ms(Math.max(0, WINDOW[1] - WINDOW[3] - WINDOW[4] - WINDOW[5]) / n),

@@ -445,7 +445,7 @@ public final class ScorchGameTests {
 
     /**
      * Flash layer on a busy nuclear lane (Artem 18.11: flash fires near ground zero came with the wave). 15 kt at 592 m over
-     * the middle of 3 × 3 chunks at real scale, the wave of the GAME preset: light ignites at tick 2, ruins come about 22 ticks later.
+     * the middle of 3 × 3 chunks at real scale, the wave of the GAME preset: light ignites at tick 2, ruins come with the wave, well after it.
      * The chunks are in a player's view. A deterministic lane clock (manual time, no per-tick decay — as the production
      * nuclear clock): each tick 2 ms of seen ruins first, then craters and unseen ruins take what is left of a 6 ms lane
      * (DIAG, full host pack: "stopped: budget" every tick). In the old order (layer after them) the layer gets no unit at all.
