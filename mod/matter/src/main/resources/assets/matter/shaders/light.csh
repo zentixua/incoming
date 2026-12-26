@@ -82,6 +82,7 @@ float way(vec3 p, vec3 d, int L, float n) {
     }
     return 0.;
 }
+const float YOUNG = .4;                       // presentation: before its skin comes apart a body shines through what cold air its edge has taken in: with this power of its heat
 const float LOADED = 16. * 3.;               // extinction of dust, over 16 cells, 1/m, that takes half of the heat of the gas it is in (est.)
 void meet(int bi, vec3 c, float m) {        // the eighths this node speaks for
     for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[(HIGH * int(SZ.x * SZ.y * SZ.z / 5832. + .5) + bi) * 8 + i], floatBitsToUint(m)); }
@@ -196,7 +197,7 @@ void main() {
     float out_ = 1., of = 0., warm = 0.;
     for (int b = 0; b < 4 && HOT[b].w > 0.; b++) {
         float in_ = inHot(b, pos(bi, c)); if (in_ <= 0.) continue;
-        warm += in_ * (290. + (CORE[b].x - 290.) * clamp(hot / max(look.w, 1e-9) / (CORE[b].y * (1. + look.w / LOADED)), 0., 1.)); of += in_; out_ *= 1. - in_;
+        warm += in_ * (290. + (CORE[b].x - 290.) * pow(clamp(hot / max(look.w, 1e-9) / (CORE[b].y * (1. + look.w / LOADED)), 0., 1.), mix(YOUNG, 1., CORE[b].z))); of += in_; out_ *= 1. - in_;
     }
     if (of > 0.) low = mix(warm / of / HOTTEST, low, out_);
     vec3 y;

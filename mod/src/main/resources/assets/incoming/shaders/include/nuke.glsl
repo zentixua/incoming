@@ -129,13 +129,7 @@ float nukeNoise(vec3 p) {
 // ---------------------------------------------------------------- detonations of the frame (NukePass.Frame), farthest first; column i of each:
 //   at    = (centre of the ball from the eye; its radius, blocks, 0: rolled up)
 //   look  = (how much of the ball is still a ball; its pattern: frame position from -1 (none yet), share; ground under it from the eye)
-//   shell = (Wilson cloud: middle from the eye; radius; half-thickness; extinction in its middle, 1/block, 0: none), or a fire that goes on from the ball before it: how far under the
-//           cap's middle its skirt is widest, over the cap's radius; 1 + how much of a skirt it has; how far the cloud has rolled up; -1 - how torn the skirt is)
-
-// A fire that follows the ball of its detonation in the columns
-bool nukeFollows(vec4 shell) {
-    return shell.w <= 0.0 && shell.y > 0.0;
-}
+//   shell = (Wilson cloud: middle from the eye; radius; half-thickness; extinction in its middle, 1/block, 0: none)
 
 // The ball on the ray: distance (0: the eye is in it), and the share of the pixel it takes, whose width at one block is pixel
 vec2 nukeBall(vec4 at, vec3 dir, float pixel) {
@@ -188,12 +182,8 @@ float nukeThrough(mat4 at, mat4 look, mat4 shell, vec3 dir, float len, bool own)
         vec4 s = nukeShell(at[i], look[i], shell[i], dir, len);
         through *= exp(-s.y - s.w);
         if (own && distance(at[i].xyz, dir * len) < 1.5 * at[i].w) continue;
-        // a fire is all but gone from its neck: its skirt hides what is behind
-        bool fire = nukeFollows(shell[i]);
-        vec4 ball = fire ? vec4(at[i].xyz - vec3(0.0, shell[i].x * at[i].w, 0.0), 0.8 * at[i].w) : at[i];
-        vec2 b = nukeBall(ball, dir, 0.0);
-        float stands = fire ? look[i].x : nukeBallStands(ball, look[i].x, dir);
-        if (b.x < len) through *= 1.0 - b.y * stands;
+        vec2 b = nukeBall(at[i], dir, 0.0);
+        if (b.x < len) through *= 1.0 - b.y * nukeBallStands(at[i], look[i].x, dir);
     }
     return through;
 }

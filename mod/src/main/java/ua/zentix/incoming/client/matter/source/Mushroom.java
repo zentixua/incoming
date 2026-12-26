@@ -92,48 +92,23 @@ public final class Mushroom {
     /** Of the cap's radius, and of its height under its middle, where its core is once it has rolled (est., by film of Grable at 12 s). */
     private static final double CORE = .55, LOW = .2;
     /** presentation: the rolled core's light over its own, or by day the smoke round it would show none of it. */
-    private static final double SHOWN = 30;
+    private static final double SHOWN = 3;
     /** presentation: colour and light of the rolled core are of no cooler matter than this, K: on film of Grable its slit is bright orange; as cool as the law has it, it was a dull pink by day. */
     private static final double ORANGE = 2100;
     /** How long the folds let it out, of the roll-up (est.: on film of Grable a slit of fire at 12 s, none at 30 s). */
     private static final double OPENS = .8;
 
-    /** How many balls of light a cloud has: its core and its bell. */
-    public static final int LIGHTS = 2;
     /**
-     * presentation: hot gas of the bell and of the ring as it is seen, K, until such a share of the roll-up, and how much cooler it is by the end of it: on film of Grable the bell is a blinding white to 7 s,
-     * bright orange in patches at 9 and dark at 12; the ring burns as a band under the dark crust as long. By the law's one core the cloud was a grey dome from 6 s.
-     */
-    private static final double BRIGHT = 2700, STAYS = .55, FADES = 750;
-    /** When none of that fire is left, of the roll-up. */
-    public static final double DARK = 1.05;
-
-    /** Of the bell and the ring in the picture ({@link #BRIGHT}), K; 0: dark. */
-    public static double hot(double seconds, double kt, boolean surface) {
-        double rolled = seconds / MushroomModel.rollUpSeconds(kt, surface); return rolled >= DARK ? 0 : BRIGHT - FADES * Math.max(0, rolled - STAYS) / (1 - STAYS);
-    }
-
-    /** How much of that fire is gone, 0 to 1, if it begins to go at {@code from} of the roll-up: at night what is left of it is still a hundred whites bright, and must not end at once. */
-    public static double dark(double seconds, double kt, boolean surface, double from) { return MushroomModel.smooth(from, DARK, seconds / MushroomModel.rollUpSeconds(kt, surface)); }
-
-    /**
-     * What of the cloud shines on its smoke, ball {@code n} of {@link #LIGHTS}. The first by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap
-     * rolls round and that shows under it, orange up to 15 s at 15 kt while the outside is long grey. The second is the bell while its gas is hot.
+     * What of the cloud shines on its smoke, by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap rolls round and that shows under it, orange up to
+     * 15 s at 15 kt while the outside is long grey. The gas that is still seen burning is {@link #hot}'s.
      *
      * @param s    the cloud by its law, {@code cap} where it is at that age, {@code scale} blocks to a metre
-     * @param out  its middle from the burst's axis and over the ground, radius (0: dark), blocks; red, green, blue over noon white
+     * @param out  its middle from the burst's axis and over the ground, radius, blocks; red, green, blue over noon white
      */
-    public static void shine(int n, MushroomModel.Shape s, double kt, double hob, boolean surface, Shape cap, double scale, double[] out) {
-        double seconds = MushroomModel.rollUpSeconds(kt, surface), roll = MushroomModel.rollUp(s.t(), kt, surface); out[0] = cap.x(); out[1] = cap.y(); out[2] = cap.z(); out[3] = 0;
-        if (n == 0) {
-            double own = FlashLight.coreTemperature(s, kt, surface); light(own + Math.max(ORANGE - own, 0) * roll, out);
-            double late = s.t() / (OPENS * seconds), shown = (1 + (SHOWN - 1) * Math.cbrt(roll)) * Math.exp(-late * late * roll);
-            for (int c = 4; c < 7; c++) out[c] *= shown;
-            out[1] -= LOW * roll * (s.top() - s.capBottom()) * scale; out[3] = s.capR() * (1 - (1 - CORE) * roll) * scale; return;
-        }
-        Shape bell = burning(s, kt, hob, surface, cap, scale); if (bell.radius() <= 0) return;
-        light(hot(s.t(), kt, surface), out); double left = 1 - dark(s.t(), kt, surface, STAYS); for (int c = 4; c < 7; c++) out[c] *= left;
-        out[0] = bell.x(); out[1] = bell.y(); out[2] = bell.z(); out[3] = bell.radius();
+    public static void shine(MushroomModel.Shape s, double kt, boolean surface, Shape cap, double scale, double[] out) {
+        double seconds = MushroomModel.rollUpSeconds(kt, surface), roll = MushroomModel.rollUp(s.t(), kt, surface), own = FlashLight.coreTemperature(s, kt, surface); light(own + Math.max(ORANGE - own, 0) * roll, out);
+        double late = s.t() / (OPENS * seconds), shown = (1 + (SHOWN - 1) * Math.cbrt(roll)) * Math.exp(-late * late * roll); for (int c = 4; c < 7; c++) out[c] *= shown;
+        out[0] = cap.x(); out[1] = cap.y() - LOW * roll * (s.top() - s.capBottom()) * scale; out[2] = cap.z(); out[3] = s.capR() * (1 - (1 - CORE) * roll) * scale;
     }
 
     private static void light(double kelvin, double[] out) { double[] c = new double[4]; BlackBody.light(kelvin, c); System.arraycopy(c, 0, out, 4, 3); }
@@ -142,17 +117,17 @@ public final class Mushroom {
      * presentation: temperature of the cap's gas that no air is mixed into yet, K: it falls to EMBERS, soon at first, with SOON of the roll-up, and what is left goes out from OUT of it on: by film of Fizeau (11 kt) white lumps
      * at 2 s, fire in cells between dark smoke at 5, only in the cracks at 7, embers at 9, none at 12; of Grable (15 kt at 160 m) a slit of it to 12 s. By the law's own core it was dark from the third second.
      */
-    private static final double GLOWS = 3700, EMBERS = 1750, SOON = .28, OUT = .8;
+    private static final double GLOWS = 6500, EMBERS = 1400, SOON = .28, OUT = .65;
     /** That gas has the buoyancy that a body so wide and so fast needs, so many times over: it is but a part of the cap (est., by the lab, 3 to 12 s of 15 kt). And how much hotter than the cap the bell is, K: it burns brightest and longest. */
-    private static final double CORED = 2.5, SKIRT = 150;
+    private static final double CORED = 2.5, SKIRT = 250;
     /** Colder than this nothing shines, K. */
     private static final double SMOKE = 1000;
 
     /** The gas of the cap and of the bell that shines at an age, s of the engine, for {@link ua.zentix.matter.Matter.Event#hot}; {@code pace}: seconds of the law in one of them. */
     public static float[] hot(double age, double kt, boolean surface, double scale, double pace, DoubleFunction<Shape> cap, DoubleFunction<Shape> bell) {
         double rolled = age * pace / MushroomModel.rollUpSeconds(kt, surface), kelvin = EMBERS * (1 - .5 * MushroomModel.smooth(OUT, OUT + .5, rolled)) + GLOWS * Math.exp(-rolled / SOON); if (age < 0 || kelvin <= SMOKE) return new float[0];
-        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.08, .45, rolled); float[] of = new float[b.radius() > 0 ? 14 : 7];
-        body(c, kelvin, CORED * up * up / c.radius(), torn, of, 0); if (b.radius() > 0) body(b, kelvin + SKIRT, .35 * WARM * scale * pace * pace, torn, of, 7); return of;
+        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.2, .6, rolled); float[] of = new float[b.radius() > 0 ? 14 : 7];
+        body(c, kelvin, CORED * up * up / c.radius(), torn, of, 0); if (b.radius() > 0) body(b, kelvin + SKIRT, .35 * WARM * scale * pace * pace, MushroomModel.smooth(.45, .85, rolled), of, 7); return of;
     }
 
     private static void body(Shape s, double kelvin, double heat, double torn, float[] to, int at) {
@@ -167,8 +142,8 @@ public final class Mushroom {
     /** The skin of the cap while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: whole until it has all but rolled up, then soon gone, air mixed in all through; {@code s} null: the cloud has dispersed. */
     public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap) {
         if (s == null) return new float[8];
-        double u = Math.clamp((s.t() / MushroomModel.rollUpSeconds(kt, surface) - TURNS) / (1.1 - TURNS), 0., 1.);
-        return new float[]{(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (OUTER * cap.radius()), BURNT[0], BURNT[1], BURNT[2], (float) (1 - u * u * (3 - 2 * u))};
+        double top = cap.y() + cap.height(), u = Math.clamp((s.t() / MushroomModel.rollUpSeconds(kt, surface) - TURNS) / (1.1 - TURNS), 0., 1.);
+        return new float[]{(float) cap.x(), (float) (.5 * top), (float) cap.z(), (float) (.5 * OUTER * top), BURNT[0], BURNT[1], BURNT[2], (float) (1 - u * u * (3 - 2 * u))};
     }
 
     /**
@@ -309,7 +284,7 @@ public final class Mushroom {
     private static final double NECK = .4;
 
     /** The bell while the ball rolls up, by the same measures (est., by film of Fizeau, 11 kt on a tower, at 3-9 s): the lower part of the ball, that stays behind as its upper one goes up. It is there from so many seconds on. */
-    private static final double UNDER_YOUNG = .5, WIDE_YOUNG = 1.02, FLAT_YOUNG = .5, PARTS = 1.2;
+    private static final double UNDER_YOUNG = .5, WIDE_YOUNG = 1, FLAT_YOUNG = .5, PARTS = 1.2;
 
     /** Where the bell is at an age, as {@link #cap}, {@code pace} seconds of the law in one of the engine's; radius 0 until the ball begins to part. */
     public static DoubleFunction<Shape> bell(double kt, double hob, boolean surface, double pace, DoubleFunction<Shape> cap) {
@@ -323,22 +298,11 @@ public final class Mushroom {
     /** Of the bell's NO₂, what it has by then. */
     private static final double FIRST = .3;
 
-    /**
-     * presentation: the skirt of fire under the cap ({@link #hot}) while the cap is where {@code cap} is, where it is widest, by film of Grable at 5-9 s: it comes out of the ball's bottom while the ball
-     * begins to roll up and stays behind, some 720 m across all the while, so a tenth wider than the cap at first and as wide as it later. Radius 0: a burst too high to have one, or it is dark. {@code scale}: blocks to a metre.
-     */
-    public static Shape burning(MushroomModel.Shape s, double kt, double hob, boolean surface, Shape cap, double scale) {
-        double roll = MushroomModel.rollUp(s.t(), kt, surface), grown = MushroomModel.smooth(0, .22, roll), part = touches(kt, hob, surface);
-        double foot = Math.min(cap.y(), (hob + (.52 + .33 * roll) * s.capR()) * scale + (.1 + .25 * roll) * cap.radius()), y = cap.y() + (foot - cap.y()) * grown * part;
-        double wide = part > 0 && grown > 0 && hot(s.t(), kt, surface) > 0 ? (.7 + (.95 + .27 * Math.pow(1 - roll, 3) - .7) * grown * part) * cap.radius() : 0, along = y / cap.y();
-        return new Shape(Shape.Kind.BALL, along * cap.x(), y, along * cap.z(), 0, 0, 0, wide, 0, .55 * wide);
-    }
-
     private static List<Emitter> wake(Rise r) {
         MushroomModel.Shape s = r.law(1); double area = SHELL * s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale, over = GATHERS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
         DoubleFunction<Shape> bell = bell(r.kt, r.hob, r.surface, r.pace, r.cap()); double from = PARTS / r.pace, till = from + BEGINS / r.pace; Shape then = bell.apply(till);
         List<Emitter.Key> first = new ArrayList<>(), keys = new ArrayList<>();
-        for (int i = 0; i <= 12; i++) { double f = i / 12., t = from + f * (till - from); Shape at = bell.apply(t); first.add(new Emitter.Key(t, f, new Shape(at.kind(), at.x(), at.y(), at.z(), 0, 0, 0, .8 * at.radius(), 0, .8 * at.height()))); }
+        for (int i = 0; i <= 12; i++) { double f = i / 12., t = from + f * (till - from); Shape at = bell.apply(t); first.add(new Emitter.Key(t, f, new Shape(at.kind(), at.x(), at.y() + NECK * at.height(), at.z(), 0, 0, 0, .8 * at.radius(), 0, (.8 + NECK) * at.height()))); }
         for (int i = 0; i <= KEYS; i++) { double t = Math.max(r.age[i], till); if (t > r.age[i] && (i == KEYS || r.age[i + 1] <= till)) continue; Shape at = bell.apply(t);
             keys.add(new Emitter.Key(t, i == KEYS ? 1 : Math.min(1, (t - till) / over), new Shape(at.kind(), at.x(), at.y() + NECK * at.height(), at.z(), 0, 0, 0, .8 * at.radius(), 0, (.8 + NECK) * at.height()))); }
         double heat = WARM * r.scale * r.pace * r.pace * 4 / 3. * Math.PI * then.radius() * then.radius() * then.height();
@@ -356,7 +320,7 @@ public final class Mushroom {
     public static float[] fine(double kt, double hob, boolean surface, double scale, Shape cap, Shape bell) {
         double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * cap.radius(), low = bell.radius() > 0 ? bell.y() : cap.y() - cap.height(); float x = (float) cap.x(), z = (float) cap.z();
         DoubleUnaryOperator cell = cell(kt, hob, surface, scale); float widest = (float) (.95 * cell.applyAsDouble(cap.radius())); double by = ROOM * cap.radius(), of = ROOM * bell.radius();
-        return new float[]{.3f * x, .3f * z, -1, (float) low, (float) (3 * wide), (float) (.55 * wide),
+        return new float[]{.3f * x, .3f * z, -1, (float) low, (float) (3 * wide), (float) (.36 * wide),
                 x, z, (float) (low - by), (float) (cap.y() + cap.height() + by), (float) (cap.radius() + by), widest,
                 (float) bell.x(), (float) bell.z(), (float) (bell.y() - bell.height() - of), (float) (bell.y() + bell.height() + of), (float) (bell.radius() + of), widest};
     }
@@ -371,7 +335,7 @@ public final class Mushroom {
     }
 
     /** Of a surface burst's soil, what the air rushing in under a ball that did not touch the ground draws up in the stem (est., by film of Grable: a stem one does not see through). */
-    private static final double STEM = 1.5;
+    private static final double STEM = 3;
 
     /** Lift of the stem's hot dust for each cubic metre of the ball, m/s² (est.: under a high burst it comes up to the cloud by itself in some ten seconds). */
     private static final double HOT = 1.5;
@@ -387,7 +351,7 @@ public final class Mushroom {
     public static double touches(double kt, double hob, boolean surface) { return 1 - Math.clamp((hob / MushroomModel.shape(1, kt, Math.max(0, hob), surface).capR() - 1) / .4, 0., 1.); }
 
     /** The stem climbs so much faster than the cap under which it stands, and its radius of the ball's under a ball that lies on the ground (est., by film of Dog and of Grable at 12 s). */
-    private static final double CLIMBS = 1.7, SLIM = .17;
+    private static final double CLIMBS = 1.7, SLIM = .26;
     /** How long the ground feeds it, of the cap's roll-up (est.). */
     private static final double FEEDS = 4;
 

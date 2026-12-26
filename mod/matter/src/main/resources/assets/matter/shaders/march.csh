@@ -127,9 +127,10 @@ float met(float flame, float T, float light) {
 #include hot
 // Light of matter at a temperature, by day's white: the black body round the wavelengths of red, green and blue, each full on its own, as film takes it: red, orange, yellow, white.
 // presentation: FILM: red is two thirds full at this temperature, K; SOFT: light goes with this power of the black body's, or between white and black lay but 200 K; TORN: a knob, that has
-// shone longest, is so much cooler than the mean by its height, and what a crease lets out so much hotter: the crust breaks along the knobs, on film of Fizeau from the third second
-const float FILM = 1900., SOFT = .5, TORN = .6;
-vec3 burns(float kelvin) { return 1. - exp(-vec3(1., .22, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / max(kelvin, 300.)))); }
+// shone longest, is so much cooler than the mean by its height, and what a crease lets out so much hotter: the crust breaks along the knobs, on film of Fizeau from the third second; BLINDS:
+// burning gas hides what is behind it so many times more than its smoke does, or the sky stood lilac in its thin places
+const float FILM = 1900., SOFT = .5, TORN = .6, BLINDS = 3.;
+vec3 burns(float kelvin) { return 1. - exp(-vec3(1., .15, .012) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 3700.)))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young: middle and radius; how it tints the light it scatters, and how young it is, 0: none and none after it
 #endif
 void main() {
@@ -308,7 +309,7 @@ void main() {
             vec3 al = a.rgb / a.w, fire = vec3(0);
 #if defined(VAST) && !defined(FRONT)
             float out_ = 1.; for (int b = 0; b < 4 && HOT[b].w > 0.; b++) out_ *= 1. - inHot(b, EYE + d * s);
-            if (out_ < 1.) { fire = (1. - out_) * burns(HOTTEST * clamp((li.w - out_) / (1. - out_), 0., 1.) * (1. + TORN * CORE[0].z * heat)); li.w *= out_; }
+            if (out_ < 1.) { fire = (1. - out_) * burns(HOTTEST * clamp((li.w - out_) / (1. - out_), 0., 1.) * (1. + TORN * CORE[0].z * heat)); li.w *= out_; e *= 1. + BLINDS * fire.r; }
 #endif
 #if defined(VAST) && !defined(FRONT)
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1.1, 1.4, distance(EYE + d * s, SKIN[b].xyz) / max(SKIN[b].w, 1e-3))));

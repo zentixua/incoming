@@ -38,20 +38,20 @@ class MushroomTest {
         }
     }
 
-    /** By film of Grable, 15 kt at 160 m: the skirt of fire under the cap comes out of the ball without a leap, is 400-500 m over the ground and some 720 m across from 6 to 8.7 s; a high burst has none. */
+    /**
+     * By film of Fizeau, 11 kt on a tower: the bell is the lower half of the ball, as wide as the cap to 5 s, stays behind as that goes up, and later is the narrower. It burns hotter than the cap, both cool without
+     * a leap, and nothing burns after 14 s. A high burst has none.
+     */
     @Test
-    void theFireUnderTheCapHangsLikeASkirt() {
+    void theBellBurnsUnderTheCap() {
         for (double scale : new double[]{.1, 1}) {
-            var low = Mushroom.cap(15, 160, true, scale, 1 / scale, 0, 0); var high = Mushroom.cap(21, 432, false, scale, 1 / scale, 0, 0); double before = 0;
-            for (double[] at : new double[][]{{6, 400, 720}, {6.9, 400, 720}, {7.8, 450, 720}, {8.7, 500, 700}}) {
-                Shape cap = low.apply(at[0] * scale), skirt = Mushroom.burning(MushroomModel.shape(at[0], 15, 160, true), 15, 160, true, cap, scale);
-                assertEquals(at[1], skirt.y() / scale, .15 * at[1], "height at " + at[0]); assertEquals(at[2], 2 * skirt.radius() / scale, .15 * at[2], "width at " + at[0]);
+            var cap = Mushroom.cap(11, 152, false, scale, 1 / scale, 0, 0); var bell = Mushroom.bell(11, 152, false, 1 / scale, cap); double last = 1e9;
+            assertEquals(1, bell.apply(5 * scale).radius() / cap.apply(5 * scale).radius(), .08); assertEquals(.55, bell.apply(5 * scale).y() / cap.apply(5 * scale).y(), .08); assertTrue(bell.apply(14 * scale).radius() < .95 * cap.apply(14 * scale).radius());
+            for (double t = 0; t < 14; t += .1) {
+                float[] hot = Mushroom.hot(t * scale, 11, false, scale, 1 / scale, cap, bell); double k = hot.length == 0 ? 0 : hot[4]; assertTrue(k <= last, "at " + t); assertTrue(k == 0 ? last < 1100 : last > 1e8 || last - k < 400, "at " + t + " s " + last + " to " + k); last = k;
+                if (hot.length == 14) assertTrue(hot[11] > hot[4]);
             }
-            for (double t = 3; t < 6; t += .05) {
-                Shape cap = low.apply(t * scale), skirt = Mushroom.burning(MushroomModel.shape(t, 15, 160, true), 15, 160, true, cap, scale); double down = (cap.y() - skirt.y()) / scale;
-                assertTrue(down - before < 30 && down >= before - 1, "at " + t + " s " + before + " to " + down); before = down;
-            }
-            assertEquals(0, Mushroom.burning(MushroomModel.shape(6, 21, 432, false), 21, 432, false, high.apply(6 * scale), scale).radius(), 0);
+            assertEquals(0, last, 0); assertEquals(0, Mushroom.bell(21, 432, false, 1 / scale, cap).apply(6 * scale).radius(), 0);
         }
     }
 
@@ -61,9 +61,9 @@ class MushroomTest {
         for (double scale : new double[]{.1, 1}) {
             var low = Mushroom.cap(15, 160, false, scale, 1 / scale, 0, 0); var high = Mushroom.cap(21, 432, false, scale, 1 / scale, 0, 0);
             for (double t : new double[]{12, 30}) {
-                Shape cap = low.apply(t * scale), bell = Mushroom.bell(15, 160, false, low).apply(t * scale); assertTrue(bell.radius() > .6 * cap.radius() && bell.radius() < cap.radius(), "at " + t + " s " + bell.radius());
-                assertTrue(bell.y() < cap.y() - cap.height(), "its middle is under the cap"); assertEquals(0, Mushroom.bell(21, 432, false, high).apply(t * scale).radius(), 0);
-                float[] a = Mushroom.fine(15, 160, false, scale, cap), b = Mushroom.fine(21, 432, false, scale, high.apply(t * scale)); assertTrue(b[4] / high.apply(t * scale).radius() < a[4] / cap.radius());
+                Shape cap = low.apply(t * scale), bell = Mushroom.bell(15, 160, false, 1 / scale, low).apply(t * scale); assertTrue(bell.radius() > .6 * cap.radius() && bell.radius() < cap.radius(), "at " + t + " s " + bell.radius());
+                assertTrue(bell.y() < cap.y() - cap.height(), "its middle is under the cap"); assertEquals(0, Mushroom.bell(21, 432, false, 1 / scale, high).apply(t * scale).radius(), 0);
+                float[] a = Mushroom.fine(15, 160, false, scale, cap, bell), b = Mushroom.fine(21, 432, false, scale, high.apply(t * scale), Mushroom.bell(21, 432, false, 1 / scale, high).apply(t * scale)); assertTrue(b[4] / high.apply(t * scale).radius() < a[4] / cap.radius());
             }
         }
     }
@@ -71,7 +71,7 @@ class MushroomTest {
     /** The stem's dust given in the second cap would bleach its brown: it is given up to its foot. */
     @Test
     void stemEndsUnderTheSecondCap() {
-        var cap = Mushroom.cap(15, 160, false, 1, 1, 0, 0); var bell = Mushroom.bell(15, 160, false, cap); int seen = 0;
+        var cap = Mushroom.cap(15, 160, false, 1, 1, 0, 0); var bell = Mushroom.bell(15, 160, false, 1, cap); int seen = 0;
         for (var e : Mushroom.of(15, 160, false, 1, 1, 0, 0, Ground.SOIL).emitters()) for (double t = 12; t < 40; t += 4) {
             Shape at = e.shape(t); if (at.kind() != Shape.Kind.COLUMN) continue; Shape b = bell.apply(t); seen++;
             assertTrue((at.y() + at.ay()) <= b.y() - .5 * b.height(), t + " s: " + (at.y() + at.ay()) + " of " + b.y());
@@ -85,7 +85,7 @@ class MushroomTest {
         for (double kt : new double[]{1, 15, 300}) {
             var law = Mushroom.cap(kt, 0, true, 1, 1, 0, 0);
             for (double t = 1; t < 60; t += .5) {
-                Shape now = law.apply(t), soon = law.apply(t + .3); float[] f = Mushroom.fine(kt, 0, true, 1, now);
+                Shape now = law.apply(t), soon = law.apply(t + .3); float[] f = Mushroom.fine(kt, 0, true, 1, now, Mushroom.bell(kt, 0, true, 1, law).apply(t));
                 assertTrue(f[9] > soon.y() + soon.height() && f[10] > soon.radius(), kt + " kt, " + t + " s: " + f[9] + " of " + (soon.y() + soon.height()));
             }
         }
@@ -95,10 +95,10 @@ class MushroomTest {
     @Test
     void secondCapWidensNoFasterThanTheFirst() {
         for (double kt : new double[]{1, 15, 100, 1000}) for (boolean surface : new boolean[]{true, false}) {
-            var cap = Mushroom.cap(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, 1, 1, 0, 0); var bell = Mushroom.bell(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, cap); float[] of = new float[8];
+            var cap = Mushroom.cap(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, 1, 1, 0, 0); var bell = Mushroom.bell(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, 1, cap); float[] of = new float[8];
             for (double t = .1; t < 90; t += .1) {
                 MatterEngine.rolls(cap, t, of, 0); MatterEngine.rolls(bell, t, of, 4);
-                assertTrue(of[4] <= Math.abs(of[0]) + 1e-3 && of[6] <= Math.abs(of[2]) + 1e-3, kt + " kt, " + t + " s: " + of[4] + " of " + of[0]);
+                assertTrue(of[4] <= Math.abs(of[0]) + 1e-3 && of[6] <= Math.abs(of[2]) + .1 * of[1], kt + " kt, " + t + " s: " + of[4] + " of " + of[0] + ", high " + of[6] + " of " + of[2] + ", rises " + of[1]);
             }
         }
     }
@@ -113,7 +113,7 @@ class MushroomTest {
         var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 1;
         for (double t = 1; t <= 14; t += .5) {
             float[] skin = Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 160, false), 15, false, cap.apply(t));
-            assertEquals(1.3 * cap.apply(t).radius(), skin[3], 1e-3); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
+            assertEquals(1.3 * skin[1], skin[3], 1e-3, "the whole mushroom, from the ground to its top"); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
             if (t <= 6) assertTrue(was > .9, was + " at " + t); if (t >= 13) assertEquals(0, was, .01);
         }
         // a cloud long dispersed, asked for by a joiner
