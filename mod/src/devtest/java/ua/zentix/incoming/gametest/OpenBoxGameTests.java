@@ -49,8 +49,9 @@ public final class OpenBoxGameTests {
             }
             if (swept.equals(step)) open++;
         }
-        // boxes whose reach misses the row (blocks every 2 m along x: a box needs one block of air around its whole step)
-        h.assertTrue(clear > open / 10, "shortcut answered " + clear + " of " + open + " unchanged steps");
+        // a shortcut that asks for a block of air around the whole step answers one in seven, this one four in ten
+        Incoming.LOG.info("Open box: {} of {} unchanged steps answered", clear, open);
+        h.assertTrue(clear > open / 3, "shortcut answered " + clear + " of " + open + " unchanged steps");
         Vec3 sky = Vec3.atLowerCornerOf(base).add(0, 40, 0);
         h.assertTrue(OpenBox.clear(level, sky.x, sky.y, sky.z, sky.x + 0.2, sky.y + 0.2, sky.z + 0.2, 0.3, -0.5, 0.1), "open sky not clear");
         h.succeed();

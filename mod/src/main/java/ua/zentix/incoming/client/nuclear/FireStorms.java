@@ -81,7 +81,7 @@ public final class FireStorms {
             a.storm.gate(was + GATE_RATE * (a.storm.trust() - was));
         }
         if (level != null && level.getGameTime() % GIVE_TICKS == 0 && level.getGameTime() != given) { given = level.getGameTime(); for (ClientNuclear.Active a : all) smoke(a, given); }
-        if (level == null) return;
+        if (level == null || !ClientNuclear.surveys()) return;
         // fuel survey: FireStorm.TICK_BUDGET cells for all storms together in even shares, the youngest first (what one
         // leaves goes to the older); surveyed zones read nothing
         SURVEYS.clear();

@@ -141,4 +141,13 @@ class OpenAirTest {
         assertFalse(OpenAir.kept(7, 7, false), "another eye or world");
         assertFalse(OpenAir.kept(-1, 0, true), "a view not brought yet");
     }
+
+    @Test
+    void cellsOfALightLayerAreReadAsTheGameReadsThem() {
+        var layer = new net.minecraft.world.level.chunk.DataLayer();
+        var random = new java.util.Random(3);
+        for (int i = 0; i < 4096; i++) layer.set(i & 15, i >> 8, i >> 4 & 15, random.nextInt(16));
+        byte[] bytes = layer.getData();
+        for (int i = 0; i < 4096; i++) assertEquals(layer.get(i & 15, i >> 8, i >> 4 & 15), OpenAir.nibble(bytes, i));
+    }
 }
