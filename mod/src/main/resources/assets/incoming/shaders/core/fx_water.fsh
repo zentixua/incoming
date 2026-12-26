@@ -207,12 +207,16 @@ void main() {
     float shaken = Shift.x * Pixel * length(ray.xz), sea = WaterParams.y;
     bool lod = length(p.xz) > WaterParams.x, moved = shaken > Shift.y, unsure = lod || moved;
     bool sure = level && surfaceBand(h, tol, jitter, Pack.x, Pack.w) > 0.5;
-    bool atSea = lod && (p.y < sea ? o.y > sea || level && p.y > sea - 1.2 : level && p.y < sea + 0.15 + shaken);
+    // below the sea all that is seen from above it; else level ground near it
+    bool atSea = lod && p.y < sea && o.y > sea;
+    if (lod && level && p.y > sea - 1.2 && p.y < sea + 0.15 + shaken) atSea = true;
     bool water = sure || atSea || level && moved && fromTop(h) < shaken + tol + Pack.x;
     if (atSea && o.y > sea && (!sure || moved)) {
         // distant terrain at sea level or below: LOD lacking water depth shows bed; water above it at surface. A height the jitter moves has its place on
         // that surface too, or the ring would tremble
-        p = o + (p - o) * (p.y < o.y ? min((sea - o.y) / (p.y - o.y), 1.5) : 1.0);
+        float to = 1.0;
+        if (p.y < o.y) to = min((sea - o.y) / (p.y - o.y), 1.5);
+        p = o + (p - o) * to;
     }
     if (!water) discard;
 
@@ -231,7 +235,9 @@ void main() {
         // where nothing is known of the water, only what the height itself says is water
         float wet = 1.0;
         if (unsure) {
-            float told = atSea ? Known[i] > 0.0 ? smoothstep(0.0, 0.5, waterAt(i, rel)) : 1.0 : sure && !moved ? 1.0 : 0.0;
+            float told = 0.0;
+            if (atSea || sure && !moved) told = 1.0;
+            if (atSea && Known[i] > 0.0) told = smoothstep(0.0, 0.5, waterAt(i, rel));
             wet = mix(told, smoothstep(0.25, 0.75, near.r), near.g);
         }
         if (wet <= 0.0) continue;
