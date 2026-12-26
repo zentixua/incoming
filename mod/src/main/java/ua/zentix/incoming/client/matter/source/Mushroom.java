@@ -54,7 +54,7 @@ public final class Mushroom {
      */
     public static MatterSource of(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ, Ground earth) {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
-        double soil = MushroomModel.soil(kt, hob, surface) * touches(kt, hob, surface); if (soil > 1e-3 && earth != Ground.WATER) all.add(soil(r, soil, earth)); if (soil < 1 && nearGround(r) > 0 && earth != Ground.WATER) all.add(stem(r, soil, earth));
+        double soil = MushroomModel.soil(kt, hob, surface) * touches(kt, hob, surface); if (soil > 1e-3 && earth != Ground.WATER) all.add(soil(r, soil, earth)); if (soil < 1 && nearGround(r) > 0 && earth != Ground.WATER) all.addAll(stem(r, soil, earth));
         if (earth == Ground.WATER) all.addAll(water(r));
         if (earth.nuclear() != null) all.addAll(bank(r, earth)); all.add(gas(r)); if (touches(kt, hob, surface) > 0) all.addAll(wake(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.addAll(drops(r, earth == Ground.WATER));
         return MatterSource.of(all);
@@ -271,7 +271,7 @@ public final class Mushroom {
     /** Within the ball during its first second: what stood out over it was a black ring round the fire. */
     private static List<Emitter.Key> inside(Rise r) {
         DoubleFunction<Shape> cap = r.cap(); List<Emitter.Key> keys = new ArrayList<>();
-        for (int i = 0; i <= 10; i++) { double t = i / 10. / r.pace; Shape at = cap.apply(t); keys.add(new Emitter.Key(t, i / 10., Shape.ball(at.x(), at.y() + .05 * at.radius(), at.z(), .65 * at.radius()))); }
+        for (int i = 0; i <= 10; i++) { double t = i / 10. / r.pace; Shape at = cap.apply(t); keys.add(new Emitter.Key(t, i / 10., Shape.ball(at.x(), at.y() + .05 * at.radius(), at.z(), .85 * at.radius()))); }
         return keys;
     }
 
@@ -362,18 +362,32 @@ public final class Mushroom {
     private static double slim(double near) { return SLIM * near; }
 
     /**
-     * Dust under a ball that passed over the ground, stirred up by its wave and drawn up after it: the stem. It grows from the ground into the wake as a column of one width, till it
+     * The stem is no pipe but some strands of dust that stand close: how many beside the middle one, how thick each and how far out it stands at the top and at the foot, where they part, of the stem's radius
+     * (est., by film of Fizeau, 6 to 20 s: a dark core with paler strands beside it, wider at the ground, its edge never straight).
+     */
+    private static final int STRANDS = 6;
+    private static final double HEART = .62, STRAND = .4, CLOSE = .55, PARTED = .95;
+
+    /**
+     * Dust under a ball that passed over the ground, stirred up by its wave and drawn up after it: the stem. It grows from the ground into the wake, till it
      * comes up to the cloud and follows it. The higher the burst, the less dust and the thinner. A ball on the ground ({@code part} 1) has it in its {@link #soil}.
      */
-    private static Emitter stem(Rise r, double part, Ground earth) {
+    private static List<Emitter> stem(Rise r, double part, Ground earth) {
         double rf = r.law(1).capR(), near = nearGround(r), kg = STEM * (1 - part) * near * near * SOIL * r.kt * r.scale * r.scale, until = FEEDS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
         double lift = near * HOT * 4 / 3. * Math.PI * rf * rf * rf * Math.pow(r.scale, 4) * r.pace * r.pace; DoubleFunction<Shape> cap = r.cap(), bell = bell(r.kt, r.hob, r.surface, r.pace, cap); double from = r.hob * r.scale;
-        List<Emitter.Key> keys = new ArrayList<>(); int n = 16;
-        for (int i = 0; i <= n; i++) {
-            Shape c = cap.apply(until * i / n), b = bell.apply(until * i / n); double wide = slim(near) * c.radius(), top = Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, b.radius() > 0 ? b.y() - .7 * b.height() : c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
-            keys.add(new Emitter.Key(until * i / n, (double) i / n, Shape.column(0, 0, 0, lean * c.x(), top, lean * c.z(), wide)));
+        Amounts all = earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE).plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)); List<Emitter> strands = new ArrayList<>(); java.util.Random random = new java.util.Random(31); int n = 16;
+        double whole = HEART * HEART + STRANDS * STRAND * STRAND;
+        for (int j = 0; j <= STRANDS; j++) {
+            boolean core = j == 0; double turn = 2 * Math.PI * (j + .7 * random.nextDouble()) / STRANDS, out = core ? 0 : .8 + .4 * random.nextDouble(), thick = core ? HEART : STRAND * (.8 + .4 * random.nextDouble()), late = core ? 1 : .75 + .25 * random.nextDouble();
+            List<Emitter.Key> keys = new ArrayList<>();
+            for (int i = 0; i <= n; i++) {
+                Shape c = cap.apply(until * i / n), b = bell.apply(until * i / n); double wide = slim(near) * c.radius(), top = late * Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, b.radius() > 0 ? b.y() - .7 * b.height() : c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
+                double x = out * wide * Math.cos(turn), z = out * wide * Math.sin(turn), foot = PARTED, in = CLOSE - PARTED;
+                keys.add(new Emitter.Key(until * i / n, (double) i / n, Shape.column(foot * x, 0, foot * z, lean * c.x() + in * x, top, lean * c.z() + in * z, thick * wide)));
+            }
+            strands.add(new Emitter(all.times((core ? HEART * HEART : STRAND * STRAND) / whole), keys, earth.dust, .2, 6 + 70 * j));
         }
-        return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE).plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)), keys, earth.dust, .2, 6);
+        return strands;
     }
 
     /** Heaps of the bank of dust round the foot, and how far out they stand, of the ball's radius (est., by film of Grable: twice the cap's width at 12 s, 230 m high). */
