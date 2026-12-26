@@ -26,7 +26,7 @@ class CopyLightTest {
             CopyLight light = new CopyLight(SECTIONS);
             light.skyLight(opacity, new int[opacity.length]);
             int[] all = every(opacity);
-            for (int i = 0; i < all.length; i++) assertEquals(all[i], light.sky[i >> 12][i & 4095], "cell " + i + " of round " + round);
+            for (int i = 0; i < all.length; i++) assertEquals(all[i], light.sky[i], "cell " + i + " of round " + round);
         }
     }
 
