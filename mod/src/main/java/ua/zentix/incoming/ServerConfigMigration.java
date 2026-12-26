@@ -16,10 +16,10 @@ public record ServerConfigMigration(ModConfigSpec delegate) implements IConfigSp
      */
     private static final String OLD_RESTORE = "grid.restore_minutes", RESTORE = "grid.restore_hours";
     /**
-     * The GAME wave default rose from 0.25 to 0.35, then to 0.6. Only a file whose preset is not CUSTOM moves: there the
-     * value is inert, so 0.25 or 0.35 is an old default left in the file, not a choice in effect; under CUSTOM it is the wave
+     * The GAME wave default rose from 0.25 to 0.35 (Artem, 19.11). Only a file whose preset is not CUSTOM moves: there the
+     * value is inert, so 0.25 is the old default left in the file, not a choice in effect; under CUSTOM 0.25 is the wave
      * the world runs and stays. And only once: the key's comment must come from an older jar; the spec's correction then
-     * rewrites it, so a 0.35 a player sets afterwards stays too.
+     * rewrites it, so a 0.25 a player sets afterwards stays too.
      */
     private static final String WAVE = "nuclear.wave_speed", PRESET = "scale.scale_preset";
 
@@ -35,7 +35,7 @@ public record ServerConfigMigration(ModConfigSpec delegate) implements IConfigSp
     }
 
     private boolean oldWaveDefault(UnmodifiableCommentedConfig config) {
-        if (!(config.get(WAVE) instanceof Number n) || !IncomingConfig.OLD_GAME_WAVE_SPEEDS.contains(n.doubleValue())) return false;
+        if (!(config.get(WAVE) instanceof Number n) || n.doubleValue() != IncomingConfig.OLD_GAME_WAVE_SPEED) return false;
         Object preset = config.get(PRESET);
         if (preset != null && IncomingConfig.ScalePreset.CUSTOM.name().equalsIgnoreCase(preset.toString())) return false;
         String written = config.getComment(WAVE), current = delegate.getSpec().<ModConfigSpec.ValueSpec>get(WAVE).getComment();

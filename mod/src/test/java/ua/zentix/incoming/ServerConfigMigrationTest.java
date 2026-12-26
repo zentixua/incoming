@@ -63,8 +63,8 @@ class ServerConfigMigrationTest {
     }
 
     /**
-     * The GAME wave default rose from 0.25 to 0.35 and to 0.6: a file an older jar wrote with an old default takes the new one
-     * once; a value set by hand stays, and so does an old default set after this jar rewrote the key's comment.
+     * The GAME wave default rose from 0.25 to 0.35: a file an older jar wrote with the old default takes the new one
+     * once; a value set by hand stays, and so does 0.25 set after this jar rewrote the key's comment.
      */
     @Test
     void oldWaveDefaultMovesOnceHandValuesStay() {
@@ -73,13 +73,12 @@ class ServerConfigMigrationTest {
         assertFalse(migration.isCorrect(config));
         migration.correct(config);
         assertEquals(IncomingConfig.GAME_WAVE_SPEED, config.<Number>get("nuclear.wave_speed").doubleValue(), 1e-12);
-        CommentedConfig last = new TomlParser().parse(old.replace("0.25", "0.35"));
-        migration.correct(last);
-        assertEquals(IncomingConfig.GAME_WAVE_SPEED, last.<Number>get("nuclear.wave_speed").doubleValue(), 1e-12, "the default of 3.14-3.15 too");
+        assertEquals(0.35, IncomingConfig.GAME_WAVE_SPEED, 1e-12, "Artem's GAME wave, 19.11");
+        assertEquals(0.35, IncomingConfig.ScalePreset.GAME.wave(0.25), 1e-12);
 
         CommentedConfig fresh = new TomlParser().parse("");
         migration.correct(fresh);
-        assertEquals(IncomingConfig.GAME_WAVE_SPEED, fresh.<Number>get("nuclear.wave_speed").doubleValue(), 1e-12, "new default");
+        assertEquals(0.35, fresh.<Number>get("nuclear.wave_speed").doubleValue(), 1e-12, "new default");
 
         CommentedConfig hand = new TomlParser().parse(old.replace("0.25\n", "0.2\n"));
         migration.correct(hand);
@@ -93,14 +92,14 @@ class ServerConfigMigrationTest {
         assertEquals(0.25, reloaded.<Number>get("nuclear.wave_speed").doubleValue(), 1e-12);
     }
 
-    /** Under CUSTOM an old default is the wave the world runs: kept, with or without an old comment. */
+    /** Under CUSTOM the 0.25 is the wave the world runs: kept, with or without an old comment. */
     @Test
     void customWaveStays() {
         // the spec reads the enum ignoring case (NAME_IGNORECASE): "custom" runs as CUSTOM too
         for (String preset : new String[]{"CUSTOM", "custom"}) for (String comment : new String[]{"", "\t#Works with scale.scale_preset = CUSTOM. (0.25 is the GAME preset).\n"}) {
-            CommentedConfig config = new TomlParser().parse("[scale]\nscale_preset = \"" + preset + "\"\n[nuclear]\n" + comment + "\twave_speed = 0.35\n");
+            CommentedConfig config = new TomlParser().parse("[scale]\nscale_preset = \"" + preset + "\"\n[nuclear]\n" + comment + "\twave_speed = 0.25\n");
             migration.correct(config);
-            assertEquals(0.35, config.<Number>get("nuclear.wave_speed").doubleValue(), 1e-12);
+            assertEquals(0.25, config.<Number>get("nuclear.wave_speed").doubleValue(), 1e-12);
             assertTrue(migration.isCorrect(config));
         }
     }

@@ -29,12 +29,12 @@ public final class IncomingConfig {
 
     /**
      * Distant nuclear-wave speed in {@link ScalePreset#GAME}, as a fraction of sound speed: not physical — the server
-     * has more time for ruins, and the rolling wall is visible. As fast as it can be and still be watched as it comes: at 0.35 it crawled
-     * beside the wave of Silo S3E09.
+     * has more time for ruins, and the rolling wall is visible (Artem's decisions: 0.25 on 18.10, 0.35 on 19.11, the
+     * value his servers run).
      */
-    public static final double GAME_WAVE_SPEED = 0.6;
-    /** {@link #GAME_WAVE_SPEED} of older versions: configs still holding one move to the new default ({@code ServerConfigMigration}). */
-    public static final java.util.Set<Double> OLD_GAME_WAVE_SPEEDS = java.util.Set.of(0.25, 0.35);
+    public static final double GAME_WAVE_SPEED = 0.35;
+    /** {@link #GAME_WAVE_SPEED} before 3.14.0: configs still holding it move to the new default ({@code ServerConfigMigration}). */
+    public static final double OLD_GAME_WAVE_SPEED = 0.25;
 
     /**
      * Scale preset (a map-scale setting): flight speed, distant nuclear-wave speed and nuclear radii
@@ -231,7 +231,7 @@ public final class IncomingConfig {
             nukeEffectsScale = b.comment("Works with scale.scale_preset = CUSTOM. Scale of all radii: 1.0 is true to life (1 block = 1 m); lower for small worlds.")
                     .translation("incoming.config.nuke_effects_scale").defineInRange("effects_scale", 1.0, 0.005, 1.0);
             nukeWaveSpeed = b.comment("Works with scale.scale_preset = CUSTOM. Speed of the blast wave and its dust wall away from the fireball,",
-                            "as a share of the speed of sound (1.0 is true to life, 0.6 is the GAME preset). Lower is not true to life: it",
+                            "as a share of the speed of sound (1.0 is true to life, 0.35 is the GAME preset). Lower is not true to life: it",
                             "gives the server more time to build ruins ahead of the wave and lets players watch the wall roll in. Near the",
                             "fireball the wave is always true to life; beyond the dust wall only the sound travels on, at the speed of sound.")
                     .translation("incoming.config.nuke_wave_speed").defineInRange("wave_speed", GAME_WAVE_SPEED, 0.15, 1.0);

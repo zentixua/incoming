@@ -186,7 +186,7 @@ public final class RuinSettleScaleGameTests {
         return Math.hypot(pos.x - Math.floor(d.burst().x / 16), pos.z - Math.floor(d.burst().z / 16));
     }
 
-    /** 1000 kt ground burst, real radii, wave 0.35 of sound speed. */
+    /** 1000 kt ground burst, real radii, wave 0.35 of sound speed (GAME preset). */
     static Detonation detonation(int id, ChunkPos gz, long time) {
         return new Detonation(id, new Vec3(gz.getMiddleBlockX(), 65, gz.getMiddleBlockZ()), 65, 1000, true, time, 0, 0, 20000, 42 + id, 1f, false, 0.35f, 0, false);
     }
