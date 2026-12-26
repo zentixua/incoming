@@ -52,7 +52,9 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
 - We supply light (null = black LODs): loaded chunks from the light engine (missing sky layer above terrain = 15),
   copies from `compat/CopyLight` over their own blocks (disk light keeps a dark district lit); copy engine light layers
   (`getData` fills a uniform one).
-- Copies are built on two threads of the lowest priority (`VoxyLods.BUILDERS`): a wave changes a city's chunks by the thousand, and in the game's pool they held every core.
+- A nuclear wave changes a city's chunks by the thousand, and every core goes to them unless held back. Copies are built on two threads (`VoxyLods.BUILDERS`; their low priority counts
+  on Windows only, Java ignores it on Linux). A player gets ≤ `CHUNKS_A_TICK`, by squares (`TILE`), nearest first: Voxy meshes each again on all cores. The flash's marks go with the ruins
+  (`RuinPlan.applyFlash`, `far`), not before them.
 - Send empty sections too (air erases a fallen tower). A disk copy (`LodSections.DiskCopy`, only from `FarLods.build`,
   which fingerprints disk first) starts one section below its lowest changed section plus all sky-lit ones beneath
   (`LodSections.from`); copies equal to disk and loaded chunks go whole. Limits, unseen from above ground: a chunk Voxy

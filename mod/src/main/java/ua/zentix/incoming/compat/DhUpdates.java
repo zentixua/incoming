@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.minecraft.server.level.ServerLevel;
@@ -62,6 +63,8 @@ public final class DhUpdates {
     private final Long2LongLinkedOpenHashMap due = new Long2LongLinkedOpenHashMap();
     /** Chunk → a later mark than the nearest in {@link #due}: after sending, the chunk waits for it again. */
     private final Long2LongOpenHashMap later = new Long2LongOpenHashMap();
+    /** Marks in {@link #due} that the chunk's next change takes along ({@link #markUnlessMore}). */
+    private final LongOpenHashSet lone = new LongOpenHashSet();
     /** Chunk → tick of the last send (older than {@link #RESEND} — forgotten). */
     private final Long2LongOpenHashMap sent = new Long2LongOpenHashMap();
     /** At most four asynchronous reads; marks remain pending until a fresh copy is delivered. */
@@ -139,6 +142,7 @@ public final class DhUpdates {
         u.test = sink != null;
         if (sink == null) {
             u.due.clear();
+            u.lone.clear();
             u.unloaded.clear();
             u.later.clear();
             u.offered.clear();
@@ -157,6 +161,10 @@ public final class DhUpdates {
         if (read != null) read.obsolete = true; // A later change must not reuse the previous save's result.
         Long2LongLinkedOpenHashMap due = u.due;
         long key = pos.toLong();
+        if (u.lone.remove(key)) {
+            due.put(key, at);
+            return;
+        }
         // a repeated mark does not postpone the early one, it queues behind it: after sending, the chunk waits for that
         // one too
         if (!due.containsKey(key)) {
@@ -167,6 +175,20 @@ public final class DhUpdates {
         if (at < was) due.put(key, at);
         long last = Math.max(was, at);
         if (last > due.get(key) && last > u.later.get(key)) u.later.put(key, last);
+    }
+
+    /**
+     * The same for a change that the chunk's next one soon follows, as its ruins follow the flash: it goes with that one, at its time, and by itself at {@code at} if none comes.
+     */
+    public static void markUnlessMore(ServerLevel level, ChunkPos pos, long at) {
+        DhUpdates u = active(level);
+        if (u == null) return;
+        SavedRead read = u.unloaded.get(pos.toLong());
+        if (read != null) read.obsolete = true;
+        long key = pos.toLong();
+        if (u.due.containsKey(key)) return;
+        u.due.put(key, at);
+        u.lone.add(key);
     }
 
     /** {@link #mark} of all chunks of the square around {@code centre} with radius {@code reach} blocks. */
@@ -350,6 +372,7 @@ public final class DhUpdates {
                         if (chunk == null) {
                             // No final saved blocks exist here (markArea also covers untouched world-edge chunks).
                             it.remove();
+                            lone.remove(key);
                             later.remove(key);
                             continue;
                         }
@@ -361,6 +384,7 @@ public final class DhUpdates {
                 }
             }
             it.remove();
+            lone.remove(key);
             if (later.containsKey(key)) {
                 long next = later.remove(key);
                 if (next > now) pending.add(key, next);

@@ -108,6 +108,13 @@ public final class VoxyLods {
      * 3.5 MiB a tick, 70 MiB/s of sections at 20 TPS (about 7.7 MB/s on the wire at {@link #WIRE_RATIO}).
      */
     static final int STOCK_BYTES = 7 << 19;
+    /**
+     * Chunks a player gets in a tick at most. Voxy builds the mesh of each anew on every core it has, some 26 ms of a laptop's processor a chunk (RTX 4060 laptop, a city under 15 kt,
+     * 26.12.2026: 13 911 chunks in 26 s held all cores at 91-99 % for ten seconds, 8 FPS).
+     */
+    static final int CHUNKS_A_TICK = 12;
+    /** Side of a square of chunks sent together, as a power of two: its neighbours share meshes, which are then built once and not for each of them. */
+    static final int TILE = 3;
     /** Section bytes one pump task writes before it yields the event loop to other connections and game packets. */
     static final int PUMP_BYTES = 256 * 1024;
     /**
@@ -213,7 +220,7 @@ public final class VoxyLods {
 
         /** Server thread, every tick: top up the event loop's stock and let it send. Never waits for the network. */
         void drain() {
-            stockUp();
+            stockUp(CHUNKS_A_TICK);
             if (!stock.isEmpty()) schedulePump();
         }
 
@@ -226,16 +233,46 @@ public final class VoxyLods {
             });
         }
 
-        /** Server thread. */
         void stockUp() {
-            for (Iterator<S2C.VoxyChunk> q = queue.values().iterator(); q.hasNext() && stockBytes.get() < STOCK_BYTES; ) {
-                S2C.VoxyChunk packet = q.next();
-                q.remove();
-                bytes -= packet.sections().length;
-                stock.add(packet);
-                stockBytes.addAndGet(packet.sections().length);
+            stockUp(Integer.MAX_VALUE);
+        }
+
+        /** Server thread: up to {@code most} chunks, square by square ({@link #TILE}), the nearest to the player first. */
+        private void stockUp(int most) {
+            while (most > 0 && !queue.isEmpty() && stockBytes.get() < STOCK_BYTES) {
+                long tile = nearestTile();
+                for (Iterator<Map.Entry<Long, S2C.VoxyChunk>> q = queue.entrySet().iterator(); q.hasNext() && most > 0 && stockBytes.get() < STOCK_BYTES; ) {
+                    Map.Entry<Long, S2C.VoxyChunk> e = q.next();
+                    if (tile(e.getKey()) != tile) continue;
+                    S2C.VoxyChunk packet = e.getValue();
+                    q.remove();
+                    bytes -= packet.sections().length;
+                    stock.add(packet);
+                    stockBytes.addAndGet(packet.sections().length);
+                    most--;
+                }
             }
         }
+
+        private static long tile(long chunk) {
+            return ChunkPos.asLong(ChunkPos.getX(chunk) >> TILE, ChunkPos.getZ(chunk) >> TILE);
+        }
+
+        /** Of the waiting chunks' squares, the nearest to the player; of equal ones, the one that waits longest. */
+        private long nearestTile() {
+            long best = 0, least = Long.MAX_VALUE;
+            for (long chunk : queue.keySet()) {
+                long tile = tile(chunk), dx = ChunkPos.getX(tile) - (atX >> TILE), dz = ChunkPos.getZ(tile) - (atZ >> TILE), far = dx * dx + dz * dz;
+                if (far < least) {
+                    least = far;
+                    best = tile;
+                }
+            }
+            return best;
+        }
+
+        /** Chunk the player is in. */
+        private int atX, atZ;
 
         long stockBytes() {
             return stockBytes.get();
@@ -531,6 +568,8 @@ public final class VoxyLods {
                 viewer.staleBudget = STALE_PER_SECOND;
                 if (LodDiag.ON) viewer.diagSecond(p.getGameProfile().getName(), p.connection.latency());
             }
+            viewer.atX = p.chunkPosition().x;
+            viewer.atZ = p.chunkPosition().z;
             viewer.drain();
         }
         long now = server.getTickCount();

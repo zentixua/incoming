@@ -771,7 +771,7 @@ public final class RuinPlan {
             // blocks outside plan positions checked before writes: afterward chunk different. Flash layer makes chunk differ
             // from pre-flash plan snapshot, so rescan plan columns from chunk
             standing = standing(level, chunk, budget);
-            write(level, chunk, t, flash == null && cells.length > 0 && standing == null && sameBlocks(chunk), standing);
+            write(level, chunk, t, flash == null && cells.length > 0 && standing == null && sameBlocks(chunk), standing, level.getGameTime());
         } else if (recoloured) {
             DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
         }
@@ -785,6 +785,9 @@ public final class RuinPlan {
         if (ctx != null) ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash());
         return true;
     }
+
+    /** How long after the wave a chunk's flash alone goes to the distant terrain where no ruins take it along, ticks: more than the ruins may lag. */
+    private static final int FAR_WAITS = 40;
 
     /**
      * Apply flash layer ({@link RuinPlanner#flash}) at flash, before wave ({@link FlashScorch}; server
@@ -803,10 +806,12 @@ public final class RuinPlan {
         boolean shotCurrent = ctx.beforeFlash(level, chunk);
         boolean recoloured = biomes != null && ScorchedBiomes.write(level, chunk, biomes);
         Int2IntOpenHashMap standing = standing(level, chunk, budget);
+        // the distant terrain gets the chunk once, with its ruins: given with the light's marks too, a city's thousands of chunks were built twice within seconds
+        long far = Math.max(level.getGameTime(), FlashScorch.deadline(d, chunk.getPos()) + FAR_WAITS);
         if (cells.length > 0) {
-            write(level, chunk, t, standing == null && sameBlocks(chunk), standing);
+            write(level, chunk, t, standing == null && sameBlocks(chunk), standing, far);
         } else if (recoloured) {
-            DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
+            DhUpdates.markUnlessMore(level, chunk.getPos(), far);
         }
         ctx.flashed(chunk, this, shotCurrent);
         ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash());
@@ -879,8 +884,9 @@ public final class RuinPlan {
     /**
      * @param untouched chunk blocks same as plan snapshot ({@link #sameBlocks}) and all of the plan is written
      * @param standing  positions left as they are ({@link #standing})
+     * @param far       tick from which the distant terrain gets the chunk
      */
-    private void write(ServerLevel level, LevelChunk chunk, long t, boolean untouched, @Nullable Int2IntOpenHashMap standing) {
+    private void write(ServerLevel level, LevelChunk chunk, long t, boolean untouched, @Nullable Int2IntOpenHashMap standing, long far) {
         PHASES[0] += System.nanoTime() - t;
         t = System.nanoTime();
         // One write in phases, each loop its own small method (Write), so a deoptimisation on a branch first taken at the
@@ -913,7 +919,8 @@ public final class RuinPlan {
         if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed);
         // Distant Horizons LOD: ruins with wave, not next chunk save
         long dh = System.nanoTime();
-        DhUpdates.mark(level, w.pos, level.getGameTime());
+        if (far > level.getGameTime()) DhUpdates.markUnlessMore(level, w.pos, far);
+        else DhUpdates.mark(level, w.pos, far);
         long took = System.nanoTime() - t;
         dh = System.nanoTime() - dh;
         PHASES[4] += took;

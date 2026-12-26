@@ -6,6 +6,8 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.net.S2C;
 
@@ -279,6 +281,29 @@ class VoxyLodsTest {
             assertEquals(1, client.chunks.size(), "no acknowledgement, no second window");
             client.ackAll(viewer);
             assertEquals(2, client.chunks.size());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    /** A tick brings no more than Voxy meshes without taking every core, and the square of chunks nearest to the player first. */
+    @Test
+    void aTickSendsFewChunksNearestSquareFirst() {
+        EmbeddedChannel channel = new EmbeddedChannel();
+        try {
+            Receiver client = new Receiver();
+            VoxyLods.Viewer viewer = new VoxyLods.Viewer(channel, client);
+            for (int i = 0; i < 64; i++) {      // far and near by turns
+                for (int x : new int[]{800 + i % 8, i % 8}) viewer.offer(ChunkPos.asLong(x, i / 8), new S2C.VoxyChunk(Level.OVERWORLD.location(), x, i / 8, new byte[64]));
+            }
+            for (int sent = 0; sent < 128; ) {
+                viewer.drain();
+                channel.runPendingTasks();
+                int now = client.chunks.size();
+                assertEquals(Math.min(VoxyLods.CHUNKS_A_TICK, 128 - sent), now - sent);
+                sent = now;
+            }
+            assertTrue(client.chunks.subList(0, 64).stream().allMatch(c -> c.x() < 8), "the near square goes whole before the far one");
         } finally {
             channel.finishAndReleaseAll();
         }

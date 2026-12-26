@@ -133,6 +133,23 @@ public final class DhGameTests {
         });
     }
 
+    /** What the flash changed goes to the distant terrain with the ruins, once; where none come, by itself at its own time. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_lone", skyAccess = true)
+    public static void flashGoesWithTheRuins(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Sent sent = sink(h);
+        ChunkPos ruined = new ChunkPos(h.absolutePos(CENTER)), lit = new ChunkPos(ruined.x + 1, ruined.z);
+        long now = level.getGameTime();
+        DhUpdates.markUnlessMore(level, ruined, now + 60);
+        DhUpdates.markUnlessMore(level, lit, now + 60);
+        h.runAfterDelay(20, () -> DhUpdates.mark(level, ruined, level.getGameTime()));
+        h.runAfterDelay(130, () -> {
+            h.assertTrue(sent.count(ruined) == 1 && sent.first(ruined) - now < 40, "with its ruins, once: " + sent.count(ruined));
+            h.assertTrue(sent.count(lit) == 1 && sent.first(lit) - now >= 60, "alone at its own time: " + sent.count(lit));
+            h.succeed();
+        });
+    }
+
     /**
      * A copy of a chunk from the disk with the ruins from the plan ({@link FarLods#testCopy}: save data, parsed as a chunk not in the world) -
      *  block to block is the same as the chunk after a real replacement, and the biomes are the same.
