@@ -1401,6 +1401,26 @@ public final class NuclearGameTests {
         h.succeed();
     }
 
+    /** A mass of rock in the air (a natural overhang, too far from its support by the ruins' reach) stands when the house on it falls. */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_rock_mass", skyAccess = true)
+    public static void groundMassStandsInTheAir(GameTestHelper h) {
+        int floor = CENTER.getY(), low = floor + 30, thick = 6;
+        Detonation d = atPsi(h, new BlockPos(-60, floor, 32), false, new BlockPos(32, floor + 3, 32), 6);
+        for (int x = 20; x < 44; x++) {
+            for (int z = 20; z < 44; z++) {
+                for (int y = 0; y < thick; y++) h.setBlock(new BlockPos(x, low + y, z), Blocks.STONE);
+                boolean wall = (x == 26 || x == 36) && z >= 26 && z <= 36 || (z == 26 || z == 36) && x >= 26 && x <= 36;
+                if (wall) for (int y = 0; y < 8; y++) h.setBlock(new BlockPos(x, low + thick + y, z), Blocks.LIGHT_BLUE_STAINED_GLASS);
+            }
+        }
+        scarAll(h, d, new ColumnScar.Budget(false));
+        h.assertTrue(h.getBlockState(new BlockPos(26, low + thick + 4, 30)).isAir(), "the house on the rock stands: nothing to check");
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(20, low, 20), new BlockPos(43, low + thick - 1, 43))) {
+            h.assertTrue(!h.getBlockState(p).isAir(), "the rock lost a block at " + p.toShortString());
+        }
+        h.succeed();
+    }
+
     /** Every block between the heights rests on the ground through other blocks. */
     private static void nothingHangs(GameTestHelper h, Detonation d, int floor, int top) {
         java.util.function.Predicate<BlockPos> solid = p -> {

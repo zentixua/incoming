@@ -31,7 +31,7 @@ import ua.zentix.incoming.nuclear.Detonation;
  * path did not lengthen, and hanging masonry formerly held by a row between supports on both sides only while still held by
  * such row ({@link #unspanned}). Only wave-deprived support falls: {@code after > L}
  * and ({@code before ≤ L}, or {@code after ≥ before + 3}, avoiding slits around floor holes, or unsupported before strike
- * and touching broken block); already “hanging” natural arches/overhangs stand.</li>
+ * and touching broken block); already “hanging” arches/overhangs of a ground mass ({@link #MASS}) stand.</li>
  * <li>Computed only if wave broke load-bearing block with survivors above or beside it; uses chunk
  * window (±16 blocks), falls within chunk (exact within 8 blocks around it: support paths shorter than {@link #C}).</li>
  * <li>Leaves attach to trunks (like game: no farther than 6 leaves); fall without trunk.</li>
@@ -492,11 +492,16 @@ final class Collapse {
         return out;
     }
 
-    /** Touches broken/falling load-bearing block (nearby flower, torch, leaves do not start cascade). */
+    /**
+     * Touches broken/falling load-bearing block (nearby flower, torch, leaves do not start cascade; a tree felled whole does
+     * not bring down the ground it stood on).
+     */
     private boolean touches(int wx, int y, int wz, long[] bits) {
+        boolean ground = props(wx, y, wz).response().kind() == BlockResponse.Kind.GROUND;
         for (Direction dir : DIRECTIONS) {
             int nx = wx + dir.getStepX(), ny = y + dir.getStepY(), nz = wz + dir.getStepZ();
-            if (inside(nx, ny, nz) && bit(bits, idx(nx, ny, nz)) && props(nx, ny, nz).bearing()) return true;
+            if (inside(nx, ny, nz) && bit(bits, idx(nx, ny, nz)) && props(nx, ny, nz).bearing()
+                    && !(ground && felled(idx(nx, ny, nz)))) return true;
         }
         return false;
     }

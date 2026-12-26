@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * behind them in queue.
  * <p>
  * Memory: each thread has solver buffers ({@code ThreadLocal}: {@code Collapse.Buffers} contains {@code before},
- * {@code after}, {@code ring}; {@code Blast.Buffers} contains {@code sky}, {@code gone}; {@link RuinWindow#spread}), 48×48 window through full world height;
+ * {@code after}, {@code ring}; {@code Blast.Buffers} contains {@code sky}, {@code gone}), 48×48 window through full world height;
  * {@link #bufferBytes} counts them toward ruin-preparation memory cap.
  * <p>
  * Server/world stop closes pool ({@code shutdownNow}); running tasks finish into void, nobody collects
@@ -56,8 +56,6 @@ public final class RuinWorkers {
      * while nuclear lane has work, forcing on-site plans.
      */
     static final double MARGIN_MS = 5;
-    /** Bytes a position of a thread's solver buffers: 7 of flags and queue, 8 of a reference (ZGC: not compressed). */
-    private static final int BUFFER_CELL = 7 + 8;
     private static final double TICK_MS = 50;
     /** Adapt every this many ticks. */
     private static final int ADAPT_EVERY = 20;
@@ -447,9 +445,12 @@ public final class RuinWorkers {
         return size + " (working " + active + ", lowered " + lowered + ", raised " + raised + ", tasks abandoned " + expired + ")";
     }
 
-    /** All pool-thread solver buffers, bytes ((est.) for 48×48 window through world height). */
+    /**
+     * All pool-thread solver buffers, bytes ((est.) for 48×48 window through world height: 7 bytes per position). Without the
+     * windows' softly held buffers ({@link RuinWindow#spread}): counted, they left disk settlement of a 24-thread machine no room.
+     */
     static long bufferBytes(int height) {
-        return (long) Math.max(size, pool == null ? 0 : pool.getPoolSize()) * RuinWindow.SIDE * RuinWindow.SIDE * height * BUFFER_CELL;
+        return (long) Math.max(size, pool == null ? 0 : pool.getPoolSize()) * RuinWindow.SIDE * RuinWindow.SIDE * height * 7;
     }
 
     /**
@@ -461,7 +462,7 @@ public final class RuinWorkers {
     }
 
     static long residentBufferBytes(@Nullable ThreadPoolExecutor executor, int height) {
-        return executor == null ? 0 : (long) executor.getPoolSize() * RuinWindow.SIDE * RuinWindow.SIDE * height * BUFFER_CELL;
+        return executor == null ? 0 : (long) executor.getPoolSize() * RuinWindow.SIDE * RuinWindow.SIDE * height * 7;
     }
 
     /** Fraction of thread time busy since pool start (for “ready” line). */

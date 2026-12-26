@@ -144,8 +144,11 @@ final class RuinWindow {
     @org.jetbrains.annotations.Nullable
     private Blast.Props[] cells;
     private int from, layers;
-    /** This thread's buffer for {@link #cells} while no window has it (one is enough: fractures are solved before the plan's own window). */
-    private static final ThreadLocal<Blast.Props[]> SPARE = new ThreadLocal<>();
+    /**
+     * This thread's buffer for {@link #cells} while no window has it (one is enough: fractures are solved before the plan's own
+     * window). Softly: scratch memory the collector takes back when the heap runs short, outside the ruins' memory cap.
+     */
+    private static final ThreadLocal<java.lang.ref.SoftReference<Blast.Props[]>> SPARE = new ThreadLocal<>();
 
     /**
      * Spread layers {@code low}…{@code high} out for a solver; until {@link #fold} the window belongs to this thread.
@@ -156,7 +159,8 @@ final class RuinWindow {
         from = Math.max(minY, low);
         layers = Math.min(maxY - 1, high) - from + 1;
         int n = Math.max(0, layers) * SIDE * SIDE;
-        Blast.Props[] out = SPARE.get();
+        var spare = SPARE.get();
+        Blast.Props[] out = spare == null ? null : spare.get();
         SPARE.remove();
         if (out == null || out.length < n) out = new Blast.Props[n];
         for (int y = from; y < from + layers; ) {
@@ -180,7 +184,7 @@ final class RuinWindow {
 
     /** The solver is done: its buffer goes back to the thread. */
     void fold() {
-        SPARE.set(cells);
+        SPARE.set(new java.lang.ref.SoftReference<>(cells));
         cells = null;
     }
 

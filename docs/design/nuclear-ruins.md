@@ -37,7 +37,8 @@ advance, on site, from disk and in any chunk order.
 - A block falls if the wave removed its support (it was within span, or the distance grew by ≥ 3); falling blocks
   support nobody. Structures unsupported before the strike (a tower that leans or twists steps sideways more than 8
   times) cascade only from broken blocks. Ground laid as floors and walls goes with them; a mass of it (a solid cube of
-  `Collapse.MASS`) does not, so natural arches stand (`leaningTowerLeavesNoFloorsInTheAir`).
+  `Collapse.MASS`) does not, so natural arches and overhangs that thick stand, whatever falls off them
+  (`leaningTowerLeavesNoFloorsInTheAir`, `groundMassStandsInTheAir`).
 - After the fall a tower core or pier up to 3 blocks wide with nothing left beside it falls if it is taller than it can
   stand alone (`Collapse.alone`).
 - Leaves without trunks fall; water bodies up to `Collapse.MAX_DRAIN` positions and `DRAIN_WIDTH` wide with a breached

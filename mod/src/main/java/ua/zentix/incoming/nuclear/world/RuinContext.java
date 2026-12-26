@@ -513,7 +513,7 @@ final class RuinContext {
      * published after snapshots, only table read by background plan ({@code view} for server thread).
      */
     Grid grid(ServerLevel level, ChunkPos centre, boolean background) {
-        // ruined once already: its next plan is of what stands in it now, not of the snapshot kept for the neighbors
+        // ruined once already: its next plan needs the chunk's present blocks, which the snapshot kept for the neighbors lacks
         ChunkShot own = shots.get(centre.toLong());
         if (own != null && own.outlived()) dropShot(centre.toLong());
         ChunkShot[] g = new ChunkShot[Grid.SIDE * Grid.SIDE];
