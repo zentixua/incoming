@@ -52,6 +52,12 @@ public abstract class LightSourcesMixin {
         BlockState above = Blocks.AIR.defaultBlockState();
         for (int y = incoming$tops[z << 4 | x] - 1; y >= chunk.getMinBuildHeight(); y--) {
             LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
+            if (section.hasOnlyAir()) {
+                // as vanilla: a section of air is passed whole, the edge over it is not looked at
+                above = Blocks.AIR.defaultBlockState();
+                y &= ~15;
+                continue;
+            }
             BlockState state = section.getBlockState(x, y & 15, z);
             if (isEdgeOccluded(chunk, mutablePos1.set(x, y + 1, z), above, mutablePos2.set(x, y, z), state)) {
                 cir.setReturnValue(y + 1);
