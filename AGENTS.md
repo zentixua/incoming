@@ -48,17 +48,11 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 - **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
   seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
   silently: Artem sees both.
-- **A look matched to a reference is compared from the whole to the part** (reference-based comparison), in numbers and
-  then by eye. First a map of every difference over the whole picture and the whole event in motion, with no places chosen
-  beforehand; then a few groups of numbers (shape, colour and light, texture, motion, order of layers); where they part, down
-  to the cause; after the fix the whole again. Reason: checking only what we had thought of, on single far frames, passed a
-  fire that was a smooth film and vanished in motion.
-  - One tool measures the reference and ours. Lumps of two real bursts never match pixel by pixel: compare shape, colour and
-    light by place after alignment, texture by its statistics in each place. Our own neighbouring frames, and old against new,
-    are compared pixel by pixel.
-  - Tolerances come from the spread between real events and the tool's error, written down before ours is measured; the tool
-    first fails a known bad take and passes a second real one. What footage cannot give is "not measurable". Only sharp footage
-    judges texture and colour. The bar stays plausibility, not a copy.
+- **A look matched to a reference is compared from the whole to the part:** a map of every difference over the whole picture
+  in motion, a few groups of numbers (shape, colour and light, texture, motion), the cause where they part, the eye last.
+  Checking only what we had thought of, on single far frames, passed a fire that was a smooth film and vanished. The
+  tolerance is the spread between real events: the bar is plausibility, not a copy. The measure is good enough once it fails
+  a known bad take and passes a second real one; do not polish it past that.
 - **Never change look or behaviour nobody asked to change.**
 - **Bugs and play reports:** reproduce the reported symptom (or restate it exactly) before coding, fix the cause, add
   a regression test. A performance or look defect is measured before it is fixed (`deep-debug` skill). If a few
