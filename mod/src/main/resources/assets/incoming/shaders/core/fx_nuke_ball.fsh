@@ -72,8 +72,9 @@ float ballKnobs(vec4 look, vec3 n) {
 vec2 ballBoiling(vec3 dir) {
     int i = -1;
     for (int k = 0; k < 4; k++) {
+        // a little wider than the ball: pixels its edge covers in part lie outside it, and stood as a dotted ring
         vec3 c = cross(NukeAt[k].xyz, dir);
-        if (dot(c, c) < NukeAt[k].w * NukeAt[k].w && dot(NukeAt[k].xyz, dir) > 0.0) i = k;
+        if (dot(c, c) < 1.05 * NukeAt[k].w * NukeAt[k].w && dot(NukeAt[k].xyz, dir) > 0.0) i = k;
     }
     if (i < 0) return vec2(1.0);
     vec4 at = NukeAt[i], look = NukeLook[i];
