@@ -138,7 +138,7 @@ public final class WorkScheduler {
     }
 
     /**
-     * Every 600 ticks with work: previous server tick time, current lane time and the remainder. Early-window and
+     * Every 600 ticks with work: server tick time from its first event to its last, lane time and the remainder. Early-window and
      * mandatory-unload percentages use all ticks in this report; early/late impact averages use the same denominator.
      * After the lanes of the tick.
      */
@@ -146,8 +146,8 @@ public final class WorkScheduler {
         MinecraftServer server = e.getServer();
         WorkBudget.Spent hits = WorkBudget.spent(server, IMPACT);
         long impact = hits.nanos(), nuclear = WorkBudget.spent(server, NUCLEAR).nanos(), grid = WorkBudget.spent(server, GRID).nanos();
-        long[] times = server.getTickTimesNanos();
-        long last = times[Math.floorMod(server.getTickCount() - 1, times.length)];
+        // the game's own tick times end before this event, in which ruins, scars and far copies work
+        long began = ChunkLoadPace.of(server).began(), last = began == 0 ? 0 : net.minecraft.Util.getNanos() - began;
         WINDOW[0]++;
         WINDOW[1] += last;
         WINDOW[2] = Math.max(WINDOW[2], last);
