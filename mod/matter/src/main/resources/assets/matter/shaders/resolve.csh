@@ -21,6 +21,7 @@ uniform ivec2 FROM;                                         // first pixel of th
 // The first pixel at or after p in the rows and columns that have rays, where every fourth has one.
 ivec2 first(ivec2 p) { if (HALF.x == 2) p += (p - turnOf()) & 1; return p; }
 #include alike
+#include apart
 #include tile
 // Distance of the scene at pixel q itself, m.
 float sceneAt(ivec2 q) {
@@ -40,16 +41,16 @@ void main() {
         x.x = min(x.x, e); x.y = e;
     }
     // The nearest matter the window sees, and what wide.csh knows about the four rays around
-    float one = x.x, wides = 0.; ivec2 at = q; bool clear = true; vec4 share_ = vec4(0); ivec2 ray0 = (q - turnOf()) >> 1;
+    float one = x.x, wides = 0., by_ = 0.; ivec2 at = q; bool clear = true; vec4 share_ = vec4(0); ivec2 ray0 = (q - turnOf()) >> 1;
     for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) {
         ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; if (texelFetch(NOW, p, 0) != vec4(0, 0, 0, 1)) clear = false;
-        if (HALF.x == 2) { vec2 a = texelFetch(AUX, p, 0).xy; if (a.x < one && alike(a, x.xy)) { one = a.x; at = p; } }
+        if (HALF.x == 2) { vec2 a = texelFetch(AUX, p, 0).xy; if (a.x < one && alike(a, texelFetch(NOW, p, 0).a, x.xy, c.a)) { one = a.x; at = p; } }
     }
     if (HALF.x == 2) {
         vec2 f = vec2((q - turnOf()) & 1) * .5;
         for (int k = 0; k < 4; k++) {
             ivec2 o = ivec2(k & 1, k >> 1), p = (ray0 + o) * 2 + turnOf(); vec2 g = mix(1. - f, f, vec2(o)); float w = g.x * g.y; if (w == 0. || any(lessThan(p, low)) || any(greaterThan(p, hi))) continue;
-            if (texelFetch(FOLDS, ray0 + o, 0).x >= 0. && alike(texelFetch(AUX, p, 0).xy, x.xy)) { share_[k] = w; wides += w; }
+            vec2 known = texelFetch(FOLDS, ray0 + o, 0).xy; if (known.x >= 0. && alike(texelFetch(AUX, p, 0).xy, texelFetch(NOW, p, 0).a, x.xy, c.a)) { share_[k] = w; wides += w; by_ += w * known.y; }
         }
     }
     if (clear && wides == 0.) {                             // clear air all round: the past would be cut to it anyway, and counts for less where matter just was
@@ -60,25 +61,28 @@ void main() {
     // Of rays two pixels apart the window holds four, six or nine by its place among them: its bounds jump from pixel to pixel, and grain whose past is cut
     // to them every frame stood as a net of dots, close by and in motion, towards the eye too. There the past is judged by a window so wide and soft that its place does not
     // matter; only where rays are grain, that is differ from the next as much as from any: where they agree there are folds to be kept
-    float slides = smoothstep(.05, .5, moved), broad = 0.; vec4 near_ = x; vec2 pn = pu; float mn = moved;    // of the nearest matter beside
+    float slides = smoothstep(.05, .5, moved), broad = 0., haze = 0.; vec4 near_ = x; vec2 pn = pu; float mn = moved;    // of the nearest matter beside
     if (HALF.x == 2) {                                              // one: m a pixel covers there, for a ray through a hole in it reports none
-        near_.x = one; one *= PIX.z; broad = 1. - smoothstep(.03, .08, one);
+        // A ray tells the mean distance of what it crosses: one through near haze that also touched the thin rim of a far wall told of the wall, and the haze came late along its edge
+        near_.x = one; if (wides > 0.) one = min(one, by_ / wides); one *= PIX.z; broad = 1. - smoothstep(.03, .08, one);
         // Rays that end in a near lobe have a past, those that slip by it to a far one often none: by its own ray each pixel showed the old picture or the
         // new, a net again. The nearest matter beside finds the past for all of them
         if (broad > 0. && at != q) { near_.zw = texelFetch(AUX, at, 0).zw; pn = near_.zw + (vec2(q) + .5) / PIX.xy; mn = length(near_.zw * PIX.xy); slides = max(slides, smoothstep(.05, .5, mn)); }
-        broad *= max(slides, PIX.w); if (wides == 0.) broad = 0.; if (broad > 0.) { R = 3; f0 = first(q - R) - q; }
+        broad *= max(slides, PIX.w); haze = broad; if (wides == 0.) broad = 0.; if (broad > 0.) { R = 3; f0 = first(q - R) - q; }
     }
     vec4 ws = vec4(0); float wsn = 0., ws1 = 0.;                    // a softer sum for the wide window
+    // Along the edge of a far wall the rays of the narrow window differ by all there is, and any past passed: haze that thickens before both came later there than beside it
     for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) {
-        ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; if (!alike(texelFetch(AUX, p, 0).xy, x.xy)) continue;
-        vec4 v = texelFetch(NOW, p, 0); float r2 = float(i * i + j * j), g = later(p, MIX.y, MIX.x) ? 1. : 0.;
-        if (max(abs(i), abs(j)) <= 2) { float w = exp(-.7 * r2); m += v; m2 += v * v; n += 1.; soft += w * v; sw += w; m1 += g * v; n1 += g; s1 += g * w; }
-        if (broad > 0.) { float u = exp(-.35 * r2); ws += u * v; wsn += u; ws1 += g * u; }
+        ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0); vec2 a = texelFetch(AUX, p, 0).xy; if (!alike(a, v.a, x.xy, c.a)) continue;
+        float r2 = float(i * i + j * j), g = later(p, MIX.y, MIX.x) ? 1. : 0.;
+        float l = haze > 0. ? together(v, a.x, c, x.x) : 1.;
+        if (max(abs(i), abs(j)) <= 2) { float o = mix(1., l, haze), w = o * exp(-.7 * r2); m += o * v; m2 += o * v * v; n += o; soft += w * v; sw += w; m1 += g * o * v; n1 += g * o; s1 += g * w; }
+        if (broad > 0.) { float u = l * exp(-.35 * r2); ws += u * v; wsn += u; ws1 += g * u; }
     }
-    if (n == 0.) { n = sw = 1.; m = soft = c; m2 = c * c; }
+    if (n < .01) { n = sw = 1.; n1 = s1 = later(q, MIX.y, MIX.x) ? 1. : 0.; m = soft = c; m2 = c * c; }
     // Rays see one of two solutions. What lies between those, d, is no doubt about the past: judged with it, the past would lag while both are seen, and give that up
     // all at once when the next pair begins. So it is taken out of what rays differ by, the two count by their shares, and which one a ray happened to see makes no noise
-    vec4 d = n1 > 0. && n1 < n ? m1 / n1 - (m - m1) / (n - n1) : vec4(0); float of1 = n1 / n;
+    vec4 d = n1 > .02 * n && n1 < .98 * n ? m1 / n1 - (m - m1) / (n - n1) : vec4(0); float of1 = n1 / n;
     m /= n; vec4 dev = sqrt(max(m2 / n - m * m - of1 * (1. - of1) * d * d, 0.)); m += (MIX.x - of1) * d; soft = soft / sw + (MIX.x - s1 / sw) * d; if (own) c += (MIX.x - (later(q, MIX.y, MIX.x) ? 1. : 0.)) * d;
     vec4 wm = vec4(0), of = vec4(0), wf = vec4(0);
     if (broad > 0. && wsn > 0.) {
@@ -96,10 +100,10 @@ void main() {
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
         vec2 f = pu * PIX.xy - .5, b = floor(f); f -= b; float s = 0.;
         for (int k = 0; k < 4; k++) {
-            ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), all_); vec2 a = texelFetch(WASA, p, 0).xy;
+            ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), all_); vec2 a = texelFetch(WASA, p, 0).xy; vec4 was = texelFetch(WAS, p, 0);
             vec2 g = mix(1. - f, f, vec2(o)); float w = g.x * g.y;
-            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && near_.x > .7 * min(a.x, x.y)) w = 0.;
-            old += w * texelFetch(WAS, p, 0); age += w * a.y; s += w;
+            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && (near_.x > .7 * min(a.x, x.y) || (a.x < x.y ? was.a - m.a : m.a - was.a) >= HID)) w = 0.;
+            old += w * was; age += w * a.y; s += w;
         }
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
     }

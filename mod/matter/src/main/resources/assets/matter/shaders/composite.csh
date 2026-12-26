@@ -93,8 +93,8 @@ void main() {
     if (matter) for (int k = 0; k < 4; k++) {
         ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), n - 1); vec2 a = texelFetch(AUX, p, 0).zx, g = mix(1. - f, f, vec2(o));
         // another surface behind matters only as far as the matter reaches it
-        float far_ = abs(a.y - e) / (.04 * e + .3), w = (g.x * g.y + 1e-4) / (1. + pow(far_, 4.) * smoothstep(.35, .9, a.x / min(a.y, e)));
-        c += w * texelFetch(PIC, p, 0); s += w;
+        float far_ = abs(a.y - e) / (.04 * e + .3); vec4 v = texelFetch(PIC, p, 0);
+        float w = (g.x * g.y + 1e-4) / (1. + pow(far_, 4.) * max(smoothstep(.35, .9, a.x / min(a.y, e)), a.y < e ? smoothstep(.03, .2, v.a) : 0.)); c += w * v; s += w;
     }
     if (matter) c /= s;
     vec4 flame[2] = vec4[2](vec4(0), vec4(0)), flameAt = vec4(0); if (SHINES == 1) { flame[0] = texelFetch(FLAME, q, 0); flame[1] = imageLoad(FLAME2, q); flameAt = texelFetch(FLAMEAT, q, 0); }
