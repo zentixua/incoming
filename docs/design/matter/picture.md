@@ -79,7 +79,7 @@ the box the game gives, adds nothing where the open sky already lights as much, 
 back together with a fire's, whose burning blocks are lamps too. Where the game gives no box (a world without a sky: Nether, End) lamps light no matter. Soot of a closed room
 is still black: light goes centimetres into it.
 
-The sun's depth of every node is found each step. The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
+The sun's depth of every node is found each step. By great clouds (`TOP > 7`) it goes up to the coarsest level from cells of every size, or a cloud's shadow on dust a kilometre off ends in squares (3 % more reads). The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
 (`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
 
 The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. Dust of albedo 0.7 is the
