@@ -158,7 +158,8 @@ void main() {
     vec3 own = p; if (face > .05) { vec3 d = normalize(thin) * h * size / h.x; p += d * way(p, d, L, 3. * face); }
     vec4 over, by; if (RIM == 1 && lit && coarser(bi, c, over, by)) { sun = over.x; sky = over.y; low = over.w; glow = by.rgb; size = by.w; m = max(m, over.z); }
     else if (lit && (held < 0 || live[held].near == 0u)) {
-        sun = min(depth(p, SUN, L, 5, 5, 1e9), NONE - 1.);
+        // by great clouds every node looks as far as the coarsest: with an end a kilometre off for small cells, the shadow of a cloud on far dust stopped in squares
+        sun = min(depth(p, SUN, L, 5, TOP > 7 ? TOP : 5, 1e9), NONE - 1.);
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
         bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(LIT, was_, 0).x < NONE;
         if (keep) { vec4 was = texelFetch(LIT, was_, 0); sky = was.y; low = was.w; } else {
