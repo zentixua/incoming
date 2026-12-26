@@ -104,7 +104,7 @@ public final class Mushroom {
      */
     public static void shine(MushroomModel.Shape s, double kt, boolean surface, double[] out) {
         double roll = MushroomModel.rollUp(s.t(), kt, surface); BlackBody.light(FlashLight.coreTemperature(s, kt, surface), out);
-        double late = s.t() / (OPENS * MushroomModel.rollUpSeconds(kt, surface)), shown = (1 + (SHOWN - 1) * roll) * Math.exp(-late * late * roll);
+        double late = s.t() / (OPENS * MushroomModel.rollUpSeconds(kt, surface)), shown = (1 + (SHOWN - 1) * Math.cbrt(roll)) * Math.exp(-late * late * roll);
         for (int c = 0; c < 3; c++) out[c] *= shown;
         out[3] = s.capY() - LOW * roll * (s.top() - s.capBottom()); out[4] = s.capR() * (1 - (1 - CORE) * roll);
     }

@@ -26,8 +26,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 ## Fireball light
 - It stays in frame measure (real brightness, L·R²/d², beam through dust e^(−τ)); capping it to on-screen sphere
   brightness kills night haze glow and day orange ground light. `nukeBallCap` is only for the Wilson shell and glare/veil.
-- Film curve (`NukeExposure`, presentation) only while the sphere is a sphere; `filmShare(roll, lit)` hands over to the
-  frame's own exposure. Blend finished images, never emission.
+- Film curve (`NukeExposure`, presentation) for the ball's whole life, no handover to the frame's own exposure. Blend finished images, never emission. The picture shows it hotter than its skin
+  (`NukeBall.SKIN`), the light on the world does not.
 - Light on the world: blending only attenuates, so while a ball shines the pass copies the frame and writes whole
   pixels. Block colour = pixel / open-sky light pixel / face shade (`PallFaceShade`, `NukeBall.relit`); scattered and
   ground-reflected parts are `nukeBallFace` (without them a turned-away face stayed at daylight beside a 250-noon side).

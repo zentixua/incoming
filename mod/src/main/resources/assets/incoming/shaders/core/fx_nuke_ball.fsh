@@ -43,7 +43,16 @@ vec3 ballLight(vec4 glow, float p) {
 float ballPattern(vec4 look, vec3 n) {
     float frames = float(textureSize(PallBall, 0).z);
     vec2 uv = vec2(nukeOctU(n.x, n.y, n.z), nukeOctV(n.x, n.y, n.z));
-    float p = textureLod(PallBall, vec3(uv, (max(look.y, 0.0) + 0.5) / frames), 0.0).r * BALL_P_MAX;
+    float at = (max(look.y, 0.0) + 0.5) / frames, p = textureLod(PallBall, vec3(uv, at), 0.0).r * BALL_P_MAX;
+    // the lower half meets itself at the map's edge, turned over: without its other side there the glowing bottom had a cut down the middle
+    vec2 rim = max(0.5 - (0.5 - abs(uv - 0.5)) * float(textureSize(PallBall, 0).x), vec2(0.0));
+    float other = max(rim.x, rim.y);
+    if (other > 0.0) {
+        uv = mix(vec2(1.0 - uv.x, uv.y), vec2(uv.x, 1.0 - uv.y), step(rim.y, rim.x));
+        p = mix(p, textureLod(PallBall, vec3(uv, at), 0.0).r * BALL_P_MAX, other);
+    }
+    // presentation: from a rise of a radius on the crust grows down from the top, while the bottom, which the cold air drawn in would darken, still glows, as on film of Grable
+    p += 0.68 * smoothstep(12.0, 24.0, look.y) * smoothstep(0.1, 1.0, -n.y) - 0.35 * smoothstep(12.0, 18.0, look.y) * smoothstep(-0.5, 0.5, n.y - mix(1.2, -0.3, smoothstep(12.0, 34.0, look.y)));
     return mix(1.0, p, nukeBallContrast(look.y) * look.z);
 }
 
@@ -98,11 +107,10 @@ vec4 ballSeen(int i, vec3 dir, float end, float pixel, vec2 boil) {
     vec3 n = dir * b.x - NukeAt[i].xyz;
     if (b.x <= 0.0) n = dir;
     vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], normalize(n)) * boil.y);
-    a *= boil.x;
+    // as the ball gives way, gas too cold to shine beside the frame's white is smoke, and that is the cloud's to show in daylight: left here it was a navy rag about the fire
+    a *= boil.x * mix(smoothstep(0.02, 0.3, dot(e, PALL_LUMA) * NukeExposure.x), 1.0, smoothstep(0.75, 1.0, NukeLook[i].x));
     float air = pallAir(PallAir, b.x, dir.y), key = dot(NukeGlow[i].rgb, PALL_LUMA) * air;
-    vec3 film = nukeFilm3(e * (air * NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y)));
-    vec3 frame = pallLinear3(pallShown(e * (air * NukeExposure.x), 1.0));
-    vec3 seen = mix(frame, film, nukeFilmShareLit(1.0 - NukeLook[i].x, key));
+    vec3 seen = nukeFilm3(e * (air * NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y)));
     return vec4(display3(seen + pallLinear3(airLight(dir)) * (1.0 - air) * (1.0 - seen)) * a, 1.0 - a);
 }
 
