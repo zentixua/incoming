@@ -461,7 +461,9 @@ final class RuinContext {
             ChunkShot[] w = window(dx, dz);
             Blast b = ctx.blasts.get(key(pos.toLong()));
             if (b != null && b.stamp().same(RuinWindow.Stamp.of(w))) return b;
+            long t0 = System.nanoTime();
             b = Blast.solve(new RuinWindow(pos, minY, maxY, w, view), ctx.d, blockDamage, treeFall);
+            RuinCost.fracture(System.nanoTime() - t0);
             ctx.blasts.put(key(pos.toLong()), b);
             return b;
         }
@@ -511,6 +513,9 @@ final class RuinContext {
      * published after snapshots, only table read by background plan ({@code view} for server thread).
      */
     Grid grid(ServerLevel level, ChunkPos centre, boolean background) {
+        // ruined once already: its next plan is of what stands in it now, not of the snapshot kept for the neighbors
+        ChunkShot own = shots.get(centre.toLong());
+        if (own != null && own.outlived()) dropShot(centre.toLong());
         ChunkShot[] g = new ChunkShot[Grid.SIDE * Grid.SIDE];
         for (int dz = -Grid.R; dz <= Grid.R; dz++) {
             for (int dx = -Grid.R; dx <= Grid.R; dx++) g[(dz + Grid.R) * Grid.SIDE + dx + Grid.R] = shot(level, centre.x + dx, centre.z + dz);
@@ -791,6 +796,14 @@ final class RuinContext {
         planned.add(pos.toLong());
         forget(pos, 1, this::plannedOrNever, k -> blasts.remove(key(k)));
         forget(pos, RuinPlanner.REACH, this::plannedOrNever, this::dropShot);
+    }
+
+    /** Before a chunk's ruins (server thread): its cached snapshot if valid, to stay so ({@link ChunkShot#ruinedBy}). */
+    @Nullable
+    ChunkShot validShot(LevelChunk chunk) {
+        long key = chunk.getPos().toLong();
+        ChunkShot s = shots.get(key);
+        return s != null && s.current(chunk, applied.get(key)) ? s : null;
     }
 
     /**

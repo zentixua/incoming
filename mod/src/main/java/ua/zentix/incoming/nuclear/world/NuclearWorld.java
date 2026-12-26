@@ -183,6 +183,7 @@ public final class NuclearWorld {
     private static void releaseBuffers() {
         Collapse.releaseBuffers();
         Blast.releaseBuffers();
+        RuinWindow.releaseBuffers();
     }
 
     /** Tests: front hits stay queued while held (a clear that comes before the budget works them). */

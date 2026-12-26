@@ -137,17 +137,75 @@ final class RuinWindow {
         return s.get(wx & 15, y, wz & 15);
     }
 
+    /**
+     * Properties of the layers a solver works in ({@link #spread}), by {@code ((y − from) * SIDE + wz) * SIDE + wx}. A solver
+     * asks each position dozens of times, and through section, palette and bit storage that was half of a ruin plan's price.
+     */
+    @org.jetbrains.annotations.Nullable
+    private Blast.Props[] cells;
+    private int from, layers;
+    /** This thread's buffer for {@link #cells} while no window has it (one is enough: fractures are solved before the plan's own window). */
+    private static final ThreadLocal<Blast.Props[]> SPARE = new ThreadLocal<>();
+
+    /**
+     * Spread layers {@code low}…{@code high} out for a solver; until {@link #fold} the window belongs to this thread.
+     * False: a solver around this one already did, and the layers outside its own are read the long way.
+     */
+    boolean spread(int low, int high) {
+        if (cells != null) return false;
+        from = Math.max(minY, low);
+        layers = Math.min(maxY - 1, high) - from + 1;
+        int n = Math.max(0, layers) * SIDE * SIDE;
+        Blast.Props[] out = SPARE.get();
+        SPARE.remove();
+        if (out == null || out.length < n) out = new Blast.Props[n];
+        for (int y = from; y < from + layers; ) {
+            int sec = (y - minY) >> 4, end = Math.min(from + layers, minY + (sec + 1 << 4));
+            for (int k = 0; k < 9; k++) {
+                int bx = (k % 3) << 4, bz = (k / 3) << 4;
+                ChunkShot.Sec p = shots[k] == null ? null : section(k, sec);
+                for (int yy = y; yy < end; yy++) {
+                    for (int lz = 0; lz < 16; lz++) {
+                        int to = ((yy - from) * SIDE + bz + lz) * SIDE + bx;
+                        if (p == null) java.util.Arrays.fill(out, to, to + 16, massProps);
+                        else p.row((yy - minY & 15) << 8 | lz << 4, out, to);
+                    }
+                }
+            }
+            y = end;
+        }
+        cells = out;
+        return true;
+    }
+
+    /** The solver is done: its buffer goes back to the thread. */
+    void fold() {
+        SPARE.set(cells);
+        cells = null;
+    }
+
+    /** Ruin queues empty: this thread's buffers no longer needed. */
+    static void releaseBuffers() {
+        SPARE.remove();
+    }
+
+    private ChunkShot.Sec section(int k, int sec) {
+        int slot = k * sections + sec;
+        ChunkShot.Sec p = props[slot];
+        if (p == null) p = props[slot] = restoredStates != null && restoredStates[slot] != null ? restoredSection(k, sec) : shots[k].props(sec, view);
+        return p;
+    }
+
     /** Original block properties at window position. */
     Blast.Props props(int wx, int y, int wz) {
+        Blast.Props[] near = cells;
+        if (near != null && (wx | wz) >= 0 && wx < SIDE && wz < SIDE && y >= from && y < from + layers) return near[((y - from) * SIDE + wz) * SIDE + wx];
         if (y < minY || y >= maxY) return airProps;
         if (wx < 0 || wx >= SIDE || wz < 0 || wz >= SIDE) return massProps;
         int k = (wz >> 4) * 3 + (wx >> 4);
         ChunkShot s = shots[k];
         if (s == null) return massProps;
-        int sec = (y - minY) >> 4, slot = k * sections + sec;
-        ChunkShot.Sec p = props[slot];
-        if (p == null) p = props[slot] = restoredStates != null && restoredStates[slot] != null ? restoredSection(k, sec) : s.props(sec, view);
-        return p.get((y & 15) << 8 | (wz & 15) << 4 | wx & 15);
+        return section(k, (y - minY) >> 4).get((y & 15) << 8 | (wz & 15) << 4 | wx & 15);
     }
 
     /** Properties of a section holding put-back blocks: by position, as a ruined chunk's section ({@link ChunkShot#props}). */

@@ -1370,6 +1370,39 @@ public final class NuclearGameTests {
             }
         }
         scarAll(h, d, new ColumnScar.Budget(false));
+        nothingHangs(h, d, floor, top);
+        h.succeed();
+    }
+
+    /**
+     * A tower that leans or twists carries its weight sideways at every step, so by the ruins' reach of support its upper
+     * storeys had none before the wave either. When its glass goes, the floors go too, whatever they are laid of: slabs of
+     * stone and terracotta are part of the building, not a cliff. Newisle 15 kt (25.12.2026): the tallest glass tower was
+     * left as strips of its floors in the sky.
+     */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_leaning", skyAccess = true)
+    public static void leaningTowerLeavesNoFloorsInTheAir(GameTestHelper h) {
+        int floor = CENTER.getY(), height = 90;
+        BlockState[] slabs = {Blocks.STONE.defaultBlockState(), Blocks.GRAY_CONCRETE.defaultBlockState(), Blocks.BROWN_TERRACOTTA.defaultBlockState(),
+                Blocks.POLISHED_ANDESITE.defaultBlockState(), Blocks.DEEPSLATE.defaultBlockState(), Blocks.SMOOTH_STONE.defaultBlockState()};
+        Detonation d = atPsi(h, new BlockPos(-60, floor, 32), false, new BlockPos(32, floor + 3, 32), 6);
+        for (int y = 0; y < height; y++) {
+            int lean = 12 + y / 4;
+            for (int x = 0; x < 15; x++) {
+                for (int z = 0; z < 15; z++) {
+                    boolean wall = x == 0 || x == 14 || z == 0 || z == 14;
+                    if (y % 5 == 4) h.setBlock(new BlockPos(lean + x, floor + y, 25 + z), slabs[y / 5 % slabs.length]);
+                    else if (wall) h.setBlock(new BlockPos(lean + x, floor + y, 25 + z), Blocks.LIGHT_BLUE_STAINED_GLASS);
+                }
+            }
+        }
+        scarAll(h, d, new ColumnScar.Budget(false));
+        nothingHangs(h, d, floor, floor + height);
+        h.succeed();
+    }
+
+    /** Every block between the heights rests on the ground through other blocks. */
+    private static void nothingHangs(GameTestHelper h, Detonation d, int floor, int top) {
         java.util.function.Predicate<BlockPos> solid = p -> {
             var st = h.getBlockState(p);
             return !st.isAir() && st.getFluidState().isEmpty();
@@ -1406,7 +1439,6 @@ public final class NuclearGameTests {
         }
         if (floating > 0) h.fail(floating + " blocks hang in the air, highest " + h.getBlockState(first) + " at " + first.toShortString()
                 + String.format(Locale.ROOT, " (%.1f psi there)", d.psi(Vec3.atCenterOf(h.absolutePos(first)))));
-        h.succeed();
     }
 
     /**

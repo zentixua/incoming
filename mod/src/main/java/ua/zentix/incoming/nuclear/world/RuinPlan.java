@@ -763,6 +763,7 @@ public final class RuinPlan {
     private boolean applyCurrent(ServerLevel level, LevelChunk chunk, Detonation d, ColumnScar.Budget budget, long t, @Nullable RuinPlan flash) {
         short[] motion = new short[256];
         for (int column = 0; column < 256; column++) motion[column] = (short) (chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, column & 15, column >> 4) + 1);
+        ChunkShot before = ctx == null ? null : ctx.validShot(chunk);
         // biome before blocks: Distant Horizons LOD reads chunk with biome after position writes
         boolean recoloured = biomes != null && ScorchedBiomes.write(level, chunk, biomes);
         Int2IntOpenHashMap standing = null;
@@ -777,6 +778,7 @@ public final class RuinPlan {
         NukeFires.wave(level, chunk, d);
         light(level, chunk, d, budget);
         if (standing != null) unlit(level, chunk, standing);
+        if (before != null) before.ruinedBy();
         if (ctx != null) ctx.applied(chunk, this, motion);
         // flash scorch with ruins (layer already applied: replace with surviving scorch); old flash traces
         // on changed blocks removed

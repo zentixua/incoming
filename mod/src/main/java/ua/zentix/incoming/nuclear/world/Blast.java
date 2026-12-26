@@ -1,7 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -80,7 +79,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
     /** The wave is one over a cell of this many blocks, as a power of two. */
     private static final int GRAIN = 2;
     /** Blocks deep the strength law takes for a plate; thicker is a mass, which the wave does not bend. */
-    private static final int THICK = 4;
+    static final int THICK = 4;
 
     /** Behind a plate: mass or ground, a closed room, or air the wave has reached too. */
     private enum Behind { MASS, ROOM, WAVE }
@@ -385,6 +384,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
         final long[] trunk;
         /** Thread buffers {@link #sky}, {@link #gone} and {@link #trunk} ({@link #BUFFERS}). */
         final Buffers pooled;
+        private final boolean spread;
         final List<long[]> trees = new ArrayList<>();
         final List<BlockState> treeLogs = new ArrayList<>();
         /** Blowdown of coniferous and other trunks at this yield. */
@@ -425,6 +425,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
             this.yb = Math.max(w.minY, Math.min(minTop, maxTop) - SKY_DEPTH - 2);
             this.yt = Math.min(w.maxY - 1, maxTop + 1);
             this.h = Math.max(1, yt - yb + 1);
+            this.spread = w.spread(yb, yt);
             int n = SIDE * SIDE * h, words = (n + 63) >> 6;
             Buffers b = BUFFERS.get();
             if (b.busy) {
@@ -449,6 +450,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
 
         /** Return buffers to shared storage. */
         void close() {
+            if (spread) w.fold();
             if (pooled != null) pooled.busy = false;
         }
 
@@ -549,14 +551,15 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
                     reach.add(n);
                 }
             }
-            IntOpenHashSet seen = new IntOpenHashSet();
+            long[] seen = new long[(SIDE * SIDE * h + 63) >> 6];
             for (int q = 0; q < reach.size(); q++) {
                 int c = reach.getInt(q), wx = c % SIDE, wz = (c / SIDE) % SIDE, y = c / (SIDE * SIDE) + yb;
                 for (Direction dir : DIRECTIONS) {
                     int nx = wx + dir.getStepX(), ny = y + dir.getStepY(), nz = wz + dir.getStepZ();
                     if (nx < LO - margin || nx >= HI + margin || nz < LO - margin || nz >= HI + margin || ny < yb || ny > yt) continue;
                     int n = idx(nx, ny, nz);
-                    if (bit(gone, n) || !seen.add(n)) continue;
+                    if (bit(gone, n) || bit(seen, n)) continue;
+                    set(seen, n);
                     Props p = w.props(nx, ny, nz);
                     if (p.air() || !breakable(p, nx, ny, nz)) continue;
                     decide(nx, ny, nz, p, out, false);
