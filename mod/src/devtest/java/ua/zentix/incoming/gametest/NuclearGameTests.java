@@ -2463,9 +2463,9 @@ public final class NuclearGameTests {
         chunks.removeRegionTicket(HOLD, p, 0, p);
         // ticket levels, transfer of removed holders to pendingUnloads; without a time reserve, the unloading queue is not sorted,
         //  and no more than 200 holders are transferred per call (ChunkMap.processUnloads) - a removed ticket releases hundreds of
-        //  around the chunk, and in what order, the coordinate hash decides: we call until it reaches it
+        //  around the chunk, earlier batches may have left thousands more, and in what order, the coordinate hash decides: we call until it reaches it
         int ticks = 0;
-        while (ticks < 16 && !chunks.chunkMap.pendingUnloads.containsKey(p.toLong())) {
+        while ((ticks < 16 || ticks < 1000 && chunks.chunkMap.toDrop.contains(p.toLong())) && !chunks.chunkMap.pendingUnloads.containsKey(p.toLong())) {
             chunks.tick(() -> false, false);
             ticks++;
         }
