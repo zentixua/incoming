@@ -29,6 +29,7 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -226,37 +227,45 @@ public final class ChunkDeliveryGameTests {
         paced(h, ChunkDelivery.READY_LIMIT + 2, Pace.LATE);
     }
 
-    /**
-     * Chunks behind the back of both viewers wait: until one of them turns, or {@link ChunkDelivery#UNSEEN_LIMIT} ticks, and go in the usual
-     * budget then. The viewer who turns gets them within two ticks.
-     */
+    /** Chunks behind the back of both viewers go a few a tick. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen", skyAccess = true)
+    public static void chunksBehindTheBackGoAFewATick(GameTestHelper h) {
+        unseen(h, r -> {}, false);
+    }
+
+    /** Once one of the two turns, the rest go in the usual budget. */
     @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen_turn", skyAccess = true)
     public static void chunksBehindTheBackGoOnceOneTurns(GameTestHelper h) {
-        unseen(h, 15);
+        unseen(h, r -> h.runAfterDelay(22, () -> r.player.setYHeadRot(-90)), true);
     }
 
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen", skyAccess = true)
-    public static void chunksBehindTheBackGoAtTheirLimit(GameTestHelper h) {
-        unseen(h, ChunkDelivery.UNSEEN_LIMIT);
+    /** Who looks through their weapon's camera has their own body turned anywhere: nothing waits for it. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen_camera", skyAccess = true)
+    public static void nothingWaitsForTheCameraOfAWeapon(GameTestHelper h) {
+        unseen(h, r -> r.player.setData(ua.zentix.incoming.registry.ModAttachments.CAMERA_LINK, java.util.Optional.of(
+                new ua.zentix.incoming.strike.CameraLink(UUID.randomUUID(), new Vec3(1, 0, 0), h.getLevel().getGameTime() + 200))), true);
     }
 
-    private static void unseen(GameTestHelper h, int turns) {
+    /** 16 chunks written at once behind two viewers, the first of whom does {@code first}. */
+    private static void unseen(GameTestHelper h, java.util.function.Consumer<Recorder> first, boolean fast) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
         List<LevelChunk> chunks = new ArrayList<>();
         for (int x = 0; x < 64; x += 16) for (int z = 0; z < 64; z += 16) chunks.add(level.getChunkAt(h.absolutePos(new BlockPos(x, 12, z))));
         List<Recorder> recs = Recorder.attach(h, chunks.stream().map(LevelChunk::getPos).distinct().toList(), 2);
         BlockPos west = h.absolutePos(new BlockPos(-150, 12, 32));
-        // both look west, away from the chunks
-        for (Recorder r : recs) r.player.moveTo(west.getX(), west.getY(), west.getZ(), 90, 0);
-        for (Recorder r : recs) r.player.setYHeadRot(90);
+        for (Recorder r : recs) {
+            // both look west, away from the chunks
+            r.player.moveTo(west.getX(), west.getY(), west.getZ(), 90, 0);
+            r.player.setYHeadRot(90);
+        }
         Recorder rec = recs.get(0);
+        first.accept(rec);
         h.runAfterDelay(20, () -> {
             for (Recorder r : recs) r.started = true;
             for (LevelChunk c : chunks) ChunkDelivery.wholeAfterLight(level, c, ChunkDelivery.WHOLE_FROM);
             rec.applied = level.getGameTime();
         });
-        if (turns < ChunkDelivery.UNSEEN_LIMIT) h.runAfterDelay(20 + turns, () -> rec.player.setYHeadRot(-90));
         h.succeedWhen(() -> {
             h.assertTrue(rec.applied > 0, "not written yet");
             Map<Long, Integer> perTick = new java.util.TreeMap<>();
@@ -265,9 +274,10 @@ public final class ChunkDeliveryGameTests {
                 h.assertTrue(!at.isEmpty(), "waiting for " + c.getPos());
                 perTick.merge(at.get(0) - rec.applied, 1, Integer::sum);
             }
-            for (var en : perTick.entrySet()) {
-                h.assertTrue(en.getKey() >= turns && en.getKey() <= turns + 8 && en.getValue() <= ChunkDelivery.PER_TICK, "sent at ticks after the write " + perTick);
-            }
+            int most = perTick.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+            String sent = "sent at ticks after the write " + perTick;
+            if (fast) h.assertTrue(most > 3 && most <= ChunkDelivery.PER_TICK, sent);
+            else h.assertTrue(most <= 3 && perTick.size() >= 5, sent);
         });
     }
 

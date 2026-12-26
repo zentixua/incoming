@@ -12,6 +12,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import ua.zentix.incoming.registry.ModAttachments;
+import ua.zentix.incoming.strike.CameraLink;
 
 import java.util.ArrayDeque;
 import java.util.Iterator;
@@ -44,8 +45,9 @@ import java.util.List;
  * one tick, and the client handles every packet that arrived before its next frame. From {@link #READY_LIMIT} ticks
  * after its first write a chunk may use twice the budget ({@link #LATE_PER_TICK}): pacing then adds only what a late
  * clump needs to spread. A chunk out of sight of all its viewers ({@link #unseen}: to the side or behind, and not near) goes
- * after those in view, once someone turns to it or {@link #UNSEEN_LIMIT} ticks have passed: over half of what a wave
- * readies round a player stands behind their back, and the client takes it in while it is busiest. A waiting chunk stays in its pending delivery, so its light broadcast stays held and a later
+ * after those in view, a few a tick, until someone turns to it or {@link #UNSEEN_LIMIT} ticks have passed: over half of what
+ * a wave readies round a player stands behind their back, and the client took it in while it was busiest. The camera of a
+ * third-person view from the front, and of a replay seen from elsewhere, is not known here: there it shows. A waiting chunk stays in its pending delivery, so its light broadcast stays held and a later
  * write still joins it.
  */
 public final class ChunkDelivery {
@@ -121,8 +123,8 @@ public final class ChunkDelivery {
         /** Game time its first fence completed (-1: none yet): the wait for the viewers' budget counts from it. */
         private long readySince = -1;
         private boolean holding = true;
-        /** It has waited out of its viewers' sight. */
-        private boolean unseen;
+        /** Game time at which it was last found out of its viewers' sight. */
+        private long unseen = Long.MIN_VALUE;
 
         private PendingWhole(LevelChunk chunk, long firstWrite) {
             this.chunk = chunk;
@@ -212,14 +214,26 @@ public final class ChunkDelivery {
     }
 
     /**
-     * Send ready chunks in order while their viewers have budget this tick; a chunk {@link #READY_LIMIT} ticks after its
-     * first write may use twice the budget. A chunk goes to all its viewers at once, charging each.
+     * Send ready chunks in order while their viewers have budget this tick, those in someone's view first; a chunk
+     * {@link #READY_LIMIT} ticks after its first write may use twice the budget. A chunk goes to all its viewers at once,
+     * charging each. Out of sight a few a tick go ({@link #unseenPerTick}), so that little is left for who turns round,
+     * and what has waited {@link #UNSEEN_LIMIT} ticks goes as those in view do.
      */
     private void sendReady(ServerLevel level) {
         if (ready.isEmpty()) return;
-        long now = level.getGameTime();
         Object2IntOpenHashMap<ServerPlayer> spent = new Object2IntOpenHashMap<>();
-        int full = 0, lateFull = 0, players = level.players().size();
+        sendReady(level, spent, false);
+        sendReady(level, spent, true);
+    }
+
+    /** Those in view and, {@code behind}, after them those out of sight. */
+    private void sendReady(ServerLevel level, Object2IntOpenHashMap<ServerPlayer> spent, boolean behind) {
+        long now = level.getGameTime();
+        int full = 0, lateFull = 0, players = level.players().size(), unseen = 0;
+        for (int n : spent.values()) {
+            if (n >= perTick) full++;
+            if (n >= 2 * perTick) lateFull++;
+        }
         for (Iterator<Ready> it = ready.iterator(); it.hasNext(); ) {
             Ready r = it.next();
             PendingWhole pending = wholeWaiting.get(r.key());
@@ -228,11 +242,14 @@ public final class ChunkDelivery {
                 it.remove();
                 continue;
             }
+            // found by the first pass of this tick
+            if (behind && pending.unseen != now) continue;
             long pace = now - pending.readySince;
-            // what waited out of sight is no late clump: it goes within the usual budget first
-            boolean late = now - pending.firstWrite >= (pending.unseen ? UNSEEN_LIMIT : 0) + READY_LIMIT;
-            // every player in the level used up this entry's budget: skip the lookups
-            if (players > 0 && (late ? lateFull : full) >= players) continue;
+            // what waited out of sight is no late clump until it has waited its turn as well
+            boolean late = behind ? pace >= UNSEEN_LIMIT + READY_LIMIT : now - pending.firstWrite >= READY_LIMIT;
+            // every player in the level used up this entry's budget: skip the lookups (in the first pass the look is still to be asked)
+            if (players > 0 && lateFull >= players || behind && players > 0 && !late && full >= players) continue;
+            if (behind && pace < UNSEEN_LIMIT && unseen >= unseenPerTick()) continue;
             ChunkHolder holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(r.key());
             LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(r.key()), ChunkPos.getZ(r.key()));
             if (chunk != pending.chunk || holder == null) {
@@ -243,12 +260,13 @@ public final class ChunkDelivery {
                 continue;
             }
             List<ServerPlayer> viewers = viewers(holder);
-            if (pace < UNSEEN_LIMIT && !viewers.isEmpty() && unseen(viewers, chunk.getPos())) {
-                pending.unseen = true;
+            if (!behind && !viewers.isEmpty() && unseen(viewers, chunk.getPos())) {
+                pending.unseen = now;
                 continue;
             }
             boolean within = budget(viewers, spent, perTick);
             if (!within && !(late && budget(viewers, spent, 2 * perTick))) continue;
+            if (behind && pace < UNSEEN_LIMIT) unseen++;
             it.remove();
             wholeWaiting.remove(r.key());
             if (viewers.isEmpty()) continue;
@@ -270,11 +288,16 @@ public final class ChunkDelivery {
         }
     }
 
+    /** Whole chunks out of sight that go a tick before their limit: a quarter of the budget. */
+    static int unseenPerTick() {
+        return Math.max(1, perTick / 4);
+    }
+
     /** Whether none of the viewers looks towards the chunk or stands near it. */
     private static boolean unseen(List<ServerPlayer> viewers, ChunkPos pos) {
         for (ServerPlayer p : viewers) {
-            // who watches through another's eyes or a camera looks elsewhere
-            if (p.getCamera() != p || !unseen(pos.getMiddleBlockX() - p.getX(), pos.getMiddleBlockZ() - p.getZ(), p.getYHeadRot(), p.getXRot())) return false;
+            // who watches through another's eyes or a weapon's camera looks elsewhere, and a rider's look may be the craft's own
+            if (p.getCamera() != p || p.isPassenger() || CameraLink.current(p).isPresent() || !unseen(pos.getMiddleBlockX() - p.getX(), pos.getMiddleBlockZ() - p.getZ(), p.getYHeadRot(), p.getXRot())) return false;
         }
         return true;
     }
