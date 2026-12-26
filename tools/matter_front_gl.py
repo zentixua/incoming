@@ -6,7 +6,7 @@ matterFront: fx.fsh, fx_probe.fsh) on Mesa llvmpipe, no game or GPU.
 
     uv run tools/matter_front_gl.py [checkout]
 
-The matter engine gives the layer a picture of what lies before each distance (`Matter.seen`; MatterPass binds it, unit FRONT_UNIT): 32 slices of the
+The matter engine gives the layer a picture of what lies before each distance (`Matter.seen`; MatterPass binds it, unit FRONT_UNIT): 37 slices of the
 screen, slice k at 2^(12k/31) - 1 blocks, light and transmittance summed up to it. A synthetic one holds a cloud of optical
 depth 2 between 60 and 120 blocks over the left half of the screen. A quad or source 200 blocks away behind the cloud must keep
 e^-2 of its light, one at 30 blocks all of it, one in the cloud's middle about e^-1, one behind the right half all of it; the
@@ -27,7 +27,7 @@ namespace["INCLUDE"] = root / "mod/src/main/resources/assets/incoming/shaders/in
 g = namespace["g"]
 context, target, quad, read, loc, check = (namespace[n] for n in ("context", "target", "quad", "read", "loc", "check"))
 
-WIDTH, HEIGHT, SLICES, REACH_LOG2 = 64, 32, 32, 12.0
+WIDTH, HEIGHT, SLICES, STEP_LOG2 = 64, 32, 37, 12 / 31
 CLOUD_FROM, CLOUD_TO, CLOUD_TAU, CLOUD_LIGHT = 60.0, 120.0, 2.0, 0.4
 
 VERTEX = """#version 150
@@ -57,7 +57,7 @@ def picture():
     v = np.zeros((SLICES, HEIGHT, WIDTH, 4), np.float32)
     v[..., 3] = 1
     for k in range(SLICES):
-        c = cover(2 ** (REACH_LOG2 * k / (SLICES - 1)) - 1)
+        c = cover(2 ** (STEP_LOG2 * k) - 1)
         v[k, :, :WIDTH // 2, :3] = CLOUD_LIGHT * c
         v[k, :, :WIDTH // 2, 3] = 1 - c
     return v
@@ -87,7 +87,7 @@ def main():
     # name, place, distance, share passed, world distance (0: without the picture)
     cases = [("behind the cloud, 200 blocks", 0.25, 200, 1 - cover(200)), ("in front of the cloud, 30 blocks", 0.25, 30, 1.0),
              ("in the cloud's middle, 90 blocks", 0.25, 90, 1 - cover(90)), ("behind the clear right half, 200 blocks", 0.75, 200, 1.0),
-             ("past the last slice behind the cloud", 0.25, 9000, 1 - cover(200)), ("at the eye", 0.25, 0, 1.0)]
+             ("past the last slice behind the cloud", 0.25, 20000, 1 - cover(200)), ("at the eye", 0.25, 0, 1.0)]
     cases = [(*c, 0) for c in cases] + [("picture, behind the cloud", 0.25, 200, whole, 300), ("picture, before the cloud", 0.25, 30, 1.0, 300),
              ("picture, in the cloud's middle", 0.25, 90, 1 - cover(90), 300), ("picture, behind its hole", 0.05, 200, 1.0, 300),
              ("picture, no matter", 0.75, 200, 1.0, 300)]

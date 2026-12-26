@@ -59,6 +59,9 @@ class MatterFrontGlslTest {
         for (Path f : READERS) assertEquals(slices, number(f, "\\* 31\\.0? / 12\\.0? \\+ 0?\\.5\\) / (\\d+)\\."), f + " reads by as many slices");
         String march = Files.readString(engine.resolve("resources/assets/matter/shaders/march.csh"));
         assertEquals(2, march.split("slice < " + slices + "\\b", -1).length - 1, "march.csh fills them all");
+        // how far rays go for it, and where the world behind a fire is read
+        for (var at : Map.of(engine.resolve("resources/assets/matter/shaders/march.csh"), "end = (\\d+)\\.; j", Path.of("src/main/resources/assets/incoming/shaders/core/fx.fsh"), "min\\(world, (\\d+)\\.0\\)",
+                READERS.get(2), "w = front\\(on, (\\d+)\\.0\\)").entrySet()) assertEquals(end, number(at.getKey(), at.getValue()), 100, at.getKey() + " goes to the last slice");
     }
 
     private static int number(Path file, String what) throws IOException {
