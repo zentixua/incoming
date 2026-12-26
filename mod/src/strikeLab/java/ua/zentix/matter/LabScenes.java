@@ -307,7 +307,7 @@ final class LabScenes {
         }
         if (set.containsKey("film")) {     // from the saved state on, so many seconds as the game draws them, frame after frame with its past
             LabState.load(e, new File(set.get("film"))); float fps = f(set, "fps", 30), crop = f(set, "crop", 50); double begin = e.time(); Clock clock = new Clock(lab, t -> List.of()); float[] c = {0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, crop}, was = null;
-            for (int k = 0; k < f(set, "seconds", .5f) * fps; k++) { clock.frame(begin + k / (double) fps, 1 / fps, dt); var i = lab.frame(c, was, k, 1 / fps, true); was = c; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", k))); }
+            for (int k = 0; k < f(set, "seconds", .5f) * fps; k++) { clock.frame(begin + k / (double) fps, 1 / fps, dt); if (set.containsKey("count")) e.picture.counted(); var i = lab.frame(c, was, k, 1 / fps, true); was = c; if (set.containsKey("count")) { int[] m = e.picture.counted(); System.out.printf(Locale.ROOT, "%d march %.1f reads a ray, samples %.1f (back %.1f, bare %.1f, clear %.1f), eighths %.1f%n", k, m[3] / (double) m[2], m[6] / (double) m[2], m[8] / (double) m[2], m[9] / (double) m[2], m[10] / (double) m[2], m[7] / (double) m[2]); } javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", k))); }
             System.exit(0);
         }
         String[] shots = set.getOrDefault("shots", "-1,-.7,-.5,-.3,-.1,.1,.3,.6").split(","); int shot = 0; lab.frames = (int) f(set, "frames", 3); long t0 = System.nanoTime();
@@ -649,7 +649,7 @@ final class LabScenes {
 
     /** The volume of {@code front.glsl}: light and the share of the scene seen, 0..1. */
     private static float[] front(MatterLab lab) {
-        float[] v = new float[lab.screen().frontW() * lab.screen().frontH() * 32 * 4]; org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, lab.screen().front());
+        float[] v = new float[lab.screen().frontW() * lab.screen().frontH() * 37 * 4]; org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, lab.screen().front());
         org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, v); return v;
     }
 

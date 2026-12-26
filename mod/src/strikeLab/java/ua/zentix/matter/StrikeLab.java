@@ -23,7 +23,7 @@ public final class StrikeLab {
     public static void main(String[] args) throws Exception {
         if (args[0].equals("examples") || args[0].equals("bodies") || args[0].equals("rooms")) { MatterLab.main(args); return; }
         MatterLab.window(); File out = new File(args[1]); out.mkdirs(); Map<String, String> set = MatterLab.settings(args);
-        light("noon", .02f, 1, .02f, 1); light("evening", .98f, .1736f, .02f, 1); light("dark", .98f, -.17f, .02f, 0);
+        light("noon", .02f, 1, .02f, 1); light("evening", .98f, .1736f, .02f, 1); light("dark", .98f, -.17f, .02f, 0); light("behind", -.49f, .208f, -.85f, 1); light("setting", -.49f, .08f, -.85f, 1);
         if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
         // switches of the march and the light to compare: define=PLAIN,...
         if (set.containsKey("define")) MatterPicture.defines = Stream.concat(Arrays.stream(MatterPicture.defines), Arrays.stream(set.get("define").split(","))).toArray(String[]::new);

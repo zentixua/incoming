@@ -74,6 +74,8 @@ const float KNOB = 5., ROUND = 1., TURNED = .6, NEAR_ = .3, DEEP = .4, CREASE = 
 const float FULL = 3.;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over.
+// presentation: light of the sky away from a low sun, share of the mean one: .6 to .8 on a wall under a clear sky (est.), less here, for the depth of a wave of dust at sunset
+const float AWAY = .4;
 const float SUNNY = .78, OPEN = .42, WITHIN = .7;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
@@ -135,7 +137,7 @@ void main() {
     vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); d = normalize(r.xyz / r.w);
     d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
 #ifdef FRONT
-    end = 4000.; j = .5;
+    end = 15600.; j = .5;
 #else
     ivec2 full = textureSize(DIST, 0); end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), REACH);
     vec2 grid = gridOf(q);      // even among this frame's rays
@@ -192,7 +194,7 @@ void main() {
             if (flame > 0. && s >= flame) flame = met(flame, T, C.r + C.g + C.b);     // kept to the end it would cost the loop registers
 #endif
 #ifdef FRONT
-            for (; slice < 32 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
+            for (; slice < 37 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #endif
             i += 1;
 #ifdef FRONT
@@ -309,6 +311,8 @@ void main() {
             // the sky's light comes down from grain to grain, and at each the matter keeps its share of every colour: under dust little blue is left.
             // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does (light.csh)
             vec3 fade = sqrt((1.001 - al) * (1. - .6 * al)), sky = SKYC * pow(vec3(max(li.y, 1e-3)), 3. * fade / (fade.r + fade.g + fade.b));
+            // a low sun leaves the half of the sky behind it bright and the other dim, and matter in the shade of its own body looks at the dim one. By an even sky it was lit from every side alike: flat, and four fifths of all its light
+            sky *= 1. - (1. - AWAY) * clamp(1.2 - 2. * SUN.y, 0., 1.) * smoothstep(0., .05, SUN.y) * SUNC.g / (SUNC.g + SKYC.g + 1e-4) * (1. - exp(-li.x));
             vec3 up = vec3(.20, .19, .14);
 #ifdef VAST
             up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
@@ -333,7 +337,7 @@ void main() {
 #endif
     float mw = 1. - T; if (T < .025 * 1.4) { C /= 1. - T; T = 0.; }
 #ifdef FRONT
-    for (; slice < 32; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
+    for (; slice < 37; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #else
     if (any(isnan(C)) || any(isinf(C))) { C = vec3(0); T = 1.; mw = 0.; }
     // the motion is that of the gas at the mean depth: summed over the ray it kept three values through the loop

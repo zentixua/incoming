@@ -23,7 +23,7 @@ import java.util.List;
  */
 public final class MatterPicture {
     /** Nodes of a brick's side in the light volumes, with the apron. */
-    static final int NODES = 10; private static final int NOISE = 128, SHADOW = 384, NEAR = 3, FRONT_SLICES = 32, FRONT_STEP = 8;
+    static final int NODES = 10; private static final int NOISE = 128, SHADOW = 384, NEAR = 3, FRONT_SLICES = 37, FRONT_STEP = 8;
     /** Seconds in which broken matter in cells of a metre smooths once it is calm; in wider ones by the law of eddies longer (coords.csh). */
     public float calm = 14;
     /** Strength of the detail below the cell, 0..1. */
