@@ -48,6 +48,12 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 - **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
   seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
   silently: Artem sees both.
+- **A look matched to real footage is proved in numbers, then by eye.** The same tool measures the reference and ours over
+  the whole event in motion: shape and size, colour and light by part, texture by scale, edges, what hides what, motion,
+  flicker and jumps. Tolerances come from the spread between real events and the tool's own error, written down before ours
+  is measured; the tool must first fail a known bad take and pass a second real one. What footage cannot give is marked
+  "not measurable". Only sharp footage is a reference for texture and colour. The bar stays plausibility, not a copy;
+  single far frames once passed a fire that was a smooth film and vanished in motion.
 - **Never change look or behaviour nobody asked to change.**
 - **Bugs and play reports:** reproduce the reported symptom (or restate it exactly) before coding, fix the cause, add
   a regression test. A performance or look defect is measured before it is fixed (`deep-debug` skill). If a few
