@@ -790,6 +790,7 @@ public final class RuinPlan {
         } else if (recoloured) {
             DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
         }
+        if (recoloured) ScorchedBiomes.send(level, chunk);
         NukeFires.wave(level, chunk, d);
         light(level, chunk, d, budget);
         if (standing != null) unlit(level, chunk, standing);
@@ -828,6 +829,7 @@ public final class RuinPlan {
         } else if (recoloured) {
             DhUpdates.markUnlessMore(level, chunk.getPos(), far);
         }
+        if (recoloured) ScorchedBiomes.send(level, chunk);
         ctx.flashed(chunk, this, shotCurrent);
         ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash());
         int lit = light(level, chunk, d, budget);

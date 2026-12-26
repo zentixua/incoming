@@ -13,6 +13,7 @@
     "defaultRequire": 0
   },
   "client": [
+    "client.ChunkMarksMixin",
     "client.ClientTimerMixin",
     "client.NeoServerTimeMixin",
     "client.ServerTimeMixin",
