@@ -73,16 +73,16 @@ void main() {
     vec4 ws = vec4(0); float wsn = 0., ws1 = 0.;                    // a softer sum for the wide window
     // Along the edge of a far wall the rays of the narrow window differ by all there is, and any past passed: haze that thickens before both came later there than beside it
     for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) {
-        ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0); if (!alike(texelFetch(AUX, p, 0).xy, v.a, x.xy, c.a)) continue;
+        ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0); vec2 a = texelFetch(AUX, p, 0).xy; if (!alike(a, v.a, x.xy, c.a)) continue;
         float r2 = float(i * i + j * j), g = later(p, MIX.y, MIX.x) ? 1. : 0.;
-        float l = haze > 0. ? together(v, texelFetch(AUX, p, 0).x, c, x.x) : 1.;
+        float l = haze > 0. ? together(v, a.x, c, x.x) : 1.;
         if (max(abs(i), abs(j)) <= 2) { float o = mix(1., l, haze), w = o * exp(-.7 * r2); m += o * v; m2 += o * v * v; n += o; soft += w * v; sw += w; m1 += g * o * v; n1 += g * o; s1 += g * w; }
         if (broad > 0.) { float u = l * exp(-.35 * r2); ws += u * v; wsn += u; ws1 += g * u; }
     }
-    if (n < .01) { n = sw = 1.; m = soft = c; m2 = c * c; }
+    if (n < .01) { n = sw = 1.; n1 = s1 = later(q, MIX.y, MIX.x) ? 1. : 0.; m = soft = c; m2 = c * c; }
     // Rays see one of two solutions. What lies between those, d, is no doubt about the past: judged with it, the past would lag while both are seen, and give that up
     // all at once when the next pair begins. So it is taken out of what rays differ by, the two count by their shares, and which one a ray happened to see makes no noise
-    vec4 d = n1 > 0. && n1 < n ? m1 / n1 - (m - m1) / (n - n1) : vec4(0); float of1 = n1 / n;
+    vec4 d = n1 > .02 * n && n1 < .98 * n ? m1 / n1 - (m - m1) / (n - n1) : vec4(0); float of1 = n1 / n;
     m /= n; vec4 dev = sqrt(max(m2 / n - m * m - of1 * (1. - of1) * d * d, 0.)); m += (MIX.x - of1) * d; soft = soft / sw + (MIX.x - s1 / sw) * d; if (own) c += (MIX.x - (later(q, MIX.y, MIX.x) ? 1. : 0.)) * d;
     vec4 wm = vec4(0), of = vec4(0), wf = vec4(0);
     if (broad > 0. && wsn > 0.) {
@@ -102,7 +102,7 @@ void main() {
         for (int k = 0; k < 4; k++) {
             ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), all_); vec2 a = texelFetch(WASA, p, 0).xy; vec4 was = texelFetch(WAS, p, 0);
             vec2 g = mix(1. - f, f, vec2(o)); float w = g.x * g.y;
-            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && (near_.x > .7 * min(a.x, x.y) || (a.x < x.y ? was.a - c.a : c.a - was.a) >= HID)) w = 0.;
+            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && (near_.x > .7 * min(a.x, x.y) || (a.x < x.y ? was.a - m.a : m.a - was.a) >= HID)) w = 0.;
             old += w * was; age += w * a.y; s += w;
         }
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
