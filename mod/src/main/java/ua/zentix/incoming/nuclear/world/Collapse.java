@@ -402,7 +402,7 @@ final class Collapse {
                     }
                     double stands = free == 0 ? 0 : ua.zentix.incoming.nuclear.model.WaveLoad.standsAlone(thick);
                     if (free > stands && was <= stands && !standing(wx, y, wz)) {
-                        for (int k = foot; k < y; k++) if (!props(wx, k, wz).fixed()) set(gone, idx(wx, k, wz));
+                        for (int k = foot; k < y; k++) if (!props(wx, k, wz).anchored()) set(gone, idx(wx, k, wz));
                     }
                     free = bare = was = 0;
                     thick = Double.MAX_VALUE;
@@ -1147,7 +1147,8 @@ final class Collapse {
                         if (own) landed.add((long) ((wz - LO) << 4 | (wx - LO)) << 40 | (long) (y - yb) << 16 | paletteOf(landedState(w.get(wx, y, wz))));
                         continue;
                     }
-                    if (RuinPlanner.hash(x, y, z, 71) >= p.stuff().rubble()) continue;
+                    // what nothing breaks comes down whole
+                    if (!p.fixed() && RuinPlanner.hash(x, y, z, 71) >= p.stuff().rubble()) continue;
                     int fall = Math.min(h, y - below);
                     double[] row = drifts[k * 2 + (p.wood() ? 1 : 0)];
                     double drift = row[fall];

@@ -460,7 +460,7 @@ public final class RuinGameTests {
     }
 
     /**
-     * Indestructible (bedrock, obsidian, barrier, block of light) does not fall or come off even in the air without support and
+     * What nobody can dig (bedrock, barrier, block of light) does not fall or come off even in the air without support and
      *  holds like the earth: concrete stands on hanging bedrock, although a nearby wave knocked out the glass.
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed", skyAccess = true)
@@ -498,6 +498,9 @@ public final class RuinGameTests {
         String where = " (" + psi(d, h, at) + ")";
         h.assertFalse(h.getBlockState(at).is(Blocks.GLASS), "the glass is intact: the test did not check anything" + where);
         for (int y = 5; y < 9; y++) h.assertFalse(h.getBlockState(at.above(y)).is(Blocks.OBSIDIAN), "obsidian hangs on " + y + where);
+        int lies = 0;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-12, -12, -12), at.offset(12, 4, 12))) if (h.getBlockState(p).is(Blocks.OBSIDIAN)) lies++;
+        h.assertTrue(lies == 4, "of 4 obsidian blocks " + lies + " lie below" + where);
         h.succeed();
     }
 

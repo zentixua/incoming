@@ -245,9 +245,9 @@ public final class Wreck {
         else if (share <= 0) still.add(x, y, z, 0, 0, 0, true, false);
     }
 
-    /** It has gone on this long after the last event told to it: longer than anything takes to fall. */
+    /** It has gone on this long after the last event told to it, longer than anything takes to fall, and neither the laws nor the writing are behind. */
     boolean endless() {
-        return ticks - told > LONGEST;
+        return ticks - told > LONGEST && job == null && changes.isEmpty();
     }
 
     /** What it still waits for, for the log. */
