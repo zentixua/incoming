@@ -11,8 +11,7 @@ paths:
 
 # Server work budget (`work/`)
 
-- Mass damage includes death, drops and other mods' handlers (≥ ~0.2 ms a mob): it runs as budgeted units
-  (`BlastFront`, `PulseJob`), never one entity loop.
+- Mass damage (≥ ~0.2 ms a mob with death, drops, other mods) runs as budgeted units (`BlastFront`, `PulseJob`).
 - The common budget lives in the base library (`WorkBudget`, `Lanes`); `WorkScheduler` registers Incoming's lanes in it: one setting `performance.work_ms_per_tick` shared by (`IMPACT`, `NUCLEAR` with prep ≤
   `PREP_SHARE`, `GRID` ≤ `GRID_SHARE`); full cap while `ServerTickEvent.hasTime` or in `/tick sprint`, `Lanes.BUSY` per lane
   behind schedule (visible nuclear ruins get more: `nuclear-world.md`); counting clocks ignore wall time
@@ -29,11 +28,12 @@ paths:
   allowance).
   GameTests `work_impact_*`.
 - `TickTiming` tees `ProfilerFiller` for one tick, restored at LOWEST Post; `chunk_unload` is reserved only when vanilla
-  must work with `hasTime=false` (removable `toDrop` holders or > 2000 unload callbacks). Don't evaluate section-name
-  suppliers. `tickTimesNanos` is written before Post: subtracting both windows understates the reserve.
-- Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved; half-applied edits would
-  be: `work_stop_front`). World time stops, so `Job.drain` makes jobs do now what waits for a later tick, else a
-  no-progress step loops forever (`blast_front_stop`).
+  must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). `tickTimesNanos` is written before Post:
+  subtracting both windows understates the reserve.
+- Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`). Lanes are not
+  cut at the tick's end: that doubled the ruins' lag (city, 99 % in 30 ticks for 15) and no tick got shorter.
+- Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved, half-applied edits would
+  be: `work_stop_front`). World time stops: `Job.drain` does now what waits for a later tick, else it loops forever (`blast_front_stop`).
 - `ChunkLoadPace`: every background disk-chunk loader of ours goes through it. Vanilla decodes disk chunks on the server
   thread between ticks, up to 50 ms past tick end: the tick looks short but starts late. A load is charged its 3×3
   square's chunks not in memory; the gap is measured at the end of the last Post listener; decode cost is server-thread
@@ -52,10 +52,9 @@ paths:
   `light_repair_slices`, `light_repair_cursor`). Legacy light admission is a budgeted unit; pending positions hold no
   tickets; one repair holds its source ring at a time.
 - `mixin/level/BlockEntityTickerRemovalMixin` drops replaced tickers in one pass (vanilla removes each from an
-  `ArrayList`, MC-117075; ruins with many chests made 200–300 ms ticks): `removedTickersLeaveInOnePass`.
-- `Mod work over 30 s` log line: `tools/logscan.py` shows it under `Work budget`.
-  `StallWatch` logs stalls > 2 s with common frames (single-player pause is no stall; vanilla `Can't keep up` is
-  accumulated lateness).
+  `ArrayList`, MC-117075; chests in ruins: 200–300 ms ticks): `removedTickersLeaveInOnePass`.
+- Log line `Mod work over 30 s`: `tools/logscan.py`, `Work budget`.
+  `StallWatch` logs stalls > 2 s with common frames.
 - Client stall sampling: `jstack -l`/`dumpAllThreads(true, true)` stop at a safepoint for 115–250 ms each; sample with
   `Thread.getStackTrace` (`incoming.hitch`) and subtract `-Xlog:safepoint`. Map Mojang line numbers with `javap -l -c`
   on Prism's NeoForge client jar.
