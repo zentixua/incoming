@@ -56,7 +56,7 @@ final class GameBlocks implements MatterBlocks {
         this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); if (++frame % 512 == 0) java.util.Arrays.fill(held, null);       // chunks long gone
         forget();
         // the wider the cells, the longer what breaks or falls meanwhile is nothing to them
-        long t = System.nanoTime(); for (int l = 0; l < MatterGrid.LEVELS; l++) { double keep = Math.clamp(MatterGrid.ACROSS[l] * .1, .1, 3) * 1e9; columns.get(l).values().removeIf(c -> t - c.made > keep); lowest.get(l).values().removeIf(c -> t - c.made > keep); }
+        long t = System.nanoTime(); for (int l = 0; l < MatterGrid.LEVELS; l++) { double keep = Math.clamp(MatterGrid.ACROSS[l] * .1, .1, 12) * 1e9; columns.get(l).values().removeIf(c -> t - c.made > keep); lowest.get(l).values().removeIf(c -> t - c.made > keep); }
         bricks.take(read::add);
         while (exact && bricks.pending() > 0) await();
     }
@@ -287,10 +287,10 @@ final class GameBlocks implements MatterBlocks {
         }
 
         /**
-         * Samples across a cell. Four of a cell of 32 m and wider were asked in thousands of chunks each, for every such brick: half of what a great burst over a town cost the
-         * render thread in its first second, and nothing seen, for such cells lie kilometres off and are wider than what stands on their ground.
+         * Samples across a cell. Two for cells of 32 and 64 m: a guess until their blocks are read, and four were asked in thousands of chunks each, for every brick of a great burst.
+         * Four for the wider: this is their ground for good, and two made the wind between houses gain speed (lab {@code draught}, 7.8 m/s for 6.6).
          */
-        static int samples(int l) { float s = MatterGrid.ACROSS[l]; return s < 32 ? (int) Math.clamp(s, 1, 4) : 2; }
+        static int samples(int l) { float s = MatterGrid.ACROSS[l]; return s < 32 ? (int) Math.clamp(s, 1, 4) : broad(l) ? 4 : 2; }
 
         /** Asks for the surfaces eight by eight until {@code enough} says so; whether all are known. */
         boolean go(java.util.function.BooleanSupplier enough) {
