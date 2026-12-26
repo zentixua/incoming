@@ -69,7 +69,7 @@ final class LabMushroom {
             e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && e.time() >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
-            if (List.of(set.getOrDefault("states", "").split(":")).contains(String.valueOf(Math.round(e.time()))) && Math.abs(e.time() - Math.round(e.time())) < dt / 2) LabState.save(e, "mushroom", new File(out, "mushroom-" + Math.round(e.time()) + ".state"));
+            for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(e.time() - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom", new File(out, "mushroom-" + at + ".state"));
             if (shot < shots.length && e.time() >= Float.parseFloat(shots[shot]) - 1e-3) {
                 if (LabScenes.f(set, "shine", 1) > 0) { var m = MushroomModel.shape(e.time() * pace, kt, hob, surface); Shape at = body.apply(e.time());
                     lab.relight = true; List<MatterPicture.Ball> lamps = new ArrayList<>(); double[] c = new double[7];
