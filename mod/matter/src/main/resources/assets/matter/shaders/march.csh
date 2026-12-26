@@ -129,7 +129,7 @@ float met(float flame, float T, float light) {
 // presentation: FILM: red is two thirds full at this temperature, K; SOFT: light goes with this power of the black body's, or between white and black lay but 200 K; TORN: a knob, that has
 // shone longest, is so much cooler than the mean by its height, and what a crease lets out so much hotter: the crust breaks along the knobs, on film of Fizeau from the third second; BLINDS:
 // burning gas hides what is behind it so many times more than its smoke does, or the sky stood lilac in its thin places
-const float FILM = 1900., SOFT = .5, TORN = .6, BLINDS = 3.;
+const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3.;
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 4000.))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young: middle and radius; how it tints the light it scatters, and how young it is, 0: none and none after it
 #endif
@@ -236,7 +236,7 @@ void main() {
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
-            float vast_ = smoothstep(10., 30., size_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
+            float vast_ = GREAT(size_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }

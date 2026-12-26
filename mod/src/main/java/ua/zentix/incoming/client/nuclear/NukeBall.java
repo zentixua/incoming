@@ -53,14 +53,11 @@ public final class NukeBall {
         double core = FlashLight.coreTemperature(s, kt, surface); return Math.max(core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core), FIRE - COOLS * MushroomModel.rollUp(s.t(), kt, surface));
     }
 
-    /**
-     * Radius of the ball in the picture, blocks. Its gas spreads outward by one of the cells it is computed in, over a quarter of the time in which it rolls up; drawn by the
-     * law's bare radius, the fire was a disk with a hard edge before a larger ball of its own smoke.
-     */
-    static double seen(MushroomModel.Shape s, Detonation d) {
-        double r = d.blocks(s.capR());
-        return r + Mushroom.cell(d.yieldKt(), Math.max(0, d.hobMetres()), d.surface(), d.scale()).applyAsDouble(r) * MushroomModel.smooth(0, .25 * MushroomModel.rollUpSeconds(d.yieldKt(), d.surface()), s.t());
-    }
+    /** The burning smoke is seen this much narrower than the law's ball while that gives way (est., by the game's frames at 2 s of 11 kt): left wider, it stood round it as a glass ring. */
+    private static final double DRAWS = .12;
+
+    /** Radius of the ball in the picture, blocks. */
+    static double seen(MushroomModel.Shape s, Detonation d) { return d.blocks(s.capR()) * (1 - DRAWS * MushroomModel.smooth(.5 * GIVES, GIVEN, s.t() / MushroomModel.rollUpSeconds(d.yieldKt(), d.surface()))); }
 
     /** Share of the ball in the picture at luminance {@code l}, white being 1. */
     static double bright(double l) { double x = Math.clamp(Math.log(Math.max(l, 1e-9) / DIM) / Math.log(WHOLE / DIM), 0, 1); return x * x * (3 - 2 * x); }
@@ -69,7 +66,7 @@ public final class NukeBall {
      * The ball gives way to the engine's own burning smoke ({@link Mushroom#hot}) between these shares of the roll-up: while both are still white, so that no eye finds the moment. On film of Fizeau (11 kt)
      * it is a smooth white ball at 1 s and white lumps at 2 to 3.
      */
-    static final double GIVES = .1, GIVEN = .27;
+    static final double GIVES = .08, GIVEN = .21;
 
     /** What is left of the ball in the picture, 1 to 0, {@code t} s of its law after the burst. */
     static double stands(double t, double kt, boolean surface) { return 1 - MushroomModel.smooth(GIVES, GIVEN, t / MushroomModel.rollUpSeconds(kt, surface)); }

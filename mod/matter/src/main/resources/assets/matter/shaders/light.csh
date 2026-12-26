@@ -82,8 +82,8 @@ float way(vec3 p, vec3 d, int L, float n) {
     }
     return 0.;
 }
-const float YOUNG = .4;                       // presentation: before its skin comes apart a body shines through what cold air its edge has taken in: with this power of its heat
-const float LOADED = 16. * 3.;               // extinction of dust, over 16 cells, 1/m, that takes half of the heat of the gas it is in (est.)
+const float YOUNG = .4;                       // presentation: before the skin comes apart a body shines through what cold air its edge has taken in: with this power of its heat
+const float LOADED = 16. * 1.;               // extinction of dust, over 16 cells, 1/m, that takes half of the heat of the gas it is in (est.)
 void meet(int bi, vec3 c, float m) {        // the eighths this node speaks for
     for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[(HIGH * int(SZ.x * SZ.y * SZ.z / 5832. + .5) + bi) * 8 + i], floatBitsToUint(m)); }
 }

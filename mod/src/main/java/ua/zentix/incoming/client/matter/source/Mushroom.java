@@ -117,7 +117,7 @@ public final class Mushroom {
      * presentation: temperature of the cap's gas that no air is mixed into yet, K: it falls to EMBERS, soon at first, with SOON of the roll-up, and what is left goes out from OUT of it on: by film of Fizeau (11 kt) white lumps
      * at 2 s, fire in cells between dark smoke at 5, only in the cracks at 7, embers at 9, none at 12; of Grable (15 kt at 160 m) a slit of it to 12 s. By the law's own core it was dark from the third second.
      */
-    private static final double GLOWS = 6500, EMBERS = 1400, SOON = .28, OUT = .65;
+    private static final double GLOWS = 7000, EMBERS = 1400, SOON = .24, OUT = .65;
     /** That gas has the buoyancy that a body so wide and so fast needs, so many times over: it is but a part of the cap (est., by the lab, 3 to 12 s of 15 kt). And how much hotter than the cap the bell is, K: it burns brightest and longest. */
     private static final double CORED = 2.5, SKIRT = 250;
     /** Colder than this nothing shines, K. */
@@ -136,13 +136,16 @@ public final class Mushroom {
 
     /** presentation: what the skin of a young cap leaves of the light, soot and burnt soil among its brown gas: on film of Grable rust brown beside the fire, all but black at 8 s. */
     private static final float[] BURNT = {.2f, .13f, .1f};
-    /** How far its smoke stands out, of the law's cap: narrower, the skin left a pale rim; and when it begins to turn pale, of the roll-up. */
-    private static final double OUTER = 1.3, TURNS = .75;
+    /**
+     * How far its smoke stands out, of the law's cap: narrower, the skin left a pale rim; and from when to when it turns pale, of the roll-up: on film of Fizeau (11 kt) it is dark slate brown to 16 s and
+     * slowly paler to 35.
+     */
+    private static final double OUTER = 1.3, TURNS = 1, PALE = 3;
 
-    /** The skin of the cap while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: whole until it has all but rolled up, then soon gone, air mixed in all through; {@code s} null: the cloud has dispersed. */
+    /** The skin of the cap while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: whole until it has rolled up, then slowly gone; {@code s} null: the cloud has dispersed. */
     public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap) {
         if (s == null) return new float[8];
-        double top = cap.y() + cap.height(), u = Math.clamp((s.t() / MushroomModel.rollUpSeconds(kt, surface) - TURNS) / (1.1 - TURNS), 0., 1.);
+        double top = cap.y() + cap.height(), u = Math.clamp((s.t() / MushroomModel.rollUpSeconds(kt, surface) - TURNS) / (PALE - TURNS), 0., 1.);
         return new float[]{(float) cap.x(), (float) (.5 * top), (float) cap.z(), (float) (.5 * OUTER * top), BURNT[0], BURNT[1], BURNT[2], (float) (1 - u * u * (3 - 2 * u))};
     }
 
