@@ -124,6 +124,13 @@ float met(float flame, float T, float light) {
 }
 #endif
 #if defined(VAST) && !defined(FRONT)
+#include hot
+// Light of matter at a temperature, by day's white: the black body round the wavelengths of red, green and blue, each full on its own, as film takes it: red, orange, yellow, white.
+// presentation: FILM: red is two thirds full at this temperature, K; SOFT: light goes with this power of the black body's, or between white and black lay but 200 K; TORN: a knob, that has
+// shone longest, is so much cooler than the mean by its height, and what a crease lets out so much hotter: the crust breaks along the knobs, on film of Fizeau from the third second; BLINDS:
+// burning gas hides what is behind it so many times more than its smoke does, or the sky stood lilac in its thin places
+const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3.;
+vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 4000.))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young: middle and radius; how it tints the light it scatters, and how young it is, 0: none and none after it
 #endif
 void main() {
@@ -227,9 +234,9 @@ void main() {
 #endif
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
-            float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
+            float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
-            float vast_ = smoothstep(10., 30., size_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
+            float vast_ = GREAT(size_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
@@ -265,7 +272,7 @@ void main() {
                 float nz = billow(x0, wa, size_, foot(t)), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
-                nz = mix(nz, knobs, vast);
+                nz = mix(nz, knobs, vast); heat = -nz;
 #endif
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
                 if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { TICK(backs); s -= st; st = max(st * .35, cell * SHORT); 
@@ -299,7 +306,11 @@ void main() {
                 fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
             }
 #endif
-            vec3 al = a.rgb / a.w;
+            vec3 al = a.rgb / a.w, fire = vec3(0);
+#if defined(VAST) && !defined(FRONT)
+            float out_ = 1., torn = 0.; for (int b = 0; b < 4 && HOT[b].w > 0.; b++) { float in_ = inHot(b, EYE + d * s); out_ *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
+            if (out_ < 1.) { fire = (1. - out_) * burns(HOTTEST * clamp((li.w - out_) / (1. - out_), 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
+#endif
 #if defined(VAST) && !defined(FRONT)
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1.1, 1.4, distance(EYE + d * s, SKIN[b].xyz) / max(SKIN[b].w, 1e-3))));
 #endif
@@ -327,6 +338,10 @@ void main() {
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
+#if defined(VAST) && !defined(FRONT)
+            // on film what is many times brighter than white is white through haze too, and the haze is not seen before it: with the haze's blue added, fire far off was pink. Nor does the thin mist round a young ball dim it
+            T += (1. - T) * smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T); fire *= air; float bright = 1. - exp(-fire.r); sc = sc * (1. - bright) + 1. - exp(-fire);
+#endif
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
             md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }

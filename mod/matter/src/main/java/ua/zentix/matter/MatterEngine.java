@@ -203,6 +203,11 @@ public final class MatterEngine {
     public boolean vast;
     /** Bodies in it whose skin is still young, the youngest first: middle and radius, m, then how it tints the light it scatters, and how young it is, 0 to 1. For the picture alone. */
     public final float[] skin = new float[3 * 8];
+    /**
+     * Bodies in it of gas so hot that it shines, the hottest first: middle and radius, m; temperature where no air is mixed in yet, K, and its buoyancy there, m/s²; how far its skin has come apart into dark knobs and bright creases, 0 to 1. What is around them has the
+     * temperature its own heat gives it by that. Radius 0: none, and none after it. For the picture of a cloud kilometres high ({@link #vast}) alone.
+     */
+    public final float[] hot = new float[4 * 7];
 
     private void deepen() { int was = grid.deep; if (grid.deepen(vast) && grid.deep != was) constants(); }
 
@@ -282,9 +287,11 @@ public final class MatterEngine {
     public float[] whole = {};
     /**
      * Upright columns too thin for the cells that the eye's distance asks for: x, z, foot, top, radius and the widest cells for them, m; six numbers each. A stem two cells wide is a
-     * chain of lumps with holes between.
+     * chain of lumps with holes between. They keep them while the rest is up to {@link #SPARED} times coarser: when bricks run short the mist and dust about it give way first.
      */
     public float[] thin = {};
+    /** By the bricks of a nuclear mushroom in its mist, 448 in all: 1.3 to 2.5 (est.). */
+    private static final float SPARED = 3;
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     private final float[] roll = new float[32];
@@ -340,7 +347,7 @@ public final class MatterEngine {
         float cell = Float.MAX_VALUE;
         for (int i = 0; i < thin.length; i += 6) {
             float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack;
-            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * tight / slack);
+            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * Math.max(Math.min(tight, 1), tight / SPARED) / slack);
         }
         return cell;
     }
