@@ -273,6 +273,14 @@ public final class Collapse {
         if (other && frame != null) tore = due = true;
     }
 
+    /** What keeps it active, for the log. */
+    public String waits() {
+        StringBuilder b = new StringBuilder("due ").append(due).append(", frame ").append(frame != null && !frame.quiet()).append(", craft ").append(hulls.size()).append(", pieces ").append(pieces.size());
+        for (Piece p : pieces.subList(0, Math.min(5, pieces.size())))
+            b.append("; of ").append(p.size()).append(" for ").append(time - p.born).append(" s at ").append(p.at).append(", speed ").append(p.speed).append(", spin ").append(p.spin);
+        return b.toString();
+    }
+
     /** Still something to do. */
     public boolean active() {
         return open > 0 || due || !pieces.isEmpty() || frame != null && !frame.quiet();
