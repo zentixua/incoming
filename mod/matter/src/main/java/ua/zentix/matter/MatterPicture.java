@@ -59,6 +59,7 @@ public final class MatterPicture {
     public static final class Screen {
         public final int width, height;
         final int halfW, halfH;
+        private float @Nullable [] light;      // of the last frame: steady
         private final int now, aux, front, wide, folds;      // the last two: wide.csh
         private final int[] past = new int[2], pastAux = new int[2];
         private int turn;
@@ -103,6 +104,14 @@ public final class MatterPicture {
         public int front() { return front; }
         /** The eye jumped: what was seen before says nothing. */
         public void forget() { fresh = true; }
+        /** Whether the light is that of the frame before: a flash inside dust lit the tiles that march, and those that rest a frame later. Fires that flicker pass. */
+        boolean steady(View v, List<Ball> fires) {
+            float glow = 0; for (Ball b : fires) glow += (b.r + b.g + b.b) * b.radius * b.radius;
+            float[] is = {glow, v.sunLight[0], v.sunLight[1], v.sunLight[2], v.skyLight[0], v.skyLight[1], v.skyLight[2], v.airLight[0], v.airLight[1], v.airLight[2], v.fog[0], v.fog[1], v.fog[2]}, was = light; light = is;
+            for (int i = 0; i < is.length; i++) if (was == null || Math.abs(is[i] - was[i]) > (i == 0 ? .1f : .02f) * Math.max(Math.abs(is[i]), Math.abs(was[i]))) return false;
+            return true;
+        }
+
         public void close() { MatterGl.free(now, aux, parted, front, wide, folds, past[0], past[1], pastAux[0], pastAux[1], picture, shadow, others); MatterGl.freeBuffers(tiles); }
     }
 
@@ -606,10 +615,11 @@ public final class MatterPicture {
         buffers();
         int night = night(v.sunLight, v.skyLight) ? 2 : 0;
         double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
+        boolean rest = s.steady(v, fires) && v.before != null && !s.fresh;
         for (int side = 0; side < 2; side++) {
             MatterGl.Program q = marches[side == 0 && e.grid.deep > MatterGrid.SHALLOW ? MARCHES + night / 2 + (behind.shine != null ? 2 : 0) : side == 0 && behind.shine != null ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
             q.use(); half(q, s); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
-            if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
+            q.i("REST", rest ? 1 : 0); if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);

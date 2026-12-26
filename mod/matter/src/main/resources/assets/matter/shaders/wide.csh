@@ -25,7 +25,9 @@ bool outside(ivec2 p) { return any(lessThan(p, AREA.xy)) || any(greaterThanEqual
 float side(ivec2 p) { return later(p, MIX.y, MIX.x) ? 1. : 0.; }
 vec3 pair(vec4 v, vec4 last, float g, float lg, float w) { vec3 by = v.rgb - last.rgb; return w * vec3(dot(by * by, EYES), 1., abs(g - lg)); }
 // Not for this tile, nor for those beside: what differs moves
-void differs(ivec2 q) { for (int k = 0; k < 5; k++) { ivec2 p = k == 4 ? q : q + 12 * (ivec2(k & 1, k >> 1) * 2 - 1); if (!outside(p) && (tileOf(p) & DIFFER) == 0u) atomicOr(tile[tileAt(p)], DIFFER); } }
+void differs(ivec2 q) {
+    for (int k = 0; k < 9; k++) { ivec2 p = (q & ~15) + 16 * (ivec2(k % 3, k / 3) - 1); if (!outside(p) && (tileOf(p) & DIFFER) == 0u) atomicOr(tile[tileAt(p)], DIFFER); }
+}
 void look() {
     ivec2 r = ivec2(gl_GlobalInvocationID.xy) + (AREA.xy >> 1), first_ = ivec2(gl_WorkGroupID.xy) * 8 + (AREA.xy >> 1) - FAR, q = pixel(r); int wide = 8 + 2 * FAR;
     if (gl_LocalInvocationIndex == 0u) { light_ = 0u; was_ = 0u; seen_ = 0u; close_ = 1000000u; dust_ = 900000u; }
@@ -35,7 +37,7 @@ void look() {
     if (met != 0u) atomicOr(seen_, 1u); atomicMin(close_, near); atomicMin(dust_, dust);
     barrier();
     ivec2 z = imageSize(OF); if (any(greaterThanEqual(r, z))) return;
-    if (seen_ == 0u || float(close_) * .01 * PIX.z >= .081 || outside(q)) { imageStore(OF, r, vec4(-1)); if (!outside(q)) differs(q); return; }
+    if (seen_ == 0u || float(close_) * .01 * PIX.z >= .081 || outside(q)) { imageStore(OF, r, vec4(-1)); if (gl_LocalInvocationIndex == 0u && !outside(q)) differs(q); return; }
     vec2 x = texelFetch(AUX, q, 0).xy; vec4 self = texelFetch(NOW, q, 0), wm = vec4(0), wm2 = vec4(0), wf = vec4(0), wm1 = vec4(0); float wn = 0., wfn = 0., wn1 = 0., wf1 = 0.;     // *1: the later solution's
     // How far rays side by side differ, along rows and columns: sum, weights, and those of pairs that see both solutions. The one before is kept, not read again
     vec3 rows = vec3(0), cols = vec3(0);

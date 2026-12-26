@@ -19,6 +19,7 @@ layout(binding = 8) uniform sampler3D GLOW;
 layout(binding = 9) uniform sampler3D FLOW;
 uniform vec3 EYE, SUN, SUNC, SKYC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
 uniform vec4 PIX;                                               // size, angle of a pixel, frame number
+uniform int REST;                                               // 1: the light is that of the last frame, and there is a last frame
 uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
 #include rays
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
@@ -139,12 +140,11 @@ void main() {
 #else
     ivec2 full = textureSize(DIST, 0); end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), REACH);
 #ifndef FLAMES
-    // Where rays end in dense matter close by and agree, every second one is enough: the others keep what they saw four frames ago, at the same pixel. By bits of the frame's number: the four places of a square in
-    // turn, and none waits for more than two frames.
-    // Four frames have agreed before, so what is kept there is no older
-    if (met_ >= 4u * RESTS && HALF.x == 2 && ((bitCount(uint(PIX.w) & 7u) + (q.x >> 4) + (q.y >> 4)) & 1) == 1) {
-        vec4 was = imageLoad(OD, q), s_ = PREV * vec4(d * 100., 1.);
-        if (min(end, was.y) > 1.3 * was.x && imageLoad(O, q).a < .03 && s_.w > 0. && length((s_.xy / s_.w * .5 + .5 - uv) * PIX.xy) < 4.) {
+    // Where rays end in dense matter close by and agree (wide.csh), a tile marches every second frame of its rays; the others keep what the same pixels saw four frames ago. By bits of the frame's number: so the
+    // four places of a square all get their turn, and none waits for more than two frames. Four frames have agreed before, so what is kept there is no older
+    if (REST == 1 && met_ >= 4u * RESTS && (met_ & MAY) != 0u && HALF.x == 2 && ((bitCount(uint(PIX.w) & 7u) + (q.x >> 4) + (q.y >> 4)) & 1) == 1) {
+        vec4 was = imageLoad(OD, q), s_ = PREV * vec4(d * was.x, 1.);
+        if (min(end, was.y) > 3. * was.x && imageLoad(O, q).a < .03 && s_.w > 0. && length((s_.xy / s_.w * .5 + .5 - uv) * PIX.xy) < 4.) {
             atomicOr(tile[tileAt(q)], MET); imageStore(OD, q, vec4(was.x, end, was.zw));
 #ifdef COUNT
             atomicAdd(cnt[2], 1u);
