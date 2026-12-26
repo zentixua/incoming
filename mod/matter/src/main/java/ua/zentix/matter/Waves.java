@@ -212,9 +212,11 @@ final class Waves {
 
     /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
     private static final double LATE = .2;
+    /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
+    private static final double BLOWS = 1.6;
 
     /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
-    boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer())) return true; return false; }
+    boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer()) + (BLOWS + LATE - 1) * w.law.duration()[w.law.duration().length - 1]) return true; return false; }
 
     /** Slower than this, m/s, a throw makes no lobes to see, and its dust gets the bricks of a layer. */
     private static final double THROWN = 8;

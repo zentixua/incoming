@@ -445,7 +445,7 @@ jobs:
       # On the CPU display, a minute or two: a late first step has bricks for all it asks, and dust under a great burst's front runs ahead, then up, then stands as high as its crest, at the speeds of a film's wave.
       - name: Great front throws its dust ahead and up
         timeout-minutes: 8
-        run: tools/matter_lab/run.sh surge "$RUNNER_TEMP/surge" check=1 trees=0 finest=2 slots=256 from=1.5 && tools/matter_lab/run.sh surge "$RUNNER_TEMP/surge" crowd=1 trees=0 finest=0 vast=1 dist=700 v=600 from=1.1 dt=.9
+        run: tools/matter_lab/run.sh surge "$RUNNER_TEMP/surge" check=1 trees=0 finest=2 slots=320 from=1.5 && tools/matter_lab/run.sh surge "$RUNNER_TEMP/surge" crowd=1 trees=0 finest=0 vast=1 dist=700 v=600 from=1.1 dt=.9
 
       - uses: astral-sh/setup-uv@v6
       # A strike by a house at 30 frames a second, two to three minutes: the smoke changes evenly from frame to frame. Its pattern renewed all at once, or a

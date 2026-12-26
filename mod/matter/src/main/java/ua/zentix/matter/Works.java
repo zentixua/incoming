@@ -50,7 +50,7 @@ final class Works {
         while (!left.isEmpty()) {
             Work w = left.peek();
             if (w.alone) {
-                if (one && enough()) break;
+                if (one && enough()) { MatterCalls.stopped(clock.getAsLong() - until); break; }
                 long from = clock.getAsLong(); left.poll(); taken += w.share; take.accept(w); thread += clock.getAsLong() - from; one = true; if (!passes) pace.ready(before);
             } else {
                 double at = share >= 1 && (whole || slice == 0) ? 1 : pace.at(share);
