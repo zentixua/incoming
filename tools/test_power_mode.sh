@@ -6,22 +6,22 @@ W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 FAILS=0
 is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: '$2', not '$3'"; FAILS=$((FAILS + 1)); fi; }
 mkdir "$W/bin"
-# as on the laptop: the kernel file says "quiet" where powerprofilesctl says "power-saver"
+# as on the laptop: the kernel file says "low-power" where powerprofilesctl says "power-saver"
 cat > "$W/bin/powerprofilesctl" <<EOF
 #!/usr/bin/env bash
-if [ "\$1" = get ]; then sed 's/quiet/power-saver/' "$W/profile"; exit; fi
+if [ "\$1" = get ]; then sed 's/low-power/power-saver/' "$W/profile"; exit; fi
 [ -e "$W/refuse" ] && exit 1
-echo "\$2" | sed 's/power-saver/quiet/' > "$W/profile"
+echo "\$2" | sed 's/power-saver/low-power/' > "$W/profile"
 EOF
 chmod +x "$W/bin/powerprofilesctl"
-export PATH="$W/bin:$PATH" INCOMING_POWER_FILE="$W/profile"
+export PATH="$W/bin:$PATH" INCOMING_POWER_FILE="$W/profile" INCOMING_POWER_SETTLE=0
 p() { "$ROOT/tools/power_mode.sh" "$1" "$W/was" > "$W/out" 2>&1; }
 
-echo quiet > "$W/profile"
+echo low-power > "$W/profile"
 p begin; is "begin sets balanced" "$?/$(cat "$W/profile")" 0/balanced
 p check; is "balanced passes the check" $? 0
-p end; is "end puts the owner's mode back" "$(cat "$W/profile")" quiet
-p end; is "a second end changes nothing" "$?/$(cat "$W/profile")" 0/quiet
+p end; is "end puts the owner's mode back" "$(cat "$W/profile")" low-power
+p end; is "a second end changes nothing" "$?/$(cat "$W/profile")" 0/low-power
 
 p begin; echo performance > "$W/profile"
 p check; is "a changed mode fails the check" $? 1

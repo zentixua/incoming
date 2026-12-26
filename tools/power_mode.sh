@@ -19,8 +19,9 @@ case "${1:-}" in
   begin)
     was=$(mode)
     [ -n "$was" ] || { echo "power mode: this machine has none"; exit 0; }
-    { timeout 10 powerprofilesctl get 2>/dev/null || echo "$was"; } > "$file"   # its own name of the mode: quiet is power-saver there
-    [ "$was" = balanced ] || timeout 10 powerprofilesctl set balanced 2>/dev/null
+    { timeout 10 powerprofilesctl get 2>/dev/null || echo "$was"; } > "$file"   # its own name of the mode: low-power is power-saver there
+    # the card takes the new limit only 5-6 s after the switch
+    [ "$was" = balanced ] || { timeout 10 powerprofilesctl set balanced 2>/dev/null; sleep "${INCOMING_POWER_SETTLE:-7}"; }
     now=$(mode)
     if [ "$now" != balanced ]; then echo "power mode: $now, balanced could not be set: measurements of this job do not count"; exit 1; fi
     echo "power mode: balanced (was $was), card limit $(limit)"
