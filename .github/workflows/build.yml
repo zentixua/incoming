@@ -108,7 +108,7 @@ jobs:
                 # The sandbox's own start (job Песочница) also follows its scripts (sandbox.sh sources the other two).
                 tools/sandbox.sh|tools/soft_gl.sh|tools/gpu_lease.sh) rig=true; sandbox=true ;;
                 tools/clip_check.py|tools/test_clip_check.py|tools/x11_record.py|tools/headless_mods.py|tools/test_headless_mods.py) rig=true ;;
-                tools/rig_procs.sh|tools/test_rig_procs.sh|tools/test_gpu_lease.sh|tools/laptop_job.sh|tools/dev_client.sh|tools/test_sandbox.sh|tools/stray_clients.sh|tools/test_stray_clients.sh|tools/nested_kwin.sh|tools/stress.sh|tools/mp_scenario.sh|tools/client_scenario.sh|tools/probes/*) rig=true ;;
+                tools/rig_procs.sh|tools/test_rig_procs.sh|tools/test_gpu_lease.sh|tools/laptop_job.sh|tools/power_mode.sh|tools/test_power_mode.sh|tools/dev_client.sh|tools/test_sandbox.sh|tools/stray_clients.sh|tools/test_stray_clients.sh|tools/nested_kwin.sh|tools/stress.sh|tools/mp_scenario.sh|tools/client_scenario.sh|tools/probes/*) rig=true ;;
                 tools/replayscan/*) replayscan=true ;;
                 # prod_client.py prepares look-gate client instance copy (no Dynamic FPS idle; tested there too).
                 tools/look_gate/*|tools/media/*) lookgate=true ;;
@@ -607,6 +607,9 @@ jobs:
       - name: GPU lease
         timeout-minutes: 2
         run: tools/test_gpu_lease.sh
+      - name: Power mode
+        timeout-minutes: 1
+        run: tools/test_power_mode.sh
       - name: Sandbox without client
         timeout-minutes: 1
         run: tools/test_sandbox.sh

@@ -31,6 +31,8 @@
 #            stopped", code 75. A lost GPU (gpu_lost: nvidia-smi does not answer) refuses with code 69
 #            A fault of the card in the kernel log (NVIDIA Xid) while the job runs stops it the same way, code 69: work after
 #            a fault can turn a recovered card into one that only a reboot brings back
+#            The laptop runs in the balanced power mode for the job and gets the owner's mode back at stop (power_mode.sh);
+#            a mode that changed on the way is said in the output: its numbers do not count
 #   --light  same as no flag: immediate, no lease (GameTest, build, server need no GPU)
 #   --soft   vanilla client (tools/soft_gl.sh: shared GPU slot or CPU): immediate, no lease, idle CPU priority (CPUWeight=idle:
 #            Artem's game and every normal process go first), memory capped (soft_gl.sh soft_mem_cap) without swap; a CPU client keeps running while Artem plays
@@ -54,6 +56,8 @@ fi
 # It also removes the job's own TMPDIR (only one under agents-tmp: never a caller's)
 if [ "${1:-}" = --account ]; then
   set +e
+  # the owner's power mode comes back however the job ended (a killed job too)
+  [ -n "${TMPDIR:-}" ] && "$(dirname "$(readlink -f "$0")")/power_mode.sh" end "$TMPDIR/power-was" 2>/dev/null
   case "${TMPDIR:-}" in */agents-tmp/incoming-job-*) rm -rf -- "$TMPDIR" ;; esac
   cg=$(cut -d: -f3 /proc/self/cgroup 2>/dev/null | head -n 1)
   us=$(awk '$1 == "usage_usec" { print $2 }' "/sys/fs/cgroup$cg/cpu.stat" 2>/dev/null)
@@ -116,6 +120,8 @@ if [ "${1:-}" = --in-unit ]; then
   # session lease renews while it holds the lock
   tree=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
   gpu_client_hold "$INCOMING_GPU_OWNER" "$tree" "job $name" || exit $?
+  power="$tree/tools/power_mode.sh"; power_was="${TMPDIR:-/tmp}/power-was"
+  "$power" begin "$power_was" && power_ok=1 || power_ok=
   # Artem's game started during the job (19.11: a GPU run measured frame times while he watched a replay): poll every
   # second, stop the whole job (its own process group: TERM, KILL after 10 s) and say so; the job ends with 75.
   # The service stops whatever else is left in its group when this script exits
@@ -139,6 +145,7 @@ if [ "${1:-}" = --in-unit ]; then
       kill -KILL -- "-$job" 2>/dev/null
       break
     fi
+    if [ -n "$power_ok" ] && ! "$power" check "$power_was"; then power_ok=; fi
     if [ -z "$unwatched" ] && ! kill -0 "$follower" 2>/dev/null; then unwatched=1; echo "$name: the kernel log cannot be followed: card faults will not stop this job"; fi
     sleep "${INCOMING_GAME_POLL:-1}"
   done
@@ -146,6 +153,7 @@ if [ "${1:-}" = --in-unit ]; then
   if [ -z "$code" ] && grep -qs Xid "$faults"; then echo "$name: the card failed: $(grep -m 1 Xid "$faults"): job ended with it"; code=69; fi
   kill "$follower" 2>/dev/null; rm -f "$faults"
   wait "$job"; rc=$?
+  "$power" end "$power_was"
   [ -n "$code" ] || code=$rc
   lease_renew "$INCOMING_GPU_OWNER" "$tree" || true
   exit $code
