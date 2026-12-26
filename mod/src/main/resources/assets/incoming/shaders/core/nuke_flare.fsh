@@ -23,7 +23,14 @@ void main() {
     float a = flare(length(texCoord0 * 2.0 - 1.0));
     // presentation: over smoke and dust the eye's own image reads as a lamp shining through them, so they hide it
     if (MatterFrontOn > 0.0) {
-        a *= mix(1.0, clamp(textureLod(MatterSeen, gl_FragCoord.xy / ScreenSize, 0.0).a, 0.0, 1.0), MatterFrontOn);
+        vec2 at = gl_FragCoord.xy / ScreenSize, step_ = vec2(ScreenSize.y / ScreenSize.x, 1.0);
+        float open = textureLod(MatterSeen, at, 0.0).a;
+        // and what flies before the smoke hides it as the smoke round it does, or a torn piece near the eye glowed violet in brown haze
+        for (int i = 0; i < 12; i++) {
+            float turn = 2.39996 * float(i);
+            open = min(open, textureLod(MatterSeen, at + step_ * vec2(cos(turn), sin(turn)) * (i < 6 ? 0.03 : 0.08), 0.0).a);
+        }
+        a *= mix(1.0, clamp(open, 0.0, 1.0), MatterFrontOn);
     }
     if (a <= 0.0) {
         discard;

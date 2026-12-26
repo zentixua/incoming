@@ -31,17 +31,17 @@ class NukeGlslTest {
         }
     }
 
-    /** The ball leaves the picture from its rim and from below, never as a round pane about the cloud that is already inside it. */
+    /** The ball leaves the picture from its rim and from above, never as a round pane about the cloud that is already inside it. */
     @Test
-    void ballLeavesFromItsRimAndFromBelow() {
+    void ballLeavesFromItsRimAndFromAbove() {
         GlslFunction f = GlslFunction.parse(GLSL, "nukeBallLeft");
         for (double across = 0; across <= 1; across += 0.1) for (double up = -1; up <= 1; up += 0.1) {
             assertEquals(1, f.call(Map.of("left", 1.0, "across", across, "up", up)), 1e-9, "a whole ball is whole");
             assertEquals(0, f.call(Map.of("left", 0.0, "across", across, "up", up)), 1e-9, "a gone one is gone");
         }
-        double rim = f.call(Map.of("left", 0.65, "across", 0.05, "up", 0.5)), below = f.call(Map.of("left", 0.65, "across", 0.5, "up", -0.8));
+        double rim = f.call(Map.of("left", 0.65, "across", 0.05, "up", -0.5)), above = f.call(Map.of("left", 0.65, "across", 0.5, "up", 0.8));
         double middle = f.call(Map.of("left", 0.65, "across", 1.0, "up", 0.0));
-        assertTrue(rim < 0.03 && below < 0.03 && middle > 0.95, "rim " + rim + ", below " + below + ", middle " + middle);
+        assertTrue(rim < 0.03 && above < 0.03 && middle > 0.95, "rim " + rim + ", above " + above + ", middle " + middle);
     }
 
     /** presentation of fireball ({@code nukeBallGain}, {@code nukeFilm}, {@code nukeFilmWhite}) - the same as {@link NukeExposure}. */
@@ -52,16 +52,6 @@ class NukeGlslTest {
         for (double adapt : new double[]{1, 1200}) {
             for (double key = 0; key < 1e8; key = key * 1.3 + 0.001) {
                 assertEquals(NukeExposure.gain(key, adapt), gain.call(Map.of("key", key, "adapt", adapt)), 1e-9, "key " + key);
-            }
-        }
-        GlslFunction share = GlslFunction.parse(GLSL, "nukeFilmShare");
-        for (double roll = -0.1; roll < 1.1; roll += 0.005) {
-            assertEquals(NukeExposure.filmShare(roll), share.call(Map.of("roll", roll)), 1e-12, "share of the ring " + roll);
-        }
-        GlslFunction lit = GlslFunction.parse(GLSL, "nukeFilmShareLit");
-        for (double roll = -0.1; roll < 1.1; roll += 0.05) {
-            for (double l = 1e-4; l < 1e4; l *= 1.25) {
-                assertEquals(NukeExposure.filmShare(roll, l), lit.call(Map.of("roll", roll, "lit", l)), 1e-9, "ring " + roll + ", lit " + l);
             }
         }
         for (double x = -0.5; x < 30; x += 0.01) {

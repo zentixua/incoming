@@ -1,15 +1,10 @@
 // A nuclear fireball on the frame: its film exposure, its baked surface and its light on the world's faces. Copies of NukeBall and
 // NukeExposure (NukeGlslTest). Exposure: a ball is hundreds to thousands of white walls bright, and the frame would clip it to a flat disk;
-// the camera is exposed for the fire while it is a ball or still bright, core brightness L on the curve K·L^β, then hands over to the
-// frame's own exposure (presentation).
+// the camera is exposed for the fire, surface brightness L on the curve K·L^β (presentation).
 
-const float NUKE_FILM_KEY = 0.233;
-const float NUKE_FILM_FOLLOW = 0.15;
+const float NUKE_FILM_KEY = 1.0;
+const float NUKE_FILM_FOLLOW = 0.05;
 const float NUKE_FILM_WHITE = 0.35;
-const float NUKE_FILM_ROLL_FROM = 0.15;
-const float NUKE_FILM_ROLL_TO = 0.45;
-const float NUKE_FILM_LIT_FROM = 1.0;
-const float NUKE_FILM_LIT_TO = 25.0;
 
 // Octahedral direction map (x/y/z, y up), u/v 0..1 (NukeBallSurface.octU/octV, pack.py: octa_decode):
 // upper hemisphere is central diamond, lower its corners
@@ -59,19 +54,6 @@ float nukeBallFace(float nv, float vy, float ny, float sd, float albedo, float t
 float nukeBallGain(float key, float adapt) {
     float r = pow(max(key, 0.0), 1.0 - NUKE_FILM_FOLLOW) * pow(max(adapt, 1e-9), NUKE_FILM_FOLLOW) / NUKE_FILM_KEY;
     return 1.0 / sqrt(1.0 + r * r);
-}
-
-// Mushroom emission share using film curve at ring share roll (NukeExposure.filmShare): whole sphere, none for rolled cap;
-// cap uses old path, hot interior glows orange through haze in billow gaps
-float nukeFilmShare(float roll) {
-    return 1.0 - smoothstep(NUKE_FILM_ROLL_FROM, NUKE_FILM_ROLL_TO, roll);
-}
-
-// Film-curve share with the cap still bright (NukeExposure.filmShare(roll, lit)): fire exposure stays while the surface
-// is brighter than 1–25 whites; rollup of a big yield comes before the cap dims, and sky exposure would re-blow the frame
-float nukeFilmShareLit(float roll, float lit) {
-    float bright = smoothstep(log2(NUKE_FILM_LIT_FROM), log2(NUKE_FILM_LIT_TO), log2(max(lit, 1e-9)));
-    return max(nukeFilmShare(roll), bright);
 }
 
 // Per-channel film curve (ACES, Narkowicz 2016 approximation): exposed light → linear 0..1
@@ -154,10 +136,10 @@ vec2 nukeBall(vec4 at, vec3 dir, float pixel) {
 }
 
 // Share of the ball still standing where a ray crosses it: left of the whole ball, across the share of its width the ray goes through, up the height of the ray's
-// middle from the ball's, in radii. Its gas thins from the rim, where there is least of it, and from below, where cold air is drawn in: a round edge of one thickness
-// would stand about the cloud inside like glass (presentation)
+// middle from the ball's, in radii. Its gas thins from the rim, where there is least of it, and from above, where the crust of smoke grows, while the bottom still glows, as
+// on film of Grable: a round edge of one thickness would stand about the cloud inside like glass (presentation)
 float nukeBallLeft(float left, float across, float up) {
-    return smoothstep(0.0, 0.5, 1.5 * left - 1.0 + across * smoothstep(-0.9, 0.3, up));
+    return smoothstep(0.0, 0.5, 1.5 * left - 1.0 + across * smoothstep(-0.9, 0.3, -up));
 }
 
 float nukeBallStands(vec4 at, float left, vec3 dir) {

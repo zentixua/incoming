@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import ua.zentix.scene.light.Sight;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
@@ -33,7 +34,18 @@ public final class NukeBall {
     private static final Vector4f COLUMN = new Vector4f();
 
     /** Luminance of the ball beside the frame's white at which it is gone from the picture, and from which it is whole. */
-    private static final double DIM = 1, WHOLE = 6;
+    private static final double DIM = .1, WHOLE = 1;
+
+    /**
+     * presentation: share of the skin's own cooling below the core's that the picture shows. Between its knobs the ball shows the gas inside, and by the skin alone it was dark at 5 s
+     * of 15 kt, where on film of Grable fire glows from within to 8-9 s. The light on the world goes by the skin ({@link FlashLight#source}).
+     */
+    private static final double SKIN = .35;
+
+    /** Temperature of the ball's mean surface in the picture, K. */
+    static double shown(MushroomModel.Shape s, double kt, boolean surface) {
+        double core = FlashLight.coreTemperature(s, kt, surface); return core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core);
+    }
 
     /** Share of the ball in the picture at luminance {@code l}, white being 1. */
     static double bright(double l) { double x = Math.clamp(Math.log(Math.max(l, 1e-9) / DIM) / Math.log(WHOLE / DIM), 0, 1); return x * x * (3 - 2 * x); }
@@ -47,13 +59,13 @@ public final class NukeBall {
             f.at.setColumn(i, COLUMN.set((float) (d.burst().x - eye.x), (float) (d.burst().y - eye.y), (float) (d.burst().z - eye.z), 0));
             return false;
         }
-        centre(a, s, CENTRE); FlashLight.source(s, d.yieldKt(), d.surface(), BALL);
+        centre(a, s, CENTRE); double kelvin = shown(s, d.yieldKt(), d.surface()); BlackBody.light(kelvin, BALL);
         // a ball no brighter than what stands round it is dark gas, and that is the smoke's to show
         left *= bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure());
         ballSurface(s.t(), d.hobMetres(), d.yieldKt(), d.surface(), NukeBallSurface.rises(), SURFACE);
         f.at.setColumn(i, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) d.blocks(s.capR())));
         f.look.setColumn(i, COLUMN.set((float) left, (float) SURFACE[0], (float) SURFACE[1], ground));
-        f.glow.setColumn(i, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) FlashLight.temperature(s.t(), d.yieldKt(), d.surface(), s.capR())));
+        f.glow.setColumn(i, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) kelvin));
         return true;
     }
 

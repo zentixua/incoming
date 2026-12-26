@@ -11,13 +11,11 @@ package ua.zentix.incoming.client.nuclear;
  * exposure for its entire burn; a nuclear core dims by ~4 000 times over 0.5–10 s, so one exposure would produce a white disk
  * at the start or a black one at the end. Thus the camera is set for fire and follows it partially ({@link #gain}): the visible
  * ball surface (cap-edge temperature) of brightness L (noon white walls, without eye adaptation) lies on the curve K·L^β
- * ({@link #KEY}, {@link #FOLLOW}): for 15 kt ~1.4 at the second maximum, ~1 at 0.5 s, ~0.8 at 1 s, ~0.55 at
- * 3 s, ~0.4 at 5 s — hotter is brighter and whiter; cooling makes it more orange and darker, while the surface temperature variation
- * (ball pattern, billow tongues) remains visible; identical by day and night: the camera is set for fire, not the sky. Dimmer
- * glow remains in frame units with eye adaptation to the sky, as before; smooth between them (x = E·(1 + (E/(K·L^β))²)^−½,
- * E = L × eye adaptation). Reference is the surface, not the inner core: as the cap rolls into a ring (from ~3 s for 15 kt),
- * its outside cools by mixing with air, the frame returns to scene exposure, and the hot interior between billows glows
- * as before (the cap's red glow lasts longer at night). Same curve as a conventional ball: per-channel ACES
+ * ({@link #KEY}, {@link #FOLLOW}): white while it is thousands of whites bright (15 kt to ~2 s), then yellow
+ * and orange, and from ~5 s, when it is dimmer than the frame's white, as the frame itself shows it. The exposure is never handed over: a handover while the ball
+ * faded made it brighter again for a moment. The surface temperature variation (ball pattern, billow tongues) remains visible; identical by day and
+ * night: the camera is set for fire, not the sky (x = E·(1 + (E/(K·L^β))²)^−½, E = L × eye adaptation). Reference is the surface, not the inner core: as the cap
+ * rolls into a ring (from ~3.4 s for 15 kt) its outside cools by mixing with air, and the hot interior between billows is the cloud's to show. Same curve as a conventional ball: per-channel ACES
  * (Narkowicz 2016 approximation, CC0), with channel coupling above white ({@link #WHITE}). K and β were tuned from sandbox frames,
  * not derived.
  *
@@ -36,18 +34,13 @@ package ua.zentix.incoming.client.nuclear;
  */
 public final class NukeExposure {
     /** A ball surface as bright as one noon white wall maps to K on the curve (camera set for fire). */
-    public static final double KEY = 0.233;
+    public static final double KEY = 1.0;
     /** How much curve input for a bright ball follows its brightness (in log space): 0 — constant ball brightness; 1 — relative to a white wall. */
-    public static final double FOLLOW = 0.15;
+    public static final double FOLLOW = 0.05;
     /** Overexposure above white: channel-coupling share, as for a conventional ball ({@code pack.py}: white). */
     public static final double WHITE = 0.35;
     /** Time constant for frame exposure catching up with the flash, s (presentation: camera auto-exposure). */
     public static final double ADAPT_S = 0.2;
-    /**
-     * Ring fractions ({@code MushroomModel.rollUp}) over which glow moves from the film curve to the previous path ({@link #filmShare};
-     * ~5 to ~7 s for 15 kt, ~2.5 to ~3.7 s for 1 kt).
-     */
-    public static final double ROLL_FROM = 0.15, ROLL_TO = 0.45;
 
     private NukeExposure() {}
 
@@ -58,40 +51,6 @@ public final class NukeExposure {
     public static double gain(double key, double adapt) {
         double r = Math.pow(Math.max(key, 0), 1 - FOLLOW) * Math.pow(Math.max(adapt, 1e-9), FOLLOW) / KEY;
         return 1 / Math.sqrt(1 + r * r);
-    }
-
-    /**
-     * Share of mushroom glow on the film curve at ring fraction {@code roll} ({@code mushFilmShare}): all of it while the ball is a ball;
-     * rolled cap follows the previous path, with the pall (overexposure into pixel coverage in one hue, {@link #pixel}): the per-channel
-     * curve whitened its orange interior at night and changed it through haze (review #441); the mushroom at 7–10 s stays as before.
-     */
-    public static double filmShare(double roll) {
-        double u = Math.max(0, Math.min(1, (roll - ROLL_FROM) / (ROLL_TO - ROLL_FROM)));
-        return 1 - u * u * (3 - 2 * u);
-    }
-
-    /**
-     * Visible-surface luminance through the air (white wall at noon = 1, without eye adaptation) between which the camera
-     * hands the cap from fire exposure to the previous path ({@link #filmShare(double, double)}): at 1 white the two
-     * exposures nearly agree by day ({@link #gain} ≈ 0.4), so the handoff cannot make the day frame brighter; at night
-     * the eye-adapted old path stays far brighter, as for 15 kt, and the handoff is no worse than there. Upper end chosen
-     * so that 0.1–15 kt keep the ring-share handoff exactly ({@code NukeExposureTest}); presentation.
-     */
-    public static final double LIT_FROM = 1, LIT_TO = 25;
-
-    /**
-     * Film-curve share for a cap whose visible surface has luminance {@code lit} through the air (white wall at noon = 1,
-     * without eye adaptation; {@code mushFilmShareLit}): the ring share ({@link #filmShare(double)}), but the camera stays
-     * exposed for fire while the surface is still brighter than {@link #LIT_FROM}–{@link #LIT_TO} whites. Rollup is
-     * buoyancy time (∝ √R ∝ Y^0.2) and cooling is pulse time (∝ Y^0.44): up to 15 kt the ball has dimmed below 25 whites
-     * before rollup, but a 250 kt cap at rollup is still ~100 whites and 1 Mt ~500, and the handoff back to sky exposure
-     * re-blew the frame: glare from 18° to 40° around the ball 9–13 s after a 250 kt burst at 2.2 km, while the ball
-     * only cooled.
-     */
-    public static double filmShare(double roll, double lit) {
-        double from = Math.log(LIT_FROM) / Math.log(2), to = Math.log(LIT_TO) / Math.log(2);
-        double u = Math.max(0, Math.min(1, (Math.log(Math.max(lit, 1e-9)) / Math.log(2) - from) / (to - from)));
-        return Math.max(filmShare(roll), u * u * (3 - 2 * u));
     }
 
     /** Per-channel film curve (ACES, Narkowicz 2016 approximation): input is exposed light, output linear 0..1. */
