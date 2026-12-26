@@ -26,7 +26,7 @@ public final class CopyLight {
     final byte[][] block, sky;
     private final int sections;
 
-    private CopyLight(int sections) {
+    CopyLight(int sections) {
         this.sections = sections;
         block = new byte[sections][4096];
         sky = new byte[sections][4096];
@@ -71,19 +71,36 @@ public final class CopyLight {
         return layer[cell >> 12][cell & 4095];
     }
 
-    private void skyLight(byte[] opacity, int[] queue) {
+    /**
+     * Only a cell that can light a neighbour is queued: in the open air over a town every cell and all its neighbours have 15 already, and passing those hundred thousand cells through
+     * the queue was nearly all the work of the background threads while a nuclear wave crossed a city.
+     */
+    void skyLight(byte[] opacity, int[] queue) {
         int height = sections * 16, tail = 0;
+        int[] open = new int[256]; // lowest cell of each column under the open sky
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 int light = 15;
+                open[z << 4 | x] = height;
                 for (int y = height - 1; y >= 0; y--) {
                     int cell = cell(x, y, z), o = opacity[cell];
                     // 15 travels down through transparent blocks without loss; lower values lose at least 1 per block
                     light = light == 15 && o == 0 ? 15 : Math.max(0, light - Math.max(1, o));
                     if (light == 0) break;
                     sky[cell >> 12][cell & 4095] = (byte) light;
-                    queue[tail++] = cell;
+                    if (light == 15) open[z << 4 | x] = y;
+                    else queue[tail++] = cell;
                 }
+            }
+        }
+        for (int z = 0; z < 16; z++) {
+            for (int x = 0; x < 16; x++) {
+                int beside = 0;
+                for (int d = 0; d < 6; d++) {
+                    int nx = x + DX[d], nz = z + DZ[d];
+                    if (DY[d] == 0 && nx >= 0 && nx <= 15 && nz >= 0 && nz <= 15) beside = Math.max(beside, open[nz << 4 | nx]);
+                }
+                for (int y = Math.min(beside, height) - 1; y >= open[z << 4 | x]; y--) queue[tail++] = cell(x, y, z);
             }
         }
         spread(sky, opacity, queue, tail);

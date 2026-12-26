@@ -105,14 +105,14 @@ public final class NukeBall {
     }
 
     /**
-     * World cap center (ball center while a ball), blocks: x, y, z into {@code out}, gone with the wind as its smoke has ({@link ClientNuclear.Active#cap}): by a drift of its
+     * World cap center (ball center while a ball), blocks: x, y, z into {@code out}, risen and gone with the wind as its smoke has ({@link ClientNuclear.Active#cap}): by a drift of its
      * own the fire stood beside its smoke, two bodies. Ball light source ({@link MushroomModel#light}).
      */
     static void centre(ClientNuclear.Active a, MushroomModel.Shape s, double[] out) {
         Detonation d = a.d;
         var cap = a.cap().apply(d.blocks(s.t()));
         out[0] = d.burst().x + cap.x();
-        out[1] = d.groundY() + d.blocks(s.capY());
+        out[1] = d.groundY() + cap.y();
         out[2] = d.burst().z + cap.z();
     }
 

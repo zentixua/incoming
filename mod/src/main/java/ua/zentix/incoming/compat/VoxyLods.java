@@ -2,7 +2,6 @@ package ua.zentix.incoming.compat;
 
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
-import net.minecraft.Util;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -39,6 +38,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
@@ -413,6 +414,17 @@ public final class VoxyLods {
         send(level, chunk, Long.MIN_VALUE, player);
     }
 
+    /**
+     * Threads that build the copies: two, and they give way to all others. A nuclear wave changes a city's thousands of chunks within seconds, and in the game's own pool they held every
+     * core, so that the frame and the server's tick waited.
+     */
+    private static final Executor BUILDERS = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "Incoming far copies");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+
     private static void send(ServerLevel level, ChunkAccess chunk, long notBefore, @Nullable UUID only) {
         VoxyLods v = get(level.getServer());
         if (!v.levels.contains(level.dimension())) return;
@@ -434,7 +446,7 @@ public final class VoxyLods {
         }
         boolean sky = level.dimensionType().hasSkyLight();
         v.building++;
-        CompletableFuture.supplyAsync(() -> LodSections.ofCopy(chunk, sky), Util.backgroundExecutor()).whenComplete((data, error) -> {
+        CompletableFuture.supplyAsync(() -> LodSections.ofCopy(chunk, sky), BUILDERS).whenComplete((data, error) -> {
             if (error != null) Incoming.LOG.warn("Voxy LOD of changed chunk {} not built", pos, error);
             v.built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore));
         });

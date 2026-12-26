@@ -10,6 +10,7 @@ layout(binding = 4) uniform sampler3D S2;
 uniform float LOAD;     // weight of thrown grains over the air's, by their extinction, m
 uniform float MIXES;    // STIRRED from now on
 uniform vec4 ROLL[8];   // round clouds that rise (MatterEngine.whole), two each: middle and radius; how fast it widens, rises and grows in half its height, m/s, and that half height in w. Radius 0: no more
+uniform vec4 PARTS, TURNS;      // how far each of them has come apart into lobes, 0 to 1, and which way they stand, radians
 uniform float ROLLS;    // how much of its own law's motion such a cloud takes on in the time it rises by its radius
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
 vec3 h = vec3(0);
@@ -20,8 +21,18 @@ vec3 conf(ivec3 q) {
 }
 // Air in and round a cloud that rises as one ring: Hill's vortex inside, what flows round a ball outside. xyz: m/s beside the air it is in, w: its share.
 const float EGG = .18;                      // a rising round cloud is narrower above its middle by this share of its radius and wider under it (est., by film)
+// A ring that rises comes apart into lobes with creases between them (Widnall 1974); in cells this large the air does not do it by itself, and the cap was a smooth dome under even knobs.
+const int LOBES = 16; const float LOBED = .28;       // over the ball, one of them its crown; and how far they stand out and the creases go in, of its radius (est., by the outline of film of Grable at 18 s)
+float lobe(vec3 n, float turn) {
+    float best = -1.;
+    for (int k = 0; k < LOBES; k++) {
+        float l = float(k), y = clamp(1. - 2. * l / float(LOBES - 1) + (k > 0 ? .06 * sin(5.1 * l + turn) : 0.), -1., 1.), a = 2.39996 * l + .5 * sin(7.3 * l + turn) + turn;      // even over the ball, then a little uneven
+        best = max(best, dot(n.xz, sqrt(1. - y * y) * vec2(cos(a), sin(a))) + n.y * y - .025 * (1. + sin(3.7 * l + turn)));
+    }
+    return clamp(1. - (1. - best) * 10., -1., 1.);
+}
 vec4 roll(vec3 x, int i) {
-    vec4 at = ROLL[i], to = ROLL[i + 1]; vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q); if (r >= 4. || to.y <= 0.) return vec4(0); vec3 v;
+    vec4 at = ROLL[i], to = ROLL[i + 1]; vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q); if (PARTS[i / 2] > 0. && r > .01 && r < 4.) { q /= 1. + LOBED * PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); r = dot(q, q); } if (r >= 4. || to.y <= 0.) return vec4(0); vec3 v;
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
     else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); }
     v.xz *= at.w / to.w * egg;

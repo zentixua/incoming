@@ -11,7 +11,7 @@ class GroundWaveTest {
     /** A meadow that this burst's own flash burnt to earth before the wave came gives a meadow's dust; far off bare earth is a field, and there is no step between. */
     @Test
     void earthBaredByTheBurstItselfDustsAsTurf() {
-        double kt = 15, seen = 20_000; Front w = GroundWave.nuclear(kt, 0, true, seen, 100);
+        double kt = 15, seen = 20_000; Front w = GroundWave.nuclear(kt, 0, true, seen, 100, false);
         double[] soil = w.fine()[Ground.SOIL.ordinal()], turf = w.fine()[Ground.TURF.ordinal()], r = w.r(); double before = -1;
         for (int i = 0; i < r.length - 1; i++) {
             double bared = GroundWave.bared(r[i], 0, kt, true, seen), field = new DustModel.Place(r[i], 0, kt, true, seen).mass(DustModel.Surface.FIELD);
@@ -26,7 +26,7 @@ class GroundWaveTest {
     /** The wall is opaque over a meadow as over a town, stands a tree and a half high and is lower far out; most of its dust falls (Silo S3E09, 15 kt on the ground). */
     @Test
     void theWallStandsOverAMeadowToo() {
-        Front w = GroundWave.nuclear(15, 0, true, 20_000, 100); double[] r = w.r(); int turf = Ground.TURF.ordinal(); double was = 0;
+        Front w = GroundWave.nuclear(15, 0, true, 20_000, 100, false); double[] r = w.r(); int turf = Ground.TURF.ordinal(); double was = 0;
         for (int i = 0; i < r.length - 1; i++) {
             double depth = w.fine()[turf][i] + w.coarse()[turf][i];
             if (r[i] < 2000) assertTrue(depth > .05 * DustModel.K_MIX, r[i] + " m: depth " + depth);

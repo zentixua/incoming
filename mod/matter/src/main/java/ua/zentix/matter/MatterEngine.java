@@ -296,12 +296,25 @@ public final class MatterEngine {
         to[at] = whole ? (float) ((b.radius() - a.radius()) / dt) : 0; to[at + 1] = (float) ((b.y() - a.y()) / dt); to[at + 2] = whole ? (float) ((b.height() - a.height()) / dt) : 0; to[at + 3] = (float) Math.max(.5 * (a.height() + b.height()), .1 * (a.radius() + b.radius()));
     }
 
+    /** How far each has come apart into lobes, 0 to 1 ({@link #lobes(java.util.function.DoubleFunction, double)}); none: they stay whole. */
+    public float[] lobes = {};
+    /** Which way the lobes of each stand, radians: no two clouds have the same. */
+    public float[] turns = {};
+
+    /** {@link #lobes} of a body that is {@code body} at an age: it begins once it has risen by its own radius, and is done after two and a half. */
+    public static float lobes(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
+        ua.zentix.matter.source.Shape b = body.apply(Math.max(age, 0)); if (b.radius() <= 0) return 0;
+        double x = Math.clamp(((b.y() - body.apply(0).y()) / b.radius() - 1) / 1.5, 0., 1.); return (float) (x * x * (3 - 2 * x));
+    }
+
     /** {@code ROLL} of force.csh. */
     private float[] roll() {
         java.util.Arrays.fill(roll, 0);
         for (int i = 0; i < Math.min(rolls.length / 4, 4); i++) { System.arraycopy(whole, 5 * i, roll, 8 * i, 4); System.arraycopy(rolls, 4 * i, roll, 8 * i + 4, 4); }
         return roll;
     }
+
+    private static float of(float[] a, int i) { return i < a.length ? a[i] : 0; }
 
     /** The finest cells asked for at a place that lies in such a cloud. */
     private float grain(float x, float y, float z, float slack) {
@@ -693,7 +706,7 @@ public final class MatterEngine {
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
-        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); org.lwjgl.opengl.GL20C.glUniform4fv(force.at("ROLL"), roll());
+        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); force.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); force.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(force.at("ROLL"), roll());
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
         if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(1, a); ends(hurl, total * 2); over(hurl, 8); }

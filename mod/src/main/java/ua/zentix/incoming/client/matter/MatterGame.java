@@ -223,7 +223,7 @@ public final class MatterGame {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == NUCLEAR.put(d.id(), level)) return;
         Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); long late = a.aged();
-        HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.wave(d), at, d.groundY(), late, d.seed())).left(age -> NuclearHaze.left(d, age))));
+        HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.wave(d, a.overWater()), at, d.groundY(), late, d.seed())).left(age -> NuclearHaze.left(d, a.overWater(), age))));
         // the cloud goes by the detonation's own clock and size: its law's second is `scale` of ours
         var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed();
         // the sea is known by its height too, where the client has neither chunk nor map of it yet
@@ -252,7 +252,7 @@ public final class MatterGame {
         public void at(double age, double[] out) {
             Detonation d = a.d; out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
             Mushroom.shine(s, d.yieldKt(), d.surface(), LIGHT); if (Math.max(LIGHT[0], LIGHT[1]) < DARK) return;
-            Shape cap = a.cap().apply(age); out[0] = cap.x(); out[1] = d.blocks(LIGHT[3]); out[2] = cap.z(); out[3] = d.blocks(LIGHT[4]);
+            Shape cap = a.cap().apply(age); out[0] = cap.x(); out[1] = cap.y() + d.blocks(LIGHT[3] - s.capY()); out[2] = cap.z(); out[3] = d.blocks(LIGHT[4]);
             // by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
             double shown = NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9);
             for (int c = 0; c < 3; c++) out[4 + c] = LIGHT[c] * shown;
