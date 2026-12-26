@@ -66,6 +66,8 @@ every frame.
   section read from blocks keeps them when its chunk leaves (`grounded` tells which stand on ground; new block tags reread
   all). `far/GroundChanges` only queues columns; their heights are compared a few a frame.
 - Published bytes are shared and never written.
+- Nothing is asked of the world twice: surfaces of loaded chunks are kept until a block of their column changes, kinds and solidity of blocks
+  until the tags do (`ClientGas`). Asked anew at every step they were most of what the engine took of the render thread over a town.
 - `GameBlocks` answers at once: a brick not read yet stands on the first surface of each column, and `reread` names it when
   its blocks arrive. `-Dmatter.exact` waits for them.
 - Check: `tools/client_scenario.sh matter-blocks [lss|voxy]` (cost per brick, 2000 bricks, ticks to new bytes, known heights); in the engine `INCOMING_MATTER=exact tools/sandbox.sh start`;

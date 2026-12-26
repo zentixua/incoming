@@ -10,7 +10,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.matter.blocks.BlockGas;
 import ua.zentix.matter.blocks.ClientGas;
 import ua.zentix.matter.blocks.GasBricks;
 import ua.zentix.matter.source.Dust;
@@ -36,17 +35,11 @@ final class GameBlocks implements MatterBlocks {
     private Vec3 eye = Vec3.ZERO;
     private final Set<GasBricks.Brick> read = new LinkedHashSet<>();
     private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-    private LevelChunk chunk;
-    private int chunkX = Integer.MIN_VALUE, chunkZ;
     /** Surfaces of absent chunk columns ({@link ClientGas#ground}), as known at {@link #farAt}: a wave and the coarse bricks ask for thousands at once. */
     private Long2ObjectOpenHashMap<int[]> far = new Long2ObjectOpenHashMap<>();
     private long farAt = -1, farSince;
     /** What borrows its height from a chunk that changed is not dropped with it: some time later all are read anew. */
     private boolean stale;
-    /** Surfaces of loaded chunks for this frame: bricks of all levels and the waves ask for the same columns, ten times each. */
-    private final Long2ObjectOpenHashMap<int[]> near = new Long2ObjectOpenHashMap<>();
-    private int[] tops;
-    private LevelChunk topsOf;
 
     /** Surfaces under the bricks not read yet, by level and place: a cloud opens many bricks one above another, and those under the coarsest lie in thousands of chunks. */
     private final List<Long2ObjectOpenHashMap<Columns>> columns = java.util.stream.Stream.generate(Long2ObjectOpenHashMap<Columns>::new).limit(MatterGrid.LEVELS).toList();
@@ -60,11 +53,10 @@ final class GameBlocks implements MatterBlocks {
     /** A frame begins; the origin moves by whole bricks of every level that is read, and only while the engine holds none. */
     void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
         if (originX != this.originX || originZ != this.originZ) { for (var l : columns) l.clear(); for (var l : lowest) l.clear(); }
-        this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); chunkX = Integer.MIN_VALUE;
+        this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); if (++frame % 512 == 0) java.util.Arrays.fill(held, null);       // chunks long gone
         forget();
         // the wider the cells, the longer what breaks or falls meanwhile is nothing to them
         long t = System.nanoTime(); for (int l = 0; l < MatterGrid.LEVELS; l++) { double keep = Math.clamp(MatterGrid.ACROSS[l] * .1, .1, 3) * 1e9; columns.get(l).values().removeIf(c -> t - c.made > keep); lowest.get(l).values().removeIf(c -> t - c.made > keep); }
-        near.clear(); topsOf = null;
         bricks.take(read::add);
         while (exact && bricks.pending() > 0) await();
     }
@@ -94,21 +86,25 @@ final class GameBlocks implements MatterBlocks {
     /** Bricks of a level between the world's origin and the engine's. */
     private static int shift(int origin, int l) { return origin / (int) (MatterGrid.ACROSS[l] * 16); }
 
-    private LevelChunk chunk(int cx, int cz) {
-        if (cx != chunkX || cz != chunkZ) { chunk = level.getChunkSource().getChunkNow(cx, cz); chunkX = cx; chunkZ = cz; }
-        return chunk;
+    /** A chunk column as this frame has it: the chunk, null where none is held, and its surfaces once asked for. */
+    private static final class Held { int frame, x, z; LevelChunk chunk; int[] tops; }
+    /** Those asked last, by place: neighbours are asked for in rows that go from chunk to chunk, and back for the next row. */
+    private final Held[] held = new Held[64 * 64];
+    private int frame;
+
+    private Held held(int cx, int cz) {
+        int i = (cz & 63) << 6 | cx & 63; Held h = held[i]; if (h == null) h = held[i] = new Held();
+        if (h.frame != frame || h.x != cx || h.z != cz) { h.frame = frame; h.x = cx; h.z = cz; h.chunk = level.getChunkSource().getChunkNow(cx, cz); h.tops = null; }
+        return h;
     }
 
+    private LevelChunk chunk(int cx, int cz) { return held(cx, cz).chunk; }
+
     private int top(int x, int z) {
-        LevelChunk c = chunk(x >> 4, z >> 4);
-        if (c != null) {
-            if (topsOf != c) { tops = near.computeIfAbsent(ChunkPos.asLong(x >> 4, z >> 4), k -> { int[] n = new int[256]; java.util.Arrays.fill(n, ClientGas.UNREAD); return n; }); topsOf = c; }
-            int i = (z & 15) << 4 | x & 15, y = tops[i];
-            return y != ClientGas.UNREAD ? y : (tops[i] = ClientGas.land().top(c, x, z) + 1);
-        }
-        long at = ChunkPos.asLong(x >> 4, z >> 4); int[] g = far.get(at);
-        if (g == null) far.put(at, g = ClientGas.unread());
-        return ClientGas.ground(level, x, z, g);
+        Held h = held(x >> 4, z >> 4);
+        if (h.chunk != null) { if (h.tops == null) h.tops = ClientGas.tops(h.x, h.z); return ClientGas.top(h.chunk, h.tops, x, z); }
+        if (h.tops == null) { long at = ChunkPos.asLong(h.x, h.z); h.tops = far.get(at); if (h.tops == null) far.put(at, h.tops = ClientGas.unread()); }
+        return ClientGas.ground(level, x, z, h.tops);
     }
 
     /** The same where points lie so far apart that no other asks for their chunk's: nothing is kept. */
@@ -123,13 +119,13 @@ final class GameBlocks implements MatterBlocks {
 
     /** An event at engine ({@code x}, {@code y}, {@code z}) over ground of height {@code ground} begins. */
     void stands(double x, double y, double z, double ground) {
-        chunkX = Integer.MIN_VALUE; stood = (int) Math.round(ground);
+        frame++; stood = (int) Math.round(ground);
         int over = top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ) - (int) Math.floor(y);
         roofed |= over > 2; deep |= over > DUG / 2;
     }
 
     /** The air is clean: what stood is forgotten. */
-    void clean() { roofed = deep = false; ways.clear(); }
+    void clean() { roofed = deep = false; ways.clear(); java.util.Arrays.fill(held, null); }
 
     /** The first surface; in a world with a ceiling the floor nearest to the event's height. */
     private int ground(int x, int z) {
@@ -145,7 +141,7 @@ final class GameBlocks implements MatterBlocks {
         return stood;
     }
 
-    private boolean filled(LevelChunk c, int x, int y, int z) { BlockState b = c.getBlockState(at.set(x, y, z)); return BlockGas.solid(b) || b.getFluidState().isSource(); }
+    private boolean filled(LevelChunk c, int x, int y, int z) { BlockState b = c.getBlockState(at.set(x, y, z)); return ClientGas.solid(b) || b.getFluidState().isSource(); }
 
     @Override
     public float height(float x, float z) {
@@ -155,7 +151,7 @@ final class GameBlocks implements MatterBlocks {
     @Override
     public Dust kind(float x, float z) {
         int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ; LevelChunk c = chunk(bx >> 4, bz >> 4);
-        return c == null ? ClientGas.land().farKind(bx, bz) : ClientGas.land().kind(c.getBlockState(at.set(bx, ground(bx, bz) - 1, bz)));
+        return c == null ? ClientGas.land().farKind(bx, bz) : ClientGas.kind(c.getBlockState(at.set(bx, ground(bx, bz) - 1, bz)));
     }
 
     @Override
@@ -165,7 +161,7 @@ final class GameBlocks implements MatterBlocks {
     public boolean full(int x, int y, int z) {
         LevelChunk c = chunk(x + originX >> 4, z + originZ >> 4);
         // over the first block in the column that stops anything there is no full one; most of what is asked lies there
-        return c != null && y <= c.getHeight(Heightmap.Types.MOTION_BLOCKING, x + originX & 15, z + originZ & 15) && BlockGas.solid(c.getBlockState(at.set(x + originX, y, z + originZ)));
+        return c != null && y <= c.getHeight(Heightmap.Types.MOTION_BLOCKING, x + originX & 15, z + originZ & 15) && ClientGas.solid(c.getBlockState(at.set(x + originX, y, z + originZ)));
     }
 
     /** Two places to a block and to four, whether the air between them was open, and when that is asked again. A raid's fires ask for the same ways at every step. */
@@ -202,7 +198,6 @@ final class GameBlocks implements MatterBlocks {
     public boolean solid(int l, int bx, int by, int bz) {
         if (broad(l)) return (by + 1) * MatterGrid.UP[l] * 16 <= level.getMinBuildHeight();
         int s = (int) (MatterGrid.ACROSS[l] * 16), high = (int) ((by + 1) * MatterGrid.UP[l] * 16), step = Math.max(1, s / 8), x0 = bx * s + originX, z0 = bz * s + originZ;
-        chunkX = Integer.MIN_VALUE;
         if (high <= level.getMinBuildHeight()) return true;
         int n = (s + step - 1) / step; Lowest c = lowest.get(l).computeIfAbsent(ChunkPos.asLong(bx, bz), k -> new Lowest());
         while (under(high, c.y)) {
@@ -217,7 +212,7 @@ final class GameBlocks implements MatterBlocks {
         int from = Math.max(SectionPos.blockToSectionCoord(low), level.getMinSection()), to = Math.min(SectionPos.blockToSectionCoord(high - 1), level.getMaxSection() - 1);
         for (int x = cx; x < cx + n; x++) for (int z = cz; z < cz + n; z++) {
             LevelChunk c = chunk(x, z); if (c == null) continue;
-            for (int y = from; y <= to; y++) if (c.getSection(c.getSectionIndexFromSectionY(y)).maybeHas(b -> !BlockGas.solid(b))) return false;
+            for (int y = from; y <= to; y++) if (c.getSection(c.getSectionIndexFromSectionY(y)).maybeHas(b -> !ClientGas.solid(b))) return false;
         }
         return true;
     }
@@ -226,23 +221,23 @@ final class GameBlocks implements MatterBlocks {
     public boolean fill(int l, int bx, int by, int bz, ByteBuffer out) {
         if (broad(l)) {
             if (over(l, by)) for (int i = 0; i < 18 * 18 * 18; i++) out.putInt(4 * i, -1);
-            else { chunkX = Integer.MIN_VALUE; Columns c = under(l, bx, bz); c.go(() -> false); estimate(l, bx, by, bz, c, null, out); }
+            else { Columns c = under(l, bx, bz); c.go(() -> false); estimate(l, bx, by, bz, c, null, out); }
             return true;
         }
         GasBricks.Brick b = bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l));
         while (exact && b.cells() == null) await();
         MatterCalls.mark("ask");
         if (b.cells() != null) { out.put(0, b.cells()); return true; }
-        chunkX = Integer.MIN_VALUE; Columns c = under(l, bx, bz); c.go(() -> false); MatterCalls.mark("columns");
+        Columns c = under(l, bx, bz); c.go(() -> false); MatterCalls.mark("columns");
         estimate(l, bx, by, bz, c, roofed ? this::open : null, out);
         return false;
     }
 
     @Override
     public boolean ready(int l, int bx, int by, int bz, java.util.function.BooleanSupplier enough) {
-        if (broad(l)) { if (exact || over(l, by)) return true; chunkX = Integer.MIN_VALUE; return under(l, bx, bz).go(enough); }
+        if (broad(l)) { if (exact || over(l, by)) return true; return under(l, bx, bz).go(enough); }
         if (exact || bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l)).cells() != null) return true;
-        chunkX = Integer.MIN_VALUE; boolean all = under(l, bx, bz).go(enough); MatterCalls.mark("columns"); return all;
+        boolean all = under(l, bx, bz).go(enough); MatterCalls.mark("columns"); return all;
     }
 
     private Columns under(int l, int bx, int bz) {
@@ -270,7 +265,7 @@ final class GameBlocks implements MatterBlocks {
     /** The block there is known and lets gas through. */
     private boolean open(int x, int y, int z) {
         LevelChunk c = chunk(x + originX >> 4, z + originZ >> 4);
-        return c != null && !BlockGas.solid(c.getBlockState(at.set(x + originX, y, z + originZ)));
+        return c != null && (y > c.getHeight(Heightmap.Types.MOTION_BLOCKING, x + originX & 15, z + originZ & 15) || !ClientGas.solid(c.getBlockState(at.set(x + originX, y, z + originZ))));
     }
 
     interface Open { boolean at(int x, int y, int z); }
@@ -312,17 +307,20 @@ final class GameBlocks implements MatterBlocks {
         // most bricks of a cloud are all air
         if (under.highest <= (by * 16 - 1) * t - Math.min(t, 1) * .5f) { for (int i = 0; i < 18 * 18 * 18; i++) out.putInt(4 * i, -1); return; }
         boolean[] in = new boolean[open == null ? 0 : 19 * 19 * 19];
-        for (int i = 0; i < in.length; i++) in[i] = open.at((int) Math.floor((bx * 16 - 1.5f + i % 19) * s), (int) Math.floor((by * 16 - 1.5f + i / 19 % 19) * t), (int) Math.floor((bz * 16 - 1.5f + i / 361) * s));
+        // column by column: neighbours in height lie in one chunk
+        if (open != null) for (int z = 0; z < 19; z++) for (int x = 0; x < 19; x++) {
+            int ox = (int) Math.floor((bx * 16 - 1.5f + x) * s), oz = (int) Math.floor((bz * 16 - 1.5f + z) * s);
+            for (int y = 0; y < 19; y++) in[(z * 19 + y) * 19 + x] = open.at(ox, (int) Math.floor((by * 16 - 1.5f + y) * t), oz);
+        }
         // outside a house most cells are wholly ground or wholly air
-        int shut = 0;
-        if (in.length == 0) shut = out.order() == java.nio.ByteOrder.BIG_ENDIAN ? MatterBlocks.air(0) & 255 : (MatterBlocks.air(0) & 255) << 24;
+        int shut = out.order() == java.nio.ByteOrder.BIG_ENDIAN ? MatterBlocks.air(0) & 255 : (MatterBlocks.air(0) & 255) << 24;
         for (int z = 0; z < 18; z++) for (int x = 0; x < 18; x++) {
             // the surface under a cell and beside it: over all of it the cell is open, under all of it shut
             int least = under.least[z * 18 + x], most = under.most[z * 18 + x];
             for (int y = 0; y < 18; y++) {
-                float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0; int to = ((z * 18 + y) * 18 + x) * 4;
+                float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0; int to = ((z * 18 + y) * 18 + x) * 4, c = ((z + 1) * 19 + y + 1) * 19 + x + 1; boolean way = in.length > 0 && in[c];
                 if (most <= low - Math.min(t, 1) * .5f) { out.putInt(to, -1); continue; }
-                if (least >= low + t && in.length == 0) { out.putInt(to, shut); continue; }
+                if (least >= low + t && !way) { out.putInt(to, shut); continue; }
                 if (least < low + t && least == most) { w = ox = oz = share(low + t - least, t); }        // and not under the line above, so no face below it is open
                 else if (least < low + t) {
                     for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
@@ -333,8 +331,7 @@ final class GameBlocks implements MatterBlocks {
                     }
                     ox /= k; oy /= k * k; oz /= k; w /= k * k;
                 }
-                int c = ((z + 1) * 19 + y + 1) * 19 + x + 1;
-                if (in.length > 0 && in[c]) { w = 1; if (in[c - 1]) ox = 1; if (in[c - 19]) oy = 1; if (in[c - 361]) oz = 1; }
+                if (way) { w = 1; if (in[c - 1]) ox = 1; if (in[c - 19]) oy = 1; if (in[c - 361]) oz = 1; }
                 put(out, to, ox, oy, oz, w);
             }
         }
