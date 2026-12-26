@@ -54,6 +54,13 @@ public final class PallGround {
      */
     static final int TICK_BUDGET = 4 * PER_TICK;
     /**
+     * And no longer than this for all of them, ns: a far column costs what its source asks, and over a town that a wave rebuilds the machine is busy as it is.
+     * A map is read later then, from ground zero outward as ever.
+     */
+    static final long TICK_NANOS = 700_000;
+    /** Cells between looks at the clock: so many are read in any case. */
+    private static final int CLOCK_CELLS = 8;
+    /**
      * Cells with columns still unknown are retried in turn, the whole map per this many ticks: a terrain source that reports no
      * change (sources report chunks they change, tiles their first terrain) is learned within five minutes.
      */
@@ -241,6 +248,13 @@ public final class PallGround {
      */
     int survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
                @Nullable FarTerrain.Water ground, int budget) {
+        return survey(ticks, wall, eye, heights, water, ground, budget, Long.MAX_VALUE);
+    }
+
+    /** As above, within {@code nanos} ns. */
+    int survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
+               @Nullable FarTerrain.Water ground, int budget, long nanos) {
+        long began = System.nanoTime();
         double extent = Math.max(wall, Math.min(pall.extent(ticks), Math.max(pall.sourceExtent(ticks), eye + d.blocks(AROUND_EYE_M))));
         // map and half-side enter the frame together: a remapped map is immediately filled
         boolean grew = extent > half;
@@ -255,7 +269,7 @@ public final class PallGround {
                 retryAt = (retryAt + 1) % ORDER.length;
                 if (!settled[i]) enqueue(i);
             }
-            while (read < budget) {
+            while (read < budget && (read == 0 || read % CLOCK_CELLS != 0 || System.nanoTime() - began < nanos)) {
                 int i;
                 if (next < ORDER.length) i = ORDER[next++];
                 else if (!queue.isEmpty()) i = queue.poll();

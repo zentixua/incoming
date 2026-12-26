@@ -26,11 +26,11 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Terrain echoes of a blast at this listener — any blast: while the front travels, rays from the ear across the height map
- * ({@link TerrainEcho}, {@link #RAYS_PER_TICK} per tick) find slopes that will return the impact; the direct-impact
+ * ({@link TerrainEcho}, at most {@link #RAYS_PER_TICK} per tick) find slopes that will return the impact; the direct-impact
  * recording is read in the background. Once the front arrives and rays are ready, directional tracks are mixed in the
  * background too ({@link EchoMix}), then queued on our own OpenAL sources ({@link OwnSources}) from the actual start
  * of the direct impact. If rays are unfinished (listener entered or teleported just as the front arrived), they are
- * completed at {@link #ARRIVAL_RAYS} per tick, and echoes start later (the elapsed track opening is skipped). Live only.
+ * completed at up to {@link #ARRIVAL_RAYS} per tick, and echoes start later (the elapsed track opening is skipped). Live only.
  */
 public class BlastEchoes {
     private static final Logger LOG = LogUtils.getLogger();
@@ -57,6 +57,8 @@ public class BlastEchoes {
     static final int RAYS_PER_TICK = 12;
     /** Rays per tick when the front is already at the listener but rays are unfinished (budget). */
     static final int ARRIVAL_RAYS = 24;
+    /** And no longer than this a tick, ns, one ray in any case: over hills each face a ray meets is asked for its sight of the blast, a line of columns each. */
+    static final long TRACE_NANOS = 500_000, ARRIVAL_NANOS = 2_000_000;
     /** Listener moved farther than this from the ray origin — restart rays (budget: echo path error up to 2×64 m). */
     private static final double MOVED = 64;
     /** The grain uses this many seconds from the start of the direct-impact recording (presentation). */
@@ -119,7 +121,7 @@ public class BlastEchoes {
 
     /** Front is still travelling: a batch of rays. */
     public void approach(Vec3 ear) {
-        trace(ear, RAYS_PER_TICK);
+        trace(ear, RAYS_PER_TICK, TRACE_NANOS);
     }
 
     /**
@@ -166,7 +168,7 @@ public class BlastEchoes {
     private void finish() {
         Vec3 ear = heard;
         if (ear == null || mix != null) return;
-        trace(ear, ARRIVAL_RAYS);
+        trace(ear, ARRIVAL_RAYS, ARRIVAL_NANOS);
         // no rays in a dimension with a ceiling
         ClientLevel level = Minecraft.getInstance().level;
         if (nextRay < TerrainEcho.RAYS && level != null && !level.dimensionType().hasCeiling()) return;
@@ -249,7 +251,7 @@ public class BlastEchoes {
         OwnSources.stop(this);
     }
 
-    private void trace(Vec3 ear, int rays) {
+    private void trace(Vec3 ear, int rays, long nanos) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || level.dimensionType().hasCeiling()) return;
         if (from == null || from.distanceTo(ear) > MOVED) {
@@ -261,7 +263,7 @@ public class BlastEchoes {
         long t0 = System.nanoTime();
         Sightline.Heights heights = ground(level);
         Vec3 b = burst;
-        for (int i = 0; i < rays && nextRay < TerrainEcho.RAYS; i++, nextRay++) {
+        for (int i = 0; i < rays && nextRay < TerrainEcho.RAYS && (i == 0 || System.nanoTime() - t0 < nanos); i++, nextRay++) {
             TerrainEcho.ray(heights, nextRay, TerrainEcho.RAYS, TerrainEcho.RANGE, from.x, from.y, from.z, b.x, b.y, b.z, blast, found);
         }
         traceSlowest = Math.max(traceSlowest, System.nanoTime() - t0);

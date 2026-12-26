@@ -23,4 +23,13 @@ class GlowTest {
         assertEquals(9, Glow.toward(13, 0));
         assertEquals(0, Glow.toward(1, 0), "out is out");
     }
+
+    @Test
+    void onlyLampsWhoseLightComesInMakeWayForAChunk() {
+        assertTrue(Glow.reaches(5, 5, 1, 0, 0), "its own chunk");
+        assertTrue(Glow.reaches(29, 5, 15, 0, 0), "14 blocks off, a level left");
+        assertTrue(!Glow.reaches(30, 5, 15, 0, 0), "15 blocks off, none");
+        assertTrue(Glow.reaches(-7, -7, 15, 0, 0));
+        assertTrue(!Glow.reaches(-8, -8, 15, 0, 0), "round the corner the way is the sum of both");
+    }
 }

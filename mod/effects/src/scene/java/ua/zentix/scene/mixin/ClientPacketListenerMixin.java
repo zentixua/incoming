@@ -19,9 +19,4 @@ abstract class ClientPacketListenerMixin {
     private void zentix$away(int x, int z, ClientboundLightUpdatePacketData data, CallbackInfo ci) {
         Glow.away(level, x, z);
     }
-
-    @Inject(method = "applyLightData", at = @At("RETURN"))
-    private void zentix$back(int x, int z, ClientboundLightUpdatePacketData data, CallbackInfo ci) {
-        Glow.back(level);
-    }
 }

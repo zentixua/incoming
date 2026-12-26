@@ -43,17 +43,28 @@ public final class Glow {
 
     /**
      * The server's light of a chunk is about to take the place of the client's, and it knows no lamps: what they gave would be gone there, and stay for
-     * good in the chunks beside it. So lamps whose light may cross this chunk go out before, and {@link #back} lights them again, all before a frame.
+     * good in the chunks beside it. So lamps whose light may cross this chunk go out before, and {@link #back} lights them again once all chunks of the frame are in:
+     * over a town that a wave rebuilds, chunks side by side come by the dozen, and each lamp went out and on again for every one round it.
      */
     public static void away(ClientLevel level, int chunkX, int chunkZ) {
-        for (long p : LIT.keySet().toLongArray())
-            if (Math.abs((BlockPos.getX(p) >> 4) - chunkX) <= 1 && Math.abs((BlockPos.getZ(p) >> 4) - chunkZ) <= 1) AWAY.put(p, LIT.remove(p));
-        if (AWAY.isEmpty()) return;
-        for (long p : AWAY.keySet()) level.getLightEngine().checkBlock(BlockPos.of(p));
-        level.getLightEngine().runLightUpdates();
+        if (LIT.isEmpty()) return;
+        boolean any = false;
+        for (long p : LIT.keySet().toLongArray()) {
+            if (!reaches(BlockPos.getX(p), BlockPos.getZ(p), LIT.get(p), chunkX, chunkZ)) continue;
+            AWAY.put(p, LIT.remove(p));
+            level.getLightEngine().checkBlock(BlockPos.of(p));
+            any = true;
+        }
+        if (any) level.getLightEngine().runLightUpdates();
     }
 
-    /** The server's light is with the engine, which takes it in at the end of a run. */
+    /** Whether a lamp's light, one less a block along the axes, may come into a chunk. */
+    static boolean reaches(int x, int z, int light, int chunkX, int chunkZ) {
+        int x0 = chunkX << 4, z0 = chunkZ << 4;
+        return Math.max(0, Math.max(x0 - x, x - x0 - 15)) + Math.max(0, Math.max(z0 - z, z - z0 - 15)) < light;
+    }
+
+    /** The server's light of this frame's chunks is with the engine, which takes it in at the end of a run. */
     public static void back(ClientLevel level) {
         if (AWAY.isEmpty()) return;
         level.getLightEngine().runLightUpdates();
@@ -75,6 +86,8 @@ public final class Glow {
 
     /** @param clock ticks of the client, which stand with a pause only */
     static void tick(ClientLevel level, long clock) {
+        // light that came in outside a frame
+        back(level);
         if (clock % EVERY != 0) return;
         var wanted = new Long2IntOpenHashMap();
         // a place stays the lamp's while it is good: light that jumps from block to block flickers

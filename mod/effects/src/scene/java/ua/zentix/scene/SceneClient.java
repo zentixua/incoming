@@ -29,6 +29,7 @@ import ua.zentix.scene.sound.OwnSources;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.LodDepth;
+import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.SeeThrough;
 import ua.zentix.scene.view.ShaderPack;
@@ -72,7 +73,10 @@ public final class SceneClient {
     /** The life of other views' state: before whatever asks for a view, whoever draws the volume. */
     private static void views() {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingIn e) -> FxViews.anchor());
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderFrameEvent.Pre e) -> FxViews.outerFrame());
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderFrameEvent.Pre e) -> {
+            FxViews.outerFrame();
+            OpenAir.frame();
+        });
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Post e) -> FxViews.resumePrimary());
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingOut e) -> FxViews.clear());
     }

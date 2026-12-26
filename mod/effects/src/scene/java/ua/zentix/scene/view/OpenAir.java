@@ -107,27 +107,33 @@ public final class OpenAir {
     private static WeakReference<ClientLevel> world = new WeakReference<>(null);
 
     /** What a frame gives to reading sections, ns; one is read in any case. */
-    private static final long TIME = 1_500_000;
+    private static final long TIME = 1_000_000;
 
-    /** When the window was last brought to an eye, {@link System#nanoTime}. */
-    private static long updated;
+    /** The window is this frame's already ({@link #frame}): a slow frame's second pass read it all over again. */
+    private static boolean done;
 
     private OpenAir() {}
 
+    /** A new frame begins. */
+    public static void frame() {
+        done = false;
+    }
+
     /**
      * The window for the matter engine: its low corner in {@code low} (blocks of the world); the 3D texture, a world block at its
-     * coordinates modulo {@link #SIZE_XZ}, {@link #SIZE_Y}. 0: none, all air is outdoors. Kept by whichever pass of the frame comes first.
+     * coordinates modulo {@link #SIZE_XZ}, {@link #SIZE_Y}. 0: none, all air is outdoors.
      */
     public static int around(ClientLevel level, Vec3 at, int[] low) {
-        if (!(ready && level == world.get() && at.equals(eye) && System.nanoTime() - updated < 4_000_000L) && !update(level, at)) return 0;
+        if (!update(level, at)) return 0;
         low[0] = x0; low[1] = y0; low[2] = z0; return texture;
     }
 
     /**
-     * Window around {@code eye} for this frame (new sections and {@link #REFRESH} in rotation). Called by the pall pass before
-     * its rays; false — no window (shader treats all air as outdoors).
+     * Window around {@code eye} for this frame (new sections and {@link #REFRESH} in rotation), by whichever pass of the frame comes first; false — no window (shader treats all air as outdoors).
      */
     public static boolean update(ClientLevel level, Vec3 eye) {
+        if (done && ready && level == world.get() && eye.equals(OpenAir.eye)) return true;
+        done = true;
         // a skyless dimension (End) has zero skylight everywhere: no window there, all air is outdoors
         if (!level.dimensionType().hasSkyLight() || !ensure()) return ready = false;
         if (level != world.get()) {
@@ -136,7 +142,6 @@ public final class OpenAir {
             world = new WeakReference<>(level);
         }
         OpenAir.eye = eye;
-        updated = System.nanoTime();
         int ex = (int) Math.floor(eye.x), ey = (int) Math.floor(eye.y), ez = (int) Math.floor(eye.z);
         x0 = start(ex, SIZE_XZ);
         y0 = start(ey, SIZE_Y);
