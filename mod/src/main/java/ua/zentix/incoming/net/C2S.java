@@ -257,10 +257,14 @@ public final class C2S {
         }
     }
 
-    /** Voxy LOD batches up to this mark have arrived and Voxy has room for more (cumulative). */
-    public record LodBatchReceived(int id) implements CustomPacketPayload {
+    /**
+     * Voxy LOD batches up to this mark have arrived and Voxy has room for more (cumulative). {@code load}: percent of its cores the player's game has used since the last such number, -1:
+     * none yet. The server's pace follows it.
+     */
+    public record LodBatchReceived(int id, int load) implements CustomPacketPayload {
         public static final Type<LodBatchReceived> TYPE = new Type<>(Incoming.id("lod_batch_received"));
-        public static final StreamCodec<ByteBuf, LodBatchReceived> CODEC = ByteBufCodecs.VAR_INT.map(LodBatchReceived::new, LodBatchReceived::id);
+        public static final StreamCodec<ByteBuf, LodBatchReceived> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, LodBatchReceived::id,
+                ByteBufCodecs.BYTE.map(Byte::intValue, Integer::byteValue), LodBatchReceived::load, LodBatchReceived::new);
         @Override
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }

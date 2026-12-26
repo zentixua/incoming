@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -155,25 +156,35 @@ public final class FlashMarksClient {
         if (m == null || m.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.levelRenderer == null) return;
-        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, edges = 0;
-        for (FlashMarks.Layer l : m.layers()) {
-            for (int[] marks : new int[][]{l.chars(), l.shadows()}) {
-                for (int c : marks) {
-                    lo = Math.min(lo, FlashChar.y(c));
-                    hi = Math.max(hi, FlashChar.y(c));
-                    edges |= (FlashChar.lx(c) == 0 ? 1 : 0) | (FlashChar.lx(c) == 15 ? 2 : 0) | (FlashChar.lz(c) == 0 ? 4 : 0) | (FlashChar.lz(c) == 15 ? 8 : 0);
-                }
-            }
-        }
-        if (lo > hi) return;
         int cx = ChunkPos.getX(chunk), cz = ChunkPos.getZ(chunk);
-        for (int sy = lo >> 4; sy <= hi >> 4; sy++) {
-            mc.levelRenderer.setSectionDirty(cx, sy, cz);
+        for (Int2IntMap.Entry e : sections(m).int2IntEntrySet()) {
+            int sy = e.getIntKey(), edges = e.getIntValue();
+            if ((edges & 16) != 0) mc.levelRenderer.setSectionDirty(cx, sy, cz);
             if ((edges & 1) != 0) mc.levelRenderer.setSectionDirty(cx - 1, sy, cz);
             if ((edges & 2) != 0) mc.levelRenderer.setSectionDirty(cx + 1, sy, cz);
             if ((edges & 4) != 0) mc.levelRenderer.setSectionDirty(cx, sy, cz - 1);
             if ((edges & 8) != 0) mc.levelRenderer.setSectionDirty(cx, sy, cz + 1);
         }
+    }
+
+    /**
+     * Sections to rebuild, by world section index: 16 with marks of its own, and which chunk edges marks touch that shade the neighbour there (west 1, east 2, north 4, south 8). A flash marks every chunk of a city at once: the sections of
+     * a tower between a mark on its roof and one in the street, rebuilt too, held every core for seconds.
+     */
+    static Int2IntOpenHashMap sections(FlashMarks m) {
+        Int2IntOpenHashMap out = new Int2IntOpenHashMap();
+        for (FlashMarks.Layer l : m.layers()) {
+            for (int[] marks : new int[][]{l.chars(), l.shadows()}) {
+                for (int c : marks) {
+                    int y = FlashChar.y(c), edges = (FlashChar.lx(c) == 0 ? 1 : 0) | (FlashChar.lx(c) == 15 ? 2 : 0) | (FlashChar.lz(c) == 0 ? 4 : 0) | (FlashChar.lz(c) == 15 ? 8 : 0);
+                    out.mergeInt(y >> 4, 16 | edges, (a, b) -> a | b);
+                    // a mark on a section's edge shades corners in the neighbour's next section too
+                    if (edges != 0 && (y & 15) == 0) out.mergeInt((y >> 4) - 1, edges, (a, b) -> a | b);
+                    if (edges != 0 && (y & 15) == 15) out.mergeInt((y >> 4) + 1, edges, (a, b) -> a | b);
+                }
+            }
+        }
+        return out;
     }
 
     /**

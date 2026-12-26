@@ -6,6 +6,8 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.net.S2C;
 
@@ -279,6 +281,67 @@ class VoxyLodsTest {
             assertEquals(1, client.chunks.size(), "no acknowledgement, no second window");
             client.ackAll(viewer);
             assertEquals(2, client.chunks.size());
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    /** What stood tallest to the player's eye goes first, also when a copy with its light alone has replaced the one that waited; then the nearest. The pace follows the player's processor. */
+    @Test
+    void fallenTowersGoFirstAndThePaceFollowsTheLoad() {
+        EmbeddedChannel channel = new EmbeddedChannel();
+        try {
+            Receiver client = new Receiver();
+            VoxyLods.Viewer viewer = new VoxyLods.Viewer(channel, client);
+            for (int x = 0; x < 100; x++) viewer.offer(ChunkPos.asLong(8 * x, 0), new S2C.VoxyChunk(Level.OVERWORLD.location(), 8 * x, 0, new byte[64]));
+            viewer.fell(ChunkPos.asLong(80, 0), 10);        // a shed near
+            viewer.fell(ChunkPos.asLong(320, 0), 150);      // a tower far
+            viewer.fell(ChunkPos.asLong(320, 0), 0);
+            viewer.offer(ChunkPos.asLong(320, 0), new S2C.VoxyChunk(Level.OVERWORLD.location(), 320, 0, new byte[65]));
+            viewer.drain();
+            channel.runPendingTasks();
+            assertEquals(List.of(320, 80, 0, 8), client.chunks.subList(0, 4).stream().map(S2C.VoxyChunk::x).toList());
+            assertEquals(VoxyLods.CHUNKS_A_TICK, client.chunks.size());
+            viewer.loaded(-1);
+            viewer.loaded(80);
+            assertEquals(12, sentInATick(viewer, channel, client));
+            viewer.loaded(40);
+            viewer.loaded(40);
+            assertEquals(23, sentInATick(viewer, channel, client));
+            for (int i = 0; i < 9; i++) viewer.loaded(95);
+            assertEquals(12, sentInATick(viewer, channel, client));
+            for (int i = 0; i < 9; i++) viewer.loaded(10);
+            assertEquals(41, sentInATick(viewer, channel, client), "all that is left");
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    private static int sentInATick(VoxyLods.Viewer viewer, EmbeddedChannel channel, Receiver client) {
+        int was = client.chunks.size();
+        viewer.drain();
+        channel.runPendingTasks();
+        return client.chunks.size() - was;
+    }
+
+    /** A tick brings no more than Voxy meshes without taking every core, and the square of chunks nearest to the player first. */
+    @Test
+    void aTickSendsFewChunksNearestSquareFirst() {
+        EmbeddedChannel channel = new EmbeddedChannel();
+        try {
+            Receiver client = new Receiver();
+            VoxyLods.Viewer viewer = new VoxyLods.Viewer(channel, client);
+            for (int i = 0; i < 64; i++) {      // far and near by turns
+                for (int x : new int[]{800 + i % 8, i % 8}) viewer.offer(ChunkPos.asLong(x, i / 8), new S2C.VoxyChunk(Level.OVERWORLD.location(), x, i / 8, new byte[64]));
+            }
+            for (int sent = 0; sent < 128; ) {
+                viewer.drain();
+                channel.runPendingTasks();
+                int now = client.chunks.size();
+                assertEquals(Math.min(VoxyLods.CHUNKS_A_TICK, 128 - sent), now - sent);
+                sent = now;
+            }
+            assertTrue(client.chunks.subList(0, 64).stream().allMatch(c -> c.x() < 8), "the near square goes whole before the far one");
         } finally {
             channel.finishAndReleaseAll();
         }

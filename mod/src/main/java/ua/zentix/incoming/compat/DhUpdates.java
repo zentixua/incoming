@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.minecraft.server.level.ServerLevel;
@@ -62,6 +63,10 @@ public final class DhUpdates {
     private final Long2LongLinkedOpenHashMap due = new Long2LongLinkedOpenHashMap();
     /** Chunk → a later mark than the nearest in {@link #due}: after sending, the chunk waits for it again. */
     private final Long2LongOpenHashMap later = new Long2LongOpenHashMap();
+    /** Marks in {@link #due} that the chunk's next change takes along ({@link #markUnlessMore}). */
+    private final LongOpenHashSet lone = new LongOpenHashSet();
+    /** Those of {@link #due} where something tall has fallen, and by how many blocks ({@link #markFallen}). */
+    private final Long2IntOpenHashMap fallen = new Long2IntOpenHashMap();
     /** Chunk → tick of the last send (older than {@link #RESEND} — forgotten). */
     private final Long2LongOpenHashMap sent = new Long2LongOpenHashMap();
     /** At most four asynchronous reads; marks remain pending until a fresh copy is delivered. */
@@ -139,6 +144,8 @@ public final class DhUpdates {
         u.test = sink != null;
         if (sink == null) {
             u.due.clear();
+            u.lone.clear();
+            u.fallen.clear();
             u.unloaded.clear();
             u.later.clear();
             u.offered.clear();
@@ -157,6 +164,10 @@ public final class DhUpdates {
         if (read != null) read.obsolete = true; // A later change must not reuse the previous save's result.
         Long2LongLinkedOpenHashMap due = u.due;
         long key = pos.toLong();
+        if (u.lone.remove(key)) {
+            due.put(key, at);
+            return;
+        }
         // a repeated mark does not postpone the early one, it queues behind it: after sending, the chunk waits for that
         // one too
         if (!due.containsKey(key)) {
@@ -167,6 +178,30 @@ public final class DhUpdates {
         if (at < was) due.put(key, at);
         long last = Math.max(was, at);
         if (last > due.get(key) && last > u.later.get(key)) u.later.put(key, last);
+    }
+
+    /**
+     * The same for a change that the chunk's next one soon follows, as its ruins follow the flash: it goes with that one, at its time, and by itself at {@code at} if none comes.
+     */
+    public static void markUnlessMore(ServerLevel level, ChunkPos pos, long at) {
+        DhUpdates u = active(level);
+        if (u == null) return;
+        SavedRead read = u.unloaded.get(pos.toLong());
+        if (read != null) read.obsolete = true;
+        long key = pos.toLong();
+        if (u.due.containsKey(key)) return;
+        u.due.put(key, at);
+        u.lone.add(key);
+    }
+
+    /** The same of a chunk where something tall has fallen by {@code lowered} blocks: it goes before all others, and into players' queues where those have no room for others. */
+    public static void markFallen(ServerLevel level, ChunkPos pos, long at, int lowered) {
+        DhUpdates u = active(level);
+        if (u == null) return;
+        mark(level, pos, at);
+        if (lowered <= 0) return;
+        u.fallen.put(pos.toLong(), Math.max(lowered, u.fallen.get(pos.toLong())));
+        u.due.putAndMoveToFirst(pos.toLong(), u.due.get(pos.toLong()));
     }
 
     /** {@link #mark} of all chunks of the square around {@code centre} with radius {@code reach} blocks. */
@@ -194,8 +229,17 @@ public final class DhUpdates {
      * VoxyLods#room}).
      */
     public static int room(ServerLevel level) {
+        return room(level, VoxyLods.room(level));
+    }
+
+    /** The same for copies with ruins: grass and soot do not take their room. */
+    public static int ruinRoom(ServerLevel level) {
+        return room(level, VoxyLods.fallenRoom(level));
+    }
+
+    private static int room(ServerLevel level, int voxy) {
         DhUpdates u = active(level);
-        return u == null ? 0 : Math.max(0, Math.min(OFFER_LIMIT - u.offered.size(), VoxyLods.room(level) - u.offered.size()));
+        return u == null ? 0 : Math.max(0, Math.min(OFFER_LIMIT, voxy) - u.offered.size());
     }
 
     /**
@@ -206,7 +250,9 @@ public final class DhUpdates {
     public static void offer(ServerLevel level, ChunkAccess chunk) {
         DhUpdates u = active(level);
         if (u == null) return;
-        u.offered.add(chunk);
+        // a chunk's copies go in their order: an older one after it would undo it
+        if (chunk instanceof LodSections.DiskCopy d && d.lowered > 0 && !u.offeredCount.containsKey(chunk.getPos().toLong())) u.offered.addFirst(chunk);
+        else u.offered.add(chunk);
         u.offeredCount.addTo(chunk.getPos().toLong(), 1);
         u.offeredTotal++;
     }
@@ -220,7 +266,7 @@ public final class DhUpdates {
         DhUpdates u = active(level);
         if (u == null) return 0;
         int dh = u.paced() ? DhQueue.window(DhChunks.threads()) - u.held.waiting() : Integer.MAX_VALUE;
-        return Math.min(dh, VoxyLods.room(level));
+        return Math.min(dh, VoxyLods.fallenRoom(level));
     }
 
     /**
@@ -299,12 +345,16 @@ public final class DhUpdates {
         }
         if (due.isEmpty() && offered.isEmpty()) return;
         // players with Voxy (and with DH): the pace — and the room in their queues, or they would not get the extra
-        int budget = Math.min(PER_TICK, VoxyLods.room(level));
+        int budget = Math.min(PER_TICK, VoxyLods.room(level)), most = Math.min(PER_TICK, VoxyLods.fallenRoom(level));
         // collected chunks first: marks of chunks in the world will wait a tick, while collected ones hold memory; a
         // chunk handed to DH
         // less than RESEND ticks ago (as a held copy or as a previous collected one) — to the end: DH would skip it
         // silently
-        for (int i = 0, n = offered.size(); budget > 0 && i < n; i++) {
+        for (int i = 0, n = offered.size(); most > 0 && i < n; i++) {
+            if (budget <= 0 && !(offered.peek() instanceof LodSections.DiskCopy d && d.lowered > 0)) {
+                offered.add(offered.poll());
+                continue;
+            }
             ChunkAccess c = offered.poll();
             long key = c.getPos().toLong();
             if (sent.containsKey(key) && now - sent.get(key) < RESEND) {
@@ -315,6 +365,7 @@ public final class DhUpdates {
             sink.overwrite(level, c);
             sent.put(key, now);
             budget--;
+            most--;
         }
         // of those sent within RESEND ticks — no more than (PER_TICK + the window of held copies) × RESEND
         sent.long2LongEntrySet().removeIf(e -> now - e.getLongValue() >= RESEND);
@@ -322,10 +373,14 @@ public final class DhUpdates {
         LongArrayList notYet = new LongArrayList();
         ObjectIterator<Long2LongMap.Entry> it = due.long2LongEntrySet().fastIterator();
         int scanned = 0;
-        while (budget > 0 && scanned < SCAN && it.hasNext()) {
+        while (most > 0 && (budget > 0 || !fallen.isEmpty()) && scanned < SCAN && it.hasNext()) {
             Long2LongMap.Entry e = it.next();
             scanned++;
             long key = e.getLongKey();
+            if (budget <= 0 && !fallen.containsKey(key)) {
+                notYet.add(key);
+                continue;
+            }
             long at = Math.max(e.getLongValue(), sent.containsKey(key) ? sent.get(key) + RESEND : Long.MIN_VALUE);
             if (at > now) {
                 e.setValue(at);
@@ -351,6 +406,8 @@ public final class DhUpdates {
                         if (chunk == null) {
                             // No final saved blocks exist here (markArea also covers untouched world-edge chunks).
                             it.remove();
+                            lone.remove(key);
+                            fallen.remove(key);
                             later.remove(key);
                             continue;
                         }
@@ -362,14 +419,18 @@ public final class DhUpdates {
                 }
             }
             it.remove();
+            lone.remove(key);
+            int lowered = fallen.remove(key);
             if (later.containsKey(key)) {
                 long next = later.remove(key);
                 if (next > now) pending.add(key, next);
             }
+            if (lowered > 0) VoxyLods.fell(level, key, lowered);
             sink.overwrite(level, chunk);
             sent.put(key, now);
             sentTotal++;
             budget--;
+            most--;
         }
         scannedMax = Math.max(scannedMax, scanned);
         // did not go through everything: not-yet-due marks go to the end, the next tick looks further

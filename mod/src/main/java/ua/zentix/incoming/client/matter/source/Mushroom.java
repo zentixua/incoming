@@ -92,9 +92,11 @@ public final class Mushroom {
     /** Of the cap's radius, and of its height under its middle, where its core is once it has rolled (est., by film of Grable at 12 s). */
     private static final double CORE = .55, LOW = .2;
     /** presentation: the rolled core's light over its own, or by day the smoke round it would show none of it. */
-    private static final double SHOWN = 10;
+    private static final double SHOWN = 30;
+    /** presentation: colour and light of the rolled core are of no cooler matter than this, K: on film of Grable its slit is bright orange; as cool as the law has it, it was a dull pink by day. */
+    private static final double ORANGE = 2100;
     /** How long the folds let it out, of the roll-up (est.: on film of Grable a slit of fire at 12 s, none at 30 s). */
-    private static final double OPENS = 1.2;
+    private static final double OPENS = .8;
 
     /**
      * What of the cloud shines on its smoke, by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap rolls round and that
@@ -103,7 +105,8 @@ public final class Mushroom {
      * @param out red, green, blue over noon white, height of its middle and its radius, m
      */
     public static void shine(MushroomModel.Shape s, double kt, boolean surface, double[] out) {
-        double roll = MushroomModel.rollUp(s.t(), kt, surface); BlackBody.light(FlashLight.coreTemperature(s, kt, surface), out);
+        double roll = MushroomModel.rollUp(s.t(), kt, surface); double own = FlashLight.coreTemperature(s, kt, surface);
+        BlackBody.light(own + Math.max(ORANGE - own, 0) * roll, out);
         double late = s.t() / (OPENS * MushroomModel.rollUpSeconds(kt, surface)), shown = (1 + (SHOWN - 1) * Math.cbrt(roll)) * Math.exp(-late * late * roll);
         for (int c = 0; c < 3; c++) out[c] *= shown;
         out[3] = s.capY() - LOW * roll * (s.top() - s.capBottom()); out[4] = s.capR() * (1 - (1 - CORE) * roll);

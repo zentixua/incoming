@@ -143,7 +143,12 @@ public final class RuinLagGameTests {
         RuinContext ctx = new RuinContext(level, d);
         RuinPlan plan = RuinPlanner.plan(level, ctx, chunk);
         h.assertTrue(plan.changedBlocks() > 0, "the wave broke nothing: there is nothing to check");
+        int[] top = tops(chunk);
         h.assertTrue(plan.apply(level, chunk, d, new ColumnScar.Budget(false)), "the new plan is outdated");
+        int[] left = tops(chunk);
+        int fell = 0;
+        for (int i = 0; i < top.length; i++) fell = Math.max(fell, top[i] - left[i]);
+        h.assertTrue(fell > 0 && plan.lowered() == fell, "the plan tells a fall of " + plan.lowered() + ", its tallest thing fell by " + fell);
         RuinContext.Grid g = ctx.grid(level, next.getPos(), false);
         for (int x = -1; x <= 0; x++) for (int z = -1; z <= 1; z++) {
             h.assertTrue(g.hasBlast(x, z), "the fracture " + x + ", " + z + " from the neighbor has to be solved again after the chunk's ruins");
@@ -201,5 +206,11 @@ public final class RuinLagGameTests {
                     String.format(java.util.Locale.ROOT, "%.1f", t / 1e6 / n), n, removed, changed, Long.toHexString(digest));
         }
         h.succeed();
+    }
+
+    private static int[] tops(LevelChunk chunk) {
+        int[] top = new int[256];
+        for (int i = 0; i < 256; i++) top[i] = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, i & 15, i >> 4);
+        return top;
     }
 }
