@@ -31,7 +31,9 @@ Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod 
 - Every fire cell, fall and explosion keeps its cause in the save; that is how "only ours" is told apart. World mods never take our own explosions twice; other mods' ordinary explosions are taken by default, with a tag list of exceptions (install it and any weapon mod is transformed). Three levels for a foreign weapon: alone = vanilla; with our mods = taken over, charge estimated from the
   vanilla power; direct integration through the API = real charge, direction, place of burst. The libraries' licence must allow the third level: it is decided before
   publishing, and until then no foreign GPL code goes into a library.
-- Every library keeps a small documented `api` package apart from its inside, with an example that uses nothing else. After the first release it changes only by addition or with a new major version.
+- Every library keeps a small documented `api` package apart from its inside, with an example that uses nothing else.
+- The libraries ship inside our own mods and are not announced or offered to other authors until our mods have proven them and the concept, borders and `api` have settled; Artem says when. Every outside user turns a change of the `api` into somebody's broken mod. Until then the `api` may change, as long as our released mods of
+  mixed versions still run together; from the libraries' own public release on it changes only by addition or with a new major version.
 - Two nested jars: volume, and one effects library with the other parts as modules inside, borders held by the compiler. Each library is a Gradle subproject with its real version: a jar of a bare source set gets a hash for a version, and the loader cannot merge the copies of two mods. One version and release for all mods. Test: mods of mixed versions.
 - Neutral new ids, old public ones still read. Libraries add no blocks, items or entities (the falling-piece prototype may challenge this).
 
