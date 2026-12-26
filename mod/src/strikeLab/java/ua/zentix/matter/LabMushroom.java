@@ -39,7 +39,7 @@ final class LabMushroom {
         // as the game has it: its wave and the smoke of its fires
         if (game) {
             Detonation d = new Detonation(1, new Vec3(0, hob * size, 0), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
-            e.wave(NuclearHaze.wave(d).wave(), X, Z, 0, 5); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
+            e.wave(NuclearHaze.wave(d, false).wave(), X, Z, 0, 5); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
         }
         LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(new Detonation(1, new Vec3(X, hob * size, Z), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true)) : null;
         float far = LabScenes.f(set, "dist", (float) (top * LabScenes.f(set, "far", 1.6f))); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2%n", r * size, top, all.stream().mapToDouble(x -> x.total().heat()).sum());
@@ -62,6 +62,8 @@ final class LabMushroom {
                 e.rolls = java.util.Arrays.copyOf(e.rolls, 8); MatterEngine.rolls(Mushroom.bell(kt, hob, surface, body), t, e.rolls, 4); }
             System.arraycopy(Mushroom.skin(MushroomModel.shape(Math.max(t * pace, .05), kt, hob, surface), kt, surface, cap), 0, e.skin, 0, 8); e.skin[0] += X; e.skin[1] += base; e.skin[2] += Z;
             float[] fine = Mushroom.fine(kt, hob, surface, size, cap); for (int i = 0; i < fine.length; i += 6) { fine[i] += X; fine[i + 1] += Z; fine[i + 2] += base; fine[i + 3] += base; } e.thin = LabScenes.f(set, "fine", 1) > 0 ? fine : new float[0];
+            float lobed = LabScenes.f(set, "lobed", 1); e.lobes = new float[]{lobed * MatterEngine.lobes(body, t), lobed * MatterEngine.lobes(Mushroom.bell(kt, hob, surface, body), t)};
+            e.turns = new float[]{LabScenes.f(set, "turn", 1.3f), 4};
             e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); e.step(dt, now); n++;
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && e.time() >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }

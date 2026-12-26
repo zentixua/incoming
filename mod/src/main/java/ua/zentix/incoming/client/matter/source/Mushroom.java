@@ -147,8 +147,11 @@ public final class Mushroom {
             }
         }
 
-        /** The law's cloud rises at full speed at once, hot gas comes to it ({@link #GAIN}): given higher than the gas is yet, water and lift would be a cloud of their own over it. */
-        double high(int i) { return ball.capY() + (at[i].capY() - ball.capY()) * (1 - Math.exp(-age[i] / start)); }
+        /**
+         * The law's cloud rises at full speed at once, hot gas comes to it ({@link #GAIN}): given higher than the gas is yet, water and lift would be a cloud of their own over it. And it
+         * starts where the burst was, a second's rise under the law's ball: with that second at once its smoke stood as a black ring over the ball of fire.
+         */
+        double high(int i) { return ball.capY() + (at[i].capY() - ball.capY()) * (1 - Math.exp(-age[i] / start)) - (ball.capY() - hob) * Math.exp(-age[i] * pace); }
 
         /** Wind at the cloud's height over that at 10 m. */
         double aloft(int i) { return WindProfile.at(high(i) * scale); }
@@ -222,8 +225,14 @@ public final class Mushroom {
     /** What the ball holds from the first second: NO₂, brown in the light and through it. */
     private static Emitter gas(Rise r) {
         MushroomModel.Shape s = r.law(1); double area = s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale;
-        Shape ball = Shape.ball(0, s.capY() * r.scale, 0, s.capR() * .8 * r.scale);
-        return new Emitter(Amounts.matter(0, area, 0, 0), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), NITROGEN, 0, 3);
+        return new Emitter(Amounts.matter(0, area, 0, 0), inside(r), NITROGEN, 0, 3);
+    }
+
+    /** Within the ball during its first second: what stood out over it was a black ring round the fire. */
+    private static List<Emitter.Key> inside(Rise r) {
+        DoubleFunction<Shape> cap = r.cap(); List<Emitter.Key> keys = new ArrayList<>();
+        for (int i = 0; i <= 10; i++) { double t = i / 10. / r.pace; Shape at = cap.apply(t); keys.add(new Emitter.Key(t, i / 10., Shape.ball(at.x(), at.y() + .05 * at.radius(), at.z(), .65 * at.radius()))); }
+        return keys;
     }
 
     /**
@@ -273,9 +282,8 @@ public final class Mushroom {
 
     /** Ground that a ball touching it takes in, share {@code part} of a surface burst's. */
     private static Emitter soil(Rise r, double part, Ground earth) {
-        MushroomModel.Shape s = r.law(1); double kg = SOIL * r.kt * part * r.scale * r.scale;
-        Shape ball = Shape.ball(0, (r.hob + s.capR() * .5) * r.scale, 0, s.capR() * .8 * r.scale);
-        return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), List.of(new Emitter.Key(0, 0, ball), new Emitter.Key(1 / r.pace, 1, ball)), earth.dust, 0, 4);
+        double kg = SOIL * r.kt * part * r.scale * r.scale;
+        return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), inside(r), earth.dust, 0, 4);
     }
 
     /** Of a surface burst's soil, what the air rushing in under a ball that did not touch the ground draws up in the stem (est., by film of Grable: a stem one does not see through). */
