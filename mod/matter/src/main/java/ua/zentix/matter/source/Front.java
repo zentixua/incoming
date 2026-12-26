@@ -124,7 +124,7 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
 
     /**
      * Per square metre of open ground {@code kind} at {@code at} m from the point, from age {@code from} to {@code until}, s:
-     * matter in m² and heat in m⁴/s², born between the ground and {@link #topAt}. The heat is the same on any ground that warms.
+     * matter in m² and heat in m⁴/s², born between the ground and {@link #topAt} (a front that throws: and as high as its wall stands there, at most that). The heat is the same on any ground that warms.
      */
     public Amounts lifted(Dust kind, double at, double from, double until) {
         if (at < r[0] || at >= outer()) return Amounts.NONE;
