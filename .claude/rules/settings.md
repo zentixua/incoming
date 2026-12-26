@@ -12,7 +12,7 @@ paths:
 # Settings and map scale
 
 - **Four kinds of settings** (AGENTS.md "Settings"): world rules (phenomena, permissions,
-  salvos, flight time, real-product choices such as nuclear yield 1–15 kt and burst height); map time/distance scale;
+  salvos, flight time, real-product choices such as nuclear yield and burst height); map time/distance scale;
   performance (one work budget per tick, quality); convenience. Laws compute crater size, destruction, kill
   probability, penetration, audibility, smoke amount and lifetime. Signs of an excess setting: named after a
   consequence ("blast power ×", "kill probability", "radar range") or a multiplier without physical meaning.
