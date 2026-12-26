@@ -251,6 +251,7 @@ void main() {
 #endif
                 vec3 x0 = EYE + d * s + c0.xyz;
 #ifdef VAST
+                float ripe = mix(.35, 1., smoothstep(YOUNG, GROWN, size_));     // presentation: a young cap's knobs are low, its skin still whole; by the light of grown ones it was a hide of two colours
                 float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
                 vec3 to = mix(SUN * cell * .18, normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * max(size_, 40.) * NEAR_, vast);
 #else
@@ -274,7 +275,7 @@ void main() {
 #endif
                 { float n1 = billow(x0 + to, wa, size_, foot(t)); more = (broken(e, fl.w, n1, got, k) - e) * min(cell * 1.6, HELD / fl.w);
 #ifdef VAST
-                  slope = KNOB * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
+                  slope = KNOB * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
                   more *= FOLD / (FOLD + abs(more)); }
                 float pit = max(-nz
@@ -283,7 +284,7 @@ void main() {
 #endif
                     , 0.) * k * min(fl.w * cell, 1.5);
 #ifdef VAST
-                pit /= 1. + 4. * pit * vast;    // and no darker however wide the hollow: a lump of 256 m missing was a black crescent on the sunny side
+                pit *= mix(1., ripe, vast); pit /= 1. + 4. * pit * vast;    // and no darker however wide the hollow: a lump of 256 m missing was a black crescent on the sunny side
 #endif
                 li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; fold = exp(-.4 * more - mix(.6, DIM, vast) * pit); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
             }

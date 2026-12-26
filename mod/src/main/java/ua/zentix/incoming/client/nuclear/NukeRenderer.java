@@ -169,17 +169,14 @@ public final class NukeRenderer {
             double top = Math.max(BALL[0], Math.max(BALL[1], BALL[2]));
             float cr = (float) Math.pow(BALL[0] / top, 1 / 2.2), cg = (float) Math.pow(BALL[1] / top, 1 / 2.2), cb = (float) Math.pow(BALL[2] / top, 1 / 2.2);
             double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = surface * air;
-            // ball fire on screen (fraction of white), with fire exposure while the ball is a ball or still bright (rolled dim
-            // cap as before, NukeExposure.filmShare): glare and veiling light do not exceed it
-            double film = NukeExposure.filmShare(MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()), BALL[3] * air);
-            double shown = film * NukeExposure.capShown(BALL[0] * adapt * air, BALL[1] * adapt * air, BALL[2] * adapt * air, adapt)
-                    + (1 - film) * Math.min(1, Math.pow(seen, 1 / 2.2));
+            // ball fire on screen (fraction of white), with fire exposure: glare and veiling light do not exceed it
+            double shown = NukeExposure.capShown(BALL[0] * adapt * air, BALL[1] * adapt * air, BALL[2] * adapt * air, adapt);
             // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall
             double framed = BALL[3] * NukeLight.frameExposure();
             lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
             // glare follows how the frame sees the surface: with ball exposure set by it through the air (fx_nuke_ball), and overexposure
             double body = BALL[3] * adapt * air;
-            double exposed = (film * body * NukeExposure.gain(body, adapt) + (1 - film) * seen) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial()));
+            double exposed = body * NukeExposure.gain(body, adapt) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial()));
             // by day the pall composite draws the eye's veil (flashVeil, scaled by the Flash setting itself); this quad keeps
             // the glare and the night veil: the handoff follows the sky alone, so a lower setting never sums the two
             if (NukeLight.camera(a).seen() && seen > Sight.THRESHOLD)

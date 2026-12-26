@@ -20,11 +20,11 @@ light and transmittance in front of a point (layer quads, probes, glass).
   or a range begins.
 - Billows are round lobes with creases (cell noise, squared distance), 4 octaves in one texture, tiled at 1024, 64 and 4 m:
   the same billow in every level. In cells of 60 m and more they part by .6 of it (`HOLDS`): the band of half filled cells
-  round a cloud is wider there than its own billows, and the whole spread tore a mushroom's cap into scraps. There lumps of 128 m weigh most and none is larger than 256 (`KNOBBED`).
+  round a cloud is wider there than its own billows, and the whole spread tore a mushroom's cap into scraps. There lumps of 128 m weigh most and none is larger than 256 (`KNOBBED`); in a cap still young, of cells under 35 m, those of 64 and 32 m (`KNOBS0`), or it stood in a few large patches.
 - A billow shades itself (`march.csh`). In cells up to 30 m by the matter that the detail adds or takes on the way to the sun. Clouds kilometres high (`VAST`; the
   light's nodes over 30 m, from 10 m a crossfade) are solid bodies of round knobs on film, and have the light of such a body:
   - A knob is lit by its slope (`KNOB`, `NEAR_`): towards the sun where the sun comes, towards the sky in the shade. Compared with a place a knob away, light and shade fell in patches, as on cotton wool.
-    It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob.
+    It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob. A young cap has a third of that light (`ripe`): its skin is still whole, and by all of it the cap was a hide of two colours.
   - Only the bottom of a crease is dark (`DEEP`, `CREASE`, `DIM`), to a limit: a wide hollow was a black crescent.
   - A cell that nobody sees through is full, however much denser its neighbours are (`FULL`): by the share e / m alone gas beside a dense stem was cut away, a stem came out half as wide, and a second cap in pieces.
   - Nothing of a cell is spread over its parent's (`WIDE`): beside a body full to its edge the parent's mean of it stood as a flat slab over the cap.

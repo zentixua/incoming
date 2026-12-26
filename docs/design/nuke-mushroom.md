@@ -40,9 +40,11 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   weather at the burst) and the Wilson cloud. It stays in frame measure; capping it to the on-screen ball's brightness kills
   the night haze glow and the day orange ground light.
 - The ball gets fireball exposure and a film curve (presentation; `NukeExposure` ↔ `nukeBallGain`, `nukeFilm*`): exposed for
-  the visible surface (cap-edge temperature, not core), only while the ball is a ball. The ring share (`filmShare`) hands
-  over to the frame's own exposure only once the surface is dimmer than a few noon whites (`filmShare(roll, lit)`: above
-  ~50 kt rollup precedes cooling). Blend finished images, never emission.
+  the visible surface. 15 kt is white to ~2 s, then yellow and orange. No handover to the frame's own exposure: the curve ends in it, where the ball is dimmer
+  than white, and a handover made the fading ball brighter for a moment. Blend finished images, never emission.
+- The ball burns to 8–9 s of 15 kt, as on film of Grable (presentation). It is shown between its skin's temperature and its core's (`NukeBall.SKIN`): the fire shows between the
+  knobs. The crust grows down from the top, the bottom glows last (`ballPattern`, `nukeBallLeft`), and as the ball gives way, gas too cold to shine is left to the cloud. The light on
+  the world stays the skin's (`FlashLight.source`).
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
 - `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil
