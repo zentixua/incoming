@@ -102,4 +102,49 @@ class SectionMarksTest {
         assertEquals(0, SectionMarks.light(null, new DataLayer(), true));
         assertEquals(SectionMarks.ALL, SectionMarks.light(null, new DataLayer(), false));
     }
+
+    /** Every size of palette against every other: one block, few, many, all the game's. */
+    @Test
+    void palettesOfAnySizeAreCompared() {
+        Random random = new Random(11);
+        int[] kinds = {1, 3, 40, 200, 900};
+        for (int a : kinds) for (int b : kinds) for (int n = 0; n < 8; n++) {
+            PalettedContainer<BlockState> was = stone(), now = stone();
+            for (int i = 1; i < a; i++) was.set(random.nextInt(16), random.nextInt(16), random.nextInt(16), Block.stateById(i));
+            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) now.set(x, y, z, was.get(x, y, z));
+            for (int i = 1; i < b; i++) {
+                int x = 4 + random.nextInt(8), y = 4 + random.nextInt(8), z = 4 + random.nextInt(8);
+                BlockState kept = now.get(x, y, z);
+                now.set(x, y, z, Block.stateById(1000 + i));
+                now.set(x, y, z, kept);
+            }
+            int want = 0;
+            for (int k = random.nextInt(4); k > 0; k--) {
+                int x = random.nextInt(16), y = random.nextInt(16), z = random.nextInt(16);
+                now.set(x, y, z, Block.stateById(3000 + k));
+                want |= touched(x, y, z);
+            }
+            assertEquals(want, SectionMarks.blocks(was, now), a + " and " + b);
+        }
+    }
+
+    @Test
+    void anyCellOfLightMarksItsPlace() {
+        Random random = new Random(5);
+        for (int n = 0; n < 300; n++) {
+            DataLayer was = new DataLayer(), now = new DataLayer();
+            for (int i = 0; i < 50; i++) {
+                int x = random.nextInt(16), y = random.nextInt(16), z = random.nextInt(16), v = 1 + random.nextInt(15);
+                was.set(x, y, z, v);
+                now.set(x, y, z, v);
+            }
+            int want = 0;
+            for (int k = random.nextInt(3); k >= 0; k--) {
+                int x = random.nextInt(16), y = random.nextInt(16), z = random.nextInt(16);
+                now.set(x, y, z, was.get(x, y, z) ^ 1);
+                if (now.get(x, y, z) != was.get(x, y, z)) want |= touched(x, y, z);
+            }
+            assertEquals(want, SectionMarks.light(was, now, true));
+        }
+    }
 }

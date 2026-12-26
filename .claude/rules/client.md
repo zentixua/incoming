@@ -81,4 +81,5 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
 - `mixin/client/ChunkMarksMixin` + `client/SectionMarks`: a held chunk sent again whole is drawn anew only where blocks or
   light changed (and the neighbours a changed side touches); new biomes only where something has a biome colour. Vanilla
   marks all of it with all neighbours four times over (a city at .6: 7 FPS in seconds 1-3). A chunk new to the client
-  goes the vanilla way. Block entities are new objects after a resend: their sections are always built.
+  goes the vanilla way. Block entities are new objects after a resend: their sections are always built. `LightSourcesMixin` looks for
+  the sky's reach in such a chunk from each column's highest block (by the blocks: a packet's heightmap is the server's live one in single player).

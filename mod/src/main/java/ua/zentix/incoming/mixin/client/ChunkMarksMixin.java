@@ -64,12 +64,14 @@ public abstract class ChunkMarksMixin {
         incoming$changed = null;
         LevelChunk held = level.getChunkSource().getChunk(x, z, false);
         incoming$before = held == null ? null : SectionMarks.Shot.of(held);
+        SectionMarks.reread = held;
     }
 
     @Inject(method = "updateLevelChunk", at = @At("RETURN"))
     private void incoming$compare(int x, int z, ClientboundLevelChunkPacketData data, CallbackInfo ci) {
         SectionMarks.Shot before = incoming$before;
         incoming$before = null;
+        SectionMarks.reread = null;
         LevelChunk held = before == null ? null : level.getChunkSource().getChunk(x, z, false);
         if (held != null) incoming$changed = before.changed(held);
     }

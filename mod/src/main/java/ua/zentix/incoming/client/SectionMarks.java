@@ -17,6 +17,7 @@ import net.minecraft.world.level.chunk.PalettedContainerRO;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.function.ToIntFunction;
 
 /**
  * Which sections are drawn anew when the server sends a chunk the client already has: those whose blocks, light or colours
@@ -30,6 +31,24 @@ public final class SectionMarks {
     public static final int ALL = (1 << 27) - 1;
     /** Its biomes changed: it and its neighbours, where a biome colours something ({@link Coloured}). */
     static final int COLOURS = 1 << 27;
+
+    /** A section's cells, in the order the game stores blocks and light: x, then z, then y. */
+    private static final int CELLS = 16 * 16 * 16;
+    /** Of each cell, the sections within one block of it. */
+    private static final int[] ROUND = new int[CELLS];
+    static {
+        for (int i = 0; i < CELLS; i++) ROUND[i] = round(side(i & 15), side(i >> 8), side(i >> 4 & 15));
+    }
+    /** Cells of the two sections compared. */
+    private static final int[] OLD = new int[CELLS], NEW = new int[CELLS];
+    private static final int UNKNOWN = Integer.MIN_VALUE;
+
+    /** Of each column of a chunk (x, then z), the height over its highest block. */
+    private static final int[] TOPS = new int[256];
+
+    /** The held chunk a packet is being read into; null: none ({@code LightSourcesMixin}). */
+    @Nullable
+    public static LevelChunk reread;
 
     private SectionMarks() {}
 
@@ -59,7 +78,7 @@ public final class SectionMarks {
                 LevelChunkSection now = sections[i];
                 // air sections differ only by a kind of air
                 if (blocks[i] != null) masks[i] |= SectionMarks.blocks(blocks[i], now.getStates());
-                else if (!now.hasOnlyAir()) masks[i] |= cells((x, y, z) -> !now.getStates().get(x, y, z).isAir());
+                else if (!now.hasOnlyAir()) masks[i] |= filled(now.getStates());
                 // its block entities are new objects: what is drawn holds the old ones
                 if (now.maybeHas(BlockState::hasBlockEntity)) masks[i] |= SELF;
                 if (!sameBiomes(biomes[i], now.getBiomes())) masks[i] |= COLOURS;
@@ -74,9 +93,63 @@ public final class SectionMarks {
                 : new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, states.get(0, 0, 0), PalettedContainer.Strategy.SECTION_STATES);
     }
 
+    /**
+     * Heights over the highest block of each column, x then z, by the blocks themselves: the packet's heightmap is no snapshot, in a game that
+     * is its own server it is the live one and may already know a later write. Good until the next call.
+     */
+    public static int[] tops(LevelChunk chunk) {
+        Arrays.fill(TOPS, chunk.getMinBuildHeight());
+        int left = TOPS.length;
+        for (int s = chunk.getHighestFilledSectionIndex(); s >= 0 && left > 0; s--) {
+            LevelChunkSection section = chunk.getSection(s);
+            if (section.hasOnlyAir()) continue;
+            int bottom = chunk.getMinBuildHeight() + (s << 4);
+            section.getStates().data.storage().unpack(NEW);
+            int[] solid = names(section.getStates(), state -> state.isAir() ? 0 : 1);
+            for (int i = CELLS - 1; i >= 0 && left > 0; i--) {
+                if (solid[NEW[i]] == 0 || TOPS[i & 255] > bottom) continue;
+                TOPS[i & 255] = bottom + (i >> 8) + 1;
+                left--;
+            }
+        }
+        return TOPS;
+    }
+
     /** What a section's changed blocks touch. */
     static int blocks(PalettedContainer<BlockState> was, PalettedContainer<BlockState> now) {
-        return sameBits(was, now) ? 0 : cells((x, y, z) -> was.get(x, y, z) != now.get(x, y, z));
+        if (sameBits(was, now)) return 0;
+        // each cell as its place in a palette: the new one's names are turned into the old one's once, not state by state in 4096 cells
+        int[] old = OLD, cells = NEW;
+        was.data.storage().unpack(old);
+        now.data.storage().unpack(cells);
+        var palette = was.data.palette();
+        boolean all = was.data.storage().getBits() > 8;
+        int[] names = names(now, state -> {
+            if (all) return Block.BLOCK_STATE_REGISTRY.getId(state);
+            for (int i = 0; i < palette.getSize(); i++) if (palette.valueFor(i) == state) return i;
+            return -1;
+        });
+        return cells(old, cells, names);
+    }
+
+    /** What the blocks of a section that was only air touch. */
+    private static int filled(PalettedContainer<BlockState> now) {
+        int[] old = OLD, cells = NEW;
+        Arrays.fill(old, 0);
+        now.data.storage().unpack(cells);
+        return cells(old, cells, names(now, state -> state.isAir() ? 0 : -1));
+    }
+
+    /** A new name of every entry of a section's palette; its cells lie in {@link #NEW}. */
+    private static int[] names(PalettedContainer<BlockState> of, ToIntFunction<BlockState> name) {
+        var palette = of.data.palette();
+        int[] names = new int[of.data.storage().getBits() > 8 ? Block.BLOCK_STATE_REGISTRY.size() : palette.getSize()];
+        if (of.data.storage().getBits() > 8) {
+            // only the states that are there: the list of all is long
+            Arrays.fill(names, UNKNOWN);
+            for (int i = 0; i < NEW.length; i++) if (names[NEW[i]] == UNKNOWN) names[NEW[i]] = name.applyAsInt(palette.valueFor(NEW[i]));
+        } else for (int i = 0; i < names.length; i++) names[i] = name.applyAsInt(palette.valueFor(i));
+        return names;
     }
 
     /** Equal bits under equal palettes: an untouched section comes back as it was sent. */
@@ -108,7 +181,23 @@ public final class SectionMarks {
         // a layer of one value has no array until it is asked for one, and then keeps it
         boolean flat = old.isDefinitelyHomogenous(), even = now.isDefinitelyHomogenous();
         if (flat && even ? old.get(0, 0, 0) == now.get(0, 0, 0) : !flat && !even && Arrays.equals(old.getData(), now.getData())) return 0;
-        return cells((x, y, z) -> old.get(x, y, z) != now.get(x, y, z));
+        // two cells in a byte, along x; most bytes are equal
+        byte[] a = flat ? even(old) : old.getData(), b = even ? even(now) : now.getData();
+        int mask = 0;
+        for (int i = Arrays.mismatch(a, b); i >= 0 && i < a.length; i++) {
+            int apart = a[i] ^ b[i];
+            if (apart == 0) continue;
+            if ((apart & 0x0F) != 0) mask |= ROUND[i << 1];
+            if ((apart & 0xF0) != 0) mask |= ROUND[(i << 1) + 1];
+        }
+        return mask;
+    }
+
+    private static byte[] even(DataLayer layer) {
+        byte[] all = new byte[DataLayer.SIZE];
+        int value = layer.get(0, 0, 0);
+        Arrays.fill(all, (byte) (value | value << 4));
+        return all;
     }
 
     private static boolean sameBiomes(PalettedContainerRO<Holder<Biome>> was, PalettedContainerRO<Holder<Biome>> now) {
@@ -119,24 +208,10 @@ public final class SectionMarks {
         return true;
     }
 
-    @FunctionalInterface
-    private interface Differs {
-        boolean at(int x, int y, int z);
-    }
-
-    /** The section and the neighbours within one block of a cell that differs. */
-    private static int cells(Differs differs) {
+    /** The section and the neighbours within one block of a cell that differs, the new cells under their {@code names}. */
+    private static int cells(int[] was, int[] now, int[] names) {
         int mask = 0;
-        for (int y = 0; y < 16; y++) {
-            for (int z = 0; z < 16; z++) {
-                boolean inside = side(y) == 0 && side(z) == 0;
-                for (int x = 0; x < 16; x++) {
-                    // the inner cells say nothing more once one of them differs
-                    if (inside && mask != 0 && x == 1) x = 15;
-                    if (differs.at(x, y, z)) mask |= round(side(x), side(y), side(z));
-                }
-            }
-        }
+        for (int i = 0; i < CELLS; i++) if (was[i] != names[now[i]]) mask |= ROUND[i];
         return mask;
     }
 
