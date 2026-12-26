@@ -28,10 +28,10 @@ paths:
   allowance).
   GameTests `work_impact_*`.
 - `TickTiming` tees `ProfilerFiller` for one tick, restored at LOWEST Post; `chunk_unload` is reserved only when vanilla
-  must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). Vanilla's `tickTimesNanos` ends before Post: `ownNanos` is taken only from the
-  whole tick, `WorkBudget.tickNanos`.
-- A lane after the worlds ends with the tick, less what runs behind it (`WorkClock.start`, `tickNanos`); vanilla's
-  autosave (fills ticks) leaves strikes at work their part of the tick (`AutosavePaceMixin`)
+  must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). `tickTimesNanos` is written before Post:
+  subtracting both windows understates the reserve.
+- Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`). Lanes are not
+  cut at the tick's end: that doubled the ruins' lag (city, 99 % in 30 ticks for 15) and no tick got shorter.
 - Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved, half-applied edits would
   be: `work_stop_front`). World time stops: `Job.drain` does now what waits for a later tick, else it loops forever (`blast_front_stop`).
 - `ChunkLoadPace`: every background disk-chunk loader of ours goes through it. Vanilla decodes disk chunks on the server

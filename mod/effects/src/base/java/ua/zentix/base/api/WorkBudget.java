@@ -110,14 +110,6 @@ public final class WorkBudget {
     }
 
     /**
-     * The server's whole tick of this number, ns, listeners after the worlds and lanes included; the last 100 are kept. Vanilla's own
-     * {@code getTickTimesNanos} stops before those listeners: {@link #ownNanos} may be taken from this one only.
-     */
-    public static long tickNanos(int tick) {
-        return Lanes.tickNanos(tick);
-    }
-
-    /**
      * What a lane has spent in a tick.
      *
      * @param nanos  both windows

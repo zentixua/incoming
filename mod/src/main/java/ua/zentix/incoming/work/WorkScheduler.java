@@ -146,7 +146,8 @@ public final class WorkScheduler {
         MinecraftServer server = e.getServer();
         WorkBudget.Spent hits = WorkBudget.spent(server, IMPACT);
         long impact = hits.nanos(), nuclear = WorkBudget.spent(server, NUCLEAR).nanos(), grid = WorkBudget.spent(server, GRID).nanos();
-        long last = WorkBudget.tickNanos(server.getTickCount() - 1);
+        long[] times = server.getTickTimesNanos();
+        long last = times[Math.floorMod(server.getTickCount() - 1, times.length)];
         WINDOW[0]++;
         WINDOW[1] += last;
         WINDOW[2] = Math.max(WINDOW[2], last);

@@ -162,21 +162,6 @@ public final class ImpactScheduleGameTests {
         });
     }
 
-    /** The server's whole tick has the listeners after the worlds in it: the lanes' own time may be taken from it. */
-    @GameTest(template = "pad", timeoutTicks = 60, batch = "work_impact_whole_tick")
-    public static void wholeTickHasItsPost(GameTestHelper h) {
-        var server = h.getLevel().getServer();
-        Consumer<ServerTickEvent.Post> slow = e -> java.util.concurrent.locks.LockSupport.parkNanos(20 * MS);
-        NeoForge.EVENT_BUS.addListener(slow);
-        StrikeGameTests.afterTest(h, () -> NeoForge.EVENT_BUS.unregister(slow));
-        h.runAfterDelay(5, () -> {
-            int tick = server.getTickCount() - 1;
-            long whole = ua.zentix.base.api.WorkBudget.tickNanos(tick), vanilla = server.getTickTimesNanos()[tick % 100];
-            h.assertTrue(whole >= vanilla + 19 * MS, "whole tick " + whole / MS + " ms, vanilla's " + vanilla / MS);
-            h.succeed();
-        });
-    }
-
     /** Vanilla's saving of changed chunks: once the strike's part of the tick has begun, one a tick; all of them in the end. */
     @GameTest(template = "pad", timeoutTicks = 200, batch = "work_impact_autosave")
     public static void autosaveLeavesTheTickToAStrike(GameTestHelper h) throws ReflectiveOperationException {

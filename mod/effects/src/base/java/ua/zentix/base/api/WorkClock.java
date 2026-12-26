@@ -40,8 +40,6 @@ public final class WorkClock {
     private long deadline;
     /** Deadline without spare tick time ({@link #start(long, BooleanSupplier, long)}): short but work progresses. */
     private long busyDeadline;
-    /** End of the server's tick, when it comes before {@link #deadline}; otherwise the deadline. */
-    private long tickEnd;
     /** Whether server has time left this tick ({@link #start(long, BooleanSupplier, long)}). */
     private BooleanSupplier spare = ALWAYS;
     /** Estimated next-unit duration, ns. */
@@ -105,21 +103,12 @@ public final class WorkClock {
      * wave that hits one mob per unit would last minutes at one unit per tick.
      */
     public void start(long budgetNanos, BooleanSupplier spare, long busyNanos) {
-        start(budgetNanos, spare, busyNanos, Long.MAX_VALUE);
-    }
-
-    /**
-     * Same, and {@code tickNanos} from now the server's tick ends: a unit starts only if by its estimate it is over by then, or within the
-     * time a server behind schedule gives as well. Without it the last unit of a full queue begins just before the end and runs past it every tick.
-     */
-    public void start(long budgetNanos, BooleanSupplier spare, long busyNanos, long tickNanos) {
         // counting clocks advance only through work: wall-clock spare tick time is irrelevant, otherwise flight scenarios
         // would differ between slow and fast CI machines
         this.spare = unitCost > 0 ? ALWAYS : spare;
         long now = time.getAsLong();
         deadline = now + budgetNanos;
         busyDeadline = now + Math.min(budgetNanos, busyNanos);
-        tickEnd = unitCost > 0 || tickNanos >= budgetNanos ? deadline : now + Math.max(0, tickNanos);
         worked = false;
         lateStart = false;
         unitsLastTick = unitsThisTick;
@@ -141,7 +130,6 @@ public final class WorkClock {
         this.spare = unitCost > 0 ? ALWAYS : spare;
         long now = time.getAsLong();
         deadline = now + Math.max(0, budgetNanos);
-        tickEnd = deadline;
         busyDeadline = now + Math.max(0, Math.min(budgetNanos, busyNanos));
     }
 
@@ -187,19 +175,9 @@ public final class WorkClock {
      * and decays slowly, leaving lane at one unit per tick for dozens of ticks.
      */
     private boolean fits(long estimate) {
-        return !worked || lateStart || fits(estimate, busyDeadline);
-    }
-
-    private boolean fits(long estimate, long busyUntil) {
+        if (!worked || lateStart) return true;
         long now = time.getAsLong();
-        if (!spare.getAsBoolean()) return now < busyUntil;
-        return now + estimate < tickEnd || tickEnd < deadline && now < busyUntil && now + estimate < deadline;
-    }
-
-    /** Until when units may still start, whatever their estimates. */
-    private long until(long busyUntil) {
-        if (!spare.getAsBoolean()) return busyUntil;
-        return tickEnd < deadline ? Math.max(tickEnd, busyUntil) : deadline;
+        return spare.getAsBoolean() ? now + estimate < deadline : now < busyDeadline;
     }
 
     /**
@@ -208,17 +186,21 @@ public final class WorkClock {
      * behind schedule. With spare time, same as {@link #canStart()}.
      */
     public boolean canStartVisible(long extraBusyNanos) {
-        return !worked || fits((long) estimate, visibleBusyDeadline(extraBusyNanos));
+        if (!worked) return true;
+        long now = time.getAsLong();
+        return spare.getAsBoolean() ? now + (long) estimate < deadline : now < visibleBusyDeadline(extraBusyNanos);
     }
 
     /** {@link #canStartVisible(long)} for a unit of {@code kind}, with that kind's estimate ({@link #canStart(int)}). */
     public boolean canStartVisible(int kind, long extraBusyNanos) {
-        return !worked || admitted(kind, fits((long) kindEstimate(kind), visibleBusyDeadline(extraBusyNanos)));
+        if (!worked) return true;
+        long now = time.getAsLong();
+        return admitted(kind, spare.getAsBoolean() ? now + (long) kindEstimate(kind) < deadline : now < visibleBusyDeadline(extraBusyNanos));
     }
 
     /** Like {@link #overdue()}, with {@link #canStartVisible} deadline. */
     public boolean overdueVisible(long extraBusyNanos) {
-        return time.getAsLong() >= until(visibleBusyDeadline(extraBusyNanos));
+        return time.getAsLong() >= (spare.getAsBoolean() ? deadline : visibleBusyDeadline(extraBusyNanos));
     }
 
     private long visibleBusyDeadline(long extraBusyNanos) {
@@ -267,7 +249,7 @@ public final class WorkClock {
      * so an all-waiting queue would otherwise be entirely scanned in one tick.
      */
     public boolean overdue() {
-        return time.getAsLong() >= until(busyDeadline);
+        return time.getAsLong() >= (spare.getAsBoolean() ? deadline : busyDeadline);
     }
 
     /**
@@ -284,7 +266,7 @@ public final class WorkClock {
 
     /** Discretionary time left for work sharing this lane's current window. */
     public long remainingNanos() {
-        return Math.max(0, until(busyDeadline) - time.getAsLong());
+        return Math.max(0, (spare.getAsBoolean() ? deadline : busyDeadline) - time.getAsLong());
     }
 
     /**

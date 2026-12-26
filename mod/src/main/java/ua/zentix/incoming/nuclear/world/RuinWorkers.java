@@ -354,9 +354,11 @@ public final class RuinWorkers {
         if (tick >= lastAdapt && tick - lastAdapt < ADAPT_EVERY) return;
         lastAdapt = tick;
         if (inFlight() == 0 && active == size) return;
+        long[] times = server.getTickTimesNanos();
         long sum = 0;
-        for (int i = 1; i <= ADAPT_EVERY; i++) sum += Math.max(0, WorkBudget.tickNanos(tick - i) - WorkBudget.ownNanos(tick - i));
-        double ms = sum / (double) ADAPT_EVERY / 1e6;
+        int n = Math.min(ADAPT_EVERY, times.length);
+        for (int i = 1; i <= n; i++) sum += Math.max(0, times[Math.floorMod(tick - i, times.length)] - WorkBudget.ownNanos(tick - i));
+        double ms = sum / (double) n / 1e6;
         double room = TICK_MS - IncomingConfig.SERVER.workBudgetMs.get();
         double idle = idleCores();
         int now = active;
@@ -375,12 +377,11 @@ public final class RuinWorkers {
      * (rerun on Zearth 07.11.2026, 12 cores: vanilla chunk unloads kept the tick at 25–43 ms and the old rule held the
      * pool at 1–3 threads while 56–77 % of the machine was idle). Only a fast tick adds a thread: idle logical cores
      * do not prove more workers are free for the server thread (SMT siblings, laptop boost clock, shared cache, GC).
-     * {@code idleCores} below 0 (unknown: no {@code /proc/stat}, as on Windows) leaves the tick-only rule, down to half the pool: a tick slow by its
-     * own work would otherwise take the threads that ruins in view wait for.
+     * {@code idleCores} below 0 (unknown) leaves the tick-only rule.
      */
     static int decide(int active, int size, double externalMs, double room, double idleCores, int reserve) {
         if (externalMs > room + MARGIN_MS && active > 1 && !(idleCores >= 0 && idleCores >= reserve))
-            return Math.max(idleCores < 0 ? Math.min(active, size / 2) : 1, active - Math.max(1, active / 4));
+            return Math.max(1, active - Math.max(1, active / 4));
         if (externalMs < room - MARGIN_MS && active < size) return active + 1;
         return active;
     }
