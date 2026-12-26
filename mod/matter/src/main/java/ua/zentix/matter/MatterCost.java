@@ -62,7 +62,7 @@ final class MatterCost {
             waiting[i] = false; long from = GL33.glGetQueryObjectui64(queries[3 * i], GL15.GL_QUERY_RESULT), to = GL33.glGetQueryObjectui64(queries[3 * i + 1], GL15.GL_QUERY_RESULT); last = (to - from) / 1e6;
             double step = parted[i] ? (GL33.glGetQueryObjectui64(queries[3 * i + 2], GL15.GL_QUERY_RESULT) - from) / 1e6 : last;
             double made = busy[i] / 1e6, own_ = parted[i] ? steps(step, works[i], made) : step, all = last - (step - own_); step = own_;
-            if (watch.sample(card(last, made)) != null) Matter.LOG.warn("[matter] a frame took the graphics card {} ms: {}", Math.round(last), watch.state());
+            if (watch.sample(card(last, made)) != null) Matter.LOG.warn("[matter] {} ms of the graphics card in a frame: {}", Math.round(last), watch.state());
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
             sum += all; steps += step; lengths += length[i];

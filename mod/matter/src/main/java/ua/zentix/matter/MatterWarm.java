@@ -91,6 +91,9 @@ final class MatterWarm {
     /** Whether this is another frame than the last one asked in: a slow frame owes several ticks. */
     static boolean anew() { long f = Minecraft.getInstance().getFrameTimeNs(); boolean other = f != drawn; drawn = f; return other; }
 
+    /** Nothing of it is left to do. */
+    static boolean over() { return left == 0 && engine == null; }
+
     /** Every program has run. */
     private static boolean all() { return MatterGl.strangers().isEmpty(); }
 
