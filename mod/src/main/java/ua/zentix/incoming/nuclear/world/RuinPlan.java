@@ -709,6 +709,15 @@ public final class RuinPlan {
         return new RuinPlan(cells, oldHashes, NO_STATES, olds, NONE, NONE, NO_LONGS, null, null, null, null, null, NO_LONGS, null);
     }
 
+    /** The most a column of the chunk loses in height, blocks: how much of a skyline goes with these ruins. */
+    public int lowered() {
+        int most = 0;
+        for (int k = 0; k < heights.length; k += 3) if (HEIGHTMAP_TYPES.length > (heights[k] & 7) && HEIGHTMAP_TYPES[heights[k] & 7] == Heightmap.Types.WORLD_SURFACE) {
+            most = Math.max(most, heights[k + 1] - heights[k + 2]);
+        }
+        return most;
+    }
+
     /** Each old plan-position state (with duplicates). */
     void forEachOld(java.util.function.Consumer<BlockState> each) {
         for (BlockState o : olds) each.accept(o);

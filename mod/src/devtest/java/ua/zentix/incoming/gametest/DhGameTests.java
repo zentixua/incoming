@@ -177,6 +177,7 @@ public final class DhGameTests {
                         "the biome of the copy is not the same");
                 compared++;
                 cells += plan.changedBlocks();
+                h.assertTrue(plan.lowered() > 0, "houses fell in " + c + ", and by the plan none of them became lower");
             }
         }
         h.assertTrue(cells > 0, "the city is not destroyed: there is nothing to compare");
