@@ -19,7 +19,7 @@ void main() {
         float s = (WAGE[k].x - cs.x) / cs.y - late(q, th.z); if (s <= 0. || s > STANDS) continue;
         int n; float y = x.y - ground(k, q, n).x, low = max(.25 * th.z, h.y); if (y > 3. * th.z + h.y || y < -h.y) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
-        if ((only < 0 || only == 1) && open.y > 0.) u.y -= max(u.y, 0.) * min(DT * STOPS / cs.y, 1.) * smoothstep(.4, 1., y / (th.z * (.75 + .5 * unoise(17, vec3(q / th.z, 0))))) * (1. - smoothstep(1.2, STANDS, s));
+        if ((only < 0 || only == 1) && open.y > 0.) u.y -= max(u.y, 0.) * min(DT * STOPS / cs.y, 1.) * smoothstep(.5, 1., y / (th.z * stands(q, th.z))) * (1. - smoothstep(1.2, STANDS, s));
         if (s > .55 || y > .55 * th.z + h.y) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;
         float lies = 1. - smoothstep(.2, .55, y / th.z), hold = min(DT * HOLDS / cs.y, 1.) * lies * step(s, .55);

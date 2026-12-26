@@ -16,7 +16,7 @@ uniform vec4 KIND[16];     // by ground: red, blue of its dust; share that is mi
 float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - exp(-2. * x) * (y * y / 2. - y / 2. + .25)) / .216166; } // DustModel.lifted
 // presentation: dust that is thrown is born from the ground up to this part of its crest, between the tongues and in them, once this part of the time its wind blows has gone
 // by, lower before: the film's wall is opaque to nine tenths of its crest .12 s after its edge has come, a face of 45 degrees no thrown grain could climb so soon
-const float LOW = .5, BORN = 1., STEEP = .16;
+const float BORN = .85, STEEP = .16;
 void lift() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
     float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 s = vec4(0), s2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;
@@ -25,7 +25,7 @@ void lift() {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 t = course(k, r), th = thrown(k, r); if (th.y > 0.) t.x += late(q, th.z) * t.y; float share = lifted((WAGE[k].y - t.x) / t.y) - lifted((WAGE[k].x - t.x) / t.y), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
         if (share <= 0. && warm <= 0.) continue;
-        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(th.y > 0. ? max(mix(LOW, BORN, tongues(q, th.z, 0.)) * min(((WAGE[k].y - t.x) / t.y + .02) / STEEP, 1.) * g.w, h.y) : g.w, .5), in_ = min(lo + h.y, g.x + top) - max(lo, g.x);
+        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(th.y > 0. ? max(BORN * stands(q, th.z) * min(((WAGE[k].y - t.x) / t.y + .02) / STEEP, 1.) * g.w, h.y) : g.w, .5), in_ = min(lo + h.y, g.x + top) - max(lo, g.x);
         if (in_ <= 0.) continue;
         // only under open air: the map of surfaces is too coarse for the walls of a room
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
