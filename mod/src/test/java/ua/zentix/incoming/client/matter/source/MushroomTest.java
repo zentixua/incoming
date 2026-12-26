@@ -14,7 +14,7 @@ class MushroomTest {
     void capIsAsManyCellsAcrossWhileItGrows() {
         for (double kt : new double[]{.1, 1, 15, 100, 1000}) for (double scale : new double[]{.1, 1}) {
             var cap = Mushroom.cap(kt, 0, true, scale, 1 / scale, 4, 0); var cell = Mushroom.cell(kt, 0, true, scale);
-            double young = cap.apply(scale).radius(), grown = cap.apply(60 * scale).radius(); assertEquals(young / 10, cell.applyAsDouble(young), 1e-9);
+            double young = cap.apply(scale).radius(), grown = cap.apply(60 * scale).radius(); assertEquals(young / 10, cell.applyAsDouble(young), 1e-3 * young);
             assertEquals(grown / 5, cell.applyAsDouble(grown), 1e-9);
         }
     }

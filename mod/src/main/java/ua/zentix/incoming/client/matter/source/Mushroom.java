@@ -141,7 +141,7 @@ public final class Mushroom {
      * How far its smoke stands out, of the law's cap: narrower, the skin left a pale rim; and from when to when it turns pale, of the roll-up: on film of Fizeau (11 kt) it is dark slate brown to 16 s and
      * slowly paler to 35.
      */
-    private static final double OUTER = 1.3, TURNS = 1, PALE = 3;
+    private static final double OUTER = 1.3, TURNS = 1, PALE = 4.5;
 
     /** The skin of the cap while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: whole until it has rolled up, then slowly gone; {@code s} null: the cloud has dispersed. */
     public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap) {
@@ -364,10 +364,11 @@ public final class Mushroom {
 
     /**
      * The stem is no pipe but some strands of dust that stand close: how many beside the middle one, how thick each and how far out it stands at the top and at the foot, where they part, of the stem's radius
-     * (est., by film of Fizeau, 6 to 20 s: a dark core with paler strands beside it, wider at the ground, its edge never straight).
+     * (est., by film of Fizeau, 6 to 20 s: a dark core with paler strands beside it, wider at the ground, its edge never straight). SWAYS: a strand is now nearer and now farther out by this share, so that it rises uneven;
+     * THICKENS: till then the stem widens with the cap, of its roll-up: .7 of the cap across at 14 s on that film, .4 at 28.
      */
-    private static final int STRANDS = 6;
-    private static final double HEART = .62, STRAND = .4, CLOSE = .55, PARTED = .95;
+    private static final int STRANDS = 6; private static final double SWAYS = .35, THICKENS = .9;
+    private static final double HEART = .52, STRAND = .36, CLOSE = .6, PARTED = 1;
 
     /**
      * Dust under a ball that passed over the ground, stirred up by its wave and drawn up after it: the stem. It grows from the ground into the wake, till it
@@ -377,13 +378,14 @@ public final class Mushroom {
         double rf = r.law(1).capR(), near = nearGround(r), kg = STEM * (1 - part) * near * near * SOIL * r.kt * r.scale * r.scale, until = FEEDS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
         double lift = near * HOT * 4 / 3. * Math.PI * rf * rf * rf * Math.pow(r.scale, 4) * r.pace * r.pace; DoubleFunction<Shape> cap = r.cap(), bell = bell(r.kt, r.hob, r.surface, r.pace, cap); double from = r.hob * r.scale;
         Amounts all = earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE).plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)); List<Emitter> strands = new ArrayList<>(); java.util.Random random = new java.util.Random(31); int n = 16;
+        double grown = cap.apply(THICKENS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace).radius();
         double whole = HEART * HEART + STRANDS * STRAND * STRAND;
         for (int j = 0; j <= STRANDS; j++) {
             boolean core = j == 0; double turn = 2 * Math.PI * (j + .7 * random.nextDouble()) / STRANDS, out = core ? 0 : .8 + .4 * random.nextDouble(), thick = core ? HEART : STRAND * (.8 + .4 * random.nextDouble()), late = core ? 1 : .75 + .25 * random.nextDouble();
             List<Emitter.Key> keys = new ArrayList<>();
             for (int i = 0; i <= n; i++) {
-                Shape c = cap.apply(until * i / n), b = bell.apply(until * i / n); double wide = slim(near) * c.radius(), top = late * Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, b.radius() > 0 ? b.y() - .7 * b.height() : c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
-                double x = out * wide * Math.cos(turn), z = out * wide * Math.sin(turn), foot = PARTED, in = CLOSE - PARTED;
+                Shape c = cap.apply(until * i / n), b = bell.apply(until * i / n); double wide = slim(near) * Math.min(c.radius(), grown), top = late * Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, b.radius() > 0 ? b.y() - .7 * b.height() : c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
+                double sway = out * (1 + SWAYS * Math.sin(1.7 * i + 2.4 * j)), x = sway * wide * Math.cos(turn), z = sway * wide * Math.sin(turn), foot = PARTED, in = CLOSE - PARTED;
                 keys.add(new Emitter.Key(until * i / n, (double) i / n, Shape.column(foot * x, 0, foot * z, lean * c.x() + in * x, top, lean * c.z() + in * z, thick * wide)));
             }
             strands.add(new Emitter(all.times((core ? HEART * HEART : STRAND * STRAND) / whole), keys, earth.dust, .2, 6 + 70 * j));
