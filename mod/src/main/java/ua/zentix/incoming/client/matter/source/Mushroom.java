@@ -104,7 +104,7 @@ public final class Mushroom {
      * presentation: hot gas of the bell and of the ring as it is seen, K, until such a share of the roll-up, and how much cooler it is by the end of it: on film of Grable the bell is a blinding white to 7 s,
      * bright orange in patches at 9 and dark at 12; the ring burns as a band under the dark crust as long. By the law's one core the cloud was a grey dome from 6 s.
      */
-    private static final double BRIGHT = 2700, STAYS = .55, FADES = 1250;
+    private static final double BRIGHT = 2700, STAYS = .55, FADES = 750;
     /** When none of that fire is left, of the roll-up. */
     public static final double DARK = 1.05;
 
@@ -131,7 +131,7 @@ public final class Mushroom {
             for (int c = 4; c < 7; c++) out[c] *= shown;
             out[1] -= LOW * roll * (s.top() - s.capBottom()) * scale; out[3] = s.capR() * (1 - (1 - CORE) * roll) * scale; return;
         }
-        Shape bell = burning(s, kt, hob, surface, cap); if (bell.radius() <= 0) return;
+        Shape bell = burning(s, kt, hob, surface, cap, scale); if (bell.radius() <= 0) return;
         light(hot(s.t(), kt, surface), out); double left = 1 - dark(s.t(), kt, surface, STAYS); for (int c = 4; c < 7; c++) out[c] *= left;
         out[0] = bell.x(); out[1] = bell.y(); out[2] = bell.z(); out[3] = bell.radius();
     }
@@ -295,12 +295,14 @@ public final class Mushroom {
     }
 
     /**
-     * presentation: the fire of the bell ({@link #hot}) while the cap is where {@code cap} is: under it, as wide as the cap and half as high, by film of Grable at 5-9 s; it comes out of the
-     * ball's bottom while the ball begins to roll up. Radius 0: a burst too high to have one, or it is dark.
+     * presentation: the skirt of fire under the cap ({@link #hot}) while the cap is where {@code cap} is, where it is widest, by film of Grable at 5-9 s: it comes out of the ball's bottom while the ball
+     * begins to roll up and stays behind, some 720 m across all the while, so a tenth wider than the cap at first and as wide as it later. Radius 0: a burst too high to have one, or it is dark. {@code scale}: blocks to a metre.
      */
-    public static Shape burning(MushroomModel.Shape s, double kt, double hob, boolean surface, Shape cap) {
-        double grown = MushroomModel.smooth(.02, .25, MushroomModel.rollUp(s.t(), kt, surface)), down = grown * (cap.y() - (UNDER - .1) * cap.y()), wide = touches(kt, hob, surface) > 0 && grown > 0 && hot(s.t(), kt, surface) > 0 ? (.7 + .33 * grown) * cap.radius() : 0;
-        return new Shape(Shape.Kind.BALL, UNDER * cap.x(), cap.y() - down, UNDER * cap.z(), 0, 0, 0, wide, 0, .55 * wide);
+    public static Shape burning(MushroomModel.Shape s, double kt, double hob, boolean surface, Shape cap, double scale) {
+        double roll = MushroomModel.rollUp(s.t(), kt, surface), grown = MushroomModel.smooth(0, .22, roll), part = touches(kt, hob, surface);
+        double foot = Math.min(cap.y(), (hob + (.52 + .33 * roll) * s.capR()) * scale + (.1 + .25 * roll) * cap.radius()), y = cap.y() + (foot - cap.y()) * grown * part;
+        double wide = part > 0 && grown > 0 && hot(s.t(), kt, surface) > 0 ? (.7 + (.95 + .27 * Math.pow(1 - roll, 3) - .7) * grown * part) * cap.radius() : 0, along = y / cap.y();
+        return new Shape(Shape.Kind.BALL, along * cap.x(), y, along * cap.z(), 0, 0, 0, wide, 0, .55 * wide);
     }
 
     private static Emitter wake(Rise r) {
@@ -350,7 +352,7 @@ public final class Mushroom {
      * Whether the ball and the ground have to do with each other at once, 1 up to its own radius over it, 0 from 1.4 (est.): then there is soil in it, and the hot air thrown back between them makes the bell.
      * On film of a burst of 21 kt at 432 m (Dog, 1951) there is clean air under the ball, no bell, and a thin stem that comes up to it later.
      */
-    private static double touches(double kt, double hob, boolean surface) { return 1 - Math.clamp((hob / MushroomModel.shape(1, kt, Math.max(0, hob), surface).capR() - 1) / .4, 0., 1.); }
+    public static double touches(double kt, double hob, boolean surface) { return 1 - Math.clamp((hob / MushroomModel.shape(1, kt, Math.max(0, hob), surface).capR() - 1) / .4, 0., 1.); }
 
     /** The stem climbs so much faster than the cap under which it stands, and its radius of the ball's under a ball that lies on the ground (est., by film of Dog and of Grable at 12 s). */
     private static final double CLIMBS = 1.7, SLIM = .17;

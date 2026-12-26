@@ -194,13 +194,13 @@ public final class NukePall {
         near.removeIf(a -> !shown(a, partial));
         f.drawn = Math.min(near.size(), NukeBall.BALLS);
         // farthest first; the free columns are the last
-        double high = 0; int detonations = f.drawn, spare = NukeBall.BALLS - detonations; int[] fire = new int[detonations];
-        // the nearest has its fires first
-        for (int n = 0; n < detonations && spare > 0; n++) spare -= fire[n] = Math.min(spare, NukeBall.fires(near.get(n), partial, eye));
+        double high = 0; int detonations = f.drawn, spare = NukeBall.BALLS - detonations; boolean[] fire = new boolean[detonations];
+        // the nearest has its fire first
+        for (int n = 0; n < detonations && spare > 0; n++) if (fire[n] = NukeBall.burns(near.get(n), partial)) spare--;
         for (int n = 0, i = 0; n < detonations; n++, i++) {
             int from = detonations - 1 - n; ClientNuclear.Active a = near.get(from);
-            NukeBall.write(a, i, eye, partial, f); int own = i; NukeBall.fires(a, i + 1, fire[from], eye, partial, f); i += fire[from]; f.drawn += fire[from];
-            // without a shell the column stays empty: its first number would be how flat the ball is
+            int own = i; NukeBall.write(a, own, fire[from], eye, partial, f); if (fire[from]) { NukeBall.fire(a, ++i, eye, partial, f); f.drawn++; }
+            // without a shell the column stays empty: its numbers are the shell's
             if (!a.wall.slot(a.seconds(partial), WALL) || WALL[18] <= 0) continue;
             float y = (float) (a.d.groundY() - eye.y) + WALL[19];
             f.shell.setColumn(own, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));

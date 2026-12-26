@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.matter.source;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import ua.zentix.incoming.nuclear.model.MushroomModel;
 import org.junit.jupiter.api.Test;
 import ua.zentix.matter.MatterEngine;
 import ua.zentix.matter.source.Shape;
@@ -34,6 +35,23 @@ class MushroomTest {
     void heapsAtTheFootRiseByTheScale() {
         for (double hob : new double[]{0, 160}) {
             double large = heat(hob, 1), small = heat(hob, .1); assertTrue(large > 0); assertEquals(1, small / (large * Math.pow(.1, 4) * 100), .02, "burst at " + hob + " m");
+        }
+    }
+
+    /** By film of Grable, 15 kt at 160 m: the skirt of fire under the cap comes out of the ball without a leap, is 400-500 m over the ground and some 720 m across from 6 to 8.7 s; a high burst has none. */
+    @Test
+    void theFireUnderTheCapHangsLikeASkirt() {
+        for (double scale : new double[]{.1, 1}) {
+            var low = Mushroom.cap(15, 160, true, scale, 1 / scale, 0, 0); var high = Mushroom.cap(21, 432, false, scale, 1 / scale, 0, 0); double before = 0;
+            for (double[] at : new double[][]{{6, 400, 720}, {6.9, 400, 720}, {7.8, 450, 720}, {8.7, 500, 700}}) {
+                Shape cap = low.apply(at[0] * scale), skirt = Mushroom.burning(MushroomModel.shape(at[0], 15, 160, true), 15, 160, true, cap, scale);
+                assertEquals(at[1], skirt.y() / scale, .15 * at[1], "height at " + at[0]); assertEquals(at[2], 2 * skirt.radius() / scale, .15 * at[2], "width at " + at[0]);
+            }
+            for (double t = 3; t < 6; t += .05) {
+                Shape cap = low.apply(t * scale), skirt = Mushroom.burning(MushroomModel.shape(t, 15, 160, true), 15, 160, true, cap, scale); double down = (cap.y() - skirt.y()) / scale;
+                assertTrue(down - before < 30 && down >= before - 1, "at " + t + " s " + before + " to " + down); before = down;
+            }
+            assertEquals(0, Mushroom.burning(MushroomModel.shape(6, 21, 432, false), 21, 432, false, high.apply(6 * scale), scale).radius(), 0);
         }
     }
 
