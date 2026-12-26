@@ -93,8 +93,12 @@ public final class ClientGas {
     private static Reference2ObjectOpenHashMap<BlockState, Dust> kinds = new Reference2ObjectOpenHashMap<>();
     private static Reference2ObjectOpenHashMap<BlockState, Boolean> solids = new Reference2ObjectOpenHashMap<>();
 
+    /** Chunks whose surfaces are kept, a kilobyte each: more than a client holds at 32 chunks of view, fewer than a long flight goes over. */
+    private static final int MOST = 6000;
+
     /** Those of a loaded chunk, x fastest; {@link #UNREAD} until {@link #top} is asked. Good for this frame. */
     public static int[] tops(int chunkX, int chunkZ) {
+        if (tops.size() > MOST) tops = new Long2ObjectOpenHashMap<>();
         return tops.computeIfAbsent(ChunkPos.asLong(chunkX, chunkZ), k -> {
             int[] n = new int[256];
             java.util.Arrays.fill(n, UNREAD);

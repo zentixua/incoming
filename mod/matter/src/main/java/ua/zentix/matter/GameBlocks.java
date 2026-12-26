@@ -53,7 +53,7 @@ final class GameBlocks implements MatterBlocks {
     /** A frame begins; the origin moves by whole bricks of every level that is read, and only while the engine holds none. */
     void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
         if (originX != this.originX || originZ != this.originZ) { for (var l : columns) l.clear(); for (var l : lowest) l.clear(); }
-        this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); frame++;
+        this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); if (++frame % 512 == 0) java.util.Arrays.fill(held, null);       // chunks long gone
         forget();
         // the wider the cells, the longer what breaks or falls meanwhile is nothing to them
         long t = System.nanoTime(); for (int l = 0; l < MatterGrid.LEVELS; l++) { double keep = Math.clamp(MatterGrid.ACROSS[l] * .1, .1, 3) * 1e9; columns.get(l).values().removeIf(c -> t - c.made > keep); lowest.get(l).values().removeIf(c -> t - c.made > keep); }
