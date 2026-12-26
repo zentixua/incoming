@@ -383,8 +383,18 @@ public final class MatterEngine {
         return l;
     }
 
+    /** Bricks of a release that were asked for before the frame's time was up, and at what level; the rest comes in the next frame: a great burst's own asks for hundreds. */
+    private int placed, born; private boolean cut;
+
     private void room(Release s) {
-        int l = levelFor(s); float g = 2 * MatterGrid.ACROSS[l]; s.box(box);
+        int l = placed == 0 ? born = levelFor(s) : born; counted = 0; cut = false; room(s, l); if (!cut) placed = 0; counted = -1;
+    }
+
+    /** Bricks of the release met so far; -1: none is under way. */
+    private int counted = -1;
+
+    private void room(Release s, int l) {
+        float g = 2 * MatterGrid.ACROSS[l]; s.box(box);
         if (s.shape().kind() != ua.zentix.matter.source.Shape.Kind.COLUMN) {
             // round shapes fill half their box: no bricks in its corners, none in the middle of a ring
             boolean ball = s.shape().kind() == ua.zentix.matter.source.Shape.Kind.BALL; float up = (box[4] - box[1]) / 2 + g;
@@ -415,7 +425,8 @@ public final class MatterEngine {
     private void room(int level, float x0, float y0, float z0, float x1, float y1, float z1, float @org.jetbrains.annotations.Nullable [] round) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
         for (int x = floor(x0 / s); x <= floor(x1 / s); x++) for (int y = floor(y0 / t); y <= floor(y1 / t); y++) for (int z = floor(z0 / s); z <= floor(z1 / s); z++) {
-            if (round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
+            if (cut || round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
+            if (counted >= 0) { if (counted++ < placed) continue; if (counted - 1 > placed && (counted & 7) == 0 && enough()) { placed = counted - 1; cut = true; continue; } }
             int before = grid.births; Brick b = grid.make(level, x, y, z);
             for (; b != null; b = b.parent) { if (b.born > before && (b.parent == null || !b.parent.shades)) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; }
         }
@@ -564,7 +575,8 @@ public final class MatterEngine {
         if (from == 0 && !again && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
-            Release s = now.get(i); room(s); if (again) continue; given += s.amounts().soot(); dust += s.amounts().fine();
+            Release s = now.get(i); room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
+            if (again) continue; given += s.amounts().soot(); dust += s.amounts().fine();
         }
         MatterCalls.mark("room");
     }
