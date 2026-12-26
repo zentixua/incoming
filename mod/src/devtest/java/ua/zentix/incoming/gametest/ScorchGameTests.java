@@ -445,7 +445,7 @@ public final class ScorchGameTests {
 
     /**
      * Flash layer on a busy nuclear lane (Artem 18.11: flash fires near ground zero came with the wave). 15 kt at 592 m over
-     * the middle of 3 × 3 chunks at real scale, server wave 0.35: light ignites at tick 2, ruins come about 22 ticks later.
+     * the middle of 3 × 3 chunks at real scale, the wave of the GAME preset: light ignites at tick 2, ruins come about 22 ticks later.
      * The chunks are in a player's view. A deterministic lane clock (manual time, no per-tick decay — as the production
      * nuclear clock): each tick 2 ms of seen ruins first, then craters and unseen ruins take what is left of a 6 ms lane
      * (DIAG, full host pack: "stopped: budget" every tick). In the old order (layer after them) the layer gets no unit at all.
@@ -476,7 +476,7 @@ public final class ScorchGameTests {
         }
         ChunkPos mid = new ChunkPos(sx[0] + 1, sz[0] + 1);
         Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 0.5, ground + 1 + 592, mid.getMiddleBlockZ() + 0.5),
-                ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, 0.35f);
+                ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED);
         long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
         long first = Long.MAX_VALUE;
         for (LevelChunk c : inside) first = Math.min(first, FlashScorch.deadline(d, c.getPos()));
@@ -591,7 +591,7 @@ public final class ScorchGameTests {
         }
         ChunkPos mid = new ChunkPos(sx[0] + 1, sz[0] + 1);
         Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 0.5, ground + 1 + 592, mid.getMiddleBlockZ() + 0.5),
-                ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, 0.35f)
+                ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED)
                 .withBlockFire(ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level));
         long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
         java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
@@ -653,7 +653,7 @@ public final class ScorchGameTests {
         }
         ChunkPos mid = new ChunkPos(sx[0] + 1, sz[0] + 1);
         Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 200.5, ground + 1 + 592, mid.getMiddleBlockZ() + 0.5),
-                ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, 0.35f);
+                ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED);
         // earliest deadline last in the input order
         inside.sort(Comparator.comparingLong((LevelChunk c) -> FlashScorch.deadline(d, c.getPos())).reversed());
         long firstDeadline = FlashScorch.deadline(d, inside.get(inside.size() - 1).getPos()), lastDeadline = FlashScorch.deadline(d, inside.get(0).getPos());
@@ -691,7 +691,7 @@ public final class ScorchGameTests {
     }
 
     /**
-     * The flash marks all ground in view by the pass of what players see, long before the wave: 15 kt 1200 blocks away, wave 0.35. When only chunks 20 ticks from their wave
+     * The flash marks all ground in view by the pass of what players see, long before the wave: 15 kt 1200 blocks away, the wave of the GAME preset. When only chunks 20 ticks from their wave
      * went there, the ground burnt in squares seconds after the flash, just before the dust wall. The pass that comes after craters and ruins is not called here.
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_view", skyAccess = true)
@@ -707,7 +707,7 @@ public final class ScorchGameTests {
         for (int x = x0; x < x0 + 3; x++) for (int z = z0; z < z0 + 3; z++) inside.add(level.getChunk(x, z));
         ChunkPos mid = new ChunkPos(x0 + 1, z0 + 1);
         Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 1200.5, ground + 2, mid.getMiddleBlockZ() + 0.5),
-                ground + 1, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, 0.35f);
+                ground + 1, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED);
         long now = d.gameTime() + (long) Math.ceil(d.pulseTicks());
         for (LevelChunk c : inside) h.assertTrue(FlashScorch.deadline(d, c.getPos()) > now + 40, "the wave is far from the pulse's end");
         long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
