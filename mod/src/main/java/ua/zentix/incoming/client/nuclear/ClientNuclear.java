@@ -810,17 +810,22 @@ public final class ClientNuclear {
 
     /**
      * Surveys of the ground read a share a tick for what is drawn seconds later. A slow frame owes up to several ticks at once, and with a share in each the slowest
-     * frames read the most: one share a frame.
+     * frames read the most: one share a frame. A replay's export ticks and draws outside the game's own frames, whose time stands still then: a share in every tick.
      */
     static boolean surveys() {
         return fresh;
+    }
+
+    /** @param drawn time of the frame this tick belongs to, {@code last}: that of the tick before */
+    static boolean fresh(boolean exporting, long drawn, long last) {
+        return exporting || drawn != last;
     }
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
-        fresh = mc.getFrameTimeNs() != frame;
+        fresh = fresh(ua.zentix.incoming.compat.FlashbackReplay.exporting(), mc.getFrameTimeNs(), frame);
         frame = mc.getFrameTimeNs();
         long now = level.getGameTime();
         CLOCK.tick(now);
