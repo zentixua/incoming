@@ -154,7 +154,7 @@ public final class IncomingConfig {
 
         Server(ModConfigSpec.Builder b) {
             b.translation("incoming.config.scale").push("scale");
-            scalePreset = b.comment("GAME (default): game flight speeds and heights, full nuclear radii, distant nuclear wave at 0.35 of sound speed.",
+            scalePreset = b.comment("GAME (default): game flight speeds and heights, full nuclear radii, distant nuclear wave at 0.6 of sound speed.",
                             "REAL: reference flight speeds and heights, full nuclear radii and physical wave timing. Flight and air defense use a game model.",
                             "CUSTOM uses flight_speed, nuclear.wave_speed and nuclear.effects_scale as set; effects_scale below 1 shrinks nuclear effects.")
                     .translation("incoming.config.scale_preset").defineEnum("scale_preset", ScalePreset.GAME);
