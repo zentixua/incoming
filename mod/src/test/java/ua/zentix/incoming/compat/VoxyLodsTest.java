@@ -309,9 +309,11 @@ class VoxyLodsTest {
             viewer.loaded(40);
             assertEquals(23, sentInATick(viewer, channel, client));
             for (int i = 0; i < 9; i++) viewer.loaded(95);
-            assertEquals(12, sentInATick(viewer, channel, client));
+            assertEquals(4, sentInATick(viewer, channel, client));
+            viewer.loaded(80);
+            assertEquals(4, sentInATick(viewer, channel, client));
             for (int i = 0; i < 9; i++) viewer.loaded(10);
-            assertEquals(41, sentInATick(viewer, channel, client), "all that is left");
+            assertEquals(45, sentInATick(viewer, channel, client), "all that is left");
         } finally {
             channel.finishAndReleaseAll();
         }
