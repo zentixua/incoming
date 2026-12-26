@@ -541,7 +541,7 @@ void main() {
         vec4 matter = vec4(0.0);
         if (FxScene > 0.5) {
             float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * eyeWay / max(viewDistance, 1e-3);
-            matter = matterFrontSeen(MatterFront, MatterSeen, frag / ScreenSize, eyeWay, min(world, 4000.0));
+            matter = matterFrontSeen(MatterFront, MatterSeen, frag / ScreenSize, eyeWay, min(world, 15600.0));
         } else {
             matter = matterFront(MatterFront, frag / ScreenSize, eyeWay);
         }

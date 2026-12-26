@@ -100,6 +100,9 @@ mod's own air, along the beam's slant way: what clean air takes out of the beam 
 The eye is adapted to both alike: the game's ground is hardly darker by a low sun than at noon, so at 10° the beam is 2.0, 1.6 and 1.0 of the light on open ground and the sky 0.65, 0.72 and 0.83 (![low sun](low-sun.jpg) below, sun at 10° from the left; above, for comparison, a sky that makes up for all the beam loses). Overhead
 the sky gives 0.17, 0.20 and 0.27 of the light in red, green and blue, so the shade is 1.6 times bluer than red. The frame's own sky colour is 5.3
 times bluer and must not light matter: it is what the eye sees of the sky, saturated by the game, and made clouds violet.
+Nor is that sky even: the half with the sun is bright, the other dim. Matter in the shade of its own body looks at the dim half, so there the sky gives .6 of its mean by a sun at 5 to 12° (`AWAY` in `march.csh`,
+presentation; .6 to .8 on a wall under a clear sky, est.), .7 to .8 in rain and storm, and all of it by a sun over 37° and at night. On the face of a wave of dust with the sun behind it four fifths of all light came from that sky, alike
+from every side; darkest to lightest there is .10-.20 of linear light now, in the reference .09-.13.
 
 **Colour of the ground's dust** (`Dust.red`, `blue`). `BlastTarget.Matter` holds what a thick layer shows on the screen. Light meets many grains
 before it leaves, so the grains are paler than the light of the cloud they make: albedos are the shown values to the power 1.4, scaled to the brightest.
@@ -229,7 +232,8 @@ engine), when the player goes to another world or leaves, and when the engine is
   16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
   pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
 - **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). A slice of the front volume is a third of its distance deep, so read
-  at the ball's face it holds the gas behind the face too, square at its bricks. `beforeFace` reads it a slice and two before the face and carries it on.
+  at the ball's face it holds the gas behind the face too, square at its bricks. `beforeFace` reads it a slice and two before the face and carries it on. The volume has 37 slices, to 15.6 km:
+  past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
