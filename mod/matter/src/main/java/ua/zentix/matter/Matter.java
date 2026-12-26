@@ -354,6 +354,8 @@ public final class Matter {
 
     /** An event is known to come, by {@link System#nanoTime}: {@link #expect}. */
     private long expected; private boolean expects;
+    /** The card had no memory for that in this world: only an event tries again. */
+    private boolean barred;
 
     /** An event will come within seconds: the engine's memory is made for it now, a piece a tick. In the burst's own frame the driver takes 15 to 100 ms for it. Said again every tick until it comes. */
     public void expect() { expects = true; expected = System.nanoTime(); }
@@ -365,7 +367,7 @@ public final class Matter {
         try {
             if (room == 0 || bricks != asked()) room();
             if (MatterEngine.stock(room, 1) && pass.stock(1)) { blocks = new GameBlocks(EXACT); engine = new MatterEngine(room, blocks); idle = true; past = false; begun.made(true); LOG.info("[matter] made ahead of an event: {} bricks", room); }
-        } catch (RuntimeException | OutOfMemoryError x) { LOG.warn("[matter] nothing is made ahead", x); expects = false; free("not made ahead"); }        // the event itself tries again, and says what is wrong
+        } catch (RuntimeException | OutOfMemoryError x) { LOG.warn("[matter] nothing is made ahead", x); barred = true; free("not made ahead"); MatterGl.freeMemory(); }        // the event itself tries again, and says what is wrong
         finally { keep.restore(); GL20C.glUseProgram(program); MatterCalls.mark("ahead"); MatterCalls.end(l -> LOG.info("[matter] ahead: {}", l)); }
     }
 
@@ -380,12 +382,12 @@ public final class Matter {
         if (off != was) { again(); free("the effects are switched " + (off ? "off" : "on")); }      // what hangs in the air is of both kinds: the events that are left give theirs anew, at the detail that is asked now
         boolean none = off && !any(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
         if (none) free("nothing is seen with the effects off");
-        expects &= System.nanoTime() - expected < 2_000_000_000L; if (expects && !none && level != null && engine == null && events.isEmpty() && pass.ready() && !EXACT && around.live()) { world = level; ahead(); }
+        expects &= System.nanoTime() - expected < 2_000_000_000L; if (expects && !barred && !none && level != null && !around.waits() && engine == null && events.isEmpty() && pass.ready() && !EXACT && around.live()) { world = level; ahead(); }
         if (clean.over(any() || expects, engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
 
     /** The player is in another world, null: in none; the old one's matter stays there. */
-    private void leave(@Nullable ClientLevel to) { free("another world"); world = to; }
+    private void leave(@Nullable ClientLevel to) { free("another world"); world = to; barred = false; }
 
     /** Time of the matter as the frame shows it, s: the air's clock, which stands still with the world. */
     double shownAt() { return start + engine.picture.at(); }
