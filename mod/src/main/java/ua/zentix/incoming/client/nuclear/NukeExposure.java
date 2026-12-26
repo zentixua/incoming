@@ -91,11 +91,6 @@ public final class NukeExposure {
         return Math.pow(Math.min(1, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]), 1 / 2.2);
     }
 
-    private static double smoothstep(double a, double b, double v) {
-        double t = Math.min(Math.max((v - a) / (b - a), 0), 1);
-        return t * t * (3 - 2 * t);
-    }
-
     /**
      * Matter on screen ({@code pallShown} in {@code pall.glsl}): light as matter (light / cover), above-white light goes into pixel coverage in the
      * same hue, toward white by {@code CROSS}, screen, shoulder above 0.6 in the brightest channel; × pixel coverage.

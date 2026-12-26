@@ -42,6 +42,7 @@ class NukeGlslTest {
         double rim = f.call(Map.of("left", 0.65, "across", 0.05, "up", -0.5)), above = f.call(Map.of("left", 0.65, "across", 0.5, "up", 0.8));
         double middle = f.call(Map.of("left", 0.65, "across", 1.0, "up", 0.0));
         assertTrue(rim < 0.03 && above < 0.03 && middle > 0.95, "rim " + rim + ", above " + above + ", middle " + middle);
+        assertTrue(GLSL.contains("return nukeBallLeft(left, 1.0, -1.0);"), "an eye inside sees the ball as a ray through its middle does, no thinner");
     }
 
     /** presentation of fireball ({@code nukeBallGain}, {@code nukeFilm}, {@code nukeFilmWhite}) - the same as {@link NukeExposure}. */

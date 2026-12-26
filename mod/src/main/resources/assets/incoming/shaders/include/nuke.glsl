@@ -144,7 +144,7 @@ float nukeBallLeft(float left, float across, float up) {
 
 float nukeBallStands(vec4 at, float left, vec3 dir) {
     float along = dot(at.xyz, dir), d2 = dot(at.xyz, at.xyz), r = max(at.w, 1e-3);
-    if (d2 < r * r) return nukeBallLeft(left, 1.0, 1.0);
+    if (d2 < r * r) return nukeBallLeft(left, 1.0, -1.0);
     return nukeBallLeft(left, sqrt(max(1.0 - (d2 - along * along) / (r * r), 0.0)), (dir.y * along - at.y) / r);
 }
 
