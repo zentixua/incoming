@@ -68,6 +68,8 @@ final class FrontLods {
          */
         boolean ruined, lights, ruins, lit, dark;
         long bytes;
+        /** How much of the skyline the ruins take away, blocks ({@link RuinPlan#lowered}). */
+        int lowered;
         /** Front arrival at chunk midpoint ({@link ScarQueue#due}); 0 before detonation. */
         long due;
 
@@ -77,7 +79,7 @@ final class FrontLods {
     }
 
     /** Ready background copy: copy null if build failed (absent on disk, stale plan). */
-    private record Built(long chunk, int index, @Nullable ProtoChunk copy, boolean ruined, int[] lamps, long bytes) {}
+    private record Built(long chunk, int index, @Nullable ProtoChunk copy, boolean ruined, int[] lamps, long bytes, int lowered) {}
 
     private final int strike;
     /** Per-preparation clock; tests advance send cost without depending on CI scheduling pauses. */
@@ -172,6 +174,7 @@ final class FrontLods {
             c.lamps = b.lamps;
             c.ruined = b.ruined;
             c.bytes = b.bytes;
+            c.lowered = b.lowered;
             readyBytes += b.bytes;
             if (d != null) schedule.add(b.chunk, sendAt(b.chunk));
         }
@@ -209,17 +212,17 @@ final class FrontLods {
             if (format == null) format = DiskShots.Format.of(level);
             DiskShots.Format f = format;
             DiskShots.readSections(f, new ChunkPos(chunk)).thenApply(s -> build(f, s, plan, index))
-                    .exceptionally(e -> new Built(chunk, index, null, false, NO_LAMPS, 0)).thenAccept(built.expect());
+                    .exceptionally(e -> new Built(chunk, index, null, false, NO_LAMPS, 0, 0)).thenAccept(built.expect());
         }
     }
 
     /** Chunk copy with plan ruins and lit-lamp positions (background thread). */
     private static Built build(DiskShots.Format f, DiskShots.Sections s, RuinPlan plan, int index) {
         FarLods.Built b = FarLods.build(f, s, plan, false, false);
-        if (b.copy() == null) return new Built(b.chunk(), index, null, false, NO_LAMPS, 0);
+        if (b.copy() == null) return new Built(b.chunk(), index, null, false, NO_LAMPS, 0, 0);
         LevelChunkSection[] sections = b.copy().getSections();
         int[] lamps = ChunkLights.litLamps(sections);
-        return new Built(b.chunk(), index, b.copy(), b.ruined(), lamps, bytes(sections) + 4L * lamps.length);
+        return new Built(b.chunk(), index, b.copy(), b.ruined(), lamps, bytes(sections) + 4L * lamps.length, plan.lowered());
     }
 
     /** Copy memory, bytes: section palettes (estimated like {@code ChunkShot}) and chunk-copy object. */
@@ -264,11 +267,21 @@ final class FrontLods {
         return Math.max(d.gameTime(), due - DhUpdates.LEAD);
     }
 
+    /** How large a section's change looks to the nearest player: its tallest loss over the distance. A tower far off goes ahead of a garden wall, or it stands whole behind the wave for seconds. */
+    private double seen(ServerLevel level, LongArrayList section) {
+        double most = 0;
+        for (int i = 0; i < section.size(); i++) {
+            Copy c = copies.get(section.getLong(i));
+            if (c != null && c.lowered > 0) most = Math.max(most, c.lowered / Math.max(1, FarLods.nearest(level, section.getLong(i))));
+        }
+        return most;
+    }
+
     /** Send due sections whole to DH while DH window/tick time remain (first always if window available). */
     private void release(ServerLevel level, long now) {
         long until = sendTime.getAsLong() + SEND_NANOS;
         boolean first = true;
-        for (LongArrayList section; (section = schedule.head(now)) != null; first = false) {
+        for (LongArrayList section; (section = schedule.head(now, chunks -> seen(level, chunks))) != null; first = false) {
             if (!first && sendTime.getAsLong() >= until || section.size() > DhUpdates.heldRoom(level)) return;
             long[] chunks = section.toLongArray();
             schedule.pop();
@@ -304,7 +317,7 @@ final class FrontLods {
             counting = true;
         }
         // same chunk just sent via another DH path: DH would skip copy, retry next tick
-        if (!DhUpdates.sendHeld(level, c.chunk)) {
+        if (!DhUpdates.sendHeld(level, c.chunk, c.due)) {
             schedule.add(chunk, now + 1);
             return;
         }

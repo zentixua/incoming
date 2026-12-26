@@ -364,6 +364,15 @@ public final class FarLods {
         return false;
     }
 
+    /** Distance from a chunk to the nearest player of this world, chunks. */
+    static double nearest(ServerLevel level, long chunk) {
+        int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
+        ChunkPos viewer = get(level).viewer;
+        double least = viewer == null ? Double.MAX_VALUE : Math.hypot(viewer.x - x, viewer.z - z);
+        for (ServerPlayer p : level.players()) least = Math.min(least, Math.hypot(p.chunkPosition().x - x, p.chunkPosition().z - z));
+        return least;
+    }
+
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level && level.hasData(ModAttachments.FAR_LODS)) get(level).tick(level);
     }

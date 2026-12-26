@@ -229,11 +229,12 @@ public final class DhUpdates {
      * deadline is the arrival of the front, and the pace is held by the window ({@link #heldRoom}); do not change the
      * copy after this.
      *
+     * @param front tick at which the front reaches the chunk
      * @return false — not now: the same chunk was handed to DH less than {@link #RESEND} ticks ago or is waiting to be
      * sent
      * ({@link #offer}) — DH would skip the copy or overlap it with that one
      */
-    public static boolean sendHeld(ServerLevel level, ChunkAccess copy) {
+    public static boolean sendHeld(ServerLevel level, ChunkAccess copy, long front) {
         DhUpdates u = active(level);
         if (u == null) return true;
         long key = copy.getPos().toLong(), now = level.getGameTime();
@@ -248,9 +249,9 @@ public final class DhUpdates {
             u.sink.overwrite(level, copy);
         } else {
             DhChunks.overwrite(level, copy);
-            // DH sets the LOD LEAD ticks after the call, Voxy — at once: the copy for players with Voxy — right up to
-            // the front
-            VoxyLods.send(level, copy, now + LEAD);
+            // DH sets the LOD LEAD ticks after the call, Voxy — at once: the copy for players with Voxy waits for the
+            // front, and one sent after it waits for nothing
+            VoxyLods.send(level, copy, front);
         }
         if (paced) u.held.sent(key, System.nanoTime());
         u.sent.put(key, now);

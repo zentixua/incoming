@@ -34,7 +34,7 @@ public final class DhAttachmentGameTests {
             DhUpdates.testSink(level, null);
             DhUpdates.testSink(other, null);
         });
-        h.assertTrue(DhUpdates.sendHeld(level, chunk) && DhUpdates.sendHeld(other, chunk), "copies not sent");
+        h.assertTrue(DhUpdates.sendHeld(level, chunk, 0) && DhUpdates.sendHeld(other, chunk, 0), "copies not sent");
         // a thread of its own: the shared pool may be busy for longer than the test's hundred ticks, which run without pause here
         CompletableFuture.runAsync(() -> DhUpdates.saved(level, chunk.getPos().x, chunk.getPos().z), task -> new Thread(task, "dh callback").start()).join();
         h.succeedWhen(() -> {
