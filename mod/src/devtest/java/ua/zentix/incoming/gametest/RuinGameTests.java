@@ -460,7 +460,7 @@ public final class RuinGameTests {
     }
 
     /**
-     * Indestructible (bedrock, obsidian, barrier, block of light) does not fall or come off even in the air without support and
+     * What nobody can dig (bedrock, barrier, block of light) does not fall or come off even in the air without support and
      *  holds like the earth: concrete stands on hanging bedrock, although a nearby wave knocked out the glass.
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed", skyAccess = true)
@@ -482,6 +482,25 @@ public final class RuinGameTests {
         h.assertTrue(h.getBlockState(rock).is(Blocks.BEDROCK), "hanging bedrock fell" + where);
         h.assertFalse(h.getBlockState(rock.above().east()).is(Blocks.GLASS), "the glass is intact: the test did not check anything" + where);
         h.assertTrue(h.getBlockState(rock.above()).is(Blocks.WHITE_CONCRETE), "concrete on bedrock fell" + where);
+        h.succeed();
+    }
+
+    /** An obsidian shaft on a floor of planks goes down with the house: no wave breaks it, but nothing holds it in the air. */
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed_falls", skyAccess = true)
+    public static void obsidianFallsWithItsHouse(GameTestHelper h) {
+        BlockPos at = new BlockPos(44, 12, 30);
+        h.setBlock(at.below(), Blocks.STONE);
+        for (int y = 0; y < 4; y++) h.setBlock(at.above(y), Blocks.GLASS);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) h.setBlock(at.offset(dx, 4, dz), Blocks.OAK_PLANKS);
+        for (int y = 5; y < 9; y++) h.setBlock(at.above(y), Blocks.OBSIDIAN);
+        Detonation d = atPsi(h, CENTER.west(10), true, at, 8);
+        scarAll(h, d, new ColumnScar.Budget(false));
+        String where = " (" + psi(d, h, at) + ")";
+        h.assertFalse(h.getBlockState(at).is(Blocks.GLASS), "the glass is intact: the test did not check anything" + where);
+        for (int y = 5; y < 9; y++) h.assertFalse(h.getBlockState(at.above(y)).is(Blocks.OBSIDIAN), "obsidian hangs on " + y + where);
+        int lies = 0;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-12, -12, -12), at.offset(12, 4, 12))) if (h.getBlockState(p).is(Blocks.OBSIDIAN)) lies++;
+        h.assertTrue(lies == 4, "of 4 obsidian blocks " + lies + " lie below" + where);
         h.succeed();
     }
 

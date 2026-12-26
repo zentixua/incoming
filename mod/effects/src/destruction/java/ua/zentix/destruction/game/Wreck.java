@@ -64,6 +64,8 @@ public final class Wreck {
     private static final int PIECES = 3000, STEPS = 3;
     /** Ticks an event that has come to rest waits for another one in the same place. */
     private static final int LINGERS = 40;
+    /** Ticks: 3 min, longer than the tallest house takes. */
+    private static final int LONGEST = 3600;
     /** Ticks a shot of the world serves the next events: a salvo comes every tick. */
     private static final int FRESH = 5;
     /** Share of the blocks ground to bits that leave an item, unless the event says another: ore always does. */
@@ -134,6 +136,8 @@ public final class Wreck {
     private Fall found;
     private Seen seen;
     private int numbers, opened;
+    /** Tick of its last event, weakening by fire or water too. */
+    private int told;
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
     long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
     int late, ticks, moved, most;
@@ -203,7 +207,7 @@ public final class Wreck {
     public void open(float items) {
         drops = Math.max(drops, items);
         opens++;
-        opened = ticks;
+        opened = told = ticks;
         idle = 0;
         old = true;
         if (run != null) orders.add(run::open);
@@ -234,10 +238,22 @@ public final class Wreck {
 
     public void weakened(int x, int y, int z, float share) {
         drops = Math.max(drops, DROPS);
+        told = ticks;
         idle = 0;
         doubt(x, y, z);
         if (run != null) orders.add(() -> run.weakened(x, y, z, share));
         else if (share <= 0) still.add(x, y, z, 0, 0, 0, true, false);
+    }
+
+    /** It has gone on this long after the last event told to it, longer than anything takes to fall, and neither the laws nor the writing are behind. */
+    boolean endless() {
+        return ticks - told > LONGEST && job == null && changes.isEmpty();
+    }
+
+    /** What it still waits for, for the log. */
+    String waits() {
+        return "events " + orders.size() + ", craft " + aboard.size() + ", blocks to write " + changes.size() + ", to wake " + edge.size() + ", open " + opens
+                + ", laws at work " + (job != null && !job.isDone()) + (job != null && !job.isDone() || run == null ? "" : ", " + run.waits());
     }
 
     // ---- a tick, server thread ----
@@ -550,10 +566,12 @@ public final class Wreck {
         return !changes.isEmpty() || !edge.isEmpty();
     }
 
-    /** Whoever is where rubble comes to rest gets on top of it. False: there is no room over it, so nothing may lie here. */
+    /** Whoever is where rubble comes to rest gets on top of it. False: there is no room over it or a craft is here, so nothing may lie here. */
     private boolean lifted(BlockPos p, BlockState lies) {
         var shape = lies.getCollisionShape(level, p);
         if (shape.isEmpty()) return true;
+        // a craft may have come here since the laws saw it
+        for (BlockPos b : Craft.plotBlocksAt(level, Vec3.atCenterOf(p))) if (!level.getBlockState(b).isAir()) return false;
         AABB full = shape.bounds().move(p);
         List<Entity> in = new ArrayList<>();
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, full, v -> v.isAlive() && !v.isSpectator())) {

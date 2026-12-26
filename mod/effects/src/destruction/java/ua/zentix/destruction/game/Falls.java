@@ -109,7 +109,13 @@ public final class Falls {
         for (int i = 0; i < all.size(); i++) {
             Wreck w = all.get(i);
             if (w.stays && w.ticks % 40 == 0) hold(w);
-            if (w.collect()) continue;
+            if (w.collect()) {
+                if (!w.endless()) continue;
+                DestructionMod.LOG.warn("Destruction: the fall at {} does not end by itself and is laid down as it is; it waits for: {}", w.centre.toShortString(), w.waits());
+                all.remove(i--);
+                w.finish();
+                continue;
+            }
             w.free();
             all.remove(i--);
             DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {}, physics {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,

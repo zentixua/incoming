@@ -402,7 +402,7 @@ final class Collapse {
                     }
                     double stands = free == 0 ? 0 : ua.zentix.incoming.nuclear.model.WaveLoad.standsAlone(thick);
                     if (free > stands && was <= stands && !standing(wx, y, wz)) {
-                        for (int k = foot; k < y; k++) if (!props(wx, k, wz).fixed()) set(gone, idx(wx, k, wz));
+                        for (int k = foot; k < y; k++) if (!props(wx, k, wz).anchored()) set(gone, idx(wx, k, wz));
                     }
                     free = bare = was = 0;
                     thick = Double.MAX_VALUE;
@@ -452,7 +452,7 @@ final class Collapse {
     private boolean unsupported(int i, int wx, int y, int wz, long[] down) {
         if (bit(gone, i) || bit(down, i) || before[i] < INF || after[i] < INF) return false;
         Blast.Props p = props(wx, y, wz);
-        return p.bearing() && !p.fixed() && (p.response().kind() != BlockResponse.Kind.GROUND || !mass(wx, y, wz));
+        return p.bearing() && !p.anchored() && (p.response().kind() != BlockResponse.Kind.GROUND || !mass(wx, y, wz));
     }
 
     /** Side of the largest solid cube ending at a cell (its low corner away), up to {@link #MASS}; null until asked. */
@@ -509,10 +509,10 @@ final class Collapse {
     /**
      * Whether block with post-strike support {@code a} falls: beyond its span and wave removed support (closer before,
      * or lengthened by 3 or more; no farther than {@link #INF}). Unsupported before strike ({@code INF}) handled separately
-     * ({@link #support}). Indestructible blocks never fall.
+     * ({@link #support}). Bedrock and its like never fall; obsidian, which no wave breaks, needs support as any block.
      */
     private boolean falls(int i, int a, Blast.Props p) {
-        if (p.fixed()) return false;
+        if (p.anchored()) return false;
         int b = before[i];
         // structural ground (terracotta, calcite, stone) is unreinforced masonry: once cracked it holds only as
         // before strike; cantilever whose support path lengthened falls
@@ -754,19 +754,19 @@ final class Collapse {
         return out;
     }
 
-    /** Indestructible load-bearing blocks in window (only sections whose palettes know them), support like ground. */
+    /** Bedrock and its like in window (only sections whose palettes know them), support like ground. */
     private long[] fixedCells() {
         long[] out = new long[gone.length];
         for (int k = 0; k < 9; k++) {
             if (!w.present(k)) continue;
             int bx = (k % 3) << 4, bz = (k / 3) << 4;
             for (int sec = (yb - w.minY) >> 4; sec <= (yt - w.minY) >> 4; sec++) {
-                if (!w.mayHave(k, sec, st -> w.view.get(st).fixed() && w.view.get(st).bearing())) continue;
+                if (!w.mayHave(k, sec, st -> w.view.get(st).anchored() && w.view.get(st).bearing())) continue;
                 for (int y = Math.max(yb, w.minY + (sec << 4)); y <= Math.min(yt, w.minY + (sec << 4) + 15); y++) {
                     for (int lz = 0; lz < 16; lz++) {
                         for (int lx = 0; lx < 16; lx++) {
                             Blast.Props p = props(bx + lx, y, bz + lz);
-                            if (p.fixed() && p.bearing()) set(out, idx(bx + lx, y, bz + lz));
+                            if (p.anchored() && p.bearing()) set(out, idx(bx + lx, y, bz + lz));
                         }
                     }
                 }
@@ -1147,7 +1147,8 @@ final class Collapse {
                         if (own) landed.add((long) ((wz - LO) << 4 | (wx - LO)) << 40 | (long) (y - yb) << 16 | paletteOf(landedState(w.get(wx, y, wz))));
                         continue;
                     }
-                    if (RuinPlanner.hash(x, y, z, 71) >= p.stuff().rubble()) continue;
+                    // what nothing breaks comes down whole
+                    if (!p.fixed() && RuinPlanner.hash(x, y, z, 71) >= p.stuff().rubble()) continue;
                     int fall = Math.min(h, y - below);
                     double[] row = drifts[k * 2 + (p.wood() ? 1 : 0)];
                     double drift = row[fall];

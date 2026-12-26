@@ -3,6 +3,7 @@ package ua.zentix.lab;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -584,8 +585,15 @@ public final class FallGameTests {
         // the game's test server runs ahead of Sable, which has no ground there yet: they hover, as craft in flight do
         // every part of the one under the roof too, or what the roof splits off falls out of the world before it is counted
         Map<UUID, Vec3> held = new HashMap<>();
+        // looked at when the rubble comes: a craft that is held down on it later leans a little way into it, and that is Sable's
+        Set<BlockPos> lies = new HashSet<>();
+        int[] in = new int[1];
         test.onEachTick(() -> {
             if (crafts.isEmpty()) return;
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-6, 0, -6), o.offset(14, 13, 14))) {
+                if (l.getBlockState(p).isAir()) lies.remove(p);
+                else if (lies.add(p.immutable())) for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in[0]++;
+            }
             for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 60)) {
                 Vec3 at = Craft.center(c), to = held.computeIfAbsent(Craft.uniqueId(c), k -> at), plot = Craft.toPlot(c, at);
                 Craft.push(c, plot, Craft.toPlot(c, at.add(to.subtract(at).scale(4).subtract(Craft.velocity(l, c, plot)))).subtract(plot));
@@ -608,19 +616,17 @@ public final class FallGameTests {
             test.assertTrue(BlastGameTests.planks(l, crafts.get(0)) == 73, "it is not whole before");
             knock(l, o.offset(-1, 0, 4), o.offset(-1, 13, 4), o);
         }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
-            int left = 0, in = 0, iron = 0;
+            int left = 0, iron = 0;
             for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 30)) {
                 left += BlastGameTests.planks(l, c);
                 for (BlockPos p : Craft.plotCells(c)) if (l.getBlockState(p).is(Blocks.IRON_BLOCK)) iron++;
             }
-            for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(28, 17, 28))) if (!l.getBlockState(p).isAir())
-                for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in++;
             int bricks = count(l, o, 9, 17, 9), dropped = items(l, o, Items.OAK_PLANKS), metal = items(l, o, Items.IRON_BLOCK);
-            System.out.println("FALL craft: " + left + " of 73 planks and " + iron + " of 25 iron left, " + dropped + " and " + metal + " as items, " + bricks + " blocks lie round it, " + in + " in it");
+            System.out.println("FALL craft: " + left + " of 73 planks and " + iron + " of 25 iron left, " + dropped + " and " + metal + " as items, " + bricks + " blocks lie round it, " + in[0] + " in it");
             // how much holds is chance, 3 to 23 of the iron; but nothing of a craft vanishes
             test.assertTrue(left + dropped == 73 && iron + metal == 25, "of 73 planks " + (left + dropped) + ", of 25 iron " + (iron + metal) + " left or dropped");
             test.assertTrue(left < 65, "the roof went through it: " + left + " planks");
-            test.assertTrue(in == 0, in + " blocks of rubble lie in it");
+            test.assertTrue(in[0] == 0, in[0] + " blocks of rubble were laid into it");
             test.assertTrue(dropped > 0, "nothing of it dropped");
             test.assertTrue(BlastGameTests.planks(l, crafts.get(1)) == 73, "the far one was touched");
         }).thenSucceed();
