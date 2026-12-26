@@ -560,16 +560,23 @@ public final class Matter {
     private static final long LONG = 10_000_000;
 
     /**
-     * The same in the second after a great burst, ns. Its first steps read the ground and the blocks of hundreds of bricks, .4 s of the thread: in slices of 6 ms the whole cloud stood still for a second
-     * and more, then came at once. The flash fills the picture meanwhile, so a longer frame is not seen.
+     * The same in the second after a great burst, ns, with what the blocks and the passes take 8 ms a frame. Its first steps read the ground of hundreds of bricks; when that took .4 s of the thread the cloud stood still for a second
+     * and more, then came at once.
      */
-    private static final long BLIND = 15_000_000;
+    private static final long BLIND = 7_000_000;
 
     /** Whether a great burst's flash fills the picture. */
-    private boolean blinds(double now) { return events.stream().anyMatch(s -> s.vast && s.age(now, now) >= 0 && s.age(now, now) < 1); }
+    private boolean blinds(double now) { return since(now, 1); }
+
+    /** Whether a great burst began less than {@code within} s ago; a fire storm's smoke is as vast but comes anew every other second, and is none. */
+    private boolean since(double now, double within) { return events.stream().anyMatch(s -> s.vast && !s.steady && s.age(now, now) >= 0 && s.age(now, now) < within); }
+
+    /** After a great burst the frames are slow for the whole game has work, for so long, s: then a slow frame gives no more than {@link #BLIND}, or the matter makes them slower still. */
+    private static final double BUSY = 3;
+    private boolean busy;
 
     /** Time a slow frame still has for preparing, ns: as {@link #SLICE}, up to twice {@link #LONG} while the matter falls behind. */
-    private long left(long opened) { return (long) (LONG * Math.min(1 + behind / STEP, 2)) - (System.nanoTime() - opened); }
+    private long left(long opened) { return (busy ? BLIND : (long) (LONG * Math.min(1 + behind / STEP, 2))) - (System.nanoTime() - opened); }
 
     /** Goes on with the step in a slow frame: its passes all at once, but what prepares them only while the frame has time. */
     private void through(long opened) { engine.through(Math.max(left(opened), 1_000_000)); }
@@ -670,7 +677,7 @@ public final class Matter {
         step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
         pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double late = Math.max(now + STEP + Pairs.lead(single) - start - engine.end(), 0); behind = Math.max(late - STEP - (single ? 0 : frame), 0);
-        boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
+        busy = since(now, BUSY); boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
         // a solution that waits for its time is still in the solver's volumes
         if (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to())) for (int k = 0; ; k++) {
             if (whole && k > 0) { through(opened); if (engine.busy()) break; made = true; }
