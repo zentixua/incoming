@@ -118,6 +118,8 @@ public final class VoxyLods {
      * What stood tallest still goes, and the rest is made up for as soon as there is room (est.).
      */
     static final int CHUNKS_AT_LEAST = 4;
+    /** So many reports in a row of a full processor, half a second each or more: it is no longer a strike's first seconds but a slow machine, and the far city may not wait for minutes (est.). */
+    static final int FULL_AT_MOST = 8;
     /** Most a tick while the player's processor has cores to spare: from the sixth second on half of that laptop's had nothing to do, and the towers of the far city still waited (est.). */
     static final int CHUNKS_AT_MOST = 48;
     /** The pace grows below the first and falls above the second load of the player's processor, percent ({@link C2S.LodBatchReceived#load}). */
@@ -236,12 +238,16 @@ public final class VoxyLods {
 
         /** Chunks a tick now. */
         private volatile float pace = CHUNKS_A_TICK;
+        /** Reports in a row of a full processor. Event loop. */
+        private int full;
 
         /** Event loop: the player's processor is {@code load} percent busy; -1: not known. */
         void loaded(int load) {
             if (load < 0) return;
+            full = load > FULL ? full + 1 : 0;
             if (load < SPARE) pace = Math.clamp(pace * 1.4f, CHUNKS_A_TICK, CHUNKS_AT_MOST);
-            else if (load > FULL) pace = pace > CHUNKS_A_TICK ? Math.max(pace * .7f, CHUNKS_A_TICK) : CHUNKS_AT_LEAST;
+            else if (full == 0 || full > FULL_AT_MOST) pace = Math.max(pace > CHUNKS_A_TICK && full > 0 ? pace * .7f : pace, CHUNKS_A_TICK);
+            else pace = pace > CHUNKS_A_TICK ? Math.max(pace * .7f, CHUNKS_A_TICK) : CHUNKS_AT_LEAST;
         }
 
         /** Server thread, every tick: top up the event loop's stock and let it send. Never waits for the network. */
