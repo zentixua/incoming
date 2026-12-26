@@ -568,8 +568,8 @@ public final class Matter {
     /** Whether a great burst's flash fills the picture. */
     private boolean blinds(double now) { return since(now, 1); }
 
-    /** Whether a great burst began less than {@code within} s ago. */
-    private boolean since(double now, double within) { return events.stream().anyMatch(s -> s.vast && s.age(now, now) >= 0 && s.age(now, now) < within); }
+    /** Whether a great burst began less than {@code within} s ago; a fire storm's smoke is as vast but comes anew every other second, and is none. */
+    private boolean since(double now, double within) { return events.stream().anyMatch(s -> s.vast && !s.steady && s.age(now, now) >= 0 && s.age(now, now) < within); }
 
     /** After a great burst the frames are slow for the whole game has work, for so long, s: then a slow frame gives no more than {@link #BLIND}, or the matter makes them slower still. */
     private static final double BUSY = 3;
