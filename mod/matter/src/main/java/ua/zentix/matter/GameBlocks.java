@@ -112,6 +112,8 @@ final class GameBlocks implements MatterBlocks {
 
     /** An event stood under a roof: what is not read yet is asked block by block. One stood deep: ground under the surface may hold air. */
     private boolean roofed, deep;
+    /** Where in the world those under a roof stood, x and z; one by one they are read so only this near, m: a missile that came through a roof has no house a kilometre off. */
+    private final List<double[]> roofs = new java.util.ArrayList<>(); private static final double INDOORS = 64;
     /** For the rehearsal: as where an event stood in a building. */
     void roofed() { roofed = true; }
     /** Ground of the last event. */
@@ -121,11 +123,11 @@ final class GameBlocks implements MatterBlocks {
     void stands(double x, double y, double z, double ground) {
         frame++; stood = (int) Math.round(ground);
         int over = top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ) - (int) Math.floor(y);
-        roofed |= over > 2; deep |= over > DUG / 2;
+        if (over > 2) { roofed = true; if (roofs.size() < 256) roofs.add(new double[] {x, z}); } deep |= over > DUG / 2;
     }
 
     /** The air is clean: what stood is forgotten. */
-    void clean() { roofed = deep = false; ways.clear(); java.util.Arrays.fill(held, null); }
+    void clean() { roofed = deep = false; roofs.clear(); ways.clear(); java.util.Arrays.fill(held, null); }
 
     /** The first surface; in a world with a ceiling the floor nearest to the event's height. */
     private int ground(int x, int z) {
@@ -229,7 +231,7 @@ final class GameBlocks implements MatterBlocks {
         MatterCalls.mark("ask");
         if (b.cells() != null) { out.put(0, b.cells()); return true; }
         Columns c = under(l, bx, bz); c.go(() -> false); MatterCalls.mark("columns");
-        estimate(l, bx, by, bz, c, roofed ? this::open : null, out);
+        estimate(l, bx, by, bz, c, indoors(l, bx, bz) ? this::open : null, out);
         return false;
     }
 
@@ -238,6 +240,12 @@ final class GameBlocks implements MatterBlocks {
         if (broad(l)) { if (exact || over(l, by)) return true; return under(l, bx, bz).go(enough); }
         if (exact || bricks.ask(l, bx + shift(originX, l), by, bz + shift(originZ, l)).cells() != null) return true;
         boolean all = under(l, bx, bz).go(enough); MatterCalls.mark("columns"); return all;
+    }
+
+    private boolean indoors(int l, int bx, int bz) {
+        if (!roofed || roofs.isEmpty() || roofs.size() == 256) return roofed;
+        double h = MatterGrid.ACROSS[l] * 8, x = (2 * bx + 1) * h, z = (2 * bz + 1) * h; for (double[] r : roofs) if (Math.abs(r[0] - x) < h + INDOORS && Math.abs(r[1] - z) < h + INDOORS) return true;
+        return false;
     }
 
     private Columns under(int l, int bx, int bz) {
@@ -270,13 +278,19 @@ final class GameBlocks implements MatterBlocks {
 
     interface Open { boolean at(int x, int y, int z); }
 
-    /** First surfaces under a brick's cells and one beside them, sampled up to 4 × 4 a cell, with the least and most over each cell and over all. */
+    /** First surfaces under a brick's cells and one beside them, sampled up to 4 × 4 a cell and at least 8 m apart where cells are wide ({@link #samples}), with the least and most over each cell and over all. */
     static final class Columns {
         final int k, n; int highest; final long made = System.nanoTime(); private final int l, bx, bz; private final java.util.function.IntBinaryOperator top; private int cell; final int[] h, least = new int[18 * 18], most = new int[18 * 18];
 
         Columns(int l, int bx, int bz, java.util.function.IntBinaryOperator top) {
-            this.l = l; this.bx = bx; this.bz = bz; this.top = top; k = (int) Math.clamp(MatterGrid.ACROSS[l], 1, 4); n = 19 * k; h = new int[n * n];
+            this.l = l; this.bx = bx; this.bz = bz; this.top = top; k = samples(l); n = 19 * k; h = new int[n * n];
         }
+
+        /**
+         * Samples across a cell. Four of a cell of 32 m and wider were asked in thousands of chunks each, for every such brick: half of what a great burst over a town cost the
+         * render thread in its first second, and nothing seen, for such cells lie kilometres off and are wider than what stands on their ground.
+         */
+        static int samples(int l) { float s = MatterGrid.ACROSS[l]; return s < 32 ? (int) Math.clamp(s, 1, 4) : s < 128 ? 2 : 1; }
 
         /** Asks for the surfaces eight by eight until {@code enough} says so; whether all are known. */
         boolean go(java.util.function.BooleanSupplier enough) {

@@ -133,7 +133,7 @@ class MatterBlocksTest {
             int l = r.nextInt(MatterGrid.LEVELS), rough = r.nextInt(30), by = r.nextInt(3) - 1, seed = r.nextInt(); float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l];
             java.util.function.IntBinaryOperator top = (x, z) -> (int) (by * 16 * t + 5 + rough * Math.sin(x * .7 + seed) * Math.cos(z * .3));
             ByteBuffer out = ByteBuffer.allocateDirect(18 * 18 * 18 * 4).order(java.nio.ByteOrder.nativeOrder()); GameBlocks.estimate(l, 1, by, -2, top, null, out);
-            int k = (int) Math.clamp(s, 1, 4);
+            int k = GameBlocks.Columns.samples(l);
             for (int z = 0; z < 18; z++) for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++) {
                 float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0;
                 for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
