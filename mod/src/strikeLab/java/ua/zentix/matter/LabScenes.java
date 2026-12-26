@@ -281,15 +281,15 @@ final class LabScenes {
 
     /** By the time since the front came to a place: speed ahead and up of its dust, how high its middle and its top tenth are. */
     private static double[][] ages(MatterEngine e, double far, double v, double now) {
-        var u = LabMushroom.volume(e.u); var m = LabMushroom.volume(e.m); int W = e.ax * MatterEngine.PAD, H = e.ay * MatterEngine.PAD, N = 14; double[] ends = {-.1, 0, .1, .2, .3, .4, .5, .6, .7, .8, 1, 1.3, 1.6, 2, 2.5}; double[][] a = new double[N][5]; List<List<double[]>> all = new ArrayList<>(); for (int i = 0; i < N; i++) all.add(new ArrayList<>());
+        var u = LabMushroom.volume(e.u); var m = LabMushroom.volume(e.m); int W = e.ax * MatterEngine.PAD, H = e.ay * MatterEngine.PAD, N = 18; double[] ends = {-.1, 0, .05, .1, .15, .2, .3, .4, .5, .6, .7, .8, 1, 1.3, 1.6, 2, 2.5, 3.2, 4}; double[][] a = new double[N][6]; List<List<double[]>> all = new ArrayList<>(); for (int i = 0; i < N; i++) all.add(new ArrayList<>());
         for (Brick b : e.grid.at) if (b != null) { float g = MatterGrid.ACROSS[b.level], h = MatterGrid.UP[b.level]; if (g > 4) continue;
             for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
                 if (b.level > 0 && e.grid.get(b.level - 1, 2 * b.x + x / 8, MatterGrid.UP[b.level] / MatterGrid.UP[b.level - 1] > 1.5 ? 2 * b.y + y / 8 : b.y, 2 * b.z + z / 8) != null) continue;
                 double X = (b.x * 16 + x + .5) * g, Y = (b.y * 16 + y + .5) * h, Z = (b.z * 16 + z + .5) * g + far, r = Math.hypot(X, Z), s = now - r / v; if (Math.abs(X) > 120) continue; int n = -1; for (int i = 0; i < N; i++) if (s >= ends[i] && s < ends[i + 1]) n = i; if (n < 0) continue;
                 int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * W + b.slot % e.ax * MatterEngine.PAD + x + 1); double d = m.get(i + 1) * g * g * h; if (!(d > 0)) continue;
                 a[n][0] += d; a[n][1] += d * (u.get(i) * X + u.get(i + 2) * Z) / r; a[n][2] += d * u.get(i + 1); a[n][3] += d * Y; all.get(n).add(new double[]{Y, d}); } }
-        for (int n = 0; n < N; n++) if (a[n][0] > 0) { var l = all.get(n); l.sort((o, q) -> Double.compare(q[0], o[0])); double sum = 0, top = 0; for (double[] o : l) { sum += o[1]; if (sum > .1 * a[n][0]) { top = o[0]; break; } }
-            a[n][4] = top; for (int k = 1; k < 4; k++) a[n][k] /= a[n][0]; System.out.printf(Locale.ROOT, "  age %4.2f ahead %5.1f up %5.1f height %5.1f top %5.1f%n", .5 * (ends[n] + ends[n + 1]), a[n][1], a[n][2], a[n][3], top); }
+        for (int n = 0; n < N; n++) if (a[n][0] > 0) { var l = all.get(n); l.sort((o, q) -> Double.compare(q[0], o[0])); double sum = 0, top = 0, crest = 0; for (double[] o : l) { sum += o[1]; if (crest == 0 && sum > .02 * a[n][0]) crest = o[0]; if (sum > .1 * a[n][0]) { top = o[0]; break; } }
+            a[n][4] = top; a[n][5] = crest; for (int k = 1; k < 4; k++) a[n][k] /= a[n][0]; System.out.printf(Locale.ROOT, "  age %4.2f ahead %5.1f up %5.1f height %5.1f top %5.1f crest %5.1f%n", .5 * (ends[n] + ends[n + 1]), a[n][1], a[n][2], a[n][3], top, crest); }
         return a;
     }
 
@@ -313,8 +313,8 @@ final class LabScenes {
         String[] shots = set.getOrDefault("shots", "-1,-.7,-.5,-.3,-.1,.1,.3,.6").split(","); int shot = 0; lab.frames = (int) f(set, "frames", 3); long t0 = System.nanoTime();
         if (set.containsKey("state")) { for (String t : set.get("state").split(",")) { LabState.load(e, new File(t)); lab.shoot(0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, f(set, "crop", 50)); lab.save("surge", 2); } System.exit(0); }
         if (f(set, "check", 0) > 0) {     // by the film: first ahead, then up, then it stands; the times are those of the table in ages()
-            while (e.time() < from) e.step(dt, List.of()); double[][] a = ages(e, far, v, comes); double swift = Math.max(a[2][1], a[3][1]), rises = Math.max(a[5][2], a[6][2]), stands = a[9][4];
-            boolean good = swift > 25 && a[2][2] < .4 * swift && rises > 10 && a[7][1] < .4 * swift && stands > 15 && stands < 45; System.out.printf(Locale.ROOT, "%s: ahead %.0f, then up %.0f m/s, stands %.0f m high%n", good ? "surge" : "FAILED surge", swift, rises, stands); System.exit(good ? 0 : 1);
+            while (e.time() < from + .4) e.step(dt, List.of()); double[][] a = ages(e, far, v, comes + .4); double swift = Math.max(a[2][1], a[3][1]), rises = Math.max(a[4][2], a[5][2]), stands = a[11][5], later = a[13][5];
+            boolean good = swift > 25 && a[2][2] < .4 * swift && rises > 10 && a[7][1] < .4 * swift && stands > 18 && stands < 35 && later > 18 && later < 35; System.out.printf(Locale.ROOT, "%s: ahead %.0f, then up %.0f m/s, stands %.0f m high, then %.0f%n", good ? "surge" : "FAILED surge", swift, rises, stands, later); System.exit(good ? 0 : 1);
         }
         while (shot < shots.length) { e.step(dt, List.of()); double now = e.time() - from; if (now < Float.parseFloat(shots[shot]) - 1e-3) continue; shot++;
             if (set.containsKey("keep")) LabState.save(e, "surge", new File(out, "surge" + shots[shot - 1] + ".state"));
