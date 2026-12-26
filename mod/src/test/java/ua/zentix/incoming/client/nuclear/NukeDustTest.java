@@ -10,7 +10,8 @@ class NukeDustTest {
     @Test
     void litterStaysInTheLayerTheWaveLofts() {
         assertTrue(NukeDust.reaches(15, 0));
-        assertTrue(NukeDust.reaches(40, 60));
+        assertTrue(NukeDust.reaches(30, 60));
+        assertFalse(NukeDust.reaches(33, 41));
         assertFalse(NukeDust.reaches(200, 60));
         assertFalse(NukeDust.reaches(200, 0));
     }
