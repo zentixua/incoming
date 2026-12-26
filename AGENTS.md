@@ -44,7 +44,8 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 - **Checks fit the change**, as in any normal team: `./gradlew build` and the touched area's GameTest for code; CI for
   docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
   review changed it), with before/after frames or WAV in the PR. Whole-pack takes and the scene bench are
-  for changes that can affect frame cost and defects seen only on the GPU.
+  for one final check of changes that can affect frame cost or the look under shader packs, and for defects seen only
+  on the GPU.
 - **Never change look or behaviour nobody asked to change.**
 - **Bugs and play reports:** reproduce the reported symptom (or restate it exactly) before coding, fix the cause, add
   a regression test. A performance or look defect is measured before it is fixed (`deep-debug` skill). If a few
