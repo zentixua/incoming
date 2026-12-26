@@ -155,17 +155,12 @@ public final class RuinWorkers {
         return priority == Priority.SEEN ? n / QUEUE_PER_THREAD * SEEN_QUEUE_PER_THREAD : n;
     }
 
-    /** Tasks of {@code priority} the pool still takes ({@link #admit}). */
-    static int room(Priority priority) {
-        return capacity(priority) - inFlight(priority);
-    }
-
     /**
      * Whether another {@code priority} task admitted: pool tasks at its priority and higher below its {@link #capacity(Priority)}.
      * Lower priorities excluded from count: queue puts this task before them.
      */
     public static boolean admit(Priority priority) {
-        return room(priority) > 0;
+        return inFlight(priority) < capacity(priority);
     }
 
     /** Pool tasks at {@code priority} and higher (running/queued). */

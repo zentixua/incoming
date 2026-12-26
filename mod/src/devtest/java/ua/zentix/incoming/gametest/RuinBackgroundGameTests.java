@@ -1640,6 +1640,65 @@ public final class RuinBackgroundGameTests {
     }
 
     /**
+     * Chunks in view the full pool did not take wait for it in line and count as ruins in view still waiting (the zone behind
+     * the wave takes no squares meanwhile); as the pool frees, those the wave reached first go first, one a tick here.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_seen_pool_order", skyAccess = true)
+    public static void seenChunksTakeThePoolInWaveOrder(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Detonation d = NuclearGameTests.detonation(h, NuclearGameTests.CENTER, 0, 15, 0.025f);
+        ChunkPos mid = new ChunkPos(h.absolutePos(NuclearGameTests.CENTER));
+        int far = 4;
+        for (int dx = -RuinPlanner.REACH; dx <= far + RuinPlanner.REACH; dx++) {
+            for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(mid.x + dx, mid.z + dz);
+        }
+        var seen = ua.zentix.incoming.nuclear.world.RuinWorkers.Priority.SEEN;
+        var release = new java.util.concurrent.CountDownLatch(1);
+        ScarQueue q = new ScarQueue();
+        ScarQueue.seenForTest(c -> true);
+        try {
+            ua.zentix.incoming.nuclear.world.RuinWorkers.fillForTest(release, seen);
+            List<ChunkPos> line = new ArrayList<>();
+            for (int dx = far; dx >= 0; dx--) {
+                ChunkPos pos = new ChunkPos(mid.x + dx, mid.z);
+                line.add(pos);
+                q.offer(level.getChunk(pos.x, pos.z), d);
+            }
+            long now = ScarQueue.due(d, line.get(0)) + 1;
+            ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
+            clock.start(10_000_000_000L);
+            q.workSeen(level, now, clock);
+            for (ChunkPos pos : line) {
+                h.assertTrue("waits for the ruin pool".equals(q.diagState(pos.toLong(), now)), "chunk " + pos + " does not wait for the pool: " + q.diagState(pos.toLong(), now));
+            }
+            h.assertTrue(q.seenWaiting(), "chunks in view wait for the pool, but do not count as waiting");
+            release.countDown();
+            h.assertTrue(ua.zentix.incoming.nuclear.world.RuinWorkers.awaitForTest(seen, 60_000), "the pool did not free in a minute");
+            clock = ua.zentix.base.api.WorkClock.counting(20_000_000);
+            boolean waited = false;
+            for (int tick = 1; tick <= 40 && q.size() > 0; tick++) {
+                clock.start(20_000_000L);
+                q.workSeen(level, now + tick, clock);
+                long taken = Long.MIN_VALUE, waits = Long.MAX_VALUE;
+                for (ChunkPos pos : line) {
+                    if ("waits for the ruin pool".equals(q.diagState(pos.toLong(), now + tick))) waits = Math.min(waits, ScarQueue.due(d, pos));
+                    else taken = Math.max(taken, ScarQueue.due(d, pos));
+                }
+                waited |= taken > Long.MIN_VALUE && waits < Long.MAX_VALUE;
+                h.assertTrue(taken <= waits, "a chunk of wave " + taken + " went to the pool before one of wave " + waits);
+                h.assertTrue(ua.zentix.incoming.nuclear.world.RuinWorkers.awaitForTest(seen, 60_000), "plans are not ready in a minute");
+            }
+            h.assertTrue(waited, "all went to the pool in one tick: the order was not checked");
+            h.assertTrue(q.size() == 0 && !q.seenWaiting(), "not all chunks are ruined: " + q.size());
+        } finally {
+            release.countDown();
+            ScarQueue.seenForTest(null);
+            q.clear(level);
+        }
+        h.succeed();
+    }
+
+    /**
      * The pool task, which is waiting in line on the far stage (the plan given by the preparation of the ruins in advance), is transferred to the
      *  chunk stage at the wave and goes before all the distant ones that stand in front of it; started and already important - are not transferred.
      *  Threads are busy with tasks that are waiting for a latch; the queue tasks behind them are waiting for the second one: without the transfer, the released
