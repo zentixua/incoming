@@ -55,6 +55,10 @@ final class FrontSchedule {
             b = new Batch(s, at, added++, new LongArrayList(1));
             open.put(s, b);
             queue.add(b);
+        } else {
+            // a section already weighed is weighed again with its new chunk
+            Batch late = b;
+            if (arrived.removeIf(a -> a.batch == late)) queue.add(b);
         }
         b.chunks.add(chunk);
         size++;
@@ -71,7 +75,7 @@ final class FrontSchedule {
     /**
      * Chunks of the first section to send (skip empty batches); null if no deadline has come. Does not remove.
      *
-     * @param weight how much of a section's change is seen; asked once, when its deadline comes
+     * @param weight how much of a section's change is seen; asked when its deadline comes, and again if a chunk joins it later
      */
     @Nullable
     LongArrayList head(long now, ToDoubleFunction<LongArrayList> weight) {

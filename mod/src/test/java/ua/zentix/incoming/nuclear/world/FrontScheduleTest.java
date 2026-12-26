@@ -84,6 +84,17 @@ class FrontScheduleTest {
         }
         assertNull(s.head(3, seen));
         assertEquals(1, s.size());
+        // a chunk that joins its waiting section late, the tower of a yard's square, brings the section forward
+        long wall = chunk(-8, 0), corner = chunk(9, 1);
+        s.add(corner, 4);
+        s.add(wall, 5);
+        java.util.function.ToDoubleFunction<LongArrayList> late = c -> c.contains(tower) ? 5 : c.contains(wall) ? 1 : 0;
+        assertEquals(wall, s.head(5, late).getLong(0));
+        s.add(tower, 5);
+        assertEquals(2, s.head(5, late).size());
+        s.pop();
+        assertEquals(wall, s.head(5, late).getLong(0));
+        s.pop();
         assertEquals(ahead, s.head(9, seen).getLong(0));
     }
 
