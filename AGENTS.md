@@ -51,8 +51,10 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 - **A look matched to a reference is compared from the whole to the part:** a map of every difference over the whole picture
   in motion, a few groups of numbers (shape, colour and light, texture, motion), the cause where they part, the eye last.
   Checking only what we had thought of, on single far frames, passed a fire that was a smooth film and vanished. The
-  tolerance is the spread between real events: the bar is plausibility, not a copy. The measure is good enough once it fails
-  a known bad take and passes a second real one; do not polish it past that.
+  measure finds differences, it does not set the bar: someone who has seen the real thing calls ours plausible. So the
+  main things are as in life (order, rough timing, proportions, colours, living motion), plain faults (flicker, vanishing,
+  film, cut edges, plastic) are never let through, every striking difference is cured, one seen only in numbers or on a
+  still is noted and left. A fresh checker who names nothing fake closes it.
 - **Never change look or behaviour nobody asked to change.**
 - **Bugs and play reports:** reproduce the reported symptom (or restate it exactly) before coding, fix the cause, add
   a regression test. A performance or look defect is measured before it is fixed (`deep-debug` skill). If a few
