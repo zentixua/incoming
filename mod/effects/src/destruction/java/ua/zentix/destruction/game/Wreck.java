@@ -566,12 +566,10 @@ public final class Wreck {
         return !changes.isEmpty() || !edge.isEmpty();
     }
 
-    /** Whoever is where rubble comes to rest gets on top of it. False: there is no room over it or a craft is here, so nothing may lie here. */
+    /** Whoever is where rubble comes to rest gets on top of it. False: there is no room over it, so nothing may lie here. */
     private boolean lifted(BlockPos p, BlockState lies) {
         var shape = lies.getCollisionShape(level, p);
         if (shape.isEmpty()) return true;
-        // a craft may have come here since the laws saw it
-        for (BlockPos b : Craft.plotBlocksAt(level, Vec3.atCenterOf(p))) if (!level.getBlockState(b).isAir()) return false;
         AABB full = shape.bounds().move(p);
         List<Entity> in = new ArrayList<>();
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, full, v -> v.isAlive() && !v.isSpectator())) {
