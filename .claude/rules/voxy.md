@@ -62,7 +62,8 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   before `RuinSettle` keep the first ruins below the second cut.
 - Bytes last queued for a player are not re-queued (`Viewer.offer`, ≤ `C2S.VoxyStale.REMEMBERED`); any other write into
   their Voxy forgets them (`VoxyLods.onChunkSent`, `C2S.VoxyStale`). Wire deflated (`incoming:voxy_chunk_z`); sizes
-  count raw section bytes. Queue ≤ 48 MiB, a fresh copy replaces a waiting one. `VoxyLods.room` gates `DhUpdates`,
+  count raw section bytes. Queue ≤ 48 MiB (what does not fit is lost, so `room` closes at `ASKED_BYTES`; its last
+  `HELD_ROOM` is for the front's held copies), a fresh copy replaces a waiting one. `VoxyLods.room` gates `DhUpdates`,
   `FarLods`, `FrontLods` even with DH. Heavy-zone copies need `VoxyLods.send(…, notBefore)`: Voxy ingests at once, DH
   waits `LEAD`.
 

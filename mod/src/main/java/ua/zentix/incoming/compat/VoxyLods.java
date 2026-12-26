@@ -124,6 +124,13 @@ public final class VoxyLods {
     static final int REMEMBERED = C2S.VoxyStale.REMEMBERED;
     /** Maximum waiting player queue size; this does not bound bytes already handed to the connection. */
     static final long QUEUE_BYTES = 48L << 20;
+    /**
+     * How full of it {@link #room} still asks for chunks. At {@link #CHUNKS_A_TICK} a city's wave fills it for tens of seconds, and what does not fit is lost for good: the rest is for
+     * chunks larger than was thought and for those still being built.
+     */
+    static final long ASKED_BYTES = 32L << 20;
+    /** Room that only copies held for the front may take ({@link DhUpdates#sendHeld}), chunks: two of their sections, which go whole, and small room is taken by others first. */
+    static final int HELD_ROOM = 32;
     /** Estimated chunk size (for {@link #room}): 24 sections with palettes and surface light — ~40 KB before compression. */
     static final int CHUNK_BYTES = 40 * 1024;
     /**
@@ -415,17 +422,18 @@ public final class VoxyLods {
     }
 
     /**
-     * How many more chunks can be delivered now: space in the fullest queue of this world's Voxy players, estimated using
-     * {@link #CHUNK_BYTES}; no players — {@link Integer#MAX_VALUE}.
+     * How many more chunks can be delivered now: space in the fullest queue of this world's Voxy players, by the size of
+     * those waiting there, {@link #CHUNK_BYTES} at least; no players — {@link Integer#MAX_VALUE}.
      */
     public static int room(ServerLevel level) {
         VoxyLods v = get(level.getServer());
         long free = Long.MAX_VALUE;
         for (Map.Entry<UUID, Viewer> e : v.viewers.entrySet()) {
-            if (e.getValue().dimension == level.dimension()) free = Math.min(free, QUEUE_BYTES - e.getValue().bytes);
+            Viewer viewer = e.getValue();
+            if (viewer.dimension == level.dimension()) free = Math.min(free, (ASKED_BYTES - viewer.bytes) / Math.max(CHUNK_BYTES, viewer.bytes / Math.max(viewer.queue.size(), 1)));
         }
         if (free == Long.MAX_VALUE) return Integer.MAX_VALUE;
-        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, free / CHUNK_BYTES - v.building - v.held.size()));
+        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, free - v.building - v.held.size()));
     }
 
     /**

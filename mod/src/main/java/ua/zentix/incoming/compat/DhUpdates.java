@@ -217,7 +217,7 @@ public final class DhUpdates {
      */
     public static int room(ServerLevel level) {
         DhUpdates u = active(level);
-        return u == null ? 0 : Math.max(0, Math.min(OFFER_LIMIT - u.offered.size(), VoxyLods.room(level) - u.offered.size()));
+        return u == null ? 0 : Math.max(0, Math.min(OFFER_LIMIT - u.offered.size(), VoxyLods.room(level) - VoxyLods.HELD_ROOM - u.offered.size()));
     }
 
     /**
@@ -320,7 +320,7 @@ public final class DhUpdates {
         }
         if (due.isEmpty() && offered.isEmpty()) return;
         // players with Voxy (and with DH): the pace — and the room in their queues, or they would not get the extra
-        int budget = Math.min(PER_TICK, VoxyLods.room(level));
+        int budget = Math.min(PER_TICK, VoxyLods.room(level) - VoxyLods.HELD_ROOM);
         // collected chunks first: marks of chunks in the world will wait a tick, while collected ones hold memory; a
         // chunk handed to DH
         // less than RESEND ticks ago (as a held copy or as a previous collected one) — to the end: DH would skip it
