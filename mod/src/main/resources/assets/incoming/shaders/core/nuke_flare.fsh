@@ -28,7 +28,7 @@ void main() {
         // and what flies before the smoke hides it as the smoke round it does, or a torn piece near the eye glowed violet in brown haze
         for (int i = 0; i < 12; i++) {
             float turn = 2.39996 * float(i);
-            open = min(open, textureLod(MatterSeen, at + step_ * vec2(cos(turn), sin(turn)) * (i < 6 ? 0.03 : 0.08), 0.0).a);
+            open = min(open, textureLod(MatterSeen, at + step_ * vec2(cos(turn), sin(turn)) * (0.03 + 0.05 * float(i / 6)), 0.0).a);
         }
         a *= mix(1.0, clamp(open, 0.0, 1.0), MatterFrontOn);
     }
