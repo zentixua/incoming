@@ -96,6 +96,13 @@ public final class ChunkShot {
         Blast.Props get(int i) {
             return full != null ? full[i] : local[storage.get(i)];
         }
+
+        /** Sixteen positions along x from {@code i} into {@code out} at {@code to}. */
+        void row(int i, Blast.Props[] out, int to) {
+            if (full != null) System.arraycopy(full, i, out, to, 16);
+            else if (local.length == 1) java.util.Arrays.fill(out, to, to + 16, local[0]);
+            else for (int k = 0; k < 16; k++) out[to + k] = local[storage.get(i + k)];
+        }
     }
 
     /**
@@ -107,6 +114,9 @@ public final class ChunkShot {
     private long[] liveNormals;
     @Nullable
     private boolean[] liveKnown;
+
+    /** Ruins applied to the chunk of this snapshot ({@link #ruinedBy}): it stays the world before them. */
+    private boolean outlived;
 
     /** Biome cells whose surface biome cures grass ({@link Kindling#curedCells}: bit {@code qz << 2 | qx}). */
     final int cured;
@@ -285,11 +295,25 @@ public final class ChunkShot {
     }
 
     /**
+     * Ruins applied to this snapshot's chunk (server thread; snapshot valid before them): it already is the original world
+     * the neighbors' windows need. Same snapshot number: the fractures around stay valid. With a new number for every
+     * applied chunk no fracture outlived the wave's first pass, and each plan solved all nine of its window anew.
+     */
+    void ruinedBy() {
+        outlived = true;
+    }
+
+    boolean outlived() {
+        return outlived;
+    }
+
+    /**
      * Snapshot from the same chunk and ruins as now (server thread). Without ruins, same blocks too; with ruins, ruins
      * themselves keep changing blocks (fire, flowing water, logs), but original world at plan positions comes from the plan.
      */
     boolean current(LevelChunk chunk, @Nullable RuinContext.Applied applied) {
-        if (System.identityHashCode(chunk) != id || !fresh() || ruined != (applied != null)) return false;
+        if (System.identityHashCode(chunk) != id || !fresh() || (ruined || outlived) != (applied != null)) return false;
+        if (outlived) return true;
         return applied != null ? applied.plan() == old : sameBlocks(chunk);
     }
 
