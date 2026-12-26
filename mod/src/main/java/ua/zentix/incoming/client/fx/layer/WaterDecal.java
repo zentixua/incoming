@@ -172,12 +172,17 @@ public final class WaterDecal {
         if (s == null || count == 0 || scene < 0) return;
         upload();
         for (int i = 0; i < count; i++) lay(i);
+        for (int i = 0; i < RINGS; i++) if (i >= count) KNOWN[i] = null;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) NearWater.read(mc.level, mc.player.getX(), mc.player.getZ());
         Camera camera = e.getCamera();
         var cam = camera.getPosition();
         RenderSystem.setShader(() -> s);
         RenderSystem.setShaderTexture(0, scene);
         RenderSystem.setShaderTexture(1, texture);
         RenderSystem.setShaderTexture(2, Math.max(waters, 0));
+        RenderSystem.setShaderTexture(3, NearWater.texture());
+        s.safeGetUniform("Near").set(NearWater.place(cam.x), NearWater.place(cam.z), (float) (NearWater.middleX() - cam.x), (float) (NearWater.middleZ() - cam.z));
         s.safeGetUniform("Known").set(half(0), half(1), half(2), half(3));
         s.safeGetUniform("InvProj").set(INV_PROJ.set(e.getProjectionMatrix()).invert());
         s.safeGetUniform("InvView").set(INV_VIEW.set(e.getModelViewMatrix()).invert());
@@ -238,7 +243,7 @@ public final class WaterDecal {
     }
 
     /** Pixels are read from the start of a buffer, row after row. */
-    private static void unpacked() {
+    static void unpacked() {
         GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
