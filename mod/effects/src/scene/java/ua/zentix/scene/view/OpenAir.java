@@ -107,7 +107,7 @@ public final class OpenAir {
     private static WeakReference<ClientLevel> world = new WeakReference<>(null);
 
     /** What a frame gives to reading sections, ns; one is read in any case. */
-    private static final long TIME = 1_000_000;
+    private static final long TIME = 500_000;
 
     /** Pictures of a world begun ({@link #picture}), and the one this window was last brought to an eye for: a slow frame's second pass read it all over again. */
     private static long pictures, brought = -1;
@@ -374,21 +374,29 @@ public final class OpenAir {
         DataLayer lamps = block.getDataLayerData(at);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(sx, sz);
+        // the layers' own bytes, two cells each; one that holds the same light everywhere has none, and asking it for them would give it some
+        byte[] skies = data == null || data.isDefinitelyHomogenous() ? null : data.getData(), glows = lamps == null || lamps.isDefinitelyHomogenous() ? null : lamps.getData();
+        int evenSky = data == null ? 0 : data.get(0, 0, 0), evenLamp = lamps == null ? 0 : lamps.get(0, 0, 0);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 // sections without their own data take skylight from the column above (SkyLightSectionStorage): same at every column height
-                int column = data == null ? sky.getLightValue(pos.set(sx * 16 + x, sy * 16, sz * 16 + z)) : -1;
+                int column = data == null ? sky.getLightValue(pos.set(sx * 16 + x, sy * 16, sz * 16 + z)) : evenSky;
                 // the smoke's and dust's surface in this column (leaves and air pass): open above it
                 int surface = ua.zentix.base.api.DustTop.top(chunk, sx * 16 + x, sz * 16 + z) - sy * 16;
-                for (int y = 0; y < 16; y++) {
-                    int s = column >= 0 ? column : data.get(x, y, z), k = (z * 16 + y) * 16 + x;
-                    v[TEXEL * k] = (byte) (s * 17);
-                    v[TEXEL * k + 1] = (byte) (lamps == null ? 0 : lamps.get(x, y, z) * 17);
-                    v[TEXEL * k + 2] = (byte) dustOpen(y > surface, s);
-                    v[TEXEL * k + 3] = 0;
+                for (int y = 0, k = TEXEL * (z * 256 + x), cell = z << 4 | x; y < 16; y++, k += TEXEL * 16, cell += 256) {
+                    int s = skies == null ? column : nibble(skies, cell);
+                    v[k] = (byte) (s * 17);
+                    v[k + 1] = (byte) ((glows == null ? evenLamp : nibble(glows, cell)) * 17);
+                    v[k + 2] = (byte) dustOpen(y > surface, s);
+                    v[k + 3] = 0;
                 }
             }
         }
+    }
+
+    /** Cell {@code y·256 + z·16 + x} of a light layer's bytes, as {@link DataLayer#get} reads it. */
+    static int nibble(byte[] layer, int cell) {
+        return layer[cell >> 1] >> ((cell & 1) << 2) & 15;
     }
 
     /**
