@@ -30,8 +30,6 @@ out vec4 fragColor;
 // texture pattern is p / BALL_P_MAX (NukeBallSurface.P_MAX); air before the ball's own heat, K (MushroomModel.AMBIENT_K)
 const float BALL_P_MAX = 2.0;
 const float BALL_AMBIENT = 288.0;
-// burnt soil and brown gas of a young cloud (Mushroom.BURNT)
-const vec3 BALL_RUST = vec3(0.5, 0.33, 0.24);
 // second radiation constant over the wavelengths of the channels, K (BlackBody: 610, 550, 465 nm)
 const vec3 BALL_C2 = vec3(23587.0, 26160.0, 30942.0);
 
@@ -53,8 +51,6 @@ float ballPattern(vec4 look, vec3 n) {
         uv = mix(vec2(1.0 - uv.x, uv.y), vec2(uv.x, 1.0 - uv.y), step(rim.y, rim.x));
         p = mix(p, textureLod(PallBall, vec3(uv, at), 0.0).r * BALL_P_MAX, other);
     }
-    // presentation: from a rise of a radius on the crust grows down from the top, while the bottom, which the cold air drawn in would darken, still glows, as on film of Grable
-    p += 0.68 * smoothstep(12.0, 24.0, look.y) * smoothstep(0.1, 1.0, -n.y) - 0.35 * smoothstep(12.0, 18.0, look.y) * smoothstep(-0.5, 0.5, n.y - mix(1.2, -0.3, smoothstep(12.0, 34.0, look.y)));
     return mix(1.0, p, nukeBallContrast(look.y) * look.z);
 }
 
@@ -112,28 +108,19 @@ vec2 ballBoiling(vec3 way, out int i) {
     return vec2(1.0 - smoothstep(edge - 0.05 * boils - 1e-4, edge, off), 1.0 - boils * (0.16 * (1.0 - knobs) + 0.10 * smoothstep(0.55, 1.0, off / edge)));
 }
 
-// Light e of a body of fire at t, a of the pixel, whole of it: as it gives way, gas too cold to shine beside the frame's white is smoke, and that is the cloud's to show in daylight:
-// left here it was a navy rag about the fire
-vec4 glowing(int i, vec3 e, vec3 dir, float t, float a, float whole, vec2 cold) {
-    a *= mix(smoothstep(cold.x, cold.y, dot(e, PALL_LUMA) * NukeExposure.x), 1.0, smoothstep(0.75, 1.0, whole));
-    float air = pallAir(PallAir, t, dir.y), key = dot(NukeGlow[i].rgb, PALL_LUMA) * air;
-    vec3 seen = nukeFilm3(e * (air * NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y) * nukeBallBlinds(key)));
-    return vec4(display3(seen + pallLinear3(airLight(dir)) * (1.0 - air) * (1.0 - seen)) * a, 1.0 - a);
-}
-
 vec4 ballSeen(int i, vec3 dir, float end, float pixel, vec2 boil, float mine) {
     vec4 at = NukeAt[i];
     vec2 b = nukeBall(at, dir, pixel);
-    float left = nukeBallStands(at, NukeLook[i].x, dir);
     vec3 n = b.x > 0.0 ? dir * b.x - at.xyz : dir, face = normalize(n);
     // one behind another has no boiling of its own here: without its outermost seventh, or the smooth rim stood as a line
     boil = mix(vec2(1.0 - ballBoils(NukeLook[i]) * (1.0 - smoothstep(0.4, 0.55, abs(dot(face, dir)))), 1.0), boil, mine);
-    // what gives way cools through orange first: white fire let through stood as milky glass before the dark smoke
-    float a = b.y * smoothstep(0.0, 0.35, left);
+    // it gives way to the burning smoke in it as a whole, while both are white
+    float a = b.y * NukeLook[i].x * boil.x;
     if (a <= 0.0 || b.x > end) return vec4(0.0, 0.0, 0.0, 1.0);
-    vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], face) * boil.y * mix(0.6, 1.0, left));
-    a *= boil.x;
-    return glowing(i, e, dir, b.x, a, min(NukeLook[i].x, left), vec2(0.02, 0.3));
+    vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], face) * boil.y);
+    float air = pallAir(PallAir, b.x, dir.y), key = dot(NukeGlow[i].rgb, PALL_LUMA) * air;
+    vec3 seen = nukeFilm3(e * (air * NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y) * nukeBallBlinds(key)));
+    return vec4(display3(seen + pallLinear3(airLight(dir)) * (1.0 - air) * (1.0 - seen)) * a, 1.0 - a);
 }
 
 vec4 shellSeen(int i, vec3 dir, float t, float tau) {
