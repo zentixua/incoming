@@ -73,9 +73,10 @@ public final class SceneClient {
     /** The life of other views' state: before whatever asks for a view, whoever draws the volume. */
     private static void views() {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingIn e) -> FxViews.anchor());
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderFrameEvent.Pre e) -> {
-            FxViews.outerFrame();
-            OpenAir.frame();
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderFrameEvent.Pre e) -> FxViews.outerFrame());
+        // by the world's own stage: a replay's export draws worlds without the frame's event
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderLevelStageEvent e) -> {
+            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) OpenAir.picture();
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Post e) -> FxViews.resumePrimary());
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingOut e) -> FxViews.clear());

@@ -53,12 +53,12 @@ public class BlastEchoes {
         SHARING.clear();
     }
 
-    /** Rays per tick while the front travels (all {@link TerrainEcho#RAYS} in 6 ticks; terrain-read budget). */
+    /** Rays per tick while the front travels (all {@link TerrainEcho#RAYS} in 6 ticks at best; terrain-read budget). */
     static final int RAYS_PER_TICK = 12;
     /** Rays per tick when the front is already at the listener but rays are unfinished (budget). */
     static final int ARRIVAL_RAYS = 24;
     /** And no longer than this a tick, ns, one ray in any case: over hills each face a ray meets is asked for its sight of the blast, a line of columns each. */
-    static final long TRACE_NANOS = 500_000, ARRIVAL_NANOS = 2_000_000;
+    static final long TRACE_NANOS = 500_000, ARRIVAL_NANOS = 4_000_000;
     /** Listener moved farther than this from the ray origin — restart rays (budget: echo path error up to 2×64 m). */
     private static final double MOVED = 64;
     /** The grain uses this many seconds from the start of the direct-impact recording (presentation). */

@@ -3,6 +3,7 @@ package ua.zentix.scene.view;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Outside air window at the eye ({@link OpenAir}): by section, the eye is far from the edge at any location in the section. */
@@ -128,7 +129,16 @@ class OpenAirTest {
         int slot = OpenAir.slot(net.minecraft.core.SectionPos.x(keys[70]), net.minecraft.core.SectionPos.y(keys[70]), net.minecraft.core.SectionPos.z(keys[70]));
         for (long have : new long[]{keys[70], ~keys[70]}) {
             stored[slot] = have;
-            org.junit.jupiter.api.Assertions.assertFalse(OpenAir.nothingHeld(keys, stored));
+            assertFalse(OpenAir.nothingHeld(keys, stored));
         }
+    }
+
+    /** Two passes of one picture share the window; the next picture of a camera that stands still reads what changed. */
+    @Test
+    void aStillCamerasWindowIsKeptUp() {
+        assertTrue(OpenAir.kept(7, 7, true));
+        assertFalse(OpenAir.kept(7, 8, true), "the next picture");
+        assertFalse(OpenAir.kept(7, 7, false), "another eye or world");
+        assertFalse(OpenAir.kept(-1, 0, true), "a view not brought yet");
     }
 }

@@ -109,14 +109,19 @@ public final class OpenAir {
     /** What a frame gives to reading sections, ns; one is read in any case. */
     private static final long TIME = 1_000_000;
 
-    /** The window is this frame's already ({@link #frame}): a slow frame's second pass read it all over again. */
-    private static boolean done;
+    /** Pictures of a world begun ({@link #picture}), and the one this window was last brought to an eye for: a slow frame's second pass read it all over again. */
+    private static long pictures, brought = -1;
 
     private OpenAir() {}
 
-    /** A new frame begins. */
-    public static void frame() {
-        done = false;
+    /** A picture of the world begins, the player's or another camera's. */
+    public static void picture() {
+        pictures++;
+    }
+
+    /** Whether a window brought to its eye for picture {@code brought} is good for {@code now}: a camera that stands still needs it kept up all the same. */
+    static boolean kept(long brought, long now, boolean same) {
+        return same && brought == now;
     }
 
     /**
@@ -132,8 +137,8 @@ public final class OpenAir {
      * Window around {@code eye} for this frame (new sections and {@link #REFRESH} in rotation), by whichever pass of the frame comes first; false — no window (shader treats all air as outdoors).
      */
     public static boolean update(ClientLevel level, Vec3 eye) {
-        if (done && ready && level == world.get() && eye.equals(OpenAir.eye)) return true;
-        done = true;
+        if (kept(brought, pictures, ready && level == world.get() && eye.equals(OpenAir.eye))) return true;
+        brought = pictures;
         // a skyless dimension (End) has zero skylight everywhere: no window there, all air is outdoors
         if (!level.dimensionType().hasSkyLight() || !ensure()) return ready = false;
         if (level != world.get()) {
@@ -507,6 +512,7 @@ public final class OpenAir {
         private int y0;
         private int z0;
         private boolean ready;
+        private long brought = -1;
         private Vec3 eye = Vec3.ZERO;
         private WeakReference<ClientLevel> world = new WeakReference<>(null);
 
@@ -543,6 +549,9 @@ public final class OpenAir {
             int oldrefreshAt = OpenAir.refreshAt;
             OpenAir.refreshAt = refreshAt;
             refreshAt = oldrefreshAt;
+            long oldbrought = OpenAir.brought;
+            OpenAir.brought = brought;
+            brought = oldbrought;
             int oldx0 = OpenAir.x0;
             OpenAir.x0 = x0;
             x0 = oldx0;
