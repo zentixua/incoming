@@ -309,8 +309,9 @@ public final class RuinPlan {
      * its next update).
      */
     static BlockState normal(BlockState s) {
+        if (s.getBlock() instanceof net.minecraft.world.level.block.DaylightDetectorBlock) return saved(s);
         BlockState lit = GridLights.lit(s);
-        return lit != null ? lit : saved(s);
+        return lit != null ? lit : s;
     }
 
     /** {@link #normal} of a state read from disk, on any thread: the only part of it that saved chunks need (they hold no darkened lamps). */
