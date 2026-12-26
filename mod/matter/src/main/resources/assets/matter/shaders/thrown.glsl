@@ -7,7 +7,7 @@ vec4 thrown(int k, float r) { return course(k, r, 1); }
 float late(vec2 q, float top) { return .14 * unoise(91, vec3(q / top, 0)) + .06 * unoise(92, vec3(q / (.3 * top), 0)); }
 // The tongues it stands up in, 0 between them to 1: as wide as its crest is high, two fifths and a fifth of that. s: age there in parts of the time its wind blows
 float tongues(vec2 q, float top, float s) { return smoothstep(.41, .67, .4 * unoise(17, vec3(q / top, 0)) + .33 * unoise(18, vec3(q / (.4 * top), s * 3.)) + .27 * unoise(19, vec3(q / (.18 * top), s * 3.))); }
-// Flutes along its way, a fifth of its crest apart (twice that at most: they part as the front widens) and four times as long, 0 to 1
+// Flutes along its way, a third to a half of its crest wide (they part as the front widens) and three times as long, 0 to 1
 float flutes(vec2 q, float top) {
     float r = max(length(q), 1.), o = log2(max(r / (.4 * top), 1.)), f = smoothstep(.3, .7, fract(o)); vec2 d = q / r * exp2(floor(o)); float along = r / (1.2 * top);
     return mix(unoise(93, vec3(d, along)), unoise(93, vec3(2. * d, along)), f);

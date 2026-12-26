@@ -4,8 +4,8 @@
 #include source
 #include waves
 #include thrown
-// What a front that throws does to the air under open sky as it passes: drives it ahead along the ground, then swells under it in tongues, which lift what is over them, then stops what still rises over the crest.
-// The times are parts of what its wind blows there, by a film's wave of dust followed picture by picture: ahead to .3, up to .4, nothing thrown after .55
+// What a front that throws does to the air as it passes: under open sky drives it ahead along the ground, then swells under it in tongues, which lift what is over them; everywhere stops what still rises over the crest.
+// The times are parts of what its wind blows there, by a film's wave of dust followed picture by picture: ahead to .4, up to .45, nothing thrown after .55
 layout(rgba16f, binding = 0) uniform image3D O;
 const float HOLDS = 17., SWELLS = 2.;   // presentation: how fast the air takes the wind's speed, in parts of that time; how much of the swell goes up and not aside
 // presentation: the wall stands at its crest and does not grow over it, as the film's does: air that still rises there is stopped so fast, for so long. Left to itself
@@ -19,7 +19,7 @@ void main() {
         float s = (WAGE[k].x - cs.x) / cs.y - late(q, th.z); if (s <= 0. || s > STANDS) continue;
         int n; float y = x.y - ground(k, q, n).x, low = max(.25 * th.z, h.y); if (y > 3. * th.z + h.y || y < -h.y) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
-        if ((only < 0 || only == 1) && open.y > 0.) u.y -= max(u.y, 0.) * min(DT * STOPS / cs.y, 1.) * smoothstep(.5, 1., y / (th.z * stands(q, th.z))) * (1. - smoothstep(1.2, STANDS, s));
+        if ((only < 0 || only == 1) && open.y > 0. && u.y > 0. && y > .5 * HOLLOW * LOWEST * th.z) u.y -= u.y * min(DT * STOPS / cs.y, 1.) * smoothstep(.5, 1., y / (th.z * stands(q, th.z))) * (1. - smoothstep(1.2, STANDS, s));
         if (s > .55 || y > .55 * th.z + h.y) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;
         float lies = 1. - smoothstep(.2, .55, y / th.z), hold = min(DT * HOLDS / cs.y, 1.) * lies * step(s, .55);
