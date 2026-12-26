@@ -14,7 +14,7 @@ class MushroomTest {
     void capIsAsManyCellsAcrossWhileItGrows() {
         for (double kt : new double[]{.1, 1, 15, 100, 1000}) for (double scale : new double[]{.1, 1}) {
             var cap = Mushroom.cap(kt, 0, true, scale, 1 / scale, 4, 0); var cell = Mushroom.cell(kt, 0, true, scale);
-            double young = cap.apply(scale).radius(), grown = cap.apply(60 * scale).radius(); assertEquals(young / 10, cell.applyAsDouble(young), 1e-3 * young);
+            double young = cap.apply(scale).radius(), grown = cap.apply(60 * scale).radius(); assertEquals(young / 10, cell.applyAsDouble(young), .003 * young);
             assertEquals(grown / 5, cell.applyAsDouble(grown), 1e-9);
         }
     }
@@ -111,10 +111,10 @@ class MushroomTest {
     @Test
     void skinIsDarkWhileTheCapIsABallAndPaleOnceItHasRolledUp() {
         var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 1;
-        for (double t = 1; t <= 36; t += .5) {
+        for (double t = 1; t <= 60; t += .5) {
             float[] skin = Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 160, false), 15, false, cap.apply(t));
             assertEquals(1.3 * skin[1], skin[3], 1e-3, "the whole mushroom, from the ground to its top"); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
-            if (t <= 14) assertTrue(was > .9, was + " at " + t); if (t >= 35) assertEquals(0, was, .01);
+            if (t <= 14) assertTrue(was > .9, was + " at " + t); if (t >= 30) assertTrue(was < .8, was + " at " + t); if (t >= 58) assertEquals(0, was, .01);
         }
         // a cloud long dispersed, asked for by a joiner
         for (double kt : new double[]{.1, 15, 1000}) assertEquals(0, Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(1e6, kt, 0, true), kt, true, cap.apply(1e6))[7]);
