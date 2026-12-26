@@ -301,10 +301,19 @@ public final class MatterEngine {
     /** Which way the lobes of each stand, radians: no two clouds have the same. */
     public float[] turns = {};
 
-    /** {@link #lobes} of a body that is {@code body} at an age: it begins once it has risen by its own radius, and is done after two and a half. */
+    /**
+     * {@link #lobes} of a body that is {@code body} at an age: it begins once it has risen by its own radius, and is done after two and a half, each stretch
+     * of the way over the radius it had there: a great cloud widens as fast as it rises, and by its last radius alone it never came apart.
+     */
     public static float lobes(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
         ua.zentix.matter.source.Shape b = body.apply(Math.max(age, 0)); if (b.radius() <= 0) return 0;
-        double x = Math.clamp(((b.y() - body.apply(0).y()) / b.radius() - 1) / 1.5, 0., 1.); return (float) (x * x * (3 - 2 * x));
+        double radii = 0; ua.zentix.matter.source.Shape from = null;
+        for (int i = 0; i <= 24; i++) {
+            ua.zentix.matter.source.Shape to = body.apply(Math.max(age, 0) * i * i / 576); if (to.radius() <= 0) continue;
+            if (from != null) radii += Math.max(to.y() - from.y(), 0) * 2 / (from.radius() + to.radius());
+            from = to;
+        }
+        double x = Math.clamp((radii - 1) / 1.5, 0., 1.); return (float) (x * x * (3 - 2 * x));
     }
 
     /** {@code ROLL} of force.csh. */

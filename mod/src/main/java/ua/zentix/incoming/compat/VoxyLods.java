@@ -361,6 +361,8 @@ public final class VoxyLods {
     private final List<Built> held = new ArrayList<>();
     /** Copies being built (their queue space is already reserved for {@link #room}). */
     private int building;
+    /** The last of each chunk's copies being built, by world. Server thread. */
+    private final Map<ResourceKey<Level>, Map<Long, CompletableFuture<Void>>> last = new HashMap<>();
     private long nextReport;
 
     /** For {@link ModAttachments#VOXY_LODS}: on the main world, non-persistent. */
@@ -440,16 +442,29 @@ public final class VoxyLods {
         }
         if (to.isEmpty()) return;
         ResourceKey<Level> dim = level.dimension();
+        // a chunk's copies go out in the order they were asked for: an older one still being built would undo a newer one
+        Map<Long, CompletableFuture<Void>> last = v.last.computeIfAbsent(dim, d -> new HashMap<>());
+        CompletableFuture<Void> before = last.get(pos.toLong());
+        if (before != null && before.isDone()) before = null;
         if (loaded) {
-            v.enqueue(level.getServer(), new Built(dim, pos.toLong(), LodSections.ofLoaded(level, chunk), to, notBefore));
+            Built now = new Built(dim, pos.toLong(), LodSections.ofLoaded(level, chunk), to, notBefore);
+            if (before == null && v.built.isEmpty()) {
+                v.enqueue(level.getServer(), now);
+                return;
+            }
+            v.building++;
+            if (before == null) v.built.add(now);
+            else last.put(pos.toLong(), before.thenRun(() -> v.built.add(now)));
             return;
         }
         boolean sky = level.dimensionType().hasSkyLight();
         v.building++;
-        CompletableFuture.supplyAsync(() -> LodSections.ofCopy(chunk, sky), BUILDERS).whenComplete((data, error) -> {
+        CompletableFuture<Void> start = before == null ? CompletableFuture.completedFuture(null) : before;
+        last.put(pos.toLong(), start.thenApplyAsync(x -> LodSections.ofCopy(chunk, sky), BUILDERS).handle((data, error) -> {
             if (error != null) Incoming.LOG.warn("Voxy LOD of changed chunk {} not built", pos, error);
             v.built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore));
-        });
+            return null;
+        }));
     }
 
     /** 64-bit fingerprint of a chunk's bytes: CRC32C in the high half, {@code Arrays.hashCode} in the low, the length mixed in. */
@@ -495,6 +510,7 @@ public final class VoxyLods {
             building--;
             if (b.data != null) enqueue(server, b);
         }
+        for (Map<Long, CompletableFuture<Void>> world : last.values()) world.values().removeIf(CompletableFuture::isDone);
         levels.clear();
         for (Iterator<Map.Entry<UUID, Viewer>> it = viewers.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Viewer> entry = it.next();

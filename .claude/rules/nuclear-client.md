@@ -50,7 +50,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - Wind carries matter from the moment it is lofted (`PallField.share`, `drift`), not whole-pall travel since burst (that
   puts the edge 100–200 blocks ahead of the server front). `PallField.extent` grows with drift; the terrain map stays at
   `sourceExtent` (else camera cells coarsen to 500 m).
-- The camera's pall has no dust over water, the engine's wave has the shore's among its spray (`GroundWave.SILT`; none after a burst over water): spray layer `PallField.spray` to `WaterModel.sprayHeight`; water bursts add base surge
+- The camera's pall has no dust over water, the engine's wave is the shore's dust there, and spray after a burst over water (`GroundWave.AT_SEA`: a wave's kind of ground is all dust or all white, `Dust.white`): spray layer `PallField.spray` to `WaterModel.sprayHeight`; water bursts add base surge
   (`PallField.surge`) at the camera; the engine draws the spray and the column, not the surge.
 - Matter follows its source (position − drift; `PallField.Water`): dust over water stays dust, spray ashore stays spray;
   haze, ash and paper use source water on the plume axis. Unknown water takes the nearest known (`PallGround.nearest`),

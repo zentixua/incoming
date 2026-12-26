@@ -32,8 +32,6 @@ public final class GroundWave {
     private static final double WEAKEST_PSI = 0.1;
     /** Spray of a nuclear wave's wind over water, 1/m where it stands as a wall: one sees 60 m in it (est.). */
     private static final double SPRAY = 3.912 / 60;
-    /** Of the wall over water, dust of the shore the wave has come over, by depth. presentation: beside the dark wall over the land clean spray stood as a white cloud. */
-    private static final double SILT = .8;
     /** Buoyancy of heated ground over the square of the layer height it gives, 1/s³. */
     private static final double KINEMATIC = Grains.G / StandardAtmosphere.T0 * DustModel.LAPSE / (2 * (1 + 2 * DustModel.ENTRAIN));
 
@@ -62,8 +60,8 @@ public final class GroundWave {
                 if (g != Ground.WATER && s == null) continue;
                 double kg = g == Ground.WATER ? 0 : g == Ground.SOIL ? at.mass(s) + (at.mass(DustModel.Surface.COVERED) - at.mass(s)) * bared : at.mass(s);
                 // spray comes as optical depth already
-                double spray = SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind), silt = sea ? 0 : SILT;
-                Amounts a = g == Ground.WATER ? Amounts.matter(0, silt * spray, 0, (1 - silt) * spray) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
+                double spray = SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind);
+                Amounts a = g == Ground.WATER ? sea ? Amounts.matter(0, 0, 0, spray) : Amounts.matter(0, spray, 0, 0) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
                 double loose = g == Ground.TURF ? litter : g == Ground.SOIL ? litter * bared : 0;
                 int k = g.ordinal();
                 fine[k][i] = a.fine() + loose * HANGS;
@@ -71,12 +69,13 @@ public final class GroundWave {
                 mist[k][i] = a.mist();
             }
         }
-        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S).thrown(up, up).of(DUSTS);
+        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S).thrown(up, up).of(sea ? AT_SEA : DUSTS);
     }
 
     /**
      * Dust of each kind of ground in a wave: dark damp earth with its litter, a town's crumbs with soot and earth in them, not the pale fines a crater throws. presentation: the
-     * wall of Silo S3E09 is of one dark brown over fields and houses, day and evening: a grey town beside a brown field was a patchwork. Snow is as it is.
+     * wall of Silo S3E09 is of one dark brown over fields and houses, day and evening: a grey town beside a brown field was a patchwork. Over water
+     * it is dust of the shore the wave has come over, for clean spray stood as a white cloud beside the dark wall over the land. Snow is as it is.
      */
     private static final List<Dust> DUSTS = Arrays.stream(Ground.values()).map(g -> switch (g) {
         case TURF, SOIL -> Dust.of("wave", .27, .18, .10);
@@ -89,6 +88,9 @@ public final class GroundWave {
     }).toList();
 
     /** The dust of ground {@code g} in the wave, and in all that stands up behind it. */
+    /** The same of a burst over water, whose wave has come over no land: spray. */
+    private static final List<Dust> AT_SEA = Arrays.stream(Ground.values()).map(g -> g == Ground.WATER ? g.dust : DUSTS.get(g.ordinal())).toList();
+
     static Dust dust(Ground g) { return DUSTS.get(g.ordinal()); }
 
     /**
