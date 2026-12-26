@@ -136,7 +136,9 @@ class MatterSourceTest {
         MatterSource nuke = all(1).get("nuclear wave");
         assertEquals(0, nuke.wave().total(Ground.STONE.dust).matter());
         Amounts sea = nuke.wave().total(Ground.WATER.dust);
-        assertTrue(sea.fine() + sea.coarse() == 0 && sea.mist() > 0, "spray, no dust, off water");
+        assertTrue(sea.fine() > 0 && sea.mist() == 0 && !nuke.wave().dust(Ground.WATER.dust).white(), "dust of the shore over water");
+        Front open = NuclearHaze.wave(15, 0, true, 20000, 60, true).wave(); sea = open.total(Ground.WATER.dust);
+        assertTrue(sea.fine() + sea.coarse() == 0 && sea.mist() > 0 && open.dust(Ground.WATER.dust).white(), "spray alone off the open sea");
         assertTrue(nuke.wave().total(Ground.TOWN.dust).matter() > 0, "destroyed buildings give dust");
         assertTrue(nuke.wave().outer() > 1500, "dust out to kilometres: " + nuke.wave().outer());
         assertEquals(0, Burst.inWater(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, false, 1).total().fine());

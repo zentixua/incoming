@@ -710,7 +710,7 @@ public final class ClientNuclear {
             Detonation d = new Detonation(-1 - i, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
             new BlastWall(d, false);
             PallGround.warm(d, new PallField(d));
-            NuclearHaze.wave(d);
+            NuclearHaze.wave(d, false);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
             Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);
         }

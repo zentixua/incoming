@@ -35,8 +35,8 @@ public final class GroundWave {
     /** Buoyancy of heated ground over the square of the layer height it gives, 1/s³. */
     private static final double KINEMATIC = Grains.G / StandardAtmosphere.T0 * DustModel.LAPSE / (2 * (1 + 2 * DustModel.ENTRAIN));
 
-    /** Wave of a nuclear burst of {@code kt} kilotons in air of visibility {@code visibilityM}, out to where its dust is seen. */
-    static Front nuclear(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {
+    /** Wave of a nuclear burst of {@code kt} kilotons in air of visibility {@code visibilityM}, out to where its dust is seen; {@code sea}: it comes over water alone. */
+    static Front nuclear(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner, boolean sea) {
         double inside = Math.max(inner, 1), outer = reach(kt, hob, surfaceBurst, visibilityM);
         if (!(outer > inside)) outer = inside * 2;
         int kinds = Ground.values().length;
@@ -60,7 +60,8 @@ public final class GroundWave {
                 if (g != Ground.WATER && s == null) continue;
                 double kg = g == Ground.WATER ? 0 : g == Ground.SOIL ? at.mass(s) + (at.mass(DustModel.Surface.COVERED) - at.mass(s)) * bared : at.mass(s);
                 // spray comes as optical depth already
-                Amounts a = g == Ground.WATER ? Amounts.matter(0, 0, 0, SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind)) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
+                double spray = SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind);
+                Amounts a = g == Ground.WATER ? sea ? Amounts.matter(0, 0, 0, spray) : Amounts.matter(0, spray, 0, 0) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
                 double loose = g == Ground.TURF ? litter : g == Ground.SOIL ? litter * bared : 0;
                 int k = g.ordinal();
                 fine[k][i] = a.fine() + loose * HANGS;
@@ -68,23 +69,28 @@ public final class GroundWave {
                 mist[k][i] = a.mist();
             }
         }
-        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S).thrown(up, up).of(DUSTS);
+        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S).thrown(up, up).of(sea ? AT_SEA : DUSTS);
     }
 
     /**
      * Dust of each kind of ground in a wave: dark damp earth with its litter, a town's crumbs with soot and earth in them, not the pale fines a crater throws. presentation: the
-     * wall of Silo S3E09 is of one dark brown over fields and houses, day and evening. Snow and spray are as they are.
+     * wall of Silo S3E09 is of one dark brown over fields and houses, day and evening: a grey town beside a brown field was a patchwork. Over water
+     * it is dust of the shore the wave has come over, for clean spray stood as a white cloud beside the dark wall over the land. Snow is as it is.
      */
     private static final List<Dust> DUSTS = Arrays.stream(Ground.values()).map(g -> switch (g) {
         case TURF, SOIL -> Dust.of("wave", .27, .18, .10);
-        case TOWN, STONE -> Dust.of("wave town", .30, .26, .21);
-        case BRICK -> Dust.of("wave brick", .30, .21, .15);
+        case TOWN, STONE -> Dust.of("wave town", .28, .20, .125);
+        case BRICK -> Dust.of("wave brick", .28, .19, .115);
         case WOOD -> Dust.of("wave wood", .27, .19, .11);
         case SAND -> Dust.of("wave sand", .42, .33, .20);
-        case SNOW, WATER -> g.dust;
+        case WATER -> Dust.of("wave silt", .27, .19, .11, false, false, Dust.DAMP);
+        case SNOW -> g.dust;
     }).toList();
 
     /** The dust of ground {@code g} in the wave, and in all that stands up behind it. */
+    /** The same of a burst over water, whose wave has come over no land: spray. */
+    private static final List<Dust> AT_SEA = Arrays.stream(Ground.values()).map(g -> g == Ground.WATER ? g.dust : DUSTS.get(g.ordinal())).toList();
+
     static Dust dust(Ground g) { return DUSTS.get(g.ordinal()); }
 
     /**

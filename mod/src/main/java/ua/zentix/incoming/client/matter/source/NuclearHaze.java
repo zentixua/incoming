@@ -25,23 +25,28 @@ public final class NuclearHaze {
 
     private NuclearHaze() {}
 
-    /** Wave of {@code kt} kilotons {@code hob} m above the ground, air visibility {@code visibilityM}, from the crater's edge {@code inner} m out. */
-    public static MatterSource wave(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {
-        return new MatterSource(List.of(), GroundWave.nuclear(kt, Math.max(0, hob), surfaceBurst, visibilityM, inner));
+    /** Wave of {@code kt} kilotons {@code hob} m above the ground, air visibility {@code visibilityM}, from the crater's edge {@code inner} m out; {@code sea}: over water alone. */
+    public static MatterSource wave(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner, boolean sea) {
+        return new MatterSource(List.of(), GroundWave.nuclear(kt, Math.max(0, hob), surfaceBurst, visibilityM, inner, sea));
     }
 
-    /** The wave of a detonation in the game: its front, its map scale, its ground. */
-    public static MatterSource wave(Detonation d) {
-        return new MatterSource(List.of(), metres(d).scaled(d.scale(), r -> d.arrivalTicks(d.slantOf(r)) / 20));
+    /** The same over land. */
+    public static MatterSource wave(double kt, double hob, boolean surfaceBurst, double visibilityM, double inner) {
+        return wave(kt, hob, surfaceBurst, visibilityM, inner, false);
+    }
+
+    /** The wave of a detonation in the game: its front, its map scale, its ground; {@code sea}: the burst is over water. */
+    public static MatterSource wave(Detonation d, boolean sea) {
+        return new MatterSource(List.of(), metres(d, sea).scaled(d.scale(), r -> d.arrivalTicks(d.slantOf(r)) / 20));
     }
 
     /** Its dust still in the air at age {@code age}, s, for a viewer who comes then ({@link GroundWave#left}): lifted at once at that age. */
-    public static Front left(Detonation d, double age) {
-        return GroundWave.left(metres(d), age / d.scale()).scaled(d.scale(), r -> age);
+    public static Front left(Detonation d, boolean sea, double age) {
+        return GroundWave.left(metres(d, sea), age / d.scale()).scaled(d.scale(), r -> age);
     }
 
-    private static Front metres(Detonation d) {
-        return wave(d.yieldKt(), d.hobMetres(), d.surface(), d.visibility(), d.surface() ? CraterModel.radius(d.yieldKt(), CraterModel.Soil.DRY) : 1).wave();
+    private static Front metres(Detonation d, boolean sea) {
+        return wave(d.yieldKt(), d.hobMetres(), d.surface(), d.visibility(), d.surface() ? CraterModel.radius(d.yieldKt(), CraterModel.Soil.DRY) : 1, sea).wave();
     }
 
     /**
