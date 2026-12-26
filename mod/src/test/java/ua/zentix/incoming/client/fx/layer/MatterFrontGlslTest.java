@@ -48,4 +48,23 @@ class MatterFrontGlslTest {
             assertEquals(1, kept(f, 1, 1, 1), 1e-6, "clear air");
         }
     }
+
+    /** Past the volume's last slice all smoke stood before the fire: a mushroom's dark column over its ball, seen from ten kilometres. */
+    @Test
+    void theVolumeReachesABurstSeenFromTenKilometres() throws IOException {
+        Path engine = Path.of("matter/src/main");
+        int slices = number(engine.resolve("java/ua/zentix/matter/MatterPicture.java"), "FRONT_SLICES = (\\d+)");
+        double end = Math.pow(2, (slices - 1) * 12 / 31.) - 1, slice = Math.pow(2, 12 / 31.);
+        assertTrue(end > 10_000 * slice, "last slice at " + end + " m: a face is read a slice before itself, and the world behind it");
+        for (Path f : READERS) assertEquals(slices, number(f, "\\* 31\\.0? / 12\\.0? \\+ 0?\\.5\\) / (\\d+)\\."), f + " reads by as many slices");
+        String march = Files.readString(engine.resolve("resources/assets/matter/shaders/march.csh"));
+        assertEquals(2, march.split("slice < " + slices + "\\b", -1).length - 1, "march.csh fills them all");
+        // how far rays go for it, and where the world behind a fire is read
+        for (var at : Map.of(engine.resolve("resources/assets/matter/shaders/march.csh"), "end = (\\d+)\\.; j", Path.of("src/main/resources/assets/incoming/shaders/core/fx.fsh"), "min\\(world, (\\d+)\\.0\\)",
+                READERS.get(2), "w = front\\(on, (\\d+)\\.0\\)").entrySet()) assertEquals(end, number(at.getKey(), at.getValue()), 100, at.getKey() + " goes to the last slice");
+    }
+
+    private static int number(Path file, String what) throws IOException {
+        var m = java.util.regex.Pattern.compile(what).matcher(Files.readString(file)); assertTrue(m.find(), file + " holds no " + what); return Integer.parseInt(m.group(1));
+    }
 }

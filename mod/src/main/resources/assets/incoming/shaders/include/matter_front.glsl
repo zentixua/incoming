@@ -9,7 +9,7 @@ vec3 matterShown(vec3 c) {
     return c;
 }
 vec4 matterAt(sampler3D front, vec2 uv, float len) {
-    return textureLod(front, vec3(uv, (log2(len + 1.0) * 31.0 / 12.0 + 0.5) / 32.0), 0.0);
+    return textureLod(front, vec3(uv, (log2(len + 1.0) * 31.0 / 12.0 + 0.5) / 37.0), 0.0);
 }
 vec4 matterFront(sampler3D front, vec2 uv, float len) {
     vec4 v = matterAt(front, uv, len);
