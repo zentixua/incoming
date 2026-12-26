@@ -69,7 +69,8 @@ holes between, and a young cap in cells of 64 m is a tenth wider than its law.
 matter has no structure left at its scale (measured difference from its average) or when its cell is under half a pixel.
 Within about 48 m of the eye, matter among blocks is kept at 1 m so walls and doors hold where the player can see them.
 When the budget is full, the bricks with the smallest value on screen coarsen first. The budget is a number of cells, so
-the memory and the time of a step have a ceiling whatever the raid.
+the memory and the time of a step have a ceiling whatever the raid. The cells grow by a tenth a step, too slowly for a great burst, whose first step may ask for ten times the bricks there are: what was
+asked first then had them all, and the fireball's smoke stood as a square in its middle. Such a step asks again in larger cells before it reads anything (`MatterEngine.fit`; CI: `run.sh surge crowd=1`).
 
 ## 4. One step
 All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
@@ -254,6 +255,7 @@ good look that does not fit is shown with its numbers, not cut.
 
 One strike may be up to 15 % slower than the closed-form shapes of 3.15.2 where it looks clearly better. Strict: the engine makes no single frame more
 than about 8 ms longer, strikes landing included; that is a matter of spreading work.
+The one exception is the second after a great burst, whose flash fills the picture: up to 16 ms (`Matter.BLIND`), or its smoke stood still for a second and then came at once.
 
 Memory is counted without the frames of a view (117 MB at 2560 × 1600), and all of it is freed in clean air: `matter/picture.md`.
 

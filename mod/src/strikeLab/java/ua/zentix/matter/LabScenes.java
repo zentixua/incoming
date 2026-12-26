@@ -301,7 +301,15 @@ final class LabScenes {
         float far = f(set, "dist", 1500), v = f(set, "v", 200), eye = f(set, "stand", 28), dt = f(set, "dt", .05f), from = f(set, "from", 2.5f); int n = 40; double[] r = new double[n], at = new double[n], one = new double[n], top = new double[n], none = new double[n], fine = new double[n], ahead = new double[n], up = new double[n];
         for (int i = 0; i < n; i++) { r[i] = 50 + i * (far + 600) / n; at[i] = r[i] / v; one[i] = f(set, "lasts", .86f); top[i] = f(set, "top", 25); fine[i] = i == n - 1 ? 0 : f(set, "dust", 8); ahead[i] = f(set, "ahead", 50); up[i] = f(set, "up", 50); }
         e.eye(0, eye, 0); lab.light = MatterLab.Light.make("fire", -.45f, f(set, "sun", .2f), -1, new float[]{2.6f, 1.15f, .3f}, new float[]{.13f, .115f, .1f}, new float[]{.45f, .33f, .2f}, f(set, "bright", 1)); if (set.containsKey("light")) lab.light = MatterLab.Light.of(set.get("light"));
-        double comes = far / v; e.wave(new ua.zentix.matter.source.Front(r, at, one, top, List.of(w.ground), new double[][]{fine}, new double[][]{none}, new double[][]{none}, none, 60).thrown(ahead, up).of(List.of(Dust.of("turned soil", .44, .32, .20))), 0, -far, comes - from, 5);
+        double comes = far / v; e.wave(new ua.zentix.matter.source.Front(r, at, one, top, List.of(w.ground), new double[][]{fine}, new double[][]{none}, new double[][]{none}, none, 60).thrown(ahead, up).of(List.of(Dust.of("turned soil", .26, .19, .12))), 0, -far, comes - from, 5);
+        if (f(set, "crowd", 0) > 0) {      // a first step that comes late meets most of a near front at once: every place it asks for must have its brick
+            e.step(dt, List.of()); boolean good = e.bricksInUse() < .9 * e.grid.slots; System.out.printf(Locale.ROOT, "%s: %d bricks of %d, cells %.1f times coarser%n", good ? "crowd" : "FAILED crowd", e.bricksInUse(), e.grid.slots, e.tight()); System.exit(good ? 0 : 1);
+        }
+        if (set.containsKey("film")) {     // from the saved state on, so many seconds as the game draws them, frame after frame with its past
+            LabState.load(e, new File(set.get("film"))); float fps = f(set, "fps", 30), crop = f(set, "crop", 50); double begin = e.time(); Clock clock = new Clock(lab, t -> List.of()); float[] c = {0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, crop}, was = null;
+            for (int k = 0; k < f(set, "seconds", .5f) * fps; k++) { clock.frame(begin + k / (double) fps, 1 / fps, dt); var i = lab.frame(c, was, k, 1 / fps, true); was = c; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", k))); }
+            System.exit(0);
+        }
         String[] shots = set.getOrDefault("shots", "-1,-.7,-.5,-.3,-.1,.1,.3,.6").split(","); int shot = 0; lab.frames = (int) f(set, "frames", 3); long t0 = System.nanoTime();
         if (set.containsKey("state")) { for (String t : set.get("state").split(",")) { LabState.load(e, new File(t)); lab.shoot(0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, f(set, "crop", 50)); lab.save("surge", 2); } System.exit(0); }
         if (f(set, "check", 0) > 0) {     // by the film: first ahead, then up, then it stands; the times are those of the table in ages()
