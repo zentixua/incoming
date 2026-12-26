@@ -46,7 +46,7 @@ public final class Matter {
     /** Seconds of one step of the flow while an event is early; afterwards the air is slow enough for two of them at once. */
     static final float STEP = .05f;
     /** Seconds in which a cloud gets its shape: in double steps from the start it ends 18 % lower, from 2 s on within 1 % (lab, 15 s), and a blast's
-     * smoke in a house moves as evenly between frames in them as in short ones ({@code jumps.py}: .080 and .085 of the mean). A great burst's air is fast for longer. */
+     * smoke in a house moves as evenly between frames in them as in short ones ({@code jumps.py}: .080 and .085 of the mean). A great burst's air is fast for longer, and so is a jet's ({@link MatterEngine#violent}). */
     static final double EARLY = 2, GREAT = 4;
 
     /** Whether something of this age, s, needs the short steps; {@code wave}: when its front has passed the eye. */
@@ -655,9 +655,9 @@ public final class Matter {
         if (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to())) for (int k = 0; ; k++) {
             if (whole && k > 0) { through(opened); if (engine.busy()) break; made = true; }
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
-            engine.law.finest = coarse ? 2 : 0;
+            engine.law.finest = coarse ? 2 : 0; boolean violent = engine.violent(2 * STEP);
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
-            step = coarse || !past && !EXACT && behind > LAG || events.stream().noneMatch(s -> !s.steady && early(s.age(t, now), s.vast, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z)))) ? 2 * STEP : STEP;
+            step = coarse || !past && !EXACT && behind > LAG || events.stream().noneMatch(s -> !s.steady && early(s.age(t, now), s.vast || violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z)))) ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
             // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
             if (whole && step == STEP && Pairs.begins(now, t + STEP, false)) step = 2 * STEP;

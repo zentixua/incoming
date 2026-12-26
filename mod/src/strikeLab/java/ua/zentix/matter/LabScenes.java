@@ -404,7 +404,7 @@ final class LabScenes {
         boolean again = false;
         while (e.time() < end + 1e-3) {
             // the first seconds need the short steps
-            float dt = e.time() >= calm ? 2 * first : scene.equals("cell") && !set.containsKey("dt") ? Matter.indoors(e.time()) : first; List<Release> now = strikes.now(e, dt);
+            float dt = e.time() >= (e.violent(2 * first) ? Math.max(calm, Matter.GREAT) : calm) ? 2 * first : scene.equals("cell") && !set.containsKey("dt") ? Matter.indoors(e.time()) : first; List<Release> now = strikes.now(e, dt);
             if (bench) org.lwjgl.opengl.GL11C.glFinish();
             long b0 = System.nanoTime(); e.step(dt, now); n++;
             if (bench) {
