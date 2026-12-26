@@ -6,10 +6,15 @@ import ua.zentix.matter.source.Front;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
+import ua.zentix.incoming.nuclear.model.Fragility;
 import ua.zentix.incoming.nuclear.model.HobBlast;
+import ua.zentix.incoming.nuclear.model.ThermalModel;
 import ua.zentix.incoming.nuclear.model.WaterModel;
+import ua.zentix.incoming.nuclear.world.RuinPlanner;
 import ua.zentix.base.api.StandardAtmosphere;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.DoublePredicate;
 
 /**
@@ -35,32 +40,87 @@ public final class GroundWave {
         double inside = Math.max(inner, 1), outer = reach(kt, hob, surfaceBurst, visibilityM);
         if (!(outer > inside)) outer = inside * 2;
         int kinds = Ground.values().length;
-        double[] r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES];
+        double[] r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES], up = new double[NODES];
         double[][] fine = new double[kinds][NODES], coarse = new double[kinds][NODES], mist = new double[kinds][NODES];
         for (int i = 0; i < NODES; i++) {
             r[i] = inside * Math.pow(outer / inside, i / (NODES - 1.0));
             arrival[i] = HobBlast.arrivalSeconds(r[i], hob, kt);
             DustModel.Place at = new DustModel.Place(r[i], hob, kt, surfaceBurst, visibilityM);
             duration[i] = at.positive();
-            top[i] = at.first();
             // the last node ends the table: nothing beyond it, and no step there
             if (i == NODES - 1) continue;
             // the layer over heated ground grows to b² = 2(1 + 2A)·H/(ρ·c_p·Γ): the heat H back from its top b
             heat[i] = KINEMATIC * at.buoyant() * at.buoyant();
             double wind = BlastModel.windSpeed(HobBlast.psi(r[i], hob, kt) * BlastModel.KPA_PER_PSI) * Math.sqrt(HobBlast.alongGround(r[i], hob, kt));
+            top[i] = crest(wind, duration[i]);
+            up[i] = thrown(wind);
+            double litter = LITTER * DustModel.destroyed(HobBlast.psi(r[i], hob, kt)), bared = bared(r[i], hob, kt, surfaceBurst, visibilityM);
             for (Ground g : Ground.values()) {
                 DustModel.Surface s = g.nuclear();
                 if (g != Ground.WATER && s == null) continue;
-                double kg = g == Ground.WATER ? 0 : at.mass(s);
+                double kg = g == Ground.WATER ? 0 : g == Ground.SOIL ? at.mass(s) + (at.mass(DustModel.Surface.COVERED) - at.mass(s)) * bared : at.mass(s);
                 // spray comes as optical depth already
                 Amounts a = g == Ground.WATER ? Amounts.matter(0, 0, 0, SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind)) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
+                double loose = g == Ground.TURF ? litter : g == Ground.SOIL ? litter * bared : 0;
                 int k = g.ordinal();
-                fine[k][i] = a.fine();
-                coarse[k][i] = a.coarse();
+                fine[k][i] = a.fine() + loose * HANGS;
+                coarse[k][i] = a.coarse() + loose * (1 - HANGS);
                 mist[k][i] = a.mist();
             }
         }
-        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S);
+        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S).thrown(up, up).of(DUSTS);
+    }
+
+    /**
+     * Dust of each kind of ground in a wave: dark damp earth with its litter, a town's crumbs with soot and earth in them, not the pale fines a crater throws. presentation: the
+     * wall of Silo S3E09 is of one dark brown over fields and houses, day and evening. Snow and spray are as they are.
+     */
+    private static final List<Dust> DUSTS = Arrays.stream(Ground.values()).map(g -> switch (g) {
+        case TURF, SOIL -> Dust.of("wave", .27, .18, .10);
+        case TOWN, STONE -> Dust.of("wave town", .30, .26, .21);
+        case BRICK -> Dust.of("wave brick", .30, .21, .15);
+        case WOOD -> Dust.of("wave wood", .27, .19, .11);
+        case SAND -> Dust.of("wave sand", .42, .33, .20);
+        case SNOW, WATER -> g.dust;
+    }).toList();
+
+    /** The dust of ground {@code g} in the wave, and in all that stands up behind it. */
+    static Dust dust(Ground g) { return DUSTS.get(g.ordinal()); }
+
+    /**
+     * Depth from above of what the wave takes from a meadow or a wood besides the soil its roots hold: dead grass, leaf mould, ash of the flash, crumbs of torn turf, where all
+     * that stands breaks ({@link DustModel#destroyed}, the law of a town's debris). presentation: the wall of Silo S3E09 is opaque over grass and trees alike. Some half a
+     * millimetre of ground. Nearly all of it is coarse and falls within a minute; share {@code HANGS} is the haze that stays.
+     */
+    static final double LITTER = 10, HANGS = .2;
+    /**
+     * Fastest throw of the dust behind the front, m/s (est.: nearer to the burst the wind outruns what grains can follow in the tenths of a second it takes), and for what share of
+     * the positive phase it flies up. presentation: Silo S3E09, 50 m/s and .5 s where the law gives 50 m/s and .86 s.
+     */
+    private static final double FASTEST = 90, FLIES = .58;
+
+    /** Speed the dust is thrown with, along the wave and then up, by the wind at the ground behind the front, m/s. */
+    static double thrown(double wind) {
+        return wind / Math.pow(1 + Math.pow(wind / FASTEST, 4), .25);
+    }
+
+    /** Crest of the wall the throw leaves, m. */
+    static double crest(double wind, double positive) {
+        return Math.max(1, FLIES * positive * thrown(wind));
+    }
+
+    /** Share of a meadow that is bare earth without any burst (est.). */
+    private static final double BARE = .01;
+
+    /**
+     * Share of the bare earth met at {@code r} m that was turf until this same burst's light or wave bared it ({@link RuinPlanner#BURN_Q}, {@link RuinPlanner#STRIP_PSI}): the
+     * client learns of it before the wave is there. Its roots still hold it, so it gives turf's dust: as a dry field it hid a meadow a kilometre from 15 kt for minutes in
+     * dust fifty times as thick. (est.: a ploughed field that near is taken for turf too.)
+     */
+    static double bared(double r, double hob, double kt, boolean surfaceBurst, double visibilityM) {
+        double q = ThermalModel.fluenceCalPerCm2(Math.max(1, Math.hypot(r, hob)), kt, surfaceBurst, visibilityM);
+        double of = Math.max(Fragility.probability(q, RuinPlanner.BURN_Q, RuinPlanner.BURN_BETA), Fragility.probability(HobBlast.psi(r, hob, kt), RuinPlanner.STRIP_PSI, RuinPlanner.STRIP_BETA));
+        return of / (of + BARE);
     }
 
     /**
@@ -107,6 +167,6 @@ public final class GroundWave {
                 m[k][i] = k == water ? 0 : mist[k][i] * fines;
             }
         }
-        return new Front(w.r(), when, lasts, high, w.kinds(), f, c, m, new double[n], w.warm());
+        return new Front(w.r(), when, lasts, high, w.kinds(), f, c, m, new double[n], w.warm()).of(w.dusts());
     }
 }

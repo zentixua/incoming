@@ -154,9 +154,10 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 ## Flash layer (`FlashScorch`)
 - Artem's decision: everything light does to the world happens with the flash; the wave only supplies pressure. One
   independent job per detonation (`NuclearWorld.scorches`); errors remove the job.
-- Visible units due within `URGENT_TICKS` run after seen ruins, before craters, earliest deadline first (deadline = tick
-  before the ruin tick: player-distance order would put ground zero last; `urgentWritesEarliestDeadlineFirst`,
-  `FlashScorchOrderTest`); unseen layers after unseen ruins.
+- Visible units run after seen ruins, before craters: those due within `URGENT_TICKS` first, earliest deadline first (deadline =
+  tick before the ruin tick: player-distance order would put ground zero last; `urgentWritesEarliestDeadlineFirst`,
+  `FlashScorchOrderTest`), then the rest of the view (`flashMarksTheWholeViewAtOnce`: else the ground burns in squares just before
+  the dust wall); unseen layers after unseen ruins.
   The layer has its own clock kinds: on a shared estimate it starved (`flashLayerBeatsABusyLane`, `nuke_flash_busy`); a
   kind refused by its own estimate halves per tick (`WorkClock.STARVED_DECAY`, `starvedKindRecovers`).
 - Per chunk the ruins' own 5×5 window (a 3×3 one disagreed with ruins: `flashScorchesBeforeTheWaveAndRuinsMatch`);

@@ -48,15 +48,15 @@ import java.util.List;
  */
 public final class RuinPlanner {
     /** Pressure stripping turf from half the positions (spread {@link #STRIP_BETA}). */
-    static final double STRIP_PSI = 8;
+    public static final double STRIP_PSI = 8;
     /** Ground light (cal/cm²) burning turf to bare soil at half the positions. */
-    static final double BURN_Q = 15;
+    public static final double BURN_Q = 15;
     /** Light leaving scorch, charred litter (podzol), at half the positions. */
     static final double CHAR_Q = 30;
     /** Light burning half the above-ground plants (grass, flowers, bushes, crops) and melting snow layers. */
     static final double PLANT_Q = 6;
     /** Damage-curve spread (lognormal): pressure more even, scorch patches widest. */
-    static final double STRIP_BETA = 0.25, BURN_BETA = 0.35, CHAR_BETA = 0.45, PLANT_BETA = 0.4;
+    public static final double STRIP_BETA = 0.25, BURN_BETA = 0.35, CHAR_BETA = 0.45, PLANT_BETA = 0.4;
     /** Fraction of burned plants leaving dead bush. */
     static final double DEAD_BUSH = 0.08;
     /** World-noise layers: different consequences, different patches. */

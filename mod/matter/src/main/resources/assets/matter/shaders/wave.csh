@@ -12,7 +12,7 @@ layout(rgba16f, binding = 1) uniform image3D O2;
 // Rounded by chance: thin dust far out lifts less than half a part a cell and step, and to the nearest all of it went uncounted.
 layout(std430, binding = 3) buffer Lifted { uint low, high; };
 shared uint gL, gW;       // parts, and whole 32 m2: a coarse group under a great wave lifts more than one word of parts holds
-uniform vec4 KIND[12];     // by ground: red, blue of its dust; share that is mist, share of the heat it took that it gives back
+uniform vec4 KIND[16];     // by ground: red, blue of its dust; share that is mist, share of the heat it took that it gives back
 float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - exp(-2. * x) * (y * y / 2. - y / 2. + .25)) / .216166; } // DustModel.lifted
 const float LOW = .25;     // presentation: dust that is thrown is born in this lowest part of its layer, a cell at least, and the air carries it to the crest
 void lift() {

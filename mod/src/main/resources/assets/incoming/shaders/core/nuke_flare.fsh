@@ -7,6 +7,10 @@ in vec2 texCoord0;
 in vec4 vertexColor;
 
 uniform vec4 ColorModulator;
+uniform vec2 ScreenSize;
+// the matter engine's picture (MatterPass.bindFront: its own texture unit), and how far it is shown, 0 none
+uniform sampler2D MatterSeen;
+uniform float MatterFrontOn;
 
 out vec4 fragColor;
 
@@ -17,6 +21,10 @@ float flare(float r) {
 
 void main() {
     float a = flare(length(texCoord0 * 2.0 - 1.0));
+    // presentation: over smoke and dust the eye's own image reads as a lamp shining through them, so they hide it
+    if (MatterFrontOn > 0.0) {
+        a *= mix(1.0, clamp(textureLod(MatterSeen, gl_FragCoord.xy / ScreenSize, 0.0).a, 0.0, 1.0), MatterFrontOn);
+    }
     if (a <= 0.0) {
         discard;
     }

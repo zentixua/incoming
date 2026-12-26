@@ -63,6 +63,15 @@ vec4 before(vec2 uv, float g, float e, vec4 c) {
     vec3 light = clamp((a.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.);
     return vec4(c.rgb * light, keptBefore(a.a, w.a, c.a));
 }
+// The part before the face at g of a cloud that is not the engine's, with the engine's own gas inside it. A slice of the front volume is a third of its distance deep,
+// so read at the face it holds what stands behind that too, and the gas inside showed on the face, cut square at its bricks. Read a slice and two
+// before the face, and carried on from there: nothing behind it is asked, and dust that goes on up to it still counts.
+vec4 beforeFace(vec2 uv, float g, float e, vec4 c) {
+    const float SLICE = 1.3078;                                 // depth of one slice over the one before (front.glsl: 2^(12/31))
+    vec4 a = matterBefore(uv, max(g / SLICE, 0.)), b = matterBefore(uv, max(g / (SLICE * SLICE), 0.)), w = matterBefore(uv, e);
+    vec3 light = clamp((2. * a.rgb - b.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.);
+    return vec4(c.rgb * light, keptBefore(clamp(a.a * a.a / max(b.a, 1e-4), w.a, 1.), w.a, c.a));
+}
 // The part of the picture c before the flame at distance g, as the rays around saw it: smoke a step before a flame and a step behind it are
 // one to the coarse front volume, and flames shone through smoke in patches. The amount, not its share of the whole: a ray that ends at a
 // block behind the flame has nothing but what is before it, and beside one that goes on drew the block's edge through the flame.
@@ -111,7 +120,7 @@ void main() {
         vec4 x = textureLod(AMONG, uv, 0.);
         if (x.a >= 0. && x.a < .998) {
             stands = face(d); veil = x.a;
-            vec4 a = before(uv, min(stands, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            vec4 a = beforeFace(uv, min(stands, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             own = a.rgb + x.a * (own - a.rgb); others = x.rgb * (a.a - c.a); parted = true;
         }
     }

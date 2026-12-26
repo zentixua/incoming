@@ -1,0 +1,44 @@
+package ua.zentix.incoming.client.matter.source;
+
+import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.nuclear.model.DustModel;
+import ua.zentix.matter.source.Front;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class GroundWaveTest {
+    /** A meadow that this burst's own flash burnt to earth before the wave came gives a meadow's dust; far off bare earth is a field, and there is no step between. */
+    @Test
+    void earthBaredByTheBurstItselfDustsAsTurf() {
+        double kt = 15, seen = 20_000; Front w = GroundWave.nuclear(kt, 0, true, seen, 100);
+        double[] soil = w.fine()[Ground.SOIL.ordinal()], turf = w.fine()[Ground.TURF.ordinal()], r = w.r(); double before = -1;
+        for (int i = 0; i < r.length - 1; i++) {
+            double bared = GroundWave.bared(r[i], 0, kt, true, seen), field = new DustModel.Place(r[i], 0, kt, true, seen).mass(DustModel.Surface.FIELD);
+            if (bared > .98) assertEquals(turf[i], soil[i], .03 * Math.max(turf[i], field * Grains.MIX_FINE), r[i] + " m");
+            if (r[i] > 4000) assertTrue(bared < .05, r[i] + " m: " + bared);
+            if (before >= 0) assertTrue(bared <= before + 1e-9 && before - bared < .5, r[i] + " m: " + before + " to " + bared);
+            before = bared;
+        }
+        assertTrue(GroundWave.bared(945, 0, kt, true, seen) > .98);
+    }
+
+    /** The wall is opaque over a meadow as over a town, stands a tree and a half high and is lower far out; most of its dust falls (Silo S3E09, 15 kt on the ground). */
+    @Test
+    void theWallStandsOverAMeadowToo() {
+        Front w = GroundWave.nuclear(15, 0, true, 20_000, 100); double[] r = w.r(); int turf = Ground.TURF.ordinal(); double was = 0;
+        for (int i = 0; i < r.length - 1; i++) {
+            double depth = w.fine()[turf][i] + w.coarse()[turf][i];
+            if (r[i] < 2000) assertTrue(depth > .05 * DustModel.K_MIX, r[i] + " m: depth " + depth);
+            if (r[i] > 1300 && r[i] < 1700) assertEquals(24, w.top()[i], 4, r[i] + " m");
+            if (r[i] > 1000 && r[i] < 4000 && was > 0) assertTrue(w.top()[i] < was, r[i] + " m");
+            if (r[i] > 1000 && depth > 1) assertTrue(w.fine()[turf][i] < .3 * depth, r[i] + " m: hangs");
+            was = w.top()[i];
+        }
+        for (int i = 0; i < r.length - 1; i++) assertTrue(w.up()[i] > 0 && w.up()[i] == w.ahead()[i], r[i] + " m: thrown ahead and up");
+        assertEquals("wave", w.dusts().get(turf).name());
+        assertEquals("wave", GroundWave.left(w, 30).dusts().get(turf).name(), "one who comes later sees the same dust");
+        assertEquals(49, GroundWave.thrown(50), 2);
+        assertTrue(GroundWave.thrown(550) < 91);
+    }
+}

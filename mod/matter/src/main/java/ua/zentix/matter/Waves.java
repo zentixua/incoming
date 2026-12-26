@@ -185,7 +185,7 @@ final class Waves {
 
     /** Kinds of ground met so far, by their place in the shader's table. */
     private final List<Dust> met = new ArrayList<>();
-    private static final int KINDS = 12;
+    private static final int KINDS = 16;
 
     /** The kind's place in the table. Where it is full, that of the kind nearest in colour among those that behave the same. */
     private int kind(Dust d) {

@@ -312,6 +312,8 @@ public final class Mushroom {
     private static final double FAR = 3.6;
     /** Optical depth through a heap; its lift for each cubic metre, m/s² (est.: carries it up its own height in ten seconds). */
     private static final double THICK = 12, WARM = .5;
+    /** A heap grows out of the ground in so long, s, from so much of its height. Given whole within two seconds they stood as clouds hundreds of metres high about the ball, and hid it. */
+    private static final double SWELLS = 9, FLAT_AT_FIRST = .1;
 
     /**
      * The bank of dust round the foot. The flash heats the ground to a crust that bursts, the wave stirs the hot dust up a moment later, and it billows up by its own heat, here more and there less:
@@ -321,10 +323,14 @@ public final class Mushroom {
         double rf = r.law(1).capR(), near = nearGround(r); if (near <= 0) return List.of(); List<Emitter> all = new ArrayList<>(); java.util.Random random = new java.util.Random(77);
         for (int n = 0; n < HEAPS; n++) {
             double turn = n * 2.39996 + .5 * random.nextDouble(), away = rf * (.4 + (FAR - .4) * Math.sqrt((n + .5) / HEAPS)), wide = rf * (.28 + .2 * random.nextDouble()), at = (1 + away / 500) / r.pace, m = r.scale, area = near * THICK * Math.PI * wide * wide * m * m;
-            Shape heap = Shape.ball(away * Math.cos(turn) * m, .65 * wide * m, away * Math.sin(turn) * m, wide * m);
+            List<Emitter.Key> keys = new ArrayList<>();
+            for (int i = 0; i <= 6; i++) {
+                double grown = i / 6., high = FLAT_AT_FIRST + (1 - FLAT_AT_FIRST) * grown;
+                keys.add(new Emitter.Key(at + SWELLS * grown / r.pace, grown, new Shape(Shape.Kind.BALL, away * Math.cos(turn) * m, .65 * wide * high * m, away * Math.sin(turn) * m, 0, 0, 0, wide * m, 0, wide * high * m)));
+            }
             double lift = WARM * 4 / 3. * Math.PI * wide * wide * wide * Math.pow(m, 4) * r.pace * r.pace;
             Amounts dust = earth.dust(area, .1 * area);
-            all.add(new Emitter(dust.plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)), List.of(new Emitter.Key(at, 0, heap), new Emitter.Key(at + 2.5 / r.pace, 1, heap)), earth.dust, .6, 60 + n));
+            all.add(new Emitter(dust.plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)), keys, GroundWave.dust(earth), .6, 60 + n));
         }
         return all;
     }

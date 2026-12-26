@@ -41,7 +41,7 @@ import java.util.concurrent.Future;
  * remainder: front ruins matter more than distant flash layers, {@link NuclearWorld#tick}). First unit collects
  * in-memory chunks that ruins will reach ({@link ScarQueue#inRange}) and light will mark ({@link #reach}), player-visible
  * first (nearest player first), then others outward from epicenter; visible chunks near their deadline (the tick ruins
- * replace the chunk, {@link #deadline}) also go through the urgent pass ({@link #urgent}); then one unit per chunk for
+ * replace the chunk, {@link #deadline}) go before both ({@link #urgent}); then one unit per chunk for
  * snapshots (detonation
  * ruin cache: same snapshots as ruins) and background layer plan ({@link RuinWorkers}: visible priority for visible
  * chunks); one unit per ready layer writes it like ruins ({@link RuinPlan#applyFlash}: directly to sections, same-tick
@@ -57,10 +57,11 @@ import java.util.concurrent.Future;
  * Order alone did not fix it: the layer ran last in the nuclear lane, on what pulse, front, ruins and craters left, and
  * their heavy units (crater column 3–5 ms, ruin swaps) kept the lane's estimate above the remainder (DIAG, 15 kt at 1.5 km,
  * wave 0.35: first layer unit on tick 104, written layers a median 122 ticks after ignition; full host pack, ruins ending
- * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So player-visible chunks whose deadline is
- * within {@link #URGENT_TICKS} run right after the ruins players see due this tick and before craters and unseen ruins
- * ({@link #workUrgent}, earliest deadline first); the rest, unseen chunks included, still use what ruins leave
- * ({@link #work}): a unit due now comes before a later deadline, and an unseen layer's timing shows to no one, while
+ * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So player-visible chunks run right after the
+ * ruins players see due this tick and before craters and unseen ruins ({@link #workUrgent}): those whose deadline is within
+ * {@link #URGENT_TICKS} first, then the rest. When only the near deadlines ran there, the ground of the whole view burnt square by
+ * square seconds after the flash, right before the dust wall. Unseen chunks use what ruins leave
+ * ({@link #work}): their layer's timing shows to no one, while
  * unseen front ruins lagged 5 ticks behind it (GameTest {@code ruinsPreparedDuringFlightFallWithFront}). Layer units have their own clock estimate
  * ({@link #KIND}): a 0.2 ms layer unit is not refused for a crater column's.
  * <p>
@@ -209,10 +210,9 @@ public final class FlashScorch {
     }
 
     /**
-     * Urgent pass in the nuclear lane, after seen ruins due this tick and before craters and unseen ruins (server thread):
-     * player-visible chunks whose deadline is within {@link #URGENT_TICKS} — first unit (collection), writes whose light has
-     * come, chunks whose window finished reading, submissions — earliest deadline first. Everything else waits for
-     * {@link #work}, after ruins.
+     * Pass of what players see, in the nuclear lane after seen ruins due this tick and before craters and unseen ruins (server thread):
+     * first unit (collection), writes whose light has come, chunks whose window finished reading, submissions. Chunks whose deadline is within
+     * {@link #URGENT_TICKS} go first, earliest deadline first; then the rest of the view, nearest player first. Unseen chunks wait for {@link #work}, after ruins.
      */
     public void workUrgent(ServerLevel level, long now, WorkClock clock) {
         if (order == null && !collect(level, clock)) return;
@@ -225,6 +225,13 @@ public final class FlashScorch {
             int k = byDeadline[nextUrgent];
             if (!started[k] && start(level, ctx, k, clock) == BUSY) return;
             nextUrgent++;
+        }
+        // then the rest of the view, nearest player first ({@link #order}: seen chunks lead it): light marks the ground while the flash still whitens the frame
+        if (!write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, true)) return;
+        if (!retryReading(level, ctx, now, clock, Long.MAX_VALUE, true)) return;
+        while (next < seenCount) {
+            if (!started[next] && start(level, ctx, next, clock) == BUSY) return;
+            next++;
         }
     }
 
@@ -246,7 +253,7 @@ public final class FlashScorch {
      * Write ready layers whose light has come and whose deadline is no later than {@code until} (player-visible ones only
      * when {@code seenOnly}); abandon stuck ones. The urgent pass ({@code seenOnly}) writes earliest deadline first: layers the
      * regular pass submitted nearest player first otherwise kept that order once urgent, and a 4 ms remainder spent on 19
-     * later deadlines left the one due now to its ruins (review of #663). The regular pass writes in submission order.
+     * later deadlines left the one due now to its ruins (review of #663). Without a deadline layers go in submission order.
      * false — lane refused a unit this tick.
      */
     private boolean write(ServerLevel level, RuinContext ctx, ScarQueue scars, ColumnScar.Budget budget, long now, WorkClock clock, long until, boolean seenOnly) {
@@ -262,7 +269,7 @@ public final class FlashScorch {
             if (due[k] > now || ends[k] > until || seenOnly && !seen[k]) continue;
             ready.add(k);
         }
-        if (seenOnly) ready.sort((it.unimi.dsi.fastutil.ints.IntComparator) (x, y) -> Long.compare(ends[x], ends[y]));
+        if (until != Long.MAX_VALUE) ready.sort((it.unimi.dsi.fastutil.ints.IntComparator) (x, y) -> Long.compare(ends[x], ends[y]));
         for (int i = 0; i < ready.size(); i++) {
             int k = ready.getInt(i);
             if (!admits(clock, k)) return false;

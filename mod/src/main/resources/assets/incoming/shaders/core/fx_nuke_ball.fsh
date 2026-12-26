@@ -55,13 +55,50 @@ vec3 airLight(vec3 dir) {
     return pallAirLightOf(dir, PallAirSky, PallAirFog);
 }
 
-vec4 ballSeen(int i, vec3 dir, float end, float pixel) {
+// How far the ball boils, 0..1: smooth at the breakaway of its front, whole after a rise of its own radius (the pattern's frames go by that rise)
+float ballBoils(vec4 look) {
+    return smoothstep(0.0, 0.2, max(look.y, 0.0) / float(textureSize(PallBall, 0).z)) * look.z;
+}
+
+// Knobs of the boiling gas at direction n, 0 in the creases to 1: they roll down over the ball as it rises (presentation; in test films knobs of a
+// fifth of the radius stand on it within a second)
+float ballKnobs(vec4 look, vec3 n) {
+    vec3 p = n * 3.2 + vec3(0.0, max(look.y, 0.0) * 0.05, 0.0);
+    return clamp((0.7 * nukeNoise(p) + 0.3 * nukeCells(p * 4.3 + 31.0) - 0.22) / 0.56, 0.0, 1.0);
+}
+
+// The boiling of the nearest ball on the ray: the share of it left at its torn edge, and how much colder its creases and its rim are, mixed with cold air. The creases bite
+// into the edge by a seventh of the radius. Only of the nearest, and so once a pixel: in the loop over the balls AMD's compiler lays it out four times
+vec2 ballBoiling(vec3 dir) {
+    int i = -1;
+    for (int k = 0; k < 4; k++) {
+        // a little wider than the ball: pixels its edge covers in part lie outside it, and stood as a dotted ring
+        vec3 c = cross(NukeAt[k].xyz, dir);
+        if (dot(c, c) < 1.05 * NukeAt[k].w * NukeAt[k].w && dot(NukeAt[k].xyz, dir) > 0.0) i = k;
+    }
+    if (i < 0) return vec2(1.0);
+    vec4 at = NukeAt[i], look = NukeLook[i];
+    float boils = ballBoils(look), along = dot(at.xyz, dir), gone = along - sqrt(max(at.w * at.w - dot(at.xyz, at.xyz) + along * along, 0.0));
+    if (boils <= 0.0 || gone <= 0.0) return vec2(1.0);
+    vec3 to = dir * along - at.xyz;
+    float off = length(to) / at.w, edge = 1.0, knobs = 1.0;
+    vec3 n = to / max(length(to), 1e-3);
+    for (int k = 0; k < 2; k++) {
+        knobs = ballKnobs(look, n);
+        if (k == 0) edge = 1.0 - 0.15 * boils * (1.0 - knobs);
+        n = normalize(dir * gone - at.xyz);
+    }
+    return vec2(1.0 - smoothstep(edge - 0.05 * boils - 1e-4, edge, off), 1.0 - boils * (0.16 * (1.0 - knobs) + 0.10 * smoothstep(0.55, 1.0, off / edge)));
+}
+
+vec4 ballSeen(int i, vec3 dir, float end, float pixel, vec2 boil) {
     vec2 b = nukeBall(NukeAt[i], dir, pixel);
-    float a = b.y * NukeLook[i].x;
+    float a = b.y * nukeBallStands(NukeAt[i], NukeLook[i].x, dir);
     if (a <= 0.0 || b.x > end) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 n = dir * b.x - NukeAt[i].xyz;
     if (b.x <= 0.0) n = dir;
-    vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], normalize(n)));
+    vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], normalize(n)) * boil.y);
+    a *= boil.x;
     float air = pallAir(PallAir, b.x, dir.y), key = dot(NukeGlow[i].rgb, PALL_LUMA) * air;
     vec3 film = nukeFilm3(e * (air * NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y)));
     vec3 frame = pallLinear3(pallShown(e * (air * NukeExposure.x), 1.0));
@@ -100,11 +137,12 @@ void main() {
     float pixel = length(normalize(next.xyz / next.w) - dir);
     float end = pallScene(texelFetch(Sampler0, full, 0).r) / max(dot(dir, PallForward), 1e-3);
     vec4 seen = vec4(0.0, 0.0, 0.0, 1.0);
+    vec2 boil = ballBoiling(dir);
     // the farthest detonation first; the ball stands inside its shell
     for (int i = 0; i < 4; i++) {
         vec4 hit = nukeShell(NukeAt[i], NukeLook[i], NukeShell[i], dir, end);
         seen = over(shellSeen(i, dir, hit.z, hit.w), seen);
-        seen = over(ballSeen(i, dir, end, pixel), seen);
+        seen = over(ballSeen(i, dir, end, pixel, boil), seen);
         seen = over(shellSeen(i, dir, hit.x, hit.y), seen);
     }
     if (!pallValid(seen)) seen = vec4(0.0, 0.0, 0.0, 1.0);
