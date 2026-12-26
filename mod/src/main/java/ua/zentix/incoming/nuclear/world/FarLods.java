@@ -393,17 +393,18 @@ public final class FarLods {
             return;
         }
         feedRings(level, now);
-        int room = DhUpdates.room(level) - reading.size();
+        int room = DhUpdates.room(level) - reading.size(), ruinRoom = DhUpdates.ruinRoom(level) - reading.size();
         NuclearWorld nuclear = NuclearWorld.get(level);
         NuclearEvents events = NuclearEvents.get(level);
         int started = 0, visits = 0;
         // ruins first, then trace; light gets remainder, at least quarter of visits: ruin requests awaiting plans
         // rotate round-robin
         int ruinVisits = Math.min(ruinQueue.size(), lightQueue.isEmpty() ? VISITS : VISITS - VISITS / 4);
-        for (int n = ruinVisits; n > 0 && started < PER_TICK && reading.size() < READS && room > 0; n--) {
+        for (int n = ruinVisits; n > 0 && started < PER_TICK && reading.size() < READS && ruinRoom > 0; n--) {
             visits++;
             if (visit(level, ruinQueue, nuclear, events, now)) {
                 started++;
+                ruinRoom--;
                 room--;
             }
         }

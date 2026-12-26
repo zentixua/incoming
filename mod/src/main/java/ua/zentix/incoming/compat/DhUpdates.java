@@ -65,8 +65,8 @@ public final class DhUpdates {
     private final Long2LongOpenHashMap later = new Long2LongOpenHashMap();
     /** Marks in {@link #due} that the chunk's next change takes along ({@link #markUnlessMore}). */
     private final LongOpenHashSet lone = new LongOpenHashSet();
-    /** Those of {@link #due} where something tall has fallen ({@link #markFallen}). */
-    private final LongOpenHashSet fallen = new LongOpenHashSet();
+    /** Those of {@link #due} where something tall has fallen, and by how many blocks ({@link #markFallen}). */
+    private final Long2IntOpenHashMap fallen = new Long2IntOpenHashMap();
     /** Chunk → tick of the last send (older than {@link #RESEND} — forgotten). */
     private final Long2LongOpenHashMap sent = new Long2LongOpenHashMap();
     /** At most four asynchronous reads; marks remain pending until a fresh copy is delivered. */
@@ -200,8 +200,7 @@ public final class DhUpdates {
         if (u == null) return;
         mark(level, pos, at);
         if (lowered <= 0) return;
-        VoxyLods.fell(level, pos.toLong(), lowered);
-        u.fallen.add(pos.toLong());
+        u.fallen.put(pos.toLong(), Math.max(lowered, u.fallen.get(pos.toLong())));
         u.due.putAndMoveToFirst(pos.toLong(), u.due.get(pos.toLong()));
     }
 
@@ -230,8 +229,17 @@ public final class DhUpdates {
      * VoxyLods#room}).
      */
     public static int room(ServerLevel level) {
+        return room(level, VoxyLods.room(level));
+    }
+
+    /** The same for copies with ruins: grass and soot do not take their room. */
+    public static int ruinRoom(ServerLevel level) {
+        return room(level, VoxyLods.fallenRoom(level));
+    }
+
+    private static int room(ServerLevel level, int voxy) {
         DhUpdates u = active(level);
-        return u == null ? 0 : Math.max(0, Math.min(OFFER_LIMIT - u.offered.size(), VoxyLods.room(level) - u.offered.size()));
+        return u == null ? 0 : Math.max(0, Math.min(OFFER_LIMIT, voxy) - u.offered.size());
     }
 
     /**
@@ -242,7 +250,8 @@ public final class DhUpdates {
     public static void offer(ServerLevel level, ChunkAccess chunk) {
         DhUpdates u = active(level);
         if (u == null) return;
-        if (chunk instanceof LodSections.DiskCopy d && d.lowered > 0) u.offered.addFirst(chunk);
+        // a chunk's copies go in their order: an older one after it would undo it
+        if (chunk instanceof LodSections.DiskCopy d && d.lowered > 0 && !u.offeredCount.containsKey(chunk.getPos().toLong())) u.offered.addFirst(chunk);
         else u.offered.add(chunk);
         u.offeredCount.addTo(chunk.getPos().toLong(), 1);
         u.offeredTotal++;
@@ -341,7 +350,10 @@ public final class DhUpdates {
         // less than RESEND ticks ago (as a held copy or as a previous collected one) — to the end: DH would skip it
         // silently
         for (int i = 0, n = offered.size(); most > 0 && i < n; i++) {
-            if (budget <= 0 && !(offered.peek() instanceof LodSections.DiskCopy d && d.lowered > 0)) break;
+            if (budget <= 0 && !(offered.peek() instanceof LodSections.DiskCopy d && d.lowered > 0)) {
+                offered.add(offered.poll());
+                continue;
+            }
             ChunkAccess c = offered.poll();
             long key = c.getPos().toLong();
             if (sent.containsKey(key) && now - sent.get(key) < RESEND) {
@@ -364,7 +376,10 @@ public final class DhUpdates {
             Long2LongMap.Entry e = it.next();
             scanned++;
             long key = e.getLongKey();
-            if (budget <= 0 && !fallen.contains(key)) continue;
+            if (budget <= 0 && !fallen.containsKey(key)) {
+                notYet.add(key);
+                continue;
+            }
             long at = Math.max(e.getLongValue(), sent.containsKey(key) ? sent.get(key) + RESEND : Long.MIN_VALUE);
             if (at > now) {
                 e.setValue(at);
@@ -404,11 +419,12 @@ public final class DhUpdates {
             }
             it.remove();
             lone.remove(key);
-            fallen.remove(key);
+            int lowered = fallen.remove(key);
             if (later.containsKey(key)) {
                 long next = later.remove(key);
                 if (next > now) pending.add(key, next);
             }
+            if (lowered > 0) VoxyLods.fell(level, key, lowered);
             sink.overwrite(level, chunk);
             sent.put(key, now);
             sentTotal++;

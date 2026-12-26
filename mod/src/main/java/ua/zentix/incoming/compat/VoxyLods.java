@@ -430,7 +430,7 @@ public final class VoxyLods {
     }
 
     /** Built copy: recipient and earliest world tick for delivery ({@code notBefore}). */
-    private record Built(ResourceKey<Level> dimension, long chunk, @Nullable byte[] data, List<UUID> to, long notBefore) {}
+    private record Built(ResourceKey<Level> dimension, long chunk, @Nullable byte[] data, List<UUID> to, long notBefore, int lowered) {}
 
     /** The connection's viewer, for acknowledgements handled on its network thread. */
     private static final AttributeKey<Viewer> VIEWER = AttributeKey.valueOf("incoming:voxy_lods");
@@ -440,6 +440,9 @@ public final class VoxyLods {
     private final ConcurrentLinkedQueue<Built> built = new ConcurrentLinkedQueue<>();
     /** Built copies whose time has not yet come (heavy-zone copies wait for the wave front). */
     private final List<Built> held = new ArrayList<>();
+    private long heldBytes;
+    /** By how many blocks a loaded chunk's top has fallen, told right before its {@link #send}. */
+    private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap fell = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
     /** Copies being built (their queue space is already reserved for {@link #room}). */
     private int building;
     /** The last of each chunk's copies being built, by world. Server thread. */
@@ -471,9 +474,10 @@ public final class VoxyLods {
         return room(level, FALLEN_BYTES);
     }
 
-    /** The top of a chunk has fallen by {@code blocks} where it fell most: its copy goes before those of grass and soot. Server thread. */
+    /** The top of a loaded chunk, whose {@link #send} comes next, has fallen by {@code blocks} where it fell most: its copy goes before those of grass and soot. Server thread. */
     static void fell(ServerLevel level, long chunk, int blocks) {
-        for (Viewer viewer : get(level.getServer()).viewers.values()) if (viewer.dimension == level.dimension()) viewer.fell(chunk, blocks);
+        VoxyLods v = get(level.getServer());
+        if (v.levels.contains(level.dimension())) v.fell.put(chunk, blocks);
     }
 
     private static int room(ServerLevel level, long full) {
@@ -481,10 +485,10 @@ public final class VoxyLods {
         long free = Long.MAX_VALUE;
         for (Map.Entry<UUID, Viewer> e : v.viewers.entrySet()) {
             Viewer viewer = e.getValue();
-            if (viewer.dimension == level.dimension()) free = Math.min(free, (full - viewer.bytes) / (viewer.queue.size() < ENOUGH ? CHUNK_BYTES : viewer.bytes / viewer.queue.size()));
+            if (viewer.dimension == level.dimension()) free = Math.min(free, (full - viewer.bytes - v.heldBytes - (long) v.building * CHUNK_BYTES) / (viewer.queue.size() < ENOUGH ? CHUNK_BYTES : viewer.bytes / viewer.queue.size()));
         }
         if (free == Long.MAX_VALUE) return Integer.MAX_VALUE;
-        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, free - v.building - v.held.size()));
+        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, free));
     }
 
     /**
@@ -528,7 +532,7 @@ public final class VoxyLods {
         if (!v.levels.contains(level.dimension())) return;
         ChunkPos pos = chunk.getPos();
         boolean loaded = chunk instanceof LevelChunk;
-        if (chunk instanceof LodSections.DiskCopy d && d.lowered > 0) fell(level, pos.toLong(), d.lowered);
+        int lowered = chunk instanceof LodSections.DiskCopy d ? d.lowered : v.fell.remove(pos.toLong());
         List<UUID> to = new ArrayList<>();
         Set<ServerPlayer> seeing = loaded ? new HashSet<>(level.getChunkSource().chunkMap.getPlayers(pos, false)) : Set.of();
         for (ServerPlayer p : level.players()) {
@@ -544,7 +548,7 @@ public final class VoxyLods {
         CompletableFuture<Void> before = last.get(pos.toLong());
         if (before != null && before.isDone()) before = null;
         if (loaded) {
-            Built now = new Built(dim, pos.toLong(), LodSections.ofLoaded(level, chunk), to, notBefore);
+            Built now = new Built(dim, pos.toLong(), LodSections.ofLoaded(level, chunk), to, notBefore, lowered);
             if (before == null && v.built.isEmpty()) {
                 v.enqueue(level.getServer(), now);
                 return;
@@ -559,7 +563,7 @@ public final class VoxyLods {
         CompletableFuture<Void> start = before == null ? CompletableFuture.completedFuture(null) : before;
         last.put(pos.toLong(), start.thenApplyAsync(x -> LodSections.ofCopy(chunk, sky), BUILDERS).handle((data, error) -> {
             if (error != null) Incoming.LOG.warn("Voxy LOD of changed chunk {} not built", pos, error);
-            v.built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore));
+            v.built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore, lowered));
             return null;
         }));
     }
@@ -580,6 +584,7 @@ public final class VoxyLods {
         ServerLevel level = server.getLevel(b.dimension);
         if (level != null && level.getGameTime() < b.notBefore) {
             held.add(b);
+            heldBytes += b.data.length;
             return;
         }
         S2C.VoxyChunk packet = new S2C.VoxyChunk(b.dimension.location(), ChunkPos.getX(b.chunk), ChunkPos.getZ(b.chunk), b.data);
@@ -588,6 +593,7 @@ public final class VoxyLods {
             Viewer viewer = viewers.get(id);
             if (viewer == null || viewer.dimension != b.dimension) continue;
             viewer.offer(b.chunk, packet, print);
+            if (b.lowered > 0 && viewer.queue.containsKey(b.chunk)) viewer.fell(b.chunk, b.lowered);
         }
     }
 
@@ -601,6 +607,7 @@ public final class VoxyLods {
         if (!held.isEmpty()) {
             List<Built> due = new ArrayList<>(held);
             held.clear();
+            heldBytes = 0;
             for (Built b : due) enqueue(server, b);
         }
         for (Built b; (b = built.poll()) != null; ) {
