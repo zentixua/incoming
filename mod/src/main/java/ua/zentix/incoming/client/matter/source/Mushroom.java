@@ -115,10 +115,10 @@ public final class Mushroom {
     private static void light(double kelvin, double[] out) { double[] c = new double[4]; BlackBody.light(kelvin, c); System.arraycopy(c, 0, out, 4, 3); }
 
     /**
-     * presentation: temperature of the cap's gas that no air is mixed into yet, K: it falls to EMBERS, soon at first, with SOON of the roll-up, and what is left goes out from OUT of it on: by film of Fizeau (11 kt) white lumps
+     * presentation: temperature of the cap's gas that no air is mixed into yet, K: it falls to EMBERS, slowly at first and then fast, by a bell of SOON of the roll-up, and what is left goes out from OUT of it on: by film of Fizeau (11 kt) white lumps
      * at 2 s, fire in cells between dark smoke at 5, only in the cracks at 7, embers at 9, none at 12; of Grable (15 kt at 160 m) a slit of it to 12 s. By the law's own core it was dark from the third second.
      */
-    private static final double GLOWS = 6100, EMBERS = 1000, SOON = .3, OUT = .65;
+    private static final double GLOWS = 6100, EMBERS = 1000, SOON = .42, OUT = .65;
     /** That gas has the buoyancy that a body so wide and so fast needs, so many times over: it is but a part of the cap (est., by the lab, 3 to 12 s of 15 kt). And how much hotter than the cap the bell is, K: it burns brightest and longest. */
     private static final double CORED = 2.5, SKIRT = 100;
     /** Colder than this nothing shines, K. */
@@ -126,9 +126,9 @@ public final class Mushroom {
 
     /** The gas of the cap and of the bell that shines at an age, s of the engine, for {@link ua.zentix.matter.Matter.Event#hot}; {@code pace}: seconds of the law in one of them. */
     public static float[] hot(double age, double kt, boolean surface, double scale, double pace, DoubleFunction<Shape> cap, DoubleFunction<Shape> bell) {
-        double rolled = age * pace / MushroomModel.rollUpSeconds(kt, surface), kelvin = EMBERS * (1 - .5 * MushroomModel.smooth(OUT, OUT + .3, rolled)) + GLOWS * Math.exp(-rolled / SOON); if (age < 0 || kelvin <= SMOKE) return new float[0];
-        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.3, .65, rolled); float[] of = new float[b.radius() > 0 ? 14 : 7];
-        body(c, kelvin, CORED * up * up / c.radius(), torn, of, 0); if (b.radius() > 0) body(b, kelvin + SKIRT, .35 * WARM * scale * pace * pace, MushroomModel.smooth(.45, .85, rolled), of, 7); return of;
+        double rolled = age * pace / MushroomModel.rollUpSeconds(kt, surface), kelvin = EMBERS * (1 - .5 * MushroomModel.smooth(OUT, OUT + .3, rolled)) + GLOWS * Math.exp(-rolled * rolled / SOON / SOON); if (age < 0 || kelvin <= SMOKE) return new float[0];
+        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.2, .5, rolled); float[] of = new float[b.radius() > 0 ? 14 : 7];
+        body(c, kelvin, CORED * up * up / c.radius(), torn, of, 0); if (b.radius() > 0) body(b, kelvin + SKIRT, .35 * WARM * scale * pace * pace, MushroomModel.smooth(.3, .6, rolled), of, 7); return of;
     }
 
     private static void body(Shape s, double kelvin, double heat, double torn, float[] to, int at) {
@@ -318,13 +318,13 @@ public final class Mushroom {
     private static final double ROOM = .3;
 
     /**
-     * Where the cloud needs finer cells than the eye's distance asks for ({@link ua.zentix.matter.MatterEngine#thin}): x, z, foot, top, radius and widest cells, blocks, of the stem, or it
-     * is a chain of lumps, and of the cap while it is young, or it is half as wide again as its law.
+     * Where the cloud needs finer cells than the eye's distance asks for ({@link ua.zentix.matter.MatterEngine#thin}): x, z, foot, top, radius and widest cells, blocks, of the stem, as fine as when it was young, or it
+     * is a chain of lumps or a square tower, and of the cap while it is young, or it is half as wide again as its law.
      */
     public static float[] fine(double kt, double hob, boolean surface, double scale, Shape cap, Shape bell) {
         double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * Math.max(ball * scale, cap.radius()), low = bell.radius() > 0 ? bell.y() : cap.y() - cap.height(), under = bell.radius() > 0 ? Math.max(1, bell.y() - 1.1 * bell.height()) : low; float x = (float) cap.x(), z = (float) cap.z();
         DoubleUnaryOperator cell = cell(kt, hob, surface, scale); float widest = (float) (.95 * cell.applyAsDouble(cap.radius())); double by = ROOM * cap.radius(), of = ROOM * bell.radius();
-        return new float[]{.3f * x, .3f * z, -1, (float) under, (float) (3 * wide), (float) (.24 * wide),
+        return new float[]{.3f * x, .3f * z, -1, (float) under, (float) (3 * wide), (float) (.24 * Math.max(.1, slim(nearGround(hob, ball))) * ball * scale),
                 x, z, (float) (low - by), (float) (cap.y() + cap.height() + by), (float) (cap.radius() + by), widest,
                 (float) bell.x(), (float) bell.z(), (float) (bell.y() - bell.height() - of), (float) (bell.y() + bell.height() + of), (float) (bell.radius() + of), widest};
     }
