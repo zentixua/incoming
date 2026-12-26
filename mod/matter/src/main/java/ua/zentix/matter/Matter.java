@@ -85,7 +85,7 @@ public final class Matter {
         private @Nullable DoubleSupplier clock;
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
-        private @Nullable Glow glow;
+        private Glow[] glow = {};
         private final List<Round> round = new ArrayList<>(2); private @Nullable DoubleFunction<float[]> thin, skin;
         private boolean sudden, steady, wide, vast, kept, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
@@ -113,7 +113,7 @@ public final class Matter {
         public Event left(DoubleFunction<@Nullable Front> byAge) { left = byAge; return this; }
 
         /** It gives light. */
-        public Event glow(Glow light) { glow = light; return this; }
+        public Event glow(@Nullable Glow... lights) { glow = java.util.Arrays.stream(lights).filter(java.util.Objects::nonNull).toArray(Glow[]::new); return this; }
 
         /** It throws its matter within tenths of a second: in a room its steps are halved. */
         public Event sudden() { sudden = true; return this; }
@@ -152,7 +152,9 @@ public final class Matter {
         public double born() { return born; }
 
         /** Nothing more comes of it once the matter up to age {@code age} is given. */
-        private boolean over(double age) { return !((burning == null ? age : burning.applyAsDouble(age)) <= source.end()) && !(glow != null && age < glow.end()); }
+        private boolean over(double age) { return !((burning == null ? age : burning.applyAsDouble(age)) <= source.end()) && !shines(age); }
+
+        private boolean shines(double age) { for (Glow g : glow) if (age < g.end()) return true; return false; }
 
         /** Age at {@code t} of the air's clock, which stands at {@code now}, s. */
         private double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); return Double.isNaN(own) ? t - born : own - (now - t); }
@@ -411,9 +413,10 @@ public final class Matter {
         List<MatterPicture.Ball> out = new ArrayList<>();
         for (Event s : events) {
             double t = start + engine.time(), age = s.clock == null ? t - s.born : s.age(t, around.now(0));
-            if (s.glow == null || age < 0) continue;
-            s.glow.at(age, light); float r = (float) light[3]; if (r <= 0) continue;
-            out.add(new MatterPicture.Ball((float) (s.at.x + light[0] - originX), (float) (s.ground + light[1]), (float) (s.at.z + light[2] - originZ), r, (float) (light[4] * exposure), (float) (light[5] * exposure), (float) (light[6] * exposure)));
+            if (age >= 0) for (Glow g : s.glow) {
+                g.at(age, light); float r = (float) light[3]; if (r <= 0) continue;
+                out.add(new MatterPicture.Ball((float) (s.at.x + light[0] - originX), (float) (s.ground + light[1]), (float) (s.at.z + light[2] - originZ), r, (float) (light[4] * exposure), (float) (light[5] * exposure), (float) (light[6] * exposure)));
+            }
         }
         around.lights((x, y, z, r, red, green, blue) -> out.add(new MatterPicture.Ball((float) (x - originX), (float) y, (float) (z - originZ), (float) r, (float) (red * exposure), (float) (green * exposure), (float) (blue * exposure))));
         return out;

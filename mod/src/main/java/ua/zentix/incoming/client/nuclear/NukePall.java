@@ -194,13 +194,13 @@ public final class NukePall {
         near.removeIf(a -> !shown(a, partial));
         f.drawn = Math.min(near.size(), NukeBall.BALLS);
         // farthest first; the free columns are the last
-        double high = 0;
-        for (int i = 0; i < f.drawn; i++) {
-            ClientNuclear.Active a = near.get(f.drawn - 1 - i);
-            NukeBall.write(a, i, eye, partial, f);
+        double high = 0; int detonations = f.drawn, spare = NukeBall.BALLS - detonations;
+        for (int n = 0, i = 0; n < detonations; n++, i++) {
+            ClientNuclear.Active a = near.get(detonations - 1 - n);
+            NukeBall.write(a, i, eye, partial, f); int own = i, more = NukeBall.fires(a, i + 1, spare, eye, partial, f); i += more; spare -= more; f.drawn += more;
             if (!a.wall.slot(a.seconds(partial), WALL)) continue;
             float y = (float) (a.d.groundY() - eye.y) + WALL[19];
-            f.shell.setColumn(i, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));
+            f.shell.setColumn(own, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));
             if (WALL[18] > 0) high = Math.max(high, y + 0.85 * WALL[16]);
         }
         // the sun at a low angle is brighter up there than at the eye: the highest shell's, for all of them

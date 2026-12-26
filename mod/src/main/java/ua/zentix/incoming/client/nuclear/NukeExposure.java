@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.scene.light.Sight;
+
 /**
  * Nuclear fireball exposure and frame exposure during the flash — presentation, not physics: ball brightness (black body at its temperature),
  * size, time, light pulse and energy belong to the models ({@code FireballModel}, {@code MushroomModel}); this only controls
@@ -39,6 +41,8 @@ public final class NukeExposure {
     public static final double FOLLOW = 0.05;
     /** Overexposure above white: channel-coupling share, as for a conventional ball ({@code pack.py}: white). */
     public static final double WHITE = 0.35;
+    /** presentation ({@link #blinds}): surface brightness at which half of the overexposure is there, noon white walls; the most of it. */
+    public static final double BLINDS = 100, OVER = 4;
     /** Time constant for frame exposure catching up with the flash, s (presentation: camera auto-exposure). */
     public static final double ADAPT_S = 0.2;
 
@@ -51,6 +55,27 @@ public final class NukeExposure {
     public static double gain(double key, double adapt) {
         double r = Math.pow(Math.max(key, 0), 1 - FOLLOW) * Math.pow(Math.max(adapt, 1e-9), FOLLOW) / KEY;
         return 1 / Math.sqrt(1 + r * r);
+    }
+
+    /**
+     * presentation: how many times over its own exposure the ball stands on the picture while its surface is {@code l} noon white walls bright: blinding and all but without spots
+     * while it is hundreds of them and more (15 kt to about 4 s), as on film of Grable, and by its own exposure, with its pattern, from some tens down (15 kt from 6 s). At one exposure from
+     * the first moment the ball was a spotted grey disk, duller than its glare round it. What stands round the ball keeps {@link #gain}.
+     */
+    public static double blinds(double l) {
+        double x = l / BLINDS;
+        return 1 + OVER * x * x / (1 + x * x);
+    }
+
+    /** The glow round a ball that {@link #blinds} at its most, in whites. */
+    private static final double GLOW = .3;
+
+    /**
+     * presentation: how bright the ball is to its glare while it {@link #blinds}, in whites, over what its exposure says: the light a blinding ball spreads in the lens and the air is a modest glow round it
+     * (the wide white halo on film of Grable is mostly the film's own). By its exposure alone the ball had none by day from 2 s.
+     */
+    public static double halo(double l) {
+        return (blinds(l) - 1) / OVER * GLOW / Sight.SCATTER;
     }
 
     /** Per-channel film curve (ACES, Narkowicz 2016 approximation): input is exposed light, output linear 0..1. */

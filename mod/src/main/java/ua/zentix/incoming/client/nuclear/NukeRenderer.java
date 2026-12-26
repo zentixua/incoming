@@ -54,6 +54,7 @@ public final class NukeRenderer {
     private static final float[][] ICOSPHERE = Icosphere.build(3);
     /** Frame ball light ({@link BlackBody#light}), world-space cap center, glare parameters ({@link Sight#light}). */
     private static final double[] BALL = new double[4], CENTRE = new double[3], GLARE = new double[5];
+    private static final double[] PICTURE = new double[4];
 
     /** Analytic circular glow ({@code nuke_flare}): flash afterimage. */
     @Nullable
@@ -166,17 +167,19 @@ public final class NukeRenderer {
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // color: particle light is linear per unit brightness; glare and veiling light use screen color, with the brightest channel at 1
             float lr = (float) (BALL[0] / BALL[3]), lg = (float) (BALL[1] / BALL[3]), lb = (float) (BALL[2] / BALL[3]);
-            double top = Math.max(BALL[0], Math.max(BALL[1], BALL[2]));
-            float cr = (float) Math.pow(BALL[0] / top, 1 / 2.2), cg = (float) Math.pow(BALL[1] / top, 1 / 2.2), cb = (float) Math.pow(BALL[2] / top, 1 / 2.2);
-            double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = surface * air;
+            // the ball as it stands on the picture ({@link NukeBall#shown}), its glare is of it: on film of Grable a wide white halo stays round it to about 5 s
+            BlackBody.light(NukeBall.shown(s, d.yieldKt(), d.surface()), PICTURE);
+            double top = Math.max(PICTURE[0], Math.max(PICTURE[1], PICTURE[2]));
+            float cr = (float) Math.pow(PICTURE[0] / top, 1 / 2.2), cg = (float) Math.pow(PICTURE[1] / top, 1 / 2.2), cb = (float) Math.pow(PICTURE[2] / top, 1 / 2.2);
+            double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = PICTURE[3] * exposure * air;
             // ball fire on screen (fraction of white), with fire exposure: glare and veiling light do not exceed it
-            double shown = NukeExposure.capShown(BALL[0] * adapt * air, BALL[1] * adapt * air, BALL[2] * adapt * air, adapt);
+            double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt);
             // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall
             double framed = BALL[3] * NukeLight.frameExposure();
             lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
             // glare follows how the frame sees the surface: with ball exposure set by it through the air (fx_nuke_ball), and overexposure
-            double body = BALL[3] * adapt * air;
-            double exposed = body * NukeExposure.gain(body, adapt) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial()));
+            double body = PICTURE[3] * adapt * air;
+            double exposed = body * NukeExposure.gain(body, adapt) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial())) + NukeExposure.halo(PICTURE[3]);
             // by day the pall composite draws the eye's veil (flashVeil, scaled by the Flash setting itself); this quad keeps
             // the glare and the night veil: the handoff follows the sky alone, so a lower setting never sums the two
             if (NukeLight.camera(a).seen() && seen > Sight.THRESHOLD)

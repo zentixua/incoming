@@ -42,10 +42,15 @@ public final class NukeBall {
      * of 15 kt, where on film of Grable fire glows from within to 8-9 s. The light on the world goes by the skin ({@link FlashLight#source}).
      */
     private static final double SKIN = .35;
+    /**
+     * presentation: the fire in the picture is no cooler than this, K, before it rolls up, and by {@link #COOLS} less as it does: on film of Grable it is a blinding white to 4 s of 15 kt, burns white
+     * under a dark crust at 6 and glows to 8-9 s. As cool as the law has it, beside daylight it was a dull orange from 3 s and red cracks at 6. The light on the world goes by the law.
+     */
+    private static final double FIRE = 2550, COOLS = 1500;
 
     /** Temperature of the ball's mean surface in the picture, K. */
     static double shown(MushroomModel.Shape s, double kt, boolean surface) {
-        double core = FlashLight.coreTemperature(s, kt, surface); return core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core);
+        double core = FlashLight.coreTemperature(s, kt, surface); return Math.max(core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core), FIRE - COOLS * MushroomModel.rollUp(s.t(), kt, surface));
     }
 
     /**
@@ -80,6 +85,49 @@ public final class NukeBall {
     }
 
     /**
+     * presentation: the fire that goes on after the ball has rolled up, on film of Grable to 9 s of 15 kt: the bell under the cap ({@link Mushroom#burning}), all of it fire, and the cap's ring, a band
+     * that shows at its rim under the dark crust. How wide the band is, of the cap by its law, when it opens and once the smoke has rolled out round it; how flat; when it opens, of the roll-up.
+     */
+    private static final double BAND = .85, OUT = 1.35, FLAT = .17, OPENS = .3, OPEN = .5;
+    /** The bell's fire has no crust: its pattern goes on slowly from the last frame without one. */
+    private static final double BARE = 11, SLOWER = .15;
+    /** When the bell's fire begins to give way to its smoke and when none of it is left, of the roll-up (on film of Grable patches at 9 s, dark at 12). */
+    private static final double THINS = .7, GONE = 1.15;
+    /** Bodies of that fire: middle from the eye, radius, height over radius. */
+    private static final double[][] BODIES = new double[2][5];
+
+    /** The {@link #BODIES} of {@code a}, how many. */
+    private static int bodies(ClientNuclear.Active a, @Nullable MushroomModel.Shape s, Vec3 eye) {
+        Detonation d = a.d; if (s == null || Mushroom.hot(s.t(), d.yieldKt(), d.surface()) <= 0) return 0;
+        double roll = MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()), age = d.blocks(s.t()), x = d.burst().x - eye.x, y = d.groundY() - eye.y, z = d.burst().z - eye.z; int n = 0;
+        var c = a.cap().apply(age);
+        if (roll > OPENS) {
+            double open = MushroomModel.smooth(OPENS, OPEN, roll); double[] b = BODIES[n++];
+            b[0] = x + c.x(); b[1] = y + c.y() - .1 * c.height(); b[2] = z + c.z(); b[3] = c.radius() * (BAND + (OUT - BAND) * MushroomModel.smooth(OPENS, 2 * OPEN - OPENS, roll)); b[4] = FLAT * open;
+        }
+        var under = Mushroom.burning(s, d.yieldKt(), Math.max(0, d.hobMetres()), d.surface(), c);
+        if (under.radius() > 0) { double[] b = BODIES[n++]; b[0] = x + under.x(); b[1] = y + under.y(); b[2] = z + under.z(); b[3] = under.radius(); b[4] = under.height() / under.radius(); }
+        return n;
+    }
+
+    /** {@link #BODIES} of {@code a} into the columns from {@code i} on, {@code room} of them at most; how many. They have no shell: how flat they are is in its place. */
+    static int fires(ClientNuclear.Active a, int i, int room, Vec3 eye, float partial, NukePass.Frame f) {
+        Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); int n = Math.min(bodies(a, s, eye), room); if (n == 0) return 0;
+        double kelvin = Mushroom.hot(s.t(), d.yieldKt(), d.surface()); BlackBody.light(kelvin, BALL);
+        double left = bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure());
+        double thins = 1 - MushroomModel.smooth(THINS, GONE, s.t() / MushroomModel.rollUpSeconds(d.yieldKt(), d.surface()));
+        ballSurface(s.t(), d.hobMetres(), d.yieldKt(), d.surface(), NukeBallSurface.rises(), SURFACE);
+        for (int k = 0; k < n; k++) {
+            double[] b = BODIES[k]; double frame = b[4] > FLAT && SURFACE[0] > BARE ? BARE + SLOWER * (SURFACE[0] - BARE) : SURFACE[0];
+            f.at.setColumn(i + k, COLUMN.set((float) b[0], (float) b[1], (float) b[2], (float) b[3]));
+            f.look.setColumn(i + k, COLUMN.set((float) (b[4] > FLAT ? Math.min(left, thins) : left), (float) frame, (float) SURFACE[1], (float) (d.groundY() - eye.y)));
+            f.shell.setColumn(i + k, COLUMN.set((float) b[4], 0, 0, 0));
+            f.glow.setColumn(i + k, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) kelvin));
+        }
+        return n;
+    }
+
+    /**
      * Where the balls stand, for the smoke's picture ({@code matter:composite}): 8 numbers each into {@code out}, axis x and z from the eye, radius of the
      * ball and below it, height of its bottom from the eye. A radius of 0 ends the list.
      */
@@ -87,6 +135,10 @@ public final class NukeBall {
         java.util.Arrays.fill(out, 0); int n = 0;
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             Detonation d = a.d; MushroomModel.Shape s = shape(a, partial);
+            for (int k = bodies(a, s, eye) - 1; k >= 0 && n < out.length; k--, n += 8) {
+                double[] b = BODIES[k]; out[n] = (float) b[0]; out[n + 1] = (float) b[2]; out[n + 2] = (float) b[3]; out[n + 3] = 1; out[n + 4] = (float) (b[1] - b[3] * b[4]);
+            }
+            if (n == out.length) return;
             if (s == null || MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()) >= 1) continue;
             centre(a, s, CENTRE); double r = seen(s, d);
             out[n] = (float) (CENTRE[0] - eye.x); out[n + 1] = (float) (CENTRE[2] - eye.z); out[n + 2] = (float) Math.max(r, 1); out[n + 3] = 1;
