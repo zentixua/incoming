@@ -151,6 +151,29 @@ class MatterBlocksTest {
 
     private static float share(float low, float t, int top) { return Math.clamp((low + t - top) / t, 0, 1); }
 
+    /** In a house a cell whose middle block lets gas through is open, to those beside it too; every other cell is as the surfaces alone say. */
+    @Test
+    void openBlocksUnderARoofOpenTheirCells() {
+        for (int l : new int[]{0, 1, 3}) {
+            float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l]; java.util.function.IntBinaryOperator top = (x, z) -> 40 + Math.floorMod(x * 7 + z * 13, 9);
+            GameBlocks.Open open = (x, y, z) -> Math.floorMod(x * 31 + y * 17 + z * 11, 5) < 2; int by = Math.floorDiv((int) (40 / t), 16);
+            ByteBuffer in = ByteBuffer.allocateDirect(18 * 18 * 18 * 4).order(java.nio.ByteOrder.nativeOrder()), out = ByteBuffer.allocateDirect(18 * 18 * 18 * 4).order(java.nio.ByteOrder.nativeOrder());
+            GameBlocks.estimate(l, 1, by, -2, top, open, in); GameBlocks.estimate(l, 1, by, -2, top, null, out); int ways = 0;
+            for (int z = 0; z < 18; z++) for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++) {
+                int i = ((z * 18 + y) * 18 + x) * 4; String at = l + ": " + x + " " + y + " " + z;
+                if (out.getInt(i) == -1 || !way(open, s, t, by, x, y, z)) { assertEquals(out.getInt(i), in.getInt(i), at); continue; }
+                ways++; assertEquals(MatterBlocks.air(1), in.get(i + 3), at);
+                assertEquals(way(open, s, t, by, x - 1, y, z) ? -1 : out.get(i), in.get(i), at); assertEquals(way(open, s, t, by, x, y - 1, z) ? -1 : out.get(i + 1), in.get(i + 1), at); assertEquals(way(open, s, t, by, x, y, z - 1) ? -1 : out.get(i + 2), in.get(i + 2), at);
+            }
+            assertTrue(ways > 500, l + ": " + ways);
+        }
+    }
+
+    /** The block in the middle of cell (x, y, z) of brick (1, by, -2) with its apron lets gas through. */
+    private static boolean way(GameBlocks.Open open, float s, float t, int by, int x, int y, int z) {
+        return open.at((int) Math.floor((16 - .5f + x) * s), (int) Math.floor((by * 16 - .5f + y) * t), (int) Math.floor((-32 - .5f + z) * s));
+    }
+
     /** Surface of sample (i, j) of the column of cells (x, z) of brick (1, -2), as the estimate takes it. */
     private static int column(java.util.function.IntBinaryOperator top, float s, int k, int x, int z, int i, int j) {
         return top.applyAsInt((int) Math.floor((16 - 2 + ((x + 1) * k + i + .5f) / k) * s), (int) Math.floor((-32 - 2 + ((z + 1) * k + j + .5f) / k) * s));

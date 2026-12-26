@@ -1,12 +1,18 @@
 package ua.zentix.matter.blocks;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.matter.source.Dust;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -28,13 +34,17 @@ public final class ClientGas {
     private static long grounds;
     /** Kept as fields: the bus removes a listener by identity. */
     private static final Consumer<ChunkEvent.Load> CHUNK = e -> {
-        if (bricks != null && e.getLevel() == level) bricks.chunkArrived(e.getChunk().getPos().x, e.getChunk().getPos().z);
+        if (bricks == null || e.getLevel() != level) return;
+        bricks.chunkArrived(e.getChunk().getPos().x, e.getChunk().getPos().z);
+        ClientGas.tops.remove(e.getChunk().getPos().toLong());
     };
     private static final Consumer<LevelEvent.Unload> UNLOAD = e -> {
         if (e.getLevel() == level) close();
     };
     private static final Consumer<TagsUpdatedEvent> TAGS = e -> {
-        if (bricks != null && e.getUpdateCause() == TagsUpdatedEvent.UpdateCause.CLIENT_PACKET_RECEIVED) bricks.reread();
+        if (bricks == null || e.getUpdateCause() != TagsUpdatedEvent.UpdateCause.CLIENT_PACKET_RECEIVED) return;
+        bricks.reread();
+        forget();
     };
 
     private ClientGas() {}
@@ -77,6 +87,48 @@ public final class ClientGas {
         bricks.read(eyeX, eyeY, eyeZ, budgetNanos);
     }
 
+    /** First air over the ground of the loaded chunks, as asked so far, kept until a block of the column changes: bricks of all levels and the waves ask for the same columns, step after step. */
+    private static Long2ObjectOpenHashMap<int[]> tops = new Long2ObjectOpenHashMap<>();
+
+    private static Reference2ObjectOpenHashMap<BlockState, Dust> kinds = new Reference2ObjectOpenHashMap<>();
+    private static Reference2ObjectOpenHashMap<BlockState, Boolean> solids = new Reference2ObjectOpenHashMap<>();
+
+    /** Those of a loaded chunk, x fastest; {@link #UNREAD} until {@link #top} is asked. Good for this frame. */
+    public static int[] tops(int chunkX, int chunkZ) {
+        return tops.computeIfAbsent(ChunkPos.asLong(chunkX, chunkZ), k -> {
+            int[] n = new int[256];
+            java.util.Arrays.fill(n, UNREAD);
+            return n;
+        });
+    }
+
+    /** First air over the ground at a block of a loaded chunk, whose {@link #tops} are {@code of}. */
+    public static int top(LevelChunk chunk, int[] of, int x, int z) {
+        int i = (z & 15) << 4 | x & 15;
+        return of[i] != UNREAD ? of[i] : (of[i] = land.top(chunk, x, z) + 1);
+    }
+
+    /** The kind of ground a block is, found once for each: a wave asks for thousands of places at once, and a look at a block's tags takes long. */
+    public static Dust kind(BlockState of) {
+        Dust d = kinds.get(of);
+        if (d == null) kinds.put(of, d = land.kind(of));
+        return d;
+    }
+
+    /** {@link BlockGas#solid}, found once for each block. */
+    public static boolean solid(BlockState of) {
+        Boolean is = solids.get(of);
+        if (is == null) solids.put(of, is = BlockGas.solid(of));
+        return is;
+    }
+
+    /** The level or its block tags are others. */
+    private static void forget() {
+        tops = new Long2ObjectOpenHashMap<>();
+        kinds = new Reference2ObjectOpenHashMap<>();
+        solids = new Reference2ObjectOpenHashMap<>();
+    }
+
     /** A height not asked for yet. */
     public static final int UNREAD = Integer.MIN_VALUE;
 
@@ -108,10 +160,14 @@ public final class ClientGas {
         worker = null;
         bricks = null;
         level = null;
+        forget();
     }
 
     /** A block of a client level was set ({@code BlockChangeMixin}): server updates and the player's own predicted ones. */
     public static void blockChanged(ClientLevel in, BlockPos pos) {
-        if (bricks != null && in == level) bricks.blockChanged(pos.getX(), pos.getY(), pos.getZ());
+        if (bricks == null || in != level) return;
+        bricks.blockChanged(pos.getX(), pos.getY(), pos.getZ());
+        int[] of = tops.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        if (of != null) of[(pos.getZ() & 15) << 4 | pos.getX() & 15] = UNREAD;
     }
 }
