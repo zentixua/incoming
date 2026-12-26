@@ -1,6 +1,7 @@
 ---
 paths:
   - "tools/laptop_job.sh"
+  - "tools/power_mode.sh"
   - "tools/gpu_lease.sh"
   - "tools/nested_kwin*"
   - "tools/soft_gl.sh"
@@ -71,6 +72,10 @@ Commands and catalogs: skill `client-runs`.
   its turn (`INCOMING_GPU_TURN`, 30 min) with a waiter queues its new takes and yields after `INCOMING_GPU_YIELD` (90 s)
   without work. At most `INCOMING_GPU_QUEUE_MAX` (2) other sessions wait; a newcomer beyond is refused (75): a driver
   retries a refused `--wait` job and watches the client job itself, never only its server.
+- Every measurement on the laptop is taken in the balanced power mode (the white light, Artem's rule): the quiet mode cuts
+  the card from 80 to 50 W silently, and numbers of two modes do not compare. `laptop_job.sh --gpu` sets it, says the mode and the card's
+  limit at start and end (write both beside the number) and puts Artem's own mode back; "do not count" in its output
+  voids the run. A runner past `laptop_job.sh` calls `tools/power_mode.sh begin|check|end` itself.
 - `laptop_job.sh --gpu` waits until Artem's game is closed; his game starting during the job (polled every second)
   stops it: "Artem's game started at T: job stopped", exit 75. `artem_playing` is java in his instance's folder or in
   the Prism group, never a command-line match.
