@@ -192,7 +192,8 @@ float nukeThrough(mat4 at, mat4 look, mat4 shell, vec3 dir, float len, bool own)
         bool fire = nukeFollows(shell[i]);
         vec4 ball = fire ? vec4(at[i].xyz - vec3(0.0, shell[i].x * at[i].w, 0.0), 0.8 * at[i].w) : at[i];
         vec2 b = nukeBall(ball, dir, 0.0);
-        if (b.x < len) through *= 1.0 - b.y * (fire ? look[i].x : nukeBallStands(ball, look[i].x, dir));
+        float stands = fire ? look[i].x : nukeBallStands(ball, look[i].x, dir);
+        if (b.x < len) through *= 1.0 - b.y * stands;
     }
     return through;
 }

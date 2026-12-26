@@ -208,4 +208,14 @@ class NukeGlslTest {
         }
         assertEquals(0, last, 0);
     }
+
+    /** The fire that goes on from a ball ends with its column's share: what still burnt when that column went was gone in one frame. */
+    @Test
+    void theLastOfTheFireIsGoneBeforeItsColumn() {
+        String ball = read("core/fx_nuke_ball.fsh");
+        String fire = ball.substring(ball.indexOf("vec4 fireSeen("), ball.indexOf("vec4 ballSeen("));
+        int share = fire.indexOf("float left = NukeLook[i].x;"), fades = fire.indexOf("heat *= smoothstep(0.0, 0.7, left);"), lit = fire.indexOf("vec4 lit = glowing(");
+        assertTrue(share > 0 && fades > share && lit > fades, "the fire fades by its share before it is lit");
+        assertTrue(fire.contains("cover * smoothstep(0.0, 0.75, heat)"), "no heat, no fire in the picture");
+    }
 }

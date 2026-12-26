@@ -75,7 +75,8 @@ public final class NukeBall {
         Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); float ground = (float) (d.groundY() - eye.y);
         double roll = s == null ? 1 : MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()), left = !goesOn ? 1 - roll : roll < INSIDE ? 1 : 0;
         f.look.setColumn(i, COLUMN.set(0, 0, 0, ground));
-        if (left <= 0) {
+        // inside the fire that goes on from it the ball is not seen, but its light is on the shell still, and blinds through it
+        if (left <= 0 && !goesOn) {
             f.at.setColumn(i, COLUMN.set((float) (d.burst().x - eye.x), (float) (d.burst().y - eye.y), (float) (d.burst().z - eye.z), 0));
             return false;
         }
@@ -86,7 +87,7 @@ public final class NukeBall {
         f.at.setColumn(i, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) (seen(s, d) * (goesOn ? 1 - DRAWS * MushroomModel.smooth(COVERED, INSIDE, roll) : 1))));
         f.look.setColumn(i, COLUMN.set((float) left, (float) SURFACE[0], (float) (SURFACE[1] * (goesOn ? 1 - (1 - PALES) * MushroomModel.smooth(BEGINS, COVERED, roll) : 1)), ground));
         f.glow.setColumn(i, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) kelvin));
-        return true;
+        return left > 0;
     }
 
     /**

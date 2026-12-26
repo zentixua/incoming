@@ -200,7 +200,7 @@ public final class NukePall {
         for (int n = 0, i = 0; n < detonations; n++, i++) {
             int from = detonations - 1 - n; ClientNuclear.Active a = near.get(from);
             int own = i; NukeBall.write(a, own, fire[from], eye, partial, f); if (fire[from]) { NukeBall.fire(a, ++i, eye, partial, f); f.drawn++; }
-            // without a shell the column stays empty: its first number would be how flat the ball is
+            // without a shell the column stays empty: its numbers are the shell's
             if (!a.wall.slot(a.seconds(partial), WALL) || WALL[18] <= 0) continue;
             float y = (float) (a.d.groundY() - eye.y) + WALL[19];
             f.shell.setColumn(own, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));

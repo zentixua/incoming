@@ -53,7 +53,7 @@ public final class NukePass {
 
     /** One frame's. Colours and lights are linear, a white wall at noon 1, unless said otherwise. */
     public static final class Frame {
-        /** Balls drawn, the farthest detonation first, a column each, and after a ball the fires that go on from it ({@code nuke.glsl}); light of the ball's surface and its temperature, K. */
+        /** Balls drawn, the farthest detonation first, a column each, and after a ball the fire that goes on from it ({@code nuke.glsl}); light of the ball's surface and its temperature, K. */
         public final Matrix4f at = new Matrix4f().zero(), look = new Matrix4f().zero(), shell = new Matrix4f().zero(), glow = new Matrix4f().zero();
         public int drawn;
         /** Balls and caps that light the world: place from the eye and radius; light at the surface as the frame shows it, and the air's extinction, 1/block. */

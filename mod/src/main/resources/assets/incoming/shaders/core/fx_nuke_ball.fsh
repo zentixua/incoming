@@ -165,9 +165,9 @@ vec4 fireSeen(int i, vec3 dir, float end, float pixel, out float far) {
     vec3 from = -NukeAt[i].xyz / max(NukeAt[i].w, 1e-3), mid = vec3(0.0, -0.45 * form.x, 0.0);
     far = 1e9;
     // the ball round all of it
-    float round = 1.15 + 0.6 * form.x, along = dot(mid - from, dir), off = length(from + dir * along - mid);
+    float round = 1.28 + 0.6 * form.x, along = dot(mid - from, dir), off = length(from + dir * along - mid);
     if (NukeAt[i].w <= 0.0 || off > round || along + round < 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
-    float half_ = sqrt(round * round - off * off), t = max(along - half_, 0.0), stop = along + half_, d = 1.0, near = 1e9, best = t;
+    float half_ = sqrt(round * round - off * off), t = max(along - half_, 0.0), stop = min(along + half_, end / NukeAt[i].w), d = 1.0, near = 1e9, best = t;
     for (int k = 0; k < 48 && t < stop; k++) {
         d = fireAt(from + dir * t, form);
         if (d - 0.5 * pixel * t < near) { near = d - 0.5 * pixel * t; best = t; }
@@ -190,15 +190,18 @@ vec4 fireSeen(int i, vec3 dir, float end, float pixel, out float far) {
     skirt = mix(crown + 0.25, skirt, clamp(form.y - 1.0, 0.0, 1.0));
     // the fire goes from the rim and the foot first: seen along the wall, what is left of it there would hang in the air as scraps
     float side = abs(dot(q.xz, normalize(vec2(-dir.z, dir.x) + 1e-5))) / skirtWide(roll);
-    gone += (1.1 * smoothstep(0.6, 0.95, side) + 0.5 * smoothstep(0.05, -0.12, q.y + form.x)) * smoothstep(-0.2, 0.3, gone);
+    gone += (1.1 * smoothstep(0.6, 0.95, side) + 0.5 * (1.0 - smoothstep(-0.12, 0.05, q.y + form.x))) * smoothstep(-0.2, 0.3, gone);
     skirt *= smoothstep(gone - 0.5, gone + 0.9, 0.2 + 2.6 * (tongue - 0.5) + 0.5 - 0.3 * up);
     float heat = clamp(dot(share, vec3(crown, ring, skirt)), 0.0, 1.0);
+    // the last of it cools through orange, and is gone before its column is
+    float left = NukeLook[i].x;
+    heat *= smoothstep(0.0, 0.7, left);
     float p = mix(0.76, 1.0, heat) * (1.0 - 0.22 * (1.0 - knobs) - 0.12 * (1.0 - fine)) * 1.12;
     vec4 lit = glowing(i, ballLight(NukeGlow[i], p), dir, far, cover * smoothstep(0.0, 0.75, heat), 0.0, vec2(0.3, 1.6));
     // what is not hot of it any more is rust brown smoke lit by the fire beside it, rosy over the skirt and between its tongues, in one body with it until the cloud has its own
     float beside = share.y * 0.5 + share.z * mix(1.0, 0.45, up) * (0.7 + 0.6 * tongue) + 0.3 * heat;
     vec3 l = BALL_RUST * (0.5 * PallSkyLight * (1.0 + 0.4 * q.y) + PallSunLight * 0.3) * (0.6 + 0.8 * knobs) + vec3(0.52, 0.19, 0.11) * (beside * (1.0 - 0.45 * roll) * (1.0 - 0.75 * smoothstep(0.0, 0.9, torn)) * (0.35 + 0.8 * knobs + 0.5 * fine));
-    float air = pallAir(PallAir, far, dir.y), rust = cover * mix(1.0 - smoothstep(0.4, 0.8, roll), 1.0, share.z * clamp(form.y - 1.0, 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.5, torn - 0.75 + 0.8 * (0.5 - tongue)))) * NukeLook[i].x;
+    float air = pallAir(PallAir, far, dir.y), rust = cover * mix(1.0 - smoothstep(0.4, 0.8, roll), 1.0, share.z * clamp(form.y - 1.0, 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.5, torn - 0.75 + 0.8 * (0.5 - tongue)))) * left;
     return over(lit, vec4(pallShown(l * (rust * air), rust * air) + airLight(dir) * (rust * (1.0 - air)), 1.0 - rust));
 }
 
