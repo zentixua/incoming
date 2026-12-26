@@ -483,7 +483,7 @@ public final class MatterEngine {
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known
             float next = i < n - 1 ? d : dt;
-            prepare(() -> { MatterCalls.mark(null); listen(d); MatterCalls.mark("listen"); grid.pass(); budget(); lacked = grid.refused; MatterCalls.mark("budget"); });
+            prepare(() -> { MatterCalls.mark(null); listen(d); MatterCalls.mark("listen"); grid.pass(); budget(); lacked = grid.refused; asked = grid.births; MatterCalls.mark("budget"); });
             prepare(() -> room(given, 0, false)); prepare(() -> front(d)); prepare(() -> fit(d, given)); prepare(this::opening); prepare(this::settle); works.add(new Works.Work(Costs.SOURCES, costs.of(Costs.SOURCES), () -> sources(d, given), true));
             add(Costs.MATTER, () -> matter(d));
             for (int k = 1; k < 3; k++) { int pass = k; add(pass == 1 ? Costs.SECOND : Costs.THIRD, () -> transport(pass)); }
@@ -548,16 +548,16 @@ public final class MatterEngine {
     /** Bricks for what the waves lift. */
     private void front(float dt) { boolean all = waves.room(this, time, time + dt, blocks, this::enough); MatterCalls.mark("waves"); if (!all) later(() -> front(dt)); }
 
-    /** Places refused before this step asked for its own. */
-    private int lacked;
+    /** Places refused, and bricks born, before this step asked for its own. */
+    private int lacked, asked;
 
     /**
      * A great burst asks for far more bricks at once than there are, and {@link #budget} grows the cells only from step to step: those asked first had all the slots, the rest of the
      * ball had none, and stood as a square with what little it held. So where a step brings many and some find no place, they are asked for again in larger cells before anything of them is read.
      */
     private void fit(float dt, List<Release> now) {
-        if (grid.refused == lacked || grid.fresh.size() < grid.slots / 4 || tight >= 64) return;
-        List<Brick> l = new ArrayList<>(grid.fresh); l.sort(java.util.Comparator.comparingInt(b -> b.level)); for (Brick b : l) if (!b.opened && grid.loose(b)) grid.drop(b);
+        if (grid.refused == lacked || grid.births - asked < grid.slots / 4 || tight >= 64) return;
+        List<Brick> l = new ArrayList<>(grid.fresh); l.sort(java.util.Comparator.comparingInt(b -> b.level)); for (Brick b : l) if (b.born > asked && !b.opened && grid.loose(b)) grid.drop(b);
         tight = Math.min(tight * 1.25f, 64); lacked = grid.refused; MatterCalls.mark("fit"); later(() -> fit(dt, now)); later(() -> front(dt)); later(() -> room(now, 0, true));
     }
 
