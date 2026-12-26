@@ -97,7 +97,7 @@ finds its light a little otherwise, and a border seen along its plane stood as a
 
 **Colour of the light** (`scene/light/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
 mod's own air, along the beam's slant way: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes.
-The eye is adapted to both alike: the game's ground is as bright at 10° as at noon, so there the beam is 2.0, 1.6 and 1.0 and the sky 0.65, 0.72 and 0.83 (![low sun](low-sun.jpg) sun at 10° from the left; above, all the loss made up by the sky). Overhead
+The eye is adapted to both alike: the game's ground is hardly darker by a low sun than at noon, so at 10° the beam is 2.0, 1.6 and 1.0 of the light on open ground and the sky 0.65, 0.72 and 0.83 (![low sun](low-sun.jpg) below, sun at 10° from the left; above, for comparison, a sky that makes up for all the beam loses). Overhead
 the sky gives 0.17, 0.20 and 0.27 of the light in red, green and blue, so the shade is 1.6 times bluer than red. The frame's own sky colour is 5.3
 times bluer and must not light matter: it is what the eye sees of the sky, saturated by the game, and made clouds violet.
 

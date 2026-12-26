@@ -306,12 +306,12 @@ final class LabScenes {
             e.step(dt, List.of()); boolean good = e.bricksInUse() < .9 * e.grid.slots; System.out.printf(Locale.ROOT, "%s: %d bricks of %d, cells %.1f times coarser%n", good ? "crowd" : "FAILED crowd", e.bricksInUse(), e.grid.slots, e.tight()); System.exit(good ? 0 : 1);
         }
         if (set.containsKey("film")) {     // from the saved state on, so many seconds as the game draws them, frame after frame with its past
-            LabState.load(e, new File(set.get("film"))); e.vast = f(set, "vast", 0) > 0; float fps = f(set, "fps", 30), crop = f(set, "crop", 50); double begin = e.time(); Clock clock = new Clock(lab, t -> List.of()); float[] c = {0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, crop}, was = null;
+            LabState.load(e, new File(set.get("film"))); float fps = f(set, "fps", 30), crop = f(set, "crop", 50); double begin = e.time(); Clock clock = new Clock(lab, t -> List.of()); float[] c = {0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, crop}, was = null;
             for (int k = 0; k < f(set, "seconds", .5f) * fps; k++) { clock.frame(begin + k / (double) fps, 1 / fps, dt); var i = lab.frame(c, was, k, 1 / fps, true); was = c; javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", k))); }
             System.exit(0);
         }
         String[] shots = set.getOrDefault("shots", "-1,-.7,-.5,-.3,-.1,.1,.3,.6").split(","); int shot = 0; lab.frames = (int) f(set, "frames", 3); long t0 = System.nanoTime();
-        if (set.containsKey("state")) { for (String t : set.get("state").split(",")) { LabState.load(e, new File(t)); e.vast = f(set, "vast", 0) > 0; lab.shoot(0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, f(set, "crop", 50)); lab.save("surge", 2); } System.exit(0); }
+        if (set.containsKey("state")) { for (String t : set.get("state").split(",")) { LabState.load(e, new File(t)); lab.shoot(0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, f(set, "crop", 50)); lab.save("surge", 2); } System.exit(0); }
         if (f(set, "check", 0) > 0) {     // by the film: first ahead, then up, then it stands; the times are those of the table in ages()
             while (e.time() < from) e.step(dt, List.of()); double[][] a = ages(e, far, v, comes); double swift = Math.max(a[2][1], a[3][1]), rises = Math.max(a[5][2], a[6][2]), stands = a[9][4];
             boolean good = swift > 25 && a[2][2] < .4 * swift && rises > 10 && a[7][1] < .4 * swift && stands > 15 && stands < 45; System.out.printf(Locale.ROOT, "%s: ahead %.0f, then up %.0f m/s, stands %.0f m high%n", good ? "surge" : "FAILED surge", swift, rises, stands); System.exit(good ? 0 : 1);

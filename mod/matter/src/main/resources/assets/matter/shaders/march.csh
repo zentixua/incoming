@@ -294,7 +294,7 @@ void main() {
                 // what little light dark dust passes on does not fill its folds: its share of the sky's light there is less, as on the way through it (`pale`, light.csh)
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
 #endif
-                fold = exp(-(.4 * more + mix(.6, DIM, vast) * pit) * take); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
+                fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
             }
 #endif
             vec3 al = a.rgb / a.w;

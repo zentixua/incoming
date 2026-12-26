@@ -4,9 +4,9 @@ package ua.zentix.scene.light;
  * The world's open-air light parted into the sun's beam and the sky's own light, linear, by display channel. No Minecraft.
  * <p>
  * What the sky gives is what the air has taken out of the beam and sends on down: half of what clean air scatters (Rayleigh, as much up as
- * down) and {@link #ONWARD} of what haze does, along the beam's slant way through the same air as {@link Sight#sunThroughAir}. The game's ground is as bright by a low sun as at noon:
+ * down) and {@link #ONWARD} of what haze does, along the beam's slant way through the same air as {@link Sight#sunThroughAir}. The game's ground is hardly darker by a low sun than at noon:
  * the eye is adapted to it, and to beam and sky alike. Were the sky alone to make up for what a low beam loses, at 10
- * degrees the shade would have five times a noon's light and the sun next to none, and all matter would be flat. Overhead that is 0.17, 0.20 and 0.27 of red,
+ * degrees the shade would have five times a noon's light and the sun next to none, and all matter would be flat. Overhead the sky gives 0.17, 0.20 and 0.27 of red,
  * green and blue: shade 1.6 times bluer than sunlight and sky together. The colour of the sky as the frame shows it is no measure of that light:
  * the eye sees vanilla's saturated blue overhead, a shaded side is lit by the bright pale sky near the horizon too.
  */
