@@ -117,16 +117,16 @@ public final class Mushroom {
      * presentation: temperature of the cap's gas that no air is mixed into yet, K: it falls to EMBERS, soon at first, with SOON of the roll-up, and what is left goes out from OUT of it on: by film of Fizeau (11 kt) white lumps
      * at 2 s, fire in cells between dark smoke at 5, only in the cracks at 7, embers at 9, none at 12; of Grable (15 kt at 160 m) a slit of it to 12 s. By the law's own core it was dark from the third second.
      */
-    private static final double GLOWS = 7000, EMBERS = 1400, SOON = .24, OUT = .65;
+    private static final double GLOWS = 6100, EMBERS = 1000, SOON = .3, OUT = .65;
     /** That gas has the buoyancy that a body so wide and so fast needs, so many times over: it is but a part of the cap (est., by the lab, 3 to 12 s of 15 kt). And how much hotter than the cap the bell is, K: it burns brightest and longest. */
-    private static final double CORED = 2.5, SKIRT = 250;
+    private static final double CORED = 2.5, SKIRT = 100;
     /** Colder than this nothing shines, K. */
     private static final double SMOKE = 1000;
 
     /** The gas of the cap and of the bell that shines at an age, s of the engine, for {@link ua.zentix.matter.Matter.Event#hot}; {@code pace}: seconds of the law in one of them. */
     public static float[] hot(double age, double kt, boolean surface, double scale, double pace, DoubleFunction<Shape> cap, DoubleFunction<Shape> bell) {
-        double rolled = age * pace / MushroomModel.rollUpSeconds(kt, surface), kelvin = EMBERS * (1 - .5 * MushroomModel.smooth(OUT, OUT + .5, rolled)) + GLOWS * Math.exp(-rolled / SOON); if (age < 0 || kelvin <= SMOKE) return new float[0];
-        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.2, .6, rolled); float[] of = new float[b.radius() > 0 ? 14 : 7];
+        double rolled = age * pace / MushroomModel.rollUpSeconds(kt, surface), kelvin = EMBERS * (1 - .5 * MushroomModel.smooth(OUT, OUT + .3, rolled)) + GLOWS * Math.exp(-rolled / SOON); if (age < 0 || kelvin <= SMOKE) return new float[0];
+        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.3, .65, rolled); float[] of = new float[b.radius() > 0 ? 14 : 7];
         body(c, kelvin, CORED * up * up / c.radius(), torn, of, 0); if (b.radius() > 0) body(b, kelvin + SKIRT, .35 * WARM * scale * pace * pace, MushroomModel.smooth(.45, .85, rolled), of, 7); return of;
     }
 
@@ -323,7 +323,7 @@ public final class Mushroom {
     public static float[] fine(double kt, double hob, boolean surface, double scale, Shape cap, Shape bell) {
         double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * cap.radius(), low = bell.radius() > 0 ? bell.y() : cap.y() - cap.height(); float x = (float) cap.x(), z = (float) cap.z();
         DoubleUnaryOperator cell = cell(kt, hob, surface, scale); float widest = (float) (.95 * cell.applyAsDouble(cap.radius())); double by = ROOM * cap.radius(), of = ROOM * bell.radius();
-        return new float[]{.3f * x, .3f * z, -1, (float) low, (float) (3 * wide), (float) (.36 * wide),
+        return new float[]{.3f * x, .3f * z, -1, (float) low, (float) (3 * wide), (float) (.24 * wide),
                 x, z, (float) (low - by), (float) (cap.y() + cap.height() + by), (float) (cap.radius() + by), widest,
                 (float) bell.x(), (float) bell.z(), (float) (bell.y() - bell.height() - of), (float) (bell.y() + bell.height() + of), (float) (bell.radius() + of), widest};
     }
@@ -338,7 +338,7 @@ public final class Mushroom {
     }
 
     /** Of a surface burst's soil, what the air rushing in under a ball that did not touch the ground draws up in the stem (est., by film of Grable: a stem one does not see through). */
-    private static final double STEM = 3;
+    private static final double STEM = 6;
 
     /** Lift of the stem's hot dust for each cubic metre of the ball, m/s² (est.: under a high burst it comes up to the cloud by itself in some ten seconds). */
     private static final double HOT = 1.5;
@@ -354,7 +354,7 @@ public final class Mushroom {
     public static double touches(double kt, double hob, boolean surface) { return 1 - Math.clamp((hob / MushroomModel.shape(1, kt, Math.max(0, hob), surface).capR() - 1) / .4, 0., 1.); }
 
     /** The stem climbs so much faster than the cap under which it stands, and its radius of the ball's under a ball that lies on the ground (est., by film of Dog and of Grable at 12 s). */
-    private static final double CLIMBS = 1.7, SLIM = .26;
+    private static final double CLIMBS = 1.7, SLIM = .42;
     /** How long the ground feeds it, of the cap's roll-up (est.). */
     private static final double FEEDS = 4;
 
