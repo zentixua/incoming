@@ -255,7 +255,8 @@ good look that does not fit is shown with its numbers, not cut.
 
 One strike may be up to 15 % slower than the closed-form shapes of 3.15.2 where it looks clearly better. Strict: the engine makes no single frame more
 than about 8 ms longer, strikes landing included; that is a matter of spreading work.
-The one exception is the second after a great burst, whose flash fills the picture: up to 16 ms (`Matter.BLIND`), or its smoke stood still for a second and then came at once.
+In the first three seconds after a great burst, when the whole game is at work and the frames are slow, a frame gives at most 8 ms (`Matter.BLIND`), and the smoke of a machine under
+20 frames a second may run slower than the clock for that time.
 
 Memory is counted without the frames of a view (117 MB at 2560 × 1600), and all of it is freed in clean air: `matter/picture.md`.
 

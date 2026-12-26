@@ -112,7 +112,7 @@ final class GameBlocks implements MatterBlocks {
 
     /** An event stood under a roof: what is not read yet is asked block by block. One stood deep: ground under the surface may hold air. */
     private boolean roofed, deep;
-    /** Where in the world those under a roof stood, x and z; one by one they are read so only this near, m: what burst under a roof has no house a kilometre off. */
+    /** Where those under a roof stood, the engine's x and z; one by one they are read so only this near, m: what burst under a roof has no house a kilometre off. */
     private final List<double[]> roofs = new java.util.ArrayList<>(); private static final double INDOORS = 64;
     /** For the rehearsal: as where an event stood in a building. */
     void roofed() { roofed = true; }
@@ -290,7 +290,7 @@ final class GameBlocks implements MatterBlocks {
          * Samples across a cell. Four of a cell of 32 m and wider were asked in thousands of chunks each, for every such brick: half of what a great burst over a town cost the
          * render thread in its first second, and nothing seen, for such cells lie kilometres off and are wider than what stands on their ground.
          */
-        static int samples(int l) { float s = MatterGrid.ACROSS[l]; return s < 32 ? (int) Math.clamp(s, 1, 4) : s < 128 ? 2 : 1; }
+        static int samples(int l) { float s = MatterGrid.ACROSS[l]; return s < 32 ? (int) Math.clamp(s, 1, 4) : 2; }
 
         /** Asks for the surfaces eight by eight until {@code enough} says so; whether all are known. */
         boolean go(java.util.function.BooleanSupplier enough) {
