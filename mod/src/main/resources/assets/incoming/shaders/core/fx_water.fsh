@@ -4,12 +4,15 @@
 // near epicenter. Pixel position from view-axis distance to the nearest surface, the water's own top (Sampler0, SceneDepth: g) and frame
 // matrices; water means horizontal surface with neighboring pixels at same height (walls, trunks,
 // grass, mobs, slopes and object edges against sky at same within-block height are not water), at standing-water top,
-// 8/9 block (lower or higher under shaderpack, for its waves); beyond render distance (DH LOD), sea-level surface or below-sea
-// position, then ray/surface intersection. Ring profiles in Sampler1: one ring per row, x is square root of front-to-center
+// 8/9 block (lower or higher under shaderpack, for its waves); beyond render distance (DH LOD), a position near sea level or below
+// it, then ray/surface intersection. Where the frame's jitter moves a height by more than tells water from land, and past render
+// distance, a ring lies only by the share of water known there (Sampler2). Ring profiles in Sampler1: one ring per row, x is square root of front-to-center
 // path fraction; r darkness, g foam, b conventional-explosion lace (0 for nuke). Each ring has own noise from center (distant world
 // coordinates lack float fractional precision; detonation center stays fixed).
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
+// known share of water around the rings' centers, a quarter of the texture each (WaterDecal.Waters)
+uniform sampler2D Sampler2;
 
 uniform mat4 InvProj;
 uniform mat4 InvView;
@@ -24,6 +27,10 @@ uniform float Pixel;
 // shaderpack (0 without): x: how far waves lower surface below 8/9, blocks; y: surface height difference from vertex
 // to neighbor, blocks; z: frame TAA jitter, pixels; w: how far waves raise surface above 8/9, blocks
 uniform vec4 Pack;
+// x: most a pack shifts its frame, pixels (0 without); y: height error past which a height does not say water, blocks
+uniform vec2 Shift;
+// half a side of each ring's map of water, blocks; 0: water all round
+uniform vec4 Known;
 // rings: eye-relative center x/z; water-front radius; trailing profile length, blocks
 uniform vec4 Ring0;
 uniform vec4 Ring1;
@@ -144,6 +151,16 @@ float surfaceBand(float h, float tol, float jitter, float drop, float rise) {
     return 1.0;
 }
 
+// share of water at rel from ring i's center, of the map's nearest cells; past the map its edge goes on. A river takes a part of its cell only: half
+// a cell of water is enough for the whole ring
+float waterAt(int i, vec2 rel) {
+    vec2 cell = clamp((rel / Known[i] * 0.5 + 0.5) * 128.0, 0.5, 127.5) + 128.0 * vec2(i & 1, i >> 1);
+    return textureLod(Sampler2, cell / 256.0, 0.0).r;
+}
+
+// how far a height is from the nearest still-water top of any block: h from the top in its own block, below it or above
+float fromTop(float h) { return abs(h - floor(h + 0.5)); }
+
 void main() {
     ivec2 size = textureSize(Sampler0, 0);
     ivec2 px = ivec2(gl_FragCoord.xy);
@@ -173,16 +190,19 @@ void main() {
     // shaderpack frame jitter shifts depth ray: position-height error is shift × distance
     float jitter = Pack.z * Pixel * length(ray.xz);
     float h = fract(CamY + p.y) - SURFACE;
-    bool water = level && surfaceBand(h, tol, jitter, Pack.x, Pack.w) > 0.5;
-    if (!water && length(p.xz) > WaterParams.x) {
-        float sea = WaterParams.y;
-        if (level && p.y > sea - 1.2 && p.y < sea + 0.15) {
-            water = true;
-        } else if (p.y < sea && o.y > sea) {
-            // distant below-sea terrain: LOD lacking water depth shows bed; water above it at surface
-            p = o + (p - o) * ((sea - o.y) / (p.y - o.y));
-            water = true;
-        }
+    float shaken = Shift.x * Pixel * length(ray.xz), sea = WaterParams.y;
+    bool lod = length(p.xz) > WaterParams.x, unsure = lod || shaken > Shift.y;
+    bool sure = level && surfaceBand(h, tol, jitter, Pack.x, Pack.w) > 0.5, water = sure || level && unsure && fromTop(h) < shaken + tol + Pack.x;
+    float p0 = p.y;
+    if (lod && (!sure || shaken > Shift.y) && o.y > sea && (p.y < sea || level && p.y < sea + 0.15 + shaken)) {
+        // distant terrain at sea level or below: LOD lacking water depth shows bed; water above it at surface. A height the jitter moves has its place on
+        // that surface too, or the ring would tremble
+        p = o + (p - o) * ((sea - o.y) / (p.y - o.y));
+        water = true;
+        sure = p0 < sea + 0.15;
+    } else if (lod && !sure && level && p.y > sea - 1.2 && p.y < sea + 0.15 + shaken) {
+        water = true;
+        sure = p.y < sea + 0.15;
     }
     if (!water) discard;
 
@@ -197,12 +217,15 @@ void main() {
         if (i >= rings) break;
         vec4 rg = ring(i);
         vec2 rel = p.xz - rg.xy;
+        // of a ring whose water nobody told of, only what the height itself says is water
+        float wet = Known[i] > 0.0 ? unsure ? smoothstep(0.0, 0.5, waterAt(i, rel)) : 1.0 : sure ? 1.0 : 0.0;
+        if (wet <= 0.0) continue;
         float behind = rg.z - length(rel);
         if (behind < -foot) continue;
         float edge = smoothstep(-foot, foot, behind);
         float u = sqrt(clamp(behind / rg.w, 0.0, 1.0));
         vec3 profile = textureLod(Sampler1, vec2((u * 63.0 + 0.5) / 64.0, (float(i) + 0.5) / 4.0), 0.0).rgb;
-        vec2 prof = profile.rg * edge;
+        vec2 prof = profile.rg * edge * wet;
         if (prof.r > 0.002) {
             // cat's paws: ripple patches of varying density; subpixel tends to mean
             float paws = noise(rel / 23.0) * 0.6 + noise(rel / 7.0) * 0.4;

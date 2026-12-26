@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.base.api.Sightline;
+import ua.zentix.incoming.client.fx.layer.WaterDecal;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.util.Arrays;
@@ -41,9 +42,9 @@ import java.util.stream.IntStream;
  * {@link #PER_TICK} cells of four columns while cells are new or changed, at most {@link #TICK_BUDGET} for all detonations
  * together, none once the map is known.
  */
-public final class PallGround {
+public final class PallGround implements WaterDecal.Waters {
     /** Cells per map side. */
-    static final int SIDE = 128;
+    static final int SIDE = WaterDecal.WATERS;
     /** Minimum cell width in blocks (a small detonation uses a smaller map, not a finer one). */
     static final double MIN_CELL = 16;
     /** Cells per tick: the full map in 6.4 s. */
@@ -204,13 +205,21 @@ public final class PallGround {
     }
 
     /** Map half-side, blocks. */
-    double half() {
+    @Override
+    public double half() {
         return half;
     }
 
     /** Map fill version: changes when refilled or remapped. */
-    int version() {
+    @Override
+    public int version() {
         return version;
+    }
+
+    /** Water share of the filled map's cell. */
+    @Override
+    public float water(int i) {
+        return map[CHANNELS * i + 1];
     }
 
     /** Whether water exists beneath the pall (anywhere in the filled map). */

@@ -282,7 +282,7 @@ public final class FxLayer {
         WaterDecal.begin(level, e.getCamera());
         NukeWater.decals(view.partial());
         // no rings here (a world without sky, the eye in water): this pass waits for a place that has them
-        if (warmup == WATER_PASS && !WaterDecal.active() && !WaterDecal.ring(view.camera().x, view.camera().z, 1, 1, NOTHING, NOTHING)) warmup = PASSES;
+        if (warmup == WATER_PASS && !WaterDecal.active() && !WaterDecal.ring(view.camera().x, view.camera().z, 1, 1, NOTHING, NOTHING, false)) warmup = PASSES;
         LIGHTS.begin();
         PROBES.begin();
         QUADS.nearestTexels(true);

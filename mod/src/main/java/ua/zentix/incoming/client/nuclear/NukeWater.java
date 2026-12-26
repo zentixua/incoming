@@ -224,7 +224,7 @@ public final class NukeWater {
         if (slant <= hob) return;
         double r = Math.sqrt(slant * slant - hob * hob);
         if (!profile(d, ticks, r, hob, DARK, FOAM)) return;
-        WaterDecal.ring(d.burst().x, d.burst().z, r, r, DARK, FOAM);
+        WaterDecal.ring(d.burst().x, d.burst().z, r, r, DARK, FOAM, a.ground);
     }
 
     /**
