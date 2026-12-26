@@ -177,7 +177,7 @@ public final class ImpactScheduleGameTests {
         });
     }
 
-    /** Vanilla's saving of changed chunks: twenty a tick, one while a strike has work, all of them in the end. */
+    /** Vanilla's saving of changed chunks: once the strike's part of the tick has begun, one a tick; all of them in the end. */
     @GameTest(template = "pad", timeoutTicks = 200, batch = "work_impact_autosave")
     public static void autosaveLeavesTheTickToAStrike(GameTestHelper h) throws ReflectiveOperationException {
         ServerLevel level = h.getLevel();
@@ -195,15 +195,30 @@ public final class ImpactScheduleGameTests {
             @Override public boolean step(ServerLevel l) { return !over[0]; }
             @Override public String describe() { return "autosave probe"; }
         };
-        StrikeGameTests.afterTest(h, () -> over[0] = true);
+        RealTicks ticks = RealTicks.install();
+        StrikeGameTests.afterTest(h, () -> {
+            over[0] = true;
+            ticks.remove();
+        });
         StrikeWorld.get(level).impacts().add(level, strike);
-        h.assertTrue(WorkScheduler.strikesWork(level.getServer()), "the strike is not seen");
-        ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
-        chunks.forEach(c -> c.setUnsaved(true));
-        java.util.function.BooleanSupplier time = () -> true;
-        for (int i = 0; i < 5; i++) pass.invoke(map, time);
-        h.assertTrue(changed.getAsInt() >= 7, "saved in one tick of a strike: " + (8 - changed.getAsInt()));
-        over[0] = true;
-        h.succeedWhen(() -> h.assertTrue(changed.getAsInt() == 0, "still not saved: " + changed.getAsInt()));
+        int[] saved = {-1};
+        h.runAfterDelay(5, () -> {
+            for (int i = 0; i < 100 && !WorkScheduler.savingIsOver(level.getServer()); i++) java.util.concurrent.locks.LockSupport.parkNanos(MS);
+            h.assertTrue(WorkScheduler.savingIsOver(level.getServer()), "the strike has no part of the tick");
+            try {
+                ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
+                chunks.forEach(c -> c.setUnsaved(true));
+                java.util.function.BooleanSupplier time = () -> true;
+                for (int i = 0; i < 5; i++) pass.invoke(map, time);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            saved[0] = 8 - changed.getAsInt();
+            over[0] = true;
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(saved[0] >= 0 && saved[0] <= 1, "saved in one tick of a strike: " + saved[0]);
+            h.assertTrue(changed.getAsInt() == 0, "still not saved: " + changed.getAsInt());
+        });
     }
 }

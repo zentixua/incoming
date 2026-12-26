@@ -79,9 +79,9 @@ public final class WorkScheduler {
         });
     }
 
-    /** Impacts or a nuclear burst have work in some world. */
-    public static boolean strikesWork(MinecraftServer server) {
-        return impactsWait(server) || NuclearStrikes.pending(server);
+    /** The rest of this tick belongs to strikes at work: vanilla's saving of changed chunks waits ({@code AutosavePaceMixin}). */
+    public static boolean savingIsOver(MinecraftServer server) {
+        return net.minecraft.Util.getNanos() >= server.getNextTickTime() - totalNanos() && (impactsWait(server) || NuclearStrikes.pending(server));
     }
 
     private static boolean impactsWait(MinecraftServer server) {

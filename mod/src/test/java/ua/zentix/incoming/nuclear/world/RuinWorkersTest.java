@@ -129,7 +129,9 @@ class RuinWorkersTest {
         double room = 50 - 15;
         assertEquals(5, RuinWorkers.decide(4, 10, 10, room, 0, 2));
         assertEquals(10, RuinWorkers.decide(10, 10, 10, room, 9, 2));
-        assertEquals(3, RuinWorkers.decide(4, 10, 45, room, -1, 2));
+        assertEquals(8, RuinWorkers.decide(10, 10, 45, room, -1, 2));
+        assertEquals(5, RuinWorkers.decide(6, 10, 45, room, -1, 2), "half the pool stays when idle cores are unknown");
+        assertEquals(4, RuinWorkers.decide(4, 10, 45, room, -1, 2));
         assertEquals(5, RuinWorkers.decide(4, 10, 10, room, -1, 2));
         assertEquals(4, RuinWorkers.decide(4, 10, 33, room, -1, 2));
     }
