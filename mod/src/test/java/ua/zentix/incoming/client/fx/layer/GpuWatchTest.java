@@ -31,10 +31,23 @@ class GpuWatchTest {
         assertEquals(GpuWatch.State.FLOOR, w.sample(300));
         assertEquals(300, w.cause());
         assertNull(w.sample(400), "floor is reported once");
-        assertNull(w.sample(5), "the floor holds for the session");
+        assertNull(w.sample(5), "one short frame does not lift the floor");
         assertEquals(GpuWatch.State.OFF, w.sample(1200));
         assertNull(w.sample(5000), "off is reported once");
         assertEquals(GpuWatch.State.OFF, w.state());
+    }
+
+    /** A machine busy for a moment: the detail comes back once the card is free, later each time it happens again. */
+    @Test
+    void floorLiftsAfterCalm() {
+        GpuWatch w = new GpuWatch(GPU);
+        for (int wait = GpuWatch.CALM; wait <= 4 * GpuWatch.CALM; wait *= 2) {
+            assertEquals(GpuWatch.State.FLOOR, w.sample(319));
+            for (int i = 0; i < wait - 1; i++) assertNull(w.sample(8));
+            assertNull(w.sample(60), "a long frame begins the wait anew");
+            for (int i = 0; i < wait - 1; i++) assertNull(w.sample(8));
+            assertEquals(GpuWatch.State.WATCHING, w.sample(8));
+        }
     }
 
     /** A frame already past the off threshold goes straight to off: the floor would not help the next one. */

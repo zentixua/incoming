@@ -53,6 +53,7 @@ final class MatterDraw {
 
     /** Makes a few of the pictures of the player's view ahead of its first matter; false: there are more. At 2560x1600 they are 125 MB, too much for the frame that shows it. */
     boolean stock(int most) {
+        if (width == 0) { var window = net.minecraft.client.Minecraft.getInstance().getMainRenderTarget(); width = window.width; height = window.height; }      // nothing was drawn yet
         if (width == 0 || own.screen != null && own.screen.width == width && own.screen.height == height) return true;
         MatterGl.forgetErrors(); boolean more = true; int[][] all = MatterPicture.Screen.textures(width, height); for (int i = 0; i < most && more; i++) more = MatterGl.stock(all);
         if (more) { MatterGl.check("a view of " + width + " x " + height); return false; }
