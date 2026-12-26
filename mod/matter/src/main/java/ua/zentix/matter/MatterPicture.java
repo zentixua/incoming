@@ -403,6 +403,10 @@ public final class MatterPicture {
     private @Nullable Open lamps;
     private final float[] lampsEye = new float[3];
 
+    private void hot(MatterGl.Program q) {
+        for (int i = 0; i < e.hot.length / 7; i++) { int k = 7 * i; q.f4("HOT[" + i + "]", e.hot[k], e.hot[k + 1], e.hot[k + 2], e.hot[k + 3]); q.f4("CORE[" + i + "]", e.hot[k + 4], e.hot[k + 5], e.hot[k + 6], 0); }
+    }
+
     private void prepareLight(int n) {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
         look.use(); look.i("OFS", 0); look.i("HIGH", late); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
@@ -411,7 +415,7 @@ public final class MatterPicture {
         GL20C.glUniform2f(light.at("LIFE"), pairs[0].turns.ended, (float) pairs[0].turns.second());
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, carried[4]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
-        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow);
+        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); hot(light);
         light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
     }
 
@@ -615,7 +619,7 @@ public final class MatterPicture {
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
-            q.f("DETAIL", detail); for (int i = 0; i < e.skin.length / 8; i++) { int k = 8 * i; q.f4("SKIN[" + i + "]", e.skin[k], e.skin[k + 1], e.skin[k + 2], e.skin[k + 3]); q.f4("HUE[" + i + "]", e.skin[k + 4], e.skin[k + 5], e.skin[k + 6], e.skin[k + 7]); } if (!f && behind.shine != null) { seen(3, behind.shine.at(), GL30C.GL_RGBA16F); image(2, s.parted, GL30C.GL_RGBA16F); }
+            hot(q); q.f("DETAIL", detail); for (int i = 0; i < e.skin.length / 8; i++) { int k = 8 * i; q.f4("SKIN[" + i + "]", e.skin[k], e.skin[k + 1], e.skin[k + 2], e.skin[k + 3]); q.f4("HUE[" + i + "]", e.skin[k + 4], e.skin[k + 5], e.skin[k + 6], e.skin[k + 7]); } if (!f && behind.shine != null) { seen(3, behind.shine.at(), GL30C.GL_RGBA16F); image(2, s.parted, GL30C.GL_RGBA16F); }
             int[] a = area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, w, h, 16);
             if (f) { int[] o = both(a, s.heldFront); s.heldFront = a; a = o; } else part = a;
             GL20C.glUniform4iv(q.at("AREA"), a); int across = a[2] - a[0], up = a[3] - a[1]; if (across <= 0 || up <= 0) { MatterGl.mark(f ? "front" : "march"); continue; }

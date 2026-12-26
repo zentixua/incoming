@@ -45,18 +45,22 @@ public final class MatterLab {
                 BACK = make("back", .35f, .55f, .75f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
                 DULL = make("dull", .1f, .98f, -.1f, new float[]{.2f, .2f, .2f}, new float[]{.8f, .84f, .9f}, new float[]{.9f, .93f, .97f}, 1.1f),
                 LOW = make("low", .93f, .12f, .25f, new float[]{2.6f, 1.45f, .62f}, new float[]{.25f, .3f, .42f}, new float[]{.62f, .45f, .33f}, 1.5f),
+                // the sun of the film of Fizeau: from the right, behind the cloud
+                FIZEAU = make("fizeau", .75f, .33f, .57f, new float[]{3.4f, 2.8f, 2.1f}, new float[]{.30f, .42f, .66f}, new float[]{.36f, .46f, .62f}, 1.05f),
                 NIGHT = make("night", -.4f, .6f, .5f, new float[]{.035f, .042f, .055f}, new float[]{.012f, .016f, .024f}, new float[]{.012f, .015f, .022f}, 9f);
     }
 
     static float[] norm(float x, float y, float z) { float l = (float) Math.sqrt(x * x + y * y + z * z); return new float[]{x / l, y / l, z / l}; }
 
     final MatterEngine engine; final LabWorld world; final File out;
-    int width = 960, height = 540, program, colour, dist, image, blocks, frames = 8; boolean relight; float flat;
+    int width = Integer.getInteger("lab.w", 960), height = Integer.getInteger("lab.h", 540), program, colour, dist, image, blocks, frames = 8; boolean relight; float flat;
     MatterPicture.Screen screen; Light light = Light.DAY; MatterPicture.Ball ball;
     /** Moving boxes in the picture: rows world to box, half sizes. */
     float[] boxes = {};
     /** Albedo of the ground. */
     float[] turf = {.12f, .19f, .055f};
+    /** Of the air, 1/m. */
+    float haze = 1e-4f;
     /** Lights among the matter that no picture shows as balls. */
     List<MatterPicture.Ball> lamps = List.of();
     final List<BufferedImage> sheet = new ArrayList<>();
@@ -110,7 +114,7 @@ public final class MatterLab {
         if (flat > 0) { float[] d = new float[width * height]; java.util.Arrays.fill(d, flat); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, dist); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11C.GL_RED, GL11C.GL_FLOAT, d); }
         if (was == null || relight) engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? lamps : List.of(ball));
         engine.picture.draw(new MatterPicture.View(ex, ey, ez, r, before, (float) (2 * Math.tan(Math.toRadians(c[6] / 2)) / (height / 2.)), light.sun, light.sky, new float[]{.62f, .5f, .37f},
-                new float[]{1e-4f, 2e-5f, 0, 1 / 1200f}, light.horizon, 1, new float[3], seconds, n), new MatterPicture.Behind(dist, 0, 0, 0, new MatterPicture.Open(open, world.x0, world.floor, world.z0, 0, 0, 0, 1), 0, null, null), screen);
+                new float[]{haze, .2f * haze, 0, 1 / 1200f}, light.horizon, 1, new float[3], seconds, n), new MatterPicture.Behind(dist, 0, 0, 0, new MatterPicture.Open(open, world.x0, world.floor, world.z0, 0, 0, 0, 1), 0, null, null), screen);
         if (flat > 0) return null;
         if (!read) return null;
         scene(1, ex, ey, ez, r);
