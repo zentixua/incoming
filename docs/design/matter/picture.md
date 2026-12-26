@@ -117,6 +117,15 @@ In the game (CPU renderer), a Shahed-136 after 1 and 2 s on turf, sand and stone
 cloud's middle after 2 s 0.91, 0.85, 1.05 at noon, 0.87, 0.84, 0.97 in the evening. Below, a closed room: from outside with pieces and ball passing
 the roof, then held in; from inside, the burning pieces fall and go out: ![game](colour-game.jpg)
 
+### Fire of a great cloud
+A mushroom's gas shines by its temperature. The engine carries heat with the air already (`e.m`, w: buoyancy); an event names at most a few bodies of gas so hot (`Matter.Event.hot`: middle, radius, temperature where
+no air is mixed in yet, its buoyancy there, how far the skin has come apart), four in all (`HOT`, `CORE` in `hot.glsl`).
+- `light.csh` turns a cell's heat over its extinction, a mean over the cells round it, into a temperature, and inside such a body writes it to `LIGHT.w` in place of the ground's light. Heat by density alone showed the cells
+  as steps at the edge of the matter. Dust in the gas takes its share of the heat (`LOADED`). While the skin is whole a body shines through what cold air its edge has taken in (`YOUNG`).
+- `march.csh` (`VAST`) gives each sample light by its temperature on a film curve (`burns`, presentation), the knobs cooler and the creases hotter as the skin comes apart (`TORN`), and lets burning gas hide more than its
+  smoke does (`BLINDS`), or the sky stands in its thin places.
+- No new volume, no more reads: ordinary smoke and fires are drawn to the bit as before.
+
 ## Between two solutions
 - The picture shows the time between two solutions, not the time after one. By one alone it knows only that matter moves: that it thins, grows, mixes and is lit
   otherwise came all at once, 20 times a second, and a near burst changed three times as much in that frame as in the others (`StrikeLab seam`). No better guess of the future cures that.

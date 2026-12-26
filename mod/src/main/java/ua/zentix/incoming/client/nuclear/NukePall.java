@@ -193,17 +193,14 @@ public final class NukePall {
         boolean fires = FireStorms.frame(near, eye, partial, Float.isNaN(clouds) ? 1e6f : (float) (clouds - eye.y), f);
         near.removeIf(a -> !shown(a, partial));
         f.drawn = Math.min(near.size(), NukeBall.BALLS);
-        // farthest first; the free columns are the last
-        double high = 0; int detonations = f.drawn, spare = NukeBall.BALLS - detonations; boolean[] fire = new boolean[detonations];
-        // the nearest has its fire first
-        for (int n = 0; n < detonations && spare > 0; n++) if (fire[n] = NukeBall.burns(near.get(n), partial)) spare--;
-        for (int n = 0, i = 0; n < detonations; n++, i++) {
-            int from = detonations - 1 - n; ClientNuclear.Active a = near.get(from);
-            int own = i; NukeBall.write(a, own, fire[from], eye, partial, f); if (fire[from]) { NukeBall.fire(a, ++i, eye, partial, f); f.drawn++; }
+        // farthest first
+        double high = 0;
+        for (int i = 0; i < f.drawn; i++) {
+            ClientNuclear.Active a = near.get(f.drawn - 1 - i); NukeBall.write(a, i, eye, partial, f);
             // without a shell the column stays empty: its numbers are the shell's
             if (!a.wall.slot(a.seconds(partial), WALL) || WALL[18] <= 0) continue;
             float y = (float) (a.d.groundY() - eye.y) + WALL[19];
-            f.shell.setColumn(own, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));
+            f.shell.setColumn(i, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));
             high = Math.max(high, y + 0.85 * WALL[16]);
         }
         // the sun at a low angle is brighter up there than at the eye: the highest shell's, for all of them
@@ -225,11 +222,11 @@ public final class NukePall {
                 level.getShade(Direction.EAST, true));
     }
 
-    /** The detonation still has its fireball or a fire that goes on from it, or a Wilson cloud round it. */
+    /** The detonation still has its fireball, or a Wilson cloud round it. */
     private static boolean shown(ClientNuclear.Active a, float partial) {
         if (a.wall.wilsonReach(a.seconds(partial)) > 0) return true;
         ua.zentix.incoming.nuclear.model.MushroomModel.Shape s = NukeBall.shape(a, partial);
-        return s != null && (ua.zentix.incoming.nuclear.model.MushroomModel.rollUp(s.t(), a.d.yieldKt(), a.d.surface()) < 1 || ua.zentix.incoming.client.matter.source.Mushroom.hot(s.t(), a.d.yieldKt(), a.d.surface()) > 0);
+        return s != null && NukeBall.stands(s.t(), a.d.yieldKt(), a.d.surface()) > 0;
     }
 
     /**

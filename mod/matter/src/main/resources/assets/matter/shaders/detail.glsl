@@ -23,6 +23,13 @@ const float HOLDS = .6, HOLD0 = 15., HOLD1 = 60.;
 // presentation: share of lumps 256, 128, 64 and 32 m wide in those clouds. On film a cap of 900 m is covered by round knobs 60 to 130 m wide, not by larger patches.
 const vec4 KNOBBED = vec4(.9, 1.8, 1.2, .7);
 // And in a cap still young, of cells up to YOUNG m: its knobs are a fifth of its radius too. By those of the grown one it stood in a few large patches of light and shade.
+// Cells from which lumps are those of a cloud kilometres high. In the programs of such a cloud from half as large on: it begins in cells of 16 m, and drawn as small smoke until its cells grew it changed its whole
+// skin within a second (11 kt at 9 s), and was a fur before
+#ifdef VAST
+#define GREAT(c) smoothstep(5., 15., c)
+#else
+#define GREAT(c) smoothstep(10., 30., c)
+#endif
 const vec4 KNOBS0 = vec4(0., .5, 1.8, 1.4); const float YOUNG = 35., GROWN = 80.;
 #endif
 // Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter.md).
@@ -37,7 +44,7 @@ vec4 weights(float tile, float up_, vec4 grow, float cell, float foot, float lea
     vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * cell || l.x < foot) return vec4(0);
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 #ifdef VAST
-    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)) : vec4(0.), smoothstep(10., 30., cell));
+    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)) : vec4(0.), GREAT(cell));
 #endif
     float s = dot(w, w); if (s < 4e-4) return vec4(0);
     got += s; return w * mix(1., HOLDS, smoothstep(HOLD0, HOLD1, cell));
