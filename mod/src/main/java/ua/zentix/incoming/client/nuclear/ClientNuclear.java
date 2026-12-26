@@ -804,10 +804,24 @@ public final class ClientNuclear {
 
     private static long ticks;
 
+    /** This tick is the first of its frame. */
+    private static boolean fresh;
+    private static long frame;
+
+    /**
+     * Surveys of the ground read a share a tick for what is drawn seconds later. A slow frame owes up to several ticks at once, and with a share in each the slowest
+     * frames read the most: one share a frame.
+     */
+    static boolean surveys() {
+        return fresh;
+    }
+
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
+        fresh = mc.getFrameTimeNs() != frame;
+        frame = mc.getFrameTimeNs();
         long now = level.getGameTime();
         CLOCK.tick(now);
         ClientClock.tick(level, mc.isPaused());
@@ -844,7 +858,7 @@ public final class ClientNuclear {
                 it.remove();
             }
         }
-        survey(SURVEYS, eye, heights, water, hard);
+        if (surveys()) survey(SURVEYS, eye, heights, water, hard);
         SURVEYS.clear();
         // warning lives until detonation (or cancel; server resends all), capped at location-wait deadline
         WARNINGS.values().removeIf(w -> now > w.detonateTime() + NuclearStrikes.GIVE_UP_TICKS + 100);
