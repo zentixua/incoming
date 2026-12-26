@@ -37,9 +37,11 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   (`RuinContext.takesTask`, ≤ `RuinWorkers.capacity` assembling per dimension); refused ones wait in `ScarQueue.poolWait`
   and take room earliest wave first (`releasePool`; independent retry timers break wave order). A window per waiting
   chunk or a jammed detonation starves every other one (`nuke_settle_windows`, `_jammed`, `detonationRunsBudgetedQueue`).
+  Visible chunks wait the same way in `poolWaitSeen`: 3000 of them retried each tick took over half of the lane.
 - Planless visible chunks get a background plan `PLAN_AHEAD` before the wave (after urgent flash layers, before
   craters, bounded by heap guard and view, not the preparation cap); the `LOOKAHEAD` precheck replans stale plans in
-  background; a plan stale at replacement is rebuilt on the server thread (`seenChunkPlannedLongBeforeWave`,
+  background; a plan stale at replacement is built once more in the background, stale twice on the server thread
+  (tens of ms for a city chunk; `RuinContext.stale`, `seenChunkPlannedLongBeforeWave`,
   `staleSeenPlanReplannedBeforeWave`, `staleBackgroundPlanRebuiltOnServer`).
 - The world's own changes must not stale plans (a visible city would replan at once): `RuinPlan.normal` ignores daylight
   detector power; `RuinPlan.unburnt` accepts flash fire and burned flammables only in layer-reached chunks no player

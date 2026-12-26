@@ -1593,8 +1593,8 @@ public final class RuinBackgroundGameTests {
 
     /**
      * The background plan, which became outdated while it was being built (the player replaced the glass between snapshots and replacement), is not placed and is not
-     *  counted: the chunk receives the plan in the server thread on its own, as is, in the same queue. Previously, the replacement did not silently
-     * , and the chunk received the mark of ruins and remained intact.
+     *  counted: the chunk is planned once more in the background, and stale again, on the server thread. Previously, the
+     *  replacement did not silently, and the chunk received the mark of ruins and remained intact.
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_background", skyAccess = true)
     public static void staleBackgroundPlanRebuiltOnServer(GameTestHelper h) {
@@ -1619,13 +1619,20 @@ public final class RuinBackgroundGameTests {
                     "the background is not ready in a minute");
             // the player replaced the glass while the plan was being built
             h.setBlock(glass, Blocks.WHITE_STAINED_GLASS);
-            for (long now = wave; now < wave + 10 && chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) != d.id(); now++) {
+            clock.start(10_000_000_000L);
+            q.work(level, wave, clock);
+            h.assertTrue("plan in the background".equals(q.diagState(pos.toLong(), wave)), "the stale plan is not built again in the background: " + q.diagState(pos.toLong(), wave));
+            h.assertTrue(ua.zentix.incoming.nuclear.world.RuinWorkers.awaitForTest(ua.zentix.incoming.nuclear.world.RuinWorkers.Priority.NEAR, 60_000),
+                    "the background is not ready in a minute");
+            // and once more: only the server thread cannot be overtaken
+            h.setBlock(glass, Blocks.RED_STAINED_GLASS);
+            for (long now = wave + 1; now < wave + 10 && chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) != d.id(); now++) {
                 clock.start(10_000_000_000L);
                 q.work(level, now, clock);
             }
             h.assertTrue(chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == d.id(), "no ruins: " + q.diagState(pos.toLong(), wave + 10));
-            h.assertBlockNotPresent(Blocks.WHITE_STAINED_GLASS, glass);
-            h.assertTrue(q.ruinStats()[2] == 1, "outdated plans " + q.ruinStats()[2] + " instead of one");
+            h.assertBlockNotPresent(Blocks.RED_STAINED_GLASS, glass);
+            h.assertTrue(q.ruinStats()[2] == 2, "outdated plans " + q.ruinStats()[2] + " instead of two");
         } finally {
             q.clear(level);
         }
