@@ -168,19 +168,27 @@ void main() {
     float front = 1e9, far;
     int nearest;
     vec2 boil = ballBoiling(dir, nearest);
-    // the farthest detonation first; the ball stands inside its shell
+    // the farthest detonation first; the ball stands inside its shell, and so do the fires that follow it in the columns
+    vec4 clear = vec4(0.0, 0.0, 0.0, 1.0), fire = clear, mist = clear;
+    float blinding = 0.0;
     for (int i = 0; i < 4; i++) {
-        vec4 hit = nukeShell(NukeAt[i], NukeLook[i], NukeShell[i], dir, end);
-        seen = over(shellSeen(i, dir, hit.z, hit.w), seen);
+        if (!nukeFollows(NukeShell[i])) {
+            // a ball thousands of whites bright blinds through the mist before it too: laid over the finished picture the shell greyed it
+            seen = over(over(mix(mist, clear, (1.0 - fire.a) * blinding), fire), seen);
+            vec4 hit = nukeShell(NukeAt[i], NukeLook[i], NukeShell[i], dir, end);
+            seen = over(shellSeen(i, dir, hit.z, hit.w), seen);
+            mist = shellSeen(i, dir, hit.x, hit.y);
+            blinding = 1.0 - 1.0 / nukeBallBlinds(dot(NukeGlow[i].rgb, PALL_LUMA));
+            fire = clear;
+            front = 1e9;
+        }
         // the torn edge of the nearest tears no hole in the balls behind it
         vec4 ball = ballSeen(i, dir, end, pixel, boil, float(i == nearest), far);
         // fires of one cloud stand in each other: what is behind goes behind
-        seen = far > front ? over(seen, ball) : over(ball, seen);
+        fire = far > front ? over(fire, ball) : over(ball, fire);
         front = ball.a < 1.0 ? min(front, far) : front;
-        // a ball thousands of whites bright blinds through the mist before it too: laid over the finished picture the shell greyed it
-        float blinds = (1.0 - ball.a) * (1.0 - 1.0 / nukeBallBlinds(dot(NukeGlow[i].rgb, PALL_LUMA)));
-        seen = over(mix(shellSeen(i, dir, hit.x, hit.y), vec4(0.0, 0.0, 0.0, 1.0), blinds), seen);
     }
+    seen = over(over(mix(mist, clear, (1.0 - fire.a) * blinding), fire), seen);
     if (!pallValid(seen)) seen = vec4(0.0, 0.0, 0.0, 1.0);
     fragColor = seen;
 }

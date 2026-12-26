@@ -13,8 +13,8 @@ import ua.zentix.scene.light.Sight;
  * exposure for its entire burn; a nuclear core dims by ~4 000 times over 0.5–10 s, so one exposure would produce a white disk
  * at the start or a black one at the end. Thus the camera is set for fire and follows it partially ({@link #gain}): the visible
  * ball surface (cap-edge temperature) of brightness L (noon white walls, without eye adaptation) lies on the curve K·L^β
- * ({@link #KEY}, {@link #FOLLOW}): white while it is thousands of whites bright (15 kt to ~2 s), then yellow
- * and orange, and from ~5 s, when it is dimmer than the frame's white, as the frame itself shows it. The exposure is never handed over: a handover while the ball
+ * ({@link #KEY}, {@link #FOLLOW}): blinding while it is hundreds of whites bright ({@link #blinds}, 15 kt to ~4 s), then yellow
+ * and orange as it rolls up under its crust. The exposure is never handed over: a handover while the ball
  * faded made it brighter again for a moment. The surface temperature variation (ball pattern, billow tongues) remains visible; identical by day and
  * night: the camera is set for fire, not the sky (x = E·(1 + (E/(K·L^β))²)^−½, E = L × eye adaptation). Reference is the surface, not the inner core: as the cap
  * rolls into a ring (from ~3.4 s for 15 kt) its outside cools by mixing with air, and the hot interior between billows is the cloud's to show. Same curve as a conventional ball: per-channel ACES

@@ -105,13 +105,16 @@ public final class Mushroom {
      * bright orange in patches at 9 and dark at 12; the ring burns as a band under the dark crust as long. By the law's one core the cloud was a grey dome from 6 s.
      */
     private static final double BRIGHT = 2700, STAYS = .55, FADES = 1250;
-    /** Matter cooler than this lights nothing by day, K. */
-    private static final double DULL = 1300;
+    /** When none of that fire is left, of the roll-up. */
+    public static final double DARK = 1.05;
 
     /** Of the bell and the ring in the picture ({@link #BRIGHT}), K; 0: dark. */
     public static double hot(double seconds, double kt, boolean surface) {
-        double kelvin = BRIGHT - FADES * Math.max(0, seconds / MushroomModel.rollUpSeconds(kt, surface) - STAYS) / (1 - STAYS); return kelvin < DULL ? 0 : kelvin;
+        double rolled = seconds / MushroomModel.rollUpSeconds(kt, surface); return rolled >= DARK ? 0 : BRIGHT - FADES * Math.max(0, rolled - STAYS) / (1 - STAYS);
     }
+
+    /** How much of that fire is gone, 0 to 1, if it begins to go at {@code from} of the roll-up: at night what is left of it is still a hundred whites bright, and must not end at once. */
+    public static double dark(double seconds, double kt, boolean surface, double from) { return MushroomModel.smooth(from, DARK, seconds / MushroomModel.rollUpSeconds(kt, surface)); }
 
     /**
      * What of the cloud shines on its smoke, ball {@code n} of {@link #LIGHTS}. The first by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap
@@ -129,7 +132,8 @@ public final class Mushroom {
             out[1] -= LOW * roll * (s.top() - s.capBottom()) * scale; out[3] = s.capR() * (1 - (1 - CORE) * roll) * scale; return;
         }
         Shape bell = burning(s, kt, hob, surface, cap); if (bell.radius() <= 0) return;
-        light(hot(s.t(), kt, surface), out); out[0] = bell.x(); out[1] = bell.y(); out[2] = bell.z(); out[3] = bell.radius();
+        light(hot(s.t(), kt, surface), out); double left = 1 - dark(s.t(), kt, surface, STAYS); for (int c = 4; c < 7; c++) out[c] *= left;
+        out[0] = bell.x(); out[1] = bell.y(); out[2] = bell.z(); out[3] = bell.radius();
     }
 
     private static void light(double kelvin, double[] out) { double[] c = new double[4]; BlackBody.light(kelvin, c); System.arraycopy(c, 0, out, 4, 3); }

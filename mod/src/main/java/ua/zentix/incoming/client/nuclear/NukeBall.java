@@ -91,40 +91,42 @@ public final class NukeBall {
     private static final double BAND = .85, OUT = 1.35, FLAT = .17, OPENS = .3, OPEN = .5;
     /** The bell's fire has no crust: its pattern goes on slowly from the last frame without one. */
     private static final double BARE = 11, SLOWER = .15;
-    /** When the bell's fire begins to give way to its smoke and when none of it is left, of the roll-up (on film of Grable patches at 9 s, dark at 12). */
-    private static final double THINS = .7, GONE = 1.15;
+    /** When the bell's fire begins to give way to its smoke and when the band does, of the roll-up; none is left at {@link Mushroom#DARK} (on film of Grable patches at 9 s, dark at 12). */
+    private static final double THINS = .7, LAST = .9;
     /** Bodies of that fire: middle from the eye, radius, height over radius. */
     private static final double[][] BODIES = new double[2][5];
 
-    /** The {@link #BODIES} of {@code a}, how many. */
+    /** The {@link #BODIES} of {@code a}, how many: the bell first, where there is room for but one. */
     private static int bodies(ClientNuclear.Active a, @Nullable MushroomModel.Shape s, Vec3 eye) {
         Detonation d = a.d; if (s == null || Mushroom.hot(s.t(), d.yieldKt(), d.surface()) <= 0) return 0;
         double roll = MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()), age = d.blocks(s.t()), x = d.burst().x - eye.x, y = d.groundY() - eye.y, z = d.burst().z - eye.z; int n = 0;
         var c = a.cap().apply(age);
-        if (roll > OPENS) {
-            double open = MushroomModel.smooth(OPENS, OPEN, roll); double[] b = BODIES[n++];
-            b[0] = x + c.x(); b[1] = y + c.y() - .1 * c.height(); b[2] = z + c.z(); b[3] = c.radius() * (BAND + (OUT - BAND) * MushroomModel.smooth(OPENS, 2 * OPEN - OPENS, roll)); b[4] = FLAT * open;
-        }
         var under = Mushroom.burning(s, d.yieldKt(), Math.max(0, d.hobMetres()), d.surface(), c);
         if (under.radius() > 0) { double[] b = BODIES[n++]; b[0] = x + under.x(); b[1] = y + under.y(); b[2] = z + under.z(); b[3] = under.radius(); b[4] = under.height() / under.radius(); }
+        double flat = FLAT * MushroomModel.smooth(OPENS, OPEN, roll);
+        if (flat > .01) {
+            double[] b = BODIES[n++];
+            b[0] = x + c.x(); b[1] = y + c.y() - .1 * c.height(); b[2] = z + c.z(); b[3] = c.radius() * (BAND + (OUT - BAND) * MushroomModel.smooth(OPENS, 2 * OPEN - OPENS, roll)); b[4] = flat;
+        }
         return n;
     }
 
-    /** {@link #BODIES} of {@code a} into the columns from {@code i} on, {@code room} of them at most; how many. They have no shell: how flat they are is in its place. */
-    static int fires(ClientNuclear.Active a, int i, int room, Vec3 eye, float partial, NukePass.Frame f) {
-        Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); int n = Math.min(bodies(a, s, eye), room); if (n == 0) return 0;
+    /** How many fires go on from the ball of {@code a}. */
+    static int fires(ClientNuclear.Active a, float partial, Vec3 eye) { return bodies(a, shape(a, partial), eye); }
+
+    /** {@link #BODIES} of {@code a} into the columns from {@code i} on, {@code room} of them at most. They have no shell: how flat they are, and that they follow a ball, is in its place. */
+    static void fires(ClientNuclear.Active a, int i, int room, Vec3 eye, float partial, NukePass.Frame f) {
+        Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); int n = Math.min(bodies(a, s, eye), room); if (n == 0) return;
         double kelvin = Mushroom.hot(s.t(), d.yieldKt(), d.surface()); BlackBody.light(kelvin, BALL);
         double left = bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure());
-        double thins = 1 - MushroomModel.smooth(THINS, GONE, s.t() / MushroomModel.rollUpSeconds(d.yieldKt(), d.surface()));
         ballSurface(s.t(), d.hobMetres(), d.yieldKt(), d.surface(), NukeBallSurface.rises(), SURFACE);
         for (int k = 0; k < n; k++) {
             double[] b = BODIES[k]; double frame = b[4] > FLAT && SURFACE[0] > BARE ? BARE + SLOWER * (SURFACE[0] - BARE) : SURFACE[0];
             f.at.setColumn(i + k, COLUMN.set((float) b[0], (float) b[1], (float) b[2], (float) b[3]));
-            f.look.setColumn(i + k, COLUMN.set((float) (b[4] > FLAT ? Math.min(left, thins) : left), (float) frame, (float) SURFACE[1], (float) (d.groundY() - eye.y)));
-            f.shell.setColumn(i + k, COLUMN.set((float) b[4], 0, 0, 0));
+            f.look.setColumn(i + k, COLUMN.set((float) Math.min(left, 1 - Mushroom.dark(s.t(), d.yieldKt(), d.surface(), b[4] > FLAT ? THINS : LAST)), (float) frame, (float) SURFACE[1], (float) (d.groundY() - eye.y)));
+            f.shell.setColumn(i + k, COLUMN.set((float) b[4], 1, 0, 0));
             f.glow.setColumn(i + k, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) kelvin));
         }
-        return n;
     }
 
     /**
@@ -135,14 +137,15 @@ public final class NukeBall {
         java.util.Arrays.fill(out, 0); int n = 0;
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             Detonation d = a.d; MushroomModel.Shape s = shape(a, partial);
-            for (int k = bodies(a, s, eye) - 1; k >= 0 && n < out.length; k--, n += 8) {
-                double[] b = BODIES[k]; out[n] = (float) b[0]; out[n + 1] = (float) b[2]; out[n + 2] = (float) b[3]; out[n + 3] = 1; out[n + 4] = (float) (b[1] - b[3] * b[4]);
+            // one drum for all its fire: over the bell the widest of ball and band, under its top the bell
+            int fires = bodies(a, s, eye); double over = 0, down = 0, x = 0, z = 0, bell = 1;
+            if (s != null && MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()) < 1) { centre(a, s, CENTRE); double r = seen(s, d); over = Math.max(r, 1); x = CENTRE[0] - eye.x; z = CENTRE[2] - eye.z; down = CENTRE[1] - r - eye.y; }
+            for (int k = 0; k < fires; k++) {
+                double[] b = BODIES[k]; x = b[0]; z = b[2];
+                if (b[4] > FLAT) { bell = b[3]; down = b[1] + b[3] * b[4]; if (over == 0) over = b[3]; } else { if (fires == 1 && over == 0) down = b[1] - b[3] * b[4]; over = Math.max(over, b[3]); }
             }
-            if (n == out.length) return;
-            if (s == null || MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()) >= 1) continue;
-            centre(a, s, CENTRE); double r = seen(s, d);
-            out[n] = (float) (CENTRE[0] - eye.x); out[n + 1] = (float) (CENTRE[2] - eye.z); out[n + 2] = (float) Math.max(r, 1); out[n + 3] = 1;
-            out[n + 4] = (float) (CENTRE[1] - r - eye.y);
+            if (over == 0) continue;
+            out[n] = (float) x; out[n + 1] = (float) z; out[n + 2] = (float) over; out[n + 3] = (float) bell; out[n + 4] = (float) down;
             if ((n += 8) == out.length) return;
         }
     }

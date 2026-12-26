@@ -161,14 +161,15 @@ public final class NukeRenderer {
             Detonation d = a.d;
             FlashLight.source(s, d.yieldKt(), d.surface(), BALL);
             double adapt = NukeLight.bodyExposure(), exposure = NukeLight.exposure(), surface = BALL[3] * exposure;
-            if (surface < 1e-3) continue;
+            // the ball as it stands on the picture ({@link NukeBall#shown}), its glare is of it: on film of Grable a wide white halo stays round it to about 5 s; as it rolls up, more and more of its skin alone
+            BlackBody.light(NukeBall.shown(s, d.yieldKt(), d.surface()), PICTURE); double left = 1 - MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface());
+            for (int c = 0; c < 4; c++) PICTURE[c] = BALL[c] + (PICTURE[c] - BALL[c]) * left;
+            if (PICTURE[3] * exposure < 1e-3) continue;
             NukeBall.centre(a, s, CENTRE);
             double dx = CENTRE[0] - cam.x, dy = CENTRE[1] - cam.y, dz = CENTRE[2] - cam.z, r = d.blocks(s.capR());
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // color: particle light is linear per unit brightness; glare and veiling light use screen color, with the brightest channel at 1
-            float lr = (float) (BALL[0] / BALL[3]), lg = (float) (BALL[1] / BALL[3]), lb = (float) (BALL[2] / BALL[3]);
-            // the ball as it stands on the picture ({@link NukeBall#shown}), its glare is of it: on film of Grable a wide white halo stays round it to about 5 s
-            BlackBody.light(NukeBall.shown(s, d.yieldKt(), d.surface()), PICTURE);
+            double bright = Math.max(BALL[3], 1e-12); float lr = (float) (BALL[0] / bright), lg = (float) (BALL[1] / bright), lb = (float) (BALL[2] / bright);
             double top = Math.max(PICTURE[0], Math.max(PICTURE[1], PICTURE[2]));
             float cr = (float) Math.pow(PICTURE[0] / top, 1 / 2.2), cg = (float) Math.pow(PICTURE[1] / top, 1 / 2.2), cb = (float) Math.pow(PICTURE[2] / top, 1 / 2.2);
             double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = PICTURE[3] * exposure * air;
@@ -176,7 +177,7 @@ public final class NukeRenderer {
             double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt);
             // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall
             double framed = BALL[3] * NukeLight.frameExposure();
-            lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
+            if (surface >= 1e-3) lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
             // glare follows how the frame sees the surface: with ball exposure set by it through the air (fx_nuke_ball), and overexposure
             double body = PICTURE[3] * adapt * air;
             double exposed = body * NukeExposure.gain(body, adapt) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial())) + NukeExposure.halo(PICTURE[3]);

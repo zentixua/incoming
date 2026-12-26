@@ -79,7 +79,7 @@ class NukeExposureTest {
     }
 
     /**
-     * The fireball does not become a flat disc (FX complaint 23.10: 15 kt at 3–5 s looked like a flat solar disc) once its surface is under 100 whites (15 kt from 3 s), and blinds
+     * The fireball does not become a flat disc (FX complaint 23.10: 15 kt at 3–5 s looked like a flat solar disc) once its surface is under 100 whites (15 kt from about 4 s), and blinds
      * without grey spots while it is over 2000 ({@link NukeExposure#blinds}): at 1–5 s,
      * surface temperature variation, the fireball pattern (10th and 90th sphere percentiles), as drawn by {@code fx_nuke_ball}:
      * T = T_ambient + ΔT·p round the picture's own ({@link NukeBall#shown}), gives at least 6 % of the bright surface brightness on screen, day and night
