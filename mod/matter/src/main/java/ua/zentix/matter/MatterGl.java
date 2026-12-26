@@ -36,7 +36,7 @@ final class MatterGl {
             case GL30C.GL_RGBA16F -> 8;
             case GL30C.GL_R16UI, GL30C.GL_R16F -> 2;
             case GL30C.GL_R8 -> 1;
-            case GL30C.GL_R32F, GL11C.GL_RGBA8 -> 4;
+            case GL30C.GL_R32F, GL30C.GL_RG16F, GL11C.GL_RGBA8 -> 4;
             default -> throw new IllegalArgumentException("format " + format);
         };
     }

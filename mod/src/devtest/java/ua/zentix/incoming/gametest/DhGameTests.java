@@ -152,14 +152,16 @@ public final class DhGameTests {
 
     /**
      * A copy of a chunk from the disk with the ruins from the plan ({@link FarLods#testCopy}: save data, parsed as a chunk not in the world) -
-     *  block to block is the same as the chunk after a real replacement, and the biomes are the same.
+     *  block to block is the same as the chunk after a real replacement, and the biomes are the same. Daylight detectors on the
+     *  roofs have a power, as in a city saved by day: the plan counts any power as one detector, and so must the copy.
      */
     @GameTest(template = "range", timeoutTicks = 100, batch = "dh_ruins", skyAccess = true)
     public static void farCopyMatchesRuins(GameTestHelper h) {
         RuinCostGameTests.city(h);
         ServerLevel level = h.getLevel();
         Detonation d = NuclearGameTests.atPsi(h, new BlockPos(-600, 0, 32), true, new BlockPos(32, 1, 32), 12);
-        int compared = 0, cells = 0;
+        int compared = 0, cells = 0, detectors = 0;
+        BlockState detector = Blocks.DAYLIGHT_DETECTOR.defaultBlockState().setValue(net.minecraft.world.level.block.DaylightDetectorBlock.POWER, 9);
         for (int rx : new int[]{24, 40}) {
             for (int rz : new int[]{24, 40}) {
                 ChunkPos c = new ChunkPos(h.absolutePos(new BlockPos(rx, 1, rz)));
@@ -167,7 +169,13 @@ public final class DhGameTests {
                     for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.x + dx, c.z + dz);
                 }
                 LevelChunk chunk = level.getChunk(c.x, c.z);
+                for (int x = 1; x < 16; x += 2) {
+                    for (int z = 1; z < 16; z += 2) {
+                        level.setBlock(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, c.getBlockAt(x, 0, z)), detector, 2);
+                    }
+                }
                 RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
+                ProtoChunk before = FarLods.testCopy(level, chunk, null);
                 ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
                 h.assertTrue(copy != null, "the plan did not match the copy of the chunk " + c);
                 h.assertTrue(plan.apply(level, chunk, d, new ColumnScar.Budget(false)), "chunk plan " + c + " outdated");
@@ -177,6 +185,7 @@ public final class DhGameTests {
                             BlockPos p = c.getBlockAt(x, y, z);
                             BlockState real = chunk.getBlockState(p), far = copy.getBlockState(p);
                             h.assertTrue(real == far, "in a copy " + p + " — " + far + ", in the world - " + real);
+                            if (before.getBlockState(p) == detector && far != detector) detectors++;
                         }
                     }
                 }
@@ -188,7 +197,8 @@ public final class DhGameTests {
             }
         }
         h.assertTrue(cells > 0, "the city is not destroyed: there is nothing to compare");
-        Incoming.LOG.info("LOD in the distance: {} copies coincided with the ruins, {} places", compared, cells);
+        h.assertTrue(detectors > 0, "no detector with a power was broken");
+        Incoming.LOG.info("LOD in the distance: {} copies coincided with the ruins, {} places, {} detectors", compared, cells, detectors);
         h.succeed();
     }
 

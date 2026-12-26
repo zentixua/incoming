@@ -309,9 +309,14 @@ public final class RuinPlan {
      * its next update).
      */
     static BlockState normal(BlockState s) {
-        if (s.getBlock() instanceof net.minecraft.world.level.block.DaylightDetectorBlock) return s.setValue(net.minecraft.world.level.block.DaylightDetectorBlock.POWER, 0);
+        if (s.getBlock() instanceof net.minecraft.world.level.block.DaylightDetectorBlock) return saved(s);
         BlockState lit = GridLights.lit(s);
         return lit != null ? lit : s;
+    }
+
+    /** {@link #normal} of a state read from disk, on any thread: the only part of it that saved chunks need (they hold no darkened lamps). */
+    private static BlockState saved(BlockState s) {
+        return s.getBlock() instanceof net.minecraft.world.level.block.DaylightDetectorBlock ? s.setValue(net.minecraft.world.level.block.DaylightDetectorBlock.POWER, 0) : s;
     }
 
     /** Add old position state to section hash (plan position order). */
@@ -620,8 +625,9 @@ public final class RuinPlan {
     /**
      * Ruins in outside-world disk chunk copy for distant Distant Horizons LODs ({@link FarLods}): all plan positions
      * (including world-path, copy has nothing to wake); nothing burns in a copy. Any thread, calling
-     * only copy sections. No darkened lamp twins on disk ({@code ChunkSaves}), so old-state hash uses
-     * raw states.
+     * only copy sections. No darkened lamp twins on disk ({@code ChunkSaves}), so old-state hash needs
+     * only {@link #saved}: a city saved by day has a power in every daylight detector, and a chunk with one stayed whole
+     * in the distance until the world behind the wave loaded it.
      *
      * @return biome cells changed ({@link ScorchedBiomes#write}); −1 if plan positions differ (chunk
      *          edited since plan), copy invalid
@@ -636,7 +642,7 @@ public final class RuinPlan {
             long h = 0;
             for (; k < cells.length && section(cells[k]) == i; k++) {
                 int c = cells[k];
-                h = mixNormal(h, s.getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15));
+                h = mixNormal(h, saved(s.getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15)));
             }
             if (h != oldHashes[i]) return -1;
         }

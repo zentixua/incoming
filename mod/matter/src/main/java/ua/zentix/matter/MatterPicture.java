@@ -81,7 +81,7 @@ public final class MatterPicture {
             this.width = width; this.height = height; halfW = (width + 1) / 2; halfH = (height + 1) / 2;
             now = flat(GL30C.GL_RGBA16F, halfW, halfH); aux = flat(GL30C.GL_RGBA16F, halfW, halfH);
             for (int i = 0; i < 2; i++) { past[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); pastAux[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); }
-            wide = flat(GL30C.GL_RGBA16F, (halfW + 1) / 2 * 2, (halfH + 1) / 2 * 2); folds = flat(GL30C.GL_R16F, (halfW + 1) / 2, (halfH + 1) / 2);
+            wide = flat(GL30C.GL_RGBA16F, (halfW + 1) / 2 * 2, (halfH + 1) / 2 * 2); folds = flat(GL30C.GL_RG16F, (halfW + 1) / 2, (halfH + 1) / 2);
             parted = flat(GL30C.GL_RGBA16F, 2 * halfW, halfH);
             picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
             front = MatterGl.volume(GL30C.GL_RGBA16F, frontW(), frontH(), FRONT_SLICES, true);
@@ -94,7 +94,7 @@ public final class MatterPicture {
         /** What the constructor takes, to be made ahead ({@link MatterGl#stock}): format, width, height, depth. */
         static int[][] textures(int width, int height) {
             int w = (width + 1) / 2, h = (height + 1) / 2, f = GL30C.GL_RGBA16F; int[] half = {f, w, h, 0}, full = {f, width, height, 0};
-            return new int[][]{half, half, half, half, half, half, {f, 2 * w, h, 0}, {f, (w + 1) / 2 * 2, (h + 1) / 2 * 2, 0}, {GL30C.GL_R16F, (w + 1) / 2, (h + 1) / 2, 0}, full, full, {GL30C.GL_R8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
+            return new int[][]{half, half, half, half, half, half, {f, 2 * w, h, 0}, {f, (w + 1) / 2 * 2, (h + 1) / 2 * 2, 0}, {GL30C.GL_RG16F, (w + 1) / 2, (h + 1) / 2, 0}, full, full, {GL30C.GL_R8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
         }
 
         int frontW() { return (halfW + FRONT_STEP - 1) / FRONT_STEP; }
@@ -407,7 +407,7 @@ public final class MatterPicture {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
         look.use(); look.i("OFS", 0); look.i("HIGH", late); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
         e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
-        light.i("HIGH", late); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
+        light.i("HIGH", late); light.i("DARK", e.grid.deep > MatterGrid.SHALLOW ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
         GL20C.glUniform2f(light.at("LIFE"), pairs[0].turns.ended, (float) pairs[0].turns.second());
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, carried[4]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
@@ -630,7 +630,7 @@ public final class MatterPicture {
         boolean few = keep > 1 && sparse == 4;
         if (few && part[2] > part[0] && part[3] > part[1]) {
             wide.use(); half(wide, s); wide.f4("PIX", s.halfW, s.halfH, v.pixel, 0); wide.f2("MIX", share, v.frame); GL20C.glUniform2i(wide.at("HALF"), 2, v.frame & 3); GL20C.glUniform4iv(wide.at("AREA"), part);
-            tex(0, s.now); tex(1, s.aux); image(0, s.wide, GL30C.GL_RGBA16F); image(1, s.folds, GL30C.GL_R16F);
+            tex(0, s.now); tex(1, s.aux); image(0, s.wide, GL30C.GL_RGBA16F); image(1, s.folds, GL30C.GL_RG16F);
             MatterGl.run((((part[2] - 1) >> 1) - (part[0] >> 1) + 8) / 8, (((part[3] - 1) >> 1) - (part[1] >> 1) + 8) / 8, 1); MatterGl.barrier();
         }
         MatterGl.mark("wide");
