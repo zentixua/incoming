@@ -56,14 +56,7 @@ public final class WorkScheduler {
     public static void register() {
         WorkBudget.perTick(() -> IncomingConfig.SERVER.workBudgetMs.get() * 1_000_000L);
         WorkBudget.lane(IMPACT, 0, IMPACT_SHARE, new WorkBudget.Lane() {
-            @Override
-            public boolean pending(MinecraftServer server) {
-                for (ServerLevel level : server.getAllLevels()) {
-                    if (level.hasData(ModAttachments.STRIKE_WORLD) && !StrikeWorld.get(level).impacts().isEmpty()) return true;
-                }
-                return false;
-            }
-
+            @Override public boolean pending(MinecraftServer server) { return impactsWait(server); }
             @Override public WorkClock clock(MinecraftServer server) { return impactClock(server); }
             @Override public void work(MinecraftServer server, List<ServerLevel> levels, WorkClock clock) { workImpacts(levels, clock); }
 
@@ -84,6 +77,18 @@ public final class WorkScheduler {
             @Override public WorkClock clock(MinecraftServer server) { return Blackouts.clock(server); }
             @Override public void work(MinecraftServer server, List<ServerLevel> levels, WorkClock clock) { Blackouts.work(server, levels, clock); }
         });
+    }
+
+    /** Impacts or a nuclear burst have work in some world. */
+    public static boolean strikesWork(MinecraftServer server) {
+        return impactsWait(server) || NuclearStrikes.pending(server);
+    }
+
+    private static boolean impactsWait(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level.hasData(ModAttachments.STRIKE_WORLD) && !StrikeWorld.get(level).impacts().isEmpty()) return true;
+        }
+        return false;
     }
 
     /** One impact clock per server, attached to the overworld. */
@@ -141,8 +146,7 @@ public final class WorkScheduler {
         MinecraftServer server = e.getServer();
         WorkBudget.Spent hits = WorkBudget.spent(server, IMPACT);
         long impact = hits.nanos(), nuclear = WorkBudget.spent(server, NUCLEAR).nanos(), grid = WorkBudget.spent(server, GRID).nanos();
-        long[] times = server.getTickTimesNanos();
-        long last = times[Math.floorMod(server.getTickCount() - 1, times.length)];
+        long last = WorkBudget.tickNanos(server.getTickCount() - 1);
         WINDOW[0]++;
         WINDOW[1] += last;
         WINDOW[2] = Math.max(WINDOW[2], last);

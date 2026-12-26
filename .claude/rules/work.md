@@ -30,7 +30,12 @@ paths:
   GameTests `work_impact_*`.
 - `TickTiming` tees `ProfilerFiller` for one tick, restored at LOWEST Post; `chunk_unload` is reserved only when vanilla
   must work with `hasTime=false` (removable `toDrop` holders or > 2000 unload callbacks). Don't evaluate section-name
-  suppliers. `tickTimesNanos` is written before Post: subtracting both windows understates the reserve.
+  suppliers. Vanilla's `tickTimesNanos` is written before Post, where the lanes work: the whole
+  tick is `WorkBudget.tickNanos`, the only one `ownNanos` may be taken from.
+- A lane after the worlds knows the tick's end less what runs behind the lanes (`WorkClock.start` with `tickNanos`): the
+  last unit starts only if it is over by then; the busy minimum and the visible extension stay.
+- Vanilla's autosave takes all time left in a tick, before the entities and our lanes: while strikes work it saves one
+  chunk a world a tick (`AutosavePaceMixin`)
 - Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved; half-applied edits would
   be: `work_stop_front`). World time stops, so `Job.drain` makes jobs do now what waits for a later tick, else a
   no-progress step loops forever (`blast_front_stop`).

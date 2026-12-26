@@ -467,10 +467,8 @@ final class RuinSettle {
     private static double externalMillis(ServerLevel level) {
         var server = level.getServer();
         int tick = server.getTickCount();
-        long[] times = server.getTickTimesNanos();
         long sum = 0;
-        for (int i = 1; i <= 20; i++) sum += Math.max(0,
-                times[Math.floorMod(tick - i, times.length)] - WorkBudget.ownNanos(tick - i));
+        for (int i = 1; i <= 20; i++) sum += Math.max(0, WorkBudget.tickNanos(tick - i) - WorkBudget.ownNanos(tick - i));
         return sum / 20e6;
     }
 

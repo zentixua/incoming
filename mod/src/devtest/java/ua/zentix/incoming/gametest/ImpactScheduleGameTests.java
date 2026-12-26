@@ -161,4 +161,49 @@ public final class ImpactScheduleGameTests {
             h.assertTrue(errors.isEmpty(), errors.toString());
         });
     }
+
+    /** The server's whole tick has the listeners after the worlds in it: the lanes' own time may be taken from it. */
+    @GameTest(template = "pad", timeoutTicks = 60, batch = "work_impact_whole_tick")
+    public static void wholeTickHasItsPost(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        Consumer<ServerTickEvent.Post> slow = e -> java.util.concurrent.locks.LockSupport.parkNanos(20 * MS);
+        NeoForge.EVENT_BUS.addListener(slow);
+        StrikeGameTests.afterTest(h, () -> NeoForge.EVENT_BUS.unregister(slow));
+        h.runAfterDelay(5, () -> {
+            int tick = server.getTickCount() - 1;
+            long whole = ua.zentix.base.api.WorkBudget.tickNanos(tick), vanilla = server.getTickTimesNanos()[tick % 100];
+            h.assertTrue(whole >= vanilla + 19 * MS, "whole tick " + whole / MS + " ms, vanilla's " + vanilla / MS);
+            h.succeed();
+        });
+    }
+
+    /** Vanilla's saving of changed chunks: twenty a tick, one while a strike has work, all of them in the end. */
+    @GameTest(template = "pad", timeoutTicks = 200, batch = "work_impact_autosave")
+    public static void autosaveLeavesTheTickToAStrike(GameTestHelper h) throws ReflectiveOperationException {
+        ServerLevel level = h.getLevel();
+        var map = level.getChunkSource().chunkMap;
+        var pass = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
+        var cooldowns = net.minecraft.server.level.ChunkMap.class.getDeclaredField("chunkSaveCooldowns");
+        pass.setAccessible(true);
+        cooldowns.setAccessible(true);
+        List<net.minecraft.world.level.chunk.LevelChunk> chunks = new ArrayList<>();
+        for (var holder : map.getChunks()) if (chunks.size() < 8 && holder.getTickingChunk() != null) chunks.add(holder.getTickingChunk());
+        h.assertTrue(chunks.size() == 8, "chunks in memory: " + chunks.size());
+        java.util.function.IntSupplier changed = () -> (int) chunks.stream().filter(net.minecraft.world.level.chunk.ChunkAccess::isUnsaved).count();
+        boolean[] over = {false};
+        UnitQueue.Job strike = new UnitQueue.Job() {
+            @Override public boolean step(ServerLevel l) { return !over[0]; }
+            @Override public String describe() { return "autosave probe"; }
+        };
+        StrikeGameTests.afterTest(h, () -> over[0] = true);
+        StrikeWorld.get(level).impacts().add(level, strike);
+        h.assertTrue(WorkScheduler.strikesWork(level.getServer()), "the strike is not seen");
+        ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
+        chunks.forEach(c -> c.setUnsaved(true));
+        java.util.function.BooleanSupplier time = () -> true;
+        for (int i = 0; i < 5; i++) pass.invoke(map, time);
+        h.assertTrue(changed.getAsInt() >= 7, "saved in one tick of a strike: " + (8 - changed.getAsInt()));
+        over[0] = true;
+        h.succeedWhen(() -> h.assertTrue(changed.getAsInt() == 0, "still not saved: " + changed.getAsInt()));
+    }
 }

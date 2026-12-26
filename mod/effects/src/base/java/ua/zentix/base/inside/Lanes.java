@@ -53,6 +53,10 @@ public final class Lanes {
 
     /** Lane time by server tick, indexed like vanilla's tickTimesNanos: a measurement, not the world's state. Every tick overwrites its slot. */
     private static final long[] OWN = new long[100];
+    /** The server's whole ticks, the same way: vanilla stops its own watch before {@link ServerTickEvent.Post}, where the lanes work. */
+    private static final long[] WHOLE = new long[OWN.length];
+    /** Most that is kept free after the lanes for the listeners behind them, ns: one slow tick of theirs must not take the lanes' second. */
+    private static final long AFTER_MOST = 5_000_000;
 
     private static final AtomicInteger NUMBER = new AtomicInteger();
     public static final ExecutorService THREADS = Executors.newFixedThreadPool(Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, 2), r -> {
@@ -79,6 +83,9 @@ public final class Lanes {
     private static final class State {
         final TickTiming timing = new TickTiming();
         final Map<ResourceLocation, Run> runs = new HashMap<>();
+        /** What the tick still takes once the lanes are done. */
+        final TickReserve after = new TickReserve();
+        long began, lanesEnded;
         boolean earlyVisited;
 
         Run run(Lane lane) {
@@ -129,6 +136,10 @@ public final class Lanes {
         return OWN[Math.floorMod(tick, OWN.length)];
     }
 
+    public static long tickNanos(int tick) {
+        return WHOLE[Math.floorMod(tick, WHOLE.length)];
+    }
+
     public static WorkBudget.Spent spent(MinecraftServer server, ResourceLocation lane) {
         Run r = state(server).runs.get(lane);
         return r == null ? new WorkBudget.Spent(0, 0, false) : new WorkBudget.Spent(r.used(), r.earlyUsed, r.early);
@@ -154,6 +165,7 @@ public final class Lanes {
     private static void begin(ServerTickEvent.Pre e) {
         MinecraftServer server = e.getServer();
         State s = state(server);
+        s.began = Util.getNanos();
         s.runs.clear();
         s.earlyVisited = false;
         // counting clocks run a scenario the same on any machine: no windows by the wall clock
@@ -212,7 +224,10 @@ public final class Lanes {
                 if (r.earlyUsed <= r.earlyBudget && clock.usedThisTickNanos() < cap) clock.allowLateStart();
             } else {
                 if (lane.share.early() && !clock.isCounting() && !sprint && spare.getAsBoolean()) cap = TickReserve.untilTick(cap, Util.getNanos(), server.getNextTickTime());
-                clock.start(cap, spare, BUSY);
+                // a lane that began before the worlds has its cap cut to the tick already
+                long left = sprint || lane.share.early() ? Long.MAX_VALUE
+                        : server.getNextTickTime() - Math.min(AFTER_MOST, s.after.mandatoryNanos()) - Util.getNanos();
+                clock.start(cap, spare, BUSY, left);
                 r.clock = clock;
             }
             lane.work.work(server, levels, clock);
@@ -221,10 +236,15 @@ public final class Lanes {
         long own = 0;
         for (Run r : s.runs.values()) own += r.used();
         OWN[Math.floorMod(server.getTickCount(), OWN.length)] = own;
+        s.lanesEnded = Util.getNanos();
     }
 
     private static void end(ServerTickEvent.Post e) {
-        TickTiming timing = timing(e.getServer());
-        if (timing.active) timing.finish(e.getServer(), ownNanos(e.getServer().getTickCount()));
+        MinecraftServer server = e.getServer();
+        State s = state(server);
+        long now = Util.getNanos();
+        WHOLE[Math.floorMod(server.getTickCount(), WHOLE.length)] = now - s.began;
+        s.after.observe(now - s.lanesEnded);
+        if (s.timing.active) s.timing.finish(server, ownNanos(server.getTickCount()));
     }
 }

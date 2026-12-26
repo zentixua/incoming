@@ -354,11 +354,9 @@ public final class RuinWorkers {
         if (tick >= lastAdapt && tick - lastAdapt < ADAPT_EVERY) return;
         lastAdapt = tick;
         if (inFlight() == 0 && active == size) return;
-        long[] times = server.getTickTimesNanos();
         long sum = 0;
-        int n = Math.min(ADAPT_EVERY, times.length);
-        for (int i = 1; i <= n; i++) sum += Math.max(0, times[Math.floorMod(tick - i, times.length)] - WorkBudget.ownNanos(tick - i));
-        double ms = sum / (double) n / 1e6;
+        for (int i = 1; i <= ADAPT_EVERY; i++) sum += Math.max(0, WorkBudget.tickNanos(tick - i) - WorkBudget.ownNanos(tick - i));
+        double ms = sum / (double) ADAPT_EVERY / 1e6;
         double room = TICK_MS - IncomingConfig.SERVER.workBudgetMs.get();
         double idle = idleCores();
         int now = active;
