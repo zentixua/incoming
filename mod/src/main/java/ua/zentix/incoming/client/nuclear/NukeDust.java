@@ -157,13 +157,14 @@ public final class NukeDust {
         for (S2C.NukeDebris.Piece p : pieces) {
             Vec3 c = Vec3.atCenterOf(p.pos());
             if (ClientNuclear.DIAG) ClientNuclear.eventTrace(a, batch, d.arrivalTicks(c.distanceTo(d.burst())), "apply", "debris");
-            BlastGust gust = BlastGust.at(a, c);
             Fragments.Kind kind = Fragments.Kind.of(level, p.pos(), p.state());
             double dist = c.distanceTo(eye);
             // small pieces are invisible at distance: spawn fewer
             double expect = kind.perBlock * Fx.density(c) * Math.min(1, DEBRIS_FULL * DEBRIS_FULL / (dist * dist));
             int n = (int) expect + (RANDOM.nextDouble() < expect - (int) expect ? 1 : 0);
             places++;
+            // most places are too far for a piece to be seen, and a wind has its price
+            BlastGust gust = n == 0 ? null : BlastGust.at(a, c);
             for (int i = 0; i < n; i++) {
                 if (Fragments.torn(level, p.state(), p.pos(), kind, c.x + (RANDOM.nextDouble() - 0.5) * 0.6, c.y + (RANDOM.nextDouble() - 0.5) * 0.6,
                         c.z + (RANDOM.nextDouble() - 0.5) * 0.6, 0, 0, 0, 0.25f + 0.35f * RANDOM.nextFloat(), gust, 0, !ground(p.state()))) TORN[kind.ordinal()]++;
