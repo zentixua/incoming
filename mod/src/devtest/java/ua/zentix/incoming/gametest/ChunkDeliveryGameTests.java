@@ -226,6 +226,51 @@ public final class ChunkDeliveryGameTests {
         paced(h, ChunkDelivery.READY_LIMIT + 2, Pace.LATE);
     }
 
+    /**
+     * Chunks behind the back of both viewers wait: until one of them turns, or {@link ChunkDelivery#UNSEEN_LIMIT} ticks, and go in the usual
+     * budget then. The viewer who turns gets them within two ticks.
+     */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen_turn", skyAccess = true)
+    public static void chunksBehindTheBackGoOnceOneTurns(GameTestHelper h) {
+        unseen(h, 15);
+    }
+
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen", skyAccess = true)
+    public static void chunksBehindTheBackGoAtTheirLimit(GameTestHelper h) {
+        unseen(h, ChunkDelivery.UNSEEN_LIMIT);
+    }
+
+    private static void unseen(GameTestHelper h, int turns) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        List<LevelChunk> chunks = new ArrayList<>();
+        for (int x = 0; x < 64; x += 16) for (int z = 0; z < 64; z += 16) chunks.add(level.getChunkAt(h.absolutePos(new BlockPos(x, 12, z))));
+        List<Recorder> recs = Recorder.attach(h, chunks.stream().map(LevelChunk::getPos).distinct().toList(), 2);
+        BlockPos west = h.absolutePos(new BlockPos(-150, 12, 32));
+        // both look west, away from the chunks
+        for (Recorder r : recs) r.player.moveTo(west.getX(), west.getY(), west.getZ(), 90, 0);
+        for (Recorder r : recs) r.player.setYHeadRot(90);
+        Recorder rec = recs.get(0);
+        h.runAfterDelay(20, () -> {
+            for (Recorder r : recs) r.started = true;
+            for (LevelChunk c : chunks) ChunkDelivery.wholeAfterLight(level, c, ChunkDelivery.WHOLE_FROM);
+            rec.applied = level.getGameTime();
+        });
+        if (turns < ChunkDelivery.UNSEEN_LIMIT) h.runAfterDelay(20 + turns, () -> rec.player.setYHeadRot(-90));
+        h.succeedWhen(() -> {
+            h.assertTrue(rec.applied > 0, "not written yet");
+            Map<Long, Integer> perTick = new java.util.TreeMap<>();
+            for (LevelChunk c : chunks) {
+                List<Long> at = rec.wholeAt.getOrDefault(c.getPos(), List.of());
+                h.assertTrue(!at.isEmpty(), "waiting for " + c.getPos());
+                perTick.merge(at.get(0) - rec.applied, 1, Integer::sum);
+            }
+            for (var en : perTick.entrySet()) {
+                h.assertTrue(en.getKey() >= turns && en.getKey() <= turns + 8 && en.getValue() <= ChunkDelivery.PER_TICK, "sent at ticks after the write " + perTick);
+            }
+        });
+    }
+
     private enum Pace { BUDGET, LIMIT, LATE }
 
     /** 16 chunks written in one tick while the light thread is held, released {@code lag} ticks later. */
@@ -588,6 +633,8 @@ public final class ChunkDeliveryGameTests {
                 channels.add(new EmbeddedChannel(connection));
                 Recorder rec = new Recorder(player, connection);
                 player.connection = rec;
+                // sees the ground all round: no chunk waits for a look
+                player.setXRot(90);
                 recs.add(rec);
                 players.add(player);
             }

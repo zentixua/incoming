@@ -43,7 +43,8 @@ paths:
   its light. Each delta costs the client render thread a `setBlock` (Voxy section re-snapshot) plus light propagation.
   Only the latest revision's light fence builds the packet (built at write time it shows new blocks in old light);
   vanilla's light broadcast for the chunk is held meanwhile (`HOLD_LIMIT`). Paced per viewer (`PER_TICK`, vanilla's
-  client chunk budget; `LATE_PER_TICK` after `READY_LIMIT`). Tests:
+  client chunk budget; `LATE_PER_TICK` after `READY_LIMIT`); a chunk out of sight of all viewers and not near waits up to
+  `UNSEEN_LIMIT` for a look. Tests:
   `ChunkDeliveryGameTests`.
 - `BlockLighting` shares the impact clock, alternating first service after a full world rotation (a last-served queue
   starves holding chunk leases; tick parity locks with even world counts: `light_late_busy`). Recovery checks go to
