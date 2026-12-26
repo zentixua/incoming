@@ -770,11 +770,13 @@ public final class ClientNuclear {
                        @Nullable FarTerrain.Water hard) {
         if (all.size() > 1) all.sort(Comparator.comparingDouble(a -> a.ticks(0)));
         int left = PallGround.TICK_BUDGET;
+        long began = System.nanoTime();
         for (int i = 0, n = all.size(); i < n; i++) {
             Active a = all.get(i);
             double wall = a.wall.reach(a.seconds(0));
             double seen = Math.hypot(eye.x - a.d.burst().x, eye.z - a.d.burst().z);
-            left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, SurveyQueue.share(left, i, n, PallGround.PER_TICK));
+            left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, SurveyQueue.share(left, i, n, PallGround.PER_TICK),
+                    (PallGround.TICK_NANOS - (System.nanoTime() - began)) / (n - i));
         }
     }
 

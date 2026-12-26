@@ -396,6 +396,10 @@ public final class FireStorm {
      * {@link #SURVEY_CELLS}; a surveyed zone reads nothing.
      */
     static final int TICK_BUDGET = 4 * SURVEY_CELLS;
+    /** And no longer than this for all of them, ns, as {@link PallGround#TICK_NANOS}. */
+    static final long TICK_NANOS = 700_000;
+    /** Cells between looks at the clock: so many are read in any case. */
+    private static final int CLOCK_CELLS = 8;
     /** Cells with points still unknown are retried in turn, the whole zone per this many ticks (a source that tells no change). */
     static final int RETRY_TICKS = 6000;
     /** Points per cell side (3 × 3). */
@@ -427,6 +431,12 @@ public final class FireStorm {
      * {@link #landFuel} as more land is classified).
      */
     int survey(Surface surface, BurstWater water, Vec3 eye, double ticks, int budget) {
+        return survey(surface, water, eye, ticks, budget, Long.MAX_VALUE);
+    }
+
+    /** As above, reading within {@code nanos} ns. */
+    int survey(Surface surface, BurstWater water, Vec3 eye, double ticks, int budget, long nanos) {
+        long began = System.nanoTime();
         Grid g = grid;
         if (g == null || g.index.length == 0 || !water.settled()) return 0;
         double half = g.side * g.cell / 2;
@@ -458,7 +468,7 @@ public final class FireStorm {
             if (unread(k)) enqueue(k);
         }
         int read = 0;
-        while (read < budget) {
+        while (read < budget && (read == 0 || read % CLOCK_CELLS != 0 || System.nanoTime() - began < nanos)) {
             int k;
             if (readAt < order.length) k = order[readAt++];
             else if (!queue.isEmpty()) k = queue.poll();

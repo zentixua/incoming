@@ -41,7 +41,8 @@ layer call the same three stages; only the player's own view captures.
 - `OpenAir` (light of sky and lamps in blocks round the eye, 160×64×160): at most `OpenAir.FILL` section reads a frame,
   unread is open (a fresh window cost 349 ms in one frame, `OpenAirTest`). A held section whose light layer the engine
   replaced (`OpenAir.changed`) is reread nearest first; an engine handing a new layer each read (`OpenAir.engineCopies`)
-  latches to rotation, one INFO line.
+  latches to rotation, one INFO line. Passes of one picture share it (`OpenAir.picture`: the world's stage, not the frame's
+  event, which a replay's export lacks; per view).
 - Known limits: smoke between two panes takes both tints; a vanilla
   particle drawn in front of a pane takes its tint; relight behind a pane is inferred from the composited frame (exact
   alone, 0.30 vs 0.22 under dust or rain); two coplanar panes mix over half a half-res pixel; an opaque

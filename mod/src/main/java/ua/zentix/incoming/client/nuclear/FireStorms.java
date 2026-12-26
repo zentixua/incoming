@@ -90,9 +90,11 @@ public final class FireStorms {
         FireStorm.Surface surface = surface(level);
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         int left = FireStorm.TICK_BUDGET;
+        long began = System.nanoTime();
         for (int i = 0, n = SURVEYS.size(); i < n; i++) {
             ClientNuclear.Active a = SURVEYS.get(i);
-            left -= a.storm.survey(surface, a.water, eye, a.ticks(0), SurveyQueue.share(left, i, n, FireStorm.SURVEY_CELLS));
+            left -= a.storm.survey(surface, a.water, eye, a.ticks(0), SurveyQueue.share(left, i, n, FireStorm.SURVEY_CELLS),
+                    (FireStorm.TICK_NANOS - (System.nanoTime() - began)) / (n - i));
         }
         SURVEYS.clear();
     }

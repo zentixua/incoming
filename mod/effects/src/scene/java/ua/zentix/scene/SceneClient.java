@@ -29,6 +29,7 @@ import ua.zentix.scene.sound.OwnSources;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.LodDepth;
+import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.SeeThrough;
 import ua.zentix.scene.view.ShaderPack;
@@ -73,6 +74,10 @@ public final class SceneClient {
     private static void views() {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingIn e) -> FxViews.anchor());
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderFrameEvent.Pre e) -> FxViews.outerFrame());
+        // by the world's own stage: a replay's export draws worlds without the frame's event
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderLevelStageEvent e) -> {
+            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) OpenAir.picture();
+        });
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Post e) -> FxViews.resumePrimary());
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingOut e) -> FxViews.clear());
     }
