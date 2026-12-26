@@ -112,7 +112,7 @@ final class GameBlocks implements MatterBlocks {
 
     /** An event stood under a roof: what is not read yet is asked block by block. One stood deep: ground under the surface may hold air. */
     private boolean roofed, deep;
-    /** Where in the world those under a roof stood, x and z; one by one they are read so only this near, m: a missile that came through a roof has no house a kilometre off. */
+    /** Where in the world those under a roof stood, x and z; one by one they are read so only this near, m: what burst under a roof has no house a kilometre off. */
     private final List<double[]> roofs = new java.util.ArrayList<>(); private static final double INDOORS = 64;
     /** For the rehearsal: as where an event stood in a building. */
     void roofed() { roofed = true; }
