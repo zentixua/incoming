@@ -92,7 +92,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - `PallGround` and `FireStorm` read the client's ground once, then only where `far/GroundChanges` logs a change or first
   knowledge (chunk arrival, `ClientBlockChangeMixin`, a LOD source's changed chunk or first data —
   `TerrainSource.known`, Voxy has no change events — a map tile's new terrain), after a remap, or in a `RETRY_TICKS`
-  trickle while unknown. All reads share `TICK_BUDGET` (`SurveyQueue.share`); exempt first passes or full rereads cost
+  trickle while unknown. One share a frame, not a tick, for a slow frame owes several (`ClientNuclear.surveys`; every tick of a
+  replay's export): below 20 FPS their tick counts are frames. All reads share `TICK_BUDGET` (`SurveyQueue.share`); exempt first passes or full rereads cost
   ~3 ms a tick with 11 detonations (`SurveyCostProbeTest`). A new terrain source must report changes and first data.
 
 ## Debris, water, flash marks

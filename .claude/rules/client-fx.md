@@ -80,7 +80,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   and pack like a block and writes depth. The engine evicts silently and clears on world change without `remove`, so
   `Fragments` counts live pieces itself (unticked over 2 ticks = gone); limit 1200 at `Particles: All`; when full a
   nearer piece evicts the farthest (the wave travels toward the camera) (`fx/FarthestPool` heap, `FarthestPoolTest`); sources share slots (`Fragments.share`,
-  at least a quarter each). Open air skips vanilla's sweep (`util/OpenBox.clear`; near blocks or Sable craft
+  at least a quarter each). Open air skips vanilla's sweep (`util/OpenBox.clear`; a step that may touch a block, or a piece near a Sable craft:
   `Particle.move` decides; `OpenBoxGameTests`). A grounded piece stops tumbling and crumbles after a second; first tick
   pulls its box out of blocks. Pieces are bodies of their material (`Fragments.Kind`) under wind (`Fragments.Wind`, nuke `BlastGust`) with quadratic drag,
   exact per-tick step (`Fragments.step`: a leaf's 3-tick settling diverges under Euler); lift 0.02–0.12 off ground,

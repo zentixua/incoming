@@ -357,6 +357,8 @@ public final class Fragments {
         private boolean unseen;
         /** Vertical motion was blocked once: vanilla moves the particle no more ({@code stoppedByCollision}). */
         private boolean stopped;
+        /** Stopped with no craft near, so by blocks: a craft takes the fall before vanilla sees it, and vanilla goes on moving the piece. */
+        private boolean landed;
         /** Hit a block other than from above (ceiling, canopy above): vanilla no longer moves it, but does not set onGround. */
         private boolean stuck;
         /** {@link Fragments#tick} tick when the piece last ticked (stops when the engine discards it). */
@@ -493,18 +495,22 @@ public final class Fragments {
         /**
          * Vanilla's {@code Particle.move}, except that a step in open air with no craft near skips the block sweep, which
          * would return the step unchanged ({@link OpenBox}); the rest of the bookkeeping is vanilla's. Vanilla's own
-         * stop flag is private, so the same condition is kept here ({@link #stopped}); a stopped piece goes on through
-         * vanilla's call (and Sable's wrapper around it), as it always did.
+         * stop flag is private, so the same condition is kept here ({@link #stopped}); a piece stopped by blocks ({@link #landed})
+         * vanilla moves no more, and only a craft near it may (Sable's wrapper around vanilla's call).
          */
         @Override
         public void move(double dx, double dy, double dz) {
+            boolean craft = craftNear(level, x, y, z);
+            if (landed && !craft) return;
             AABB box = getBoundingBox();
-            if (stopped || !hasPhysics || dx == 0 && dy == 0 && dz == 0 || dx * dx + dy * dy + dz * dz >= MAX_COLLISION_SPEED_SQR
-                    || craftNear(level, x, y, z)
+            if (stopped || craft || !hasPhysics || dx == 0 && dy == 0 && dz == 0 || dx * dx + dy * dy + dz * dz >= MAX_COLLISION_SPEED_SQR
                     || !OpenBox.clear(level, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, dx, dy, dz)) {
                 double y0 = y;
                 super.move(dx, dy, dz);
-                if (Math.abs(dy) >= 1.0E-5F && Math.abs(y - y0) < 1.0E-5F) stopped = true;
+                if (Math.abs(dy) >= 1.0E-5F && Math.abs(y - y0) < 1.0E-5F) {
+                    stopped = true;
+                    landed |= !craft;
+                }
                 return;
             }
             setBoundingBox(box.move(dx, dy, dz));

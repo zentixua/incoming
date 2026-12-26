@@ -390,8 +390,18 @@ public final class MatterEngine {
         return l;
     }
 
+    /** Bricks of a release that were asked for before the frame's time was up, and at what level; the rest comes in the next frame: a great burst's own asks for hundreds. */
+    private int placed, born; private boolean cut;
+
     private void room(Release s) {
-        int l = levelFor(s); float g = 2 * MatterGrid.ACROSS[l]; s.box(box);
+        int l = placed == 0 ? born = levelFor(s) : born; counted = 0; cut = false; room(s, l); if (!cut) placed = 0; counted = -1;
+    }
+
+    /** Bricks of the release met so far; -1: none is under way. */
+    private int counted = -1;
+
+    private void room(Release s, int l) {
+        float g = 2 * MatterGrid.ACROSS[l]; s.box(box);
         if (s.shape().kind() != ua.zentix.matter.source.Shape.Kind.COLUMN) {
             // round shapes fill half their box: no bricks in its corners, none in the middle of a ring
             boolean ball = s.shape().kind() == ua.zentix.matter.source.Shape.Kind.BALL; float up = (box[4] - box[1]) / 2 + g;
@@ -422,7 +432,8 @@ public final class MatterEngine {
     private void room(int level, float x0, float y0, float z0, float x1, float y1, float z1, float @org.jetbrains.annotations.Nullable [] round) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
         for (int x = floor(x0 / s); x <= floor(x1 / s); x++) for (int y = floor(y0 / t); y <= floor(y1 / t); y++) for (int z = floor(z0 / s); z <= floor(z1 / s); z++) {
-            if (round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
+            if (cut || round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
+            if (counted >= 0) { if (counted++ < placed) continue; if (counted - 1 > placed && (counted & 7) == 0 && enough()) { placed = counted - 1; cut = true; continue; } }
             int before = grid.births; Brick b = grid.make(level, x, y, z);
             for (; b != null; b = b.parent) { if (b.born > before && (b.parent == null || !b.parent.shades)) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; }
         }
@@ -571,7 +582,8 @@ public final class MatterEngine {
         if (from == 0 && !again && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
-            Release s = now.get(i); room(s); if (again) continue; given += s.amounts().soot(); dust += s.amounts().fine();
+            Release s = now.get(i); room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
+            if (again) continue; given += s.amounts().soot(); dust += s.amounts().fine();
         }
         MatterCalls.mark("room");
     }
@@ -621,8 +633,23 @@ public final class MatterEngine {
         if (swiftest == null) return "worst leak in " + place(leakiest, x, z) + ", no number in " + place(unnumbered, x, z);
         Release by = null; double least = Double.POSITIVE_INFINITY; double[] at = middle(swiftest);
         for (List<Release> step : lately) for (Release r : step) { double far = Math.sqrt((r.x() - at[0]) * (r.x() - at[0]) + (r.y() - at[1]) * (r.y() - at[1]) + (r.z() - at[2]) * (r.z() - at[2])); if (far <= least) { least = far; by = r; } }
-        return "fastest in " + place(swiftest, x, z) + ", worst leak in " + place(leakiest, x, z) + (unnumbered == null ? "" : ", no number in " + place(unnumbered, x, z)) + (by == null ? ", nothing given lately"
+        return "fastest in " + place(swiftest, x, z) + fastest(swiftest, x, z) + ", worst leak in " + place(leakiest, x, z) + (unnumbered == null ? "" : ", no number in " + place(unnumbered, x, z)) + (by == null ? ", nothing given lately"
                 : String.format(java.util.Locale.ROOT, ", given %.0f m from there: %s at %.0f %.0f %.0f, %s", least, by.shape(), by.x() + x, by.y(), by.z() + z, by.amounts()));
+    }
+
+    /** The fastest air of a brick now, its way, its pressure and how open the cell and those beside it are: read back from the card, which waits for it; empty where the card cannot give a part. */
+    private String fastest(Brick b, double x, double z) {
+        if (grid.at[b.slot] != b || !org.lwjgl.opengl.GL.getCapabilities().OpenGL45) return "";
+        int sx = b.slot % ax * PAD, sy = b.slot / ax % ay * PAD, sz = b.slot / (ax * ay) * PAD, n = PAD * PAD * PAD, at = -1; float most = 0;
+        java.nio.FloatBuffer v = BufferUtils.createFloatBuffer(4 * n), q = BufferUtils.createFloatBuffer(n); ByteBuffer o = BufferUtils.createByteBuffer(4 * n);
+        org.lwjgl.opengl.GL45C.glGetTextureSubImage(u, 0, sx, sy, sz, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_FLOAT, v); org.lwjgl.opengl.GL45C.glGetTextureSubImage(p, 0, sx, sy, sz, PAD, PAD, PAD, GL11C.GL_RED, GL11C.GL_FLOAT, q);
+        org.lwjgl.opengl.GL45C.glGetTextureSubImage(a, 0, sx, sy, sz, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, o);
+        for (int k = 1; k <= 16; k++) for (int j = 1; j <= 16; j++) for (int i = 1; i <= 16; i++) { int c = i + PAD * (j + PAD * k); float w = Math.max(Math.abs(v.get(4 * c)), Math.max(Math.abs(v.get(4 * c + 1)), Math.abs(v.get(4 * c + 2)))); if (w > most) { most = w; at = c; } }
+        if (at < 0) return "";
+        StringBuilder s = new StringBuilder(); double h = MatterGrid.ACROSS[b.level]; int[] beside = {0, -1, 1, -PAD, PAD, -PAD * PAD, PAD * PAD}; String[] names = {"", "west", "east", "under", "over", "north", "south"};
+        s.append(String.format(java.util.Locale.ROOT, " (cell %.0f %.0f %.0f:", (b.x * 16 + at % PAD - .5) * h + x, (b.y * 16 + at / PAD % PAD - .5) * MatterGrid.UP[b.level], (b.z * 16 + at / (PAD * PAD) - .5) * h + z));
+        for (int k = 0; k < 7; k++) { int c = at + beside[k]; s.append(String.format(java.util.Locale.ROOT, "%s air %.0f %.0f %.0f, pressure %.0f, open %d %d %d of %d;", k == 0 ? "" : " " + names[k], v.get(4 * c), v.get(4 * c + 1), v.get(4 * c + 2), q.get(c), o.get(4 * c) & 255, o.get(4 * c + 1) & 255, o.get(4 * c + 2) & 255, o.get(4 * c + 3) & 255)); }
+        return s.append(')').toString();
     }
 
     private static double[] middle(Brick b) { double h = 16 * MatterGrid.ACROSS[b.level]; return new double[] {(b.x + .5) * h, (b.y + .5) * 16 * MatterGrid.UP[b.level], (b.z + .5) * h}; }

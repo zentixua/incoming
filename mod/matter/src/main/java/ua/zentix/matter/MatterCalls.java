@@ -50,7 +50,7 @@ final class MatterCalls {
         MatterGl.watch.mark(null);
     }
 
-    static void begin() { if (on) { frame.clear(); firsts.clear(); queued = left = 0; at = System.nanoTime(); } }
+    static void begin() { if (on) { frame.clear(); firsts.clear(); queued = left = 0; over = -1; at = System.nanoTime(); } }
 
     /** The thread was in {@code part} since the last mark; null: in nothing with a name. */
     static void mark(@Nullable String part) {
@@ -67,11 +67,17 @@ final class MatterCalls {
         if (all > LONG) {
             StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "CALLS long frame %.1f ms:", all));
             frame.entrySet().stream().sorted((x, y) -> Double.compare(y.getValue(), x.getValue())).limit(4).forEach(p -> b.append(String.format(Locale.ROOT, " %s %.2f", p.getKey(), p.getValue())));
-            tell.accept(b.append(causes(firsts, queued, left)).toString());
+            if (over >= 0) b.append(String.format(Locale.ROOT, "; stopped by its limit, %.1f ms past it", over)); tell.accept(b.append(causes(firsts, queued, left)).toString());
         }
         long now = System.nanoTime(); if (since == 0) since = now;
         if ((now - since) / 1e9 >= every) { sums(tell); since = now; }
     }
+
+    /** How far past its limit this frame stopped preparing a step, ms; below 0: it did all there was. */
+    private static double over = -1;
+
+    /** This frame's preparing stopped {@code ns} past its limit. */
+    static void stopped(long ns) { if (on) over = Math.max(ns / 1e6, 0); }
 
     /** What this frame did for the first time: made memory on the card, ran a program that never ran. Either may hold the thread, and the driver tells of it in a later call. */
     private static final List<String> firsts = new ArrayList<>();

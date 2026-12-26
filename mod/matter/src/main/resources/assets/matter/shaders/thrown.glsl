@@ -1,6 +1,6 @@
 // Fronts that throw (Front.ahead, up). After source and waves.
 // presentation: how high the hollows of its wall stand, in parts of its ridges, and the lowest and highest of these, in parts of its crest
-const float HOLLOW = .35, LOWEST = .65, HIGHEST = 1.45;
+const float HOLLOW = .35, LOWEST = .5, HIGHEST = 1.6;
 // By distance: how fast the air near the ground is driven ahead and up, m/s, and the crest, m. No up: it throws nothing.
 vec4 thrown(int k, float r) { return course(k, r, 1); }
 // presentation: such a front comes in tongues, later by this at a place, in parts of the time its wind blows: as great as its crest is high, and small ones on them

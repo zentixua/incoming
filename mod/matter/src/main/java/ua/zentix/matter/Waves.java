@@ -212,20 +212,27 @@ final class Waves {
 
     /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
     private static final double LATE = .2;
+    /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
+    private static final double BLOWS = 1.6;
 
     /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
-    boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer())) return true; return false; }
+    boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer()) + (BLOWS + LATE - 1) * w.law.duration()[w.law.duration().length - 1]) return true; return false; }
 
     /** Slower than this, m/s, a throw makes no lobes to see, and its dust gets the bricks of a layer. */
     private static final double THROWN = 8;
 
-    /** Bricks for the dust lifted from {@code from} to {@code until}, engine time. */
+    /** Pieces of this step that have their bricks: a frame's time was up, the rest comes in the next. */
+    private int roomed;
+
+    /** Bricks for the dust lifted from {@code from} to {@code until}, engine time; false: {@code enough} ended it, and it is to be asked again. */
     boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
         waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) { taken[w.layer] = false; w.over = true; } return over; });
-        if (!read(until, ground, enough)) return false;
+        if (roomed == 0 && !read(until, ground, enough)) return false;
+        int n = 0, had = roomed;
         for (Wave w : waves) for (Piece p : w.pieces) {
             if (p.from >= w.ageAt(until)) break;
-            if (p.until < w.ageAt(from)) continue;
+            if (p.until < w.ageAt(from) || n++ < roomed) continue;
+            if (n - 1 > had && enough.getAsBoolean()) { roomed = n - 1; return false; }
             for (int j = p.j; j < p.j + w.piece; j += 2) for (int i = p.i; i < p.i + w.piece; i += 2) {
                 int k = (j * w.side + i) * 4;
                 if (w.map[k + 1] + w.map[k + 2] < Front.SEEN) continue;
@@ -234,7 +241,7 @@ final class Waves {
                 e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2], thrown);
             }
         }
-        return true;
+        roomed = 0; return true;
     }
 
     void use(MatterGl.Program q, double from, double until) {

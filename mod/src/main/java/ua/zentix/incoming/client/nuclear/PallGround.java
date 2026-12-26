@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.base.api.Sightline;
+import ua.zentix.incoming.client.fx.layer.WaterDecal;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.util.Arrays;
@@ -32,7 +33,7 @@ import java.util.stream.IntStream;
  * smoothly top-down); ground-zero elevation has weight one cell; far away — the mean observed elevation;</li>
  * <li>water is a cell property (land or water), extended outward: shore continues, open sea remains sea. Averaging
  * known data would produce nonexistent "half-water" (camera by a pond — pale dust over all unknown land; near a shore —
- * half-dust over sea around the detonation), so use the nearest known value ({@link #nearest}), treating ground zero as a known
+ * half-dust over sea around the detonation), so use the nearest known value ({@link #sources}), treating ground zero as a known
  * point equal to observed cells.</li>
  * </ul>
  * If nothing is known, the whole map follows ground zero: its elevation, and a sea burst is over sea (as for the firestorm,
@@ -41,9 +42,9 @@ import java.util.stream.IntStream;
  * {@link #PER_TICK} cells of four columns while cells are new or changed, at most {@link #TICK_BUDGET} for all detonations
  * together, none once the map is known.
  */
-public final class PallGround {
+public final class PallGround implements WaterDecal.Waters {
     /** Cells per map side. */
-    static final int SIDE = 128;
+    static final int SIDE = WaterDecal.WATERS;
     /** Minimum cell width in blocks (a small detonation uses a smaller map, not a finer one). */
     static final double MIN_CELL = 16;
     /** Cells per tick: the full map in 6.4 s. */
@@ -134,7 +135,7 @@ public final class PallGround {
     private static final class Scratch {
         /** Smaller copies ({@link #pullPush}): values and weights. */
         final float[][] v = new float[LEVELS][], w = new float[LEVELS][];
-        /** For {@link #nearest}: nearest known source per cell (cell index or {@link #EPICENTRE}) and squared distance to it, cells. */
+        /** For {@link #sources}: nearest known source per cell (cell index or {@link #EPICENTRE}) and squared distance to it, cells. */
         final int[] source = new int[SIDE * SIDE];
         final float[] dist = new float[SIDE * SIDE];
 
@@ -149,7 +150,7 @@ public final class PallGround {
     /** The client tick's, for the maps of all detonations. */
     private static final Scratch SHARED = new Scratch();
     private final Scratch scratch;
-    /** "Ground zero" source — map center ({@link #nearest}). */
+    /** "Ground zero" source — map center ({@link #sources}). */
     private static final int EPICENTRE = SIDE * SIDE;
 
     PallGround(Detonation d, PallField pall) {
@@ -204,13 +205,21 @@ public final class PallGround {
     }
 
     /** Map half-side, blocks. */
-    double half() {
+    @Override
+    public double half() {
         return half;
     }
 
     /** Map fill version: changes when refilled or remapped. */
-    int version() {
+    @Override
+    public int version() {
         return version;
+    }
+
+    /** Water share of the filled map's cell. */
+    @Override
+    public float water(int i) {
+        return map[CHANNELS * i + 1];
     }
 
     /** Whether water exists beneath the pall (anywhere in the filled map). */
@@ -377,7 +386,7 @@ public final class PallGround {
 
     /**
      * Fill the map: heights use the average of surrounding known data ({@link #pullPush}; ground zero — its ground, 0); water and hard
-     * ground use nearest known data ({@link #nearest}; ground zero — {@link PallField#under}, soil, 0: unknown ground
+     * ground use nearest known data ({@link #sources}; ground zero — {@link PallField#under}, soil, 0: unknown ground
      * is the reference soil, as before the map knew it).
      */
     void fill() {
@@ -412,8 +421,11 @@ public final class PallGround {
         }
         lo = a;
         hi = b;
-        nearest(knownWet, under, 1);
-        nearest(knownHard, 0, 2);
+        sources(knownWet);
+        spread(knownWet, under, 1);
+        // the same columns tell both: nearly always the nearest known cells are the same
+        if (!sameKnown(knownWet, knownHard)) sources(knownHard);
+        spread(knownHard, 0, 2);
         float most = 0, rock = 0;
         for (int i = 0; i < SIDE * SIDE; i++) {
             float w = Mth.clamp(map[CHANNELS * i + 1], 0, 1);
@@ -481,14 +493,14 @@ public final class PallGround {
     }
 
     /**
-     * Fill {@code cells} (NaN — unknown) into map channel {@code channel} (water, hard ground) from nearest known data: known cells stay unchanged,
-     * unknown cells take the nearest known cell or ground zero (a point at map center, {@code centre}), whichever is closer, by
+     * Where each cell takes its water or hard ground from ({@link #spread}), {@code cells} (NaN — unknown): a known cell from itself,
+     * an unknown one from the nearest known cell or ground zero (a point at map center), whichever is closer, by
      * cell-center distance. Two passes propagating sources (8SSEDT, Danielsson 1980; Leymarie &amp; Levine
      * 1992): a cell takes a neighbor's source if closer than its own; distances are nearly Euclidean, 16 thousand cells
      * cost fractions of a millisecond once per second. Boundary between sources with different water is midway between them (the map
      * transitions over one cell there: bilinear).
      */
-    private void nearest(float[] cells, float centre, int channel) {
+    private void sources(float[] cells) {
         int n = SIDE * SIDE;
         int[] src = scratch.source;
         float[] dist = scratch.dist;
@@ -522,10 +534,21 @@ public final class PallGround {
             }
             for (int i = 1; i < SIDE; i++) take(src, dist, j * SIDE + i, j * SIDE + i - 1);
         }
-        for (int i = 0; i < n; i++) map[CHANNELS * i + channel] = src[i] == EPICENTRE ? centre : cells[src[i]];
     }
 
-    /** Cell c takes neighbor {@code from}'s source if closer than its own ({@link #nearest}). */
+    /** Map channel {@code channel} from {@code cells} by the {@link #sources} found last; ground zero gives {@code centre}. */
+    private void spread(float[] cells, float centre, int channel) {
+        int[] src = scratch.source;
+        for (int i = 0; i < SIDE * SIDE; i++) map[CHANNELS * i + channel] = src[i] == EPICENTRE ? centre : cells[src[i]];
+    }
+
+    /** Whether the same cells are known in both. */
+    private static boolean sameKnown(float[] a, float[] b) {
+        for (int i = 0; i < a.length; i++) if (Float.isNaN(a[i]) != Float.isNaN(b[i])) return false;
+        return true;
+    }
+
+    /** Cell c takes neighbor {@code from}'s source if closer than its own ({@link #sources}). */
     private static void take(int[] src, float[] dist, int c, int from) {
         int s = src[from];
         if (s == src[c]) return;
