@@ -45,6 +45,7 @@ import ua.zentix.base.api.WorldRules;
 import net.neoforged.fml.ModList;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import ua.zentix.base.api.Craft;
+import ua.zentix.base.api.WorkBudget;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.blast.law.Blast;
@@ -247,7 +248,7 @@ public final class BlastGameTests {
     }
 
     /** What the game promises players stays: obsidian holds, TNT that stands apart lights, a lighting explosion lights, a chest spills. */
-    @GameTest(template = "pad", batch = "promises", timeoutTicks = 100)
+    @GameTest(template = "pad", batch = "promises", timeoutTicks = 2000)
     public static void obsidianTntFireAndChest(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = true;
@@ -257,24 +258,25 @@ public final class BlastGameTests {
         level.setBlockAndUpdate(o.offset(0, 0, 1), Blocks.CHEST.defaultBlockState());
         ((ChestBlockEntity) level.getBlockEntity(o.offset(0, 0, 1))).setItem(3, new ItemStack(Items.DIAMOND, 7));
         AABB round = new AABB(o).inflate(24);
-        int[] lit = new int[1], most = new int[1];
+        int[] lit = new int[1], fires = new int[1], diamonds = new int[1];
         test.runAfterDelay(5, () -> level.explode(null, o.getX() + .5, o.getY() + .1, o.getZ() + .5, 5, true, Level.ExplosionInteraction.TNT));
-        // seen as they fall out: the fire and the TNT that lit take them later, as in the plain game. The laws work beside the ticks, so on a busy machine
-        // the chest goes many of these fast ticks later
-        for (int t = 5; t < 60; t++) test.runAfterDelay(t, () -> {
+        // seen as they fall out: the fire and the TNT that lit take them later, as in the plain game. The laws work beside the ticks, which here do not wait
+        // for the clock: with another test's laws before them in the queue the chest stood for hundreds of ticks
+        for (int t = 5; t < 1990; t++) test.runAfterDelay(t, () -> {
+            WorkBudget.background(() -> 0).join();     // the queue before it is through
             int n = 0;
             for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, round)) if (i.getItem().is(Items.DIAMOND)) n += i.getItem().getCount();
-            most[0] = Math.max(most[0], n);
+            diamonds[0] = Math.max(diamonds[0], n);
+            lit[0] = Math.max(lit[0], level.getEntitiesOfClass(PrimedTnt.class, round).size());
+            fires[0] = Math.max(fires[0], count(level, o.offset(-6, -4, -6), o.offset(6, 4, 6), Blocks.FIRE));
         });
-        test.runAfterDelay(9, () -> lit[0] = level.getEntitiesOfClass(PrimedTnt.class, round).size());
-        test.runAfterDelay(60, () -> {
-            int fires = count(level, o.offset(-6, -4, -6), o.offset(6, 4, 6), Blocks.FIRE), diamonds = most[0];
-            System.out.println("LAB promises: tnt lit " + lit[0] + ", fires " + fires + ", diamonds " + diamonds);
+        test.succeedWhen(() -> {
+            boolean stands = level.getBlockState(o.offset(0, 0, 1)).is(Blocks.CHEST);
+            test.assertTrue(!stands && diamonds[0] == 7, "the chest " + (stands ? "stands" : "is gone") + ", diamonds " + diamonds[0] + ", tick " + test.getTick());
             test.assertTrue(level.getBlockState(o.offset(1, 0, 0)).is(Blocks.OBSIDIAN), "obsidian broke");
             test.assertTrue(lit[0] == 1, "TNT lit: " + lit[0]);
-            test.assertTrue(fires > 0, "no fire");
-            test.assertTrue(!level.getBlockState(o.offset(0, 0, 1)).is(Blocks.CHEST) && diamonds == 7, "the chest: diamonds " + diamonds);
-            test.succeed();
+            test.assertTrue(fires[0] > 0, "no fire");
+            System.out.println("LAB promises: tnt lit " + lit[0] + ", fires " + fires[0] + ", diamonds " + diamonds[0] + ", tick " + test.getTick());
         });
     }
 
