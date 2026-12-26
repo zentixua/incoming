@@ -164,6 +164,9 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   matter (`alike.glsl`), or the sky shines round every chip in thick dust. The wide
   window is counted once a ray, a quarter of the pixels, in a pass of its own (`wide.csh`) and only in tiles where matter is near; the join reads it at the four rays around a pixel. Memory
   shared by a group of pixels, to read rays once for all of them, cost a card more than every read it saved: 1.4 ms a frame with no smoke in view (RTX 4060).
+- **Rest.** Inside dense dust there is nothing to see: rays end close by and agree. Tiles of 16 pixels (`wide.csh` marks them) whose rays differ by under 3 % of their light, whose mean changes by under .6 % a frame, and
+  whose neighbours do not differ either, four frames in a row, march every second ray; the others keep what the same pixel saw four frames ago. A fifth to a quarter of the reads less where a wave of dust has closed over the eye; the picture is the same
+  to 1 step of 255 (3 in one frame of 42, a wave that comes over the eye). Without the test in time tiles stood as squares while the light fell. A ray before anything nearer than 1.3 times its dust, and a view that turns faster than 4 pixels a frame, never rest.
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
 - New pixels start from their neighbours, not from noise.
 - The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface.

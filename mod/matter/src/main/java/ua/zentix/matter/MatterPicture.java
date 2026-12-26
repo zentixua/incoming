@@ -620,7 +620,7 @@ public final class MatterPicture {
             if (f) { int[] o = both(a, s.heldFront); s.heldFront = a; a = o; } else part = a;
             GL20C.glUniform4iv(q.at("AREA"), a); int across = a[2] - a[0], up = a[3] - a[1]; if (across <= 0 || up <= 0) { MatterGl.mark(f ? "front" : "march"); continue; }
             if (f) { GL42C.glBindImageTexture(0, s.front, 0, true, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_RGBA16F); MatterGl.run((across + 3) / 4, (up + 3) / 4, 1); }
-            else { image(0, s.now, GL30C.GL_RGBA16F); image(1, s.aux, GL30C.GL_RGBA16F); int few = keep > 1 ? sparse / 2 : 0; GL20C.glUniform2i(q.at("HALF"), few, v.frame & 3); MatterGl.run((across / (few > 0 ? 2 : 1) + 8) / 8, (up / (few == 2 ? 2 : 1) + 8) / 8, 1); }
+            else { for (int i = 0; i < 2; i++) GL42C.glBindImageTexture(i, i == 0 ? s.now : s.aux, 0, false, 0, GL15C.GL_READ_WRITE, GL30C.GL_RGBA16F); int few = keep > 1 ? sparse / 2 : 0; GL20C.glUniform2i(q.at("HALF"), few, v.frame & 3); MatterGl.run((across / (few > 0 ? 2 : 1) + 8) / 8, (up / (few == 2 ? 2 : 1) + 8) / 8, 1); }
             MatterGl.barrier(); MatterGl.mark(f ? "front" : "march");
         }
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);       // the rays marked their tiles
@@ -630,7 +630,7 @@ public final class MatterPicture {
         boolean few = keep > 1 && sparse == 4;
         if (few && part[2] > part[0] && part[3] > part[1]) {
             wide.use(); half(wide, s); wide.f4("PIX", s.halfW, s.halfH, v.pixel, 0); wide.f2("MIX", share, v.frame); GL20C.glUniform2i(wide.at("HALF"), 2, v.frame & 3); GL20C.glUniform4iv(wide.at("AREA"), part);
-            tex(0, s.now); tex(1, s.aux); image(0, s.wide, GL30C.GL_RGBA16F); image(1, s.folds, GL30C.GL_RG16F);
+            tex(0, s.now); tex(1, s.aux); GL42C.glBindImageTexture(0, s.wide, 0, false, 0, GL15C.GL_READ_WRITE, GL30C.GL_RGBA16F); image(1, s.folds, GL30C.GL_RG16F);
             MatterGl.run((((part[2] - 1) >> 1) - (part[0] >> 1) + 8) / 8, (((part[3] - 1) >> 1) - (part[1] >> 1) + 8) / 8, 1); MatterGl.barrier();
         }
         MatterGl.mark("wide");

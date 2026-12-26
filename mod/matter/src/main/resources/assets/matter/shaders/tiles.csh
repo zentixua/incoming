@@ -43,7 +43,7 @@ void main() {
     ivec2 t = ivec2(i % n.x, i / n.x);
     if (JOIN == 1) {
         uint was = tile[i], now = 0u; for (int k = 0, at = first(0); k < STEPS; k++) { ivec2 w = tilesOf(k), q = t >> k; if (tile[at + q.y * w.x + q.x] != 0u) now = MAY; at += w.x * w.y; }
-        if ((was & MAY) != 0u) now |= MAY_WAS; if ((was & NEAR) != 0u) now |= NEAR_WAS; if ((was & NEAR_WAS) != 0u) now |= NEAR_OLD; tile[i] = now; return;
+        if ((was & MAY) != 0u) now |= MAY_WAS; if ((was & NEAR) != 0u) now |= NEAR_WAS; if ((was & NEAR_WAS) != 0u) now |= NEAR_OLD; if ((was & (AGREE | DIFFER)) == AGREE) now |= min(was / RESTS + 1u, 4u) * RESTS; tile[i] = now; return;
     }
     for (int y = max(t.y - 1, 0); y <= min(t.y + 1, n.y - 1); y++) for (int x = max(t.x - 1, 0); x <= min(t.x + 1, n.x - 1); x++) if ((tile[x + y * n.x] & MET) != 0u) { atomicOr(tile[i], NEAR); return; }
 }

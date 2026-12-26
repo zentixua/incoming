@@ -1,6 +1,7 @@
 // Where in a view matter is, by tiles of 16 pixels of the half-resolution picture (tiles.csh, march.csh). MAY: rays through the tile pass bricks that hold some; MAY_WAS: they did last
 // frame. MET: a ray met enough to be seen. NEAR: one of the tile or of those beside did; NEAR_WAS, NEAR_OLD: last frame, the one before.
-const uint MAY = 1u, MAY_WAS = 2u, MET = 4u, NEAR = 8u, NEAR_WAS = 16u, NEAR_OLD = 32u;
+// AGREE, DIFFER: whether the rays of the tile end in dense matter close by and agree (wide.csh); from RESTS up: for how many frames they all did, 4 at most.
+const uint MAY = 1u, MAY_WAS = 2u, MET = 4u, NEAR = 8u, NEAR_WAS = 16u, NEAR_OLD = 32u, AGREE = 64u, DIFFER = 128u, RESTS = 256u;
 #ifndef TILE
 #define TILE readonly
 #endif

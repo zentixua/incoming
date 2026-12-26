@@ -8,8 +8,8 @@ layout(local_size_x = 4, local_size_y = 4) in;
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 #else
 layout(local_size_x = 8, local_size_y = 8) in;
-layout(rgba16f, binding = 0) uniform writeonly image2D O;       // light in front of the scene, share of the scene seen
-layout(rgba16f, binding = 1) uniform writeonly image2D OD;      // distance the matter is seen at, of the scene; how far it moved since last frame (0..1; an offset, a place in half floats is a fifth of a pixel off)
+layout(rgba16f, binding = 0) uniform image2D O;       // light in front of the scene, share of the scene seen
+layout(rgba16f, binding = 1) uniform image2D OD;      // distance the matter is seen at, of the scene; how far it moved since last frame (0..1; an offset, a place in half floats is a fifth of a pixel off)
 #endif
 layout(binding = 0) uniform sampler2D DIST;                     // depth of the world behind the pixel (reach.glsl)
 layout(binding = 1) uniform sampler3D A;                        // openness of the low faces; w: air, an even byte: apart from the parent's
@@ -138,6 +138,20 @@ void main() {
     end = 4000.; j = .5;
 #else
     ivec2 full = textureSize(DIST, 0); end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), REACH);
+#ifndef FLAMES
+    // Where rays end in dense matter close by and agree, every second one is enough: the others keep what they saw four frames ago, at the same pixel. By bits of the frame's number: the four places of a square in
+    // turn, and none waits for more than two frames.
+    // Four frames have agreed before, so what is kept there is no older
+    if (met_ >= 4u * RESTS && HALF.x == 2 && ((bitCount(uint(PIX.w) & 7u) + (q.x >> 4) + (q.y >> 4)) & 1) == 1) {
+        vec4 was = imageLoad(OD, q), s_ = PREV * vec4(d * 100., 1.);
+        if (min(end, was.y) > 1.3 * was.x && imageLoad(O, q).a < .03 && s_.w > 0. && length((s_.xy / s_.w * .5 + .5 - uv) * PIX.xy) < 4.) {
+            atomicOr(tile[tileAt(q)], MET); imageStore(OD, q, vec4(was.x, end, was.zw));
+#ifdef COUNT
+            atomicAdd(cnt[2], 1u);
+#endif
+            return; }
+    }
+#endif
     vec2 grid = gridOf(q);      // even among this frame's rays
     j = fract(52.9829189 * fract(dot(grid + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
 #endif
