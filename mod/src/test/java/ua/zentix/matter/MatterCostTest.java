@@ -71,4 +71,14 @@ class MatterCostTest {
         assertEquals(8, MatterGl.texel(GL30.GL_RGBA16F)); assertEquals(16, MatterGl.texel(GL30.GL_RGBA32F));
         assertEquals(4, MatterGl.texel(GL30.GL_R32F)); assertEquals(2, MatterGl.texel(GL30.GL_R16UI));
     }
+
+    /** A slow game gets its larger cells as soon as a fast one, not after as many frames; a few frames alone tell nothing. */
+    @Test
+    void aSlowGameIsRelievedAsSoonAsAFastOne() {
+        for (double fps : new double[] {10, 20, 30, 60, 75}) {
+            int n = 1; while (!MatterCost.weighs(n, n * 1000 / fps)) n++;
+            assertTrue(n >= 8 && n / fps <= Math.max(.45, 8 / fps), "at " + fps + " a second after " + n / fps + " s");
+        }
+        assertFalse(MatterCost.weighs(7, 700));
+    }
 }

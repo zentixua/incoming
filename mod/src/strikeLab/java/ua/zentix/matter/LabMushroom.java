@@ -65,8 +65,11 @@ final class LabMushroom {
         // the burst is heard of so late: its first step gives what it owes
         begun -= LabScenes.f(set, "owes", 0);
         if (wave != null) e.wave(wave, X, Z, 0, 5);
+        final float first = dt;
         while ((e.time() - begun) < end) {
             List<Release> now = new ArrayList<>(); float t = (e.time() - begun);
+            // calm=: when the long steps begin, unless its gas is still fast
+            if (set.containsKey("calm")) dt = t > (e.violent(2 * first) ? Matter.GREAT : LabScenes.f(set, "calm", 4)) - 1e-3 ? 2 * first : first;
             // the wave's dust round zero, what the air drawn in takes up
             if (t < 2 - 1e-3) now.add(new Release(X, base, Z, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
             for (Emitter o : all) { Release l = Release.of(o, X, base, Z, n == 0 ? 0 : t, t + dt); if (l != null) now.add(l); }
@@ -83,6 +86,7 @@ final class LabMushroom {
             float lobed = LabScenes.f(set, "lobed", 1); e.lobes = new float[]{lobed * MatterEngine.lobes(body, t), lobed * MatterEngine.lobes(Mushroom.bell(kt, hob, surface, pace, body), t)};
             e.turns = new float[]{LabScenes.f(set, "turn", 1.3f), 4};
             e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); e.step(dt, now); n++;
+            if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && (e.time() - begun) >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs((e.time() - begun) - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom", new File(out, "mushroom-" + at + ".state"));
