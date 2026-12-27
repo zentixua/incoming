@@ -192,6 +192,8 @@ if [ "$mode" = gpu ]; then
   while [ -n "$wait" ] && who=$(gpu_client_busy); do
     [ -z "$said" ] && { echo "$(date +%T) $who — waiting" >&2; said=1; }
     sleep 10
+    # that client may have given the lease back at its end: ours again, or our place in the queue
+    lease_take "$INCOMING_GPU_OWNER" "$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)" --wait || { echo "laptop_job $name: exit 75"; exit 75; }
   done
 fi
 
