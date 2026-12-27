@@ -22,11 +22,11 @@ vec3 conf(ivec3 q) {
 // Air in and round a cloud that rises as one ring: Hill's vortex inside, what flows round a ball outside. xyz: m/s beside the air it is in, w: its share.
 const float EGG = .18;                      // a rising round cloud is narrower above its middle by this share of its radius and wider under it (est., by film)
 // A ring that rises comes apart into lobes with creases between them (Widnall 1974); in cells this large the air does not do it by itself, and the cap was a smooth dome under even knobs.
-const int LOBES = 16; const float LOBED = .28;       // over the ball, one of them its crown; and how far they stand out and the creases go in, of its radius (est., by the outline of film of Grable at 18 s)
+const int LOBES = 16; const float LOBED = .24;       // over the ball, none on its axis, or the crown is a point as an onion's; and how far they stand out and the creases go in, of its radius (est., by the outline of film of Grable at 18 s)
 float lobe(vec3 n, float turn) {
     float best = -1.;
     for (int k = 0; k < LOBES; k++) {
-        float l = float(k), y = clamp(1. - 2. * l / float(LOBES - 1) + (k > 0 ? .06 * sin(5.1 * l + turn) : 0.), -1., 1.), a = 2.39996 * l + .5 * sin(7.3 * l + turn) + turn;      // even over the ball, then a little uneven
+        float l = float(k), y = clamp(1. - (2. * l + 1.) / float(LOBES) + .04 * sin(5.1 * l + turn), -1., 1.), a = 2.39996 * l + .5 * sin(7.3 * l + turn) + turn;      // even over the ball, then a little uneven
         best = max(best, dot(n.xz, sqrt(1. - y * y) * vec2(cos(a), sin(a))) + n.y * y - .025 * (1. + sin(3.7 * l + turn)));
     }
     return clamp(1. - (1. - best) * 10., -1., 1.);
