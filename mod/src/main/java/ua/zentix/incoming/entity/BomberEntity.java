@@ -177,7 +177,7 @@ public class BomberEntity extends StrikeProjectile {
      * Bomb fall from cruising altitude to impact, ticks (estimate): path grows with altitude relative to game
      * altitude; speed grows with the B-2's release speed. At game scale, {@link WeaponSpec.Bombing#fallTicks}.
      */
-    private static int fallTicks() {
+    public static int fallTicks() {
         double x = FlightScale.x();
         return (int) Math.round(BOMBING.fallTicks() * AIR.cruiseHeight(x) / GAME_ALTITUDE / AIR.stretch(x));
     }

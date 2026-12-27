@@ -7,7 +7,7 @@ rockets come in a pack of 40, and a salvo takes one rocket from the pack per sho
 
 - A salvo is paid for in full when you order it. If you are short, nothing launches, and a line above the hotbar shows
   how many you need and how many you have.
-- If a launch fails or you [abort](designator.md#abort), unfired munitions return to your inventory.
+- If a launch fails or you [abort](designator.md#call-off), unfired munitions return to your inventory.
 - A nuclear warhead on a missile or bomb is one more item, the Nuclear Warhead.
 - Creative mode needs no munitions.
 

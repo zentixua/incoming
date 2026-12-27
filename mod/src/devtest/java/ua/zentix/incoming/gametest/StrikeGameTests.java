@@ -1574,6 +1574,9 @@ public final class StrikeGameTests {
         missile.placeOnLauncher(rail, launcher.getYRot(), launcher.elevation(), ready, LauncherEntity.DEPLOY_TICKS, new Target.Point(point), point, null);
         missile.setRoute(Route.plan(rail, point, approach, length, WeaponSpec.MISSILE.finalLeg(), side, radius));
         int eta = missile.etaTicks();
+        // the map tells the same before anything is launched
+        int told = ua.zentix.incoming.strike.FlightTime.ticks(WeaponType.MISSILE, site, point, 0, ua.zentix.incoming.strike.Waypoints.NONE, true, false);
+        h.assertTrue(Math.abs(told - eta) <= eta * 0.1, "the map promises " + told + " ticks, the launcher " + eta);
         level.addFreshEntity(missile);
         UUID id = missile.getUUID();
         int[] ticks = {0};

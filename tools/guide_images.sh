@@ -21,16 +21,11 @@ for f in "$SRC"/guide-recipe-*.png; do
   ff -i "$f" -vf "crop=352:144:(iw-352)/2:(ih-332)/2" "$OUT/${name#guide-}.png"
 done
 
-# screenshots: remote control with the nuke (power slider) - a cutout of the remote control window, like its animation
-for f in "$SRC"/guide-nuke-remote.png; do
-  [ -e "$f" ] || continue
-  ff -i "$f" -vf "crop=656:496:(iw-656)/2:(ih-496)/2" "$OUT/remote-nuke.png"
-done
+# The pictures of the interface (map, remote-nuke, scope, hud) are frames of the dev client (tools/dev_client.sh shot), not made here.
 
 # Animations: name, first frame, number of frames (0 - to the end), size filter. No series - skip.
-# Screens GUI almost do not change from frame to frame - GIF (remote screen - cutout without scale: 320×240 GUI with fields
-# 8 pixels). The whole world changes in every frame: in GIF it is 50–100 KB per frame, animated WebP is three to four times lighter
-# with the same picture (browsers and GitHub show it).
+# The whole world changes in every frame: animated WebP is three to four times lighter than GIF with the same picture
+# (browsers and GitHub show it).
 frames() {
   local name=$1 start=$2 count=$3
   local first; first=$(printf "%s/guide-gif-%s-%04d.png" "$SRC" "$name" "$start")
@@ -39,18 +34,10 @@ frames() {
   [ "$count" -gt 0 ] && ARGS+=(-frames:v "$count")
   return 0
 }
-gif() {
-  frames "$1" "$2" "$3" || return 0
-  ff "${ARGS[@]}" -vf "$4,split[a][b];[a]palettegen=max_colors=$5:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" "$OUT/$1.gif"
-}
 webp() {
   frames "$1" "$2" "$3" || return 0
   ff "${ARGS[@]}" -vf "scale=640:-1:flags=lanczos" -c:v libwebp_anim -quality 60 -compression_level 6 -loop 0 "$OUT/$1.webp"
 }
-gif  remote   0 112 "crop=656:496:(iw-656)/2:(ih-496)/2" 96   # the last frame is already peace
-gif  map      0 0 "scale=960:-1:flags=lanczos" 256
-webp scope    0 0
-webp hud      0 0
 webp camera   0 0
 webp loiter   0 96    # further - the view from the eyes after leaving the camera
 webp sam      0 72    # further - one smoke launch

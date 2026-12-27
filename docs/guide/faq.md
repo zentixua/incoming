@@ -15,7 +15,7 @@ English · [Русский](ru/faq.md)
 | "Only operators can use the designator here…" | the world owner set it up that way (Settings → Launch) |
 | "Nothing under the crosshair…" | aim the binoculars at the ground, a block, a mob or an aircraft |
 | "Nuclear strikes: operators and the world host only…", "Nuclear weapons are off…", "… is above this world's limit…" | the world owner decides in Settings → Nuclear weapons; in your own single-player world that is you ([nuclear strike](nuke.md)) |
-| "Too many strikes in progress…" | the world owner set a limit: wait for impacts or [abort](designator.md#abort) |
+| "Too many strikes in progress…" | the world owner set a limit: wait for impacts or [abort](designator.md#call-off) |
 | "Mission given to launchers…" | [launchers](launcher.md#mission) are linked to the designator; unlink them with RMB to make it fire by itself |
 | "Incoming: the smoke and dust of strikes are not drawn: your graphics driver has no OpenGL 4.3…" | the smoke and dust of every strike, of its fires and of the nuclear wave need OpenGL 4.3; the rest is drawn, and the strike itself is the same; install the newest driver of your graphics card |
 | "Incoming: the smoke and dust of strikes are not drawn until you restart the game…", "Incoming: the smoke and dust of strikes failed…" | one frame of them took your graphics card over a second, or an error stopped them; the rest is drawn, and the strike itself is the same; update the graphics driver, set "Effects quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |
@@ -44,8 +44,8 @@ a player nearby; it does not shoot down its own side's projectiles, ICBMs or Gra
 
 **The camera says "Nothing in flight".** The camera shows only your own projectiles that are already launched.
 
-**A strike hit your own base.** A blast hurts everyone: check the target on the console before firing. "Around me"
-strikes where you stand.
+**A strike hit your own base.** A blast hurts everyone: check the target on the map before launching. A target
+set on yourself is the place where you stand.
 
 **How do I get rid of the smoke?** After a nuclear blast the host or an operator runs `/incoming clear`
 ([what it ends](nuke.md#ending-the-aftermath)). The smoke of an ordinary strike comes from fuel burning in the crater
@@ -66,9 +66,9 @@ dust reach much farther than the damage, as in real footage. There is no setting
 stronger ([the real weapons](weapons.md#the-real-weapons), [what a blast does](weapons.md#what-a-blast-does)). The
 default 15 kt nuke brings down brick buildings out to about 700 m and wooden ones out to about 1.3 km.
 
-**Nuke too big or too small for my world?** Choose the yield on the console, from 1 kt up to the world's limit
+**Nuke too big or too small for my world?** Choose the yield on the map, from 1 kt up to the world's limit
 (100 kt by default). The world owner can raise the limit up to 1 Mt with `nuclear.max_yield` (at most 1000), or
 shrink every nuclear distance: set `scale.scale_preset` to `CUSTOM` and lower `nuclear.effects_scale` (1.0 is true to
-life; at 0.1 a 15 kt blast brings down brick out to about 70 m). Settings open with the Settings button on the console
+life; at 0.1 a 15 kt blast brings down brick out to about 70 m). Settings open with the button in the lower left corner of the map
 or under Mods → Incoming → Config; world settings can be changed there in a single-player world
 not opened to LAN, otherwise in `incoming-server.toml` ([world settings](settings.md#world-settings)).

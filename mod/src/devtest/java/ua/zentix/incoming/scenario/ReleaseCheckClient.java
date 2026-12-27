@@ -18,8 +18,6 @@ import ua.zentix.incoming.client.map.MapProjection;
 import ua.zentix.incoming.client.map.MapTarget;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.screen.MapScreen;
-import ua.zentix.incoming.client.screen.NuclearReviewScreen;
-import ua.zentix.incoming.client.screen.RemoteScreen;
 import ua.zentix.incoming.client.sound.ClientSounds;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
@@ -39,8 +37,8 @@ import java.util.Properties;
 final class ReleaseCheckClient {
     private final Minecraft mc = Minecraft.getInstance();
     private final Path directory = Path.of(System.getProperty("incoming.check.dir"));
-    private int tick, lastConnect = -1000, phase = -1, phaseStart, reviewStart = -1;
-    private boolean fired;
+    private int tick, lastConnect = -1000, phase = -1, phaseStart;
+    private boolean fired, pressed;
     private MapScreen pendingMap;
     private int fireAt;
     private String pendingShot;
@@ -78,7 +76,6 @@ final class ReleaseCheckClient {
             phase = next;
             phaseStart = tick;
             fired = false;
-            reviewStart = -1;
             lastImpact = -1;
             log("PHASE " + phase + " " + p);
         }
@@ -97,15 +94,14 @@ final class ReleaseCheckClient {
             mapFire(p);
         }
         if (pendingMap != null && tick >= fireAt) {
-            shot("map-" + phase);
-            call(pendingMap, "fire", new Class<?>[0]);
-            pendingMap = null;
-        }
-        if (alpha && mc.screen instanceof NuclearReviewScreen review) {
-            S2C.NuclearReview data = (S2C.NuclearReview) field(review, "review");
-            // Exercise the real server's three-second authorization; no host keyboard events are generated.
-            if (reviewStart < 0) { reviewStart = tick; PacketDistributor.sendToServer(new C2S.NuclearAction(data.id(), C2S.NuclearAction.BEGIN)); }
-            if (tick - reviewStart >= 80) PacketDistributor.sendToServer(new C2S.NuclearAction(data.id(), C2S.NuclearAction.COMMIT));
+            // Enter, as a player's: a nuclear order is held through the server's own three seconds, then the map closes.
+            if (!pressed) shot("map-" + phase);
+            pressed = true;
+            pendingMap.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0);
+            if (mc.screen != pendingMap) {
+                pendingMap = null;
+                pressed = false;
+            }
         }
         int age = tick - phaseStart;
         if (mc.screen == null) {
@@ -143,10 +139,14 @@ final class ReleaseCheckClient {
     private void mapFire(Properties p) {
         WeaponType weapon = WeaponType.parse(p.getProperty("weapon"));
         double x = Double.parseDouble(p.getProperty("x"));
-        RemoteScreen remote = new RemoteScreen();
-        field(remote, "loadout", new Loadout(weapon, 1, 0, TargetMode.MAP, "", new Loadout.Nuke(1, true, Boolean.parseBoolean(p.getProperty("carrier")))));
         MapTarget.reset();
-        MapScreen map = new MapScreen(remote);
+        MapScreen map = new MapScreen() {
+            @Override
+            protected boolean down(int key) {
+                return pressed;
+            }
+        };
+        call(field(map, "order"), "set", new Class<?>[]{Loadout.class}, new Loadout(weapon, 1, 0, TargetMode.MAP, "", new Loadout.Nuke(1, true, Boolean.parseBoolean(p.getProperty("carrier")))));
         mc.setScreen(map);
         field(null, MapScreen.class, "viewX", x);
         field(null, MapScreen.class, "viewZ", -600.0);
@@ -155,9 +155,7 @@ final class ReleaseCheckClient {
         int[] target = projection.at(x, 0), launch = projection.at(x, -800);
         call(map, "select", new Class<?>[]{double.class, double.class}, (double) target[0], (double) target[1]);
         if (phase < 8) {
-            field(map, "pickingLaunch", true);
-            map.mouseClicked(launch[0], launch[1], 0);
-            map.mouseReleased(launch[0], launch[1], 0);
+            call(map, "placeLaunch", new Class<?>[]{double.class, double.class}, (double) launch[0], (double) launch[1]);
         }
         if (weapon == WeaponType.BUNKER) {
             for (double[] waypoint : new double[][]{{x - 900, -1000}, {x, -400}, {x, -60}}) {
@@ -181,18 +179,20 @@ final class ReleaseCheckClient {
         catch (IOException e) { throw new IllegalStateException(e); }
     }
 
-    private static Object field(Object target, String name) { return field(target, target.getClass(), name); }
+    /** The map is watched through a subclass that answers for the keyboard. */
+    private static Class<?> owner(Object target) { return target instanceof MapScreen ? MapScreen.class : target.getClass(); }
+    private static Object field(Object target, String name) { return field(target, owner(target), name); }
     private static Object field(Object target, Class<?> type, String name) {
         try { Field f = type.getDeclaredField(name); f.setAccessible(true); return f.get(target); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
-    private static void field(Object target, String name, Object value) { field(target, target.getClass(), name, value); }
+    private static void field(Object target, String name, Object value) { field(target, owner(target), name, value); }
     private static void field(Object target, Class<?> type, String name, Object value) {
         try { Field f = type.getDeclaredField(name); f.setAccessible(true); f.set(target, value); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
     private static Object call(Object target, String name, Class<?>[] types, Object... args) {
-        try { Method m = target.getClass().getDeclaredMethod(name, types); m.setAccessible(true); return m.invoke(target, args); }
+        try { Method m = owner(target).getDeclaredMethod(name, types); m.setAccessible(true); return m.invoke(target, args); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
 }

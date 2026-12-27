@@ -165,6 +165,11 @@ public final class DevHands {
                 mc.player.connection.sendCommand(arg.startsWith("/") ? arg.substring(1) : arg);
                 done(id, "ok");
             }
+            // the console as the sandbox's `ui` shows it, on this world's own ground: places are from the player
+            case "ui" -> {
+                ua.zentix.incoming.scenario.UiScene.show(mc, mc.player.position(), java.util.List.of(arg.split(" +")));
+                done(id, "ok");
+            }
             case "reload" -> {
                 long t0 = System.nanoTime();
                 mc.reloadResourcePacks().thenRun(() -> mc.execute(() ->

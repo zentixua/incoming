@@ -4,7 +4,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -14,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
@@ -22,9 +22,16 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.Keys;
 import ua.zentix.incoming.client.hud.ClientFlights;
+import ua.zentix.incoming.client.hud.FirstUseHints;
+import ua.zentix.incoming.client.hud.FlightList;
+import ua.zentix.incoming.client.hud.HudDraw;
 import ua.zentix.incoming.client.hud.StrikesHud;
+import ua.zentix.incoming.client.map.MapSymbols;
 import ua.zentix.incoming.client.render.ScreenProjection;
+import ua.zentix.incoming.client.ui.KeyHints;
+import ua.zentix.incoming.client.ui.Ui;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.net.C2S;
@@ -34,7 +41,6 @@ import ua.zentix.incoming.util.Local;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -42,7 +48,7 @@ import java.util.UUID;
  * nearest by time, then the next; after the last, back to self; Shift exits. Mouse looks around (gimballed camera),
  * LMB retargets the projectile to the crosshair. Shahed and Lancet track a sighted target (player, mob, craft ordered
  * from the remote) only while in frame: each tick the client sends the viewing direction ({@link C2S.CameraView}),
- * and a line above the hint shows the result.
+ * and the words below say when it is out of sight.
  * <p>Three shots, as in cinema. <b>Launch</b>: while on the launcher and booster, the camera stands beside the launcher
  * and tracks with a long lens. <b>Onboard</b>: after booster separation, the onboard view. <b>Impact</b>: half a second
  * of interference at impact, then the camera slowly orbits the explosion for a few seconds from the approach side;
@@ -58,6 +64,10 @@ public final class ProjectileCamera {
     private static final int IMPACT_STATIC = 8, IMPACT_TICKS = 110;
     /** Projectile lost nearer than this to the target or during a dive means impact, rather than loss of link range. */
     private static final double IMPACT_RANGE = 40;
+
+    /** The keys' hint: shown the first times the camera is opened. */
+    private static final String KEYS_HINT = "projectile_camera";
+    private static final int KEYS_TIMES = 5;
 
     private enum Shot { ONBOARD, LAUNCH, IMPACT, WAIT }
     private static final RandomSource NOISE = RandomSource.create();
@@ -187,6 +197,7 @@ public final class ProjectileCamera {
             mc.player.setXRot(savedPitch);
         }
         mc.options.setCameraType(savedCamera);
+        FirstUseHints.offered(KEYS_HINT, KEYS_TIMES);
     }
 
     public static void tick() {
@@ -464,119 +475,67 @@ public final class ProjectileCamera {
 
     // ---------------------------------------------------------------- visuals
 
-    /** Video feed: frame, crosshair, telemetry, noise; no video means map, impact means full-screen interference. */
+    /** Target frame, which round it is, time to impact; interference at the impact, the map where there is no picture. */
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (!active || mc.player == null) return;
-        int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
-        Font font = mc.font;
+        int w = g.guiWidth(), h = g.guiHeight();
         float pt = delta.getGameTimeDeltaPartialTick(false);
         ClientFlights.Tracked f = following == null ? null : ClientFlights.find(following);
 
         if (shot == Shot.IMPACT) {
-            if (impactTick < IMPACT_STATIC) {
-                // Impact: signal drops into interference on black, hiding the world (camera is already off the projectile).
-                g.fill(0, 0, w, h, 0xFF000000);
-                staticNoise(g, w, h, 1.0f);
-                big(g, font, Component.translatable("incoming.camera.lost").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), cx, cy - 6, 2f);
-            } else {
-                letterbox(g, w, h);
-                caption(g, font, Component.translatable("incoming.camera.impact").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), w, h);
-            }
-            return;
-        }
-        if (shot == Shot.LAUNCH && f != null) {
-            letterbox(g, w, h);
-            caption(g, font, Component.translatable("incoming.camera.launch", f.weapon().displayName(), f.number,
-                    f.phase().displayName()).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), w, h);
-            hint(g, font, w, h);
+            if (impactTick < IMPACT_STATIC) lost(g, w, h);
+            else letterbox(g, w, h);
             return;
         }
         if (f == null && mapped != null) {
             // Gone from the map: at the target means impact; otherwise (shot down, abort), link lost.
-            TacticalMap.render(g, font, mapped, pt);
+            TacticalMap.render(g, mapped, pt);
             boolean hit = mapped.phase() == FlightPhase.TERMINAL || mapped.phase() == FlightPhase.DRILL
                     || mapped.position(pt).distanceTo(mapped.target()) < IMPACT_RANGE;
-            Component end = Component.translatable(hit ? "incoming.map.hit" : "incoming.camera.lost").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
-            big(g, font, end, cx, cy - 30, 2f);
+            said(g, Component.translatable(hit ? "incoming.camera.hit" : "incoming.camera.lost"), null, w, h);
             return;
         }
         if (f == null) {
-            g.fill(0, 0, w, h, 0xFF000000);
-            staticNoise(g, w, h, 1.0f);
-            Component lost = Component.translatable("incoming.camera.lost").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
-            big(g, font, lost, cx, cy - 6, 2f);
+            lost(g, w, h);
             return;
         }
-        if (!(mc.getCameraEntity() instanceof StrikeProjectile p)) {
-            // Client has no projectile (beyond render distance or outside the loaded world): map from server telemetry.
-            TacticalMap.render(g, font, f, pt);
-            hint(g, font, w, h);
+        boolean picture = mc.getCameraEntity() instanceof StrikeProjectile, launch = shot == Shot.LAUNCH;
+        if (launch) letterbox(g, w, h);
+        else if (!picture) TacticalMap.render(g, f, pt); // no projectile here (beyond render distance or outside the loaded world)
+        FlightList.draw(g, List.of(FlightList.one(f, pt)), Ui.MARGIN, Ui.MARGIN, FlightList.WIDTH);
+        if (!launch) keys(g, picture);
+        if (!picture) {
+            said(g, Component.translatable("incoming.camera.hit_in", Ui.time(f.etaSeconds(pt))), null, w, h);
             return;
         }
+        StrikeProjectile p = (StrikeProjectile) mc.getCameraEntity();
+        target(g, StrikesHud.targetBox(f, pt), p.getPosition(pt), w, h);
+        if (newTarget != null && newTargetTicks > 0 && (newTargetTicks / 4) % 2 == 0) {
+            float[] s = ScreenProjection.project(newTarget);
+            if (s != null) MapSymbols.cross(g, (int) (s[0] * w), (int) (s[1] * h));
+        }
+        // a round at a player or a craft sees it only while it is in the picture; one that circles waits for a target
+        Component now = f.phase() == FlightPhase.LOITER ? Component.translatable("incoming.camera.loiter")
+                : p.pursuit() == StrikeProjectile.Pursuit.WAITING ? Component.translatable("incoming.camera.out_of_sight")
+                : Component.translatable("incoming.camera.hit_in", Ui.time(f.etaSeconds(pt)));
+        double alt = p.getY() - StrikeProjectile.surfaceY(mc.level, p.getX(), p.getZ());
+        said(g, now, Component.translatable("incoming.camera.flight", Math.round(ClientFlights.kmh(p.speed())), Math.round(alt)), w, h);
+        HudDraw.line(g, w / 2f - 4, h / 2f + 0.5f, w / 2f + 5, h / 2f + 0.5f, 1, Ui.WHITE);
+        HudDraw.line(g, w / 2f + 0.5f, h / 2f - 4, w / 2f + 0.5f, h / 2f + 5, 1, Ui.WHITE);
+    }
 
-        int c = 0xE0E8E8E8;
-        int m = 16, l = 18;
-        // F5 gives an external view: no video feed, only telemetry and crosshair.
-        boolean feed = mc.options.getCameraType().isFirstPerson();
-        if (feed) {
-            // Light interference and scan lines, as with analogue video.
-            staticNoise(g, w, h, 0.05f);
-            for (int y = 0; y < h; y += 3) g.fill(0, y, w, y + 1, 0x14000000);
-        }
-        // Frame corners.
-        g.fill(m, m, m + l, m + 1, c);
-        g.fill(m, m, m + 1, m + l, c);
-        g.fill(w - m - l, m, w - m, m + 1, c);
-        g.fill(w - m - 1, m, w - m, m + l, c);
-        g.fill(m, h - m - 1, m + l, h - m, c);
-        g.fill(m, h - m - l, m + 1, h - m, c);
-        g.fill(w - m - l, h - m - 1, w - m, h - m, c);
-        g.fill(w - m - 1, h - m - l, w - m, h - m, c);
-        // Gapped crosshair.
-        g.fill(cx - 22, cy, cx - 5, cy + 1, c);
-        g.fill(cx + 5, cy, cx + 22, cy + 1, c);
-        g.fill(cx, cy - 22, cx + 1, cy - 5, c);
-        g.fill(cx, cy + 5, cx + 1, cy + 22, c);
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFFFF4030);
+    /** The signal drops into interference on black, hiding the world. */
+    private static void lost(GuiGraphics g, int w, int h) {
+        g.fill(0, 0, w, h, 0xFF000000);
+        staticNoise(g, w, h, 1.0f);
+        said(g, Component.translatable("incoming.camera.lost"), null, w, h);
+    }
 
-        // Target marker.
-        target(g, f.target(), w, h, 0xFFFF3030);
-        if (newTarget != null && newTargetTicks > 0 && (newTargetTicks / 4) % 2 == 0) target(g, newTarget, w, h, 0xFF30FF60);
-
-        // Telemetry.
-        double alt = p.getY() - ua.zentix.incoming.entity.StrikeProjectile.surfaceY(mc.level, p.getX(), p.getZ());
-        double kmh = ClientFlights.kmh(p.speed());
-        double dist = p.position().distanceTo(f.target());
-        boolean rec = (mc.level.getGameTime() / 10) % 2 == 0;
-        String left1 = (rec ? "● " : "  ") + Component.translatable("incoming.camera.rec").getString() + "  "
-                + Component.translatable("incoming.hud.flight", f.weapon().displayName().getString().toUpperCase(Locale.ROOT), f.number).getString();
-        g.drawString(font, left1, m + 6, m + 6, rec ? 0xFFFF4040 : 0xFFE8E8E8);
-        g.drawString(font, f.phase().displayName().getString().toUpperCase(Locale.ROOT),
-                m + 6, m + 18, f.phase() == FlightPhase.TERMINAL ? 0xFFFF4040 : 0xFFE8E8E8);
-        Component[] right = {
-                Component.translatable("incoming.camera.alt", String.format(Locale.ROOT, "%.0f", alt)),
-                Component.translatable("incoming.camera.speed", String.format(Locale.ROOT, "%.0f", kmh)),
-                Component.translatable("incoming.camera.range", String.format(Locale.ROOT, "%.0f", dist)),
-                Component.translatable("incoming.hud.eta", StrikesHud.clock(f.etaSeconds(pt)))
-        };
-        for (int i = 0; i < right.length; i++) {
-            g.drawString(font, right[i], w - m - 6 - font.width(right[i]), m + 6 + 12 * i, i == 3 ? 0xFFFFC040 : 0xFFE8E8E8);
-        }
-        if (f.nuclear()) g.drawString(font, "☢", cx - font.width("☢") / 2, m + 6, 0xFFFFD020);
-        if (p.pursuit() != StrikeProjectile.Pursuit.NONE) {
-            // Sighted target: projectile tracks it only while in frame.
-            boolean held = p.pursuit() == StrikeProjectile.Pursuit.HELD;
-            Component pursuit = Component.translatable(held ? "incoming.camera.pursuit.held" : "incoming.camera.pursuit.waiting")
-                    .withStyle(held ? ChatFormatting.GREEN : ChatFormatting.GOLD, ChatFormatting.BOLD);
-            g.drawString(font, pursuit, cx - font.width(pursuit) / 2, h - 60, 0xFFFFFFFF);
-        }
-        if (f.phase() == FlightPhase.LOITER && rec) {
-            // Loitering munition circles: operator searches for a target in frame.
-            Component loiter = Component.translatable("incoming.camera.loiter").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);
-            g.drawString(font, loiter, cx - font.width(loiter) / 2, h - 48, 0xFFFFFFFF);
-        }
-        hint(g, font, w, h);
+    /** Words of the camera, always in one place: bottom centre. */
+    private static void said(GuiGraphics g, Component what, @Nullable Component more, int w, int h) {
+        Ui.label(g, what, w / 2, h - 42, Ui.WHITE);
+        if (more != null) Ui.label(g, more, w / 2, h - 30, Ui.DIM);
     }
 
     /** Cinema frame 2.39:1: black bars above and below. */
@@ -586,31 +545,18 @@ public final class ProjectileCamera {
         g.fill(0, h - bar, w, h, 0xFF000000);
     }
 
-    private static void caption(GuiGraphics g, Font font, Component text, int w, int h) {
-        int bar = Math.max(0, (h - (int) (w / 2.39)) / 2);
-        g.drawString(font, text, 20, Math.max(6, bar / 2 - 4), 0xFFFFFFFF);
+    private static void keys(GuiGraphics g, boolean picture) {
+        if (!FirstUseHints.offers(KEYS_HINT, KEYS_TIMES)) return;
+        KeyHints.Hint next = KeyHints.Hint.of(Keys.CAMERA, "incoming.camera.key.next"),
+                leave = new KeyHints.Hint(KeyHints.name(Minecraft.getInstance().options.keyShift), KeyHints.Mouse.NONE, Component.translatable("incoming.camera.key.leave"));
+        if (picture) KeyHints.draw(g, KeyHints.Hint.click("incoming.camera.key.target"), next, leave);
+        else KeyHints.draw(g, next, leave);
     }
 
-    private static void hint(GuiGraphics g, Font font, int w, int h) {
-        Component hint = Component.translatable("incoming.camera.hint", ua.zentix.incoming.client.Keys.CAMERA.getTranslatedKeyMessage())
-                .withStyle(ChatFormatting.GRAY);
-        g.drawString(font, hint, w / 2 - font.width(hint) / 2, h - 34, 0xFFFFFFFF);
-    }
-
-    private static void target(GuiGraphics g, Vec3 at, int w, int h, int color) {
-        float[] s = ScreenProjection.project(at);
-        if (s == null) return;
-        int x = (int) (s[0] * w), y = (int) (s[1] * h);
-        if (x < 0 || x > w || y < 0 || y > h) return;
-        ua.zentix.incoming.client.hud.HudDraw.box(g, x, y, 7, color);
-    }
-
-    private static void big(GuiGraphics g, Font font, Component text, int cx, int y, float scale) {
-        g.pose().pushPose();
-        g.pose().translate(cx, y, 0);
-        g.pose().scale(scale, scale, 1);
-        g.drawString(font, text, -font.width(text) / 2, 0, 0xFFFFFFFF);
-        g.pose().popPose();
+    /** Red corners around the target with its distance; around its centre when it is close to the eye. */
+    private static void target(GuiGraphics g, AABB box, Vec3 from, int w, int h) {
+        float[] fr = StrikesHud.frameOf(ScreenProjection.rect(box), box.getCenter(), w, h);
+        if (StrikesHud.corners(g, fr, w, h, Ui.RED)) Ui.label(g, Ui.distance(from.distanceTo(box.getCenter())), Math.round((fr[0] + fr[2]) / 2), StrikesHud.labelBelow(fr), Ui.WHITE);
     }
 
     /** Interference: random grey strokes; {@code amount} is the screen fraction. */

@@ -16,37 +16,37 @@ come first; [what happens](#what-happens) describes the strike.
 By default operators and the host of a single-player or LAN world can, cheats on or off.
 
 1. You need an ICBM item, or a missile or bomb plus a Nuclear Warhead ([recipes](munitions.md#recipes)).
-2. On the console: the Nuclear weapon, or the nuclear warhead option of the Missile and the Bomb; the yield
-   numeric field in whole kt and suggested values, up to the world’s configured maximum (`nuclear.max_yield`, 100 kt by default, at most 1 Mt); for the ICBM and the missile a ground burst
-   (the default, with a crater and fallout trail) or an air burst (wider destruction). The bomb explodes underground.
-3. LMB in the binoculars or FIRE opens a review of the server-resolved target and yield. Hold the launch button
-   for three seconds, or focus it with Tab and hold Space or Enter. Releasing, moving the pointer off the button,
-   losing window focus or closing the review cancels the hold. On small screens, scroll or use Page Up/Down to read the details.
+2. On the [map](map.md) pick the ICBM, or the missile or the B-2 with **Warhead: nuclear**. Set the yield from 1 kt up to
+   the world's limit (`nuclear.max_yield`, 100 kt by default, at most 1 Mt); for the ICBM and the missile, a burst on the
+   ground (the default, with a crater and a fallout trail) or in the air (wider destruction). The bomb explodes
+   underground.
+3. Pick the target. The map shows at once what the strike will do there.
+4. Hold **Hold to launch** for three seconds, or hold Enter. In the binoculars hold LMB. Let go earlier, and nothing is
+   launched or spent.
 
-The targeting map shows flat-ground reference contours for the fireball reference silhouette, 5 psi and 1 psi.
-The fireball reference is its radius at the second light maximum; it can expand farther later.
-“Fit effects” fits them in the viewport; “Thermal / glass” also shows the 0.5 psi glazing reference and the median
-first-degree burn radius for exposed skin at the shown weather visibility. These are estimates, not uniform damage
-boundaries: terrain, shelter, clothing and materials matter. A dashed elevated fireball silhouette is not a ground-contact disk.
-The review shows your distance and a north-up downwind arrow. Unknown ground height remains an estimate.
-Viewing a wider footprint does not increase targeting range or reveal hidden players.
-After a detonation, a ring on the map follows the shock wave along the ground in real time, until the wave weakens below
-what still does damage. It runs from thick red at high overpressure to thin and pale near the end, labelled with its distance
-from ground zero and pressure; the band behind it is where the blast wind is blowing now. Below your marker, the seconds
-until the wave reaches you.
+![Map with a nuclear strike: how far it reaches and where the fallout goes](img/remote-nuke.png)
 
-Reviewing a strike reserves no ammunition and starts no preparation or alarm. Payment and the existing second-key
-window begin only after confirmation. A changed target, weather, server limit or flight configuration requires a new
-review. An unpaid review expires after one minute and is discarded on disconnect, death or restart. The existing
-flight duration and operator immediate-detonation commands are unchanged; this review does not guarantee prepared
-terrain or LOD readiness for a cold observer arriving during flight.
+What the map shows before a launch:
 
-![Console with the nuclear warhead: yield and burst mode](img/remote-nuke.png)
+- the fireball in red, at its second light maximum; it can grow a little afterwards;
+- white rings: houses fall (5 psi), burns on bare skin in the present weather, windows break. Hover over the target for
+  the 1 psi distance;
+- the fallout trail of a ground burst in the wind there will be by then: where staying outdoors kills in an hour, in a
+  day, and where it makes you ill;
+- by your own mark, how far you are and whether you will be hit.
+
+These are estimates over flat ground: terrain, shelter, clothing and materials change the result.
+
+After a burst the map shows its trace: the ring of the blast wave running along the ground while it still does damage,
+and the fallout as it settles. By your mark stand the seconds until the wave reaches you, or the minutes until the fallout
+does.
+
+The strike goes where you aimed when you started holding. If the yield is above the world's limit or nuclear weapons are
+off, the panel says so and does not launch.
 
 Existing worlds need no config edit: burst mode is not stored in `incoming-server.toml`. Older versions normally
 omitted AIR from saved designator settings because it was the default, so those designators switch to GROUND after
-updating, even if you selected AIR with the button. A saved `air_burst=true` field still keeps AIR. You can select
-air burst again on the console before launching. ICBMs already scheduled keep their burst mode.
+updating, even if you selected AIR with the button. A saved `air_burst=true` field still keeps AIR. You can air burst again on the map before launching. ICBMs already scheduled keep their burst mode.
 
 The ICBM lifts off at the launch site selected on the [map](map.md#launch-site), or behind you if none is selected. Its first stage burns for a minute: the flame and white trail climb into the sky,
 leaning toward the target, until the stage burns out about 20 km up. By default, the strike follows 90 seconds after
@@ -58,7 +58,7 @@ hide it. It is faster than sound, so you hear nothing before the burst. The flig
 approach.
 
 If the world owner has allowed nuclear weapons for everyone, a player without operator rights needs a second key
-whenever someone else is online: another player within 16 blocks presses `.` within 30 seconds. With `world.early_warning = true`, every player is told
+whenever someone else is online: another player within 16 blocks presses `.` within 30 seconds. A bar at the top of the screen shows both of you the time left. With `world.early_warning = true`, every player is told
 about such a launch. With it off, the second-key request still goes to nearby players who can authorize it; there is no automatic launch notice or target alarm. Once ordered, the ordinary launching player cannot recall the nuclear strike, even while it waits for a second key; an operator or the host can
 abort it with `/incoming clear`. The non-operator ICBM still flies for at least 90 seconds, and a missile or B-2
 with a nuclear warhead still waits 90 seconds before launch, even with early warning off. The owner keeps their countdown and launch confirmations.

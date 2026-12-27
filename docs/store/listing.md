@@ -94,9 +94,9 @@ and dusk nuclear animations also appear in the page bodies.
 | `docs/guide/img/weapon-grad.jpg` | Grad MLRS | Ready for a rocket salvo. |
 | `docs/guide/img/weapon-b2.jpg` | B-2 bomber | On its way to drop a bunker buster. |
 | `docs/guide/img/weapon-icbm.jpg` | ICBM ascent | A ballistic missile in flight. |
-| `docs/guide/img/remote.png` | Designator console | Shift+RMB with the designator: weapon, count, spread, target and fire. |
-| `docs/guide/img/scope.png` | Binocular targeting | Aim at anything you can see. |
-| `docs/guide/img/map.png` | Targeting map | Choose a target on the city map. |
+| `docs/guide/img/scope.jpg` | Binocular targeting | Aim at anything you can see. |
+| `docs/guide/img/map.png` | The map | Weapon, count, target and route on one map. |
+| `docs/guide/img/remote-nuke.png` | Nuclear strike on the map | How far it reaches and where the fallout goes. |
 
 The factory and nuclear scenes were recorded with Incoming 3.10.1 on copies of Project Zearth and Newisle.
 Other instructional captures retain their Incoming 3.10.0 sources. Motion clips use Flashback exports at 30 fps. Most stills are native export frames or plain F2 screenshots at 1920×1080 with Complementary Unbound.

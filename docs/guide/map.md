@@ -2,51 +2,58 @@
 
 English · [Русский](ru/map.md)
 
-The map strikes any place up to 10,000 blocks away: behind a hill, in the next town. Open it with `,` or from the
-console (target On map, then Open targeting map…).
+The map is where you order a strike: what to launch, how many and where. It reaches any place up to 10,000 blocks away:
+behind a hill, in the next town. Open it with `,` or with Shift+RMB while holding the [designator](designator.md).
 
-![Targeting map over the Project Zearth coast](img/map.png)
+![Map: weapons on the left, the target and the route, the order on the right](img/map.png)
+
+1. Pick a weapon on the left (or with keys `1`–`6`).
+2. Click the target: a place, a player or an aircraft nearby. Click yourself to strike around you, and step away.
+3. On the right set how many to launch and how widely to spread them, up to 30 rounds over up to 150 blocks from the
+   center. The missile and the B-2 can carry a [nuclear warhead](nuke.md#how-to-launch).
+4. **Launch.** The panel shows how long the flight takes. If something is missing, a red line above the button says what.
 
 | Action | Key |
 |---|---|
-| pick a place or another player | LMB |
+| pick the target | LMB |
+| menu of a place: strike, route point, launch from here | RMB |
 | pan / zoom | drag with LMB / mouse wheel |
 | back to your position | Space |
 | add a route point (up to five) | Shift+LMB |
 | move / remove a point | drag the point / RMB on it |
-| pick a launch site (operators and the host) | Ctrl+LMB, or **Launch site…** and LMB |
+| pick a launch site (operators and the host) | Ctrl+LMB |
 | move / remove the launch site | drag its mark / RMB on it |
-| fire | Enter or FIRE |
-| cancel picking a launch site / back to the console | Esc |
+| launch | Enter or **Launch** |
+| call off what flies and what has not left yet | **Call off** under the flight list, or RMB menu |
+| close | Esc or `,` |
 
-The strike uses the weapon, count and spread set on the [console](designator.md#console). The map shows your
-projectiles in flight, your teammates, and other players where they were last [spotted](rules.md#spotting).
-If the saved nuclear yield exceeds the current world's limit, FIRE is disabled and its tooltip shows the limit.
+The map shows your projectiles in flight, your teammates, and other players where they were last
+[spotted](rules.md#spotting). In Survival the panel shows how many rounds you have beside how many you want. The button in
+the lower left corner opens the [settings](settings.md).
 
 ## Route
 
 The Shahed, the cruise missile, the Lancet and the B-2 fly through route points: around a SAM, or to come in from the side you
-choose. The bottom of the map shows the route length and flight time. A route that is too long turns red and cannot be
-fired. Without points the projectile picks its own path. A salvo flies the route as a wave, each round in its own
+choose. The panel shows the flight time; point at the target for the route length. A route that is too long turns red and cannot be
+launched. Without points the projectile picks its own path. A salvo flies the route as a wave, each round in its own
 lane beside it ([how they fly](weapons.md#how-they-fly)). The B-2 finishes its points before lining up a straight bomb run; a point close to the target can require another approach. Routes reach up to 30 km (Lancet: 15 km). Grad and ICBM trajectories are ballistic and do not take route points.
 
 ## Launch site
 
-An operator or the world host can choose where the projectiles take off: Ctrl+LMB on the map, or **Launch site…** and
-a click. A violet mark appears there. On fire, a launcher sets up at that spot, turns toward the target (or the first
-route point) and stays until [Abort](designator.md#abort); the next strikes with the same weapon from that spot use it
+An operator or the world host can choose where the projectiles take off: Ctrl+LMB on the map, or RMB and
+**Launch from here**. A mark appears there. On launch, a launcher sets up at that spot, turns toward the target (or the first
+route point) and stays until [calling off](designator.md#call-off); the next strikes with the same weapon from that spot use it
 again. If that area is not loaded, the server loads it first, and the strike fires once it is ready (usually within
 seconds; after 30 s the projectiles take off from the spot without a launcher). If the spot itself is no place for a
 launcher (water, forest, a slope, a roof over it, or a blocked launch sector), the crew drives to the nearest place
 that is (level, firm, open sky, clear sector) within about 100 blocks of the mark: a clearing, a road, the shore. Only
-if there is none, the projectiles take off from the spot without one. A launch far away is seen from where you stand. The route starts at the launch site, and the bottom of the map shows its distance to the target. The B-2
-comes in from that side (or follows its route points); the ICBM boosts from the selected site after its area loads. Without a selected site, the ICBM still lifts off behind the launching player. **Launch from me** removes the launch site, and
+if there is none, the projectiles take off from the spot without one. A launch far away is seen from where you stand. The route starts at the launch site. The B-2
+comes in from that side (or follows its route points); the ICBM boosts from the selected site after its area loads. Without a selected site, the ICBM still lifts off behind the launching player. RMB on the mark removes the launch site, and
 strikes launch as usual again.
 
-The launch site works like the route: it applies when you fire from the map or from the console with the target **On
-map**, and it stays for the next strikes. It must be within 10,000 blocks of you. A designator with
-[linked launchers](launcher.md) does not use it: they launch from where they stand. Other players do not see the
-button.
+The launch site works like the route: it applies to strikes on a place picked on the map,
+and it stays for the next ones. It must be within 10,000 blocks of you. A designator with
+[linked launchers](launcher.md) does not use it: they launch from where they stand.
 
 ## If the map is empty
 

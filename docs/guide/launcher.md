@@ -18,7 +18,7 @@ does not launch B-2s or ICBMs, and does not accept a nuclear warhead on a cruise
 
 1. RMB on the launcher with the designator links it to the designator (again to unlink).
 2. Set the target, weapon and salvo on the designator and fire: while launchers are linked, the designator does not
-   fire by itself but gives them a mission. The fire button on the console then reads MISSION.
+   fire by itself but gives them a mission. The launch button on the map then reads **Pass to launchers**.
 3. The launcher turns toward the target and waits for a signal.
 
 A mission target is a place no more than 10,000 blocks from the launcher; a player or an aircraft becomes the place
@@ -30,7 +30,7 @@ to another side, or be too far from the target. To make the designator fire by i
 ## Firing
 
 Each new redstone signal is one order: a single round or the mission's whole salvo. The rounds fly in the name of the
-launcher's owner, even when the owner is offline, and Abort on the owner's designator calls them off. The launcher
+launcher's owner, even when the owner is offline, and **Call off** on the owner's map calls them off. The launcher
 fires only while its chunk is loaded.
 
 If the launcher clicks but does not fire, RMB on it with an empty hand shows the owner's side and operators why: no

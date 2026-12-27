@@ -3,149 +3,165 @@ package ua.zentix.incoming.client.screen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.nuclear.ClientNuclear;
-import ua.zentix.incoming.client.hud.Countdown;
-import ua.zentix.incoming.client.map.FrontLook;
-import ua.zentix.incoming.nuclear.model.BlastModel;
-import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.nuclear.model.ImpactPreview;
-import ua.zentix.base.api.Visibility;
+import ua.zentix.incoming.client.aim.Designator;
+import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.client.hud.ClientFlights;
+import ua.zentix.incoming.client.hud.FlightList;
 import ua.zentix.incoming.client.hud.HudDraw;
+import ua.zentix.incoming.client.map.BurstPlan;
+import ua.zentix.incoming.client.map.FalloutLayer;
+import ua.zentix.incoming.client.map.FrontLook;
 import ua.zentix.incoming.client.map.MapPlayers;
 import ua.zentix.incoming.client.map.MapProjection;
+import ua.zentix.incoming.client.map.MapSymbols;
 import ua.zentix.incoming.client.map.MapTarget;
 import ua.zentix.incoming.client.map.TerrainTiles;
+import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.render.WeaponView;
+import ua.zentix.incoming.client.ui.PopupMenu;
+import ua.zentix.incoming.client.ui.PushButton;
+import ua.zentix.incoming.client.ui.Ui;
+import ua.zentix.incoming.client.ui.ValueSlider;
+import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.BlastModel;
+import ua.zentix.incoming.nuclear.model.ImpactPreview;
 import ua.zentix.incoming.strike.Loadout;
-import ua.zentix.incoming.strike.TargetMode;
-import ua.zentix.incoming.strike.WeaponSpec;
+import ua.zentix.incoming.strike.NuclearReview;
 import ua.zentix.incoming.strike.Waypoints;
+import ua.zentix.incoming.strike.WeaponSpec;
+import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Sightings;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
- * Targeting map, like an operator's tablet: north-up terrain map ({@link TerrainTiles}: Distant Horizons for
- * kilometres, otherwise loaded chunks), grid, own position and viewing direction, other players ({@link MapPlayers}),
- * projectiles in flight. LMB selects impact site (coordinates, distance and bearing from self) or player (server
- * permits strikes only when visible, and only camera-equipped weapons track them while in frame,
- * {@code ServerActions.sighted}); drag pans, wheel zooms at cursor, Enter fires, Space returns to self. Fire uses remote
- * settings; server checks range and permissions ({@code map_range}).
+ * The console: one map over the whole screen on which a strike is ordered. Weapons on the left (keys 1–6), the order on
+ * the right, own flights with "Call off" at the top left, everything else on the map itself. Left click aims at a place,
+ * a player's face or a craft; the right button opens a menu (strike here, route point, launch from here) and removes a
+ * point under it; dragging moves the map or a point, the wheel zooms at the pointer. Shift+click and Ctrl+click are the
+ * menu's shortcuts, Enter launches, Space returns to the player.
  * <p>
- * Route ({@link Waypoints}, remembered by {@link MapTarget}): Shift+LMB appends waypoint (up to {@link Waypoints#MAX}),
- * drag to move, RMB removes one, button clears all. Line runs from launch site through waypoints to target; below map,
- * length and flight time. Beyond weapon route range (spec, {@link WeaponSpec.Route#reach}), line is red and fire
- * unavailable. Weapons without waypoint flight (ballistic, MLRS) ignore route; line is dim.
- * <p>
- * Launch site (remembered by {@link MapTarget}) only for operator and world host ({@link #mayPickLaunchSite}): Ctrl+LMB
- * or button then click places launcher there (as {@code from x z} command); drag icon, RMB on it or button resets
- * to launch near self. Without selection, launch near player; server validates site ({@code ServerActions.launchSiteProblem}).
- * <p>
- * Thick dark-outlined symbols over terrain ({@link HudDraw#HALO}): thin dotted lines would vanish over a varied city.
+ * Shown is what the player decides by: target with its spread or zones, distance, time to impact, who stands there. What
+ * is wrong stands in one red line over the launch button, only while it is wrong. A nuclear launch is held for
+ * {@link NuclearReview#HOLD_TICKS}: the server reviews the order when the press begins and launches at its end; letting go
+ * earlier launches nothing.
  */
 public class MapScreen extends Screen {
     /** Pixels per block: from 1024 blocks per pixel to 8 pixels per block. */
-    private static final double MIN_SCALE = 1.0 / 1024, MAX_SCALE = 8;
-    private static final double ZOOM_STEP = 1.25;
-    /** Mouse movement beyond this (pixels) means map drag, rather than site selection. */
-    private static final double DRAG_THRESHOLD = 3;
-    /** Projectile and player markers beyond map edge placed this many pixels inward. */
-    private static final int EDGE_MARGIN = 12;
-    /** Click within this distance (pixels) of a player icon or waypoint selects it, rather than a location. */
-    private static final int PICK_RADIUS = 9;
-    /** Query server for players every this many ticks while map is open. */
+    private static final double MIN_SCALE = 1.0 / 1024, MAX_SCALE = 8, ZOOM_STEP = 1.25;
+    /** Mouse movement beyond this, pixels, drags instead of clicking; a sign answers the pointer within {@link #PICK}. */
+    private static final double DRAG = 3;
+    private static final int PICK = 9;
+    /** Players and crafts are asked for every this many ticks. */
     private static final int PLAYERS_PERIOD = 10;
-    /**
-     * Top: title and cursor; bottom: target line (separate, clear of grid label), route line and buttons,
-     * plus launch-site line for players allowed to choose it ({@link #LAUNCH_LINE}).
-     */
-    private static final int TOP = 44, BOTTOM = 56, LAUNCH_LINE = 12;
-    /** Buttons below map: no wider than this many pixels, separated by {@link #BUTTON_GAP}. */
-    private static final int BUTTON_W = 100, BUTTON_GAP = 4;
+    private static final double CRAFT_RADIUS = 600;
+    /** A look nearer than this, blocks, is not taken for a target when the map opens. */
+    private static final double NEAR_LOOK = 16;
+    /** Weapon slot, order panel, its model's height, flight list. */
+    private static final int SLOT = 26, ORDER_W = 136, MODEL_H = 46, FLIGHTS_W = 136, MODEL_UP = 6, LEGEND_H = 54;
+    private static final int BG = 0xFF0E1512, SPREAD_FILL = 0x46E23220;
+    private static final int NOTICE_TICKS = 100;
 
-    private static final int BG = 0xFF0A1410, GRID = 0x3060FF90, GRID_TEXT = 0xC060FF90, INK = 0xFFD8F0E0, DIM = 0xFF90A898;
-    /** Slightly dim terrain keeps overlaid symbols readable while showing city and roads. */
-    private static final int TERRAIN_DIM = 0x480A1410;
-    private static final int PANEL = 0xD0000000, TARGET = 0xFFFF3030, SPREAD = 0xF0FF5040, SPREAD_FILL = 0x38FF3020;
-    private static final int CRAFT = 0xFFFFD040, ROUTE = 0xFFFF8040, AIM_LINE = 0xD0FFFFFF, PLAYER = 0xFF50DCFF, OPERATOR = 0xFFFFFFFF;
-    /** Operator route: valid green, beyond weapon range red ({@link #TARGET}), unused by weapon {@link #DIM}. */
-    private static final int WAYPOINTS = 0xFF7CFF8C;
-    /** Team friendlies and sighted hostile projectiles and others (neither players nor craft). */
-    private static final int FRIEND = 0xFF60FF80, HOSTILE = 0xFFFF6040;
-    /** Launch site: distinct from all map symbols (players cyan, friendlies green, projectiles yellow, target red). */
-    private static final int LAUNCH = 0xFFC080FF;
-
-    /** Map view retained between openings while player stays in same world and dimension. */
+    /** Map view retained between openings while the player stays in the same world and dimension. */
     private static double viewX, viewZ, scale = 1;
-    /** Dimension of view (as site in {@link MapTarget}); null if never set. */
     @Nullable
     private static ResourceKey<Level> placedIn;
 
-    private final RemoteScreen remote;
-    private boolean extraContours;
-    @Nullable private ImpactPreview preview;
+    /** A line of the order panel; {@code y} is set by {@link #arrange}. */
+    private static final class Row {
+        final java.util.function.IntSupplier height;
+        final BooleanSupplier shown;
+        final List<AbstractWidget> widgets;
+        final List<Integer> offsets;
+        @Nullable
+        final Supplier<Component[]> text;
+        int y;
 
-    private ImpactPreview preview() {
-        var l = remote.loadout();
-        var level = Minecraft.getInstance().level;
-        double visibility = level != null && level.isThundering() ? Visibility.THUNDER
-                : level != null && level.isRaining() ? Visibility.RAIN : Visibility.CLEAR;
-        boolean air = l.weapon().spec().warhead().chooseBurst() && l.nuke().airBurst();
-        double effectScale = IncomingConfig.SERVER.effectsScale();
-        if (preview == null || preview.yieldKt() != l.nuke().yieldKt() || preview.air() != air
-                || preview.visibility() != visibility || preview.scale() != effectScale)
-            preview = ImpactPreview.of(l.nuke().yieldKt(), air, visibility, effectScale);
-        return preview;
+        Row(int height, BooleanSupplier shown, List<AbstractWidget> widgets, List<Integer> offsets, @Nullable Supplier<Component[]> text) {
+            this(() -> height, shown, widgets, offsets, text);
+        }
+
+        Row(java.util.function.IntSupplier height, BooleanSupplier shown, List<AbstractWidget> widgets, List<Integer> offsets, @Nullable Supplier<Component[]> text) {
+            this.height = height;
+            this.shown = shown;
+            this.widgets = widgets;
+            this.offsets = offsets;
+            this.text = text;
+        }
     }
 
-    private void fitEffects() {
-        aimPoint().ifPresent(at -> {
-            viewX = at.x; viewZ = at.z;
-            scale = ImpactPreview.fitScale(preview().extent(extraContours), width, height - panel() - TOP);
-        });
-    }
+    private record CraftMark(UUID id, Component name, Vec3 at) {}
 
-    private Button fireButton, clearRouteButton, launchButton;
-    /** Player selects launch site ({@link #mayPickLaunchSite}, decided on opening): button, line and icon. */
-    private boolean launchAllowed;
-    /** Next map click selects launch site (launch-site button pressed). */
-    private boolean pickingLaunch;
+    private final Order order = new Order();
+    private final List<Row> rows = new ArrayList<>();
+    private final List<PushButton> slots = new ArrayList<>();
+    private final Map<Integer, FalloutLayer> traces = new HashMap<>();
+    private final BurstPlan plan = new BurstPlan("forecast");
+    private PushButton launch, callOff;
+    /** Lower edge of the flight list. */
+    private int flightsBottom;
+    private int orderX, orderY, orderH, modelH, stripY, legendX, legendY, legendW;
+    /** Panels over the map in this frame (x0, y0, x1, y1): words of the map keep out of them. */
+    private final List<int[]> panels = new ArrayList<>();
+    @Nullable
+    private PopupMenu menu;
+    /** Yield under the slider's handle, not yet let go; −1 when none. */
+    private int liveYield = -1, liveSpread = -1;
+
     private double pressX, pressY;
-    /** LMB held on map, not button; drag pans map or moves waypoint or launch site. */
-    private boolean pressing, dragging;
-    /** Waypoint where LMB pressed (being dragged), or −1. */
+    private boolean pressing, dragging, grabbedLaunch;
+    /** Route point under the press, or −1. */
     private int grabbed = -1;
-    /** LMB pressed on launch-site icon (being dragged). */
-    private boolean grabbedLaunch;
     private int ticks;
-    /** For logs: first map draw time, initially ready tiles, readiness time logged flag. */
+    private List<MapPlayers.Mark> marks = List.of();
+    private List<CraftMark> crafts = List.of();
+    /** Refusal from the server, shown over the launch button for a while. */
+    @Nullable
+    private Component notice;
+    private int noticeLeft;
+
+    /** Key ({@code 0}: left mouse button) that holds the launch. */
+    private int holdKey;
+    /** The press that opened the screen must be let go before a hold can begin. */
+    private boolean inputReady;
+
     private long openedNs;
     private TerrainTiles.Progress atOpen = new TerrainTiles.Progress(0, 0, "");
     private boolean readyLogged;
-    /** Other players this frame ({@link MapPlayers#marks}): drawing, click and target line share the same data. */
-    private List<MapPlayers.Mark> marks = List.of();
 
-    public MapScreen(RemoteScreen remote) {
+    public MapScreen() {
         super(Component.translatable("incoming.map.title"));
-        this.remote = remote;
     }
 
     /** World changed: map will reopen centred on player. */
@@ -154,185 +170,379 @@ public class MapScreen extends Screen {
         scale = 1;
     }
 
+    // ---------------------------------------------------------------- layout
+
     @Override
     protected void init() {
         Minecraft mc = Minecraft.getInstance();
         TerrainTiles.opened();
         LocalPlayer p = mc.player;
+        if (openedNs == 0) suggestLook();
         // Old view in another dimension has foreign coordinates: open map on selected site or player.
         if (p != null && mc.level != null && !mc.level.dimension().equals(placedIn)) {
-            MapTarget.Place at = MapTarget.get(mc.level).orElse(new MapTarget.Place(p.getX(), p.getZ()));
-            viewX = at.x();
-            viewZ = at.z();
+            viewX = p.getX();
+            viewZ = p.getZ();
             placedIn = mc.level.dimension();
         }
-        launchAllowed = mayPickLaunchSite();
-        if (!launchAllowed) pickingLaunch = false;
-        fireButton = Button.builder(Component.translatable("incoming.remote.fire").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), b -> fire()).build();
-        clearRouteButton = Button.builder(Component.translatable("incoming.map.route.clear"), b -> MapTarget.clearRoute()).build();
-        launchButton = Button.builder(Component.translatable("incoming.map.launch.pick"), b -> launchButton())
-                .tooltip(Tooltip.create(Component.translatable("incoming.map.launch.tooltip"))).build();
-        Button center = Button.builder(Component.translatable("incoming.map.center"), b -> centerOnPlayer()).build();
-        Button back = Button.builder(Component.translatable("incoming.map.back"), b -> onClose()).build();
-        List<Button> row = launchAllowed ? List.of(fireButton, clearRouteButton, launchButton, center, back) : List.of(fireButton, clearRouteButton, center, back);
-        // Centred row, narrower buttons for narrow window (large GUI): five at 100 do not fit in 480 pixels.
-        int n = row.size(), w = Math.min(BUTTON_W, (width - 8 - BUTTON_GAP * (n - 1)) / n), x = (width - n * w - BUTTON_GAP * (n - 1)) / 2;
-        for (Button b : row) {
-            b.setRectangle(w, 20, x, height - 24);
-            addRenderableWidget(b);
-            x += w + BUTTON_GAP;
+        slots.clear();
+        List<WeaponType> weapons = WeaponType.menu();
+        int stripH = weapons.size() * SLOT + 8;
+        stripY = Math.max(4, (height - stripH) / 2 - (height < 270 ? 6 : 0));
+        for (int i = 0; i < weapons.size(); i++) {
+            WeaponType w = weapons.get(i);
+            PushButton slot = new PushButton(SLOT, w.displayName(), () -> choose(w)) {
+                @Override
+                protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
+                    drawSlot(g, this, w);
+                }
+            };
+            slot.setRectangle(SLOT, SLOT, Ui.MARGIN + 4, stripY + 4 + i * SLOT);
+            slot.setTooltip(Tooltip.create(w.displayName().copy().append("\n").append(w.description().copy().withStyle(ChatFormatting.GRAY))));
+            slots.add(addRenderableWidget(slot));
         }
-        if (remote.loadout().nuclear()) {
-            addRenderableWidget(Button.builder(Component.translatable("incoming.nuke.preview.fit"), b -> fitEffects())
-                    .bounds(4, 22, 100, 18).build());
-            addRenderableWidget(Button.builder(Component.translatable("incoming.nuke.preview.extra"), b -> extraContours = !extraContours)
-                    .bounds(108, 22, 160, 18).build());
-        }
-        updateButtons();
-        // Map opened with a selected site: prefetch its area too (server only extends the same area).
-        if (!remote.loadout().nuclear() && !ceiling() && selectedPlayer().isEmpty()) selected().ifPresent(MapScreen::preload);
+        PushButton settings = new PushButton(Ui.H, Component.translatable("incoming.remote.settings"), this::openConfig).sign(MapScreen::sliders);
+        settings.setPosition(Ui.MARGIN + 7, height - 28);
+        settings.setTooltip(Tooltip.create(Component.translatable("incoming.remote.settings")));
+        addRenderableWidget(settings);
+        callOff = new PushButton(flightsWidth() - 2 * Ui.MARGIN, Component.translatable("incoming.remote.clear"), MapScreen::callOff);
+        callOff.setTooltip(Tooltip.create(Component.translatable("incoming.remote.clear.tooltip")));
+        callOff.setX(flightsX() + Ui.MARGIN);
+        addRenderableWidget(callOff);
+        buildOrder();
+        arrange();
+        selected().ifPresent(t -> {
+            if (!order.nuclear() && !ceiling()) preload(t);
+        });
     }
 
-    @Override
-    public void tick() {
-        if (ticks++ % PLAYERS_PERIOD == 0) MapPlayers.request();
+    private void buildOrder() {
+        rows.clear();
+        liveYield = liveSpread = -1;
+        int w = ORDER_W - 2 * Ui.MARGIN;
+        Loadout l = order.loadout();
+        WeaponSpec.Warhead warhead = l.weapon().spec().warhead();
+        rows.add(new Row(Ui.LINE, () -> true, List.of(), List.of(), () -> new Component[]{l.weapon().displayName()}));
+        if (order.nuclear()) {
+            int cap = IncomingConfig.SERVER.nukeMaxYield.get();
+            widgets(new ValueSlider(w, v -> Component.translatable("incoming.map.yield", v), 1, cap, true, l.nuke().yieldKt(), v -> liveYield = v,
+                    v -> order.set(order.loadout().withNuke(order.loadout().nuke().withYield(v)))));
+            if (warhead.chooseBurst()) {
+                int half = (w - Ui.GAP) / 2;
+                widgets(new PushButton(half, Component.translatable("incoming.map.burst.ground"), () -> burst(false)).choice(!l.nuke().airBurst()),
+                        new PushButton(half, Component.translatable("incoming.map.burst.air"), () -> burst(true)).choice(l.nuke().airBurst()));
+            }
+        } else {
+            PushButton less = new PushButton(Ui.H, Component.literal("-"), () -> count(-1)), more = new PushButton(Ui.H, Component.literal("+"), () -> count(1));
+            rows.add(new Row(Ui.H, () -> true, List.of(less, more), List.of(0, w - Ui.H), this::countText));
+            addRenderableWidget(less);
+            addRenderableWidget(more);
+            widgets(new ValueSlider(w, v -> Component.translatable("incoming.map.spread", v), 0, order.maxSpread(), false, l.spread(), v -> liveSpread = v,
+                    v -> order.set(order.loadout().withSpread(v))));
+        }
+        if (Loadout.carriesNuke(l.weapon()) && IncomingConfig.SERVER.carrierNukes.get() && IncomingConfig.SERVER.nukeEnabled.get()) {
+            PushButton b = new PushButton(w, Component.translatable(l.nuke().onCarrier() ? "incoming.remote.warhead.nuclear" : "incoming.remote.warhead.conventional"), () -> {
+                Loadout now = order.loadout();
+                change(now.withNuke(now.nuke().withOnCarrier(!now.nuke().onCarrier())));
+            });
+            b.setTooltip(Tooltip.create(Component.translatable("incoming.remote.warhead.tooltip")));
+            widgets(b);
+        }
+        rows.add(new Row(Ui.LINE + 4, () -> aimPoint().isEmpty() && order.player().isPresent() && problem() == null, List.of(), List.of(),
+                () -> new Component[]{Component.translatable("incoming.map.target_player"), Component.literal(order.player().orElse(""))}));
+        rows.add(new Row(Ui.LINE + 4, () -> aimPoint().isPresent(), List.of(), List.of(), this::timeText));
+        rows.add(new Row(() -> saidLines().size() * Ui.LINE + 4, () -> said() != null, List.of(), List.of(), () -> new Component[]{said(), null}));
+        int linked = order.linked();
+        launch = new PushButton(w, linked > 0 ? Component.translatable("incoming.remote.assign", linked)
+                : Component.translatable(order.nuclear() ? "incoming.map.hold" : "incoming.remote.fire"), this::fire).launch();
+        widgets(launch);
+    }
+
+    private void widgets(AbstractWidget... w) {
+        List<Integer> at = new ArrayList<>();
+        int x = 0;
+        for (AbstractWidget b : w) {
+            at.add(x);
+            x += b.getWidth() + Ui.GAP;
+            addRenderableWidget(b);
+        }
+        rows.add(new Row(Ui.H, () -> true, List.of(w), at, null));
+    }
+
+    /** Rows stand on the bottom right corner; a line that has nothing to say takes no place. */
+    private void arrange() {
+        int h = 2 * Ui.MARGIN - Ui.GAP;
+        for (Row r : rows) if (r.shown.getAsBoolean()) h += r.height.getAsInt() + Ui.GAP;
+        // a long refusal on a small screen takes the place of the model
+        modelH = h + MODEL_H + Ui.MARGIN > height ? 0 : MODEL_H;
+        h += modelH;
+        orderX = width - ORDER_W - Ui.MARGIN;
+        orderY = height - h - Ui.MARGIN;
+        orderH = h;
+        int y = orderY + Ui.MARGIN + modelH;
+        for (Row r : rows) {
+            if (!r.shown.getAsBoolean()) continue;
+            r.y = y;
+            for (int i = 0; i < r.widgets.size(); i++) r.widgets.get(i).setPosition(orderX + Ui.MARGIN + r.offsets.get(i), y);
+            y += r.height.getAsInt() + Ui.GAP;
+        }
+        launch.active = problem() == null && !(order.nuclear() && !NuclearHold.active() && !inputReady);
+        launch.fill(NuclearHold.progress());
+        // what carries a nuclear warhead is not called back: the server leaves it flying
+        callOff.visible = Alerts.waiting() || ClientFlights.all().stream().anyMatch(f -> !f.nuclear());
+        int kinds = FlightList.kinds().size(), flightsH = kinds == 0 && !callOff.visible ? 0 : 6 + kinds * FlightList.LINE + (callOff.visible ? Ui.H + Ui.MARGIN : 0);
+        callOff.setY(Ui.MARGIN + 6 + kinds * FlightList.LINE);
+        panels.clear();
+        panels.add(new int[]{Ui.MARGIN, stripY, left(), stripY + slots.size() * SLOT + 8});
+        panels.add(new int[]{orderX, orderY, orderX + ORDER_W, height - Ui.MARGIN});
+        flightsBottom = Ui.MARGIN + flightsH;
+        if (flightsH > 0) panels.add(new int[]{flightsX(), Ui.MARGIN, flightsX() + flightsWidth(), flightsBottom});
+        legendW = legendWidth();
+        legendX = orderX - legendW - Ui.MARGIN;
+        legendY = height - Ui.MARGIN - LEGEND_H;
+        if (legendW > 0) panels.add(new int[]{legendX, legendY, legendX + legendW, height - Ui.MARGIN});
+    }
+
+    /** Words of the map at the first of {@code tops} where they are whole on the screen and clear of the panels; moved sideways off the screen's edge. */
+    private void say(GuiGraphics g, Component text, int cx, int color, int... tops) {
+        int half = font.width(text) / 2 + 2, x = Mth.clamp(cx, half, Math.max(half, width - half));
+        for (int y : tops) {
+            int[] p = under(x, y, half);
+            if (p == null && fits(y)) {
+                Ui.label(g, text, x, y, color);
+                return;
+            }
+        }
+        // a sign at a panel's edge: the words step aside, no farther than their own width
+        for (int y : tops) {
+            int[] p = under(x, y, half);
+            if (p == null || !fits(y)) continue;
+            for (int aside : new int[]{p[2] + half, p[0] - half}) {
+                if (Math.abs(aside - cx) > 2 * half || aside < half || aside > width - half || under(aside, y, half) != null) continue;
+                Ui.label(g, text, aside, y, color);
+                return;
+            }
+        }
+    }
+
+    private boolean fits(int y) {
+        return y >= 2 && y <= height - 11;
+    }
+
+    /** The panel words of half-width {@code half} centred at {@code x} would lie over; null if none. */
+    @Nullable
+    private int[] under(int x, int y, int half) {
+        for (int[] p : panels) if (x + half > p[0] && x - half < p[2] && y + 10 > p[1] && y - 1 < p[3]) return p;
+        return null;
+    }
+
+    private int flightsX() {
+        return Ui.MARGIN + SLOT + 8 + Ui.MARGIN;
+    }
+
+    private int flightsWidth() {
+        return Math.min(FLIGHTS_W, width - ORDER_W - 2 * Ui.MARGIN - flightsX());
+    }
+
+    /** The map between the panels: what is centred and fitted goes here; the map itself is under everything. */
+    private int left() {
+        return Ui.MARGIN + SLOT + 8;
+    }
+
+    private int right() {
+        return width - ORDER_W - Ui.MARGIN;
+    }
+
+    // ---------------------------------------------------------------- order
+
+    private static void callOff() {
+        PacketDistributor.sendToServer(new C2S.Clear());
+    }
+
+    private void choose(WeaponType w) {
+        if (order.weapon() == w) return;
+        change(order.loadout().withWeapon(w));
+    }
+
+    /** A change that changes the panel's own rows. */
+    private void change(Loadout l) {
+        boolean was = order.nuclear();
+        NuclearHold.release();
+        order.set(l);
+        rebuildWidgets();
+        if (order.nuclear() && !was) fit();
+    }
+
+    private void burst(boolean air) {
+        change(order.loadout().withNuke(order.loadout().nuke().withAirBurst(air)));
+    }
+
+    private void count(int d) {
+        int n = order.loadout().count();
+        order.set(order.loadout().withCount(Mth.clamp(n + d * (hasShiftDown() ? 5 : 1), 1, Math.max(n, order.maxCount()))));
+    }
+
+    private Component[] countText() {
+        int n = Math.min(order.loadout().count(), IncomingConfig.SERVER.maxSalvo.get());
+        return new Component[]{order.pays() ? Component.translatable("incoming.map.count", n, order.stock()) : Component.literal(Integer.toString(n))};
+    }
+
+    private Component[] timeText() {
+        Vec3 me = me();
+        double s = order.seconds(me, aimPoint().orElse(me));
+        String key = order.nuclear() ? "incoming.map.burst_in" : order.loadout().count() > 1 ? "incoming.map.arrive_many" : "incoming.map.arrive_one";
+        return new Component[]{Component.translatable(key), Ui.time(s)};
+    }
+
+    @Nullable
+    private Component problem() {
+        return ceiling() ? Component.translatable("incoming.map.problem.ceiling") : order.problem(me(), aimPoint().orElse(null));
+    }
+
+    /** The red line: the server's refusal while it is fresh, else what stands in the way now. */
+    @Nullable
+    private Component said() {
+        return noticeLeft > 0 && notice != null ? notice : problem();
+    }
+
+    /** One line for the console's own words; a server's reason may take more, and the panel grows by them. */
+    private List<net.minecraft.util.FormattedCharSequence> saidLines() {
+        Component said = said();
+        return said == null ? List.of() : font.split(said, ORDER_W - 6);
+    }
+
+    /** The server's refusal ({@code ServerActions.refuse}: red on the action bar, which the map covers); the map stays open with it. */
+    public static void heard(ClientChatReceivedEvent.System e) {
+        if (!e.isOverlay() || !TextColor.fromLegacyFormat(ChatFormatting.RED).equals(e.getMessage().getStyle().getColor())) return;
+        NuclearHold.release();
+        if (Minecraft.getInstance().screen instanceof MapScreen map) map.notice(e.getMessage().copy().withStyle(ChatFormatting.RESET));
+    }
+
+    /** Why a launch did not go: over the button of an open map, else over the hotbar. */
+    static void refused(Component why) {
+        if (Minecraft.getInstance().screen instanceof MapScreen map) map.notice(why);
+        else if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+    }
+
+    private void notice(Component text) {
+        notice = text;
+        noticeLeft = NOTICE_TICKS;
+        NuclearHold.release();
+    }
+
+    private static Vec3 me() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p == null ? Vec3.ZERO : p.position();
+    }
+
+    private static Optional<MapTarget.Place> selected() {
+        return MapTarget.get(Minecraft.getInstance().level);
+    }
+
+    /** Where the strike goes, on the ground plan; empty if nothing is chosen or the chosen one is not on the map. */
+    private Optional<Vec3> aimPoint() {
+        if (order.player().isPresent()) {
+            for (MapPlayers.Mark m : marks) {
+                if (m.target() && m.name().equalsIgnoreCase(order.player().get())) return Optional.of(new Vec3(m.x(), 0, m.z()));
+            }
+            return Optional.empty();
+        }
+        if (order.craft().isPresent()) {
+            for (CraftMark c : crafts) if (c.id.equals(order.craft().get())) return Optional.of(new Vec3(c.at.x, 0, c.at.z));
+            return Optional.empty();
+        }
+        return ceiling() ? Optional.empty() : selected().map(t -> new Vec3(t.x(), 0, t.z()));
+    }
+
+    private C2S.Fire packet() {
+        if (order.player().isEmpty() && order.craft().isEmpty()) order.aimAtPlace();
+        return order.packet(selected().map(t -> C2S.AimHint.ground(t.x(), t.z(), TerrainTiles.height(Mth.floor(t.x()), Mth.floor(t.z())))));
+    }
+
+    /** Enter or the button: a conventional order goes at once; a nuclear one is held ({@link #begin}). */
+    private void fire() {
+        if (order.nuclear() || problem() != null) return;
+        PacketDistributor.sendToServer(packet());
+        Minecraft.getInstance().setScreen(null);
+    }
+
+    // ---------------------------------------------------------------- nuclear hold
+
+    /** What was on the map when the hold began: the server launches that, so a change lets go. */
+    private record Held(Loadout loadout, int yield, Optional<MapTarget.Place> place, Optional<UUID> craft, List<MapTarget.Place> route, Optional<MapTarget.Place> launch) {}
+
+    @Nullable
+    private Held held;
+
+    private Held now() {
+        return new Held(order.loadout(), yieldKt(), selected(), order.craft(), route(), launchSite());
+    }
+
+    private void begin(int key) {
+        if (!inputReady || NuclearHold.active() || problem() != null) return;
+        holdKey = key;
+        noticeLeft = 0;
+        NuclearHold.begin(packet(), () -> {
+            if (Minecraft.getInstance().screen == this) Minecraft.getInstance().setScreen(null);
+        });
+        held = now();
+    }
+
+    /** The key ({@code 0}: left mouse button) is physically down and the game is in front; scripted checks press here. */
+    protected boolean down(int key) {
+        if (!Minecraft.getInstance().isWindowActive()) return false;
+        long window = Minecraft.getInstance().getWindow().getWindow();
+        return key == 0 ? GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS : GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS;
+    }
+
+    private void holdTick() {
+        if (!down(0) && !down(GLFW.GLFW_KEY_ENTER) && !down(GLFW.GLFW_KEY_KP_ENTER)) inputReady = true;
+        if (!NuclearHold.active()) return;
+        if (!down(holdKey) || holdKey == 0 && !launch.isHovered() || !now().equals(held)) NuclearHold.release();
+        else NuclearHold.tick();
+    }
+
+    // ---------------------------------------------------------------- view
+
+    /** The player opened the map looking at something: that is the target until they pick another. */
+    private static void suggestLook() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || ceiling()) return;
+        Vec3 at = Designator.look(mc.level, mc.player);
+        if (at != null && Math.hypot(at.x - mc.player.getX(), at.z - mc.player.getZ()) >= NEAR_LOOK) MapTarget.suggest(mc.level, new MapTarget.Place(at.x, at.z));
+    }
+
+    /** Show the widest ring whole, if the present view hides it or draws it too small to read. */
+    private void fit() {
+        Vec3 at = aimPoint().orElse(null);
+        if (at == null) return;
+        double r = contour("glass") * scale, room = Math.min(right() - left(), height);
+        if (r > room * 0.2 && r < room * 0.48) return;
+        viewX = at.x;
+        viewZ = at.z;
+        scale = ImpactPreview.fitScale(contour("glass"), right() - left(), height);
+    }
+
+    private double contour(String key) {
+        plan.set(yieldKt(), order.airBurst());
+        return plan.radius(key);
+    }
+
+    private int yieldKt() {
+        return liveYield > 0 ? liveYield : order.loadout().nuke().yieldKt();
+    }
+
+    private MapProjection projection() {
+        return new MapProjection((left() + right()) / 2.0, height / 2.0, viewX, viewZ, scale);
+    }
+
+    /** The point belongs to the map, not to a panel over it. */
+    private boolean onMap(double x, double y) {
+        return panels.stream().noneMatch(p -> x >= p[0] && x < p[2] && y >= p[1] && y < p[3]);
     }
 
     /** Start loading target area on server now: usually ready by order time. */
     private static void preload(MapTarget.Place place) {
         PacketDistributor.sendToServer(new C2S.Pick(place.x(), place.z()));
-    }
-
-    /** Selected site (when remote target is not a player). */
-    private Optional<MapTarget.Place> selected() {
-        return MapTarget.get(Minecraft.getInstance().level);
-    }
-
-    /** Selected player: remote target is a player (selected on map or remote). */
-    private Optional<String> selectedPlayer() {
-        Loadout l = remote.loadout();
-        return l.mode() == TargetMode.PLAYER && !l.player().isEmpty() ? Optional.of(l.player()) : Optional.empty();
-    }
-
-    /**
-     * A valid fire target: player in any world, site where map has no ceiling; route, if used by weapon, within its
-     * range (player absent from map means server checks route).
-     */
-    private boolean canFire() {
-        // the order itself must be complete too (a valid yield): the remote would drop it otherwise
-        if (remote.orderMissing() != null) return false;
-        return (selectedPlayer().isPresent() || selected().isPresent() && !ceiling()) && routeLength().map(len -> len <= reach()).orElse(true);
-    }
-
-    private void updateButtons() {
-        fireButton.active = canFire();
-        Component why = remote.orderMissing();
-        fireButton.setTooltip(why == null ? null : Tooltip.create(why));
-        clearRouteButton.active = !route().isEmpty();
-        launchButton.active = !ceiling();
-        launchButton.setMessage(pickingLaunch ? Component.translatable("incoming.map.launch.picking").withStyle(ChatFormatting.YELLOW)
-                : launchSite().isPresent() ? Component.translatable("incoming.map.launch.reset") : Component.translatable("incoming.map.launch.pick"));
-    }
-
-    /**
-     * Operator or world host may select launch site on map, the same permissions as server
-     * ({@code ServerActions.launchSiteProblem}: {@code NuclearKeys.trusted}); others have no launch-site selection.
-     */
-    static boolean mayPickLaunchSite() {
-        Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && (mc.player.hasPermissions(2) || mc.hasSingleplayerServer());
-    }
-
-    /** Selected launch site as map icon; empty if unselected or player not permitted to select it. */
-    private Optional<MapTarget.Place> launchSite() {
-        return launchAllowed ? MapTarget.launch(Minecraft.getInstance().level) : Optional.empty();
-    }
-
-    /**
-     * Map strike launch site: selected site if remote uses it ({@link RemoteScreen#launchFrom}: neither linked
-     * launchers); empty means the default origin. Map path, length and fire use this same site.
-     */
-    private Optional<Vec3> launchFrom() {
-        return launchSite().isPresent() ? remote.launchFrom() : Optional.empty();
-    }
-
-    /** Horizontal path origin: strike launch site, otherwise player. */
-    private Vec3 start(Vec3 me) {
-        return launchFrom().orElse(me);
-    }
-
-    /** Launch-site button: select on map, cancel selection, or return to launching near self. */
-    private void launchButton() {
-        if (pickingLaunch) pickingLaunch = false;
-        else if (launchSite().isPresent()) MapTarget.clearLaunch();
-        else pickingLaunch = true;
-        updateButtons();
-    }
-
-    /** Waypoints in this dimension. */
-    private static List<MapTarget.Place> route() {
-        return MapTarget.route(Minecraft.getInstance().level);
-    }
-
-    /** Remote weapon flies through waypoints. */
-    private boolean routed() {
-        return remote.loadout().weapon().spec().route().waypoints();
-    }
-
-    /** Weapon route range, blocks. */
-    private double reach() {
-        return remote.loadout().weapon().spec().route().reach();
-    }
-
-    /** Horizontal strike destination: selected site or selected player if present on map. */
-    private Optional<Vec3> aimPoint() {
-        Optional<String> player = selectedPlayer();
-        if (player.isPresent()) {
-            for (MapPlayers.Mark m : marks) {
-                if (m.target() && m.name().equalsIgnoreCase(player.get())) return Optional.of(new Vec3(m.x(), 0, m.z()));
-            }
-            return Optional.empty();
-        }
-        return selected().map(t -> new Vec3(t.x(), 0, t.z()));
-    }
-
-    /**
-     * Path length from launch site (otherwise player) through waypoints to target, matching server check
-     * ({@code ServerActions.routeProblem}). Empty if no route, weapon does not use it, or target unknown.
-     */
-    private Optional<Double> routeLength() {
-        Minecraft mc = Minecraft.getInstance();
-        Waypoints via = MapTarget.waypoints(mc.level);
-        if (via.isEmpty() || !routed() || mc.player == null) return Optional.empty();
-        Vec3 start = start(mc.player.position());
-        return aimPoint().map(aim -> via.length(start, aim));
-    }
-
-    /** Bottom panel: lines and buttons; one line higher for launch-site selectors (world without ceiling). */
-    private int panel() {
-        return BOTTOM + (launchAllowed && !ceiling() ? LAUNCH_LINE : 0);
-    }
-
-    private MapProjection projection() {
-        return new MapProjection(width / 2.0, TOP + (height - TOP - panel()) / 2.0, viewX, viewZ, scale);
-    }
-
-    private boolean onMap(double x, double y) {
-        return y >= TOP && y < height - panel();
-    }
-
-    /** Fire at selection: player already selected in remote, otherwise site (remote may have another target mode). */
-    private void fire() {
-        if (!canFire()) return;
-        if (selectedPlayer().isEmpty()) remote.aimAtPlace();
-        remote.fire(MapTarget.waypoints(Minecraft.getInstance().level), launchFrom());
-    }
-
-    private void centerOnPlayer() {
-        LocalPlayer p = Minecraft.getInstance().player;
-        if (p == null) return;
-        viewX = p.getX();
-        viewZ = p.getZ();
     }
 
     /** Ceiling world (Nether): map sees only the roof; no site selection, server rejects such a strike. */
@@ -341,192 +551,250 @@ public class MapScreen extends Screen {
         return mc.level != null && mc.level.dimensionType().hasCeiling();
     }
 
-    /**
-     * Map click: player under cursor becomes target; otherwise location (x, z), with ground height resolved by server
-     * (map surface height is its estimate until the area loads).
-     */
-    private void select(double screenX, double screenY) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-        MapPlayers.Mark hit = playerAt(screenX, screenY);
-        if (hit != null) {
-            remote.aimAtPlayer(hit.name());
-        } else {
-            if (ceiling()) return;
-            MapProjection map = projection();
-            MapTarget.Place place = new MapTarget.Place(map.worldX(screenX), map.worldZ(screenY));
-            MapTarget.set(mc.level, place);
-            remote.aimAtPlace();
-            if (!remote.loadout().nuclear()) preload(place);
+    private void centerOnPlayer() {
+        viewX = me().x;
+        viewZ = me().z;
+    }
+
+    private MapTarget.Place placeAt(double x, double y) {
+        MapProjection map = projection();
+        return new MapTarget.Place(map.worldX(x), map.worldZ(y));
+    }
+
+    /** Left click: the player's face or craft under the pointer, else the place; own arrow means "around me". */
+    private void select(double x, double y) {
+        MapPlayers.Mark who = playerAt(x, y);
+        CraftMark craft = craftAt(x, y);
+        if (who != null) order.aimAtPlayer(who.name());
+        else if (craft != null) order.aimAtCraft(craft.id);
+        else if (!ceiling()) {
+            int[] own = projection().at(me());
+            strikeAt(near(own, x, y) ? new MapTarget.Place(me().x, me().z) : placeAt(x, y));
         }
-        updateButtons();
     }
 
-    /** Shift+click appends a waypoint for weapons using them, where site selection is allowed. */
-    private void addWaypoint(double screenX, double screenY) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || ceiling() || !routed()) return;
-        MapProjection map = projection();
-        MapTarget.add(mc.level, new MapTarget.Place(map.worldX(screenX), map.worldZ(screenY)));
-        updateButtons();
+    private void strikeAt(MapTarget.Place place) {
+        MapTarget.set(Minecraft.getInstance().level, place);
+        order.aimAtPlace();
+        if (!order.nuclear()) preload(place);
     }
 
-    /** Launch site at map screen point (Ctrl+click or click after launch-site button). */
-    private void placeLaunch(double screenX, double screenY) {
-        Minecraft mc = Minecraft.getInstance();
-        pickingLaunch = false;
-        if (mc.level == null || ceiling() || !launchAllowed) return;
-        MapProjection map = projection();
-        MapTarget.setLaunch(mc.level, new MapTarget.Place(map.worldX(screenX), map.worldZ(screenY)));
-        updateButtons();
+    private void addWaypoint(double x, double y) {
+        if (!ceiling() && order.routed()) MapTarget.add(Minecraft.getInstance().level, placeAt(x, y));
     }
 
-    /** Launch-site icon within {@link #PICK_RADIUS} of screen point (drag or remove). */
-    private boolean launchAt(double screenX, double screenY) {
-        Optional<MapTarget.Place> site = launchSite();
-        if (site.isEmpty()) return false;
-        int[] at = projection().at(site.get().x(), site.get().z());
-        return Mth.square(at[0] - screenX) + Mth.square(at[1] - screenY) <= PICK_RADIUS * PICK_RADIUS;
+    private void placeLaunch(double x, double y) {
+        if (!ceiling() && Order.mayPickLaunchSite()) MapTarget.setLaunch(Minecraft.getInstance().level, placeAt(x, y));
     }
 
-    /** Waypoint icon within {@link #PICK_RADIUS} of screen point, or −1. */
-    private int waypointAt(double screenX, double screenY) {
+    private static boolean near(int[] at, double x, double y) {
+        return Mth.square(at[0] - x) + Mth.square(at[1] - y) <= PICK * PICK;
+    }
+
+    private static Optional<MapTarget.Place> launchSite() {
+        return Order.mayPickLaunchSite() ? MapTarget.launch(Minecraft.getInstance().level) : Optional.empty();
+    }
+
+    private boolean launchAt(double x, double y) {
+        return launchSite().map(s -> near(projection().at(s.x(), s.z()), x, y)).orElse(false);
+    }
+
+    private static List<MapTarget.Place> route() {
+        return MapTarget.route(Minecraft.getInstance().level);
+    }
+
+    private int waypointAt(double x, double y) {
         MapProjection map = projection();
         List<MapTarget.Place> route = route();
-        int best = -1;
-        double bestD = PICK_RADIUS * PICK_RADIUS;
-        for (int i = 0; i < route.size(); i++) {
-            int[] at = map.at(route.get(i).x(), route.get(i).z());
-            double d = Mth.square(at[0] - screenX) + Mth.square(at[1] - screenY);
-            if (d <= bestD) {
-                bestD = d;
-                best = i;
-            }
-        }
-        return best;
+        for (int i = route.size() - 1; i >= 0; i--) if (near(map.at(route.get(i).x(), route.get(i).z()), x, y)) return i;
+        return -1;
     }
 
-    /** Hostile player icon (on map or at edge) within {@link #PICK_RADIUS} of screen point. */
     @Nullable
-    private MapPlayers.Mark playerAt(double screenX, double screenY) {
+    private MapPlayers.Mark playerAt(double x, double y) {
         MapProjection map = projection();
-        MapPlayers.Mark best = null;
-        double bestD = PICK_RADIUS * PICK_RADIUS;
         for (MapPlayers.Mark m : marks) {
-            if (!m.target()) continue;
-            int[] at = map.at(m.x(), m.z());
-            int[] edge = edge(at[0], at[1], height - panel());
-            if (edge != null) at = edge;
-            double d = Mth.square(at[0] - screenX) + Mth.square(at[1] - screenY);
-            if (d <= bestD) {
-                bestD = d;
-                best = m;
-            }
+            int[] at = map.at(m.x(), m.z()), edge = edge(at[0], at[1]);
+            if (m.target() && near(edge == null ? at : edge, x, y)) return m;
         }
-        return best;
+        return null;
+    }
+
+    @Nullable
+    private CraftMark craftAt(double x, double y) {
+        MapProjection map = projection();
+        for (CraftMark c : crafts) if (near(map.at(c.at), x, y)) return c;
+        return null;
     }
 
     // ---------------------------------------------------------------- mouse and keys
 
+    private void openMenu(double x, double y) {
+        List<PopupMenu.Item> items = new ArrayList<>();
+        items.add(new PopupMenu.Item((g, sx, sy) -> {
+            g.fill(sx + 2, sy + 6, sx + 9, sy + 7, Ui.RED);
+            g.fill(sx + 5, sy + 3, sx + 6, sy + 10, Ui.RED);
+        }, Component.translatable("incoming.map.menu.strike"), () -> select(x, y)));
+        if (order.routed() && route().size() < Waypoints.MAX)
+            items.add(new PopupMenu.Item((g, sx, sy) -> g.fill(sx + 3, sy + 4, sx + 8, sy + 9, Ui.YELLOW), Component.translatable("incoming.map.menu.point"), () -> addWaypoint(x, y)));
+        if (Order.mayPickLaunchSite() && order.linked() == 0)
+            items.add(new PopupMenu.Item((g, sx, sy) -> {
+                g.fill(sx + 5, sy + 3, sx + 6, sy + 10, Ui.BLUE);
+                g.fill(sx + 4, sy + 4, sx + 7, sy + 9, Ui.BLUE);
+                g.fill(sx + 3, sy + 6, sx + 8, sy + 7, Ui.BLUE);
+            }, Component.translatable("incoming.map.menu.launch"), () -> placeLaunch(x, y)));
+        // with players off the map they are still targets, by name
+        if (marks.isEmpty()) {
+            int room = height / PopupMenu.ROW - items.size() - 2;
+            MapPlayers.targets(Minecraft.getInstance().level).stream().limit(Math.max(0, room)).forEach(name -> items.add(new PopupMenu.Item(
+                    (g, sx, sy) -> g.fill(sx + 3, sy + 4, sx + 8, sy + 9, Ui.RED), Component.literal(name), () -> order.aimAtPlayer(name))));
+        }
+        // a launcher left standing or an order still waiting shows no flight to call off
+        if (!callOff.visible)
+            items.add(new PopupMenu.Item((g, sx, sy) -> {
+                for (int i = 0; i < 6; i++) {
+                    g.fill(sx + 3 + i, sy + 4 + i, sx + 4 + i, sy + 5 + i, Ui.WHITE);
+                    g.fill(sx + 8 - i, sy + 4 + i, sx + 9 - i, sy + 5 + i, Ui.WHITE);
+                }
+            }, Component.translatable("incoming.remote.clear"), MapScreen::callOff));
+        menu = new PopupMenu(items, (int) x + 4, (int) y + 4, width, height);
+    }
+
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) return true;
-        if (!onMap(mouseX, mouseY)) return false;
+    public boolean mouseClicked(double x, double y, int button) {
+        if (menu != null) {
+            PopupMenu open = menu;
+            menu = null;
+            open.press(x, y);
+            return true;
+        }
+        if (button == 0 && order.nuclear() && launch.active && launch.isMouseOver(x, y)) {
+            setFocused(launch);
+            begin(0);
+            return true;
+        }
+        if (super.mouseClicked(x, y, button)) return true;
+        if (!onMap(x, y)) return false;
+        setFocused(null);
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-            // RMB on waypoint removes it; on launch site, returns to launching near self.
-            int i = waypointAt(mouseX, mouseY);
+            int i = waypointAt(x, y);
             if (i >= 0) MapTarget.remove(Minecraft.getInstance().level, i);
-            else if (launchAt(mouseX, mouseY)) MapTarget.clearLaunch();
-            else return false;
-            updateButtons();
+            else if (launchAt(x, y)) MapTarget.clearLaunch();
+            else if (!ceiling()) openMenu(x, y);
             return true;
         }
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
-        pressX = mouseX;
-        pressY = mouseY;
+        pressX = x;
+        pressY = y;
         pressing = true;
         dragging = false;
-        grabbed = waypointAt(mouseX, mouseY);
-        grabbedLaunch = grabbed < 0 && !pickingLaunch && launchAt(mouseX, mouseY);
+        grabbed = waypointAt(x, y);
+        grabbedLaunch = grabbed < 0 && launchAt(x, y);
         return true;
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (super.mouseDragged(mouseX, mouseY, button, dragX, dragY)) return true;
+    public boolean mouseDragged(double x, double y, int button, double dragX, double dragY) {
+        if (super.mouseDragged(x, y, button, dragX, dragY)) return true;
         if (!pressing) return false;
-        if (!dragging && Math.hypot(mouseX - pressX, mouseY - pressY) < DRAG_THRESHOLD) return true;
+        if (!dragging && Math.hypot(x - pressX, y - pressY) < DRAG) return true;
         dragging = true;
-        if (grabbed >= 0 || grabbedLaunch) {
-            // Drag waypoint or launch site under cursor (keep it clear of the bottom panel).
-            MapProjection map = projection();
-            MapTarget.Place place = new MapTarget.Place(map.worldX(mouseX), map.worldZ(Mth.clamp(mouseY, TOP, height - panel() - 1)));
-            if (grabbedLaunch) MapTarget.setLaunch(Minecraft.getInstance().level, place);
-            else MapTarget.move(Minecraft.getInstance().level, grabbed, place);
-            return true;
+        if (grabbedLaunch) MapTarget.setLaunch(Minecraft.getInstance().level, placeAt(x, y));
+        else if (grabbed >= 0) MapTarget.move(Minecraft.getInstance().level, grabbed, placeAt(x, y));
+        else {
+            viewX -= dragX / scale;
+            viewZ -= dragY / scale;
         }
-        viewX -= dragX / scale;
-        viewZ -= dragY / scale;
         return true;
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        boolean handled = super.mouseReleased(mouseX, mouseY, button);
-        boolean click = pressing && !dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && onMap(mouseX, mouseY);
-        boolean onPoint = grabbed >= 0 || grabbedLaunch;
+    public boolean mouseReleased(double x, double y, int button) {
+        boolean handled = super.mouseReleased(x, y, button);
+        boolean click = pressing && !dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && onMap(x, y), sign = grabbed >= 0 || grabbedLaunch;
         pressing = dragging = grabbedLaunch = false;
         grabbed = -1;
-        // Click on waypoint or launch site selects nothing: these are dragged or removed.
-        if (click && !onPoint) {
-            if (pickingLaunch || launchAllowed && hasControlDown()) placeLaunch(mouseX, mouseY);
-            else if (hasShiftDown()) addWaypoint(mouseX, mouseY);
-            else select(mouseX, mouseY);
+        if (click && !sign) {
+            if (hasControlDown() && Order.mayPickLaunchSite()) placeLaunch(x, y);
+            else if (hasShiftDown()) addWaypoint(x, y);
+            else select(x, y);
         }
         return click || handled;
     }
 
-    /** Wheel zooms; world point under cursor remains there. */
+    /** Wheel: a slider or the count under the pointer; on the map, zoom with the world point under the pointer in place. */
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (scrollY == 0 || !onMap(mouseX, mouseY)) return false;
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        menu = null;
+        if (super.mouseScrolled(x, y, scrollX, scrollY)) return true;
+        if (scrollY == 0) return false;
+        if (!onMap(x, y)) {
+            if (!order.nuclear() && y >= rows.get(1).y && y < rows.get(1).y + Ui.H && x >= orderX) count(scrollY > 0 ? 1 : -1);
+            return true;
+        }
         MapProjection before = projection();
-        double wx = before.worldX(mouseX), wz = before.worldZ(mouseY);
+        double wx = before.worldX(x), wz = before.worldZ(y);
         scale = Mth.clamp(scale * Math.pow(ZOOM_STEP, scrollY), MIN_SCALE, MAX_SCALE);
         MapProjection after = projection();
-        viewX += wx - after.worldX(mouseX);
-        viewZ += wz - after.worldZ(mouseY);
+        viewX += wx - after.worldX(x);
+        viewZ += wz - after.worldZ(y);
         return true;
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-            fire();
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        if (menu != null && key == GLFW.GLFW_KEY_ESCAPE) {
+            menu = null;
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_SPACE) {
+        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (getFocused() != null && getFocused() != launch) return super.keyPressed(key, scan, modifiers);
+            if (order.nuclear()) begin(key);
+            else if (inputReady) fire();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_SPACE && getFocused() == null) {
             centerOnPlayer();
             return true;
         }
-        // Esc while choosing launch site cancels selection rather than closing map.
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && pickingLaunch) {
-            pickingLaunch = false;
-            updateButtons();
+        int slot = key - GLFW.GLFW_KEY_1;
+        if (slot >= 0 && slot < slots.size()) {
+            choose(WeaponType.menu().get(slot));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        // the key that opened the map closes it, as the inventory's does
+        if (ua.zentix.incoming.client.Keys.MAP.matches(key, scan) || ua.zentix.incoming.client.Keys.MENU.matches(key, scan)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(key, scan, modifiers);
     }
 
-    /** Esc returns to remote. */
     @Override
-    public void onClose() {
-        Minecraft.getInstance().setScreen(remote);
+    public void tick() {
+        if (ticks++ % PLAYERS_PERIOD == 0) MapPlayers.request();
+        if (noticeLeft > 0) noticeLeft--;
+        crafts = crafts();
+        holdTick();
     }
 
-    /** Map closed before view terrain fully built: log how much was ready too. */
+    private static List<CraftMark> crafts() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return List.of();
+        return Craft.near(mc.level, mc.player.position(), CRAFT_RADIUS).stream().map(s -> new CraftMark(s.getUniqueId(), SubLevels.describe(s), Craft.center(s))).toList();
+    }
+
+    private void openConfig() {
+        ModList.get().getModContainerById(Incoming.MOD_ID).ifPresent(c -> minecraft.setScreen(new SettingsScreen(c, this)));
+    }
+
     @Override
     public void removed() {
+        NuclearHold.release();
+        plan.close();
+        traces.values().forEach(FalloutLayer::close);
+        traces.clear();
         if (openedNs == 0 || readyLogged) return;
         TerrainTiles.Progress p = TerrainTiles.progress();
         Incoming.LOG.info("Targeting map closed after {} ms with view terrain incomplete: {} of {} tiles ({}), from memory at once {} ({}); {}",
@@ -538,218 +806,351 @@ public class MapScreen extends Screen {
         return false;
     }
 
-    // ---------------------------------------------------------------- visuals
+    // ---------------------------------------------------------------- map
 
-    /** Map replaces screen background; buttons draw over it. */
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         g.fill(0, 0, width, height, BG);
-        if (p == null) return;
-        marks = MapPlayers.marks(mc.level, partialTick);
+        if (p == null || mc.level == null) return;
+        marks = MapPlayers.marks(mc.level, partial);
+        arrange();
         MapProjection map = projection();
-        int bottom = height - panel();
-        TerrainTiles.render(g, map, 0, TOP, width, bottom);
+        TerrainTiles.render(g, map, 0, 0, width, height);
         logReady();
-        g.enableScissor(0, TOP, width, bottom);
-        g.fill(0, TOP, width, bottom, TERRAIN_DIM);
-        map.drawGrid(g, font, 0, TOP, width, bottom, GRID, GRID_TEXT);
+        Vec3 me = p.getPosition(partial);
+        int[] own = map.at(me);
+        Vec3 aim = aimPoint().orElse(null);
+        int[] at = aim == null ? null : map.at(aim);
 
-        Vec3 me = p.getPosition(partialTick);
-        int[] op = map.at(me);
-        Optional<MapTarget.Place> site = launchSite();
-        int[] siteAt = site.map(t -> map.at(t.x(), t.z())).orElse(op);
-        // Path to target starts at launch site if strike uses it, otherwise at player.
-        int[] start = launchFrom().isPresent() ? siteAt : op;
-        Loadout l = remote.loadout();
-        Optional<String> aimedPlayer = selectedPlayer();
-
-        // Target: salvo spread area (fill and boundary), crosshair, line from operator.
-        int[] aim = null;
-        if (aimedPlayer.isPresent()) {
-            for (MapPlayers.Mark m : marks) {
-                if (m.target() && m.name().equalsIgnoreCase(aimedPlayer.get())) aim = map.at(m.x(), m.z());
-            }
-        } else {
-            aim = selected().map(t -> map.at(t.x(), t.z())).orElse(null);
+        bursts(g, map, me, own, partial);
+        boolean nuclear = order.nuclear() && at != null;
+        if (nuclear) {
+            plan.set(yieldKt(), order.airBurst());
+            plan.fallout(g, map, 0, 0, width, height, aim, p.getY(), order.seconds(me(), aim));
         }
-        List<MapTarget.Place> route = route();
-        boolean routed = routed() && !route.isEmpty();
-        if (aim != null && !routed) HudDraw.dashed(g, start[0], start[1], aim[0], aim[1], 1, AIM_LINE);
-        if (!route.isEmpty()) drawRoute(g, map, start, aim, route, mouseX, mouseY);
-        if (aim != null && l.nuclear()) drawContours(g, aim);
-        if (aim != null) {
-            if (!l.nuclear() && l.spread() > 0) {
-                float r = (float) (l.spread() * scale);
-                HudDraw.disc(g, aim[0], aim[1], r, SPREAD_FILL);
-                HudDraw.ring(g, aim[0], aim[1], r, 2, SPREAD);
-                Component spread = Component.translatable("incoming.map.spread", l.spread());
-                if (r > 14) label(g, spread, aim[0], Math.round(aim[1] - r) - 11, SPREAD);
-            }
-        }
+        if (!nuclear && at != null) spread(g, at);
+        path(g, map, own, at, mouseX, mouseY);
+        if (nuclear) plan.rings(g, at[0], at[1], scale);
+        flights(g, map, partial);
+        people(g, map, aim, mouseX, mouseY);
+        if (at != null && order.player().isEmpty() && order.craft().isEmpty() && !(nuclear && contour("ball") * scale > 5)) MapSymbols.cross(g, at[0], at[1]);
+        launchPlace(g, map, mouseX, mouseY);
 
-        drawFronts(g, map, me, op, partialTick);
-
-        // Projectiles use server telemetry (including outside loaded world): dashed path to target, reticle at target;
-        // beyond map edge, arrow at edge pointing toward them.
-        for (ClientFlights.Tracked f : ClientFlights.all()) {
-            if (f.phase() == FlightPhase.READY) continue;
-            int[] c = map.at(f.position(partialTick)), t = map.at(f.target());
-            HudDraw.dashed(g, c[0], c[1], t[0], t[1], 2, ROUTE);
-            reticle(g, t[0], t[1], 5, ROUTE);
-            Component number = Component.translatable("incoming.hud.number", f.number);
-            int[] edge = edge(c[0], c[1], bottom);
-            if (edge == null) {
-                Vec3 v = f.velocity();
-                HudDraw.heading(g, c[0], c[1], (float) Math.toDegrees(Math.atan2(-v.x, v.z)), CRAFT);
-                label(g, number, c[0], c[1] - 17, CRAFT);
-            } else {
-                edgeMark(g, edge, c, bottom, number, CRAFT);
-            }
-        }
-
-        // Friendlies and sightings: icon and name (older sightings dimmer, with age); beyond edge, arrow; under cursor,
-        // frame (clicking hostile player selects target).
-        MapPlayers.Mark hover = onMap(mouseX, mouseY) ? playerAt(mouseX, mouseY) : null;
-        for (MapPlayers.Mark m : marks) {
-            int[] at = map.at(m.x(), m.z());
-            Component named = m.kind() == Sightings.Kind.AIRCRAFT && m.name().isBlank()
-                    ? Component.translatable("incoming.target.aircraft") : Component.literal(m.name());
-            Component name = m.age() > 0 ? Component.translatable("incoming.map.last_seen", named, m.age()) : named;
-            boolean aimed = m.target() && aimedPlayer.isPresent() && m.name().equalsIgnoreCase(aimedPlayer.get());
-            int color = aimed ? TARGET : markColor(m);
-            int[] edge = edge(at[0], at[1], bottom);
-            int[] mark = edge == null ? at : edge;
-            if (edge == null) {
-                int r = m.kind() == Sightings.Kind.PROJECTILE ? 2 : 3;
-                g.fill(at[0] - r - 1, at[1] - r - 1, at[0] + r + 2, at[1] + r + 2, HudDraw.HALO);
-                g.fill(at[0] - r, at[1] - r, at[0] + r + 1, at[1] + r + 1, color);
-                label(g, name, at[0], at[1] + 7, color);
-            } else {
-                edgeMark(g, edge, at, bottom, name, color);
-            }
-            if (aimed) reticle(g, mark[0], mark[1], 9, TARGET);
-            else if (m == hover) HudDraw.ring(g, mark[0], mark[1], 8, 1, OPERATOR);
-        }
-
-        // Selected site: crosshair over everything.
-        if (aimedPlayer.isEmpty() && aim != null) crosshair(g, aim[0], aim[1]);
-
-        // Launch site: labelled icon (frame under cursor: drag moves, RMB removes), edge arrow if outside; while selecting,
-        // under cursor; dim if strike ignores it (linked launchers, ICBM).
-        if (site.isPresent()) {
-            Component name = Component.translatable("incoming.map.launch.label");
-            int color = launchFrom().isPresent() ? LAUNCH : (LAUNCH & 0x00FFFFFF) | 0x80000000;
-            int[] edge = edge(siteAt[0], siteAt[1], bottom);
-            if (edge == null) {
-                launchMark(g, siteAt[0], siteAt[1], color);
-                label(g, name, siteAt[0], siteAt[1] + 10, color);
-                if (grabbedLaunch || onMap(mouseX, mouseY) && grabbed < 0 && launchAt(mouseX, mouseY)) HudDraw.ring(g, siteAt[0] + 0.5f, siteAt[1] + 0.5f, 10, 1, OPERATOR);
-            } else {
-                edgeMark(g, edge, siteAt, bottom, name, color);
-            }
-        }
-        if (pickingLaunch && onMap(mouseX, mouseY)) launchMark(g, mouseX, mouseY, (LAUNCH & 0x00FFFFFF) | 0x90000000);
-
-        HudDraw.heading(g, op[0], op[1], p.getViewYRot(partialTick), OPERATOR);
-        label(g, Component.translatable("incoming.map.you"), op[0], op[1] + 10, OPERATOR);
-        g.disableScissor();
+        int[] away = edge(own[0], own[1]);
+        if (away == null) MapSymbols.arrow(g, own[0], own[1], p.getViewYRot(partial), Ui.WHITE);
+        else pointer(g, away, own, Ui.WHITE);
+        captions(g, me, own, aim, at, mouseX, mouseY);
     }
 
-    /**
-     * Shock fronts of this dimension's detonations: a ring where the in-game front meets the ground now
-     * ({@link Detonation#groundFront}, the same front that brings dust wall, hit and ruins), from when it touches the
-     * ground until it no longer hits. Ring colour and thickness follow the overpressure it carries ({@link FrontLook});
-     * behind it, a translucent band out to where the positive phase has ended ({@link Detonation#phaseEndRadius}): the
-     * ground the blast wind sweeps right now. Label: distance from ground zero and pressure; below the player marker,
-     * seconds until the front reaches the player while it still hits there.
-     */
-    private void drawFronts(GuiGraphics g, MapProjection map, Vec3 me, int[] op, float partialTick) {
+    private void spread(GuiGraphics g, int[] at) {
+        float r = (float) (spreadBlocks() * scale);
+        if (r < 2) return;
+        HudDraw.disc(g, at[0], at[1], r, SPREAD_FILL);
+        MapSymbols.ring(g, at[0] + 0.5f, at[1] + 0.5f, r, Ui.RED);
+    }
+
+    private int spreadBlocks() {
+        return order.nuclear() ? 0 : liveSpread >= 0 ? liveSpread : order.loadout().spread();
+    }
+
+    /** From the launch place over the route's points to the target; grey points a weapon without a route leaves out. */
+    private void path(GuiGraphics g, MapProjection map, int[] own, @Nullable int[] at, int mouseX, int mouseY) {
+        List<MapTarget.Place> route = route();
+        boolean routed = order.routed() && !route.isEmpty();
+        Vec3 from = order.launchFrom().orElse(null);
+        int[] prev = from == null ? own : map.at(from);
+        if (routed) {
+            boolean over = aimPoint().map(a -> !order.via().within(order.weapon(), from == null ? me() : from, a)).orElse(false);
+            int color = over ? Ui.RED : Ui.YELLOW;
+            for (MapTarget.Place p : route) {
+                int[] next = map.at(p.x(), p.z());
+                MapSymbols.path(g, prev[0], prev[1], next[0], next[1], color);
+                prev = next;
+            }
+            if (at != null) MapSymbols.path(g, prev[0], prev[1], at[0], at[1], color);
+        } else if (from != null && at != null) {
+            MapSymbols.path(g, prev[0], prev[1], at[0], at[1], Ui.YELLOW);
+        }
+        int hover = grabbed >= 0 ? grabbed : onMap(mouseX, mouseY) ? waypointAt(mouseX, mouseY) : -1;
+        for (int i = 0; i < route.size(); i++) {
+            int[] c = map.at(route.get(i).x(), route.get(i).z());
+            MapSymbols.point(g, c[0], c[1], i + 1, i == hover ? Ui.WHITE : order.routed() ? Ui.YELLOW : 0xFF9A9C9F);
+        }
+    }
+
+    private void launchPlace(GuiGraphics g, MapProjection map, int mouseX, int mouseY) {
+        launchSite().ifPresent(s -> {
+            int[] c = map.at(s.x(), s.z());
+            boolean used = order.launchFrom().isPresent();
+            MapSymbols.launch(g, c[0], c[1], !used ? 0xFF9A9C9F : launchAt(mouseX, mouseY) ? Ui.WHITE : Ui.BLUE);
+            Ui.label(g, Component.translatable("incoming.map.launch.label"), c[0], c[1] + 10, used ? Ui.WHITE : Ui.DIM);
+        });
+    }
+
+    private void zoneNames(GuiGraphics g, int[] at) {
+        for (String k : BurstPlan.RINGS) {
+            double r = contour(k);
+            int px = (int) Math.round(r * scale), over = at[1] - px - 12, under = at[1] + px + 5;
+            if (px < 14) continue;
+            Component name = Component.translatable("incoming.map.zone." + k, Ui.distance(r));
+            if (k.equals("psi5")) say(g, name, at[0], Ui.WHITE, under, over);
+            else say(g, name, at[0], Ui.WHITE, over, under);
+        }
+    }
+
+    /** Bursts of this world: the place, the shock front while it runs, the fallout where it lies and where it goes. */
+    private void bursts(GuiGraphics g, MapProjection map, Vec3 me, int[] own, float partial) {
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             Detonation d = a.d;
-            double ticks = a.ticks(partialTick);
-            // countdown in the colour of the pressure that will reach the player; an airburst front still aloft counts too
-            double toMe = me.distanceTo(d.burst());
-            if (toMe > d.frontRadius(ticks) && toMe <= d.blastReach() && onMap(op[0], op[1] + 30)) {
-                Component eta = Component.translatable("incoming.map.shock_eta", Countdown.seconds((d.arrivalTicks(toMe) - ticks) / 20));
-                label(g, eta, op[0], op[1] + 21, FrontLook.color(d.psi(me)));
-            }
-            double ground = d.groundFront(ticks);
-            if (Double.isNaN(ground)) continue;
-            double psi = BlastModel.psi(d.groundOverpressureKpa(ground));
-            int color = FrontLook.color(psi);
             int[] c = map.at(d.burst().x, d.burst().z);
-            float r = (float) (ground * scale);
-            float tail = (float) (d.groundOf(d.phaseEndRadius(ticks)) * scale);
-            if (r - tail >= 1) HudDraw.annulus(g, c[0], c[1], tail, r, FrontLook.wake(psi));
-            HudDraw.ring(g, c[0], c[1], r, FrontLook.width(psi), color);
-            reticle(g, c[0], c[1], 4, color);
-
-            if (r <= 14) continue;
-            // label beside the ring near the point nearest the view center: the top of a ring wider than the map is off screen
-            double vx = width / 2.0 - c[0], vy = (TOP + height - panel()) / 2.0 - c[1], len = Math.hypot(vx, vy);
-            Component text = Component.translatable("incoming.map.shock_front", ImpactPreview.distance(ground),
-                    String.format(Locale.ROOT, psi >= 10 ? "%.0f" : "%.1f", psi));
-            int side = len < r ? -1 : 1;
-            double toView = len > 1 ? Math.atan2(vy, vx) : -Math.PI / 2;
-            // 20° along the ring either way (straight toward the view center it would sit on the player marker), else straight
-            for (double turn : new double[]{-20, 20, 0}) {
-                int[] at = frontLabelAt(c, r, toView + Math.toRadians(turn), side, font.width(text));
-                if (at[0] - font.width(text) / 2 >= 0 && at[0] + font.width(text) / 2 <= width && onMap(at[0], at[1]) && onMap(at[0], at[1] + 9)) {
-                    label(g, text, at[0], at[1], color);
-                    break;
-                }
+            double air = a.airTicks(partial) / 20, ground = a.clockSeconds(partial);
+            if (d.fallout() && d.falloutModel().surfaceFraction() > 0)
+                traces.computeIfAbsent(d.id(), id -> new FalloutLayer("burst_" + id)).draw(g, map, 0, 0, width, height, d, d.id(), air, ground, ticks);
+            double now = a.ticks(partial), front = d.groundFront(now);
+            if (!Double.isNaN(front)) {
+                double psi = BlastModel.psi(d.groundOverpressureKpa(front));
+                float r = (float) (front * scale), tail = (float) (d.groundOf(d.phaseEndRadius(now)) * scale);
+                if (r - tail >= 1) HudDraw.annulus(g, c[0], c[1], tail, r, FrontLook.wake(psi));
+                MapSymbols.ring(g, c[0], c[1], r, FrontLook.color(psi));
+            }
+            MapSymbols.burst(g, c[0], c[1]);
+            if (inside(c)) {
+                int minutes = (int) (air / 60);
+                Ui.label(g, minutes < 1 ? Component.translatable("incoming.map.burst_now") : Component.translatable("incoming.map.burst_ago", minutes), c[0], c[1] + 9, Ui.WHITE);
             }
         }
     }
 
-    /**
-     * Front label center: text end touching the ring at angle {@code a} from the view center's side ({@code side} -1 inside,
-     * 1 outside), beside the ring, or above/below where the ring runs across.
-     */
-    private static int[] frontLabelAt(int[] c, float r, double a, int side, int textWidth) {
-        double ux = Math.cos(a), uy = Math.sin(a), px = c[0] + ux * r, py = c[1] + uy * r;
-        if (Math.abs(ux) >= 0.4) return new int[]{(int) Math.round(px + side * Math.signum(ux) * (textWidth / 2.0 + 6)), (int) Math.round(py) - 4};
-        return new int[]{(int) Math.round(px), (int) Math.round(py + side * Math.signum(uy) * 12) - 4};
-    }
-
-    /** Fixed 128-segment contours. No terrain queries, entity search, planning or server requests. */
-    private void drawContours(GuiGraphics g, int[] aim) {
-        ImpactPreview p = preview();
-        int row = 0;
-        for (var c : p.contours().subList(0, extraContours ? 5 : 3)) {
-            double r = c.radius() * scale;
-            for (int i = 0; i < 128; i++) {
-                if (c.stride() > 1 && i % c.stride() == c.stride() - 1) continue;
-                double a = 2 * Math.PI * i / 128, b = 2 * Math.PI * (i + 1) / 128;
-                HudDraw.haloLine(g, aim[0] + (float) (r * Math.cos(a)), aim[1] + (float) (r * Math.sin(a)),
-                        aim[0] + (float) (r * Math.cos(b)), aim[1] + (float) (r * Math.sin(b)), 1, c.color());
+    /** What the last bursts still hold for the player: the front's seconds, the fallout's minutes. */
+    @Nullable
+    private Component threat(Vec3 me) {
+        Component said = null;
+        double soonest = Double.MAX_VALUE;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
+            Detonation d = a.d;
+            double now = a.ticks(0), way = me.distanceTo(d.burst());
+            if (way > d.frontRadius(now) && way <= d.blastReach()) {
+                double s = (d.arrivalTicks(way) - now) / 20;
+                if (s < soonest) said = Component.translatable("incoming.map.front_in", Ui.time(soonest = s));
             }
-            Component label = Component.translatable("incoming.nuke.preview." + c.key(), ImpactPreview.distance(c.radius()));
-            int y = TOP + 24 + row++ * 12;
-            g.fill(4, y - 1, 12 + font.width(label), y + 10, PANEL);
-            g.drawString(font, label, 8, y, c.color());
+            if (!d.fallout() || d.falloutModel().surfaceFraction() <= 0) continue;
+            double s = d.falloutArrivalSeconds(me.x, me.z) - a.airTicks(0) / 20;
+            if (s > 0 && s < soonest && d.falloutH1(me.x, me.z) >= 1) {
+                soonest = s;
+                said = s < 60 ? Component.translatable("incoming.map.fallout_soon") : Component.translatable("incoming.map.fallout_in", (int) Math.ceil(s / 60));
+            }
         }
-        Component mode = Component.translatable(!remote.loadout().weapon().spec().warhead().chooseBurst() ? "incoming.nuke.preview.buried" : p.air() ? "incoming.nuke.preview.air" : "incoming.nuke.preview.ground", ImpactPreview.distance(p.height()));
-        int y = TOP + 26 + row * 12;
-        g.fill(4, y - 1, 12 + font.width(mode), y + 10, PANEL);
-        g.drawString(font, mode, 8, y, INK);
-        y += 12;
-        for (var line : font.split(Component.translatable("incoming.nuke.preview.reference", ImpactPreview.distance(p.visibility())), Math.min(width - 16, 280))) {
-            g.fill(4, y - 1, 12 + font.width(line), y + 10, PANEL);
-            g.drawString(font, line, 8, y, DIM); y += 10;
+        return said;
+    }
+
+    private void flights(GuiGraphics g, MapProjection map, float partial) {
+        for (ClientFlights.Tracked f : ClientFlights.all()) {
+            if (f.phase() == FlightPhase.READY) continue;
+            int[] c = map.at(f.position(partial)), t = map.at(f.target()), edge = edge(c[0], c[1]);
+            MapSymbols.path(g, c[0], c[1], t[0], t[1], Ui.YELLOW);
+            MapSymbols.square(g, t[0], t[1], 2, Ui.RED);
+            Vec3 v = f.velocity();
+            if (edge == null) MapSymbols.arrow(g, c[0], c[1], (float) Math.toDegrees(Math.atan2(-v.x, v.z)), Ui.YELLOW);
+            else pointer(g, edge, c, Ui.YELLOW);
+        }
+        for (S2C.NukeWarning w : FlightList.icbms()) {
+            int[] t = map.at(w.target());
+            MapSymbols.square(g, t[0], t[1], 3, Ui.RED);
         }
     }
 
-    /**
-     * Time from map opening until view terrain fully built, logged once (measurement on player's hardware).
-     * Start at first frame showing tiles: map builds no tiles below the largest tiles' scale.
-     */
+    /** Players as faces, crafts and what the side has seen as squares; the aimed one ringed. */
+    private void people(GuiGraphics g, MapProjection map, @Nullable Vec3 aim, int mouseX, int mouseY) {
+        double zone = order.nuclear() ? contour("glass") : spreadBlocks() + 10;
+        MapPlayers.Mark hover = onMap(mouseX, mouseY) ? playerAt(mouseX, mouseY) : null;
+        for (MapPlayers.Mark m : marks) {
+            if (m.kind() == Sightings.Kind.AIRCRAFT && crafts.stream().anyMatch(c -> Math.hypot(c.at.x - m.x(), c.at.z - m.z()) < 32)) continue;
+            int[] at = map.at(m.x(), m.z()), edge = edge(at[0], at[1]), c = edge == null ? at : edge;
+            boolean aimed = m.target() && order.player().map(m.name()::equalsIgnoreCase).orElse(false), player = m.kind() == Sightings.Kind.PLAYER;
+            if (aimed) {
+                HudDraw.disc(g, c[0], c[1], 14, SPREAD_FILL);
+                MapSymbols.ring(g, c[0], c[1], 14, Ui.RED);
+            }
+            if (player) MapSymbols.face(g, m.name(), c[0], c[1], m == hover ? Ui.WHITE : Ui.BLACK);
+            else MapSymbols.square(g, c[0], c[1], 3, m.friendly() ? 0xFF7CE08A : Ui.RED);
+            Component name = m.name().isBlank() ? Component.translatable("incoming.target.aircraft") : Component.literal(m.name());
+            if (aimed) name = Component.translatable("incoming.map.named_distance", name, Ui.distance(Math.hypot(m.x() - me().x, m.z() - me().z)));
+            else if (m.age() > 0) name = Component.translatable("incoming.map.last_seen", name, m.age());
+            boolean hit = m.friendly() && aim != null && Math.hypot(m.x() - aim.x, m.z() - aim.z) < zone;
+            if (edge == null || m == hover || aimed) Ui.label(g, name, c[0], c[1] + (aimed ? 18 : 7), hit ? Ui.BAD : m.age() > 0 ? Ui.DIM : Ui.WHITE);
+        }
+        for (CraftMark m : crafts) {
+            int[] c = map.at(m.at);
+            if (!inside(c)) continue;
+            boolean aimed = order.craft().map(m.id::equals).orElse(false);
+            if (aimed) MapSymbols.ring(g, c[0], c[1], 12, Ui.RED);
+            MapSymbols.square(g, c[0], c[1], 4, near(c, mouseX, mouseY) ? Ui.WHITE : 0xFFC58B4A);
+            Ui.label(g, aimed ? Component.translatable("incoming.map.named_distance", m.name, Ui.distance(Math.hypot(m.at.x - me().x, m.at.z - me().z))) : m.name, c[0], c[1] + (aimed ? 15 : 7), Ui.WHITE);
+        }
+    }
+
+    /** Words over everything drawn: distance at the target, the player's own danger, exact figures under the pointer. */
+    private void captions(GuiGraphics g, Vec3 me, int[] own, @Nullable Vec3 aim, @Nullable int[] at, int mouseX, int mouseY) {
+        boolean nuclear = order.nuclear() && at != null;
+        if (nuclear) zoneNames(g, at);
+        double way = aim == null ? 0 : Math.hypot(aim.x - me.x, aim.z - me.z);
+        boolean struck = aim != null && way < (nuclear ? contour("glass") : spreadBlocks() > 0 ? spreadBlocks() + 10 : 0);
+        Component threat = threat(me), said = threat != null ? threat
+                : nuclear ? struck ? Component.translatable("incoming.map.you_hit", Ui.distance(way)) : Ui.distance(way)
+                : struck ? Component.translatable("incoming.map.you_hit_near") : Component.translatable("incoming.map.you");
+        int[] edge = edge(own[0], own[1]), mine = edge == null ? own : edge;
+        boolean up = nuclear || threat != null;
+        say(g, edge != null && aim != null && !struck && threat == null ? Ui.distance(way) : said, mine[0], struck || threat != null ? Ui.BAD : Ui.WHITE,
+                mine[1] + (up ? -17 : 8), mine[1] + (up ? 8 : -17));
+        if (at == null) return;
+        if (!nuclear && order.player().isEmpty() && order.craft().isEmpty() && inside(at)) {
+            int r = Math.max(9, (int) Math.round(spreadBlocks() * scale));
+            say(g, Ui.distance(way), at[0], Ui.WHITE, at[1] + r + 5, at[1] - r - 13, at[1] + 12);
+        }
+        if (menu == null && !dragging && onMap(mouseX, mouseY) && near(at, mouseX, mouseY)) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.translatable("incoming.map.at", Mth.floor(aim.x), Mth.floor(aim.z)));
+            if (!order.via().isEmpty()) lines.add(Component.translatable("incoming.map.way", Ui.distance(order.via().length(order.launchFrom().orElse(me), aim))));
+            if (nuclear) lines.add(Component.translatable("incoming.map.zone.psi1", Ui.distance(contour("psi1"))));
+            setTooltipForNextRenderPass(lines.stream().map(Component::getVisualOrderText).toList());
+        }
+    }
+
+    private boolean inside(int[] c) {
+        return c[0] > 0 && c[0] < width && c[1] > 0 && c[1] < height;
+    }
+
+    /** Arrow at the edge towards something off the map. */
+    private void pointer(GuiGraphics g, int[] edge, int[] at, int color) {
+        MapSymbols.arrow(g, edge[0], edge[1], (float) Math.toDegrees(Math.atan2(-(at[0] - (left() + right()) / 2.0), at[1] - height / 2.0)), color);
+    }
+
+    /** Where the ray from the middle to an off-map point leaves the free part of the map; null if the point is on it. */
+    @Nullable
+    private int[] edge(int x, int y) {
+        int m = 10;
+        if (x >= m && x <= width - m && y >= m && y <= height - m) return null;
+        double cx = (left() + right()) / 2.0, cy = height / 2.0, dx = x - cx, dy = y - cy, half = (right() - left()) / 2.0 - m;
+        double f = Math.min(dx == 0 ? Double.MAX_VALUE : half / Math.abs(dx), dy == 0 ? Double.MAX_VALUE : (cy - m) / Math.abs(dy));
+        return new int[]{(int) Math.round(cx + dx * f), (int) Math.round(cy + dy * f)};
+    }
+
+    // ---------------------------------------------------------------- panels
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        renderBackground(g, mouseX, mouseY, partial);
+        g.pose().pushPose();
+        // models stand 100 deep in their panels: panels over the map, words over the models
+        g.pose().translate(0, 0, 50);
+        Ui.panel(g, Ui.MARGIN, stripY, SLOT + 8, slots.size() * SLOT + 8);
+        Ui.panel(g, orderX, orderY, ORDER_W, orderH);
+        flightPanel(g);
+        legend(g);
+        int over = menu != null ? -1 : mouseX;
+        for (var r : renderables) r.render(g, over, mouseY, partial);
+        if (modelH > 0) WeaponView.draw(g, order.weapon(), orderX + 10, orderY + 4 - MODEL_UP, ORDER_W - 20, MODEL_H + MODEL_UP - 1, false);
+        for (Row r : rows) if (r.text != null && r.shown.getAsBoolean()) text(g, r);
+        note(g);
+        if (menu != null) menu.render(g, mouseX, mouseY);
+        g.pose().popPose();
+    }
+
+    private void text(GuiGraphics g, Row r) {
+        Component[] t = r.text.get();
+        int x = orderX + Ui.MARGIN, end = orderX + ORDER_W - Ui.MARGIN;
+        if (!r.widgets.isEmpty()) {
+            // the count between its buttons
+            Ui.slot(g, x + Ui.H + 1, r.y, end - x - 2 * Ui.H - 2, Ui.H, false);
+            boolean short_ = order.pays() && order.stock() < order.loadout().count();
+            g.drawCenteredString(font, t[0], (x + end) / 2, r.y + 6, short_ ? Ui.BAD : Ui.WHITE);
+        } else if (t.length == 1) {
+            g.drawString(font, t[0], x, r.y, Ui.WHITE);
+        } else if (t[1] == null) {
+            int y = r.y + 2;
+            for (var line : saidLines()) {
+                g.drawCenteredString(font, line, (x + end) / 2, y, Ui.BAD);
+                y += Ui.LINE;
+            }
+        } else {
+            g.drawString(font, t[0], x, r.y + 2, Ui.DIM);
+            g.drawString(font, t[1], end - font.width(t[1]), r.y + 2, Ui.WHITE);
+        }
+    }
+
+    private void drawSlot(GuiGraphics g, PushButton b, WeaponType w) {
+        int x = b.getX(), y = b.getY();
+        boolean on = order.weapon() == w;
+        Ui.slot(g, x, y, SLOT, SLOT, on || b.isHoveredOrFocused());
+        WeaponView.draw(g, w, x + 3, y + 3, SLOT - 6, SLOT - 6, true);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 200);
+        if (on) {
+            g.renderOutline(x - 1, y - 1, SLOT + 2, SLOT + 2, Ui.WHITE);
+            g.renderOutline(x, y, SLOT, SLOT, Ui.WHITE);
+        }
+        g.drawString(font, Integer.toString(WeaponType.menu().indexOf(w) + 1), x + 2, y + SLOT - 9, on ? Ui.WHITE : Ui.DIM);
+        g.pose().popPose();
+    }
+
+    /** Settings: three sliders. */
+    private static void sliders(GuiGraphics g, int x, int y) {
+        int[] knob = {3, 7, 2};
+        for (int i = 0; i < 3; i++) {
+            g.fill(x + 5, y + 6 + i * 4, x + 15, y + 7 + i * 4, Ui.WHITE);
+            g.fill(x + 5 + knob[i], y + 5 + i * 4, x + 7 + knob[i], y + 8 + i * 4, Ui.WHITE);
+        }
+    }
+
+    private void flightPanel(GuiGraphics g) {
+        List<FlightList.Kind> kinds = FlightList.kinds();
+        if (flightsBottom == Ui.MARGIN) return;
+        int w = flightsWidth();
+        Ui.panel(g, flightsX(), Ui.MARGIN, w, flightsBottom - Ui.MARGIN);
+        FlightList.draw(g, kinds, flightsX() + 7, Ui.MARGIN + 7, w - 15);
+    }
+
+    private static final String[] LEGEND = {"hour", "day", "sick"};
+
+    /** Width of the legend; 0 while there is no fallout to explain. */
+    private int legendWidth() {
+        boolean plume = order.nuclear() && !order.airBurst() && aimPoint().isPresent() && IncomingConfig.SERVER.nukeFallout.get()
+                || ClientNuclear.detonations().stream().anyMatch(a -> a.d.fallout() && a.d.falloutModel().surfaceFraction() > 0);
+        if (!plume) return 0;
+        int w = font.width(Component.translatable("incoming.map.fallout")) + 14;
+        for (String k : LEGEND) w = Math.max(w, font.width(Component.translatable("incoming.map.fallout." + k)) + 27);
+        return w;
+    }
+
+    /** What the bands of fallout mean; only while there are any. */
+    private void legend(GuiGraphics g) {
+        if (legendW == 0) return;
+        int[] colors = {FalloutLayer.RED, FalloutLayer.ORANGE, FalloutLayer.YELLOW};
+        int x = legendX, y = legendY;
+        Ui.panel(g, x, y, legendW, LEGEND_H);
+        g.drawString(font, Component.translatable("incoming.map.fallout"), x + 7, y + 6, Ui.DIM);
+        for (int i = 0; i < 3; i++) {
+            g.fill(x + 7, y + 17 + i * 11, x + 15, y + 25 + i * 11, Ui.BLACK);
+            g.fill(x + 8, y + 18 + i * 11, x + 14, y + 24 + i * 11, colors[i]);
+            g.drawString(font, Component.translatable("incoming.map.fallout." + LEGEND[i]), x + 19, y + 17 + i * 11, Ui.WHITE);
+        }
+    }
+
+    /** One line where the map shows less than the player may expect: why there is nothing farther off. */
+    private void note(GuiGraphics g) {
+        String key = TerrainTiles.farTerrain() ? TerrainTiles.farPendingNote() : "incoming.map.near_only";
+        double seen = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
+        if (key == null || height / 2.0 / scale < seen) return;
+        say(g, Component.translatable(key), (left() + right()) / 2, Ui.DIM, 4, height - 13, flightsBottom + 4);
+    }
+
+    /** Time from map opening until view terrain fully built, logged once (measurement on player's hardware). */
     private void logReady() {
         TerrainTiles.Progress p = TerrainTiles.progress();
         if (p.visible() == 0) return;
-        if (openedNs == 0) {
+        if (openedNs == 0 || atOpen.visible() == 0) {
             openedNs = System.nanoTime();
             atOpen = p;
         }
@@ -757,238 +1158,5 @@ public class MapScreen extends Screen {
         readyLogged = true;
         Incoming.LOG.info("Targeting map: view terrain ready in {} ms — tiles {}, from memory at once {} ({}); {}",
                 (System.nanoTime() - openedNs) / 1_000_000, p.visible(), atOpen.ready(), atOpen.layers(), TerrainTiles.stats());
-    }
-
-    /**
-     * Route: line from launch site ({@code start}: selected or player) through waypoints to target, waypoint numbers;
-     * frame under cursor (drag moves, RMB removes). Colour shows launch behaviour: {@link #WAYPOINTS}, {@link #TARGET}
-     * (beyond range), {@link #DIM} (weapon flies without waypoints).
-     */
-    private void drawRoute(GuiGraphics g, MapProjection map, int[] start, @Nullable int[] aim, List<MapTarget.Place> route, int mouseX, int mouseY) {
-        int color = !routed() ? DIM : routeLength().map(len -> len <= reach()).orElse(true) ? WAYPOINTS : TARGET;
-        int[] prev = start;
-        int[][] at = new int[route.size()][];
-        for (int i = 0; i < route.size(); i++) {
-            at[i] = map.at(route.get(i).x(), route.get(i).z());
-            HudDraw.haloLine(g, prev[0], prev[1], at[i][0], at[i][1], 2, color);
-            prev = at[i];
-        }
-        if (aim != null) HudDraw.haloLine(g, prev[0], prev[1], aim[0], aim[1], 2, color);
-        int hover = grabbed >= 0 ? grabbed : onMap(mouseX, mouseY) ? waypointAt(mouseX, mouseY) : -1;
-        for (int i = 0; i < route.size(); i++) {
-            HudDraw.disc(g, at[i][0] + 0.5f, at[i][1] + 0.5f, 7, HudDraw.HALO);
-            HudDraw.disc(g, at[i][0] + 0.5f, at[i][1] + 0.5f, 6, color);
-            Component n = Component.literal(Integer.toString(i + 1));
-            g.drawString(font, n, at[i][0] - font.width(n) / 2 + 1, at[i][1] - 3, 0xFF000000, false);
-            if (i == hover) HudDraw.ring(g, at[i][0] + 0.5f, at[i][1] + 0.5f, 9, 1, OPERATOR);
-        }
-    }
-
-    /** Launch-site icon: outlined diamond. */
-    private static void launchMark(GuiGraphics g, int x, int y, int color) {
-        diamond(g, x, y, 7, HudDraw.HALO);
-        diamond(g, x, y, 5, color);
-    }
-
-    /** Solid filled diamond of radius {@code r}. */
-    private static void diamond(GuiGraphics g, int x, int y, int r, int color) {
-        for (int i = -r; i <= r; i++) {
-            int half = r - Math.abs(i);
-            g.fill(x - half, y + i, x + half + 1, y + i + 1, color);
-        }
-    }
-
-    /** Target reticle: ring with a dot. */
-    private static void reticle(GuiGraphics g, int x, int y, int r, int color) {
-        HudDraw.ring(g, x, y, r, 2, color);
-        g.fill(x - 1, y - 1, x + 2, y + 2, HudDraw.HALO);
-        g.fill(x, y, x + 1, y + 1, color);
-    }
-
-    /** Selected site crosshair: four outlined strokes around frame. */
-    private static void crosshair(GuiGraphics g, int x, int y) {
-        HudDraw.haloLine(g, x - 11, y + 0.5f, x - 3, y + 0.5f, 2, TARGET);
-        HudDraw.haloLine(g, x + 4, y + 0.5f, x + 12, y + 0.5f, 2, TARGET);
-        HudDraw.haloLine(g, x + 0.5f, y - 11, x + 0.5f, y - 3, 2, TARGET);
-        HudDraw.haloLine(g, x + 0.5f, y + 4, x + 0.5f, y + 12, 2, TARGET);
-        HudDraw.box(g, x, y, 5, HudDraw.HALO);
-        HudDraw.box(g, x, y, 4, TARGET);
-    }
-
-    /** Edge marker for off-map point {@code at}: directional arrow and label. */
-    private void edgeMark(GuiGraphics g, int[] edge, int[] at, int bottom, Component text, int color) {
-        int cx = width / 2, cy = (TOP + bottom) / 2;
-        HudDraw.heading(g, edge[0], edge[1], (float) Math.toDegrees(Math.atan2(-(at[0] - cx), at[1] - cy)), color);
-        label(g, text, edge[0], edge[1] + (edge[1] < cy ? 10 : -18), color);
-    }
-
-    /** Off-map point's edge marker position, along ray from map centre; null if on map. */
-    @Nullable
-    private int[] edge(int x, int y, int bottom) {
-        int m = EDGE_MARGIN;
-        if (x >= m && x <= width - m && y >= TOP + m && y <= bottom - m) return null;
-        double cx = width / 2.0, cy = (TOP + bottom) / 2.0, dx = x - cx, dy = y - cy;
-        double f = Math.min(dx == 0 ? Double.MAX_VALUE : (cx - m) / Math.abs(dx), dy == 0 ? Double.MAX_VALUE : (cy - TOP - m) / Math.abs(dy));
-        return new int[] {(int) Math.round(cx + dx * f), (int) Math.round(cy + dy * f)};
-    }
-
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        updateButtons();
-        super.render(g, mouseX, mouseY, partialTick);
-        Minecraft mc = Minecraft.getInstance();
-        LocalPlayer p = mc.player;
-        if (p == null) return;
-        // Top: screen and weapon identity; right, cursor location.
-        g.fill(0, 0, width, TOP, PANEL);
-        g.fill(0, height - panel(), width, height, PANEL);
-        Loadout l = remote.loadout();
-        Component weapon = l.count() > 1 || l.spread() > 0
-                ? Component.translatable("incoming.hud.loadout.salvo", l.weapon().displayName(), l.count(), l.spread())
-                : Component.translatable("incoming.hud.loadout", l.weapon().displayName());
-        Component heading = title.copy().withStyle(ChatFormatting.BOLD);
-        g.drawString(font, heading, 8, 7, 0xFFFFC040);
-        g.drawString(font, weapon.copy().withStyle(ChatFormatting.GOLD), 8 + font.width(heading) + 12, 7, 0xFFFFFFFF);
-        if (onMap(mouseX, mouseY)) {
-            MapProjection map = projection();
-            Component at = place(map.worldX(mouseX), map.worldZ(mouseY), p.position());
-            g.drawString(font, at, width - font.width(at) - 8, 7, INK);
-        }
-
-        // Bottom panel above buttons: selected target or hint, route, launch site.
-        g.drawCenteredString(font, targetLine(p.position()), width / 2, height - panel() + 5, canFire() ? 0xFFFF6050 : DIM);
-        routeLine(g);
-        if (launchAllowed && !ceiling()) launchLine(g);
-        String note = ceiling() ? "incoming.map.no_ceiling" : !TerrainTiles.farTerrain() ? "incoming.map.near_only" : TerrainTiles.farPendingNote();
-        if (note != null) g.drawString(font, Component.translatable(note).withStyle(ChatFormatting.ITALIC), 8, TOP + 6, DIM);
-    }
-
-    /** Marker colour: friendly, hostile player, craft, projectile; older sightings dimmer. */
-    private static int markColor(MapPlayers.Mark m) {
-        int rgb = m.friendly() ? FRIEND : switch (m.kind()) {
-            case PLAYER -> PLAYER;
-            case AIRCRAFT -> CRAFT;
-            case PROJECTILE, OTHER -> HOSTILE;
-        };
-        return m.age() > 0 ? (rgb & 0x00FFFFFF) | 0xA0000000 : rgb;
-    }
-
-    /** "Target: player · position", "Target: location", or hint. */
-    private Component targetLine(Vec3 me) {
-        Optional<String> player = selectedPlayer();
-        if (player.isPresent()) {
-            for (MapPlayers.Mark m : marks) {
-                if (m.target() && m.name().equalsIgnoreCase(player.get())) {
-                    return Component.translatable("incoming.map.selected_player", m.name(), place(m.x(), m.z(), me));
-                }
-            }
-            return Component.translatable("incoming.map.selected_player_away", player.get());
-        }
-        Optional<MapTarget.Place> t = selected();
-        return t.isPresent()
-                ? Component.translatable("incoming.map.selected", place(t.get().x(), t.get().z(), me))
-                : Component.translatable("incoming.map.hint");
-    }
-
-    /**
-     * Route line below target: hint if no waypoints; "3 waypoints · 12.40 km · ≈ 4:55 flight"; beyond range, length and
-     * permitted range; for weapons without waypoint flight, explain route is unused.
-     */
-    private void routeLine(GuiGraphics g) {
-        int points = route().size();
-        Component line;
-        int color;
-        if (!routed()) {
-            line = points == 0 ? Component.translatable("incoming.map.route.weapon", remote.loadout().weapon().displayName())
-                    : Component.translatable("incoming.map.route.unused", remote.loadout().weapon().displayName());
-            color = DIM;
-        } else if (points == 0) {
-            line = Component.translatable("incoming.map.route.hint", Waypoints.MAX);
-            color = DIM;
-        } else {
-            Optional<Double> length = routeLength();
-            if (length.isEmpty()) {
-                line = Component.translatable("incoming.map.route.no_target", points, Waypoints.MAX);
-                color = WAYPOINTS;
-            } else if (length.get() > reach()) {
-                line = Component.translatable("incoming.map.route.too_long", distance(length.get()), distance(reach()));
-                color = TARGET;
-            } else {
-                // Time from cruise speed: boost, climb and dive barely affect it.
-                int seconds = (int) Math.round(length.get() / remote.loadout().weapon().spec().airframe().cruiseSpeed() / 20);
-                line = Component.translatable("incoming.map.route", points, Waypoints.MAX, distance(length.get()),
-                        String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60));
-                color = WAYPOINTS;
-            }
-        }
-        g.drawCenteredString(font, line, width / 2, height - panel() + 17, color);
-    }
-
-    /**
-     * Launch-site line below route (operator and host): how to select it; selected site's location and target distance,
-     * plus weapon behaviour from spec launch method ({@link WeaponSpec.Launch}): launcher placed there, B-2 approaches
-     * from that side, ICBM launches from its own pad. Remote with linked fixed launchers uses those launchers.
-     */
-    private void launchLine(GuiGraphics g) {
-        Optional<MapTarget.Place> site = launchSite();
-        Component line;
-        if (remote.linked() > 0) {
-            line = Component.translatable("incoming.map.launch.linked", remote.linked());
-        } else if (pickingLaunch) {
-            line = Component.translatable("incoming.map.launch.picking_hint");
-        } else if (site.isEmpty()) {
-            line = Component.translatable("incoming.map.launch.hint");
-        } else {
-            Component at = Component.translatable("incoming.map.launch.at", Mth.floor(site.get().x()), Mth.floor(site.get().z()));
-            Component full = launchEffect(at);
-            Optional<Vec3> aim = aimPoint();
-            if (aim.isPresent()) {
-                double dx = aim.get().x - site.get().x(), dz = aim.get().z - site.get().z();
-                full = launchEffect(Component.translatable("incoming.map.launch.at_target", at, distance(Math.sqrt(dx * dx + dz * dz))));
-            }
-            // Narrow screen (large GUI scale): omit target distance first, then show location only.
-            line = fit(full, launchEffect(at), at);
-        }
-        int color = launchFrom().isPresent() || pickingLaunch ? LAUNCH : DIM;
-        g.drawCenteredString(font, line, width / 2, height - panel() + 29, color);
-    }
-
-    /**
-     * Weapon behaviour at launch site {@code at} from spec launch method ({@link WeaponSpec.Launch}): launcher placed
-     * there (ICBM boosts at its pad), B-2 approaches from that side.
-     */
-    private Component launchEffect(Component at) {
-        Component weapon = remote.loadout().weapon().displayName();
-        return switch (remote.loadout().weapon().spec().launch()) {
-            case ICBM -> Component.translatable("incoming.map.launch.icbm", at);
-            case BOMBER -> Component.translatable("incoming.map.launch.approach", at, weapon);
-            case GUIDED, ROCKET, LOITER -> Component.translatable("incoming.map.launch.set", at);
-        };
-    }
-
-    /** First line fitting screen width with margins, otherwise last. */
-    private Component fit(Component... lines) {
-        for (Component line : lines) {
-            if (font.width(line) <= width - 16) return line;
-        }
-        return lines[lines.length - 1];
-    }
-
-    /** "X 1200  Z −340 · 2.40 km · bearing 135°": range and bearing from player. */
-    private static Component place(double x, double z, Vec3 from) {
-        double dx = x - from.x, dz = z - from.z;
-        // Bearing clockwise from north (−Z).
-        int azimuth = Math.floorMod(Math.round((float) Math.toDegrees(Math.atan2(dx, -dz))), 360);
-        return Component.translatable("incoming.map.place", Mth.floor(x), Mth.floor(z), distance(Math.sqrt(dx * dx + dz * dz)), azimuth);
-    }
-
-    /** "2.40 km" or "340 m". */
-    private static Component distance(double blocks) {
-        return blocks >= 1000 ? Component.translatable("incoming.map.km", String.format(Locale.ROOT, "%.2f", blocks / 1000))
-                : Component.translatable("incoming.map.m", String.format(Locale.ROOT, "%.0f", blocks));
-    }
-
-    private void label(GuiGraphics g, Component text, int x, int y, int color) {
-        g.drawString(font, text, x - font.width(text) / 2, y, color);
     }
 }
