@@ -11,8 +11,8 @@ nothing out of place is missed. One command, whatever there is to compare with (
       [--at S] [--crop x0,y0,x1,y1] [--ref-crop ...] [--before-crop ...] [--empty S] [--fps 24] [--width 960]
 
 A take is a video or a directory of PNG frames evenly apart (their seconds are those in the names, `_<second>s.png`). --at, --ref-at and --before-at are the second of the same event in each
-clip, --window the seconds about it. Crops (fractions of the frame) bring the takes to one framing, or narrow the look to
-one place: that is the quick loop, a short window and a crop on the fault at hand.
+clip, --window the seconds about it. Crops (fractions of the frame) bring the takes to one framing; they are
+not for looking at the fault alone. The quick loop is a short window of the whole frame with --before.
 
   numbers      light, colour, texture, edge, motion, change and flicker as means over the picture, for each take.
   by itself    faults that need no reference: flicker (light goes there and back between frames), jump (light changes in one
