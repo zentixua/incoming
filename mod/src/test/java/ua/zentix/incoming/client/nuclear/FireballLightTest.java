@@ -113,11 +113,11 @@ class FireballLightTest {
     }
 
     @Test
-    void theEyesVeilStaysOffTheBallAndOutOfTheNight() throws IOException {
+    void theEyesVeilEndsUnderTheBallsEdgeAndStaysOutOfTheNight() throws IOException {
         String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
         assertTrue(composite.contains("vec3 veil = flashVeil(dir, behind) * PallFlash.y;"), "the veil by day only");
-        assertTrue(composite.contains("max(behind, smoothstep(disc * 1.02, disc * 1.25, theta))"),
-                "in the eye: over the shell and smoke, never over the ball's own disc");
+        assertTrue(composite.contains("max(behind, smoothstep(disc * 0.6, disc * 0.8, theta))"),
+                "in the eye: over the shell and smoke, not over the ball's heart, and with no dark ring round its torn edge");
         assertTrue(composite.contains("return min(veil, vec3(FLASH_VEIL_PEAK));") && composite.contains("const float FLASH_VEIL_PEAK = 0.3;"),
                 "under the ball's on-screen brightness: its pattern stays readable");
         assertTrue(composite.contains("laid.rgb += held * (1.0 - shown) * flashAmber(dir);"),
