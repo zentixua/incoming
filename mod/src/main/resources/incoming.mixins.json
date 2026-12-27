@@ -19,6 +19,11 @@
     "client.NeoServerTimeMixin",
     "client.ServerTimeMixin",
     "level.ClientBlockChangeMixin",
-    "xaero.BlockTextureColorLockMixin"
+    "sodium.ClonedChunkSectionMixin",
+    "sodium.BuiltSectionInfoAccess",
+    "sodium.RenderSectionManagerMixin",
+    "voxy.FarMeshesWaitMixin",
+    "xaero.BlockTextureColorLockMixin",
+    "xaero.MapWaitsMixin"
   ]
 }

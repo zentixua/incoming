@@ -271,6 +271,8 @@ public final class NuclearPrep {
         int farAtDetonation;
         /** Zone LOD copies from ready disk plans, into DH with front. */
         final FrontLods lods;
+        /** Ruined chunks sent to players ahead of the wave. */
+        final AheadChunks ahead = new AheadChunks();
 
         Prep(int strike, long detonateTime, java.util.function.LongConsumer accounting) {
             this.strike = strike;
@@ -458,6 +460,7 @@ public final class NuclearPrep {
         if (!p.heapStop && !p.capped) submit(level, p, shared);
         far(level, p, shared);
         frontLods(level, p, now);
+        p.ahead.tick(level, p.plans, now);
         if (!p.announced && p.nextTodo >= p.todo.size() && p.submitted.isEmpty() && p.nextFar >= p.order.length && p.farRunning.isEmpty()) {
             p.announced = true;
             // line for tests/recording: strike ruins prebuilt (later-loaded chunks still picked up)
