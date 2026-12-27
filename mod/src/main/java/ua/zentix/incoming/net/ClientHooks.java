@@ -59,6 +59,9 @@ public interface ClientHooks {
 
     default void nukeTick(S2C.NukeTick p) {}
 
+    /** Network thread. */
+    default void ruinAhead(S2C.RuinAhead p) {}
+
     default void nukeCancelled(S2C.NukeCancelled p) {}
 
     default void radiation(S2C.Radiation p) {}

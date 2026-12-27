@@ -748,6 +748,13 @@ final class RuinContext {
         return t != null && t.future.isDone();
     }
 
+    /** A finished background plan, left for its chunk to collect; null: none, or it failed. */
+    @Nullable
+    RuinPlan finished(long chunk) {
+        Task t = tasks.get(chunk);
+        return t != null && t.future.state() == java.util.concurrent.Future.State.SUCCESS ? t.future.resultNow() : null;
+    }
+
     /** Background plan failed/stalled: build on server thread. */
     boolean failed(long chunk) {
         return failed.contains(chunk);
