@@ -49,8 +49,8 @@ final class TacticalMap {
         double minX = Math.min(craft.x, Math.min(target.x, me.x)), maxX = Math.max(craft.x, Math.max(target.x, me.x));
         double minZ = Math.min(craft.z, Math.min(target.z, me.z)), maxZ = Math.max(craft.z, Math.max(target.z, me.z));
         double w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
-        // Margins: telemetry above, hints below.
-        double wantScale = Math.min((w - 80) / Math.max(60, maxX - minX), (h - 120) / Math.max(60, maxZ - minZ));
+        // Margins: the flight above, the time to impact and the hints below, and a name under a mark.
+        double wantScale = Math.min((w - 80) / Math.max(60, maxX - minX), (h - 115) / Math.max(60, maxZ - minZ));
         double wantX = (minX + maxX) / 2, wantZ = (minZ + maxZ) / 2;
         cxO = cx;
         czO = cz;
@@ -88,7 +88,7 @@ final class TacticalMap {
         if (mc.player == null || !placed) return;
         int w = g.guiWidth(), h = g.guiHeight();
         double k = Math.exp(Mth.lerp(pt, Math.log(scaleO), Math.log(scale)));
-        MapProjection map = new MapProjection(w / 2.0, h / 2.0 + 10, Mth.lerp(pt, cxO, cx), Mth.lerp(pt, czO, cz), k);
+        MapProjection map = new MapProjection(w / 2.0, h / 2.0 - 12, Mth.lerp(pt, cxO, cx), Mth.lerp(pt, czO, cz), k);
         g.fill(0, 0, w, h, 0xFF0E1512);
         TerrainTiles.render(g, map, 0, 0, w, h);
 

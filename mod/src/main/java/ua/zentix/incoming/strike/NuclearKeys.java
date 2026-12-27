@@ -309,7 +309,7 @@ public final class NuclearKeys {
             why = "nuclear launch failed with an exception";
         }
         if (owner != null) {
-            if (r.ok()) StrikeService.confirm(owner, l.weapon(), r.eta());
+            if (r.ok()) StrikeService.confirm(owner, l.weapon());
             else ServerActions.refuse(owner, Component.translatable("incoming.launch_failed"));
         }
         if (!r.ok()) {

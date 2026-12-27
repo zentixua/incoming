@@ -497,7 +497,7 @@ public final class ServerActions {
                 o.reject(StrikeOrderEvent.Reason.MUNITIONS);
                 return false;
             }
-            if (target.label() != null) player.sendSystemMessage(locked(weapon, target).withStyle(ChatFormatting.GOLD));
+            if (target.label() != null && target.target() instanceof Target.Sighted) player.displayClientMessage(locked(weapon, target), true);
             // Non-operator nuclear strike: second key and at least 90 s flight/delay, retaining an authorized origin.
             if (l.nuclear() && rules && !NuclearKeys.trusted(player)) {
                 Orders.carrierPending(o);
@@ -593,18 +593,11 @@ public final class ServerActions {
         };
     }
 
-    /** “Target acquired” line: whether and how projectile follows it. */
+    /** Whether the projectile follows a sighted target: the one thing about it the flight list does not show. */
     private static MutableComponent locked(WeaponType weapon, Aim aim) {
-        return switch (aim.target()) {
-            case Target.Sighted s -> weapon.spec().tracking() == WeaponSpec.Tracking.CAMERA
-                    ? Component.translatable("incoming.target.locked.camera", aim.label(), Component.keybind(Incoming.CAMERA_KEY))
-                    : Component.translatable("incoming.target.locked.point", aim.label());
-            // Unrestricted order: projectile follows target.
-            case Target.OfEntity e -> Component.translatable("incoming.target.locked", aim.label());
-            case Target.OfSubLevel s -> Component.translatable("incoming.target.locked", aim.label());
-            case Target.Point p -> Component.translatable("incoming.target.locked.place", aim.label());
-            case Target.Ground g -> Component.translatable("incoming.target.locked.place", aim.label());
-        };
+        return weapon.spec().tracking() == WeaponSpec.Tracking.CAMERA
+                ? Component.translatable("incoming.target.locked.camera", aim.label(), Component.keybind(Incoming.CAMERA_KEY))
+                : Component.translatable("incoming.target.locked.point", aim.label());
     }
 
     /**
@@ -743,7 +736,7 @@ public final class ServerActions {
         }
         boolean refunded = order.payment() == StrikeOrderEvent.Payment.PER_RELEASE;
         if (owner != null) {
-            if (r.ok()) StrikeService.confirm(owner, l.weapon(), r.eta());
+            if (r.ok()) StrikeService.confirm(owner, l.weapon());
             else refuse(owner, Component.translatable("incoming.launch_failed"));
             if (!r.ok() && paid != null) refunded = Munitions.refund(List.of(owner), owner.getUUID(), paid, why);
         }

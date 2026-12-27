@@ -51,7 +51,7 @@ public final class Ui {
     public static Component distance(double blocks) {
         if (blocks < 1000) return Component.translatable("incoming.map.m", Long.toString(Math.round(blocks)));
         double km = blocks / 1000;
-        return Component.translatable("incoming.map.km", String.format(Minecraft.getInstance().getLanguageManager().getJavaLocale(), km < 9.95 ? "%.1f" : "%.0f", km));
+        return Component.translatable("incoming.map.km", String.format(Minecraft.getInstance().getLanguageManager().getJavaLocale(), km < 9.95 && km != Math.rint(km) ? "%.1f" : "%.0f", km));
     }
 
     /** "15 s" under a minute, "3:00" from there. */

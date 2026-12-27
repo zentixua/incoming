@@ -18,7 +18,7 @@ does not launch B-2s or ICBMs, and does not accept a nuclear warhead on a cruise
 
 1. RMB on the launcher with the designator links it to the designator (again to unlink).
 2. Set the target, weapon and salvo on the designator and fire: while launchers are linked, the designator does not
-   fire by itself but gives them a mission. The fire button on the console then reads MISSION.
+   fire by itself but gives them a mission. The launch button on the map then reads **Pass to launchers**.
 3. The launcher turns toward the target and waits for a signal.
 
 A mission target is a place no more than 10,000 blocks from the launcher; a player or an aircraft becomes the place

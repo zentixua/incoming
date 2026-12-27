@@ -12,11 +12,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.map.MapTarget;
-import ua.zentix.incoming.guidance.Ballistics;
+import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.item.DesignatorItem;
 import ua.zentix.incoming.launcher.LauncherLinks;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.registry.ModDataComponents;
+import ua.zentix.incoming.strike.FlightTime;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.Munitions;
 import ua.zentix.incoming.strike.ServerActions;
@@ -187,18 +188,34 @@ public final class Order {
 
     // ---------------------------------------------------------------- what comes of it
 
-    /** Seconds from the launch to the first impact at {@code aim}, by the weapon's own flight law (est.: without the boost). */
-    public double seconds(Vec3 from, Vec3 aim) {
-        Waypoints via = via();
-        double cruise = spec().airframe().cruiseSpeed() * 20, length = via.length(from, aim) / cruise;
-        return switch (spec().launch()) {
-            case ICBM -> (mayPickLaunchSite() ? IncomingConfig.SERVER.nukeFlightTime.get()
-                    : Math.max(IncomingConfig.SERVER.nukeFlightTime.get(), MIN_WARNING)) / 20.0;
-            case GUIDED, BOMBER -> via.isEmpty() ? Math.max(spec().route().seconds(), length) : length;
-            case LOITER -> length;
-            case ROCKET -> Ballistics.ticksFor(new Vec3(from.x, 0, from.z), new Vec3(aim.x, 0, aim.z), spec().rack().elevation(),
-                    spec().airframe().ballistic().rocket().minFlight()) / 20.0;
-        };
+    /** What {@link #ticks} was counted for: a missile's flight is flown ahead whole, too much for every frame. */
+    private record Asked(WeaponType weapon, Vec3 from, Vec3 aim, int yaw, Waypoints via, boolean launcher, boolean airBurst) {}
+
+    @Nullable
+    private static Asked asked;
+    private static int ticks;
+
+    /** Seconds from the order to the first impact at {@code aim} by the weapon's own flight law ({@link FlightTime}); the player at {@code me}. */
+    public double seconds(Vec3 me, Vec3 aim) {
+        if (spec().launch() == WeaponSpec.Launch.ICBM) {
+            int set = IncomingConfig.SERVER.nukeFlightTime.get();
+            return (mayPickLaunchSite() ? set : Math.max(set, MIN_WARNING)) / 20.0;
+        }
+        Optional<Vec3> site = launchFrom();
+        Vec3 from = whole(site.orElse(me)), at = whole(aim);
+        // as the server takes the course: from the launch site, else where the player looks
+        float yaw = site.isPresent() ? FlightController.anglesTo(from, at)[0] : Minecraft.getInstance().player.getYRot();
+        Asked now = new Asked(weapon(), from, at, Math.round(yaw / 5) * 5, via(), site.isPresent() || linked() > 0 || IncomingConfig.SERVER.launchNearPlayer.get(),
+                nuclear() && loadout.nuke().airBurst());
+        if (!now.equals(asked)) {
+            asked = now;
+            ticks = FlightTime.ticks(now.weapon, now.from, now.aim, now.yaw, now.via, now.launcher, now.airBurst);
+        }
+        return ticks / 20.0;
+    }
+
+    private static Vec3 whole(Vec3 v) {
+        return new Vec3(Math.floor(v.x), Math.floor(v.y), Math.floor(v.z));
     }
 
     /**

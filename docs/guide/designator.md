@@ -2,11 +2,9 @@
 
 English · [Русский](ru/designator.md)
 
-The designator aims and launches every strike: from its binoculars, from its console or from the [map](map.md).
-Shift+RMB with the designator in hand opens the console; the first time you hold a designator, a hint in the corner
-of the screen says so.
-
-![Console: weapon, count, spread, target, fire](img/remote.png)
+The designator aims and launches every strike: from its binoculars or from the [map](map.md).
+Shift+RMB with the designator in hand opens the map; the first time you hold a designator, a hint in the corner of the
+screen says so.
 
 ## Crafting
 
@@ -22,46 +20,44 @@ does not fire for other players.
 
 ## Binoculars
 
-![Binoculars: RMB to zoom in, wheel to pick a weapon, LMB to launch](img/scope.png)
+![Binoculars: the reticle, the weapons and the launch key](img/scope.png)
 
-- **RMB (hold)**: binoculars. The reticle shows what is under it and how far away it is. When it locks onto a mob, a
-  player or an aircraft, the designator beeps.
-- **Mouse wheel**: weapon (Shahed, Lancet, Missile, Grad, Bomb, Nuclear). The Grad fires a burst; wheeling on to another
-  weapon returns to a single round.
-- **LMB**: launch. With nothing under the reticle it says so above the hotbar.
+Hold RMB to look through the binoculars. The distance stands under the reticle, the weapons at the bottom, with what
+will fly and when it lands above them. When the reticle locks onto a mob, a player or an aircraft, the designator beeps.
+
+| Action | Key |
+|---|---|
+| weapon | mouse wheel |
+| launch | LMB |
+| how many | Shift+wheel |
+| how widely to spread them | Ctrl+wheel |
+| nuclear yield | Shift+wheel |
+| nuclear burst on the ground or in the air | Ctrl+wheel |
+| launch a nuclear strike | hold LMB for three seconds |
+
+The red area on the ground is where a salvo can land. For a nuclear strike a small map in the corner shows how far it
+reaches and whether it reaches you.
 
 The binoculars lock onto mobs, players, aircraft and blocks up to 400 blocks away. Farther out they mark the ground you
 see, as far as the air lets you make it out: 20 km in clear weather, 5 km in rain, 1 km in a thunderstorm, and no farther
 than the map reaches. Past your render distance this needs distant terrain from Voxy, Distant Horizons or LOD Server
-Support; without one, use [the map](map.md). For a nuclear launch, review the target and
-hold the final launch control for three seconds. Releasing cancels the hold. [Nuclear strike](nuke.md#how-to-launch).
+Support; without one, use [the map](map.md).
 
-## Console
-
-Shift+RMB with the designator in hand. Here you choose how many rounds to launch, how widely to spread them and where.
-The binoculars then fire with the same settings.
-
-- **Weapon**: six buttons, each with a tooltip. The Missile and the Bomb also get a warhead button.
-- **Count and Spread**: up to 30 rounds over up to 150 blocks from the center.
-- **Target**: Where I look, Around me (where you stand, so step away first), Player (only [spotted](rules.md#spotting)
-  players), Aircraft (Create aircraft nearby), On map.
-- **FIRE**, **Abort** and **Settings**. FIRE is greyed out until the order is complete; its tooltip says what is missing
-  (a yield, a player, an aircraft). In Survival a red line above it shows the munitions the order still lacks.
+The map and the binoculars share one order: what you set on one, the other launches.
 
 ## Projectiles on screen
 
-While your projectiles are in flight, a list in the top right corner shows each one's flight phase and time to impact,
-and in the world both every projectile and its target sit in corner frames the size of the body on screen, joined by a
-dotted line. A frame stays on a moving player or mob and grows with it when you zoom in; a far one never gets smaller
-than a few pixels. The projectile's number and time to impact are above its frame, the target's label below its frame,
-so text never covers what it marks, and it stays the same size at any zoom. The time to impact counts the turns
-along the route and the turn back to a target too close to dive on, so a missile launched away from its target or sent
-through a sharp waypoint shows its real flight time.
+While your projectiles are in flight, the top left corner shows them by weapon: how many, the time to the first impact
+and how far along the way each one is. In the world a yellow frame marks every projectile and a red one its target. A
+frame stays on a moving player or mob and grows with it when you zoom in.
 
-![A Shahed salvo: the flight list in the top right and the radar display](img/hud.webp)
+The time to impact counts the turns along the route and the turn back to a target too close to dive on, so a missile
+launched away from its target or sent through a sharp waypoint shows its real flight time.
+
+![A Shahed salvo: the flight list in the top left](img/hud.webp)
 
 ## Abort
 
-The Abort button on the console calls off **your** strikes: projectiles self-destruct in the air without exploding, the
+The **Call off** button under the flight list on the map calls off **your** strikes: projectiles self-destruct in the air without exploding, the
 B-2 turns away, and unfired rounds of a salvo return to your inventory. A nuclear strike, Grad rockets in flight and a
 dropped bomb still hit.

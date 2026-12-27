@@ -45,8 +45,6 @@ class RefusalChannelTest {
                 while (m.find()) {
                     // the channel itself
                     if (f.getFileName().toString().equals("ServerActions.java") && m.group().contains("reason.copy()")) continue;
-                    // the launch confirmation is red as an alert, not a refusal
-                    if (f.getFileName().toString().equals("StrikeService.java") && m.group().contains("\"incoming.launched.\"")) continue;
                     stray.add(f.getFileName() + ": " + m.group());
                 }
             }

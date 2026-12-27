@@ -3,6 +3,7 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/IncomingConfig.java"
   - "mod/src/main/java/ua/zentix/incoming/*ConfigMigration.java"
   - "mod/src/main/java/ua/zentix/incoming/client/screen/IncomingConfigScreen.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/screen/SettingsScreen.java"
   - "mod/src/main/java/ua/zentix/incoming/strike/FlightScale.java"
   - "mod/src/main/java/ua/zentix/incoming/command/RuleCommand.java"
   - "docs/guide/settings.md"
@@ -23,4 +24,6 @@ paths:
   real sourced `Article.Envelope`) and one world `scale.flight_speed` (`strike/FlightScale`). Real-speed fast weapons
   would cross the render range (a few hundred blocks) in fractions of a second. Never derive game speed from render
   distance: each player's differs, server flight is shared.
+- **Screens:** `SettingsScreen` (four tabs, at most 14 controls each so that they fit 320×240) holds what players change;
+  `IncomingConfigScreen` behind «All settings» holds everything. A new setting goes into the first only if a player would look for it.
 - No time setting (`docs/design/time.md` §8.3).

@@ -84,6 +84,11 @@ public class LoiterEntity extends StrikeProjectile {
         orbitTargetSpeed = 0;
     }
 
+    /** Ticks from reaching the orbit to impact when nobody picks a target from the camera (the middle of {@link #pickOrbit}'s range). */
+    public static int overTarget() {
+        return (int) (IncomingConfig.SERVER.loiterTime.get() * 20 * (LOITER.variationMin() + LOITER.variationSpread() / 2)) + diveTicks();
+    }
+
     /** Already airborne (approach from afar, tests): at orbit height. */
     @Override
     public void launch(Vec3 pos, Target target, Vec3 targetPoint, @Nullable UUID owner) {

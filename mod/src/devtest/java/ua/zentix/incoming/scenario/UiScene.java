@@ -38,6 +38,7 @@ public final class UiScene {
     }
 
     public static void show(Minecraft mc, Vec3 site, List<String> args) {
+        check(args);
         if (args.getFirst().equals("on")) {
             for (String a : args.subList(1, args.size())) act(mc, a);
             return;

@@ -2,7 +2,8 @@
 
 English · [Русский](ru/settings.md)
 
-Settings open with the Settings button on the console or under Mods → Incoming → Config. Every option has a tooltip.
+Settings open with the button in the lower left corner of the [map](map.md) or under Mods → Incoming → Config. Four tabs
+hold what players change most; **All settings** opens the full list. Every option has a tooltip.
 
 ## Your settings
 
@@ -21,7 +22,7 @@ Each player has their own, stored in `config/incoming-client.toml`.
 | Hearing damage | on | muffled hearing and a short, faint ringing after a blast wave that hurts the ears; torn eardrums from 5 psi |
 | Incoming's blast effects | on | the flash, fireball, smoke, dust, debris, blast wave, sound, echo, jolt and hearing loss of strike blasts, and the bunker bomb's impact, ground tremor, gas vent and collapse; off hides these effects but does not make another mod replace them; only your picture and sound change, destruction and damage are the server's; air defense hits and nuclear blasts stay |
 | Muffle distant and hidden strikes | on | distant strikes lose high tones, hidden ones sound muffled, and inside the dust pall all distant sounds are muffled |
-| Hints already shown | empty | first-use hints this game has already shown or whose action you have already used, such as the console hint the first time you hold a designator; clear the list to see them again |
+| Hints already shown | empty | first-use hints this game has already shown or whose action you have already used, such as the map hint the first time you hold a designator; clear the list to see them again |
 
 The smoke and dust of strikes, the mushroom cloud and the nuclear dust wave need a graphics card with OpenGL 4.3; without it strikes have fire, light, debris and sound but no smoke or dust, and only thin trails are drawn. The game prepares them during the first seconds after you join a world. If the graphics card spends at least 250 ms but less than one second drawing them in one frame, their detail drops to its lowest for the rest of the session. At one second or more they turn off until you restart the game.
 
@@ -30,7 +31,7 @@ The mod's sounds follow the Ambient/Environment volume slider.
 ## Keys
 
 Options → Controls → Key Binds → Incoming: launch in the binoculars (LMB), projectile camera (`N`), targeting map
-(`,`), second key for a nuclear launch (`.`), open console (unbound by default). The binoculars and the console use the
+(`,`), second key for a nuclear launch (`.`), a second key for the map (unbound by default). The binoculars and the map also use the
 regular Use Item key (RMB and Shift+RMB).
 
 ## World settings

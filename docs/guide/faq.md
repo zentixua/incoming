@@ -44,7 +44,7 @@ a player nearby; it does not shoot down its own side's projectiles, ICBMs or Gra
 
 **The camera says "Nothing in flight".** The camera shows only your own projectiles that are already launched.
 
-**A strike hit your own base.** A blast hurts everyone: check the target on the console before firing. "Around me"
+**A strike hit your own base.** A blast hurts everyone: check the target on the map before launching. "Around me"
 strikes where you stand.
 
 **How do I get rid of the smoke?** After a nuclear blast the host or an operator runs `/incoming clear`
@@ -66,9 +66,9 @@ dust reach much farther than the damage, as in real footage. There is no setting
 stronger ([the real weapons](weapons.md#the-real-weapons), [what a blast does](weapons.md#what-a-blast-does)). The
 default 15 kt nuke brings down brick buildings out to about 700 m and wooden ones out to about 1.3 km.
 
-**Nuke too big or too small for my world?** Choose the yield on the console, from 1 kt up to the world's limit
+**Nuke too big or too small for my world?** Choose the yield on the map, from 1 kt up to the world's limit
 (100 kt by default). The world owner can raise the limit up to 1 Mt with `nuclear.max_yield` (at most 1000), or
 shrink every nuclear distance: set `scale.scale_preset` to `CUSTOM` and lower `nuclear.effects_scale` (1.0 is true to
-life; at 0.1 a 15 kt blast brings down brick out to about 70 m). Settings open with the Settings button on the console
+life; at 0.1 a 15 kt blast brings down brick out to about 70 m). Settings open with the button in the lower left corner of the map
 or under Mods → Incoming → Config; world settings can be changed there in a single-player world
 not opened to LAN, otherwise in `incoming-server.toml` ([world settings](settings.md#world-settings)).

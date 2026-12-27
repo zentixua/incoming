@@ -264,7 +264,7 @@ public final class StrikeService {
     }
 
     /** Route length for configured flight time (spec). */
-    private static double pathLength(WeaponType weapon) {
+    static double pathLength(WeaponType weapon) {
         return weapon.spec().airframe().cruiseSpeed() * weapon.spec().route().seconds() * 20;
     }
 
@@ -272,7 +272,7 @@ public final class StrikeService {
      * Final straight leg before target (spec: Shahed 300 blocks, missile 500), always from behind shooter or
      * launch site ({@code stand}; null means neither).
      */
-    private static double entryDistance(WeaponType weapon, Vec3 point, @Nullable Vec3 stand) {
+    static double entryDistance(WeaponType weapon, Vec3 point, @Nullable Vec3 stand) {
         double base = weapon.spec().finalLeg();
         if (stand == null) return base;
         double dx = point.x - stand.x, dz = point.z - stand.z;
@@ -774,11 +774,8 @@ public final class StrikeService {
         };
     }
 
-    /** Above-hotbar line and designator click for launching player: launched weapon and time to impact. */
-    public static void confirm(ServerPlayer player, WeaponType weapon, int etaTicks) {
-        player.displayClientMessage(Component.translatable("incoming.launched." + weapon.getSerializedName(), (etaTicks + 19) / 20,
-                        Component.keybind(Incoming.CAMERA_KEY))
-                .withStyle(ChatFormatting.RED), true);
+    /** Designator click for the launching player; weapon and time to impact stand in their flight list. */
+    public static void confirm(ServerPlayer player, WeaponType weapon) {
         player.playNotifySound(SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.MASTER, 1.0f, weapon.spec().confirmPitch());
     }
 }

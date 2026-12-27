@@ -378,7 +378,7 @@ public class MapScreen extends Screen {
 
     private Component[] timeText() {
         Vec3 me = me();
-        double s = order.seconds(order.launchFrom().orElse(me), aimPoint().orElse(me));
+        double s = order.seconds(me, aimPoint().orElse(me));
         String key = order.nuclear() ? "incoming.map.burst_in" : order.loadout().count() > 1 ? "incoming.map.arrive_many" : "incoming.map.arrive_one";
         return new Component[]{Component.translatable(key), Ui.time(s)};
     }
@@ -787,7 +787,7 @@ public class MapScreen extends Screen {
         boolean nuclear = order.nuclear() && at != null;
         if (nuclear) {
             plan.set(yieldKt(), order.airBurst());
-            plan.fallout(g, map, 0, 0, width, height, aim, p.getY(), order.seconds(order.launchFrom().orElse(me()), aim));
+            plan.fallout(g, map, 0, 0, width, height, aim, p.getY(), order.seconds(me(), aim));
         }
         if (!nuclear && at != null) spread(g, at);
         path(g, map, own, at, mouseX, mouseY);
