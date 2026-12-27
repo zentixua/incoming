@@ -31,6 +31,12 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * sent, or changed since, is drawn as it always was. Server thread; the copies are finished in the background.
  */
 final class AheadChunks {
+    private final int strike;
+
+    AheadChunks(int strike) {
+        this.strike = strike;
+    }
+
     private static final int PER_TICK = 6, REFRESH = 20;
 
     private record Built(UUID player, S2C.RuinAhead packet) {}
@@ -82,7 +88,7 @@ final class AheadChunks {
             // the biomes of the copy are the live chunk's own: only the blocks are changed
             if (plan.blocksToCopy(copy) < 0) return;
             ProtoChunk ruined = new ProtoChunk(chunk.getPos(), UpgradeData.EMPTY, copy, new ProtoChunkTicks<>(), new ProtoChunkTicks<>(), chunk.getHeightAccessorForGeneration(), biomes, null);
-            built.add(new Built(to, new S2C.RuinAhead(dimension, chunk.getPos().x, chunk.getPos().z, LodSections.ofCopy(ruined, sky))));
+            built.add(new Built(to, new S2C.RuinAhead(strike, dimension, chunk.getPos().x, chunk.getPos().z, LodSections.ofCopy(ruined, sky))));
         });
     }
 }

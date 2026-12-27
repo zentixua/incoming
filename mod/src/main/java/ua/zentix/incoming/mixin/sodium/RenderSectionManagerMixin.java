@@ -111,6 +111,11 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     }
 
     @Override
+    public void incoming$forget(long section) {
+        incoming$store.forget(section);
+    }
+
+    @Override
     public void incoming$drop() {
         // called first while the manager is being made
         if (incoming$store != null) incoming$store.drop();

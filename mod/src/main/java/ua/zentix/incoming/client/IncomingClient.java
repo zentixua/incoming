@@ -395,7 +395,6 @@ public final class IncomingClient {
             Replay.event("blast", live -> {
                 if (!live) return;
                 p.projectile().ifPresent(id -> FlightTracks.impact(id, p.pos()));
-                Quiet.strike(p.pos());
                 if (ownBlasts()) BlastEffects.blast(p);
                 ClientStrikeClouds.live(p);
             });
@@ -524,7 +523,7 @@ public final class IncomingClient {
         public void nukeCancelled(S2C.NukeCancelled p) {
             // a state change, not a one-shot: replayed on a seek it only removes warnings already gone
             Replay.event("nuke_cancelled", live -> ClientNuclear.cancelled(p));
-            RuinsAhead.clear("cancelled");
+            RuinsAhead.cancelled(p.strikes());
         }
 
         @Override
@@ -546,7 +545,7 @@ public final class IncomingClient {
         @Override
         public void nukeDetonation(S2C.NukeDetonation p) {
             Replay.event("nuke", live -> ClientNuclear.detonation(p, live));
-            if (!Replay.active()) Quiet.burst(p.detonation());
+            RuinsAhead.burst(p.strikeId());
         }
 
         @Override

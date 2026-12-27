@@ -15,6 +15,7 @@ import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.ticks.LevelChunkTicks;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.net.S2C;
 
@@ -39,8 +40,8 @@ public final class RuinsAhead {
     private static final int SETTLED_A_FRAME = 2;
     /** A chunk is built once its neighbours are here too, or after this, ns. */
     private static final long LONELY = 6_000_000_000L;
-    /** Dropped if the wave has not come by then, ns. */
-    private static final long LIFE = 3_600_000_000_000L;
+    /** So long after its strike's burst a chunk is kept, ns: the wave has passed all a player holds. */
+    private static final long AFTER_BURST = 30_000_000_000L;
 
     /** Builds sections of the second version; the renderer in use implements it ({@code mixin/sodium}). */
     public interface Builder {
@@ -53,6 +54,9 @@ public final class RuinsAhead {
         /** Whether a finished section waits here. */
         boolean incoming$holds(long section);
 
+        /** The section will not be shown. */
+        void incoming$forget(long section);
+
         void incoming$drop();
     }
 
@@ -60,19 +64,23 @@ public final class RuinsAhead {
     public static final class Twin {
         public final LevelChunk chunk;
         public final LodSections.Section[] sections;
+        private final int strike;
         private final long since = System.nanoTime();
+        /** When it is dropped; 0: its missile is still in flight. */
+        private long ends;
         private boolean planned;
         /** Section by section: the world's own blocks are these now. */
         final boolean[] real;
 
-        private Twin(LevelChunk chunk, LodSections.Section[] sections) {
+        private Twin(int strike, LevelChunk chunk, LodSections.Section[] sections) {
+            this.strike = strike;
             this.chunk = chunk;
             this.sections = sections;
             this.real = new boolean[sections.length];
         }
     }
 
-    private record Got(int x, int z, List<LodSections.Section> sections) {}
+    private record Got(int strike, int x, int z, List<LodSections.Section> sections) {}
 
     private static final ConcurrentLinkedQueue<Got> GOT = new ConcurrentLinkedQueue<>();
     private static final Long2ObjectOpenHashMap<Twin> TWINS = new Long2ObjectOpenHashMap<>();
@@ -103,8 +111,8 @@ public final class RuinsAhead {
     /** Network thread. */
     static void accept(S2C.RuinAhead p) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (!ON || builder == null || level == null || !level.dimension().location().equals(p.dimension())) return;
-        GOT.add(new Got(p.x(), p.z(), LodSections.read(p.sections(), level.registryAccess().registryOrThrow(Registries.BIOME))));
+        if (!ON || builder == null || level == null || Replay.active() || !level.dimension().location().equals(p.dimension())) return;
+        GOT.add(new Got(p.strike(), p.x(), p.z(), LodSections.read(p.sections(), level.registryAccess().registryOrThrow(Registries.BIOME))));
     }
 
     public static void clear(String why) {
@@ -125,6 +133,29 @@ public final class RuinsAhead {
         matched = differed = differing = putOff = 0;
     }
 
+    /** These strikes will not come. */
+    static void cancelled(List<Integer> strikes) {
+        GOT.removeIf(g -> strikes.contains(g.strike));
+        drop(t -> strikes.contains(t.strike));
+    }
+
+    /** The strike burst: what its wave has not brought soon is of no more use. */
+    static void burst(int strike) {
+        long ends = System.nanoTime() + AFTER_BURST;
+        for (Twin t : TWINS.values()) if (t.strike == strike && t.ends == 0) t.ends = ends;
+    }
+
+    private static void drop(java.util.function.Predicate<Twin> which) {
+        for (var all = TWINS.long2ObjectEntrySet().fastIterator(); all.hasNext(); ) {
+            var e = all.next();
+            Twin t = e.getValue();
+            if (!which.test(t)) continue;
+            ChunkPos at = t.chunk.getPos();
+            for (int i = 0; builder != null && i < t.sections.length; i++) builder.incoming$forget(SectionPos.asLong(at.x, t.chunk.getMinSection() + i, at.z));
+            all.remove();
+        }
+    }
+
     @Nullable
     public static Twin twin(int x, int z) {
         return TWINS.isEmpty() ? null : TWINS.get(ChunkPos.asLong(x, z));
@@ -132,7 +163,6 @@ public final class RuinsAhead {
 
     /** Once a frame, before the renderer asks for its sections. */
     public static void frame() {
-        Quiet.frame();
         ClientLevel level = Minecraft.getInstance().level;
         if (level != world) {
             clear("new world");
@@ -157,19 +187,19 @@ public final class RuinsAhead {
             next = next + 1 < WAITING.size() ? next + 1 : 0;
             long key = WAITING.getLong(next);
             Twin t = TWINS.get(key);
-            if (t == null || !ripe(key, t, now)) continue;
+            if (t != null && !ripe(key, t, now)) continue;
             WAITING.removeLong(next);
-            plan(level, t);
+            if (t != null) plan(level, t);
             break;
         }
         while (!TODO.isEmpty() && builder.incoming$room() && System.nanoTime() - now < 1_000_000) {
             long s = TODO.removeLong(TODO.size() - 1);
-            builder.incoming$ahead(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
+            if (twin(SectionPos.x(s), SectionPos.z(s)) != null) builder.incoming$ahead(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
         }
         if (now - lastReport > 5_000_000_000L) {
             lastReport = now;
             report("so far");
-            TWINS.values().removeIf(t -> now - t.since > LIFE);
+            drop(t -> t.ends != 0 && now - t.ends > 0);
         }
     }
 
@@ -190,7 +220,7 @@ public final class RuinsAhead {
         }
         LevelChunk chunk = new LevelChunk(level, new ChunkPos(g.x, g.z), UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0, blocks, null, null);
         long key = ChunkPos.asLong(g.x, g.z);
-        TWINS.put(key, new Twin(chunk, all));
+        TWINS.put(key, new Twin(g.strike, chunk, all));
         WAITING.add(key);
     }
 
@@ -231,6 +261,7 @@ public final class RuinsAhead {
         for (int i = 0; i < t.real.length; i++) {
             int n = differing(chunk.getSection(i), t.chunk.getSection(i));
             t.real[i] = n == 0;
+            if (n > 0 && t.ends != 0) builder.incoming$forget(SectionPos.asLong(chunk.getPos().x, min + i, chunk.getPos().z));
             if (!builder.incoming$holds(SectionPos.asLong(chunk.getPos().x, min + i, chunk.getPos().z))) continue;
             ruined++;
             if (n == 0) same++;

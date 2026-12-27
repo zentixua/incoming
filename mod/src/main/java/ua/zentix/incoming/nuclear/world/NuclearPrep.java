@@ -272,12 +272,13 @@ public final class NuclearPrep {
         /** Zone LOD copies from ready disk plans, into DH with front. */
         final FrontLods lods;
         /** Ruined chunks sent to players ahead of the wave. */
-        final AheadChunks ahead = new AheadChunks();
+        final AheadChunks ahead;
 
         Prep(int strike, long detonateTime, java.util.function.LongConsumer accounting) {
             this.strike = strike;
             this.detonateTime = detonateTime;
             this.lods = new FrontLods(strike, accounting);
+            this.ahead = new AheadChunks(strike);
             this.reads = new RuinInbox<>(accounting, READ_BYTES);
         }
     }

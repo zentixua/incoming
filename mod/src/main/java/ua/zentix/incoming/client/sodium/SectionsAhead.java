@@ -127,6 +127,10 @@ public final class SectionsAhead {
                 continue;
             }
             long key = out.render.getPosition().asLong();
+            if (RuinsAhead.twin(out.render.getChunkX(), out.render.getChunkZ()) == null) {
+                free(out);
+                continue;
+            }
             bytes += out.getResultSize();
             made++;
             ChunkBuildOutput old = held.put(key, out);
@@ -136,6 +140,11 @@ public final class SectionsAhead {
 
     public boolean holds(long section) {
         return held.containsKey(section);
+    }
+
+    public void forget(long section) {
+        ChunkBuildOutput out = held.remove(section);
+        if (out != null) forget(out);
     }
 
     /** The finished section, if its time has come. */
