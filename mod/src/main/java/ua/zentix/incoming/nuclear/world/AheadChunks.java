@@ -33,6 +33,7 @@ import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,8 +43,8 @@ import java.util.function.LongFunction;
 
 /**
  * The chunks a player holds go to them a second time as a wave will leave them, before it is there, a few a tick: the client builds their
- * picture at leisure and only shows it when the wave comes ({@code client/RuinsAhead}). While the missile flies the nearest to the player go
- * first; after the burst, foreseen or not, those the wave reaches first. Nothing depends on it: a chunk not sent, or changed since, is drawn as
+ * picture at leisure and only shows it when the wave comes ({@code client/RuinsAhead}). While the missile flies what falls the most to the
+ * eye goes first; after the burst, foreseen or not, those the wave reaches first. Nothing depends on it: a chunk not sent, or changed since, is drawn as
  * it always was. Server thread; the copies are finished in the background.
  */
 public final class AheadChunks {
@@ -140,7 +141,12 @@ public final class AheadChunks {
             if (plan != null && !has.has(c.toLong(), plan) && ChunkDelivery.whole(plan.changedBlocks())) found.add(c);
         });
         if (burst) found.sort((a, b) -> Long.compare(ScarQueue.due(d, b), ScarQueue.due(d, a)));
-        else found.sort((a, b) -> Integer.compare(b.distanceSquared(p.chunkPosition()), a.distanceSquared(p.chunkPosition())));
+        else {
+            // a tower far off before a wood close by: the client cuts what comes first the finest
+            Map<ChunkPos, Double> angle = new HashMap<>();
+            for (ChunkPos c : found) angle.put(c, (1 + plans.apply(c.toLong()).lowered()) / FarAhead.away(p, c.toLong()));
+            found.sort(Comparator.comparingDouble(angle::get));
+        }
         LongArrayList queue = new LongArrayList(found.size());
         for (ChunkPos c : found) queue.add(c.toLong());
         todo.put(p.getUUID(), queue);

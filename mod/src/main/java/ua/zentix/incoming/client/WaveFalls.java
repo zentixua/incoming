@@ -85,9 +85,9 @@ public final class WaveFalls {
     /** Pixels a block takes one block away, by the camera as it was in the last frame: a zoom makes everything finer that is cut while it lasts. */
     private static volatile double pixels = 1000;
 
-    /** Cells of 2^this blocks. The fuller the card, the coarser what comes next, and that is less and less to the eye: a city of any size fits. */
+    /** Cells of 2^this blocks. The fuller the card, the coarser what comes next, and that is less and less to the eye (the server sends the tallest on the screen first): a city of any size fits. */
     private static int coarse(Event e, double away) {
-        double cell = CELL / Math.max(.02, 1 - e.sweep.full());
+        double full = e.sweep.full(), cell = CELL / Math.max(.02, 1 - full * full);
         return Mth.clamp((int) Math.floor(Math.log(Math.max(1, away * cell / pixels)) / Math.log(2)), 0, 4);
     }
 
@@ -150,6 +150,8 @@ public final class WaveFalls {
         return t;
     });
     private static long report;
+    /** Tells twice a second how many faces the card draws; asking holds the frame up a little. */
+    private static final boolean COUNTED = Boolean.getBoolean("incoming.falls.count");
     /** The last strike that burst. */
     private static int burst = -1;
     /** For the lab: the pieces again from this moment after the burst, s; null: the game's own time. Kept as long as {@code keep}. */
@@ -244,7 +246,8 @@ public final class WaveFalls {
                 all.remove();
             }
         }
-        if (System.nanoTime() - report > 5_000_000_000L && !EVENTS.isEmpty()) {
+        if (System.nanoTime() - report > (COUNTED ? 500_000_000L : 5_000_000_000L) && !EVENTS.isEmpty()) {
+            if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}", seconds(e, partial), e.sweep.drawn());
             report = System.nanoTime();
             for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms; {}", e.near, e.far, e.late, e.waiting.size(), TODO.size(), ruined, ruining / 1_000_000, e.sweep);
         }

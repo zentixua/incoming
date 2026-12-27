@@ -91,7 +91,7 @@ final class FarAhead {
         for (Seen s : found.subList(Math.max(0, found.size() - CHOSEN), found.size())) todo.add(s.chunk);
     }
 
-    private static double away(ServerPlayer p, long chunk) {
+    static double away(ServerPlayer p, long chunk) {
         return Math.max(1, Math.hypot(p.getX() - (ChunkPos.getX(chunk) * 16 + 8), p.getZ() - (ChunkPos.getZ(chunk) * 16 + 8)));
     }
 
