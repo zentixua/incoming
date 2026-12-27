@@ -63,5 +63,5 @@ reference: a recording at a stated distance. Compare loudness over time (`ffmpeg
 and the recording spectra of `tools/build_sounds.py`, never a tuned gain.
 
 ## When it does not converge
-If a few rounds bring no measured progress, stop tweaking and find the cause with data (deep-debug skill); the
+If a few rounds bring no measured progress, stop tweaking and find the cause with data (deep-debug skill; a wrong picture: a captured frame first); the
 mechanism (something moving where the real thing stays) is the usual suspect.

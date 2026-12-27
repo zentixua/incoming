@@ -33,10 +33,20 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
 
 ## Client: FPS, graphics, shaders
 - `tools/dev_client.sh probe '<strike>' --profile` on the laptop's card: FPS and longest frame by second, what the threads did in long frames.
-- GPU time per pass: `LayerTimes` (F3); exact with `-Dincoming.fx.drain=true`. RenderDoc: `mod/run/renderdoc/`, `renderdoccmd -d "$PWD"`, its analysis outside
-  the nested KWin.
-- **A wrong pixel** (spot, hole, band, flicker): capture the frame, take the pixel's history and every term of the shader beside a good neighbour, name the term
-  that differs, then fix. Turning knobs and judging frames again is guessing.
+- GPU time per pass: `LayerTimes` (F3); exact with `-Dincoming.fx.drain=true`.
+- **A wrong pixel** (spot, hole, band, too dark, too thick): capture the frame with RenderDoc and ask it, a good neighbour beside; name the term that
+  differs, then fix. Turning knobs and judging frames again is guessing.
+  ```sh
+  export INCOMING_JAVA_WRAP="$(tools/renderdoc.sh wrap)"   # before the start of sandbox.sh or dev_client.sh; the first time it downloads RenderDoc
+  tools/renderdoc.sh take a.rdc                            # the running game's next frame
+  tools/renderdoc.sh ask a.rdc layers 322 195              # which draws changed this pixel, from what to what
+  tools/renderdoc.sh ask a.rdc at <event> 322 195          # that draw's shader, uniforms, and what its textures hold there
+  tools/renderdoc.sh ask a.rdc save <event> <texture> x.npy   # a whole texture or volume (the smoke's cells) as numbers
+  ```
+  It knows passes and textures, not strikes: whose smoke and how much was given is in the `[matter]` log lines. For a flicker or a jump take
+  the frames in a row (`take a.rdc 2`) and compare the same place in both.
+  Proven in the cloud in the vanilla sandbox; on the laptop's card and with a shader pack not tried yet.
+  On the CPU an answer takes minutes: a small window (`--size 640x360`). More (steps of a compute shader): RenderDoc's Python API, `run`.
 - More work or slower work on a thread: `perf stat --per-thread -e instructions:u,cycles:u` joined with the frame log.
 - A cloud that pops or vanishes: `tools/dev_client.sh smoke on`, against the source's law. AMD's compiler: `tools/amd_shader_check.py`.
 - Traps: Dynamic FPS caps at 15 after 300 s idle; `nukeDiag` costs 170-190 ms/s as the wave arrives; in single player the server shares the client's CPU.
