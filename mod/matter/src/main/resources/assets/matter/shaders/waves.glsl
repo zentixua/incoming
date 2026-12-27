@@ -19,3 +19,8 @@ vec4 ground(int k, vec2 q, out int kind) {
     }
     return s;
 }
+// presentation: in cells as wide as the crest of a front that throws is high its ridges and hollows are lost, and the dust ended in a line as straight as the horizon: there it lies in heaps, the highest
+// this many crests high (MatterEngine.HEAPED)
+const float HEAPED = 3.2;
+// How much of that holds in cells so wide, 0 to 1. th: thrown()
+float wide(vec4 th, float cell) { return th.y > 0. ? smoothstep(.4, 1., cell / th.z) : 0.; }

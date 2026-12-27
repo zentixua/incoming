@@ -47,8 +47,8 @@ final class Brick {
         near[13] = this;
     }
 
-    /** Whether it is dropped after a reading: full of blocks, empty, or without detail over its parent for {@code patience} steps and no neighbour's matter about to enter. */
-    boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && parent != null; }
+    /** Whether it is dropped after a reading: full of blocks, empty, or seen as its parent, without detail over it for {@code patience} steps and no neighbour's matter about to enter. */
+    boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && grain == 4 && parent != null; }
 
     /**
      * Clear air kept before matter that comes says more than the parent, whose wide cells spread that matter over it: seen as the parent it held a dark
@@ -56,8 +56,11 @@ final class Brick {
      */
     void kept() { if (empty && claimed) smooth = Math.min(smooth, 0); }
 
-    /** {@link #grain} after a reading. */
-    int turned() { return Math.clamp(grain + (smooth > 0 ? 1 : -1), 0, 4); }
+    /**
+     * {@link #grain} after a reading. Cells grow for all clouds together ({@link MatterEngine#tight}), so hundreds of bricks turn to their parents at once: within four readings, a fourth
+     * of a second, a cloud's outline and lumps were exchanged before the eye. It takes about a second, unless {@code hurried} (slots are short) or empty: that goes sooner.
+     */
+    int turned(boolean hurried) { return Math.clamp(grain + (smooth <= 0 ? -1 : hurried || idle > 0 || smooth % 4 == 0 ? 1 : 0), 0, 4); }
 
     int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0); }
 

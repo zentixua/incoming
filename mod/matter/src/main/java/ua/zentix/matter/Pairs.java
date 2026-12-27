@@ -5,16 +5,19 @@ package ua.zentix.matter;
  * picture the later solution has. The later one has to be there before its time, so the solver runs ahead of the time shown; a solution made waits for its turn.
  */
 final class Pairs {
-    /** Time, s, that the works of a step have where the frames share them: three frames at 60. A step of a tenth has no more, or a burst in standing smoke would wait for one begun long before it. */
+    /** Time, s, that the works of a step have at least where the frames share them: three frames at 60. A step of a tenth has no more there, or a burst in standing smoke would wait for one begun long before it. */
     static final double WORK = .05;
 
     private Pairs() {}
 
-    /** Seconds by which the solver's last step may begin after the time shown. Where every frame takes whole steps, {@code single} false, its last ends just after that time. */
-    static double lead(boolean single) { return single ? WORK : 0; }
+    /**
+     * Seconds by which the solver's last step may begin after the time shown. Where every frame takes whole steps, {@code single} false, its last ends just after that time. Where
+     * frames of {@code frame} s are longer than at 60 the works have three of them too, up to all the time of a step of {@code step}: at 30 a second one frame of three took a whole step, and was twice as long as the others.
+     */
+    static double lead(boolean single, double frame, double step) { return single ? Math.clamp(3 * frame, WORK, Math.max(step, WORK)) : 0; }
 
     /** Whether at {@code t} the step of {@code step} seconds from {@code end} on is due. */
-    static boolean begins(double t, double end, boolean single) { return end <= t + lead(single) + 1e-6; }
+    static boolean begins(double t, double end, double lead) { return end <= t + lead + 1e-6; }
 
     /**
      * Whether a step may begin at all. Where the frames share the works one that begins finishes the one before and takes the volumes of its solution: under load, where every
