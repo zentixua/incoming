@@ -91,7 +91,10 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   are held, and `submitSectionTask` hands one over when the real section came with the same blocks. One way for a flight and a sudden burst,
   only the time differs. Off: `-Dincoming.ahead.off=true`. One log line a strike: built, shown, came as foreseen, different. Pitfalls:
   - A twin or a neighbour that comes later puts out of date what was built with the older one (`Twin.version`, `Source.current`).
-  - A mark is put off only when what changed is the ruins as foreseen. After `SETTLE` a shown section is drawn again if something marked it, or if a
-    neighbour it was built with did not come (else a hole could stay at the edge).
+  - A mark is put off only when what changed is the ruins as foreseen, and Sodium's copy of that section is dropped all the same (`incoming$stale`), or a
+    neighbour is built from it. `SETTLE` later a shown section is compared with the world (`differs`: blocks at its sides, light, biomes) and drawn
+    again where it is not the same: the twin's light is that of one chunk alone (`CopyLight`).
+  - A held section goes when a block beside it changes after its chunk came (`outdated`; single blocks by `BlockChangedMixin`), else its picture has a hole there.
+  - The server's memory of what was sent is of one `BuildsAhead`: a new renderer, world or dimension says it again.
   - See-through sections and those with model data of block entities are not held: they are built when they come.
   - The server's lag stretches the wave's way: twins are dropped by the last chunk that came, not by the wave's time alone.

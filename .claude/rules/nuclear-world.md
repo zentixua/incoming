@@ -202,3 +202,4 @@ sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins lat
   what the client gets later, block for block: `RuinPlan.foresee` takes the chunk by the same rule as the ruins themselves (`current`: lamps out, flash, fire),
   and lamps are put out where the strike's blackout reaches (`AheadChunksGameTests`). A sudden burst sends only what the ruin workers planned before the
   wave: near the burst that is little, far from it most.
+  The copy has biomes of its own (`RuinPlan.copyWhole`): the world's container locks against a second thread and stops the game.

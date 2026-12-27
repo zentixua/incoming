@@ -8,6 +8,7 @@ import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.BuilderTaskOutput;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.ChunkBuildOutput;
+import net.caffeinemc.mods.sodium.client.render.chunk.compile.estimation.UploadResourceBudget;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkBuilder;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkJobResult;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.tasks.ChunkBuilderMeshingTask;
@@ -41,6 +42,7 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     @Shadow @Final private ChunkBuilder builder;
     @Shadow @Final private Long2ReferenceMap<RenderSection> sectionByPosition;
     @Shadow @Final private ConcurrentLinkedDeque<ChunkJobResult<? extends BuilderTaskOutput>> buildResults;
+    @Shadow @Final private ClonedChunkSectionCache sectionCache;
     @Shadow private int frame;
 
     @Shadow
@@ -56,6 +58,7 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
 
     @Inject(method = "destroy", at = @At("HEAD"))
     private void incoming$end(CallbackInfo ci) {
+        RuinsAhead.gone(this);
         incoming$store.drop();
     }
 
@@ -72,11 +75,13 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     }
 
     @Inject(method = "submitSectionTask", at = @At("HEAD"), cancellable = true, require = 1)
-    private void incoming$ready(@org.spongepowered.asm.mixin.injection.Coerce Object collector, RenderSection section, int type, @org.spongepowered.asm.mixin.injection.Coerce Object budget, boolean blocking, CallbackInfo ci) {
+    private void incoming$ready(@org.spongepowered.asm.mixin.injection.Coerce Object collector, RenderSection section, int type, UploadResourceBudget budget, boolean blocking, CallbackInfo ci) {
         if (section.isDisposed() || !ChunkUpdateTypes.isRebuild(type)) return;
         ChunkBuildOutput ready = incoming$store.take(level, section, frame);
         if (ready == null) return;
         buildResults.add(ChunkJobResult.successfully(ready));
+        // it is uploaded like any other
+        budget.consume(0, ready.getResultSize());
         section.setRunningJob(null);
         section.setLastSubmittedFrame(frame);
         section.clearPendingUpdate();
@@ -112,6 +117,11 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     @Override
     public void incoming$forget(long section) {
         incoming$store.forget(section);
+    }
+
+    @Override
+    public void incoming$stale(int x, int y, int z) {
+        sectionCache.invalidate(x, y, z);
     }
 
     @Override

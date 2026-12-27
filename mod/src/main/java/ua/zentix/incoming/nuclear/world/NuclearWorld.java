@@ -738,7 +738,7 @@ public final class NuclearWorld {
             Incoming.LOG.error("Ruin preparation failed with an exception; dropped", e);
             prep.clear(level, scars);
         }
-        sendAhead(level, now);
+        sendAhead(level, now, clock);
         long falloutStart = System.nanoTime();
         lastPrepNanos = falloutStart - prepStart;
         try {
@@ -760,11 +760,11 @@ public final class NuclearWorld {
     }
 
     /** Chunks the waves have still to reach, to those who will see them ({@link AheadChunks}). */
-    private void sendAhead(ServerLevel level, long now) {
+    private void sendAhead(ServerLevel level, long now, WorkClock clock) {
         ahead.removeIf(a -> now > a.last);
         for (Ahead a : ahead) {
             RuinContext ctx = ruins.get(a.d.id());
-            if (ctx != null) a.chunks.tick(level, a.d, true, c -> scars.planned(ctx, a.d, c), now);
+            if (ctx != null) a.chunks.tick(level, a.d, true, c -> scars.planned(ctx, a.d, c), now, clock);
         }
     }
 

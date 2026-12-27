@@ -5,10 +5,12 @@ import io.netty.util.AttributeKey;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.Util;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -17,6 +19,7 @@ import net.minecraft.world.ticks.ProtoChunkTicks;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.grid.Blackouts;
@@ -28,6 +31,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.strike.StrikeRules;
 import ua.zentix.incoming.work.ChunkDelivery;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -43,20 +47,30 @@ import java.util.function.LongFunction;
  * it always was. Server thread; the copies are finished in the background.
  */
 public final class AheadChunks {
-    /** Chunks a player is sent a tick. */
+    /** Chunks copied a tick. */
     private static final int PER_TICK = 6;
     /** Ticks between two looks for newly planned chunks, in flight and after the burst. */
     private static final int REFRESH = 20, REFRESH_BURST = 4;
     /** A chunk whose wave is nearer than this, ticks, is left to the wave: its picture would not be ready. */
     private static final int LATE = 10;
-    /** The player's client builds ahead ({@link C2S.BuildsAhead}). */
-    private static final AttributeKey<Boolean> BUILDS = AttributeKey.valueOf(Incoming.MOD_ID + ":builds_ahead");
+    /** Of these, while the wave's own work has filled the tick. */
+    private static final int PER_TICK_BUSY = 2;
+    /** How often the player's client has begun to build ahead: it starts from nothing each time ({@link C2S.BuildsAhead}); null: it does not. */
+    private static final AttributeKey<Integer> BUILDS = AttributeKey.valueOf(Incoming.MOD_ID + ":builds_ahead");
 
-    private record Built(UUID player, S2C.RuinAhead packet) {}
+    private record Built(List<UUID> players, S2C.RuinAhead packet) {}
+
+    /** What one client was sent since its {@code start}. The plans are the server's to keep, not ours. */
+    private record Sent(int start, Long2ObjectOpenHashMap<WeakReference<RuinPlan>> chunks) {
+        boolean has(long chunk, RuinPlan plan) {
+            WeakReference<RuinPlan> had = chunks.get(chunk);
+            return had != null && had.get() == plan;
+        }
+    }
 
     private final int strike;
     /** By player: the chunks they were sent, with the ruins those had. */
-    private final Map<UUID, Long2ObjectOpenHashMap<RuinPlan>> sent = new HashMap<>();
+    private final Map<UUID, Sent> sent = new HashMap<>();
     /** By player: chunks to send, the first at the end. */
     private final Map<UUID, LongArrayList> todo = new HashMap<>();
     private final ConcurrentLinkedQueue<Built> built = new ConcurrentLinkedQueue<>();
@@ -68,47 +82,62 @@ public final class AheadChunks {
         this.strike = strike;
     }
 
-    /** The client reported on world entry that it builds ahead. */
+    /** The client reported that it builds ahead, from nothing: it entered the world, another dimension, or made its renderer anew. */
     public static void builds(C2S.BuildsAhead packet, IPayloadContext context) {
-        context.connection().channel().attr(BUILDS).set(true);
+        var starts = context.connection().channel().attr(BUILDS);
+        Integer had = starts.get();
+        starts.set(had == null ? 1 : had + 1);
     }
 
-    private static boolean builds(ServerPlayer p) {
+    @Nullable
+    private static Integer builds(ServerPlayer p) {
         Channel channel = p.connection.getConnection().channel();
-        return channel != null && Boolean.TRUE.equals(channel.attr(BUILDS).get());
+        return channel == null ? null : channel.attr(BUILDS).get();
     }
 
     /**
      * @param d     where and how strong; its time only counts after the {@code burst}
      * @param plans a chunk's ruins where they are ready
      */
-    void tick(ServerLevel level, Detonation d, boolean burst, LongFunction<RuinPlan> plans, long now) {
+    void tick(ServerLevel level, Detonation d, boolean burst, LongFunction<RuinPlan> plans, long now, WorkClock clock) {
         for (Built b; (b = built.poll()) != null; ) {
-            if (level.getServer().getPlayerList().getPlayer(b.player) instanceof ServerPlayer p) PacketDistributor.sendToPlayer(p, b.packet);
+            for (UUID to : b.players) if (level.getServer().getPlayerList().getPlayer(to) instanceof ServerPlayer p && p.level() == level) PacketDistributor.sendToPlayer(p, b.packet);
         }
         if (now >= next || burst != this.burst) {
             this.burst = burst;
             next = now + (burst ? REFRESH_BURST : REFRESH);
-            for (ServerPlayer p : level.players()) if (builds(p)) find(p, d, plans, now);
+            todo.clear();
+            for (ServerPlayer p : level.players()) find(p, d, plans, now);
         }
-        for (ServerPlayer p : level.players()) {
-            LongArrayList queue = todo.get(p.getUUID());
-            for (int i = 0; i < PER_TICK && queue != null && !queue.isEmpty(); i++) send(level, p, queue.popLong(), d, plans, now);
+        // the players' first ones in turn: the copies cost the tick the same for one player and for many
+        int left = PER_TICK;
+        for (boolean any = true; any; ) {
+            any = false;
+            for (LongArrayList queue : todo.values()) {
+                if (left <= 0 || left <= PER_TICK - PER_TICK_BUSY && !clock.canStart()) return;
+                if (queue.isEmpty()) continue;
+                any = true;
+                if (send(level, queue.popLong(), d, plans, now)) left--;
+            }
         }
     }
 
     /** Chunks the player holds whose ruins are planned and that would go whole. */
     private void find(ServerPlayer p, Detonation d, LongFunction<RuinPlan> plans, long now) {
-        Long2ObjectOpenHashMap<RuinPlan> had = sent.computeIfAbsent(p.getUUID(), u -> new Long2ObjectOpenHashMap<>());
+        Integer start = builds(p);
+        if (start == null) return;
+        Sent had = sent.get(p.getUUID());
+        if (had == null || had.start != start) sent.put(p.getUUID(), had = new Sent(start, new Long2ObjectOpenHashMap<>()));
         // the client forgets what it no longer holds
-        had.keySet().removeIf(c -> !p.getChunkTrackingView().contains(ChunkPos.getX(c), ChunkPos.getZ(c)));
+        had.chunks.keySet().removeIf(c -> !p.getChunkTrackingView().contains(ChunkPos.getX(c), ChunkPos.getZ(c)));
+        Sent has = had;
         List<ChunkPos> found = new ArrayList<>();
         p.getChunkTrackingView().forEach(c -> {
             // the chunk itself is still to go: its ruins would come to nobody
             if (burst && ScarQueue.due(d, c) - now <= LATE || p.connection.chunkSender.isPending(c.toLong())) return;
             RuinPlan plan = plans.apply(c.toLong());
             // planned anew: what was sent is no longer what will come
-            if (plan != null && plan != had.get(c.toLong()) && ChunkDelivery.whole(plan.changedBlocks())) found.add(c);
+            if (plan != null && !has.has(c.toLong(), plan) && ChunkDelivery.whole(plan.changedBlocks())) found.add(c);
         });
         if (burst) found.sort((a, b) -> Long.compare(ScarQueue.due(d, b), ScarQueue.due(d, a)));
         else found.sort((a, b) -> Integer.compare(b.distanceSquared(p.chunkPosition()), a.distanceSquared(p.chunkPosition())));
@@ -117,22 +146,29 @@ public final class AheadChunks {
         todo.put(p.getUUID(), queue);
     }
 
-    private void send(ServerLevel level, ServerPlayer p, long key, Detonation d, LongFunction<RuinPlan> plans, long now) {
+    /** To all who hold the chunk and lack it; false: nothing to copy. */
+    private boolean send(ServerLevel level, long key, Detonation d, LongFunction<RuinPlan> plans, long now) {
         ChunkPos pos = new ChunkPos(key);
         long due = burst ? ScarQueue.due(d, pos) : -1;
-        if (burst && due - now <= LATE) return;
-        RuinPlan plan = plans.apply(key);
-        LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
-        if (plan == null || chunk == null || sent.get(p.getUUID()).put(key, plan) == plan) return;
-        Copy copy = Copy.of(level, chunk, plan, dark(level, d, pos, due));
-        if (copy == null) return;
+        RuinPlan plan = burst && due - now <= LATE ? null : plans.apply(key);
+        LevelChunk chunk = plan == null ? null : level.getChunkSource().getChunkNow(pos.x, pos.z);
+        if (chunk == null) return false;
+        List<UUID> to = new ArrayList<>();
+        for (ServerPlayer p : level.players()) {
+            Sent had = sent.get(p.getUUID());
+            if (had == null || had.has(key, plan) || !p.getChunkTrackingView().contains(pos) || p.connection.chunkSender.isPending(key)) continue;
+            had.chunks.put(key, new WeakReference<>(plan));
+            to.add(p.getUUID());
+        }
+        Copy copy = to.isEmpty() ? null : Copy.of(level, chunk, plan, dark(level, d, pos, due));
+        if (copy == null) return false;
         var dimension = level.dimension().location();
-        UUID to = p.getUUID();
         int ticks = burst ? (int) (due - now) : -1;
         Util.backgroundExecutor().execute(() -> {
             byte[] sections = copy.ruined();
             if (sections != null) built.add(new Built(to, new S2C.RuinAhead(strike, ticks, dimension, pos.x, pos.z, sections)));
         });
+        return true;
     }
 
     /** Whether the lamps of the chunk are out when its ruins come: the strike's blackout runs ahead of its wave. */
@@ -148,24 +184,28 @@ public final class AheadChunks {
         static Copy of(ServerLevel level, LevelChunk chunk, RuinPlan plan, boolean dark) {
             if (dark && PowerGrid.get(level).keepsLit(chunk.getPos().x, chunk.getPos().z, Blackouts.now(level)) != null) return null;
             LevelChunkSection[] live = chunk.getSections(), copy = new LevelChunkSection[live.length];
-            for (int i = 0; i < live.length; i++) copy[i] = RuinPlan.copyOf(live[i]);
+            var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+            for (int i = 0; i < live.length; i++) copy[i] = RuinPlan.copyWhole(live[i], biomes);
             return new Copy(chunk, copy, plan, plan.flashOf(chunk), RuinPlan.lit(chunk), dark, level.dimensionType().hasSkyLight());
         }
 
         /** The blocks as the wave leaves them; false where the chunk is not what its ruins were planned for. Any thread, once. */
         boolean foresee() {
-            if (!plan.foresee(sections, flash, lit)) return false;
+            if (!plan.foresee(sections, flash, lit, biomes(), chunk.getMinSection())) return false;
             if (dark) ChunkLights.darken(sections, ChunkLights.litLamps(sections));
             return true;
         }
 
-        /** The same with its light, as bytes; the biomes stay the live chunk's own. */
+        private Registry<Biome> biomes() {
+            return chunk.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
+        }
+
+        /** The same with its light, as bytes. */
         @Nullable
         private byte[] ruined() {
             if (!foresee()) return null;
-            var biomes = chunk.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
             return LodSections.ofCopy(new ProtoChunk(chunk.getPos(), UpgradeData.EMPTY, sections, new ProtoChunkTicks<>(), new ProtoChunkTicks<>(),
-                    chunk.getHeightAccessorForGeneration(), biomes, null), sky);
+                    chunk.getHeightAccessorForGeneration(), biomes(), null), sky);
         }
     }
 }

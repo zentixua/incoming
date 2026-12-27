@@ -6,10 +6,13 @@ import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.UpgradeData;
@@ -46,6 +49,8 @@ public final class RuinsAhead {
     private static final long SETTLE = 4_000_000_000L;
     /** Such sections drawn a frame. */
     private static final int SETTLED_A_FRAME = 2;
+    /** Sections looked at for it a frame. */
+    private static final int LOOKED_A_FRAME = 8;
     /** A chunk is built once its neighbours are here too, or after this, ns; sooner where the wave is near ({@link #ripe}). */
     private static final long LONELY = 6_000_000_000L;
     /** So long after its wave a chunk is kept, ns, and after the last chunk that came: a busy server brings the ruins late. */
@@ -67,6 +72,9 @@ public final class RuinsAhead {
 
         /** The section will not be shown. */
         void incoming$forget(long section);
+
+        /** The world's section changed though it is not drawn anew now: what is built beside it must not take an old copy of it. */
+        void incoming$stale(int x, int y, int z);
 
         void incoming$drop();
     }
@@ -137,7 +145,7 @@ public final class RuinsAhead {
 
     private RuinsAhead() {}
 
-    /** On world entry: tell the server whether chunks are of use here. */
+    /** Tell the server that chunks are of use here, and that none is held: on world entry and with each new renderer. */
     static void login() {
         if (ON && ModList.get().isLoaded("sodium") && !Replay.active()) PacketDistributor.sendToServer(new C2S.BuildsAhead());
     }
@@ -148,6 +156,16 @@ public final class RuinsAhead {
         MARKED.clear();
         clear();
         builder = b;
+        if (Minecraft.getInstance().getConnection() != null) login();
+    }
+
+    /** The renderer is no more, nor may be its world. */
+    public static void gone(Builder b) {
+        if (builder != b) return;
+        MARKED.clear();
+        clear();
+        builder = null;
+        world = null;
     }
 
     /** Network thread. */
@@ -238,7 +256,7 @@ public final class RuinsAhead {
         last = now;
         long budget = Math.max(A_FRAME, frameTime / SHARE);
         for (Got g; (g = GOT.poll()) != null; news = now) put(level, g);
-        settle(now);
+        settle(level, now);
         if (TWINS.isEmpty()) return;
         for (var it = WAITING.iterator(); it.hasNext() && System.nanoTime() - now < budget; ) {
             long key = it.nextLong();
@@ -276,39 +294,71 @@ public final class RuinsAhead {
         clear();
     }
 
-    /** What was put off is drawn, where something did change, or where a neighbour the picture was built with did not come. */
-    private static void settle(long now) {
-        for (int drawn = 0; drawn < SETTLED_A_FRAME && !LATER.isEmpty() && LATER.get(LATER.firstLongKey()) - now <= 0; ) {
+    /** What was put off is drawn where the section shown is not what the world is now. */
+    private static void settle(ClientLevel level, long now) {
+        int drawn = 0;
+        for (int looked = 0; looked < LOOKED_A_FRAME && drawn < SETTLED_A_FRAME && !LATER.isEmpty() && LATER.get(LATER.firstLongKey()) - now <= 0; looked++) {
             long s = LATER.firstLongKey();
             LATER.removeFirstLong();
             boolean shown = SHOWN.remove(s), marked = MARKED.remove(s);
-            if (!marked && !(shown && alone(s))) continue;
+            if (!marked && !(shown && differs(level, s))) continue;
             dirty(s);
             drawn++;
         }
     }
 
-    private static boolean alone(long s) {
+    /** Whether something in the section or round it is not as in the second version it was built from: blocks at its side, light that reaches it, colours. */
+    private static boolean differs(ClientLevel level, long s) {
+        int x = SectionPos.x(s), y = SectionPos.y(s), z = SectionPos.z(s);
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-            Twin n = twin(SectionPos.x(s) + dx, SectionPos.z(s) + dz);
-            if (n == null) continue;
-            int i = SectionPos.y(s) - n.chunk.getMinSection();
-            for (int y = Math.max(0, i - 1); y <= Math.min(n.real.length - 1, i + 1); y++) if (!n.real[y]) return true;
+            Twin t = twin(x + dx, z + dz);
+            LevelChunk live = t == null ? null : live(level, t);
+            if (live == null) continue;
+            for (int dy = -1; dy <= 1; dy++) {
+                int i = y + dy - live.getMinSection(), side = SectionMarks.bit(-dx, -dy, -dz);
+                if (i < 0 || i >= t.sections.length) continue;
+                if ((changed(live.getSection(i), t.chunk.getSection(i)) & side) != 0) return true;
+                SectionPos at = SectionPos.of(x + dx, y + dy, z + dz);
+                LodSections.Section was = t.sections[i];
+                if ((lit(level, LightLayer.BLOCK, at, was == null ? null : was.blockLight()) & side) != 0) return true;
+                if (was != null && (lit(level, LightLayer.SKY, at, was.skyLight()) & side) != 0) return true;
+            }
+        }
+        return repainted(level, x, y, z);
+    }
+
+    /** What the world's light touches where it is not that of the second version; null there: dark. */
+    private static int lit(ClientLevel level, LightLayer type, SectionPos at, @Nullable DataLayer was) {
+        DataLayer now = level.getLightEngine().getLayerListener(type).getDataLayerData(at);
+        // over the highest blocks the world keeps no layer of the sky: it is full there
+        if (now == null) now = type == LightLayer.SKY ? new DataLayer(15) : new DataLayer();
+        return SectionMarks.light(was, now, true);
+    }
+
+    /** Whether the section has something coloured and the biomes that colour it are not those it was built with. */
+    public static boolean repainted(ClientLevel level, int x, int y, int z) {
+        if (!new SectionMarks.Coloured(level).redrawn(x, y, z, false)) return false;
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+            Twin t = twin(x + dx, z + dz);
+            LevelChunk live = t == null ? null : live(level, t);
+            if (live != null && !SectionMarks.sameBiomes(live.getSection(y - live.getMinSection()).getBiomes(), t.chunk.getSection(y - live.getMinSection()).getBiomes())) return true;
         }
         return false;
     }
 
     private static void put(ClientLevel level, Got g) {
+        S2C.RuinAhead p = g.packet;
+        ChunkPos at = new ChunkPos(p.x(), p.z());
+        LevelChunk here = level.getChunkSource().getChunk(at.x, at.z, false);
         LodSections.Section[] all = new LodSections.Section[level.getSectionsCount()];
         LevelChunkSection[] blocks = new LevelChunkSection[all.length];
         for (LodSections.Section s : g.sections) {
             int i = s.y() - level.getMinSection();
             if (i < 0 || i >= all.length) continue;
             all[i] = s;
-            blocks[i] = s.blocks();
+            // a section of air comes without its biomes, and they colour what is beside it
+            blocks[i] = here != null && s.blocks().hasOnlyAir() ? new LevelChunkSection(s.blocks().getStates(), here.getSection(i).getBiomes()) : s.blocks();
         }
-        S2C.RuinAhead p = g.packet;
-        ChunkPos at = new ChunkPos(p.x(), p.z());
         Twin t = new Twin(p.strike(), new LevelChunk(level, at, UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0, blocks, null, null), all);
         if (p.ticks() >= 0) t.comes(g.at + p.ticks() * 50_000_000L);
         else if (burst != null && burstStrike == p.strike()) timed(t);
@@ -436,14 +486,36 @@ public final class RuinsAhead {
      * store, or will be when its own chunk comes.
      */
     public static boolean later(int x, int y, int z, int fromX, int fromY, int fromZ) {
-        if (TWINS.isEmpty() || !came(fromX, fromY, fromZ)) return false;
+        if (TWINS.isEmpty()) return false;
         long s = SectionPos.asLong(x, y, z);
+        if (!came(fromX, fromY, fromZ)) {
+            outdated(x, y, z, fromX, fromZ);
+            return false;
+        }
         if (!SHOWN.contains(s)) {
             if (builder == null || !builder.incoming$holds(s) || due(x, y, z)) return false;
             // its own chunk is still to come; if it never does, the mark is not lost
             LATER.putIfAbsent(s, System.nanoTime() + SETTLE);
+            MARKED.add(s);
         }
-        MARKED.add(s);
+        builder.incoming$stale(x, y, z);
         return true;
+    }
+
+    /** One block changed: what waits beside it was built with the old one. */
+    public static void blockChanged(BlockPos pos) {
+        if (TWINS.isEmpty()) return;
+        int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
+        for (int x = pos.getX() - 1 >> 4; x <= pos.getX() + 1 >> 4; x++) for (int z = pos.getZ() - 1 >> 4; z <= pos.getZ() + 1 >> 4; z++) {
+            for (int y = pos.getY() - 1 >> 4; y <= pos.getY() + 1 >> 4; y++) outdated(x, y, z, cx, cz);
+        }
+    }
+
+    /** Something changed in chunk {@code fromX, fromZ} that was not foreseen; where its ruins are still to come it does not count, they bring their own blocks. */
+    private static void outdated(int x, int y, int z, int fromX, int fromZ) {
+        Twin from = twin(fromX, fromZ), t = twin(x, z);
+        if (t == null || from != null && !from.arrived) return;
+        int i = y - t.chunk.getMinSection();
+        if (i >= 0 && i < t.sections.length) forget(t, i);
     }
 }

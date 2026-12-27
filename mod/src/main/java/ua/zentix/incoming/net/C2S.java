@@ -191,7 +191,7 @@ public final class C2S {
         }
     }
 
-    /** On world entry: this client can build the picture of ruins before their wave comes ({@code client/RuinsAhead}); others are not sent them. */
+    /** On world entry, in another dimension and with a new renderer: this client can build the picture of ruins before their wave comes ({@code client/RuinsAhead}); others are not sent them. */
     public record BuildsAhead() implements CustomPacketPayload {
         public static final Type<BuildsAhead> TYPE = new Type<>(Incoming.id("builds_ahead"));
         public static final StreamCodec<ByteBuf, BuildsAhead> CODEC = StreamCodec.unit(new BuildsAhead());
