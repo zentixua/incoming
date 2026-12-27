@@ -95,6 +95,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   trickle while unknown. One share a frame, not a tick, for a slow frame owes several (`ClientNuclear.surveys`; every tick of a
   replay's export): below 20 FPS their tick counts are frames. All reads share `TICK_BUDGET` (`SurveyQueue.share`); exempt first passes or full rereads cost
   ~3 ms a tick with 11 detonations (`SurveyCostProbeTest`). A new terrain source must report changes and first data.
+- Nuclear work that can wait a tick (torn blocks taking off, ground surveys) takes what the tick leaves of `ClientNuclear.TICK_NANOS`; the
+  pall's map over land is surveyed from the 3rd second and filled by a worker (readers keep the last whole map).
 
 ## Debris, water, flash marks
 - Debris is cosmetic: `S2C.NukeDebris` to chunk viewers on the ruin tick; `WaveEvents` admits each sample and dispatches

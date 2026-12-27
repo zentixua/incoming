@@ -113,7 +113,7 @@ public final class ClientNuclear {
             this.pall.motion(this::motionTicksAt);
             this.storm = known == null ? new FireStorm(d, pall) : known.storm;
             if (known == null) NukeWater.resolve(this, Minecraft.getInstance().level);
-            this.ground = known == null ? new PallGround(d, pall) : known.ground;
+            this.ground = known == null ? new PallGround(d, pall, 0, net.minecraft.Util.backgroundExecutor()) : known.ground;
             this.sounds = new NukeSounds.Schedule(this);
         }
 
@@ -133,7 +133,7 @@ public final class ClientNuclear {
         }
 
         private void deliverPieces() {
-            if (events.pending()) events.drain(ticks(0), (batch, pieces) -> {
+            if (events.pending()) events.drain(ticks(0), () -> left() > 0, (batch, pieces) -> {
                 NukeDust.debris(this, batch, pieces);
                 sounds.scatter(batch, pieces);
             }, DIAG ? (batch, due) -> eventTrace(this, batch, due, "drop", "drawn_late") : null);
@@ -770,13 +770,13 @@ public final class ClientNuclear {
                        @Nullable FarTerrain.Water hard) {
         if (all.size() > 1) all.sort(Comparator.comparingDouble(a -> a.ticks(0)));
         int left = PallGround.TICK_BUDGET;
-        long began = System.nanoTime();
+        long began = System.nanoTime(), time = Math.min(PallGround.TICK_NANOS, left());
         for (int i = 0, n = all.size(); i < n; i++) {
             Active a = all.get(i);
             double wall = a.wall.reach(a.seconds(0));
             double seen = Math.hypot(eye.x - a.d.burst().x, eye.z - a.d.burst().z);
             left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, SurveyQueue.share(left, i, n, PallGround.PER_TICK),
-                    (PallGround.TICK_NANOS - (System.nanoTime() - began)) / (n - i));
+                    (time - (System.nanoTime() - began)) / (n - i));
         }
     }
 
@@ -804,6 +804,21 @@ public final class ClientNuclear {
 
     private static long ticks;
 
+    /**
+     * What can wait a tick (torn blocks taking off, surveys of the ground) gets what the rest of the nuclear tick leaves of this, ns: over a city the first
+     * seconds bring hundreds of torn blocks, echoes and surveys at once, and each part's own share still adds up to a long frame.
+     */
+    static final long TICK_NANOS = 1_500_000;
+    private static long tickBegan;
+
+    /** Time left of {@link #TICK_NANOS} in this tick, ns; none left: below zero. */
+    static long left() {
+        return TICK_NANOS - (System.nanoTime() - tickBegan);
+    }
+
+    /** Over land the pall's ground is surveyed from this age, ticks. */
+    private static final int SURVEYED_FROM = 60;
+
     /** This tick is the first of its frame. */
     private static boolean fresh;
     private static long frame;
@@ -822,6 +837,7 @@ public final class ClientNuclear {
     }
 
     public static void tick() {
+        tickBegan = System.nanoTime();
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
@@ -847,7 +863,8 @@ public final class ClientNuclear {
             // water under epicenter before pall map: map fills unknowns from it
             NukeWater.resolve(a, level);
             double wall = a.wall.reach(a.seconds(0));
-            if (a.pall.visible(a.ticks(0)) || wall > 0) {
+            // over land the first map is right as it is, and what the survey adds (ash, muffling, spray) comes with the wave: the first seconds have enough to do
+            if ((a.pall.visible(a.ticks(0)) || wall > 0) && (a.overWater() || a.ticks(0) >= SURVEYED_FROM)) {
                 SURVEYS.add(a);
             }
             // firestorm tornadoes follow terrain beneath them

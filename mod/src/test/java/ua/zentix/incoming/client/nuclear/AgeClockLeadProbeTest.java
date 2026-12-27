@@ -43,7 +43,7 @@ class AgeClockLeadProbeTest {
     }
 
     private static void drain(WaveEvents events, double shown, int[] scatter, int[] expired, double[] maxScatter) {
-        events.drain(shown, (batch, pieces) -> {
+        events.drain(shown, () -> true, (batch, pieces) -> {
             for (var p : pieces) {
                 double lag = shown - p.pos().getX();
                 assertTrue(lag >= 0 && lag <= 20, "scattered at " + lag);

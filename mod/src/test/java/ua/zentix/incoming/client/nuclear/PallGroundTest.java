@@ -79,6 +79,28 @@ class PallGroundTest {
      *  deadline: the column and the wave have already risen, the pall should not remain dust for a second.
      */
     @Test
+    void aMapIsSeenWholeOrNotYet() {
+        java.util.List<Runnable> worker = new java.util.ArrayList<>();
+        PallField pall = new PallField(GROUND);
+        PallGround away = new PallGround(GROUND, pall, 0, worker::add), here = new PallGround(GROUND, pall);
+        double half = away.half(), far = 2 * half;
+        Sightline.Heights slope = (x, z) -> 109 + x / 100.;
+        surveyAll(here, slope);
+        surveyAll(away, slope);
+        away.survey(0, far, 0, slope, null);
+        assertEquals(half, away.half(), "the old bounds stay with the old map");
+        assertEquals(0, away.at(400, 0), 1e-6);
+        for (int i = 0; i < 3; i++) {
+            while (!worker.isEmpty()) worker.removeFirst().run();
+            away.survey(0, far, 0, slope, null);
+        }
+        assertTrue(away.half() >= far);
+        here.survey(0, far, 0, slope, null);
+        assertEquals(here.at(400, 0), away.at(400, 0), 1e-3);
+        assertTrue(away.at(400, 0) > 1);
+    }
+
+    @Test
     void unknownWaterIsWhatIsUnderTheBurst() {
         PallField pall = new PallField(GROUND);
         PallGround g = new PallGround(GROUND, pall);
