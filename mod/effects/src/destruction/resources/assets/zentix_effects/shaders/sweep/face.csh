@@ -41,6 +41,8 @@ void main() {
     float area = length(n);
     if (area < 1e-6) return;
     n /= area;
+    // a pane at the very eye would fill the screen with its frame
+    if (!all && stage == 2 && o.look.y < .99 && dot(mid, mid) < 25) return;
     if (!all) {
         if (dot(n, mid) >= 0) return;
         float r = length(p[0] - mid);
