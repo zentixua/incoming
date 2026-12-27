@@ -65,6 +65,13 @@ class MatterSourceTest {
         return Jets.of(motor, path, g, 0, 0.4, seed);
     }
 
+    /** Walls a nuclear wave breaks give dust of the wave's own colour: pale as a crater's it stood over the houses as white cotton. */
+    @Test
+    void brokenWallsDustIsOfTheWavesColour() {
+        for (Ground g : List.of(Ground.TOWN, Ground.STONE, Ground.BRICK, Ground.WOOD))
+            for (Emitter e : Breach.of(g, 20, 2, 3, 1, 12, 5, 7).emitters()) assertEquals(GroundWave.dust(g), e.dust());
+    }
+
     private static final List<ToDoubleFunction<Amounts>> PARTS = List.of(Amounts::soot, Amounts::fine, Amounts::coarse, Amounts::mist, Amounts::grains,
             Amounts::heat, Amounts::gas, Amounts::pushX, Amounts::pushY, Amounts::pushZ, Amounts::outward);
 
