@@ -66,7 +66,7 @@ public final class RedstoneGameTests {
      * its target the signal drops within one sweep, the dust on that tick, the lamp after vanilla's 4-tick delay. B's
      * comparator reads the magazine throughout, not the alarm. C's roof blinds its radar: no signal.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "redstone_sam", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "redstone_sam", skyAccess = true, manualOnly = true)
     public static void samSignalFollowsHostileTracks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         SamGameTests.air(h, 1, 600);

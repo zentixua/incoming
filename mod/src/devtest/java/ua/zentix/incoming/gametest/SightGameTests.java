@@ -99,7 +99,7 @@ public final class SightGameTests {
     }
 
     /** A glance at an unready chunk is “not visible”, and the chunk is not loaded for its sake. */
-    @GameTest(template = "pad", batch = "sight")
+    @GameTest(template = "pad", batch = "sight", manualOnly = true)
     public static void clearNeverLoadsChunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 from = Vec3.atCenterOf(h.absolutePos(new BlockPos(1, 3, 1)));

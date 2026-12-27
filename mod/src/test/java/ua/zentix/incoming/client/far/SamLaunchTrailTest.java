@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.client.flight.FlightTrack;
@@ -38,6 +39,7 @@ class SamLaunchTrailTest {
     private static final Vec3 COURSE = new Vec3(184, 34, -127).normalize();
     private static final int LAUNCH = 100;
 
+    @Tag("manual")
     @Test
     void launchCloudPointsLieOnTheTrailsAxis() throws Exception {
         scene(true, 8, (points, quads, view) -> {

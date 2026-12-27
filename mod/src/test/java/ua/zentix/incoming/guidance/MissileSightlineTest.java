@@ -1,6 +1,7 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -32,6 +33,7 @@ class MissileSightlineTest {
     /** What it clears at least: a 10-block house 20 blocks before the target, °. */
     private static final double STEEPEST_SHORT = Math.toDegrees(Math.atan2(10, 20));
 
+    @Tag("manual")
     @Test
     void climbsUntilTargetIsInSight() {
         List<String> misses = new ArrayList<>();

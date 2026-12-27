@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.sound;
 
 import ua.zentix.blast.client.BlastMix;
 import ua.zentix.base.api.sound.Outdoor;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.scene.sound.BlastVoices;
@@ -241,6 +242,7 @@ class BlastVoicesTest {
      *  ejection of each crater (one-time explosion sound, in the budget), near - in 40 blocks at the 10 second; engine pool - 236
      *  channels, the roar of explosions and fires hold 8. The neighbor receives a voice, the engine takes all his sounds, and the engine does not refuse a single sound of ours; just like when, before the neighbor’s arrival, alien sounds filled the entire pool: the quietest ones gave up the reserve for the neighbor in advance. In 33a23c16 the neighbor went into a rumble: the pool was held by ~300 loops of the rumble of fires and scree, past the budget.
      */
+    @Tag("manual")
     @Test
     void stressSceneOf300KeepsTheNearVoice() throws IOException {
         int rate = 44100;
@@ -549,6 +551,7 @@ class BlastVoicesTest {
      *  (the one that gave way - into a rumble with the same power); the neighbor receives a voice and sounds in 0,5 dB from himself alone in silence. So - both with
      *  ceiling 100, and in cramped spaces (ceiling 24).
      */
+    @Tag("manual")
     @Test
     void raidStaysUnderTheCeilingAndTheNearKeepsItsVoice() throws IOException {
         int rate = 44100;

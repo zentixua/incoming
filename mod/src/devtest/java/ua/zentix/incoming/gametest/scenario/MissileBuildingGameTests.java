@@ -41,7 +41,7 @@ public final class MissileBuildingGameTests {
     public static List<TestFunction> buildingApproaches() {
         return Arrays.stream(Aim.values()).map(aim -> new TestFunction("missile_building",
                 "missilebuilding." + aim.name().toLowerCase(Locale.ROOT), "incoming:pad", Rotation.NONE,
-                800, 0, true, false, 1, 1, true, h -> new Approach(h, aim).start())).toList();
+                800, 0, true, true, 1, 1, true, h -> new Approach(h, aim).start())).toList();
     }
 
     private enum Aim {

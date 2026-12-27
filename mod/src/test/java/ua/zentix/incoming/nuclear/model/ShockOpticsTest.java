@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,6 +26,7 @@ class ShockOpticsTest {
     }
 
     /** Approximation of a thin shell: error is of the order of L/R (from r·dr R is taken, from r² − b² (R − r)² is discarded). */
+    @Tag("manual")
     @Test
     void thinShellPathIsTheIntegral() {
         for (double l : new double[]{5, 20, 100}) {

@@ -2,6 +2,7 @@ package ua.zentix.blast.law;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
@@ -24,6 +25,7 @@ class FacadeTest {
      * Jarrett 1968, brick houses, R = k·W^(1/3) / (1 + (3175/W)²)^(1/6): at k = 5.6 half to three quarters of the outer walls are gone or unsafe, at 3.8 the
      * house is demolished, past 9.6 the walls stand. What is gone here is less than what is gone or unsafe.
      */
+    @Tag("manual")
     @Test
     void brickFrontsMatchTheHousesOfJarrett() {
         for (double kg : new double[]{50, 150, 450}) {

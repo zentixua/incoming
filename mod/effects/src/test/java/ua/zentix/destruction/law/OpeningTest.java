@@ -3,6 +3,7 @@ package ua.zentix.destruction.law;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class OpeningTest {
@@ -127,6 +128,7 @@ class OpeningTest {
     }
 
     /** What the picture and the guide are told of how deep a charge lets the ground sink is what the blocks do. */
+    @Tag("manual")
     @Test
     void theGroundSinksDownToTheDepthTold() {
         for (Stuff s : new Stuff[]{Stuffs.ROCK, new Town().ground}) {

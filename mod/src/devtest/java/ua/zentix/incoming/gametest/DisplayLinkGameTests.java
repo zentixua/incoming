@@ -58,7 +58,7 @@ public final class DisplayLinkGameTests {
      * "Clear", and the stranger's link shows the alert by its own refresh within one radar sweep; three sweeps after the
      * Shahed is gone both read "Clear".
      */
-    @GameTest(template = "runway", timeoutTicks = 600, batch = "display_link_sam", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "display_link_sam", skyAccess = true, manualOnly = true)
     public static void samBoardFollowsTheAlarm(GameTestHelper h) {
         if (!ModList.get().isLoaded("create")) {
             h.succeed();

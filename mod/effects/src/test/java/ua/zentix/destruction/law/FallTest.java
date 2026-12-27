@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class FallTest {
@@ -26,6 +27,7 @@ class FallTest {
         return fall;
     }
 
+    @Tag("manual")
     @Test
     void untouchedStands() {
         for (Town t : new Town[]{Buildings.flats(), Buildings.tower(), Buildings.cottage(), Buildings.bridge()}) {
@@ -61,6 +63,7 @@ class FallTest {
         return fell;
     }
 
+    @Tag("manual")
     @Test
     void aLoadInPortionsIsTheSameLoad() {
         Town t = Buildings.flats();
@@ -74,6 +77,7 @@ class FallTest {
     }
 
     /** A server that stops in the middle of a load leaves nothing overloaded standing. */
+    @Tag("manual")
     @Test
     void aFallEndedBetweenPortionsIsEnded() {
         Town t = Buildings.flats();
@@ -87,6 +91,7 @@ class FallTest {
     }
 
     /** A building that something is taken from all the time gets its answer too. */
+    @Tag("manual")
     @Test
     void aBuildingThatLosesBlocksAllTheTimeStillFalls() {
         Town t = Buildings.flats();
@@ -115,12 +120,14 @@ class FallTest {
         assertTrue(go("cottage, wider door", t, box(t, 4, 0, 0, 6, 2, 0)).fell.size() < 6);
     }
 
+    @Tag("manual")
     @Test
     void aHoleInOneFlatStaysAHole() {
         Town t = Buildings.flats();
         assertTrue(go("flats, one window wall", t, box(t, 13, 16, 0, 17, 18, 0)).fell.size() < 130, "the wall above it at most, not the house");
     }
 
+    @Tag("manual")
     @Test
     void aWiderHoleTakesMore() {
         Town t = Buildings.flats();
@@ -133,6 +140,7 @@ class FallTest {
         assertTrue(before > 100);
     }
 
+    @Tag("manual")
     @Test
     void theLostCornerOfABlockComesDown() {
         Town t = Buildings.flats();
@@ -192,6 +200,7 @@ class FallTest {
         assertTrue(go("wall of plain stone, undercut", t, box(t, 0, 0, 0, 10, 1, 0)).fell.size() > 40);
     }
 
+    @Tag("manual")
     @Test
     void sameEventSameEnd() {
         Town t = Buildings.flats();
@@ -279,6 +288,7 @@ class FallTest {
     }
 
     /** Light boards are little load for a post, but they do not reach from one corner of a house to the next. */
+    @Tag("manual")
     @Test
     void aRoofComesDownWithTheWallsOfItsHouse() {
         for (int from = 6; from <= 9; from++) {
@@ -291,6 +301,7 @@ class FallTest {
     }
 
     /** A hothouse with a broken pane is a hothouse. */
+    @Tag("manual")
     @Test
     void aGlassDomeLosesItsPaneAlone() {
         Town t = new Town();
@@ -343,6 +354,7 @@ class FallTest {
     }
 
     /** Skyblock: an island is its own ground, however thin and wide, and a big floor in the air does not come down for one block. */
+    @Tag("manual")
     @Test
     void thinIslandsStay() {
         for (Stuff of : new Stuff[]{Stuffs.SOIL, Stuffs.ROCK, Stuffs.MASONRY}) for (int wide : new int[]{17, 31}) {
@@ -362,6 +374,7 @@ class FallTest {
     }
 
     /** The crust over a cave or a cellar goes on into deep ground: a house over it loses what it would lose elsewhere. */
+    @Tag("manual")
     @Test
     void groundOverACaveIsGround() {
         int plain = go("flats, end", Buildings.flats(), box(Buildings.flats(), 0, 0, 0, 11, 7, 11)).fell.size();

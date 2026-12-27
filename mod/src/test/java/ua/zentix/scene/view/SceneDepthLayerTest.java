@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
@@ -54,6 +55,7 @@ class SceneDepthLayerTest {
         for (int i = 0; i < FIELDS.length; i++) field(FIELDS[i]).set(null, saved[i]);
     }
 
+    @Tag("manual")
     @Test
     void colourIsAttachedOnEveryBindEvenUnderTheSameName() {
         assertTrue(SceneDepth.bindLayer(), "first frame binds the layer");

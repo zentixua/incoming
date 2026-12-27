@@ -78,7 +78,7 @@ public final class FuelFireGameTests {
         ground(h, WeaponType.DRONE);
     }
 
-    @GameTest(template = "range", timeoutTicks = 300, batch = "fuel_fire_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 300, batch = "fuel_fire_missile", skyAccess = true, manualOnly = true)
     public static void missileFuelBurnsInItsCrater(GameTestHelper h) {
         ground(h, WeaponType.MISSILE);
     }

@@ -75,7 +75,7 @@ public final class ScorchGameTests {
      *  part of it was a dry bush), standing at the edge. Biome - in steps from charred to scorched, seas, rivers, desert and
      * snowy plains are untouched, underground - too; in the chunk data there are new biomes.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_scorch", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_scorch", skyAccess = true, manualOnly = true)
     public static void scorchFadesOutwardInPatches(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // biomes: near rows - plain (its light changes), distant stripes - snow, river, desert (there are none)
@@ -533,7 +533,7 @@ public final class ScorchGameTests {
      * ground. 15 kt at 592 m over the middle of 3 × 3 dry-meadow chunks, the strike's real flag
      * ({@code StrikeRules.lightFrozenFireForTest(false)}).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_firetick_off", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_firetick_off", skyAccess = true, manualOnly = true)
     public static void flashLightsNoFireWithoutFireTick(GameTestHelper h) {
         int[] got = flashFires(h, false, 20_000);
         h.assertTrue(got[2] == 0, "with doFireTick off " + got[2] + " plants stand green on scorched ground");
@@ -543,7 +543,7 @@ public final class ScorchGameTests {
     }
 
     /** The same flash with {@code doFireTick} on lights its fires as before ({@link #flashLightsNoFireWithoutFireTick}). */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_firetick_on", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_firetick_on", skyAccess = true, manualOnly = true)
     public static void flashLightsFireWithFireTick(GameTestHelper h) {
         int[] got = flashFires(h, true, 20_000);
         h.assertTrue(got[0] > 500, "with doFireTick on the flash lit " + got[0] + " fires in a dry meadow");

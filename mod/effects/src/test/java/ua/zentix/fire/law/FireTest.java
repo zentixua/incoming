@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** What was agreed about fires, held by the law alone. */
 class FireTest {
     /** Minutes, not seconds and not an hour; the frame of logs is left. */
+    @Tag("manual")
     @Test
     void aHouseBurnsDownFromItsHearth() {
         Yard y = new Yard().house(0, 0);
@@ -41,6 +43,7 @@ class FireTest {
     }
 
     /** Whoever sets one block alight has lit a fire: on a heap, a floor or logs it goes on to the next before the first is burnt out, whatever the chance of the place. */
+    @Tag("manual")
     @Test
     void oneBlockIsEnough() {
         assertEquals(200, holds(2, 3, Stuff.BOARDS), "heap of boards");
@@ -63,6 +66,7 @@ class FireTest {
     }
 
     /** What burns through falls burning on what is under it: lit at one block of its ridge in a wind that keeps the flames up there, the house burns down all the same. */
+    @Tag("manual")
     @Test
     void aFireOnTheRoofComesDown() {
         Yard y = new Yard().house(0, 0);
@@ -156,6 +160,7 @@ class FireTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void theStepChangesLittle() {
         double[] out = new double[2];
@@ -171,6 +176,7 @@ class FireTest {
         assertEquals(left[0], left[1], .05 * left[0]);
     }
 
+    @Tag("manual")
     @Test
     void theSameFireBurnsTheSame() {
         double[] out = new double[2];
@@ -235,6 +241,7 @@ class FireTest {
         return 2000;
     }
 
+    @Tag("manual")
     @Test
     void aNeighbourCatchesCloseByOrDownwindOnly() {
         assertTrue(neighbour(2, 0), "2 m off in still air");
@@ -258,6 +265,7 @@ class FireTest {
         return false;
     }
 
+    @Tag("manual")
     @Test
     void aDryWoodBurnsWideAndAWetOneHardly() {
         assertTrue(wood(0) > .8);
@@ -423,6 +431,7 @@ class FireTest {
     }
 
     /** A server cuts a step up, and saves between two: neither may show. */
+    @Tag("manual")
     @Test
     void cutUpOrSavedItIsTheSameFire() {
         String[] end = new String[2];

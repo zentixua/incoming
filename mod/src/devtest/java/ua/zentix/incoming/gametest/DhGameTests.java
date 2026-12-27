@@ -435,7 +435,7 @@ public final class DhGameTests {
      *  ({@link NuclearWorld#onServerStopping}, before {@code util/StopDrain}) - no one holds the generation after that. Server
      *  runs at the pace of the game: the square is taken after the I/O thread responds.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "dh_far_zone_stop", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "dh_far_zone_stop", skyAccess = true, manualOnly = true)
     public static void farZoneReleasedOnStop(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);

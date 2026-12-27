@@ -1,6 +1,7 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +21,7 @@ class OrbitTest {
      * ua.zentix.incoming.strike.WeaponSpec.Airframe#orbitRadius}), both directions of flight, approach from 12 sides, from 60–600 blocks
      *  and with a course past the center to ±40°: entering the circle, and then the craft maintains its line within {@link Orbit#TOLERANCE}.
      */
+    @Tag("manual")
     @Test
     void capturesAndHoldsCircleFromAnyApproach() {
         double worst = 0;

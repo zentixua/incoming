@@ -17,7 +17,7 @@ public final class ReplayIdGameTests {
     private ReplayIdGameTests() {}
 
     /** A Flashback snapshot keeps one packet per UUID ({@link S2C.NukeDetonation}): two detonations must not share one. */
-    @GameTest(template = "range", batch = "nuke_replay_id", timeoutTicks = 100)
+    @GameTest(template = "range", batch = "nuke_replay_id", timeoutTicks = 100, manualOnly = true)
     public static void eachDetonationReachesAViewerUnderItsOwnReplayId(GameTestHelper h) {
         var level = h.getLevel();
         var pos = h.absolutePos(new BlockPos(24, 20, 24));

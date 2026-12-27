@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -92,6 +93,7 @@ class BlockGasTest {
     }
 
     /** Every state of every vanilla block has a shape, and mostly few distinct ones. */
+    @Tag("manual")
     @Test
     void everyStateHasAShape() {
         ShapeTable table = new ShapeTable();

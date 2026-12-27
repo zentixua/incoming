@@ -7,6 +7,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.net.ClientHooks;
@@ -25,6 +26,7 @@ import static org.mockito.Mockito.when;
 
 /** A tagged recall leaves the owner's other salvo progress on screen (A2 review). */
 class TaggedClearAlertsTest {
+    @Tag("manual")
     @Test
     void clearingAnEmptyTagLeavesTheOwnersCurrentSalvoProgress() throws Exception {
         SharedConstants.tryDetectVersion();

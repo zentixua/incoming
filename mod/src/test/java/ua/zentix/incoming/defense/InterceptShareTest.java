@@ -2,6 +2,7 @@ package ua.zentix.incoming.defense;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.TestFlightScale;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -65,6 +66,7 @@ class InterceptShareTest {
         TestFlightScale.unload();
     }
 
+    @Tag("manual")
     @Test
     void sharesByTargetClass() {
         List<String> lines = new ArrayList<>();

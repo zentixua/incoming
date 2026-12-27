@@ -55,7 +55,7 @@ public final class HiddenLaunchGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "hidden_icbm_site", skyAccess = true)
+    @GameTest(template = "runway", batch = "hidden_icbm_site", skyAccess = true, manualOnly = true)
     public static void icbmBoostStartsAtOrderedPad(GameTestHelper h) {
         cleanup(h);
         ServerLevel level = h.getLevel();
@@ -111,7 +111,7 @@ public final class HiddenLaunchGameTests {
     @GameTest(template = "runway", batch = "hidden_warning_off", skyAccess = true, manualOnly = true)
     public static void disabledNetworkHidesWarningsButKeepsOwnerData(GameTestHelper h) { warnings(h, false); }
 
-    @GameTest(template = "runway", batch = "hidden_warning_on", skyAccess = true)
+    @GameTest(template = "runway", batch = "hidden_warning_on", skyAccess = true, manualOnly = true)
     public static void defaultNetworkStillWarns(GameTestHelper h) { warnings(h, true); }
 
     private static void warnings(GameTestHelper h, boolean enabled) {

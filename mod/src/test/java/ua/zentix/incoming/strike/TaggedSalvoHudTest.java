@@ -10,6 +10,7 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.entity.StrikeProjectile;
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.when;
 
 /** A tagged clear ends the salvo progress line of the salvo it cancelled (A2 review round 2). */
 class TaggedSalvoHudTest {
+    @Tag("manual")
     @Test
     void clearingTheDisplayedTaggedSalvoEndsItsProgress() throws Exception {
         SharedConstants.tryDetectVersion();

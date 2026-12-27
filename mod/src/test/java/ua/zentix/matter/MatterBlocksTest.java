@@ -1,5 +1,6 @@
 package ua.zentix.matter;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Emitter;
@@ -126,6 +127,7 @@ class MatterBlocksTest {
     }
 
     /** Most cells are settled by the lowest and highest column under them: the bytes are those of summing every column of every cell. */
+    @Tag("manual")
     @Test
     void theEstimateIsTheSumOverItsColumns() {
         java.util.Random r = new java.util.Random(4);

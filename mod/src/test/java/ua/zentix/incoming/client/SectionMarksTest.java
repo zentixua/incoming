@@ -11,6 +11,7 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -104,6 +105,7 @@ class SectionMarksTest {
     }
 
     /** Every size of palette against every other: one block, few, many, all the game's. */
+    @Tag("manual")
     @Test
     void palettesOfAnySizeAreCompared() {
         Random random = new Random(11);

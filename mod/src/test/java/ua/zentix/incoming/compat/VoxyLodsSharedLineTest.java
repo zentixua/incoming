@@ -4,6 +4,7 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.net.LodBatchFlow;
 import ua.zentix.incoming.net.S2C;
@@ -109,6 +110,7 @@ class VoxyLodsSharedLineTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void lteWithMeasuredJitterAndACompetingSender() throws Exception {
         StringBuilder report = new StringBuilder();

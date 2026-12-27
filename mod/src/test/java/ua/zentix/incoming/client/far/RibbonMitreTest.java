@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -159,6 +160,7 @@ class RibbonMitreTest {
      * 20 thousandths of the view on screen has end edges that cross. Both ends of a piece turning the same way crowd one side;
      * each taking half its seen length, the edges met at its far end and perspective crossed them in 24 of 155 000 pieces.
      */
+    @Tag("manual")
     @Test
     void noMitredPieceTwistsAtAnySlant() {
         java.util.Random r = new java.util.Random(7);

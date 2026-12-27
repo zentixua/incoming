@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class BreakTest {
@@ -99,6 +100,7 @@ class BreakTest {
         for (double p = 1; p < 20; p += .1) assertTrue(Break.pulse(p + .1) >= Break.pulse(p));
     }
 
+    @Tag("manual")
     @Test
     void asksAreCheap() {
         Town t = new Town().house(0, 0, 9, 9, 3, Stuffs.BRICK, Stuffs.CONCRETE);

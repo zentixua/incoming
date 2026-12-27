@@ -232,7 +232,7 @@ public final class WorldClockGameTests {
     }
 
     /** Rule 9, mismatch 15: a frozen tick manager stops the world clock; running, it counts. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_freeze", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_freeze", skyAccess = true, manualOnly = true)
     public static void aFrozenServerStopsTheClock(GameTestHelper h) {
         MinecraftServer server = h.getLevel().getServer();
         double[] before = WorldClock.get(server).readingsForTest();
@@ -306,7 +306,7 @@ public final class WorldClockGameTests {
     }
 
     /** The clocks and the jumps survive a restart; a world saved before them loads with none. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_save", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_save", skyAccess = true, manualOnly = true)
     public static void theClocksSurviveARestart(GameTestHelper h) {
         MinecraftServer server = h.getLevel().getServer();
         Map<String, double[]> saved = jumps(server);

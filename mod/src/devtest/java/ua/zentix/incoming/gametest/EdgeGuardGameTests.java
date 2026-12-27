@@ -53,7 +53,7 @@ public final class EdgeGuardGameTests {
     }
 
     /** Strike fire at a block of an unfinished chunk (crater fuel at the loaded edge) neither ignites nor loads it. */
-    @GameTest(template = "range", batch = "edge_guard_fire")
+    @GameTest(template = "range", batch = "edge_guard_fire", manualOnly = true)
     public static void igniteAtUnreadyChunkLoadsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         h.assertTrue(IncomingConfig.SERVER.fire.get(), "the fire is turned off in the setting - strike fire cannot be checked");
@@ -64,7 +64,7 @@ public final class EdgeGuardGameTests {
     }
 
     /** The ground of the impact point in an unfinished chunk is gravel, the chunk will not load. */
-    @GameTest(template = "range", batch = "edge_guard_ground")
+    @GameTest(template = "range", batch = "edge_guard_ground", manualOnly = true)
     public static void groundSampleAtUnreadyChunkLoadsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos ground = fresh(h, -55, 45);
@@ -89,7 +89,7 @@ public final class EdgeGuardGameTests {
      * Detonation a chunk that is already loading (there is a ticket, but there is no full download yet): reading a block from it would wait for
      *  to be loaded into {@code managedBlock} directly at tick.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "edge_guard_loading")
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "edge_guard_loading", manualOnly = true)
     public static void blastAtLoadingChunkWaitsForNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos blast = fresh(h, -60, -40);

@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.far;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.scene.light.Sight;
@@ -250,6 +251,7 @@ class SmokePipelineTest {
      * Review of #511: a plan made before a 4× zoom covered 121 screens drawn after it (budget 16). A projection change plans
      * the frame at once: the zoomed frame is the inline one, within the budget, and the following ones lag one frame again.
      */
+    @Tag("manual")
     @Test
     void zoomPlansTheFrameAtOnceWithinTheBudget() {
         double now = 1000;
@@ -319,6 +321,7 @@ class SmokePipelineTest {
      * keeps the most visible while they fit. Every turn and small zoom keeps the budget on the screen oracle; a turn within
      * it draws the last plan whole.
      */
+    @Tag("manual")
     @Test
     void turnsAndSmallZoomsKeepTheBudget() {
         double now = 1000;

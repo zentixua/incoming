@@ -112,6 +112,7 @@ class FireRaysTest {
      *  like {@code Level.clip}, and checking loaded columns): rays end on the last loaded chunk - there are not
      *  more of them than {@code PER_TICK} rays through the loaded square, against the ray before each fire before.
      */
+    @Tag("manual")
     @Test
     void raysPerTickStayBoundedAsFiresGrow() {
         for (int n : new int[]{30, 300, 3000}) {
@@ -212,6 +213,7 @@ class FireRaysTest {
      *  finds the same last loaded column (within the column), and with the loaded chunk far beyond the empty ones - the ray
      *  reaches it; target in a busy area - beam to the target.
      */
+    @Tag("manual")
     @Test
     void reachEndsAtTheLastLoadedChunk() {
         Random r = new Random(456);

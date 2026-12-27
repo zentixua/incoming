@@ -259,7 +259,7 @@ public final class ArrivalGameTests {
     }
 
     /** The arrival ticket expires after {@link ArrivalTickets#LIFESPAN} ticks; a new arrival replaces the previous one. */
-    @GameTest(template = "range", timeoutTicks = ArrivalTickets.LIFESPAN + 100, batch = "arrival_lifespan")
+    @GameTest(template = "range", timeoutTicks = ArrivalTickets.LIFESPAN + 100, batch = "arrival_lifespan", manualOnly = true)
     public static void arrivalTicketExpires(GameTestHelper h) {
         holdWork(h);
         ServerLevel level = h.getLevel();

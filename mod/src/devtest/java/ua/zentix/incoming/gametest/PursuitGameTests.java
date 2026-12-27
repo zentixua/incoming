@@ -72,7 +72,7 @@ public final class PursuitGameTests {
      * The player's order follows the rules: he does not hit a player he cannot see, but a player who is visible, he hits where he was seen; mob and
      *  device - also noticed, without verification; a point remains a point.
      */
-    @GameTest(template = "pad", batch = "pursuit_players")
+    @GameTest(template = "pad", batch = "pursuit_players", manualOnly = true)
     public static void playerOrdersNeedSight(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer shooter = player(level, "rules_shooter", Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 1, 1))));

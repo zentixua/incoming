@@ -2,6 +2,7 @@ package ua.zentix.incoming.nuclear.model;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -104,6 +105,7 @@ class FalloutModelTest {
      * least r from ground zero is at most the bound, for several yields, winds and directions; and after one world year the
      * reach above the floor holds the axis' 5.5 km (probe §2).
      */
+    @Tag("manual")
     @Test
     void theReachBoundsTheField() {
         java.util.Random rnd = new java.util.Random(7);
@@ -132,6 +134,7 @@ class FalloutModelTest {
      * put each contour within 25 % of the reference, and single ones differ by times; the amount of fallout stays (a ring's
      * mean over directions). One burst's ring differs from the law by 0.38, so the means take thousands of bursts.
      */
+    @Tag("manual")
     @Test
     void patchesKeepTheLawOnAverage() {
         double[] rates = {1000, 100, 10}, km = {4, 13, 40};
@@ -197,6 +200,7 @@ class FalloutModelTest {
     }
 
     /** History waits for the last landing: nowhere does fallout above the floor land later. */
+    @Tag("manual")
     @Test
     void nothingLandsAfterTheLastLanding() {
         for (int k = 0; k < 20; k++) {

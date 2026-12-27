@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.plume;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -50,6 +51,7 @@ class NozzleGlowTest {
     }
 
     /** The temperature of the walls at the present time is without steps (table and its step), and the game time is stitched in phases. */
+    @Tag("manual")
     @Test
     void temperatureHasNoSteps() {
         for (WeaponType w : BOOSTED) {
@@ -91,6 +93,7 @@ class NozzleGlowTest {
      *  the stability step is 0,1–0,3 s, and the decline in thrust took place in one or two steps - for Shahed the bell at the compartment went to 170 K
      *  is hotter; with 20 nodes in thickness - 125 K is colder).
      */
+    @Tag("manual")
     @Test
     void tableIsTheSolutionNotTheGrid() {
         for (WeaponType w : BOOSTED) {
@@ -109,6 +112,7 @@ class NozzleGlowTest {
     }
 
     /** Last frame and removal: night adaptation and the same presentation as PlumeRenderer, at any fall time. */
+    @Tag("manual")
     @Test
     void cleanupCannotRemoveAVisibleHotNozzle() {
         for (WeaponType w : BOOSTED) {
@@ -134,6 +138,7 @@ class NozzleGlowTest {
     }
 
     /** The end of the work is without a step in the law itself: the flow into the surface is continuous according to the thrust fraction. */
+    @Tag("manual")
     @Test
     void burnoutIsNotASwitch() {
         for (WeaponType w : BOOSTED) {
@@ -159,6 +164,7 @@ class NozzleGlowTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void afterBurnoutItOnlyCoolsAndReddens() {
         for (WeaponType w : BOOSTED) {

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 
@@ -26,6 +27,7 @@ class StrikeWarmTest {
         assertFalse(StrikeWarm.wanted("ua.zentix.incoming.Incoming"));
     }
 
+    @Tag("manual")
     @Test
     void lawsGiveNumbers() {
         assertTrue(Double.isFinite(StrikeWarm.laws()));

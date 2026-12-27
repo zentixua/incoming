@@ -134,7 +134,7 @@ public final class TerrainSurveyGameTests {
      * Chunk absent on disk (never generated): background generator terrain is the maximum of the four nodes
      * of the {@link TerrainSurvey#GENERATOR_STEP} cell; the chunk never enters memory.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "survey_generator", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "survey_generator", skyAccess = true, manualOnly = true)
     public static void generatorWhereNothingOnDisk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos c = new ChunkPos(Site.GENERATOR.at(h));

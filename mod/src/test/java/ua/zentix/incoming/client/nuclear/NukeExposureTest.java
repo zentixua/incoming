@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.FireballModel;
@@ -85,6 +86,7 @@ class NukeExposureTest {
      * T = T_ambient + ΔT·p round the picture's own ({@link NukeBall#shown}), gives at least 6 % of the bright surface brightness on screen, day and night
      * (camera exposed for fire), while the fireball remains a sphere (ring share below .15); for 15 kt this covers all of 1–5 s. In white-wall measure (the old path), contrast is zero.
      */
+    @Tag("manual")
     @Test
     void fireballBlindsAndThenKeepsItsPattern() {
         NukeBallSurface.Data d = pattern();

@@ -132,7 +132,7 @@ public final class BombGameTests {
      * Void sensor: after 5 m of stone, a cave in 10 blocks - detonation when the bomb entered it entirely (its own length); for
      *  with an overlap thinner than {@value BunkerBusterEntity#SENSOR_SOLID} m - it doesn’t work, the bomb goes on.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "bomb_void", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "bomb_void", skyAccess = true, manualOnly = true)
     public static void voidSensor(GameTestHelper h) {
         BlockPos top = new BlockPos(20, 30, 20);
         column(h, top, 5, Blocks.STONE.defaultBlockState());

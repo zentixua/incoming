@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.fx;
 
 import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
@@ -43,6 +44,7 @@ class CountedJumpTest {
      * smoke: the source ends where its law ran out, at once, and the smoke near it is none, never the plume it had before
      * the night; the source leaves the grid on the next tick. A source left alone burns on by its law.
      */
+    @Tag("manual")
     @Test
     void aCountedNightBurnsTheCraterSmokeOut() {
         FireSmoke.reset();

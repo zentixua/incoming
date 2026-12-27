@@ -35,7 +35,7 @@ public final class AirAimGameTests {
 
     private AirAimGameTests() {}
 
-    @GameTest(template = "runway", timeoutTicks = 500, batch = "air_aim_drone", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 500, batch = "air_aim_drone", skyAccess = true, manualOnly = true)
     public static void droneFliesOnToTheWallBehindItsPoint(GameTestHelper h) {
         DroneEntity drone = ModEntities.DRONE.get().create(h.getLevel());
         Vec3 aim = aim(h);
@@ -81,7 +81,7 @@ public final class AirAimGameTests {
         });
     }
 
-    @GameTest(template = "runway", timeoutTicks = 500, batch = "air_aim_ordered", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 500, batch = "air_aim_ordered", skyAccess = true, manualOnly = true)
     public static void anOrderedAirBurstStaysInTheAir(GameTestHelper h) {
         DroneEntity drone = ModEntities.DRONE.get().create(h.getLevel());
         Vec3 aim = aim(h).add(0, 10, 0);

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.guidance;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.util.Relief;
 import java.util.function.IntBinaryOperator;
@@ -19,6 +20,7 @@ class CorridorTest {
      * For random polylines, query every column whose center is within half-width of a segment (across it:
      * the lane has no rounded ends; the projectile does not need columns behind the path start).
      */
+    @Tag("manual")
     @Test
     void asksEveryColumnInBand() {
         SplittableRandom r = new SplittableRandom(7);

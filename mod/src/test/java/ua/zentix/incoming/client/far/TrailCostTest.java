@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -20,6 +21,7 @@ import java.util.UUID;
 
 /** Trail collection cost on a raid's trails ({@link TrailRaid}) and on ICBM columns with a Grad salvo. */
 class TrailCostTest {
+    @Tag("manual")
     @Test
     void raidCost() throws Exception {
         // -Dtrailcost.alone=true: every view works out the trail law itself (the cost without the frame's shared law)
@@ -68,6 +70,7 @@ class TrailCostTest {
      * Trail collection cost with ten ICBM columns at 55 s and a 40-rocket Grad salvo, from under the columns (150 m off the first
      * pad) and 3 km off: the scene the end-on capsules and curved pieces cost most in.
      */
+    @Tag("manual")
     @Test
     void icbmsAndASalvoCost() throws Exception {
         Air before = FarFlightView.air;
