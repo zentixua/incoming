@@ -634,6 +634,12 @@ public final class RuinPlan {
      */
     int applyToCopy(LevelChunkSection[] sections, net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> biomeRegistry,
                         int minSection) {
+        if (blocksToCopy(sections) < 0) return -1;
+        return biomes == null ? 0 : ScorchedBiomes.write(biomeRegistry, sections, minSection, biomes);
+    }
+
+    /** {@link #applyToCopy} without the biomes: -1, with the copy untouched, where it is not what the plan was made for. */
+    int blocksToCopy(LevelChunkSection[] sections) {
         int k = 0;
         while (k < cells.length) {
             int i = section(cells[k]);
@@ -647,7 +653,7 @@ public final class RuinPlan {
             if (h != oldHashes[i]) return -1;
         }
         for (int c : cells) sections[section(c)].setBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15, states[(c >>> STATE_SHIFT) & STATE_MASK], false);
-        return biomes == null ? 0 : ScorchedBiomes.write(biomeRegistry, sections, minSection, biomes);
+        return cells.length;
     }
 
     /**

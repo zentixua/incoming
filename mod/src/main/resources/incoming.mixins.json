@@ -19,6 +19,9 @@
     "client.NeoServerTimeMixin",
     "client.ServerTimeMixin",
     "level.ClientBlockChangeMixin",
+    "sodium.ClonedChunkSectionMixin",
+    "sodium.BuiltSectionInfoAccess",
+    "sodium.RenderSectionManagerMixin",
     "xaero.BlockTextureColorLockMixin"
   ]
 }

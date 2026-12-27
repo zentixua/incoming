@@ -523,6 +523,12 @@ public final class IncomingClient {
         public void nukeCancelled(S2C.NukeCancelled p) {
             // a state change, not a one-shot: replayed on a seek it only removes warnings already gone
             Replay.event("nuke_cancelled", live -> ClientNuclear.cancelled(p));
+            RuinsAhead.cancelled(p.strikes());
+        }
+
+        @Override
+        public void ruinAhead(S2C.RuinAhead p) {
+            RuinsAhead.accept(p);
         }
 
         @Override
@@ -539,6 +545,7 @@ public final class IncomingClient {
         @Override
         public void nukeDetonation(S2C.NukeDetonation p) {
             Replay.event("nuke", live -> ClientNuclear.detonation(p, live));
+            RuinsAhead.burst(p.strikeId());
         }
 
         @Override
@@ -555,6 +562,8 @@ public final class IncomingClient {
         @Override
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
+            // the whole state anew (join, an operator's clear): what was made ready belongs to the state before it
+            RuinsAhead.clear("new state");
         }
 
         @Override

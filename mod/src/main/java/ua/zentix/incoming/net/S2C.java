@@ -1256,4 +1256,14 @@ public final class S2C {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    /** A chunk as the wave of a strike still in flight will leave it, with light ({@code compat/LodSections}): the client builds its picture ahead. */
+    public record RuinAhead(int strike, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections) implements CustomPacketPayload {
+        public static final Type<RuinAhead> TYPE = new Type<>(Incoming.id("ruin_ahead"));
+        public static final StreamCodec<ByteBuf, RuinAhead> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RuinAhead::strike,
+                net.minecraft.resources.ResourceLocation.STREAM_CODEC, RuinAhead::dimension, ByteBufCodecs.VAR_INT, RuinAhead::x,
+                ByteBufCodecs.VAR_INT, RuinAhead::z, StreamCodecs.deflated(VoxyChunk.MAX_BYTES), RuinAhead::sections, RuinAhead::new);
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
 }
