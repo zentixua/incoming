@@ -20,6 +20,12 @@ public final class Sight {
     /** Visibility range, blocks (= meters): clear, rain, thunderstorm; same as flash light ({@link Visibility}). */
     public static final double CLEAR = Visibility.CLEAR, RAIN = Visibility.RAIN, THUNDER = Visibility.THUNDER;
     /**
+     * Visibility range between the eye and great clouds far off on a clear day ({@link Air#far}), m: 80 km, dry clean air (est.; the desert of test
+     * footage is as clear or clearer, WMO's "exceptionally clear" starts at 50). presentation: by the 20 km of {@link #CLEAR}, which
+     * the flash's heat and the sun's reddening keep, 14 % of a cloud's contrast is left at 10 km, a flat pale outline; by 80, 61 %.
+     */
+    public static final double FAR_CLEAR = 80_000;
+    /**
      * Minimum drawn spot diameter: one and a half pixels, retaining light and coverage of the real angle, proportionally
      * fainter (like stars in engines); a one-pixel spot would flicker as it crosses pixels.
      */
@@ -79,10 +85,15 @@ public final class Sight {
          * At an eye {@code eye} m above sea level (below uses sea level): total at sea level is 3.912 / range. Weather does not
          * thin with height: drops fall from clouds, and above cloud base the ray enters clouds; a cap above them is invisible in rain.
          */
-        public static Air at(double eye, double range) {
-            double h = Math.max(0, eye), clear = KOSCHMIEDER / CLEAR, air = Math.min(RAYLEIGH, clear);
+        public static Air at(double eye, double range) { return at(eye, range, CLEAR); }
+
+        /** The same air before smoke and clouds, as clear as {@link Sight#FAR_CLEAR} on a clear day; rain and thunderstorm add as much to it. */
+        public static Air far(double eye, double range) { return at(eye, range, FAR_CLEAR); }
+
+        private static Air at(double eye, double range, double sees) {
+            double h = Math.max(0, eye), clear = KOSCHMIEDER / sees, air = Math.min(RAYLEIGH, clear);
             return new Air((clear - air) * Math.exp(-h / HAZE_HEIGHT), air * Math.exp(-h / AIR_HEIGHT),
-                    Math.max(0, KOSCHMIEDER / range - clear));
+                    Math.max(0, KOSCHMIEDER / range - KOSCHMIEDER / CLEAR));
         }
 
         /**
@@ -161,7 +172,7 @@ public final class Sight {
 
     /**
      * Vertical optical depth of clear-day haze at {@code nm}: Koschmieder extinction of the clear-day visibility range
-     * ({@link Visibility#CLEAR}) less clean air, × {@link #HAZE_HEIGHT} (0.22 at 550 nm), Ångström law — the same air as {@link Air#at}.
+     * ({@link Visibility#CLEAR}) less clean air, × {@link #HAZE_HEIGHT} (0.22 at 550 nm), Ångström law (what the eye looks through is clearer: {@link #FAR_CLEAR}).
      */
     static double hazeDepth(double nm) {
         double clear = KOSCHMIEDER / CLEAR, clean = Math.min(RAYLEIGH, clear);

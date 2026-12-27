@@ -88,7 +88,7 @@ public final class Matter {
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
         private Glow[] glow = {};
-        private final List<Round> round = new ArrayList<>(2); private @Nullable DoubleFunction<float[]> thin, skin;
+        private final List<Round> round = new ArrayList<>(2); private @Nullable DoubleFunction<float[]> thin, skin, hot;
         private boolean sudden, steady, wide, vast, kept, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
@@ -138,9 +138,12 @@ public final class Matter {
         public Event thin(DoubleFunction<float[]> thin) { this.thin = thin; return this; }
 
         /**
-         * Its skin at an age while it is young ({@link MatterEngine#skin}): middle from its place and radius, blocks, tint, how young. A picture has three, the youngest.
+         * Its skin at an age while it is young ({@link MatterEngine#skin}): middle from its place and radius across, blocks, tint, how young. A picture has three, the youngest.
          */
         public Event skin(DoubleFunction<float[]> byAge) { skin = byAge; return this; }
+
+        /** Its bodies of shining gas at an age ({@link MatterEngine#hot}): seven numbers each, the middle from its place; empty: none. A picture has four, the hottest. */
+        public Event hot(DoubleFunction<float[]> byAge) { hot = byAge; return this; }
 
         /** Gives nothing more. What is in the air, and a front on its way, go on. */
         public void stop() { drop(e -> e == this); }
@@ -497,6 +500,18 @@ public final class Matter {
         engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n);
     }
 
+    /** The hottest bodies among the events in the air. */
+    private void hot(double t, double now) {
+        List<float[]> all = new ArrayList<>(); java.util.Arrays.fill(engine.hot, 0);
+        for (Event s : events) {
+            if (s.hot == null || s.age(t, now) < 0) continue;
+            float[] of = s.hot.apply(s.age(t, now));
+            for (int i = 0; i < of.length; i += 7) if (of[i + 3] > 0) all.add(new float[]{of[i] + (float) (s.at.x - originX), of[i + 1] + (float) s.at.y, of[i + 2] + (float) (s.at.z - originZ), of[i + 3], of[i + 4], of[i + 5], of[i + 6]});
+        }
+        all.sort((a, b) -> Float.compare(b[4], a[4]));
+        for (int i = 0; i < Math.min(all.size(), engine.hot.length / 7); i++) System.arraycopy(all.get(i), 0, engine.hot, 7 * i, 7);
+    }
+
     /** The youngest skins among the events in the air. */
     private void skin(double t, double now) {
         List<float[]> all = new ArrayList<>(); java.util.Arrays.fill(engine.skin, 0);
@@ -505,7 +520,7 @@ public final class Matter {
             float[] one = s.skin.apply(s.age(t, now)).clone(); if (one[7] <= 0) continue;
             one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); all.add(one);
         }
-        all.sort((a, b) -> Float.compare(b[7], a[7]));
+        java.util.Collections.reverse(all); all.sort((a, b) -> Float.compare(b[7], a[7]));      // of two as young the later one: the first has the lumps of a young cloud (march.csh, great)
         for (int i = 0; i < Math.min(all.size(), engine.skin.length / 8); i++) System.arraycopy(all.get(i), 0, engine.skin, 8 * i, 8);
     }
 
@@ -632,6 +647,8 @@ public final class Matter {
 
     /** How far the matter is behind the moment shown, s, more than the step under way, or than a slow frame's own time. */
     double behind;
+    /** What the solver may go on by while it makes up slowly, s ({@link Pairs#credit}). */
+    private double credit;
     /** Behind by more, s, the steps are twice as long. */
     private static final double LAG = .2;
     /** The card's time for a frame, ms, over which steps that catch up would make slow frames slower still. */
@@ -645,6 +662,8 @@ public final class Matter {
 
     /** The air's time at which the step under way was begun; the moment of this frame, engine time. */
     private double begunAt, moment;
+    /** The moment shown is behind the clock and comes up to it little by little. */
+    private boolean slowly;
 
     /** Whether the solver's solution is to be shown from now on. */
     boolean due() { return !engine.busy() && (past && engine.time() != engine.picture.to() || Pairs.due(moment, engine.picture.to(), engine.time())); }
@@ -728,7 +747,7 @@ public final class Matter {
         step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
         pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double lead = Pairs.lead(single, pace, taken), late = Math.max(now + STEP + (single ? Pairs.WORK : 0) - start - engine.end(), 0); behind = Math.max(late - STEP - (single ? 0 : frame), 0);
-        busy = since(now, BUSY); boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
+        boolean eases = Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
         // a solution that waits for its time is still in the solver's volumes
         if (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to())) for (int k = 0; ; k++) {
             if (whole && k > 0) { through(opened); if (engine.busy()) break; made = true; }
@@ -740,11 +759,12 @@ public final class Matter {
             // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
-            if (!EXACT && k >= most || !Pairs.begins(now, t, lead) || whole && !Pairs.another(made, left(opened), engine.prepared())) break;
+            if (!EXACT && k >= most || !Pairs.begins(now, t, lead) || whole && !Pairs.another(made, left(opened), engine.prepared()) || eases && !Pairs.affords(credit, frame, step)) break;
+            credit = Math.max(credit - step, -STEP);
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now); engine.thin = thin(t, now); skin(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now); engine.thin = thin(t, now); skin(t, now); hot(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // the wind's ground is the last one's that gives, whoever waits
             for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
@@ -789,11 +809,12 @@ public final class Matter {
         if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
         if (whole) through(opened); else {
-            engine.slice = single ? Math.max((blinds(now) ? BLIND : (long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE)) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
+            engine.slice = single ? Math.max((blinds(now) ? BLIND : (long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE)) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(eases ? Pairs.eased(now, frame, begunAt, taken) : single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
         }
         // a cloud's first step is late by nature: whole in the burst's own frame it would hold that up
-        if (single && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
-        moment = now - start;
+        if (single && !eases && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
+        double real = now - start; slowly = !EXACT && !past && (eases || slowly);
+        moment = slowly ? Pairs.shown(moment, real, engine.picture.to(), 2 * taken, frame) : real; slowly &= eases || moment < real - 1e-6;
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given) && s.pent <= Release.NONE);      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
         if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read

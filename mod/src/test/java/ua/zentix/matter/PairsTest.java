@@ -10,28 +10,31 @@ import org.junit.jupiter.api.Test;
 /** The clock of the two solutions the picture lies between ({@link Pairs}): frames as {@code Matter.advance} and {@code MatterDraw.draw} make them. */
 class PairsTest {
     /** Most of the picture's share a frame's solution change may move by itself; how late a solution was at worst, s; what one frame took of a step's works at most; when the first was shown, s; longest time without another solution, s, and from the first of them; what the first frame took. All but the first shown and the gap after half a second: a cloud's first solutions are late. */
-    private record Seen(double leap, double late, double most, double first, double gap, double burst) {}
+    private record Seen(double leap, double late, double most, double first, double gap, double burst, double[] works, double[] lag, int still, double jump) {}
 
     /** Shares of the passes of a step, as {@code MatterEngine.begin} gives them. */
     private static double[] WORKS = {.14, .11, .11, .1, .16, .15, .17, .06};
     /** The light of a solution, in the frame it is first shown. */
     private static double LIGHT = 0;
+    /** How far the solver is behind at first, s. */
+    private static double LEFT = 0;
 
     private static Seen run(double seconds, IntToDoubleFunction frame, IntToDoubleFunction step) { return run(seconds, frame, step, 0); }
 
     /** {@code prepares}: frames that prepare a step before its first pass, the one it begins in among them; none: that takes no time. */
     private static Seen run(double seconds, IntToDoubleFunction frame, IntToDoubleFunction step, int prepares) {
-        double before = 0, end = 0, time = 0, from = Double.NaN, to = 0, begun = 0, length = 0, leap = 0, late = 0, most = 0, first = -1, last = 0, gap = 0, burst = 0, pace = frame.applyAsDouble(0);
-        int steps = 0, frames = 0, prepare = 0, work = WORKS.length; MatterEngine.Pace spread = new MatterEngine.Pace();
+        double before = 0, credit = 0, moment = 0, seen = 0, jump = 0, end = -LEFT, time = 0, from = Double.NaN, to = 0, begun = 0, length = 0, leap = 0, late = 0, most = 0, first = -1, last = 0, gap = 0, burst = 0, pace = frame.applyAsDouble(0);
+        double[] works = new double[(int) Math.ceil(seconds) + 1], lag = new double[works.length];
+        int still = 0; boolean slowly = false; int steps = 0, frames = 0, prepare = 0, work = WORKS.length; MatterEngine.Pace spread = new MatterEngine.Pace();
         for (double t = 0; t < seconds; ) {
-            double f = frame.applyAsDouble(frames++), took = 0; pace += (f - pace) * .1; boolean single = pace < .05; double lead = Pairs.lead(single, pace, length), behind = Math.max(t + .05 + (single ? Pairs.WORK : 0) - end, 0);
+            double f = frame.applyAsDouble(frames++), took = 0; pace += (f - pace) * .1; boolean single = pace < .05; double lead = Pairs.lead(single, pace, length), behind = Math.max(t + .05 + (single ? Pairs.WORK : 0) - end, 0); boolean eases = Pairs.eases(single, pace, behind); credit = Pairs.credit(credit, f);
             if (Pairs.free(single, prepare > 0 || work < WORKS.length, time != to)) while (Pairs.begins(t, end, lead)) {
-                length = single && behind - .05 > .2 ? .1 : step.applyAsDouble(steps); steps++; begun = t; end += length;
+                length = single && behind - .05 > .2 ? .1 : step.applyAsDouble(steps); if (eases && !Pairs.affords(credit, f, length)) break; credit = Math.max(credit - length, -.05); steps++; begun = t; end += length;
                 if (single) { prepare = prepares; work = 0; before = 0; if (prepares == 0) spread.ready(0); break; }
                 time = end;
             }
             if (single && (prepare > 0 || work < WORKS.length)) {
-                double share = Pairs.worked(t, f, begun, end - length); boolean all = first >= 0 && Pairs.hurries(behind, .05);
+                double share = eases ? Pairs.eased(t, f, begun, length) : Pairs.worked(t, f, begun, end - length); boolean all = !eases && first >= 0 && Pairs.hurries(behind, .05);
                 if (prepare > 0 && --prepare == 0) spread.ready(before); before = share;
                 if (prepare == 0) {
                     double at = all ? 1 : spread.at(share), done = 0, all_ = LIGHT + java.util.Arrays.stream(WORKS).sum(); for (int i = 0; i < work; i++) done += WORKS[i];
@@ -39,17 +42,20 @@ class PairsTest {
                     if (work == WORKS.length) time = end;
                 }
             }
-            if (prepare == 0 && work == WORKS.length && Pairs.due(t, to, time)) {
+            slowly = eases || slowly && moment < t - 1e-6; moment = slowly ? Pairs.shown(moment, t, to, 2 * length, f) : t;
+            if (prepare == 0 && work == WORKS.length && Pairs.due(slowly ? moment : t, to, time)) {
                 // the pair before had come to its later solution, which is the earlier one now
                 if (!Double.isNaN(from)) { if (t > .5) late = Math.max(late, t - to); if (t <= to + f) leap = Math.max(leap, 1 - Pairs.share(from, to, t)); }
                 if (first < 0) first = t;
                 gap = Math.max(gap, t - last); last = t; from = to; to = time; took += LIGHT;
             }
+            if (first >= 0) { double at = Math.max(Math.min(slowly ? moment : t, to + 2 * length), Double.isNaN(from) ? to : from); if (t > .3) { if (at < seen + f / 3) still++; jump = Math.max(jump, (at - seen) / f); } seen = at; }
             if (t > .5) most = Math.max(most, took);
+            works[(int) t] += took * length; lag[(int) t] = behind;
             if (t == 0) burst = took;
             t += f;
         }
-        return new Seen(leap, late, most, first, Math.max(gap, seconds - last), burst);
+        return new Seen(leap, late, most, first, Math.max(gap, seconds - last), burst, works, lag, still, jump);
     }
 
     @Test
@@ -87,6 +93,20 @@ class PairsTest {
         for (double fps : new double[]{25, 30, 36, 45}) for (int prepares : new int[]{0, 1}) {
             Seen s = run(5, i -> 1 / fps, i -> .1, prepares); assertTrue(s.most < .58, fps + " fps, " + prepares + ": " + s); assertTrue(s.late < 1 / fps + 1e-6, fps + " fps: " + s);
         }
+    }
+
+    /** What the first moments left undone does not come at once where frames are long, but the solver is never left behind for good. */
+    @Test
+    void longFramesMakeUpLittleByLittle() {
+        LEFT = .75;
+        try {
+            for (double fps : new double[]{22, 25, 28, 31, 36}) for (double step : new double[]{.05, .1}) for (int prepares : new int[]{0, 1}) {
+                Seen s = run(9, i -> 1 / fps, i -> step, prepares); String is = fps + " fps, steps of " + step + ", " + prepares + ": seconds solved in each " + java.util.Arrays.toString(s.works) + ", behind " + java.util.Arrays.toString(s.lag);
+                assertTrue(s.still == 0 && s.jump < 1.6, is + ", frames that stand still " + s.still + ", longest leap in frames " + s.jump);
+                for (int k = 0; k < 8; k++) { assertTrue(s.works[k] < 1.3, is); if (k > 0) assertTrue(s.lag[k] < s.lag[k - 1] + .06, is); }
+                assertTrue(s.lag[8] < .3, is);
+            }
+        } finally { LEFT = 0; }
     }
 
     /** Whatever the works cost on a card, and with the light in the last frame, no frame of three has more than its third and half a work. */

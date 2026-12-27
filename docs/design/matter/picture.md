@@ -24,7 +24,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
 - A billow shades itself (`march.csh`). In cells up to 30 m by the matter that the detail adds or takes on the way to the sun. Clouds kilometres high (`VAST`; the
   light's nodes over 30 m, from 10 m a crossfade) are solid bodies of round knobs on film, and have the light of such a body:
   - A knob is lit by its slope (`KNOB`, `NEAR_`): towards the sun where the sun comes, towards the sky in the shade. Compared with a place a knob away, light and shade fell in patches, as on cotton wool.
-    It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob. A young cap has a third of that light (`ripe`): its skin is still whole, and by all of it the cap was a hide of two colours.
+    It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob. A young cap has half of that light (`ripe`): its skin is still whole, and by all of it the cap was a hide of two colours.
+  - In the shade what is turned to the sky takes up to 3.4 times its light (`SHADED`, presentation): dark smoke there is darker than the air before it is light, so its knobs were all there and the face looked flat.
   - Only the bottom of a crease is dark (`DEEP`, `CREASE`, `DIM`), to a limit: a wide hollow was a black crescent.
   - A cell that nobody sees through is full, however much denser its neighbours are (`FULL`): by the share e / m alone gas beside a dense stem was cut away, a stem came out half as wide, and a second cap in pieces.
   - Nothing of a cell is spread over its parent's (`WIDE`): beside a body full to its edge the parent's mean of it stood as a flat slab over the cap.
@@ -117,6 +118,18 @@ In the game (CPU renderer), a Shahed-136 after 1 and 2 s on turf, sand and stone
 cloud's middle after 2 s 0.91, 0.85, 1.05 at noon, 0.87, 0.84, 0.97 in the evening. Below, a closed room: from outside with pieces and ball passing
 the roof, then held in; from inside, the burning pieces fall and go out: ![game](colour-game.jpg)
 
+### Fire of a great cloud
+A mushroom's gas shines by its temperature. The engine carries heat with the air already (`e.m`, w: buoyancy); an event names at most a few bodies of gas so hot (`Matter.Event.hot`: middle, radius, temperature where
+no air is mixed in yet, its buoyancy there, how far the skin has come apart), four in all (`HOT`, `CORE` in `hot.glsl`).
+- `light.csh` turns a cell's heat over its extinction, a mean over the cells round it, into a temperature, and inside such a body writes it to `LIGHT.w` in place of the ground's light. Heat by density alone showed the cells
+  as steps at the edge of the matter. Dust in the gas takes its share of the heat (`LOADED`). While the skin is whole a body shines through what cold air its edge has taken in (`YOUNG`).
+- `march.csh` (`VAST`) gives each sample light by its temperature on a film curve (`burns`, presentation), the knobs cooler and the creases hotter as the skin comes apart (`TORN`), and lets burning gas hide more than its
+  smoke does (`BLINDS`), or the sky stands in its thin places.
+  Each body comes apart by its own share: by that of the hottest one, the bell, the cap stayed smooth. Haze dims the fire and never shows before it, and thin mist does not dim what is many times white.
+- `look.csh` (`GREAT`): a cell's apron over a neighbour covered by finer bricks takes at most four times what the cell on this side holds, or a dark square scrap stood in clear air over the cap.
+- Where bricks are short the bodies of `MatterEngine.thin` keep their cells while the rest goes up to `SPARED` times coarser: the mist of the burst took them, and the mushroom was coarse and smooth.
+- No new volume, no more reads: ordinary smoke and fires are drawn to the bit as before.
+
 ## Between two solutions
 - The picture shows the time between two solutions, not the time after one. By one alone it knows only that matter moves: that it thins, grows, mixes and is lit
   otherwise came all at once, 20 times a second, and a near burst changed three times as much in that frame as in the others (`StrikeLab seam`). No better guess of the future cures that.
@@ -131,7 +144,10 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   the later one tells of the next turn, and mixed in it made every lump that was left turn within a frame or two, a leap along the torn edges of a cloud.
 - One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`), in its ground too, towards which matter thins, and has its own light with the next solution.
 - So the solver runs ahead (`Pairs`): a step whose works the frames share is begun three frames, .05 to .1 s, before the time shown reaches its beginning, and is done by then. None begins over a
-  solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame.
+  solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame;
+  but where frames are longer than 25 ms (`eases`) the solver makes up what it is behind, under a second, by 15 % more than the time that goes: 1.3 steps in each frame held 27 frames a second for
+  a second and a half after a burst over a town, and half a second less of smoke is not seen.
+  The moment shown is behind the clock as much and goes on with every frame (`shown`).
   Sources are laws of their age and are asked ahead. What bursts while the solver is ahead gives at once what it owes, and is seen from the next pair on: in smoke that stands (steps of .1 s) at
   most .15 s after the flash and whole after .2 at 60 frames a second, .05 s later at 30 (computed). A solution that comes late leaves the last one going on with its velocity.
 - The frames of a step share its time on the card, not a list of shares: how the works compare depends on the card and the bricks, so the card stamps each work and `Costs` keeps its usual time

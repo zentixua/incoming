@@ -57,18 +57,25 @@ final class WaveEvents {
         return !crossings.isEmpty();
     }
 
-    void drain(double shown, BiConsumer<Receipt, List<S2C.NukeDebris.Piece>> apply,
+    /** Pieces taken between looks at the clock ({@link #drain}): so many cross in any case. */
+    private static final int CLOCK_PIECES = 64;
+
+    /** Hands over what the front has reached by {@code shown}, a batch's pieces together; when {@code time} is out the rest crosses next tick, oldest first. */
+    void drain(double shown, java.util.function.BooleanSupplier time, BiConsumer<Receipt, List<S2C.NukeDebris.Piece>> apply,
                @Nullable ObjDoubleConsumer<Receipt> expired) {
-        if (crossings.isEmpty() || crossings.peek().due > shown) return;
-        var ready = new LinkedHashMap<Receipt, List<S2C.NukeDebris.Piece>>();
         do {
-            Crossing c = crossings.remove();
-            if (shown - c.due <= NukeDust.DEBRIS_LATE) {
-                ready.computeIfAbsent(c.batch, ignored -> new ArrayList<>()).add(c.piece);
-            } else if (expired != null) {
-                expired.accept(c.batch, c.due);
+            var ready = new LinkedHashMap<Receipt, List<S2C.NukeDebris.Piece>>();
+            for (int n = 0; n < CLOCK_PIECES && !crossings.isEmpty() && crossings.peek().due <= shown; ) {
+                Crossing c = crossings.remove();
+                if (shown - c.due <= NukeDust.DEBRIS_LATE) {
+                    ready.computeIfAbsent(c.batch, ignored -> new ArrayList<>()).add(c.piece);
+                    n++;
+                } else if (expired != null) {
+                    expired.accept(c.batch, c.due);
+                }
             }
-        } while (!crossings.isEmpty() && crossings.peek().due <= shown);
-        ready.forEach(apply);
+            if (ready.isEmpty()) return;
+            ready.forEach(apply);
+        } while (time.getAsBoolean());
     }
 }
