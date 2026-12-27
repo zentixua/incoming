@@ -43,7 +43,8 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   tools/renderdoc.sh ask a.rdc at <event> 322 195          # that draw's shader, uniforms, and what its textures hold there
   tools/renderdoc.sh ask a.rdc save <event> <texture> x.npy   # a whole texture or volume (the smoke's cells) as numbers
   ```
-  It knows passes and textures, not strikes: whose smoke and how much was given is in the `[matter]` log lines. One frame, so no flicker or motion.
+  It knows passes and textures, not strikes: whose smoke and how much was given is in the `[matter]` log lines. For a flicker or a jump take
+  the frames in a row (`take a.rdc 2`) and compare the same place in both.
   Proven in the cloud in the vanilla sandbox; on the laptop's card and with a shader pack not tried yet.
   On the CPU an answer takes minutes: a small window (`--size 640x360`). More (steps of a compute shader): RenderDoc's Python API, `run`.
 - More work or slower work on a thread: `perf stat --per-thread -e instructions:u,cycles:u` joined with the frame log.

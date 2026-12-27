@@ -3,7 +3,7 @@
 # RenderDoc's own Linux build, downloaded once and checked by hash; its Python answers (tools/renderdoc_ask.py).
 #
 #   export INCOMING_JAVA_WRAP="$(tools/renderdoc.sh wrap)"   then start sandbox.sh, dev_client.sh or prod_client.py
-#   tools/renderdoc.sh take <out.rdc>                 the next frame of the running client
+#   tools/renderdoc.sh take <out.rdc> [frames]        the next frame of the running client, or so many in a row (out-1.rdc, out-2.rdc, …)
 #   tools/renderdoc.sh ask <in.rdc> layers <x> <y> [texture]   what changed this pixel (from the left, from the top) of the frame, or of a texture
 #   tools/renderdoc.sh ask <in.rdc> at <event> <x> <y>  the draw's or dispatch's shader, uniforms, textures and their values there
 #   tools/renderdoc.sh ask <in.rdc> save <event> <texture> <out.png|out.npy>   a texture after this event, rows from the top; a volume only as .npy
@@ -51,7 +51,7 @@ run() {
 case "${1:-}" in
   wrap) install; mkdir -p "$HOME_DIR/captures"; # -d: it starts a program in its own folder otherwise; the launch script expands $PWD
     echo "$RD/bin/renderdoccmd capture -w -d \"\$PWD\" -c $HOME_DIR/captures/frame" ;;
-  take) [ $# = 2 ] || { echo "take <out.rdc>" >&2; exit 2; }; run "$ROOT/tools/renderdoc_ask.py" take "$(realpath -m "$2")" ;;
+  take) [ $# = 2 ] || [ $# = 3 ] || { echo "take <out.rdc> [frames]" >&2; exit 2; }; run "$ROOT/tools/renderdoc_ask.py" take "$(realpath -m "$2")" "${@:3}" ;;
   ask) [ $# -ge 3 ] || { echo "ask <in.rdc> layers|at|save …" >&2; exit 2; }
     file=$(realpath "$2"); what=$3; shift 3
     [ "$what" = save ] && [ $# = 3 ] && set -- "$1" "$2" "$(realpath -m "$3")"

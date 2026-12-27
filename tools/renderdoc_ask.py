@@ -13,8 +13,8 @@ WHOLE = rd.Subresource(0, 0, 0)
 RAW = rd.CompType.Typeless
 
 
-def take(out):
-    """The next frame of the client started under `renderdoc.sh wrap`."""
+def take(out, count=1):
+    """The next frame, or so many in a row, of the client started under `renderdoc.sh wrap`."""
     idents, i = [], rd.EnumerateRemoteTargets("localhost", 0)
     while i:
         idents.append(i)
@@ -32,16 +32,20 @@ def take(out):
         game.Shutdown()
     else:
         sys.exit("no client under RenderDoc: export INCOMING_JAVA_WRAP before its start")
-    game.TriggerCapture(1)
-    end = time.time() + 300
-    while time.time() < end and game.Connected():
+    count = int(count)
+    game.TriggerCapture(count)
+    base, end = os.path.splitext(out)
+    got, until = 0, time.time() + 300 * count
+    while got < count and time.time() < until and game.Connected():
         m = game.ReceiveMessage(None)
         if m.type == rd.TargetControlMessageType.NewCapture:
-            shutil.move(m.newCapture.path, out)
-            print(f"{out}: process {game.GetPID()}, frame {m.newCapture.frameNumber}, {os.path.getsize(out) >> 20} MB")
-            game.Shutdown()
-            return
-    sys.exit("no frame in 300 s")
+            got += 1
+            to = out if count == 1 else f"{base}-{got}{end}"
+            shutil.move(m.newCapture.path, to)
+            print(f"{to}: process {game.GetPID()}, frame {m.newCapture.frameNumber}, {os.path.getsize(to) >> 20} MB")
+    game.Shutdown()
+    if got < count:
+        sys.exit(f"{got} of {count} frames came")
 
 
 class Capture:
