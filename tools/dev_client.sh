@@ -103,14 +103,14 @@ swap() {
   [ -n "$(cat "$DEV/port")" ] || { echo "a measured client runs without a debugger: stop, start (or start … --debug for hot swap)" >&2; return 3; }
   local t0 stamp classes res data
   t0=$(date +%s.%N); stamp="$DEV/swapping"; touch "$stamp"
-  (cd "$ROOT/mod" && ./gradlew --daemon compileJava compileStrikeLabJava compileDevtestJava processResources processDevtestResources -q --console=plain) || return 2
+  (cd "$ROOT/mod" && ./gradlew --daemon :compileJava :compileStrikeLabJava :compileDevtestJava :processResources :processDevtestResources -q --console=plain) || return 2
   mapfile -t classes < <(changed_since "$DEV/swapped" classes)
   res=$(changed_since "$DEV/swapped" resources | wc -l); data=$(changed_since "$DEV/swapped" data | wc -l)
   [ ${#classes[@]} = 0 ] || redefine "$(cat "$DEV/java")" "$(cat "$DEV/port")" "${classes[@]}" || return 3
   [ "$res" -gt 0 ] && { reload || return 1; }
   # recipes, loot, tags: the game's own /reload
   [ "$data" -gt 0 ] && { hand "cmd reload" || return 1; }
-  mv "$stamp" "$DEV/swapped"
+  mark_swapped "$DEV/swapped"; mv "$stamp" "$DEV/swapped"
   echo "swap: classes ${#classes[@]}, resources $res, data $data, $(since "$t0") s"
 }
 
@@ -264,7 +264,7 @@ start() {
   (cd "$ROOT/mod" && ./gradlew --daemon rigLaunch -PrigRun=runClient -PrigOut=dev-client "-PquickPlay=$save" -PdevInbox "${debugger[@]}" \
       "-PclientSize=$size" -q --console=plain) || exit 1
   # what this build compiled is what the game starts with: the first swap takes only what changes after it
-  touch "$DEV/swapped"
+  mark_swapped "$DEV/swapped"
   echo "built: $(since "$t0") s"
   echo "$port" > "$DEV/port"; echo "$save" > "$DEV/save"
   rig_java "$ROOT/mod/build/rig/dev-client.sh" > "$DEV/java"

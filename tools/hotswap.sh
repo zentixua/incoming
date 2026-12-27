@@ -4,11 +4,17 @@
 # The java a rigLaunch script runs, jdb lies beside it: the last quoted .../bin/java on its exec line
 rig_java() { sed -n "s/^exec env .* '\([^']*\/bin\/java\)' .*/\1/p" "$1"; }
 
-# what changed after file $1, the time of the last swap (or of the start): classes | resources | data (recipes, loot, tags: the
-# game's own /reload). Resources by their sources: Gradle copies a whole folder anew for one file
+# Every compiled class with its checksum. By content, not by file time: Gradle at times compiles hundreds of unchanged classes anew
+class_sums() { find "$ROOT"/mod/{.,*}/build/classes/java -name '*.class' -exec md5sum {} + 2>/dev/null | LC_ALL=C sort -u; }
+
+# the game now runs what is compiled: $1, the time of the last swap (or of the start), and the classes of that moment beside it
+mark_swapped() { touch "$1" && class_sums > "$1.classes"; }
+
+# what changed after $1 (mark_swapped): classes | resources | data (recipes, loot, tags: the game's own /reload).
+# Resources by their sources: Gradle copies a whole folder anew for one file
 changed_since() {
   case "$2" in
-    classes) find "$ROOT"/mod/{.,*}/build/classes/java -name '*.class' -newer "$1" ;;
+    classes) class_sums | LC_ALL=C comm -13 <(cat "$1.classes") - | cut -c35- ;;  # no list: all, so a restart
     resources) find "$ROOT"/mod/{.,*}/src/*/resources -type f -not -path '*/data/*' -newer "$1" ;;
     data) find "$ROOT"/mod/{.,*}/src/*/resources -type f -path '*/data/*' -newer "$1" ;;
   esac 2>/dev/null | sort -u

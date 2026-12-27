@@ -109,7 +109,7 @@ swap() {
   [ ${#classes[@]} = 0 ] || redefine "$(cat "$FX/java")" "$(cat "$FX/port")" "${classes[@]}" || return 3
   [ "$res" = 0 ] || fx reload || return 1
   [ "$data" = 0 ] || fx 'server reload' || return 1
-  mv "$stamp" "$FX/swapped"
+  mark_swapped "$FX/swapped"; mv "$stamp" "$FX/swapped"
   echo "swap: classes ${#classes[@]}, resources $res, data $data, $(since "$t0") s"
 }
 
@@ -218,7 +218,7 @@ CONF
   (cd "$ROOT/mod" && INCOMING_SANDBOX=1 INCOMING_SCENARIO=sandbox INCOMING_SIZE=$size ./gradlew --daemon rigLaunch -PrigRun=runClientScenario \
       -PrigOut=sandbox "${debugger[@]}" -q --console=plain) || return 1
   # what this build compiled is what the game starts with
-  touch "$FX/swapped"
+  mark_swapped "$FX/swapped"
   echo "$port" > "$FX/port"; rig_java "$ROOT/mod/build/rig/sandbox.sh" > "$FX/java"
 }
 
