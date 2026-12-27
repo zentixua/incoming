@@ -32,7 +32,7 @@ public final class UiScene {
     static void check(List<String> args) {
         if (!args.getFirst().equals("on") && WeaponType.parse(args.getFirst()) == null) throw new IllegalArgumentException(WORDS);
         for (String a : args.subList(1, args.size())) {
-            if (!a.matches("air|carrier|hold|release|enter|(count|spread|kt|gui):\\d+|scale:[0-9.]+|(at|via|from|view|click|menu|hover|window):-?[0-9.]+,-?[0-9.]+|player:\\w+|lang:\\w+"))
+            if (!a.matches("air|carrier|hold|release|enter|scope:(up|down)|trigger:(up|down)|(count|spread|kt|gui):\\d+|scale:[0-9.]+|(at|via|from|view|click|menu|hover|window):-?[0-9.]+,-?[0-9.]+|player:\\w+|lang:\\w+"))
                 throw new IllegalArgumentException(a + ": " + WORDS);
         }
     }
@@ -77,6 +77,11 @@ public final class UiScene {
             }
         };
         pressed = false;
+        if (args.contains("scope:up")) {
+            mc.setScreen(null);
+            mc.options.keyUse.setDown(true);
+            return;
+        }
         mc.setScreen(map);
         field("viewX", site.x + view[0]);
         field("viewZ", site.z + view[1]);
@@ -94,6 +99,12 @@ public final class UiScene {
                 hover(mc, p[0], p[1]);
                 mc.screen.mouseClicked(p[0], p[1], button);
                 if (mc.screen != null) mc.screen.mouseReleased(p[0], p[1], button);
+            }
+            // binoculars: up with this weapon at once, down, the launch key pressed and let go, the wheel's order
+            case "scope" -> mc.options.keyUse.setDown(v.equals("up"));
+            case "trigger" -> {
+                ua.zentix.incoming.client.Keys.FIRE.setDown(v.equals("down"));
+                if (v.equals("down")) ua.zentix.incoming.client.aim.Designator.fire();
             }
             case "hover" -> hover(mc, pair(v)[0], pair(v)[1]);
             case "hold" -> {

@@ -33,7 +33,7 @@ import java.util.UUID;
  * and what follows from them for the player: stock, launch place, time to impact and what stands in the way. The server
  * checks the order again.
  */
-final class Order {
+public final class Order {
     /** Largest count and spread offered; commands go further. */
     static final int MAX_COUNT = 30, MAX_SPREAD = 150;
     /** Warning a non-operator's ICBM gives its target at least, ticks ({@code NuclearKeys}). */
@@ -44,11 +44,18 @@ final class Order {
     @Nullable
     private final InteractionHand hand;
     private Loadout loadout;
+    /** Made in the binoculars: the target is what the eye rests on, and the map's route and launch place stay out of it. */
+    private final boolean look;
     /** Craft picked as target. */
     @Nullable
     private UUID craft;
 
     Order() {
+        this(false);
+    }
+
+    public Order(boolean look) {
+        this.look = look;
         LocalPlayer p = Minecraft.getInstance().player;
         InteractionHand held = null;
         if (p != null) {
@@ -64,28 +71,28 @@ final class Order {
         if (loadout.nuke().onCarrier() && !IncomingConfig.SERVER.carrierNukes.get()) loadout = loadout.withNuke(loadout.nuke().withOnCarrier(false));
     }
 
-    Loadout loadout() {
+    public Loadout loadout() {
         return loadout;
     }
 
-    WeaponType weapon() {
+    public WeaponType weapon() {
         return loadout.weapon();
     }
 
-    WeaponSpec spec() {
+    public WeaponSpec spec() {
         return loadout.weapon().spec();
     }
 
-    boolean nuclear() {
+    public boolean nuclear() {
         return loadout.nuclear();
     }
 
     /** Burst above the ground: only where the warhead lets choose. */
-    boolean airBurst() {
+    public boolean airBurst() {
         return spec().warhead().chooseBurst() && loadout.nuke().airBurst();
     }
 
-    void set(Loadout l) {
+    public void set(Loadout l) {
         if (l.equals(loadout)) return;
         loadout = l;
         LocalPlayer p = Minecraft.getInstance().player;
@@ -118,17 +125,17 @@ final class Order {
 
     /** Name of the player aimed at. */
     Optional<String> player() {
-        return loadout.mode() == TargetMode.PLAYER && !loadout.player().isEmpty() ? Optional.of(loadout.player()) : Optional.empty();
+        return !look && loadout.mode() == TargetMode.PLAYER && !loadout.player().isEmpty() ? Optional.of(loadout.player()) : Optional.empty();
     }
 
     Optional<UUID> craft() {
-        return loadout.mode() == TargetMode.AIRCRAFT ? Optional.ofNullable(craft) : Optional.empty();
+        return !look && loadout.mode() == TargetMode.AIRCRAFT ? Optional.ofNullable(craft) : Optional.empty();
     }
 
     // ---------------------------------------------------------------- where from and by what
 
     /** Fixed launchers linked to the remote: the order becomes their mission ({@link LauncherLinks}). */
-    int linked() {
+    public int linked() {
         LocalPlayer p = Minecraft.getInstance().player;
         return hand != null && p != null ? LauncherLinks.of(p.getItemInHand(hand)).size() : 0;
     }
@@ -141,7 +148,7 @@ final class Order {
 
     /** Launch place this strike uses; empty: near the player, or the linked launchers' own places. */
     Optional<Vec3> launchFrom() {
-        return linked() > 0 || !mayPickLaunchSite() ? Optional.empty() : MapTarget.launchPoint(Minecraft.getInstance().level);
+        return look || linked() > 0 || !mayPickLaunchSite() ? Optional.empty() : MapTarget.launchPoint(Minecraft.getInstance().level);
     }
 
     boolean routed() {
@@ -150,17 +157,17 @@ final class Order {
 
     /** Points of the route the weapon will fly; none for a weapon without one. */
     Waypoints via() {
-        return routed() ? MapTarget.waypoints(Minecraft.getInstance().level) : Waypoints.NONE;
+        return !look && routed() ? MapTarget.waypoints(Minecraft.getInstance().level) : Waypoints.NONE;
     }
 
     /** Whether the player pays for the munitions: survival, and not a mission for launchers with their own stock. */
-    boolean pays() {
+    public boolean pays() {
         LocalPlayer p = Minecraft.getInstance().player;
         return p != null && !p.hasInfiniteMaterials() && linked() == 0;
     }
 
     /** Rounds with the player. */
-    int stock() {
+    public int stock() {
         WeaponSpec.Munition m = spec().munition();
         return held(m.item().get(), m.rounds());
     }
@@ -170,18 +177,18 @@ final class Order {
         return p == null ? 0 : Munitions.held(new PlayerInvWrapper(p.getInventory()), item, perItem);
     }
 
-    int maxCount() {
+    public int maxCount() {
         return Math.min(MAX_COUNT, IncomingConfig.SERVER.maxSalvo.get());
     }
 
-    int maxSpread() {
+    public int maxSpread() {
         return Math.min(MAX_SPREAD, IncomingConfig.SERVER.maxSpread.get());
     }
 
     // ---------------------------------------------------------------- what comes of it
 
     /** Seconds from the launch to the first impact at {@code aim}, by the weapon's own flight law (est.: without the boost). */
-    double seconds(Vec3 from, Vec3 aim) {
+    public double seconds(Vec3 from, Vec3 aim) {
         Waypoints via = via();
         double cruise = spec().airframe().cruiseSpeed() * 20, length = via.length(from, aim) / cruise;
         return switch (spec().launch()) {
@@ -200,7 +207,7 @@ final class Order {
      * @param aim where it strikes; null if no target is chosen or the chosen one is not on the map
      */
     @Nullable
-    Component problem(Vec3 me, @Nullable Vec3 aim) {
+    public Component problem(Vec3 me, @Nullable Vec3 aim) {
         if (nuclear()) {
             if (!IncomingConfig.SERVER.nukeEnabled.get()) return Component.translatable("incoming.map.problem.nuke_off");
             if (linked() > 0) return Component.translatable("incoming.map.problem.linked_nuke");

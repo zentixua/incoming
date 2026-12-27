@@ -76,3 +76,17 @@ launch("launch", (178, 40, 28), (232, 84, 66), (112, 22, 16), (0, 0, 0, 255))
 launch("launch_highlighted", (196, 50, 36), (244, 104, 84), (128, 28, 20), (255, 255, 255, 255))
 launch("launch_empty", (92, 28, 23), (128, 44, 36), (58, 18, 15), (0, 0, 0, 255))
 arrow()
+
+
+def eyepiece(s=256):
+    """Binocular eyepiece: clear inside, a soft edge, dark beyond. Drawn 1.44 screen heights wide."""
+    y, x = np.mgrid[0:s, 0:s] + 0.5
+    r = np.hypot(x - s / 2, y - s / 2) / (s / 2)
+    t = np.clip((r - 0.72) / 0.24, 0, 1)
+    a = np.zeros((s, s, 4))
+    a[..., :3] = (8, 10, 14)
+    a[..., 3] = 0xB0 * t * t * (3 - 2 * t)
+    Image.fromarray(np.round(a).astype("uint8"), "RGBA").save(OUT.parent / "eyepiece.png", optimize=True)
+
+
+eyepiece()

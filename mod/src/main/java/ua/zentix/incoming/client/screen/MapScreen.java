@@ -21,13 +21,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import ua.zentix.base.api.Craft;
-import ua.zentix.base.api.Visibility;
-import ua.zentix.base.api.Wind;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.aim.Designator;
 import ua.zentix.incoming.client.hud.ClientFlights;
+import ua.zentix.incoming.client.hud.FlightList;
 import ua.zentix.incoming.client.hud.HudDraw;
+import ua.zentix.incoming.client.map.BurstPlan;
 import ua.zentix.incoming.client.map.FalloutLayer;
 import ua.zentix.incoming.client.map.FrontLook;
 import ua.zentix.incoming.client.map.MapPlayers;
@@ -90,10 +90,6 @@ public class MapScreen extends Screen {
     /** Weapon slot, order panel, its model's height, flight list. */
     private static final int SLOT = 26, ORDER_W = 136, MODEL_H = 46, FLIGHTS_W = 136, MODEL_UP = 6, LEGEND_H = 54;
     private static final int BG = 0xFF0E1512, SPREAD_FILL = 0x46E23220;
-    /** Hold: the server's own three seconds and a little for the way there. */
-    private static final int HOLD = NuclearReview.HOLD_TICKS + 2;
-    /** Ticks without the server's review after which the press counts as refused. */
-    private static final int NO_REVIEW = 40;
     private static final int NOTICE_TICKS = 100;
 
     /** Map view retained between openings while the player stays in the same world and dimension. */
@@ -130,7 +126,7 @@ public class MapScreen extends Screen {
     private final List<Row> rows = new ArrayList<>();
     private final List<PushButton> slots = new ArrayList<>();
     private final Map<Integer, FalloutLayer> traces = new HashMap<>();
-    private final FalloutLayer forecast = new FalloutLayer("forecast");
+    private final BurstPlan plan = new BurstPlan("forecast");
     private PushButton launch, callOff;
     /** Lower edge of the flight list. */
     private int flightsBottom;
@@ -139,8 +135,6 @@ public class MapScreen extends Screen {
     private final List<int[]> panels = new ArrayList<>();
     @Nullable
     private PopupMenu menu;
-    @Nullable
-    private ImpactPreview preview;
     /** Yield under the slider's handle, not yet let go; −1 when none. */
     private int liveYield = -1, liveSpread = -1;
 
@@ -156,11 +150,8 @@ public class MapScreen extends Screen {
     private Component notice;
     private int noticeLeft;
 
-    /** Nuclear hold: button or key held, ticks since the server's review came, its id. */
-    private boolean holding;
-    private int holdKey, held, waited;
-    @Nullable
-    private UUID review;
+    /** Key ({@code 0}: left mouse button) that holds the launch. */
+    private int holdKey;
     /** The press that opened the screen must be let go before a hold can begin. */
     private boolean inputReady;
 
@@ -288,12 +279,12 @@ public class MapScreen extends Screen {
             for (int i = 0; i < r.widgets.size(); i++) r.widgets.get(i).setPosition(orderX + Ui.MARGIN + r.offsets.get(i), y);
             y += r.height.getAsInt() + Ui.GAP;
         }
-        launch.active = problem() == null && !(order.nuclear() && !holding && !inputReady);
-        launch.fill(!holding ? -1 : (float) held / HOLD);
+        launch.active = problem() == null && !(order.nuclear() && !NuclearHold.active() && !inputReady);
+        launch.fill(NuclearHold.progress());
         // what carries a nuclear warhead is not called back: the server leaves it flying
         callOff.visible = ClientFlights.all().stream().anyMatch(f -> !f.nuclear());
-        int kinds = flightKinds().size(), flightsH = kinds == 0 ? 0 : 6 + kinds * 21 + (callOff.visible ? Ui.H + Ui.MARGIN : 0);
-        callOff.setY(Ui.MARGIN + 6 + kinds * 21);
+        int kinds = FlightList.kinds().size(), flightsH = kinds == 0 ? 0 : 6 + kinds * FlightList.LINE + (callOff.visible ? Ui.H + Ui.MARGIN : 0);
+        callOff.setY(Ui.MARGIN + 6 + kinds * FlightList.LINE);
         panels.clear();
         panels.add(new int[]{Ui.MARGIN, stripY, left(), stripY + slots.size() * SLOT + 8});
         panels.add(new int[]{orderX, orderY, orderX + ORDER_W, height - Ui.MARGIN});
@@ -365,7 +356,7 @@ public class MapScreen extends Screen {
     /** A change that changes the panel's own rows. */
     private void change(Loadout l) {
         boolean was = order.nuclear();
-        release();
+        NuclearHold.release();
         order.set(l);
         rebuildWidgets();
         if (order.nuclear() && !was) fit();
@@ -411,14 +402,15 @@ public class MapScreen extends Screen {
 
     /** The server's refusal ({@code ServerActions.refuse}: red on the action bar, which the map covers); the map stays open with it. */
     public static void heard(ClientChatReceivedEvent.System e) {
-        if (e.isOverlay() && Minecraft.getInstance().screen instanceof MapScreen map
-                && TextColor.fromLegacyFormat(ChatFormatting.RED).equals(e.getMessage().getStyle().getColor())) map.notice(e.getMessage().copy().withStyle(ChatFormatting.RESET));
+        if (!e.isOverlay() || !TextColor.fromLegacyFormat(ChatFormatting.RED).equals(e.getMessage().getStyle().getColor())) return;
+        NuclearHold.release();
+        if (Minecraft.getInstance().screen instanceof MapScreen map) map.notice(e.getMessage().copy().withStyle(ChatFormatting.RESET));
     }
 
     private void notice(Component text) {
         notice = text;
         noticeLeft = NOTICE_TICKS;
-        release();
+        NuclearHold.release();
     }
 
     private static Vec3 me() {
@@ -460,60 +452,12 @@ public class MapScreen extends Screen {
     // ---------------------------------------------------------------- nuclear hold
 
     private void begin(int key) {
-        if (!inputReady || holding || problem() != null) return;
-        holding = true;
+        if (!inputReady || NuclearHold.active() || problem() != null) return;
         holdKey = key;
-        held = waited = 0;
-        review = null;
         noticeLeft = 0;
-        PacketDistributor.sendToServer(new C2S.ReviewNuclear(packet()));
-    }
-
-    /** Let go before the end: nothing is launched and the server forgets the order. */
-    private void release() {
-        if (holding && review != null) {
-            PacketDistributor.sendToServer(new C2S.NuclearAction(review, C2S.NuclearAction.RELEASE));
-            PacketDistributor.sendToServer(new C2S.NuclearAction(review, C2S.NuclearAction.DISCARD));
-        }
-        holding = false;
-        review = null;
-        held = 0;
-    }
-
-    /** The server's review of the order held here; one that comes after the release is thrown away. */
-    public void reviewed(S2C.NuclearReview p) {
-        if (!holding || review != null) {
-            PacketDistributor.sendToServer(new C2S.NuclearAction(p.id(), C2S.NuclearAction.DISCARD));
-            return;
-        }
-        review = p.id();
-        PacketDistributor.sendToServer(new C2S.NuclearAction(p.id(), C2S.NuclearAction.BEGIN));
-    }
-
-    /** Only the server finishes a launch: it has gone, or it was called off; a refusal has come before this and ended the hold ({@link #heard}). */
-    public void complete(UUID id) {
-        if (id.equals(review)) abort();
-    }
-
-    /** Server-wide abort. */
-    public void abort() {
-        if (!holding) return;
-        holding = false;
-        review = null;
-        Minecraft.getInstance().setScreen(null);
-    }
-
-    /** Binoculars asked for a review: the same place on the map, where the launch is held. */
-    public static void review(S2C.NuclearReview p) {
-        PacketDistributor.sendToServer(new C2S.NuclearAction(p.id(), C2S.NuclearAction.DISCARD));
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-        MapTarget.set(mc.level, new MapTarget.Place(p.target().x, p.target().z));
-        MapScreen map = new MapScreen();
-        map.openedNs = System.nanoTime();
-        mc.setScreen(map);
-        map.order.aimAtPlace();
-        map.fit();
+        NuclearHold.begin(packet(), () -> {
+            if (Minecraft.getInstance().screen == this) Minecraft.getInstance().setScreen(null);
+        });
     }
 
     /** The key ({@code 0}: left mouse button) is physically down and the game is in front; scripted checks press here. */
@@ -525,16 +469,9 @@ public class MapScreen extends Screen {
 
     private void holdTick() {
         if (!down(0) && !down(GLFW.GLFW_KEY_ENTER) && !down(GLFW.GLFW_KEY_KP_ENTER)) inputReady = true;
-        if (!holding) return;
-        if (!down(holdKey) || holdKey == 0 && !launch.isHovered()) {
-            release();
-            return;
-        }
-        if (review == null) {
-            if (++waited > NO_REVIEW) release();
-        } else if (++held >= HOLD && (held - HOLD) % 10 == 0) {
-            PacketDistributor.sendToServer(new C2S.NuclearAction(review, C2S.NuclearAction.COMMIT));
-        }
+        if (!NuclearHold.active()) return;
+        if (!down(holdKey) || holdKey == 0 && !launch.isHovered()) NuclearHold.release();
+        else NuclearHold.tick();
     }
 
     // ---------------------------------------------------------------- view
@@ -559,21 +496,12 @@ public class MapScreen extends Screen {
     }
 
     private double contour(String key) {
-        for (ImpactPreview.Contour c : preview().contours()) if (c.key().startsWith(key)) return c.radius();
-        return 0;
+        plan.set(yieldKt(), order.airBurst());
+        return plan.radius(key);
     }
 
     private int yieldKt() {
         return liveYield > 0 ? liveYield : order.loadout().nuke().yieldKt();
-    }
-
-    private ImpactPreview preview() {
-        var level = Minecraft.getInstance().level;
-        double visibility = level != null && level.isThundering() ? Visibility.THUNDER : level != null && level.isRaining() ? Visibility.RAIN : Visibility.CLEAR;
-        double world = IncomingConfig.SERVER.effectsScale();
-        if (preview == null || preview.yieldKt() != yieldKt() || preview.air() != order.airBurst() || preview.visibility() != visibility || preview.scale() != world)
-            preview = ImpactPreview.of(yieldKt(), order.airBurst(), visibility, world);
-        return preview;
     }
 
     private MapProjection projection() {
@@ -822,8 +750,8 @@ public class MapScreen extends Screen {
 
     @Override
     public void removed() {
-        release();
-        forecast.close();
+        NuclearHold.release();
+        plan.close();
         traces.values().forEach(FalloutLayer::close);
         traces.clear();
         if (openedNs == 0 || readyLogged) return;
@@ -857,10 +785,13 @@ public class MapScreen extends Screen {
 
         bursts(g, map, me, own, partial);
         boolean nuclear = order.nuclear() && at != null;
-        if (nuclear && !order.airBurst() && IncomingConfig.SERVER.nukeFallout.get()) forecast(g, map, aim, p.getY());
+        if (nuclear) {
+            plan.set(yieldKt(), order.airBurst());
+            plan.fallout(g, map, 0, 0, width, height, aim, p.getY(), order.seconds(order.launchFrom().orElse(me()), aim));
+        }
         if (!nuclear && at != null) spread(g, at);
         path(g, map, own, at, mouseX, mouseY);
-        if (nuclear) zones(g, at);
+        if (nuclear) plan.rings(g, at[0], at[1], scale);
         flights(g, map, partial);
         people(g, map, aim, mouseX, mouseY);
         if (at != null && order.player().isEmpty() && order.craft().isEmpty() && !(nuclear && contour("ball") * scale > 5)) MapSymbols.cross(g, at[0], at[1]);
@@ -917,20 +848,8 @@ public class MapScreen extends Screen {
         });
     }
 
-    /** What the burst does and how far: white rings, the ball red. */
-    private void zones(GuiGraphics g, int[] at) {
-        String[] keys = {"glass", "burn", "psi5"};
-        for (String k : keys) {
-            float r = (float) (contour(k) * scale);
-            if (r >= 6 && r < 4000) MapSymbols.ring(g, at[0] + 0.5f, at[1] + 0.5f, r, Ui.WHITE);
-        }
-        float ball = (float) Math.max(2, contour("ball") * scale);
-        HudDraw.disc(g, at[0] + 0.5f, at[1] + 0.5f, ball + 1, Ui.BLACK);
-        HudDraw.disc(g, at[0] + 0.5f, at[1] + 0.5f, ball, 0xFFFF3C28);
-    }
-
     private void zoneNames(GuiGraphics g, int[] at) {
-        for (String k : new String[]{"glass", "burn", "psi5"}) {
+        for (String k : BurstPlan.RINGS) {
             double r = contour(k);
             int px = (int) Math.round(r * scale), over = at[1] - px - 12, under = at[1] + px + 5;
             if (px < 14) continue;
@@ -938,18 +857,6 @@ public class MapScreen extends Screen {
             if (k.equals("psi5")) say(g, name, at[0], Ui.WHITE, under, over);
             else say(g, name, at[0], Ui.WHITE, over, under);
         }
-    }
-
-    private void forecast(GuiGraphics g, MapProjection map, Vec3 aim, double y) {
-        var level = Minecraft.getInstance().level;
-        if (level == null) return;
-        long burst = level.getGameTime() + Math.round(order.seconds(order.launchFrom().orElse(me()), aim) * 20);
-        // the wind turns slowly: a new forecast twice a minute is enough
-        Wind wind = Wind.at(burst / 600 * 600);
-        float world = (float) IncomingConfig.SERVER.effectsScale();
-        Detonation d = new Detonation(-1, new Vec3(aim.x, y, aim.z), y, yieldKt(), true, burst, (float) wind.direction(), (float) wind.speed(),
-                (float) preview().visibility(), 0, world, true, 1);
-        forecast.draw(g, map, 0, 0, width, height, d, List.of(Math.round(aim.x), Math.round(aim.z), yieldKt(), world, burst / 600), Double.NaN, Double.NaN, 0);
     }
 
     /** Bursts of this world: the place, the shock front while it runs, the fallout where it lies and where it goes. */
@@ -1007,7 +914,7 @@ public class MapScreen extends Screen {
             if (edge == null) MapSymbols.arrow(g, c[0], c[1], (float) Math.toDegrees(Math.atan2(-v.x, v.z)), Ui.YELLOW);
             else pointer(g, edge, c, Ui.YELLOW);
         }
-        for (S2C.NukeWarning w : ownIcbms()) {
+        for (S2C.NukeWarning w : FlightList.icbms()) {
             int[] t = map.at(w.target());
             MapSymbols.square(g, t[0], t[1], 3, Ui.RED);
         }
@@ -1156,55 +1063,12 @@ public class MapScreen extends Screen {
         }
     }
 
-    /** One line of the flight list: a kind of weapon, how many fly, the first one's time and the way each has made. */
-    private record Kind(WeaponType weapon, int count, double seconds, double[] progress) {}
-
-    /** What of the player's own flies, by weapon; at most three kinds fit. */
-    private static List<Kind> flightKinds() {
-        float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-        List<Kind> kinds = new ArrayList<>();
-        Map<WeaponType, List<ClientFlights.Tracked>> by = new java.util.LinkedHashMap<>();
-        for (ClientFlights.Tracked f : ClientFlights.all()) by.computeIfAbsent(f.weapon(), w -> new ArrayList<>()).add(f);
-        List<S2C.NukeWarning> icbms = ownIcbms();
-        if (!icbms.isEmpty()) {
-            double now = Minecraft.getInstance().level.getGameTime();
-            kinds.add(new Kind(WeaponType.NUKE, icbms.size(), icbms.stream().mapToDouble(w -> Math.max(0, w.detonateTime() - now - partial) / 20).min().orElse(0),
-                    icbms.stream().mapToDouble(w -> Mth.clamp((now + partial - w.launchTime()) / Math.max(1, w.detonateTime() - w.launchTime()), 0, 1)).toArray()));
-        }
-        by.forEach((w, group) -> kinds.add(new Kind(w, group.size(), group.stream().mapToDouble(f -> f.etaSeconds(partial)).min().orElse(0),
-                group.stream().mapToDouble(f -> f.progress(partial)).toArray())));
-        return kinds.size() > 3 ? kinds.subList(0, 3) : kinds;
-    }
-
-    private static List<S2C.NukeWarning> ownIcbms() {
-        List<S2C.NukeWarning> own = new ArrayList<>();
-        if (Minecraft.getInstance().level != null) for (S2C.NukeWarning w : ClientNuclear.warnings()) if (w.mine()) own.add(w);
-        return own;
-    }
-
     private void flightPanel(GuiGraphics g) {
-        List<Kind> kinds = flightKinds();
+        List<FlightList.Kind> kinds = FlightList.kinds();
         if (kinds.isEmpty()) return;
-        int x = flightsX(), w = flightsWidth(), y = Ui.MARGIN;
-        Ui.panel(g, x, y, w, flightsBottom - y);
-        y += 7;
-        for (Kind k : kinds) {
-            WeaponView.draw(g, k.weapon, x + 7, y - 1, 16, 16, true);
-            Component kind = k.weapon == WeaponType.MISSILE ? Component.translatable("incoming.map.flights.missile") : k.weapon.displayName();
-            Component name = k.count > 1 ? Component.translatable("incoming.map.flights", kind, k.count) : kind;
-            Component eta = Ui.time(k.seconds);
-            int x0 = x + 26, x1 = x + w - 8;
-            g.drawString(font, font.plainSubstrByWidth(name.getString(), x1 - x0 - font.width(eta) - 4), x0, y, Ui.WHITE);
-            g.drawString(font, eta, x1 - font.width(eta), y, Ui.WHITE);
-            g.fill(x0, y + 11, x1, y + 14, Ui.BLACK);
-            g.fill(x0 + 1, y + 12, x1 - 1, y + 13, 0xFFC8CACD);
-            for (double way : k.progress) {
-                int c = x0 + 2 + (int) Math.round((x1 - x0 - 5) * way);
-                g.fill(c - 2, y + 10, c + 3, y + 15, Ui.BLACK);
-                g.fill(c - 1, y + 11, c + 2, y + 14, Ui.YELLOW);
-            }
-            y += 21;
-        }
+        int w = flightsWidth();
+        Ui.panel(g, flightsX(), Ui.MARGIN, w, flightsBottom - Ui.MARGIN);
+        FlightList.draw(g, kinds, flightsX() + 7, Ui.MARGIN + 7, w - 15);
     }
 
     private static final String[] LEGEND = {"hour", "day", "sick"};

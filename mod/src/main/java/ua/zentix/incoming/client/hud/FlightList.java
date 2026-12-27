@@ -1,0 +1,76 @@
+package ua.zentix.incoming.client.hud;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.render.WeaponView;
+import ua.zentix.incoming.client.ui.Ui;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.strike.WeaponType;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** What of the player's own flies, a line for each kind of weapon: how many, the first one's time, the way each has made. On the screen and on the map. */
+public final class FlightList {
+    /** Height of a line; width of the list with its model. */
+    public static final int LINE = 21, WIDTH = 122;
+    private static final int KINDS = 3;
+
+    private FlightList() {}
+
+    /** @param progress share of the way behind each, 0..1 */
+    public record Kind(WeaponType weapon, int count, double seconds, double[] progress) {}
+
+    /** At most three kinds fit; the ICBM first. */
+    public static List<Kind> kinds() {
+        Minecraft mc = Minecraft.getInstance();
+        float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
+        List<Kind> kinds = new ArrayList<>();
+        List<S2C.NukeWarning> icbms = icbms();
+        if (!icbms.isEmpty() && mc.level != null) {
+            long now = mc.level.getGameTime();
+            kinds.add(new Kind(WeaponType.NUKE, icbms.size(), icbms.stream().mapToDouble(w -> Math.max(0, w.detonateTime() - now - (double) partial) / 20).min().orElse(0),
+                    icbms.stream().mapToDouble(w -> Mth.clamp((now - w.launchTime() + (double) partial) / Math.max(1, w.detonateTime() - w.launchTime()), 0, 1)).toArray()));
+        }
+        Map<WeaponType, List<ClientFlights.Tracked>> by = new LinkedHashMap<>();
+        for (ClientFlights.Tracked f : ClientFlights.all()) by.computeIfAbsent(f.weapon(), w -> new ArrayList<>()).add(f);
+        by.forEach((w, group) -> kinds.add(new Kind(w, group.size(), group.stream().mapToDouble(f -> f.etaSeconds(partial)).min().orElse(0),
+                group.stream().mapToDouble(f -> f.progress(partial)).toArray())));
+        return kinds.size() > KINDS ? kinds.subList(0, KINDS) : kinds;
+    }
+
+    /** ICBMs the player has launched that have not burst yet. */
+    public static List<S2C.NukeWarning> icbms() {
+        List<S2C.NukeWarning> own = new ArrayList<>();
+        for (S2C.NukeWarning w : ClientNuclear.warnings()) if (w.mine()) own.add(w);
+        return own;
+    }
+
+    /** Lines from {@code (x, y)} down, {@code w} wide. */
+    public static void draw(GuiGraphics g, List<Kind> kinds, int x, int y, int w) {
+        Font font = Minecraft.getInstance().font;
+        int x0 = x + 19, x1 = x + w;
+        for (Kind k : kinds) {
+            WeaponView.draw(g, k.weapon, x, y - 1, 16, 16, true);
+            Component kind = k.weapon == WeaponType.MISSILE ? Component.translatable("incoming.map.flights.missile") : k.weapon.displayName();
+            Component name = k.count > 1 ? Component.translatable("incoming.map.flights", kind, k.count) : kind;
+            Component eta = Ui.time(k.seconds);
+            g.drawString(font, font.plainSubstrByWidth(name.getString(), x1 - x0 - font.width(eta) - 4), x0, y, Ui.WHITE);
+            g.drawString(font, eta, x1 - font.width(eta), y, Ui.WHITE);
+            g.fill(x0, y + 11, x1, y + 14, Ui.BLACK);
+            g.fill(x0 + 1, y + 12, x1 - 1, y + 13, 0xFFC8CACD);
+            for (double way : k.progress) {
+                int c = x0 + 2 + (int) Math.round((x1 - x0 - 5) * way);
+                g.fill(c - 2, y + 10, c + 3, y + 15, Ui.BLACK);
+                g.fill(c - 1, y + 11, c + 2, y + 14, Ui.YELLOW);
+            }
+            y += LINE;
+        }
+    }
+}

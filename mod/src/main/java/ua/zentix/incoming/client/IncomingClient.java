@@ -70,6 +70,7 @@ import ua.zentix.incoming.client.render.StrikeProjectileRenderer;
 import ua.zentix.incoming.client.render.WeaponModels;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.screen.MapScreen;
+import ua.zentix.incoming.client.screen.NuclearHold;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.ClientSounds;
 import ua.zentix.scene.sound.SoundFilters;
@@ -312,9 +313,9 @@ public final class IncomingClient {
         }
     }
 
-    /** Binoculars have their own crosshair. */
+    /** Binoculars have their own crosshair and weapons in place of the hotbar. */
     private static void hideCrosshair(RenderGuiLayerEvent.Pre e) {
-        if (e.getName().equals(VanillaGuiLayers.CROSSHAIR) && (Designator.isScoping() || ProjectileCamera.isActive())) e.setCanceled(true);
+        if (Designator.covers(e.getName()) || e.getName().equals(VanillaGuiLayers.CROSSHAIR) && ProjectileCamera.isActive()) e.setCanceled(true);
     }
 
     /**
@@ -365,6 +366,7 @@ public final class IncomingClient {
         ClientFlights.reset();
         NukeArming.cancel();
         Designator.reset();
+        NuclearHold.forget();
         RadarScope.reset();
         ClientNuclear.reset();
         ua.zentix.incoming.client.nuclear.FlashMarksClient.reset();
@@ -489,10 +491,7 @@ public final class IncomingClient {
         @Override
         public void nuclearReview(S2C.NuclearReview p) {
             if (Replay.active()) return;
-            if (p.finished()) {
-                if (Minecraft.getInstance().screen instanceof MapScreen map) map.complete(p.id());
-            } else if (Minecraft.getInstance().screen instanceof MapScreen map) map.reviewed(p);
-            else MapScreen.review(p);
+            NuclearHold.answered(p);
         }
 
         @Override
@@ -511,7 +510,7 @@ public final class IncomingClient {
                 FlightTracks.reset();
                 ProjectileCamera.reset();
                 NukeArming.cancel();
-                if (Minecraft.getInstance().screen instanceof MapScreen map) map.abort();
+                NuclearHold.abort();
             } else {
                 // ordinary cancel: nuclear projectiles keep flying; their sound, camera and two-step ICBM launch remain
                 ClientSounds.cancelled(p.projectiles());

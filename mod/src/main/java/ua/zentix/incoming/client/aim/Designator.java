@@ -7,8 +7,8 @@ import dev.ryanhcode.sable.companion.SubLevelAccess;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -16,9 +16,9 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -27,17 +27,19 @@ import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
 import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.Keys;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.map.TerrainTiles;
+import ua.zentix.incoming.client.screen.NuclearHold;
+import ua.zentix.incoming.client.screen.Order;
 import ua.zentix.incoming.item.DesignatorItem;
-import ua.zentix.incoming.launcher.LauncherLinks;
 import ua.zentix.incoming.net.C2S;
-import ua.zentix.incoming.registry.ModDataComponents;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.TargetMode;
@@ -45,7 +47,6 @@ import ua.zentix.incoming.strike.Waypoints;
 import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetPicker;
 
-import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -61,6 +62,14 @@ public final class Designator {
     @Nullable
     private static TargetPicker.Pick pick;
     private static Object lastLocked;
+    /** Ticks the binoculars have been up. */
+    private static int raised;
+    /** Where the eye was at the press of a held launch. */
+    @Nullable
+    private static Vec3 heldLook;
+    /** Cosine of the angle the eye may wander from a held launch: about four degrees. */
+    private static final double HOLD_LOOK = 0.9976;
+    private static final int[] YIELDS = {1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500, 700, 1000};
 
     private Designator() {}
 
@@ -79,9 +88,15 @@ public final class Designator {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null || !isScoping()) {
+            if (raised > 0) {
+                NuclearHold.release();
+                ScopeHud.close();
+            }
             reset();
             return;
         }
+        raised++;
+        holdTick(p);
         pick = TargetPicker.pick(mc.level, p, p.getEyePosition(), p.getLookAngle(), RANGE);
         if (pick == null || pick.kind() == TargetPicker.Kind.SURFACE) {
             TargetPicker.Pick far = far(mc.level, p.getEyePosition(), p.getLookAngle());
@@ -147,6 +162,7 @@ public final class Designator {
     public static void reset() {
         pick = null;
         lastLocked = null;
+        raised = 0;
     }
 
     private static Loadout loadout() {
@@ -155,14 +171,18 @@ public final class Designator {
         return hand == null || p == null ? Loadout.DEFAULT : DesignatorItem.loadout(p.getItemInHand(hand));
     }
 
-    /** LMB in binoculars: launch at the crosshair (map route and launch site apply only to map and remote launches). */
+    /**
+     * LMB in binoculars: launch at the crosshair (the map's route and launch site apply only to launches from the map). A nuclear
+     * one is held: the target is what the crosshair rested on at the press, and looking away lets go.
+     */
     public static void fire() {
         TargetPicker.Pick pk = pick;
         if (!isScoping()) return;
         LocalPlayer p = Minecraft.getInstance().player;
+        if (p == null || NuclearHold.active()) return;
         if (pk == null) {
             // Nothing under the crosshair (sky, beyond sight): say so instead of a click that does nothing.
-            if (p != null) p.displayClientMessage(Component.translatable("incoming.target_not_found.aim").withStyle(ChatFormatting.RED), true);
+            p.displayClientMessage(Component.translatable("incoming.target_not_found.aim").withStyle(ChatFormatting.RED), true);
             return;
         }
         C2S.AimHint hint;
@@ -178,23 +198,44 @@ public final class Designator {
         Loadout l = loadout().withMode(TargetMode.LOOK);
         C2S.Fire packet = new C2S.Fire(l, Optional.of(hint), Optional.empty(), Waypoints.NONE, Optional.empty());
         if (l.nuclear()) {
-            PacketDistributor.sendToServer(new C2S.ReviewNuclear(packet));
+            if (new Order(true).problem(p.position(), pk.point()) != null) return;
+            heldLook = p.getLookAngle();
+            NuclearHold.begin(packet, () -> {});
         } else {
             PacketDistributor.sendToServer(packet);
         }
     }
 
-    /** Wheel in binoculars: next/previous weapon (saved in the remote). */
+    private static void holdTick(LocalPlayer p) {
+        if (!NuclearHold.active()) return;
+        if (heldLook == null || !Keys.FIRE.isDown() || p.getLookAngle().dot(heldLook) < HOLD_LOOK) NuclearHold.release();
+        else NuclearHold.tick();
+    }
+
+    /** Wheel in binoculars: the weapon; with Shift the count or the yield, with Ctrl the spread or the burst's height (kept in the remote). */
     public static void scroll(double delta) {
         InteractionHand hand = scopingHand();
         LocalPlayer p = Minecraft.getInstance().player;
         if (hand == null || p == null) return;
-        ItemStack stack = p.getItemInHand(hand);
-        Loadout l = DesignatorItem.loadout(stack);
-        Loadout next = l.withWeapon(delta < 0 ? l.weapon().next() : l.weapon().previous());
-        stack.set(ModDataComponents.LOADOUT.get(), next);
-        PacketDistributor.sendToServer(new C2S.SetLoadout(hand, next));
-        p.displayClientMessage(Component.translatable("incoming.weapon.selected", next.weapon().displayName()).withStyle(ChatFormatting.GOLD), true);
+        NuclearHold.release();
+        Loadout l = loadout();
+        int d = delta < 0 ? -1 : 1;
+        Order order = new Order(true);
+        if (Screen.hasShiftDown()) {
+            l = order.nuclear() ? l.withNuke(l.nuke().withYield(step(YIELDS, l.nuke().yieldKt(), d, IncomingConfig.SERVER.nukeMaxYield.get())))
+                    : l.withCount(Mth.clamp(l.count() + d, 1, Math.max(l.count(), order.maxCount())));
+        } else if (Screen.hasControlDown()) {
+            if (!order.nuclear()) l = l.withSpread(Mth.clamp((l.spread() / 5 + d) * 5, 0, order.maxSpread()));
+            else if (order.spec().warhead().chooseBurst()) l = l.withNuke(l.nuke().withAirBurst(d > 0));
+        } else l = l.withWeapon(d < 0 ? l.weapon().next() : l.weapon().previous());
+        order.set(l);
+    }
+
+    /** Next of {@code steps} above or below {@code now}, within 1..{@code cap}; the cap itself is a step. */
+    static int step(int[] steps, int now, int d, int cap) {
+        int to = d > 0 ? cap : 1;
+        for (int s : steps) if (s < cap && (d > 0 ? s > now && s < to : s < now && s > to)) to = s;
+        return to;
     }
 
     // ---------------------------------------------------------------- zoom and sensitivity
@@ -219,14 +260,14 @@ public final class Designator {
     // ---------------------------------------------------------------- target frame in the world
 
     public static void renderWorld(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || pick == null || !isScoping()) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL
+                || pick == null || !isScoping()) return;
         if (ua.zentix.scene.view.FxViews.secondary(e.getCamera())) return;
-        int spread = loadout().spread();
-        if (spread > 0 && pick.kind() == TargetPicker.Kind.SURFACE) {
-            MultiBufferSource.BufferSource zone = Minecraft.getInstance().renderBuffers().bufferSource();
-            SpreadZone.draw(Minecraft.getInstance().level, e.getPoseStack().last().pose(), zone.getBuffer(RenderType.debugQuads()),
-                    e.getCamera().getPosition(), pick.point(), spread, 0.0028);
-            zone.endBatch(RenderType.debugQuads());
+        if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            Loadout l = loadout();
+            // a line two pixels of a 1080p screen wide, whatever the zoom
+            if (l.spread() > 0 && !l.nuclear()) SpreadZone.draw(Minecraft.getInstance().level, e, pick.point(), l.spread(), 0.0028 * 4 / Math.max(1, IncomingConfig.CLIENT.zoom.get()));
+            return;
         }
         AABB box = null;
         if (pick.entity() != null) {
@@ -247,48 +288,13 @@ public final class Designator {
         pose.popPose();
     }
 
-    // ---------------------------------------------------------------- reticle
-
     public static void renderHud(GuiGraphics g, DeltaTracker delta) {
-        Minecraft mc = Minecraft.getInstance();
-        if (!isScoping() || mc.options.hideGui) return;
-        int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
-        Font font = mc.font;
-        int r = Math.min(w, h) / 2 - 10;
+        if (isScoping() && !Minecraft.getInstance().options.hideGui) ScopeHud.render(g, pick, raised);
+    }
 
-        // Darkened edges: eyepiece.
-        g.fill(0, 0, w, cy - r, 0xB0000000);
-        g.fill(0, cy + r, w, h, 0xB0000000);
-        g.fill(0, cy - r, cx - r, cy + r, 0xB0000000);
-        g.fill(cx + r, cy - r, w, cy + r, 0xB0000000);
-
-        int red = pick != null && (pick.entity() != null || pick.kind() == TargetPicker.Kind.AIRCRAFT) ? 0xFFFF4030 : 0xFFE8E8E8;
-        // Gapped crosshair and rangefinder ticks.
-        g.fill(cx - 30, cy, cx - 4, cy + 1, red);
-        g.fill(cx + 4, cy, cx + 30, cy + 1, red);
-        g.fill(cx, cy - 30, cx + 1, cy - 4, red);
-        g.fill(cx, cy + 4, cx + 1, cy + 30, red);
-        for (int i = 1; i <= 4; i++) g.fill(cx - 3, cy + 6 * i + 4, cx + 4, cy + 6 * i + 5, 0x80E8E8E8);
-        g.fill(cx, cy, cx + 1, cy + 1, red);
-
-        Loadout l = loadout();
-        LocalPlayer p = mc.player;
-        String dist = pick == null || p == null ? "—" : String.format(Locale.ROOT, "%.0f", pick.point().distanceTo(p.getEyePosition()));
-        Component what = pick == null ? Component.translatable("incoming.target_not_found") : pick.label();
-        Component top = Component.translatable("incoming.hud.target", what, dist).withStyle(ChatFormatting.WHITE);
-        g.drawString(font, top, cx - font.width(top) / 2, cy + 40, 0xFFFFFFFF);
-        Component weapon = l.count() > 1 || l.spread() > 0
-                ? Component.translatable("incoming.hud.loadout.salvo", l.weapon().displayName(), l.count(), l.spread())
-                : Component.translatable("incoming.hud.loadout", l.weapon().displayName());
-        g.drawString(font, weapon.copy().withStyle(ChatFormatting.GOLD), cx - font.width(weapon) / 2, cy + 52, 0xFFFFFFFF);
-        InteractionHand hand = scopingHand();
-        int linked = hand == null || p == null ? 0 : LauncherLinks.of(p.getItemInHand(hand)).size();
-        if (linked > 0) {
-            // LMB assigns missions to linked launchers rather than launching directly.
-            Component assign = Component.translatable("incoming.hud.assign", linked).withStyle(ChatFormatting.YELLOW);
-            g.drawString(font, assign, cx - font.width(assign) / 2, cy + 64, 0xFFFFFFFF);
-        }
-        Component hint = Component.translatable("incoming.hud.scope_hint").withStyle(ChatFormatting.GRAY);
-        g.drawString(font, hint, cx - font.width(hint) / 2, cy - r + 6, 0xFFFFFFFF);
+    /** Layers of the game's own HUD that the weapons and the order take the place of. */
+    public static boolean covers(ResourceLocation layer) {
+        return isScoping() && (layer.equals(VanillaGuiLayers.CROSSHAIR) || layer.equals(VanillaGuiLayers.HOTBAR) || layer.equals(VanillaGuiLayers.EXPERIENCE_BAR)
+                || layer.equals(VanillaGuiLayers.EXPERIENCE_LEVEL) || layer.equals(VanillaGuiLayers.JUMP_METER) || layer.equals(VanillaGuiLayers.SELECTED_ITEM_NAME));
     }
 }

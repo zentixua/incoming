@@ -85,6 +85,21 @@ public final class FirstUseHints {
         }
     }
 
+    /** Whether words that teach {@code id} on the screen itself still have to be shown: {@code times} in all. */
+    public static boolean offers(String id, int times) {
+        return !IncomingConfig.CLIENT.shownHints.get().contains(id + "_" + times);
+    }
+
+    /** They have been shown once more. */
+    public static void offered(String id, int times) {
+        List<? extends String> shown = IncomingConfig.CLIENT.shownHints.get();
+        for (int i = 1; i <= times; i++) {
+            if (shown.contains(id + "_" + i)) continue;
+            remember(id + "_" + i);
+            return;
+        }
+    }
+
     private static boolean holds(Player player, Item item) {
         for (InteractionHand hand : InteractionHand.values()) {
             if (player.getItemInHand(hand).is(item)) return true;
