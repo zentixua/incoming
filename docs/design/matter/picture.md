@@ -260,6 +260,8 @@ engine), when the player goes to another world or leaves, and when the engine is
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
+  Where the sixteen pixels round the place it is taken from see the scene at one distance it is read by a curve (Catmull-Rom, `resolve.csh`): read evenly it is blurred anew by every frame, and slow far matter in motion lost a quarter of
+  its folds of 2 to 4 pixels against the same matter standing still. Where the ground or a wall behind it changes, and in grain close by, the even one stays.
 - **Other views** (camera feeds) have their own `Screen` and past (`ViewState`) and never step the engine. Their time counts in the frame's cost.
 - **Another world, a seek of a replay, leaving:** `Matter.reset` or `leave`; nothing of the old world stays, its level included.
 - **A leap across the world:** the engine's origin stays while matter is in the air. Over 65 thousand blocks from it (`Matter.far`) floats are too coarse, so what was left behind is dropped and
