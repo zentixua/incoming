@@ -45,7 +45,7 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   ```
   It knows passes and textures, not strikes: whose smoke and how much was given is in the `[matter]` log lines. For a flicker or a jump take
   the frames in a row (`take a.rdc 2`) and compare the same place in both.
-  Such a client sees no network, so classes are not swapped into it (shaders and textures are); restart it instead.
+  Such a client sees no network, so a changed class needs a restart; shaders and textures alone still go in by `swap`.
   Works in the cloud and on the laptop's card, Photon and Voxy included. On the card take first, stop the game, then ask (both do not fit its memory);
   a city at 1920x1080: up to 0.8 GB a frame, 30-50 s an answer. On the CPU an answer takes minutes: a small window (`--size 640x360`).
   More (steps of a compute shader): RenderDoc's Python API, `run`.

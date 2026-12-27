@@ -73,15 +73,18 @@ class Capture:
             self.c.SetFrameEvent(event, False)
             self.at = event
 
+    def window(self):
+        return {t.resourceId: t for t in self.textures.values() if t.creationFlags & rd.TextureCategory.SwapBuffer}
+
     def frame(self):
         """The picture of the frame: what the game puts on the window at the end, by a draw that reads it or by a copy."""
-        window = {t.resourceId: (t.width, t.height) for t in self.textures.values() if t.creationFlags & rd.TextureCategory.SwapBuffer}
+        window = self.window()
         for a in reversed(self.actions):
             if a.copyDestination in window and a.copySource in self.textures and a.copySource not in window:
                 return a.copySource
             if a.flags & rd.ActionFlags.Drawcall and a.outputs[0] in window:
                 for _, t, _ in self.bound(*self.shader(a.eventId)):
-                    if (t.width, t.height) == window[a.outputs[0]]:
+                    if (t.width, t.height) == (window[a.outputs[0]].width, window[a.outputs[0]].height):
                         return t.resourceId
         sys.exit("nothing as large as the window is put on it: name the texture")
 
@@ -176,7 +179,7 @@ def layers(cap, x, y, texture=None):
 def at(cap, event, x, y):
     x, y = int(x), int(y)
     p, stage, r = cap.shader(int(event))
-    full = cap.textures[cap.frame()]
+    full = next(iter(cap.window().values()))
     print(title(r))
     pipe = p.GetComputePipelineObject() if stage == rd.ShaderStage.Compute else p.GetGraphicsPipelineObject()
     for i, block in enumerate(r.constantBlocks):
