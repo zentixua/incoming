@@ -107,16 +107,20 @@ public final class PallGround implements WaterDecal.Waters {
      */
     private float[] known = new float[SIDE * SIDE], knownWet = new float[SIDE * SIDE], knownHard = new float[SIDE * SIDE];
     /**
-     * Filled map: per cell, x fastest, {@link #CHANNELS} numbers — height above ground zero (blocks), water fraction,
-     * hard-ground fraction.
+     * What the readers see: the cells filled at one moment, with the bounds they were filled for. {@code map}: per cell, x fastest,
+     * {@link #CHANNELS} numbers — height above ground zero (blocks), water fraction, hard-ground fraction. {@code lo}, {@code hi}: its bottom and
+     * top; {@code water}, {@code hard}: whether it has any; {@code under}: water beneath ground zero it was filled with.
      */
-    private final float[] map = new float[CHANNELS * SIDE * SIDE];
-    /** Filled-map bottom and top, blocks above ground zero. */
-    private float lo, hi;
-    /** Water beneath ground zero used to fill the map ({@link PallField#under}). */
-    private float filledUnder;
-    /** Whether the filled map contains water and hard ground. */
-    private boolean water, hard;
+    private record Filled(float[] map, double half, double cell, float lo, float hi, boolean water, boolean hard, float under) {}
+    private Filled filled;
+    /**
+     * Fills the map: a worker, away from the client tick (a fill is thousands of cells at once); readers keep the last map, bounds and all, until
+     * the next is whole. {@code null}: in place.
+     */
+    @Nullable
+    private final java.util.concurrent.Executor worker;
+    @Nullable
+    private java.util.concurrent.CompletableFuture<Filled> filling;
     private int next, version, sinceFill;
     private boolean dirty;
     /** Something is known of a cell. */
@@ -147,9 +151,6 @@ public final class PallGround implements WaterDecal.Waters {
         }
     }
 
-    /** The client tick's, for the maps of all detonations. */
-    private static final Scratch SHARED = new Scratch();
-    private final Scratch scratch;
     /** "Ground zero" source — map center ({@link #sources}). */
     private static final int EPICENTRE = SIDE * SIDE;
 
@@ -159,11 +160,11 @@ public final class PallGround implements WaterDecal.Waters {
 
     /** Map with half-side {@code half} blocks (0 — from pall bounds): fill checks use a map of their own cells. */
     PallGround(Detonation d, PallField pall, double half) {
-        this(d, pall, half, SHARED);
+        this(d, pall, half, null);
     }
 
-    private PallGround(Detonation d, PallField pall, double half, Scratch scratch) {
-        this.scratch = scratch;
+    PallGround(Detonation d, PallField pall, double half, @Nullable java.util.concurrent.Executor worker) {
+        this.worker = worker;
         this.pall = pall;
         this.d = d;
         this.cx = d.burst().x;
@@ -173,12 +174,12 @@ public final class PallGround implements WaterDecal.Waters {
         Arrays.fill(knownWet, Float.NaN);
         Arrays.fill(knownHard, Float.NaN);
         resize(half > 0 ? half : pall.extent(0) * GROW);
-        fill();
+        first();
     }
 
     /** A map of a known world, filled away from the client tick ({@link ClientNuclear#warm}). */
     static void warm(Detonation d, PallField pall) {
-        PallGround g = new PallGround(d, pall, 0, new Scratch());
+        PallGround g = new PallGround(d, pall);
         for (int i = 0; i < SIDE * SIDE; i += 3) g.known[i] = g.knownWet[i] = g.knownHard[i] = i % 2;
         g.fillKnown();
     }
@@ -191,6 +192,7 @@ public final class PallGround implements WaterDecal.Waters {
     public void writeDiag(String prefix) throws java.io.IOException {
         java.nio.file.Path base = java.nio.file.Path.of(prefix);
         java.nio.file.Files.createDirectories(base.toAbsolutePath().getParent());
+        float[] map = filled.map;
         java.nio.ByteBuffer a = java.nio.ByteBuffer.allocate(map.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         a.asFloatBuffer().put(map);
         java.nio.file.Files.write(java.nio.file.Path.of(prefix + "_filled.f32"), a.array());
@@ -201,13 +203,13 @@ public final class PallGround implements WaterDecal.Waters {
         for (float k : known) if (!Float.isNaN(k)) n++;
         java.nio.file.Files.writeString(java.nio.file.Path.of(prefix + ".json"), String.format(java.util.Locale.ROOT,
                 "{\"side\": %d, \"cx\": %.3f, \"cz\": %.3f, \"groundY\": %.3f, \"half\": %.3f, \"cell\": %.3f, \"lo\": %.3f, \"hi\": %.3f, \"known\": %d, \"version\": %d}",
-                SIDE, cx, cz, groundY, half, cell, lo, hi, n, version));
+                SIDE, cx, cz, groundY, filled.half, filled.cell, filled.lo, filled.hi, n, version));
     }
 
     /** Map half-side, blocks. */
     @Override
     public double half() {
-        return half;
+        return filled.half;
     }
 
     /** Map fill version: changes when refilled or remapped. */
@@ -219,17 +221,17 @@ public final class PallGround implements WaterDecal.Waters {
     /** Water share of the filled map's cell. */
     @Override
     public float water(int i) {
-        return map[CHANNELS * i + 1];
+        return filled.map[CHANNELS * i + 1];
     }
 
     /** Whether water exists beneath the pall (anywhere in the filled map). */
     boolean hasWater() {
-        return water;
+        return filled.water;
     }
 
     /** Whether hard ground exists beneath the pall. */
     boolean hasHard() {
-        return hard;
+        return filled.hard;
     }
 
     /**
@@ -265,7 +267,8 @@ public final class PallGround implements WaterDecal.Waters {
                @Nullable FarTerrain.Water ground, int budget, long nanos) {
         long began = System.nanoTime();
         double extent = Math.max(wall, Math.min(pall.extent(ticks), Math.max(pall.sourceExtent(ticks), eye + d.blocks(AROUND_EYE_M))));
-        // map and half-side enter the frame together: a remapped map is immediately filled
+        take();
+        // map and half-side enter the frame together: a remapped map is filled at once
         boolean grew = extent > half;
         if (grew) resize(extent * GROW);
         int read = 0;
@@ -305,7 +308,7 @@ public final class PallGround implements WaterDecal.Waters {
                 learned |= dirty;
             }
         }
-        if (grew || (float) pall.under() != filledUnder || ++sinceFill >= FILL_TICKS && dirty) fill();
+        if (grew || (float) pall.under() != filled.under && filling == null || ++sinceFill >= FILL_TICKS && dirty) fill();
         return read;
     }
 
@@ -390,28 +393,54 @@ public final class PallGround implements WaterDecal.Waters {
      * is the reference soil, as before the map knew it).
      */
     void fill() {
-        if (learned) fillKnown();
-        else {
-            // a burst's first map: nothing but ground zero is known
-            float under = (float) pall.under(), wet = Mth.clamp(under, 0, 1);
-            for (int i = 0; i < SIDE * SIDE; i++) {
-                map[CHANNELS * i] = 0;
-                map[CHANNELS * i + 1] = wet;
-                map[CHANNELS * i + 2] = 0;
-            }
-            lo = hi = 0;
-            water = wet > TRACE;
-            hard = false;
-            filledUnder = under;
+        if (!learned) {
+            first();
+            return;
         }
-        version++;
-        sinceFill = 0;
-        dirty = false;
+        fillKnown();
     }
 
     void fillKnown() {
+        sinceFill = 0;
+        dirty = false;
         float under = (float) pall.under();
-        pullPush(known, 0);
+        double h = half, c = cell;
+        if (worker == null) {
+            show(filled(new Scratch(), known, knownWet, knownHard, h, c, under));
+            return;
+        }
+        // the client tick goes on writing its own
+        float[] height = known.clone(), wet = knownWet.clone(), rock = knownHard.clone();
+        filling = java.util.concurrent.CompletableFuture.supplyAsync(() -> filled(new Scratch(), height, wet, rock, h, c, under), worker);
+    }
+
+    /** A burst's first map: nothing but ground zero is known. */
+    private void first() {
+        float under = (float) pall.under(), wet = Mth.clamp(under, 0, 1);
+        float[] map = new float[CHANNELS * SIDE * SIDE];
+        for (int i = 0; i < SIDE * SIDE; i++) map[CHANNELS * i + 1] = wet;
+        sinceFill = 0;
+        dirty = false;
+        show(new Filled(map, half, cell, 0, 0, wet > TRACE, false, under));
+    }
+
+    /** The map a worker has filled, once it is whole. */
+    private void take() {
+        if (filling == null || !filling.isDone()) return;
+        Filled f = filling.join();
+        filling = null;
+        show(f);
+    }
+
+    private void show(Filled f) {
+        filling = null;
+        filled = f;
+        version++;
+    }
+
+    private static Filled filled(Scratch scratch, float[] known, float[] knownWet, float[] knownHard, double half, double cell, float under) {
+        float[] map = new float[CHANNELS * SIDE * SIDE];
+        pullPush(scratch, known, 0);
         float a = Float.MAX_VALUE, b = -Float.MAX_VALUE;
         for (int i = 0; i < SIDE * SIDE; i++) {
             float h = scratch.v[0][i];
@@ -419,13 +448,11 @@ public final class PallGround implements WaterDecal.Waters {
             a = Math.min(a, h);
             b = Math.max(b, h);
         }
-        lo = a;
-        hi = b;
-        sources(knownWet);
-        spread(knownWet, under, 1);
+        sources(scratch, knownWet);
+        spread(scratch, map, knownWet, under, 1);
         // the same columns tell both: nearly always the nearest known cells are the same
-        if (!sameKnown(knownWet, knownHard)) sources(knownHard);
-        spread(knownHard, 0, 2);
+        if (!sameKnown(knownWet, knownHard)) sources(scratch, knownHard);
+        spread(scratch, map, knownHard, 0, 2);
         float most = 0, rock = 0;
         for (int i = 0; i < SIDE * SIDE; i++) {
             float w = Mth.clamp(map[CHANNELS * i + 1], 0, 1);
@@ -435,9 +462,7 @@ public final class PallGround implements WaterDecal.Waters {
             map[CHANNELS * i + 2] = g;
             rock = Math.max(rock, g);
         }
-        water = most > TRACE;
-        hard = rock > TRACE;
-        filledUnder = under;
+        return new Filled(map, half, cell, a, b, most > TRACE, rock > TRACE, under);
     }
 
     /**
@@ -446,7 +471,7 @@ public final class PallGround implements WaterDecal.Waters {
      * take a coarser copy (bilinear, no steps). Ground zero is always known — {@code centre} in its four surrounding cells
      * with weight one cell; if nothing is known, {@code centre} everywhere.
      */
-    private void pullPush(float[] cells, float centre) {
+    private static void pullPush(Scratch scratch, float[] cells, float centre) {
         int levels = LEVELS;
         float[][] v = scratch.v, w = scratch.w;
         for (int i = 0; i < SIDE * SIDE; i++) {
@@ -500,7 +525,7 @@ public final class PallGround implements WaterDecal.Waters {
      * cost fractions of a millisecond once per second. Boundary between sources with different water is midway between them (the map
      * transitions over one cell there: bilinear).
      */
-    private void sources(float[] cells) {
+    private static void sources(Scratch scratch, float[] cells) {
         int n = SIDE * SIDE;
         int[] src = scratch.source;
         float[] dist = scratch.dist;
@@ -537,7 +562,7 @@ public final class PallGround implements WaterDecal.Waters {
     }
 
     /** Map channel {@code channel} from {@code cells} by the {@link #sources} found last; ground zero gives {@code centre}. */
-    private void spread(float[] cells, float centre, int channel) {
+    private static void spread(Scratch scratch, float[] map, float[] cells, float centre, int channel) {
         int[] src = scratch.source;
         for (int i = 0; i < SIDE * SIDE; i++) map[CHANNELS * i + channel] = src[i] == EPICENTRE ? centre : cells[src[i]];
     }
@@ -583,27 +608,32 @@ public final class PallGround implements WaterDecal.Waters {
         return a + (b - a) * fy;
     }
 
+    private float seen(int channel, double x, double z) {
+        Filled f = filled;
+        return bilinear(f.map, SIDE, CHANNELS, channel, (float) ((x - cx + f.half) / f.cell - 0.5), (float) ((z - cz + f.half) / f.cell - 0.5));
+    }
+
     /** Filled-map height above ground zero at world (x, z), blocks (bilinear, edges clamped). */
     double at(double x, double z) {
-        return bilinear(map, SIDE, CHANNELS, 0, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
+        return seen(0, x, z);
     }
 
     /** Filled-map water fraction at world (x, z) 0..1. */
     double water(double x, double z) {
-        return bilinear(map, SIDE, CHANNELS, 1, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
+        return seen(1, x, z);
     }
 
     /** Filled-map hard-ground fraction at world (x, z) 0..1. */
     double hard(double x, double z) {
-        return bilinear(map, SIDE, CHANNELS, 2, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
+        return seen(2, x, z);
     }
 
     /** Map bottom and top above ground zero, blocks. */
     float low() {
-        return lo;
+        return filled.lo;
     }
 
     float high() {
-        return hi;
+        return filled.hi;
     }
 }
