@@ -12,9 +12,11 @@ layout(std430, binding = 10) writeonly buffer Poses { Pose poses[]; };
 layout(std430, binding = 11) readonly buffer Laws { vec4 law[]; };
 layout(binding = 0) uniform sampler2D ground;
 
-uniform int first, count, slabFirst;
+// what is seen this frame, in groups of 64: a box and which group of its own; boxes: first piece, pieces, first slab, first face | faces, middle of the event to its corner
+layout(std430, binding = 14) readonly buffer Groups { uvec2 groups[]; };
+layout(std430, binding = 15) readonly buffer Boxes { uvec4 boxes[]; };
+uniform int from;
 uniform float now, range;
-uniform vec3 origin;       // of the batch, from the middle of the event
 uniform vec3 burst;        // from the middle of the event
 uniform ivec2 groundFrom;  // of the height map, from the middle of the event
 uniform float groundY;
@@ -64,10 +66,14 @@ Flight flight(Slab s, float t, vec4 w, vec3 away, float up, float g) {
 }
 
 void main() {
-    if (gl_GlobalInvocationID.x >= uint(count)) return;
-    int i = first + int(gl_GlobalInvocationID.x);
+    uvec2 g64 = groups[from + int(gl_WorkGroupID.x)];
+    uvec4 box = boxes[g64.x * 2u];
+    uint own = g64.y * 64u + gl_LocalInvocationID.x;
+    if (own >= box.y) return;
+    int i = int(box.x + own);
+    vec3 origin = uintBitsToFloat(boxes[g64.x * 2u + 1u].yzw);       // of the box, from the middle of the event
     Piece p = pieces[i];
-    Slab s = slabs[slabFirst + int(p.own.x)];
+    Slab s = slabs[int(box.z) + int(p.own.x)];
     vec4 w = lawAt(s.blow.x);
     bool glass = s.own.y > .5;
     float seed = p.own.y;

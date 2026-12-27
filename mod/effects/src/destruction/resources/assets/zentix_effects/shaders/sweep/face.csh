@@ -12,8 +12,12 @@ layout(std430, binding = 10) readonly buffer Poses { Pose poses[]; };
 layout(std430, binding = 12) writeonly buffer Corners { uint corners[]; };
 layout(std430, binding = 13) buffer Draw { uint indices, instances, firstIndex, baseVertex, baseInstance, made; };
 
-uniform int first, count, pieceFirst, most;
-uniform vec3 origin, eye;     // from the middle of the event
+// what is seen this frame, in groups of 64: a box and which group of its own; boxes: first piece, pieces, first slab, first face | faces, middle of the event to its corner
+layout(std430, binding = 14) readonly buffer Groups { uvec2 groups[]; };
+layout(std430, binding = 15) readonly buffer Boxes { uvec4 boxes[]; };
+uniform int from;
+uniform int most;
+uniform vec3 eye;             // from the middle of the event
 uniform vec4 view[5];         // planes from the eye, inwards
 uniform float pixel;          // size of a pixel a block away
 uniform bool all;             // for the sun: no matter what the eye sees
@@ -24,9 +28,12 @@ uint byte4(vec4 v) { return packUnorm4x8(v); }
 uint sbyte4(vec4 v) { return packSnorm4x8(v); }
 
 void main() {
-    if (gl_GlobalInvocationID.x >= uint(count)) return;
-    Face f = faces[first + int(gl_GlobalInvocationID.x)];
-    int pi = pieceFirst + int(f.n[14]);
+    uvec2 g64 = groups[from + int(gl_WorkGroupID.x)];
+    uvec4 box = boxes[g64.x * 2u];
+    uint own = g64.y * 64u + gl_LocalInvocationID.x;
+    if (own >= boxes[g64.x * 2u + 1u].x) return;
+    Face f = faces[int(box.w + own)];
+    int pi = int(box.x) + int(f.n[14]);
     Pose o = poses[pi];
     int stage = int(o.at.w);
     uint flags = f.n[10] >> 24;

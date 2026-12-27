@@ -43,7 +43,9 @@ import ua.zentix.scene.view.ShaderPack;
  */
 public final class Sweep {
     /** Faces the card holds, faces a frame draws, pieces, slabs. */
-    private static final int FACES = 3_000_000, DRAWN = 420_000, PIECES = 320_000, SLABS = 120_000;
+    private static final int FACES = 3_000_000, DRAWN = 420_000, PIECES = 320_000, SLABS = 120_000, BOXES = 8192;
+    /** Groups of 64 one call may start on any card. */
+    private static final int CALL = 65_535;
     /** Side of the height map, blocks. */
     private static final int MAP = 2048;
     /** Pieces farther than this from the eye cast none, blocks. */
@@ -53,26 +55,19 @@ public final class Sweep {
 
     /** One {@link Cut} on the card. */
     public final class Batch {
-        private final int slab, piece, pieces, face, faces;
+        private final int index = batches.size(), pieces, faces;
         private final Vec3 middle;
         private final double radius;
-        private final float ox, oy, oz;
         /** Seconds after the burst at which its first and last slab let go. */
         private final double near, far;
         /** The world no longer shows these cells: they are ours to draw. */
         public boolean shown;
 
         private Batch(Cut c) {
-            slab = slabs;
-            piece = Sweep.this.pieces;
-            face = Sweep.this.faces;
             pieces = c.pieces.length / Cut.PIECE;
             faces = c.count();
             middle = c.middle;
             radius = c.radius;
-            ox = c.x - origin.getX();
-            oy = c.y - origin.getY();
-            oz = c.z - origin.getZ();
             near = c.near;
             far = c.far;
         }
@@ -90,7 +85,7 @@ public final class Sweep {
     private @Nullable Law law;
     private final List<Batch> batches = new ArrayList<>();
     private int slabs, pieces, faces;
-    private final int slabStore, pieceStore, faceStore, poseStore, lawStore, ground;
+    private final int slabStore, pieceStore, faceStore, poseStore, lawStore, boxStore, groupStore, ground;
     private int cornerStore, drawStore, array, indices, words;
     private int pieceProgram, faceProgram;
     private boolean pack, freed;
@@ -115,6 +110,8 @@ public final class Sweep {
         faceStore = store((long) FACES * Cut.FACE * 4, GL15C.GL_STATIC_DRAW);
         poseStore = store(PIECES * 48L, GL15C.GL_DYNAMIC_COPY);
         lawStore = store(Law.STEPS * 16L, GL15C.GL_STATIC_DRAW);
+        boxStore = store(BOXES * 32L, GL15C.GL_STATIC_DRAW);
+        groupStore = store(8, GL15C.GL_STREAM_DRAW);
         int was = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
         ground = GL11C.glGenTextures();
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, ground);
@@ -161,8 +158,11 @@ public final class Sweep {
 
     /** {@code null}: no room for it, it goes as if there were no pieces. */
     public @Nullable Batch add(Cut c) {
-        if (broken || faces + c.count() > FACES || pieces + c.pieces.length / Cut.PIECE > PIECES || slabs + c.slabs.length / Cut.SLAB > SLABS) return null;
+        if (broken || batches.size() >= BOXES || faces + c.count() > FACES || pieces + c.pieces.length / Cut.PIECE > PIECES || slabs + c.slabs.length / Cut.SLAB > SLABS) return null;
         Batch b = new Batch(c);
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, boxStore);
+        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, b.index * 32L, new int[] {pieces, b.pieces, slabs, faces, b.faces,
+                Float.floatToRawIntBits(c.x - origin.getX()), Float.floatToRawIntBits(c.y - origin.getY()), Float.floatToRawIntBits(c.z - origin.getZ())});
         put(slabStore, (long) slabs * Cut.SLAB * 4, c.slabs);
         put(pieceStore, (long) pieces * Cut.PIECE * 4, c.pieces);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, faceStore);
@@ -313,13 +313,7 @@ public final class Sweep {
         GL20C.glUniform3f(at(p, "burst"), (float) (burst.x - origin.getX()), (float) (burst.y - origin.getY()), (float) (burst.z - origin.getZ()));
         GL20C.glUniform2i(at(p, "groundFrom"), -MAP / 2, -MAP / 2);
         GL20C.glUniform1f(at(p, "groundY"), origin.getY());
-        for (Batch b : seen) {
-            GL20C.glUniform1i(at(p, "first"), b.piece);
-            GL20C.glUniform1i(at(p, "count"), b.pieces);
-            GL20C.glUniform1i(at(p, "slabFirst"), b.slab);
-            GL20C.glUniform3f(at(p, "origin"), b.ox, b.oy, b.oz);
-            GL43C.glDispatchCompute((b.pieces + 63) / 64, 1, 1);
-        }
+        run(p, seen, false);
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
 
         p = faceProgram;
@@ -333,12 +327,7 @@ public final class Sweep {
         GL20C.glUniform1f(at(p, "pixel"), 2 / (projection.m11() * window.getHeight()));
         GL20C.glUniform3f(at(p, "eye"), (float) (eye.x - origin.getX()), (float) (eye.y - origin.getY()), (float) (eye.z - origin.getZ()));
         for (int i = 0; i < 5; i++) GL20C.glUniform4f(at(p, "view[" + i + "]"), planes[i].x, planes[i].y, planes[i].z, planes[i].w);
-        for (Batch b : seen) {
-            GL20C.glUniform1i(at(p, "first"), b.face);
-            GL20C.glUniform1i(at(p, "count"), b.faces);
-            GL20C.glUniform1i(at(p, "pieceFirst"), b.piece);
-            GL43C.glDispatchCompute((b.faces + 63) / 64, 1, 1);
-        }
+        run(p, seen, true);
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         // six indices a face, and never more than there is room for
         GL20C.glUseProgram(countProgram());
@@ -351,6 +340,23 @@ public final class Sweep {
         GL13C.glActiveTexture(unit);
         paint(model, projection);
         took = System.nanoTime() - began;
+    }
+
+    /** One call for all that is seen: a call a box cost the frame thread 5 ms over a city. */
+    private void run(int program, List<Batch> seen, boolean ofFaces) {
+        int n = 0;
+        for (Batch b : seen) n += (ofFaces ? b.faces : b.pieces) + 63 >> 6;
+        IntBuffer groups = MemoryUtil.memAllocInt(Math.max(1, n) * 2);
+        for (Batch b : seen) for (int g = 0, all = (ofFaces ? b.faces : b.pieces) + 63 >> 6; g < all; g++) groups.put(b.index).put(g);
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, groupStore);
+        GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, groups.flip(), GL15C.GL_STREAM_DRAW);
+        MemoryUtil.memFree(groups);
+        bind(14, groupStore);
+        bind(15, boxStore);
+        for (int from = 0; from < n; from += CALL) {
+            GL20C.glUniform1i(at(program, "from"), from);
+            GL43C.glDispatchCompute(Math.min(CALL, n - from), 1, 1);
+        }
     }
 
     private static int counter;
@@ -438,7 +444,7 @@ public final class Sweep {
         if (freed) return;
         freed = true;
         if (array != 0) freeDraw();
-        for (int b : new int[] {slabStore, pieceStore, faceStore, poseStore, lawStore}) GL15C.glDeleteBuffers(b);
+        for (int b : new int[] {slabStore, pieceStore, faceStore, poseStore, lawStore, boxStore, groupStore}) GL15C.glDeleteBuffers(b);
         GL11C.glDeleteTextures(ground);
         Base.LOG.info("Sweep ended: {}", this);
     }
