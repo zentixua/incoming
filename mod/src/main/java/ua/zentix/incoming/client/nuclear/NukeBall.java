@@ -62,10 +62,10 @@ public final class NukeBall {
     static double bright(double l) { double x = Math.clamp(Math.log(Math.max(l, 1e-9) / DIM) / Math.log(WHOLE / DIM), 0, 1); return x * x * (3 - 2 * x); }
 
     /**
-     * The ball gives way to the engine's own burning smoke ({@link Mushroom#hot}) between these shares of the roll-up: while both are still white, so that no eye finds the moment. On film of Fizeau (11 kt)
+     * The ball gives way to the engine's own burning smoke ({@link Mushroom#hot}) between these shares of the roll-up: while both are still white, so that no eye finds the moment. The smoke is white hot to its top from .17 on (2.3 s of 15 kt, lab, all its bricks: with few it is so earlier); before that the ball gave way to brown gas and stood as grey glass. On film of Fizeau (11 kt)
      * it is a smooth white ball at 1 s and white lumps at 2 to 3.
      */
-    static final double GIVES = .08, GIVEN = .21;
+    static final double GIVES = .17, GIVEN = .26;
 
     /** What is left of the ball in the picture, 1 to 0, {@code t} s of its law after the burst. */
     static double stands(double t, double kt, boolean surface) { return 1 - MushroomModel.smooth(GIVES, GIVEN, t / MushroomModel.rollUpSeconds(kt, surface)); }
