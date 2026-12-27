@@ -136,6 +136,8 @@ public final class RuinLifecycleGameTests {
             h.assertTrue(world.settleCanAdmit(level), "settlement waited for a handed-off zone behind the wave");
             flying = preparation(NuclearWorld.get(other).prep(), -1012);
             h.assertTrue(!world.settleCanAdmit(level), "settlement ignored a strike in flight in another dimension");
+            field(flying, "announced").setBoolean(flying, true);
+            h.assertTrue(world.settleCanAdmit(level), "settlement waited for a strike whose ruins are ready");
         } finally {
             preparations(world.prep()).remove(zone);
             if (flying != null) preparations(NuclearWorld.get(other).prep()).remove(flying);

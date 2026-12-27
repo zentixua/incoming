@@ -228,15 +228,16 @@ public final class StrikeService {
     public static Result launchIcbm(ServerLevel level, Target target, Vec3 point, Loadout.Nuke nuke, @Nullable ServerPlayer shooter,
                                     @Nullable UUID owner, @Nullable LaunchOrigin from, int flightTicks, @Nullable RoundRef round) {
         if (shooter != null && shooter.level() != level) shooter = null;
+        int prep = LaunchPreparation.ticks(nuke), eta = prep + flightTicks;
         if (from != null) {
             Vec3 aim = target instanceof Target.Ground ? point : NuclearStrikes.ground(level, point);
             return new Result(NuclearStrikes.launchAt(level, aim, target instanceof Target.Ground, nuke.yieldKt(), nuke.airBurst(),
-                    from, owner, flightTicks, round), flightTicks);
+                    from, owner, flightTicks, prep, round), eta);
         }
         boolean ok = target instanceof Target.Ground
-                ? NuclearStrikes.launch(level, point, true, nuke.yieldKt(), nuke.airBurst(), shooter, flightTicks, round)
-                : NuclearStrikes.launch(level, NuclearStrikes.ground(level, point), false, nuke.yieldKt(), nuke.airBurst(), shooter, flightTicks, round);
-        return new Result(ok, flightTicks);
+                ? NuclearStrikes.launch(level, point, true, nuke.yieldKt(), nuke.airBurst(), shooter, owner, flightTicks, prep, round)
+                : NuclearStrikes.launch(level, NuclearStrikes.ground(level, point), false, nuke.yieldKt(), nuke.airBurst(), shooter, owner, flightTicks, prep, round);
+        return new Result(ok, eta);
     }
 
     /**

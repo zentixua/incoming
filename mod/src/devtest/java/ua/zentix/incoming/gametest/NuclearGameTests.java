@@ -2754,7 +2754,7 @@ public final class NuclearGameTests {
         long start = level.getGameTime();
         // the burst is armed only once the whole held site is loaded, as after an ICBM's flight: chunks still loading at the
         // burst get ruins later, after any release, which would say nothing about the hold (load speed follows the runner)
-        events.schedule(new NuclearEvents.ScheduledStrike(strike, target, 1, false, start, start + 100_000, target, java.util.Optional.empty(), true));
+        events.schedule(new NuclearEvents.ScheduledStrike(strike, target, 1, false, start, start + 10_000, target, java.util.Optional.empty(), true));
         Detonation[] det = {null};
         boolean[] armed = {false};
         int[] ruined = {0};

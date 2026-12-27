@@ -433,6 +433,8 @@ public final class ClientNuclear {
         return told != null && !told.ended() ? ua.zentix.incoming.util.RecoveryClock.RUNNING : ua.zentix.incoming.util.RecoveryClock.NONE;
     }
     private static final Map<Integer, S2C.NukeWarning> WARNINGS = new LinkedHashMap<>();
+    /** Game time a strike was first heard of: an ICBM in preparation lifts off later than that, and is no future one for a seek. */
+    private static final Map<Integer, Long> WARNED = new HashMap<>();
     @Nullable
     private static S2C.Radiation radiation;
 
@@ -440,11 +442,16 @@ public final class ClientNuclear {
 
     // ---------------------------------------------------------------- packets
 
-    /** ICBM launch; {@code live} excludes replay seeking ({@link ua.zentix.incoming.client.replay.Replay#event}): launch roar only live. */
+    /** ICBM ordered or lifting off (a prepared one comes twice); {@code live} excludes replay seeking ({@link ua.zentix.incoming.client.replay.Replay#event}): launch roar only live. */
     public static void warning(S2C.NukeWarning w, boolean live) {
-        boolean fresh = !WARNINGS.containsKey(w.strikeId());
+        warn(w);
+        if (live) NukeSounds.warning(w);
+    }
+
+    private static void warn(S2C.NukeWarning w) {
         WARNINGS.put(w.strikeId(), w);
-        if (fresh && live) NukeSounds.warning(w);
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) WARNED.merge(w.strikeId(), Math.min(level.getGameTime(), w.launchTime()), Math::min);
     }
 
     /** Scheduled strikes cancelled ({@link S2C.NukeCancelled}): their warnings end; detonations and other strikes stay. */
@@ -576,7 +583,7 @@ public final class ClientNuclear {
             DETONATIONS.put(d.id(), a);
             MatterGame.nuclear(a);
         }
-        for (S2C.NukeWarning w : p.warnings()) WARNINGS.put(w.strikeId(), w);
+        for (S2C.NukeWarning w : p.warnings()) warn(w);
         NukeDust.reset();
         NukePall.reset();
         NukeLight.reset();
@@ -614,7 +621,7 @@ public final class ClientNuclear {
                 ? a.clock.birth.getAsDouble() > Replay.packetPosition() : a.d.gameTime() > now + TIME_SYNC_TICKS);
         DETONATIONS.replaceAll((id, a) -> new Active(a, now));
         toMatter();
-        WARNINGS.values().removeIf(w -> w.launchTime() > now + TIME_SYNC_TICKS);
+        WARNINGS.values().removeIf(w -> WARNED.getOrDefault(w.strikeId(), w.launchTime()) > now + TIME_SYNC_TICKS);
         CLOCK.reset();
         APPROACHES.reset();
         NukeFlash.reset();
@@ -723,6 +730,7 @@ public final class ClientNuclear {
         DETONATIONS.clear();
         ANCHORS.clear();
         WARNINGS.clear();
+        WARNED.clear();
         radiation = null;
         CLOCK.reset();
         APPROACHES.reset();

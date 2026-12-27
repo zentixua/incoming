@@ -15,7 +15,8 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet dr
 - Nuclear strike: «incoming nuke [at x y z] [kt [air|ground]] [from x z]» launches an ICBM; from selects its ground pad (operator only; no via); «incoming nuke now [at x y z]
   [kt [air|ground]]» detonates immediately (operator only). Without kt, use nuclear.default_yield (15 kt by default);
   without a burst mode, use ground (surface contact, crater and fallout). Explicit «15 air» selects the existing
-  airburst at its yield-dependent height. Burst mode is not stored in incoming-server.toml.
+  airburst at its yield-dependent height. The ICBM is prepared before lift-off, longer for a higher yield (0 s to 15 kt, 90 s at 100 kt, 200 s at 1 Mt);
+  «prep <seconds>» after the yield sets it (0 = at once). The flight follows it; incoming clear cancels it. Burst mode is not stored in incoming-server.toml.
 - Fixed launcher (block incoming:fixed_launcher): «incoming launcher x y z [mission <weapon> <count> <spread> x z
   [via …] | load N | fire | clear | owner <player>|none]»; the mission target is x z or x y z, as in salvo. A redstone
   signal at the block does the same as fire. A launcher on a Create Aeronautics craft is named by the position where
