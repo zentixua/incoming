@@ -28,7 +28,7 @@ final class Waves {
     /** A piece of a wave's map: its place in it, and when the front first touches it and leaves its last corner. */
     private record Piece(int i, int j, double from, double until) {}
 
-    private static final class Wave {
+    static final class Wave {
         final Front law; final float x, z, outer, cell, uneven;
         /** Its age is {@code age} at engine time {@code since} and goes on {@code rate} s a second. */
         double age, since, rate = 1;
