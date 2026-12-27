@@ -250,8 +250,9 @@ public final class Matter {
      */
     public record Frame(ClientLevel level, Vec3 eye, float partial, Matrix4f camera, int width, int height, boolean own, double exposure, int distance, int glass, int among, float[] places, @Nullable Shine shine, float[] fog) {}
 
-    /** The matter in front of a depth, for who draws after it ({@code matter_front.glsl}): share shown, the volume, the picture. */
-    public record Seen(float shown, int front, int picture) {}
+    /** The matter in front of a depth, for who draws after it ({@code matter_front.glsl}): share shown, the volume, the picture, and where
+     * clouds, panes or flames stand among the matter the light the picture has there, its own with theirs. */
+    public record Seen(float shown, int front, int picture, int others) {}
 
     private final List<Event> events = new ArrayList<>();
     @Nullable MatterEngine engine;
@@ -497,7 +498,7 @@ public final class Matter {
     }
 
     /** What the view's last frame shows of the matter; null: none. */
-    public @Nullable Seen seen(MatterView view) { return view.drawn && wants() && view.screen != null ? new Seen(shown, view.screen.front(), view.screen.picture) : null; }
+    public @Nullable Seen seen(MatterView view) { return view.drawn && wants() && view.screen != null ? new Seen(shown, view.screen.front(), view.screen.picture, view.screen.others) : null; }
 
     boolean any() { return !events.isEmpty() || engine != null && !idle && (engine.bricksInUse() > 0 || engine.busy()); }
 

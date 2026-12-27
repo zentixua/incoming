@@ -61,7 +61,15 @@ const float LONG = .35, SHORT = .08;     // steps in cells
 // dust lies far round every cloud, and rays through it and nothing else took half of all samples. The longest step of the eighth says it all: one value more in the loop, or
 // that depth kept from walk(), takes 96 registers to 112.
 const float LEAST = .001;               // cover and light that no display shows
-const vec3 LAST = vec3(.030, .024, .017);  // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye
+// presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye.
+// In the dust of a great burst it lies on the lumps, on their backs and not in their folds: an even light left a street under the wave one dark screen, in which nothing was seen to move
+#ifdef VAST
+const vec3 LAST = vec3(.14, .11, .075);
+#define LIES(fold) min(pow(fold, 5.), 4.)
+#else
+const vec3 LAST = vec3(.030, .024, .017);
+#define LIES(fold) 1.
+#endif
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 // presentation: light of the sky away from a low sun, share of the mean one: .6 to .8 on a wall under a clear sky (est.), less here, for the depth of a wave of dust at sunset
 const float AWAY = .4;
@@ -318,7 +326,7 @@ void main() {
                 // what little light dark dust passes on does not fill its folds: its share of the sky's light there is less, as on the way through it (`pale`, light.csh)
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
 #endif
-                fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
+                fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); e = e0;
             }
 #endif
             vec3 al = a.rgb / a.w, fire = vec3(0);
@@ -330,7 +338,7 @@ void main() {
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1., 1.3, distance((EYE + d * s).xz, SKIN[b].xz) / SKIN[b].w)));
 #endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
-            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
+            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * min(fold * fold, 1.); /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
             vec4 ph = whole(phases);
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
@@ -343,7 +351,7 @@ void main() {
 #ifdef VAST
             up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
 #endif
-            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + LAST * AIRC.w)); vec3 plain = ms;
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + LAST * AIRC.w * LIES(fold))); vec3 plain = ms;
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
