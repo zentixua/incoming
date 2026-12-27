@@ -23,7 +23,7 @@ import java.util.Set;
 public final class MatterEngine {
     /** Atlas width of a brick with its apron. */
     static final int PAD = 18;
-    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 18;
+    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 19;
     /** Sources a step takes. */
     static final int MOST = 1024;
 
@@ -1171,7 +1171,7 @@ public final class MatterEngine {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
                 if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
-                crossed = Math.max(crossed, speed / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST));
+                crossed = Math.max(crossed, (d.get(i + 18) & 0xffffffffL) / 100. / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST));
                 race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
