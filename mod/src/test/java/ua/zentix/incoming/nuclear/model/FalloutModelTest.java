@@ -108,11 +108,13 @@ class FalloutModelTest {
     void theReachBoundsTheField() {
         java.util.Random rnd = new java.util.Random(7);
         for (FalloutModel m : new FalloutModel[]{GROUND, new FalloutModel(1000, 0, 1, 2), new FalloutModel(0.1, 5, 4, 15),
-                new FalloutModel(15, 0, -2, 0.1)}) {
+                new FalloutModel(15, 0, -2, 0.1), new FalloutModel(15, 0, 0, FalloutModel.REFERENCE_WIND, bent(15, 0, 1.7), 5),
+                new FalloutModel(1000, 0, 1, 15, bent(1000, 1, -1.7), 6), new FalloutModel(1, 0, 3, 5, bent(1, 3, 0.8), 7)}) {
             for (int i = 0; i < 20_000; i++) {
                 double r = Math.exp(rnd.nextDouble() * Math.log(2e6)), a = rnd.nextDouble() * 2 * Math.PI;
                 double x = r * Math.cos(a), z = r * Math.sin(a);
                 assertTrue(m.doseRateAtH1(x, z) <= m.boundH1(r) * (1 + 1e-9), m + " at " + x + ", " + z);
+                assertTrue(m.doseRateAtH1(x, z) <= m.peakH1() * (1 + 1e-9), m + " above its peak at " + x + ", " + z);
             }
             for (int i = 1; i < 2000; i++) assertTrue(m.boundH1(i * 100) <= m.boundH1((i - 1) * 100), "bound grows at " + i * 100);
         }
@@ -123,6 +125,99 @@ class FalloutModelTest {
         // the cost bound of an old field: beyond this a player or mob costs one distance check (GroundFallout.NEGLIGIBLE)
         assertEquals(344, GROUND.reachMetres(7 * 24, FalloutModel.FLOOR / 10) / 1000, 5, "km after a world week");
         assertEquals(36, GROUND.reachMetres(year, FalloutModel.FLOOR / 10) / 1000, 1, "km after a world year");
+    }
+
+    /**
+     * A real trace is the even one bent and in patches: over many bursts the axis reads the even law on average, half of them
+     * put each contour within 25 % of the reference, and single ones differ by times; the amount of fallout stays (a ring's
+     * mean over directions, at each distance and over many bursts).
+     */
+    @Test
+    void patchesKeepTheLawOnAverage() {
+        double[] rates = {1000, 100, 10}, km = {4, 13, 40};
+        int bursts = 300;
+        double[][] far = new double[3][bursts];
+        double axis = 0, square = 0, ring = 0, even = 0;
+        int n = 0;
+        for (int k = 0; k < bursts; k++) {
+            FalloutModel m = uneven(k);
+            for (double r = 2000; r < 60_000; r *= 1.13) {
+                double[] p = m.axis(r);
+                double f = m.doseRateAtH1(p[0], p[1]) / GROUND.doseRateAtH1(r, 0);
+                axis += f;
+                square += f * f;
+                n++;
+            }
+            for (int i = 0; i < 3; i++) for (double r = 500; r < 200_000; r *= 1.01) {
+                double[] p = m.axis(r);
+                if (m.doseRateAtH1(p[0], p[1]) >= rates[i]) far[i][k] = r / 1000;
+            }
+            for (double a = 0; a < 2 * Math.PI; a += 0.02) {
+                ring += m.doseRateAtH1(13_000 * Math.cos(a), 13_000 * Math.sin(a));
+                even += GROUND.doseRateAtH1(13_000 * Math.cos(a), 13_000 * Math.sin(a));
+            }
+        }
+        assertEquals(1, axis / n, 0.06, "mean on the axis");
+        double spread = Math.sqrt(square / n - Math.pow(axis / n, 2));
+        assertTrue(spread > 0.4 && spread < 1, "patches differ from the law by " + spread);
+        assertEquals(1, ring / even, 0.06, "fallout at 13 km");
+        for (int i = 0; i < 3; i++) {
+            java.util.Arrays.sort(far[i]);
+            assertEquals(km[i], far[i][bursts / 2], km[i] * 0.25, "middle contour " + rates[i]);
+        }
+    }
+
+    /**
+     * The trace leaves along the wind at the burst and bends toward the wind aloft, by half of its turn at most (a grain
+     * falls through all of it); it lands along its axis at the wind's pace. A straight wind leaves it straight.
+     */
+    @Test
+    void theTraceGoesWhereTheWindCarriesIt() {
+        FalloutModel m = new FalloutModel(15, 0, 0, FalloutModel.REFERENCE_WIND, bent(15, 0, Math.toRadians(80)), FalloutModel.EVEN);
+        assertTrue(Math.toDegrees(m.bend(500)) < 3, "at once by " + Math.toDegrees(m.bend(500)));
+        double far = Math.toDegrees(m.bend(300_000));
+        assertTrue(far > 35 && far <= 40, "far away by " + far);
+        double[] p = m.axis(20_000);
+        assertEquals(20_000, Math.hypot(p[0], p[1]), 1e-6);
+        assertEquals(GROUND.doseRateAtH1(20_000, 0), m.doseRateAtH1(p[0], p[1]), 1e-6);
+        assertEquals(GROUND.arrivalHours(20_000, 0), m.arrivalHours(p[0], p[1]), 1e-9);
+        assertTrue(m.doseRateAtH1(20_000, 0) < m.doseRateAtH1(p[0], p[1]) / 10, "nothing left on the straight line");
+        // a wind that swerves behind a place turns the trace there, not before it; one that turns back does not break it
+        var swerve = FalloutModel.Path.of(15, 0, 7, (x, z, h) -> x < 10_000 ? 0 : 0.5);
+        assertEquals(0, swerve.angle(9_000), 1e-6);
+        assertTrue(swerve.angle(30_000) > 0.2 && swerve.angle(30_000) < 0.5, "after the swerve " + swerve.angle(30_000));
+        var back = FalloutModel.Path.of(15, 0, 7, (x, z, h) -> x < 10_000 ? 0 : Math.PI);
+        assertEquals(0, back.angle(500_000), 1e-6);
+    }
+
+    /** The path in a wind that turns evenly with height by {@code turn} up to the cloud's top. */
+    private static FalloutModel.Path bent(double kt, double dir, double turn) {
+        return FalloutModel.Path.of(kt, dir, FalloutModel.REFERENCE_WIND, (x, z, h) -> dir + turn * h / CloudModel.stabilizedTop(kt));
+    }
+
+    /** History waits for the last landing: nowhere does fallout above the floor land later. */
+    @Test
+    void nothingLandsAfterTheLastLanding() {
+        for (int k = 0; k < 20; k++) {
+            FalloutModel m = uneven(k);
+            double last = m.lastLandingHours();
+            for (double r = 100_000; r < 600_000; r += 2000) for (double off = -0.2; off <= 0.2; off += 0.02) {
+                double a = m.windDirRad() + m.bend(r) + off, x = r * Math.cos(a), z = r * Math.sin(a), at = m.arrivalHours(x, z);
+                assertTrue(at <= last || FalloutModel.groundRate(m.doseRateAtH1(x, z), at) < FalloutModel.FLOOR, m + " lands at " + r / 1000 + " km");
+            }
+        }
+    }
+
+    /** The patches belong to the place and the wind: a near miss keeps them, another place or day draws others. */
+    @Test
+    void patchesBelongToPlaceAndWind() {
+        assertEquals(FalloutModel.patchesAt(100, 100, 3), FalloutModel.patchesAt(110, 90, 3));
+        assertTrue(FalloutModel.patchesAt(100, 100, 3) != FalloutModel.patchesAt(1100, 100, 3));
+        assertTrue(FalloutModel.patchesAt(100, 100, 3) != FalloutModel.patchesAt(100, 100, 4));
+    }
+
+    private static FalloutModel uneven(int k) {
+        return new FalloutModel(15, 0, 0, FalloutModel.REFERENCE_WIND, bent(15, 0, Math.toRadians(-100 + 200 * k / 300.0)), FalloutModel.patchesAt(k * 1000, 0, k));
     }
 
     /** The distance from the epicenter is in the direction of angle, where the power at H+1 drops to rate. */

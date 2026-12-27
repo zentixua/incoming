@@ -282,7 +282,12 @@ Notation: `Y` yield, kt; `R` slant range from explosion center, m (= blocks); `H
   and downwind with growing width `σy(x) = 0.1·x + R_ball`, length ~ `L = 20 km · (Y/15)^0.45 · wind/10`. Initial
   constants; mod session fits to NUKEMAP 1000/100/10 R/h contours for 15 kt surface burst, 24 km/h wind (three-point
   test, 25% tolerance).
-- Deposition (game hours): particle at downwind `x` reaches ground at `x / wind`, no earlier than largest particles
+- The trace is uneven, as surveyed ones are: its axis goes where the wind carries grains (`FalloutModel.Path` follows
+  `Wind.at` of place and height: the wind turns by 40–100° up to 10 km and swerves by up to 40° from place to place,
+  (est.); far fallout fell from high and drifts as the wind at half its height) and it lies in patches (a factor of mean 1, typically up to two or three times either way). The path turns the
+  field about the epicenter by distance only, so the amount and the reach bound are the even law's. Both come from the
+  burst's tick and place, not its seed: `Detonation.forecast` gives the same trace before launch.
+- Deposition (game hours): particle at downwind `x` (along the bent axis) reaches ground at `x / wind`, no earlier than largest particles
   arrive from cloud/stem, `4·Y^0.2` min (Miller model; 15 kt 7 min, 1 Mt 16 min). None under cloud/upwind/sideways
   before then. Local dose zero before arrival.
 - Decay `Ḋ(t) = Ḋ₁ · t^(−1.2)`, `t` game hours after explosion (Way–Wigner, 7–10 rule), minimum half-hour.

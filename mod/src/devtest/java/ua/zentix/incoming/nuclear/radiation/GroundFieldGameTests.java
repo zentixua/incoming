@@ -89,12 +89,13 @@ public final class GroundFieldGameTests {
             double field = RadiationTicker.dose(p).rate();
             h.assertTrue(near(field, live, 1e-6), String.format(Locale.ROOT, "the dosimeter stepped at day 7: %.4g → %.4g R/h", live, field));
             // 13 km downwind the plume landed at M 0.54 h, S then about 15 h: its ground age is that M plus the clock since
-            double x = at.x + 13_000, m = d.falloutArrivalSeconds(x, at.z);
+            double[] axis = d.falloutAxis(13_000);
+            double x = axis[0], z = axis[1], m = d.falloutArrivalSeconds(x, z);
             double landedAt = events.secondsAt(d, level, d.gameTime() + Math.round(m * 20));
             h.assertTrue(landedAt > 10 * 3600, "S at the landing " + landedAt);
             GroundFallout.Source src = GroundFallout.source(events, level, d, ground, ground);
-            double read = GroundFallout.at(events, level, src, x, at.z).rate(ground);
-            double want = FalloutModel.groundRate(d.falloutH1(x, at.z), (m + ground - landedAt) / 3600);
+            double read = GroundFallout.at(events, level, src, x, z).rate(ground);
+            double want = FalloutModel.groundRate(d.falloutH1(x, z), (m + ground - landedAt) / 3600);
             h.assertTrue(near(read, want, 1e-4), String.format(Locale.ROOT, "13 km reads %.4g R/h, landing age gives %.4g", read, want));
             h.assertTrue(src.reach() > 13_000 && GroundFallout.at(events, level, src, at.x + src.reach() + 1, at.z) == GroundFallout.Point.NONE,
                     "reach " + src.reach());
@@ -102,7 +103,7 @@ public final class GroundFieldGameTests {
             h.assertTrue(back.groundFields().contains(d) && back.history(d).compacted(), "the field did not survive the save");
             h.assertTrue(back.ground(d, level) == ground, "the field's ground clock moved over a save: " + back.ground(d, level));
             GroundFallout.Source again = GroundFallout.source(back, level, d, ground, ground);
-            h.assertTrue(near(GroundFallout.at(back, level, again, x, at.z).rate(ground), read, 1e-9), "the field reads differently after a save");
+            h.assertTrue(near(GroundFallout.at(back, level, again, x, z).rate(ground), read, 1e-9), "the field reads differently after a save");
             events.clear(level.getGameTime());
             h.assertTrue(events.groundFields().isEmpty() && events.falloutSources().isEmpty(), "clear left a ground field");
         } finally {
@@ -136,8 +137,8 @@ public final class GroundFieldGameTests {
             NuclearEvents events = new NuclearEvents();
             Detonation d = burst(level, events, at, 100_000);
             double g0 = events.ground(d, level), s0 = events.seconds(d, level), m0 = events.motion(d, level);
-            double far = at.x + 100_000;
-            h.assertTrue(d.falloutArrivalSeconds(far, at.z) > m0, "100 km landed already");
+            double[] far = d.falloutAxis(100_000);
+            h.assertTrue(d.falloutArrivalSeconds(far[0], far[1]) > m0, "100 km landed already");
             GroundFallout.Source before = GroundFallout.source(events, level, d, g0, g0);
             double r0 = GroundFallout.at(events, level, before, at.x, at.z).rate(g0);
             clock.jumpForTest(server, night);
@@ -148,7 +149,7 @@ public final class GroundFieldGameTests {
             double r1 = GroundFallout.at(events, level, after, at.x, at.z).rate(g1);
             double want = r0 * Math.pow(g1 / g0, -FalloutModel.DECAY_EXP);
             h.assertTrue(near(r1, want, 1e-6), String.format(Locale.ROOT, "ground zero after the night %.4g R/h, the law %.4g", r1, want));
-            h.assertTrue(GroundFallout.at(events, level, after, far, at.z) == GroundFallout.Point.NONE, "the night landed fallout still in the air");
+            h.assertTrue(GroundFallout.at(events, level, after, far[0], far[1]) == GroundFallout.Point.NONE, "the night landed fallout still in the air");
         } finally {
             saved.forEach((dim, j) -> clock.restoreJumpsForTest(dim, j));
         }
