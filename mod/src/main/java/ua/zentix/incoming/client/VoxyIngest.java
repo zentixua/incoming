@@ -1,11 +1,15 @@
 package ua.zentix.incoming.client;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -22,6 +26,7 @@ import ua.zentix.incoming.net.S2C;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.BitSet;
 
 /**
  * Chunks absent on the client go into Voxy LODs ({@link S2C.VoxyChunk} from {@code compat/VoxyLods}: distant ruins,
@@ -181,10 +186,92 @@ public final class VoxyIngest {
         HINTS.overwritten(level, ChunkPos.asLong(x, z));
     }
 
+    /** Chunks the client holds and Voxy is to be told of, the longest waiting first. */
+    private static final Long2ObjectLinkedOpenHashMap<Held> HELD = new Long2ObjectLinkedOpenHashMap<>();
+    /** Sections of them handed over a tick, none while Voxy has this many waiting: it meshes each again, on cores a wave needs. */
+    private static final int HELD_A_TICK = 48, HELD_HALT = 256;
+    /** Ticks a chunk waits after it came last: sent twice in a row (lamps out, then ruins) it goes once. Its light is in by then, or is waited for up to so long. */
+    private static final int HELD_WAIT = 20, HELD_WAIT_LIGHT = 200;
+
+    @Nullable
+    private static ClientLevel heldIn;
+
+    private record Held(LevelChunk chunk, BitSet sections, long since) {}
+
+    /**
+     * A chunk the client holds came again whole with other blocks (render thread): Voxy looks at a held chunk only when it is added or unloaded and where Sodium's section
+     * turns empty, so a fallen house would go on hanging in its far picture.
+     *
+     * @param masks what changed, section by section ({@link SectionMarks})
+     */
+    public static void changed(LevelChunk chunk, int[] masks) {
+        if (!available() || Replay.active()) return;
+        BitSet sections = new BitSet(masks.length);
+        // the light over and under what fell is another too
+        for (int i = 0; i < masks.length; i++) if ((masks[i] & ~SectionMarks.COLOURS) != 0) sections.set(Math.max(0, i - 1), Math.min(masks.length, i + 2));
+        if (sections.isEmpty()) return;
+        Held had = HELD.remove(chunk.getPos().toLong());
+        if (had != null) sections.or(had.sections);
+        HELD.put(chunk.getPos().toLong(), new Held(chunk, sections, chunk.getLevel().getGameTime()));
+    }
+
+    /**
+     * The server takes a chunk back (render thread, its light still there): if it waits, it goes now, Voxy itself takes a leaving chunk only beside Bobby.
+     * Not NeoForge's unload event: after a jump the old chunks are out of the client's range, and it is not posted for them.
+     */
+    public static void leaving(ClientLevel level, ChunkPos pos) {
+        Held held = level == heldIn ? HELD.remove(pos.toLong()) : null;
+        if (held != null) handOver(level, held.chunk, held.sections);
+    }
+
+    private static void held(ClientLevel level) {
+        for (int sent = 0; sent < HELD_A_TICK && !HELD.isEmpty(); ) {
+            long key = HELD.firstLongKey(), waited = level.getGameTime() - HELD.get(key).since;
+            if (waited < HELD_WAIT || waited < HELD_WAIT_LIGHT && !level.isLightUpdateQueueEmpty() || taskCount() > HELD_HALT) return;
+            Held held = HELD.removeFirst();
+            handOver(level, held.chunk, held.sections);
+            sent += held.sections.cardinality();
+        }
+    }
+
+    private static void handOver(ClientLevel level, LevelChunk chunk, BitSet sections) {
+        MethodHandle of = worldOf, raw = rawIngest;
+        if (of == null || raw == null || broken) return;
+        try {
+            Object world = of.invoke((Level) level);
+            if (world == null) return;
+            int top = chunk.getHighestFilledSectionIndex();
+            for (int s = sections.nextSetBit(0); s >= 0; s = sections.nextSetBit(s + 1)) {
+                LevelChunkSection live = chunk.getSection(s);
+                SectionPos at = SectionPos.of(chunk.getPos(), chunk.getMinSection() + s);
+                DataLayer sky = light(level, LightLayer.SKY, at);
+                // over the ground the engine keeps no layer: full daylight
+                if (sky == null && s > top && level.dimensionType().hasSkyLight()) sky = new DataLayer(15);
+                raw.invoke(world, new LevelChunkSection(SectionMarks.copy(live.getStates()), live.getBiomes()), at.x(), at.y(), at.z(), light(level, LightLayer.BLOCK, at), sky);
+            }
+        } catch (LinkageError e) {
+            broken = true;
+            Incoming.LOG.warn("Voxy: rawIngest no longer matches ({}) — ruins show in its far picture only after a rejoin", e.toString());
+        } catch (Exception e) {
+            Incoming.LOG.warn("Voxy: changed chunk {} not put into its LODs", chunk.getPos(), e);
+        } catch (Throwable e) {
+            throw HandleFailures.propagate(e);
+        }
+    }
+
+    /** A copy: Voxy reads it later, on its own threads. */
+    @Nullable
+    private static DataLayer light(ClientLevel level, LightLayer type, SectionPos at) {
+        DataLayer layer = level.getLightEngine().getLayerListener(type).getDataLayerData(at);
+        return layer == null ? null : layer.copy();
+    }
+
     /** Release the previous world immediately on logout/reset, even if the next session has no LOD packets. */
     static void reset() {
         ingested = null;
         HINTS.reset();
+        HELD.clear();
+        heldIn = null;
     }
 
     /** Client tick: report overwritten chunks at the server's bounded request rate. */
@@ -192,6 +279,11 @@ public final class VoxyIngest {
         var minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
         if (level == null || minecraft.getConnection() == null) return;
+        if (heldIn != level) {
+            HELD.clear();
+            heldIn = level;
+        }
+        if (!HELD.isEmpty()) held(level);
         long[] batch = HINTS.take(level, C2S.VoxyStale.PER_TICK);
         if (batch.length > 0) PacketDistributor.sendToServer(new C2S.VoxyStale(batch));
     }

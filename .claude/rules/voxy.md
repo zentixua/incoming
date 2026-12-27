@@ -61,6 +61,10 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   (`LodSections.from`); copies equal to disk and loaded chunks go whole. Limits, unseen from above ground: a chunk Voxy
   never held shows a hollow crust at a cliff; outage-darkened lamps below the cut stay dark; overlapping far zones
   before `RuinSettle` keep the first ruins below the second cut.
+- Chunks the client holds: Voxy looks at one only when it is added or unloaded, or where Sodium's section turns empty, so floors of a fallen house hung in its
+  far picture for good. A held chunk that comes again whole is handed over by the client itself (`VoxyIngest.changed` from `ChunkMarksMixin`, changed sections with
+  the light over and under them), a second later and
+  a few a tick while Voxy's queue is short; one that leaves while it waits goes at once.
 - Bytes last queued for a player are not re-queued (`Viewer.offer`, ≤ `C2S.VoxyStale.REMEMBERED`); any other write into
   their Voxy forgets them (`VoxyLods.onChunkSent`, `C2S.VoxyStale`). Wire deflated (`incoming:voxy_chunk_z`); sizes
   count raw section bytes. Queue ≤ 48 MiB (what does not fit is lost, so `room` closes at `ASKED_BYTES`, for fallen
