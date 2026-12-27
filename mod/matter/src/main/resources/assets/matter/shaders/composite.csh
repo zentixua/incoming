@@ -68,12 +68,13 @@ vec4 before(vec2 uv, float g, float e, vec4 c) {
 }
 // The part before the face at g of a cloud that is not the engine's, with the engine's own gas inside it. A slice of the front volume is a third of its distance deep,
 // so read at the face it holds what stands behind that too, and the gas inside showed on the face, cut square at its bricks. Read a slice and two
-// before the face, and carried on from there: nothing behind it is asked, and dust that goes on up to it still counts.
-vec4 beforeFace(vec2 uv, float g, float e, vec4 c) {
+// before the face, and carried on from there: nothing behind it is asked, and dust that goes on up to it still counts. Dust that begins within that last slice is not asked either, and by the
+// volume's texels, sixteen pixels wide, a ball shone through it in squares: at is where the picture's own rays met their matter, and what they met well before the face is before it.
+vec4 beforeFace(vec2 uv, float g, float e, float at, vec4 c) {
     const float SLICE = 1.3078;                                 // depth of one slice over the one before (front.glsl: 2^(12/31))
     vec4 a = matterBefore(uv, max(g / SLICE, 0.)), b = matterBefore(uv, max(g / (SLICE * SLICE), 0.)), w = matterBefore(uv, e);
     vec3 light = clamp((2. * a.rgb - b.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.);
-    return vec4(c.rgb * light, keptBefore(clamp(a.a * a.a / max(b.a, 1e-4), w.a, 1.), w.a, c.a));
+    return mix(vec4(c.rgb * light, keptBefore(clamp(a.a * a.a / max(b.a, 1e-4), w.a, 1.), w.a, c.a)), c, 1. - smoothstep(.82, .96, at / max(g, 1e-3)));
 }
 // The part of the picture c before the flame at distance g, as the rays around saw it: smoke a step before a flame and a step behind it are
 // one to the coarse front volume, and flames shone through smoke in patches. The amount, not its share of the whole: a ray that ends at a
@@ -107,14 +108,14 @@ uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can s
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM; if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
     ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
-    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(q >> 1) & NEAR) != 0u; if (matter) c = vec4(0);
+    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0., met = 0., of = 1e-6; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(q >> 1) & NEAR) != 0u; if (matter) c = vec4(0);
     if (matter) for (int k = 0; k < 4; k++) {
         ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), n - 1); vec2 a = texelFetch(AUX, p, 0).zx, g = mix(1. - f, f, vec2(o));
         // another surface behind matters only as far as the matter reaches it
         float far_ = abs(a.y - e) / (.04 * e + .3); vec4 v = texelFetch(PIC, p, 0);
-        float w = (g.x * g.y + 1e-4) / (1. + pow(far_, 4.) * max(smoothstep(.35, .9, a.x / min(a.y, e)), a.y < e ? smoothstep(.03, .2, v.a) : 0.)); c += w * v; s += w;
+        float w = (g.x * g.y + 1e-4) / (1. + pow(far_, 4.) * max(smoothstep(.35, .9, a.x / min(a.y, e)), a.y < e ? smoothstep(.03, .2, v.a) : 0.)); c += w * v; s += w; w *= 1. - v.a; met += w * a.x; of += w;
     }
-    if (matter) c /= s;
+    if (matter) { c /= s; met /= of; }
     vec4 flame[2] = vec4[2](vec4(0), vec4(0)), flameAt = vec4(0); if (SHINES == 1) { flame[0] = texelFetch(FLAME, q, 0); flame[1] = imageLoad(FLAME2, q); flameAt = texelFetch(FLAMEAT, q, 0); }
     float kept = 1.;
     if (e < 11000.) {
@@ -134,7 +135,7 @@ void main() {
         vec4 x = textureLod(AMONG, uv, 0.);
         if (x.a >= 0. && x.a < .998) {
             stands = face(d); veil = x.a;
-            vec4 a = beforeFace(uv, min(stands, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            vec4 a = beforeFace(uv, min(stands, e), e, met, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             // Matter that shines white is seen through such a cloud wherever its face is, and no darker than it is alone: the front volume knows no fire, and divided by it a burning ball stood
             // grey while the cloud before it gave way. A cloud that still lets nothing through hides it: white patches with the edge of this test stood on a whole ball. Over white is what is white hot (march.csh: HOTTER) and thin dust against the sun
             float blaze = smoothstep(0., .4, x.a) * smoothstep(1., 1.3, c.r / max(1. - c.a, 1e-3)) * (1. - c.a); vec3 whole = own;
