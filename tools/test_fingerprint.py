@@ -1,11 +1,13 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["numpy", "scipy", "opencv-python-headless"]
+# dependencies = ["numpy", "scipy", "pillow", "opencv-python-headless"]
 # ///
 """fingerprint.py on synthetic takes whose answer is known. Run: uv run tools/test_fingerprint.py"""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -15,72 +17,137 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "fingerprint"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fingerprint  # noqa: E402
 
-W, H, FPS, N = 480, 256, 24, 48
+W, H, FPS, SECONDS = 480, 256, 24, 2
+SPOT = np.s_[64:192, 320:448]
 
 
-def scene(k: int, spoil=None) -> np.ndarray:
-    """Lumps of several sizes drifting to the right, 2 px a frame."""
-    rng = np.random.default_rng(3)
-    noise = rng.normal(size=(H, W + 2 * N)).astype("f4")
-    lumps = sum(cv2.GaussianBlur(noise, (0, 0), s) * s for s in (2, 5, 12))
-    f = np.clip(128 + 45 * lumps / lumps.std(), 0, 255)[:, 2 * (N - k) : 2 * (N - k) + W]
-    f = np.dstack([f * 0.8, f * 0.9, f]).astype("u1")
-    return spoil(f, k) if spoil else f
+def lumps(seed: int, h: int, w: int) -> np.ndarray:
+    noise = np.random.default_rng(seed).normal(size=(h, w)).astype("f4")
+    out = sum(cv2.GaussianBlur(noise, (0, 0), s) * s for s in (2, 5, 12))
+    return np.clip(128 + 45 * out / out.std(), 0, 255)
 
 
-def fade(f, k):
-    f = f.copy()
-    if k >= 24:
-        f[64:192, 320:448] = 210  # a region goes flat and bright from the first second on
-    return f
+DRIFT = lumps(3, H, W + 2 * FPS * SECONDS)
+CLOUD = lumps(5, H, W)
+
+
+def drift(k: float) -> np.ndarray:
+    """Lumps of several sizes over the whole picture, drifting to the right 2 px a frame of 24."""
+    f = cv2.warpAffine(DRIFT, np.array([[1, 0, 2.0 * (k - FPS * SECONDS)], [0, 1, 0]]), (W, H))
+    return np.dstack([f * 0.8, f * 0.9, f]).astype("u1")
+
+
+def spot(value):
+    def spoil(f, k):
+        if k >= 24:
+            f[SPOT] = value
+        return f
+
+    return spoil
+
+
+def cloud(mark=None):
+    """An even sky; from the 12th frame on a round lumpy cloud stands in it."""
+
+    def frame(k: float) -> np.ndarray:
+        f = np.full((H, W, 3), (200, 160, 130), "u1")
+        if k < 12:
+            return f
+        y, x = np.mgrid[:H, :W]
+        body = CLOUD * 0.4 + 30
+        inside = np.hypot(x - 240, y - 128) < 112
+        if mark == "repeat":
+            body = np.tile(body[:32, :32], (H // 32, W // 32))
+        if mark == "cut":
+            inside &= y < 150
+        if mark == "hole":
+            inside &= np.hypot(x - 240, y - 128) > 14
+        soft = cv2.GaussianBlur(inside.astype("f4"), (0, 0), 0.7 if mark == "cut" else 3)[..., None]
+        return np.uint8(f * (1 - soft) + body[..., None] * soft)
+
+    return frame
 
 
 class FingerprintTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
-        self.ref = self.write("ref", None)
+        self.addCleanup(self.tmp.cleanup)
 
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def write(self, name, spoil, lead=0):
+    def write(self, name, scene=drift, spoil=lambda f, k: f, lead=0, fps=FPS):
         path = str(self.dir / f"{name}.avi")
-        v = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"MJPG"), FPS, (W, H))
-        for k in range(-lead, N):
-            v.write(scene(max(k, 0), spoil))
+        v = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"MJPG"), fps, (W, H))
+        for k in np.arange(-lead, SECONDS * fps) * FPS / fps:
+            v.write(spoil(scene(max(k, 0)), k))
         v.release()
         return path
 
-    def run_map(self, our, at=1.0):
+    def run_tool(self, our, *more, at=1.0):
         out = self.dir / "out"
-        self.assertEqual(0, fingerprint.main([self.ref, our, "--ref-at", "1", "--our-at", str(at), "--window=-0.7,0.7",
-                                              "--width", str(W), "--out", str(out)]))
-        self.assertTrue(list(out.glob("map_*.jpg")))
-        return json.loads((out / "worst.json").read_text())
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = fingerprint.main([our, "--at", str(at), "--window=-0.7,0.7", "--width", str(W), "--out", str(out), *more])
+        self.assertEqual(0, code)
+        self.assertTrue(list(out.glob("at_*.jpg")))
+        return json.loads((out / "found.json").read_text())
 
-    def test_same_take_has_no_difference(self):
-        self.assertEqual([], self.run_map(self.ref))
-
-    def test_same_take_on_another_clock_has_no_difference(self):
-        self.assertEqual([], self.run_map(self.write("late", None, lead=12), at=1.5))
-
-    def test_spoiled_region_is_found_where_and_when_it_is(self):
-        w = self.run_map(self.write("fade", fade))[0]
+    def assertAtSpot(self, w):
         x0, y0, x1, y1 = w["box"]
         self.assertTrue(x0 < 448 and x1 > 320 and y0 < 192 and y1 > 64, w)
         self.assertGreaterEqual(w["t"][0], -0.15)
 
-    def test_blur_is_told_as_texture(self):
-        worst = self.run_map(self.write("blur", lambda f, k: cv2.GaussianBlur(f, (0, 0), 4)))
-        self.assertIn("texture", {w["group"] for w in worst})
+    def test_a_take_against_itself_is_clean(self):
+        ref = self.write("ref")
+        late = self.write("late", lead=12)
+        found = self.run_tool(ref, "--real", ref, "--real-at", "1", "--before", ref)
+        self.assertEqual({"by itself": [], "real": [], "before": []}, found)
+        self.assertEqual([], self.run_tool(late, "--real", ref, "--real-at", "1", at=1.5)["real"])
 
-    def test_clip_too_short_is_refused(self):
+    def test_frame_rate_is_no_difference(self):
+        ref = self.write("ref")
+        for fps in (30, 60):
+            for found in self.run_tool(self.write("rate", fps=fps), "--real", ref, "--real-at", "1").values():
+                self.assertLess(sum(w["weight"] for w in found), 20, (fps, found[:3]))
+
+    def test_too_much_and_too_little_are_both_found(self):
+        ref, bright = self.write("ref"), self.write("bright", spoil=spot(210))
+        for our, other in ((bright, ref), (ref, bright)):
+            for name, more in (("real", ("--real", other, "--real-at", "1")), ("before", ("--before", other))):
+                w = self.run_tool(our, *more)[name][0]
+                self.assertAtSpot(w)
+                self.assertGreater(w["weight"], 100)
+
+    def test_blur_is_told_as_texture(self):
+        ref = self.write("ref")
+        soft = self.write("soft", spoil=lambda f, k: cv2.GaussianBlur(f, (0, 0), 4))
+        self.assertIn("texture", {w["what"] for w in self.run_tool(soft, "--real", ref, "--real-at", "1")["real"]})
+
+    def test_flicker_jump_and_vanish_need_no_reference(self):
+        def blink(f, k):
+            f[SPOT] = f[SPOT] * (0.9 if k % 2 else 1)
+            return f
+
+        found = self.run_tool(self.write("blink", spoil=blink))["by itself"]
+        w = next(w for w in found if w["what"] == "flicker")
+        self.assertTrue(w["box"][0] < 448 and w["box"][2] > 320, w)
+        found = self.run_tool(self.write("pop", spoil=spot(210)))["by itself"]
+        self.assertLessEqual({"jump", "vanish"}, {w["what"] for w in found})
+
+    def test_shape_faults_in_the_effect_alone(self):
+        for mark, told in ((None, set()), ("cut", {"line"}), ("repeat", {"repeat"}), ("hole", {"hole"})):
+            found = self.run_tool(self.write("cloud", scene=cloud(mark)), "--empty", "0.1")["by itself"]
+            self.assertEqual(told, {w["what"] for w in found} & {"line", "repeat", "hole"}, mark)
+
+    def test_frames_in_a_directory_and_a_short_clip(self):
+        d = self.dir / "take"
+        d.mkdir()
+        for k in range(FPS * SECONDS):
+            cv2.imwrite(str(d / f"take_{k / FPS:.3f}s.png"), drift(k))
+        self.assertEqual([], self.run_tool(str(d))["by itself"])
         with self.assertRaises(SystemExit):
-            self.run_map(self.ref, at=1.9)
+            self.run_tool(str(d), at=1.9)
 
 
 if __name__ == "__main__":

@@ -36,14 +36,20 @@ so a change there needs a new burst. Numbers tuned by eye live in the config fil
 (`tools/see_through_gl.py`). Photon beside Iris is the final check.
 
 ## Judge in motion
-- **The full fingerprint at the start and before "done"** (why: AGENTS.md, "How we work"): `uv run tools/fingerprint/fingerprint.py`
-  maps every difference from the reference over the whole picture and clip, in tolerances taken from the reference. Take the
-  heaviest first and look for its cause. After each small fix it tells nothing new: there one or two numbers for that fault do
-  (`tools/clip_metrics.py`, `tools/fingerprint/measures.py`), on our take and the reference alike.
-- **Then the eye, in motion:** the clip and frames at fixed times beside the reference. The fingerprint sees only what it was
-  taught; a fault found by eye alone adds one number to it, not ten. The aim is that nothing stands out beside the real
-  thing, not zero differences.
+One way for every look, with a reference or without: **the fingerprint, then the eye.** `uv run tools/fingerprint.py` puts the whole
+picture and the whole clip into numbers, because the eye finds only what it already suspects.
+- **Real footage exists:** the take against it (`--real`). The same phenomenon from another side is still a reference for texture,
+  colour, motion and pace.
+- **None exists:** look first for the nearest real phenomenon. Then the take against the one before the change (`--before`: did only
+  what we meant change?) and by itself: flicker, jumps, vanishing, straight borders, copied pieces, holes are faults without any reference.
+- **When:** in full at the start (all faults, heaviest first, each to its cause) and before "done" (a cure can spoil what was right).
+  Between them the quick loop: a short window and a crop on the fault at hand, a number or two.
+- **The eye, last and in motion:** the clip beside what it is compared with. Numbers know only what they were taught and never say
+  "beautiful". A fault only the eye found adds one number to the tool, not ten. The aim is that nothing stands out, not zero differences.
 - A fresh Claude session that did not build it judges the result against the traits.
+- **Artem sees only a finished take:** fingerprint passed, no fault left to the eye, none named by the fresh judge. With a reference he is
+  shown it for information and the work does not wait; without one he is asked once, with one question. Earlier only for a choice of
+  taste (beauty against FPS), two variants side by side.
 - Show the conditions the change touches (sizes, water, several at once, the effect's whole life, server settings).
   Quality presets scale the model, never swap in an older one. Under a shader pack the effect works and looks at least
   as good.

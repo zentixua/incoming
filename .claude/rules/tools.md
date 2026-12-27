@@ -28,8 +28,8 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   plugin's `hooks/knowledge.py`. `pr_ci.sh <PR>`: waits for a PR's `Итог` in one background command; a task hanging as
   "running" is judged by its completedAt; exit 3 is a conflict with the base (GitHub then runs no checks, and `gh pr
   checks --watch` would wait forever).
-- `fingerprint/fingerprint.py REF OUR`: the map of every difference between real footage and our take (when: look skill);
-  `measures.py` there gives single numbers. `clip_metrics.py change|flicker|period`: motion and repetition of a look take or reference footage, measured the same
+- `fingerprint.py`: the look and motion of a take in numbers, by itself, against real footage or against the take before the change
+  (when: look skill). `clip_metrics.py change|flicker|period`: motion and repetition of a look take or reference footage, measured the same
   way (look skill). `clip_check.py`: every frame of a delivered clip (`rigs.md`).
 - `nuke_survey.py <untouched> <blasted> <gz x> <gz z>`: nuclear ruins against the untouched world block by block from
   region files only (safe on a live server's world).
