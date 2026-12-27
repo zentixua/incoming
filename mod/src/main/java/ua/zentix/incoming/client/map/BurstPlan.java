@@ -6,7 +6,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Visibility;
-import ua.zentix.base.api.Wind;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.hud.HudDraw;
 import ua.zentix.incoming.client.ui.Ui;
@@ -58,13 +57,11 @@ public final class BurstPlan implements AutoCloseable {
     public void fallout(GuiGraphics g, MapProjection map, int left, int top, int right, int bottom, Vec3 aim, double ground, double seconds) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || preview == null || preview.air() || !IncomingConfig.SERVER.nukeFallout.get()) return;
-        long burst = level.getGameTime() + Math.round(seconds * 20);
         // the wind turns slowly: a new forecast twice a minute is enough
-        Wind wind = Wind.at(burst / 600 * 600);
+        long burst = (level.getGameTime() + Math.round(seconds * 20)) / 600 * 600;
         float world = (float) preview.scale();
-        Detonation d = new Detonation(-1, new Vec3(aim.x, ground, aim.z), ground, preview.yieldKt(), true, burst, (float) wind.direction(), (float) wind.speed(),
-                (float) preview.visibility(), 0, world, true, 1);
-        forecast.draw(g, map, left, top, right, bottom, d, List.of(Math.round(aim.x), Math.round(aim.z), preview.yieldKt(), world, burst / 600), Double.NaN, Double.NaN, 0);
+        Detonation d = Detonation.forecast(new Vec3(aim.x, ground, aim.z), preview.yieldKt(), false, world, burst);
+        forecast.draw(g, map, left, top, right, bottom, d, List.of(Math.round(aim.x), Math.round(aim.z), preview.yieldKt(), world, burst), Double.NaN, Double.NaN, 0);
     }
 
     @Override

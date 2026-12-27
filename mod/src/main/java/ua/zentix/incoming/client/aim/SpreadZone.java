@@ -35,7 +35,7 @@ final class SpreadZone {
         java.util.Arrays.fill(READ, Long.MIN_VALUE / 2);
     }
 
-    /** @param pixel angular size of a line, radians */
+    /** @param pixel width of the edge a block away */
     static void draw(ClientLevel level, RenderLevelStageEvent e, Vec3 centre, double radius, double pixel) {
         Vec3 eye = FarDraw.eye(e);
         BufferBuilder out = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
@@ -84,7 +84,7 @@ final class SpreadZone {
                     if (!west && !east && !north && !south) continue;
                     int h = top(level, cx + dx, cz + dz, now);
                     if (h == UNKNOWN) continue;
-                    double x0 = cx + dx, z0 = cz + dz, w = Math.max(0.06, pen.distance(x0, h, z0) * pixel) * (pass == 0 ? 2.2 : 1);
+                    double x0 = cx + dx, z0 = cz + dz, w = Math.max(0.015, pen.distance(x0, h, z0) * pixel) * (pass == 0 ? 2.2 : 1);
                     if (west) edge(pen, corners, colour, w, h, x0, z0, x0, z0 + 1);
                     if (east) edge(pen, corners, colour, w, h, x0 + 1, z0, x0 + 1, z0 + 1);
                     if (north) edge(pen, corners, colour, w, h, x0, z0, x0 + 1, z0);

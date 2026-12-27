@@ -265,8 +265,9 @@ public final class Designator {
         if (ua.zentix.scene.view.FxViews.secondary(e.getCamera())) return;
         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             Loadout l = loadout();
-            // a line two pixels of a 1080p screen wide, whatever the zoom
-            if (l.spread() > 0 && !l.nuclear()) SpreadZone.draw(Minecraft.getInstance().level, e, pick.point(), l.spread(), 0.0028 * 4 / Math.max(1, IncomingConfig.CLIENT.zoom.get()));
+            // the edge is half a unit of the interface wide, whatever the zoom: 2/P11 is the height of the view a block away
+            double pixel = 2 / e.getProjectionMatrix().m11() / Minecraft.getInstance().getWindow().getGuiScaledHeight() * 0.6;
+            if (l.spread() > 0 && !l.nuclear()) SpreadZone.draw(Minecraft.getInstance().level, e, pick.point(), l.spread(), pixel);
             return;
         }
         AABB box = null;
