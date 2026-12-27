@@ -564,8 +564,10 @@ public final class MatterEngine {
     /** No matter was given to the bricks there are. */
     private boolean empty;
 
-    /** Cells the fastest gas may cross in a part of a step: matter goes no further in one ({@code adv_m.csh}), and the air itself is found at the place it comes from, however far. */
+    /** Cells the fastest gas may cross in a part of a step: matter goes no further in one ({@code adv_m.csh}), and the air itself is found up to fourteen away ({@code adv_u.csh}). */
     private static final double CROSSES = 6;
+    /** Cells finer than this, m, ask for no more parts than cells of it: gas over 80 m/s goes a little less far there than the air does, for a step near the eye in half as many parts. */
+    private static final float FINEST = 2 / 3f;
 
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
@@ -1135,7 +1137,7 @@ public final class MatterEngine {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
                 if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
-                crossed = Math.max(crossed, speed / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), 1));
+                crossed = Math.max(crossed, speed / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST));
                 race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);

@@ -146,6 +146,21 @@ final class LabScenes {
     }
 
     /**
+     * Matter in fast air, after a step cut into short parts, goes through a whole one: the blocks it comes to are awake by the length of the step it goes in, not of the one its speed was found in.
+     * Fails where more than {@code off} of it is lost or made.
+     */
+    static void leap(Map<String, String> set) throws Exception {
+        MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 200), new File(".")); MatterEngine e = lab.engine; double worst = 0, fast = 0, r = f(set, "wide", 40), v = f(set, "push", 160) * 4 / 3. * Math.PI * r * r * r / 4;
+        e.law.finest = 1; e.law.angle = .03f; e.law.windX = 0; e.law.windZ = 0; e.eye(0, 60, -30); for (double[] a : e.gusts.a) Arrays.fill(a, 0);
+        e.step(.05f, List.of(new Release(0, 60, 0, Shape.ball(0, 0, 0, 5), new Amounts(50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TOWN.dust, false))); double given = e.held(null)[0];
+        for (int n = 0; n < 7; n++) {
+            boolean push = n < 4; e.step(push ? .0125f : .05f, push ? List.of(new Release(0, 60, 0, Shape.ball(0, 0, 0, r), new Amounts(0, 0, 0, 0, 0, 0, 0, v, 0, 0, 0), 0, 7, Ground.TOWN.dust, false)) : List.of());
+            double held = e.held(null)[0] / given; worst = Math.max(worst, Math.abs(held - 1)); fast = Math.max(fast, e.race); System.out.printf(Locale.ROOT, "leap t=%.3f %.4f of the matter there, it goes %.0f m/s %s%n", e.time(), held, e.race, Arrays.toString(e.bricksByLevel()));
+        }
+        boolean good = fast > f(set, "least", 90) && worst < f(set, "off", .005f); System.out.printf(Locale.ROOT, "%s: %.4f of the matter lost or made at %.0f m/s%n", good ? "leap" : "FAILED leap", worst, fast); if (!good) System.exit(1);
+    }
+
+    /**
      * One push moves the air on all sides of finer cells alike: what a level ends with on its high sides (east, up, south) moves on as what it begins with.
      * Measured along x; all three high sides go one way in restrict.csh. Fails where the two are more than {@code off} of each other apart.
      */
