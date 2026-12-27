@@ -102,7 +102,7 @@ float shaded(vec3 at) {
 }
 // presentation: what is turned away from the sun has none of it to lose, only the bright low sky round it, and that goes with the light on the ground near by: its shadow is that of a place so
 // many m lower. By its own height the crowns of trees stood pale over ground already dark before a wave at sunset, as if cut from paper.
-uniform float LOWER;                                        // 0 but in a great burst
+uniform float LOWER;                                        // the height of a tall tree; 0 but in a great burst
 uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can show matter: first, one past the last; first pixel of the dispatch
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM; if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
