@@ -232,12 +232,17 @@ public final class NuclearStrikes {
             ua.zentix.incoming.strike.LaunchPlaces.hold(level, new ua.zentix.incoming.strike.LaunchOrigin.Place(pad), new UUID(1L, s.id()));
         }
         boolean last = left <= PAD_HORN;
-        if (left % (last ? 4 : 10) != 0 || !Terrain.ready(level, BlockPos.containing(pad))) return;
-        for (ServerPlayer p : level.players()) {
-            // presentation: cold vapour vented from the silo
-            level.sendParticles(p, net.minecraft.core.particles.ParticleTypes.CLOUD, true, pad.x, pad.y + 0.3, pad.z, last ? 10 : 4, 1.6, 0.2, 1.6, 0.03);
+        boolean puff = left % (last ? 2 : 5) == 0, horn = last && left % 20 == 0;
+        if (!puff && !horn || !Terrain.ready(level, BlockPos.containing(pad))) return;
+        for (int i = 0; puff && i < 4; i++) {
+            double angle = level.random.nextDouble() * Math.PI * 2, x = Math.cos(angle), z = Math.sin(angle), out = 0.5 + 1.5 * level.random.nextDouble();
+            for (ServerPlayer p : level.players()) {
+                // presentation: cold vapour vented around the pad; count 0 makes the offset the puff's own motion
+                level.sendParticles(p, net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE, true, pad.x + x * out, pad.y + 0.2, pad.z + z * out,
+                        0, x * 0.03, last ? 0.07 : 0.03, z * 0.03, 1);
+            }
         }
-        if (last && left % 20 == 0) {
+        if (horn) {
             level.playSound(null, pad.x, pad.y, pad.z, net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BIT.value(), net.minecraft.sounds.SoundSource.BLOCKS, 4, 0.6f);
         }
     }

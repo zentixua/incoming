@@ -119,7 +119,7 @@ public class RemoteScreen extends Screen {
     protected void init() {
         List<WeaponType> menu = WeaponType.menu();
         descLines = Math.max(1, menu.stream().mapToInt(w -> font.split(w.description(), W - 8).size()).max().orElse(1));
-        h = BASE_H + (descLines + HINT_LINES) * LINE + (loadout.nuclear() ? 22 : 0) + (prepared() ? 24 : 0);
+        h = BASE_H + (descLines + HINT_LINES) * LINE + (loadout.nuclear() ? 22 : 0);
         int x0 = (width - W) / 2, y0 = (height - h) / 2;
         int y = y0 + 22;
 
@@ -193,10 +193,10 @@ public class RemoteScreen extends Screen {
         if (prepared()) {
             int now = 0;
             for (int i = 1; i < PREP_STEPS.length; i++) if (n.prepSeconds() >= PREP_STEPS[i]) now = i;
-            prepSlider = addRenderableWidget(new IntSlider(x0 + 4, y, W - 8, 20, this::prepLabel, 0, PREP_STEPS.length - 1, now,
+            prepSlider = addRenderableWidget(new IntSlider(x0 + 4, y, W - 8, 18, this::prepLabel, 0, PREP_STEPS.length - 1, now,
                     v -> commit(loadout.withNuke(loadout.nuke().withPreparation(PREP_STEPS[v])))));
             prepSlider.setTooltip(Tooltip.create(Component.translatable("incoming.remote.prep.tooltip")));
-            y += 24;
+            y += 20;
         }
 
         // Target mode.
@@ -221,10 +221,12 @@ public class RemoteScreen extends Screen {
         if (loadout.mode() == TargetMode.PLAYER) collectPlayers();
         if (loadout.mode() == TargetMode.AIRCRAFT) collectAircraft();
         int cw = (W - 12) / 2;
-        int pages = Math.max(1, (choices.size() + PAGE - 1) / PAGE);
+        // The preparation row takes the place of one list row: the console stays as tall as a 1080p screen shows.
+        int perPage = prepared() ? PAGE - 2 : PAGE;
+        int pages = Math.max(1, (choices.size() + perPage - 1) / perPage);
         page = Mth.clamp(page, 0, pages - 1);
-        for (int i = 0; i < PAGE && page * PAGE + i < choices.size(); i++) {
-            Choice c = choices.get(page * PAGE + i);
+        for (int i = 0; i < perPage && page * perPage + i < choices.size(); i++) {
+            Choice c = choices.get(page * perPage + i);
             boolean on = c.aircraft != null ? c.aircraft.equals(aircraft) : c.player.equals(loadout.player());
             int x = x0 + 4 + (i % 2) * (cw + 4);
             addRenderableWidget(Button.builder(label(c.label, on), b -> {
