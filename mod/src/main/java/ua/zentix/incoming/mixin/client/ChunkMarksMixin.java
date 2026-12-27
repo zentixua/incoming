@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ua.zentix.incoming.client.RuinsAhead;
 import ua.zentix.incoming.client.SectionMarks;
 
 /**
@@ -73,7 +74,10 @@ public abstract class ChunkMarksMixin {
         incoming$before = null;
         SectionMarks.reread = null;
         LevelChunk held = before == null ? null : level.getChunkSource().getChunk(x, z, false);
-        if (held != null) incoming$changed = before.changed(held);
+        if (held != null) {
+            incoming$changed = before.changed(held);
+            RuinsAhead.arrived(held);
+        }
     }
 
     @ModifyArg(method = "handleLevelChunkWithLight", at = @At(value = "INVOKE",
@@ -125,7 +129,7 @@ public abstract class ChunkMarksMixin {
     @WrapWithCondition(method = "handleChunksBiomes", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/LevelRenderer;setSectionDirty(III)V"))
     private boolean incoming$coloured(LevelRenderer renderer, int x, int y, int z) {
-        return incoming$coloured == null || incoming$coloured.redrawn(x, y, z, incoming$repainted.contains(ChunkPos.asLong(x, z)));
+        return (incoming$coloured == null || incoming$coloured.redrawn(x, y, z, incoming$repainted.contains(ChunkPos.asLong(x, z)))) && !RuinsAhead.later(x, y, z);
     }
 
     @Inject(method = "handleChunksBiomes", at = @At("RETURN"))
