@@ -131,7 +131,10 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   the later one tells of the next turn, and mixed in it made every lump that was left turn within a frame or two, a leap along the torn edges of a cloud.
 - One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`), in its ground too, towards which matter thins, and has its own light with the next solution.
 - So the solver runs ahead (`Pairs`): a step whose works the frames share is begun three frames, .05 to .1 s, before the time shown reaches its beginning, and is done by then. None begins over a
-  solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame.
+  solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame;
+  but where frames are longer than 25 ms (`eases`) the solver makes up what it is behind, under a second, by 15 % more than the time that goes: 1.3 steps in each frame held 27 frames a second for
+  a second and a half after a burst over a town, and half a second less of smoke is not seen.
+  The moment shown is behind the clock as much and goes on with every frame (`shown`).
   Sources are laws of their age and are asked ahead. What bursts while the solver is ahead gives at once what it owes, and is seen from the next pair on: in smoke that stands (steps of .1 s) at
   most .15 s after the flash and whole after .2 at 60 frames a second, .05 s later at 30 (computed). A solution that comes late leaves the last one going on with its velocity.
 - The frames of a step share its time on the card, not a list of shares: how the works compare depends on the card and the bricks, so the card stamps each work and `Costs` keeps its usual time
