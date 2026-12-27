@@ -575,7 +575,7 @@ public final class MatterEngine {
         if (from == 0 && !again && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
-            Release s = now.get(i); room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
+            Release s = now.get(i); if (cramped()) { cut = false; placed = 0; } else room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
             if (again) continue; given += s.amounts().soot(); dust += s.amounts().fine();
         }
         MatterCalls.mark("room");
@@ -586,8 +586,11 @@ public final class MatterEngine {
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
     }
 
+    /** The step asks for far more bricks than there are: {@link #fit} will ask for all of them again, so no more are asked for now. */
+    boolean cramped() { return grid.refused != lacked && grid.births - asked >= grid.slots / 4 && tight < 64; }
+
     /** Bricks for what the waves lift. */
-    private void front(float dt) { boolean all = waves.room(this, time, time + dt, blocks, this::enough); MatterCalls.mark("waves"); if (!all) later(() -> front(dt)); }
+    private void front(float dt) { if (cramped()) return; boolean all = waves.room(this, time, time + dt, blocks, this::enough); MatterCalls.mark("waves"); if (!all) later(() -> front(dt)); }
 
     /** Places refused, and bricks born, before this step asked for its own. */
     private int lacked, asked;
@@ -597,7 +600,7 @@ public final class MatterEngine {
      * ball had none, and stood as a square with what little it held. So where a step brings many and some find no place, they are asked for again in larger cells before anything of them is read.
      */
     private void fit(float dt, List<Release> now) {
-        if (grid.refused == lacked || grid.births - asked < grid.slots / 4 || tight >= 64) return;
+        if (!cramped()) return;
         List<Brick> l = new ArrayList<>(grid.fresh); l.sort(java.util.Comparator.comparingInt(b -> b.level)); for (Brick b : l) if (b.born > asked && !b.opened && grid.loose(b)) grid.drop(b);
         tight = Math.min(tight * 1.25f, 64); lacked = grid.refused; MatterCalls.mark("fit"); later(() -> fit(dt, now)); later(() -> front(dt)); later(() -> room(now, 0, true));
     }

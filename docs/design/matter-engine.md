@@ -71,6 +71,7 @@ Within about 48 m of the eye, matter among blocks is kept at 1 m so walls and do
 When the budget is full, the bricks with the smallest value on screen coarsen first. The budget is a number of cells, so
 the memory and the time of a step have a ceiling whatever the raid. The cells grow by a tenth a step, too slowly for a great burst, whose first step may ask for ten times the bricks there are: what was
 asked first then had them all, and the fireball's smoke stood as a square in its middle. Such a step asks again in larger cells before it reads anything (`MatterEngine.fit`; CI: `run.sh surge crowd=1`).
+Its ground is the most of what the render thread has to do for it. Where a great burst is known to come (`Matter.expect` with its place), the surfaces under the widest cells are asked for in flight (`GameBlocks.await`).
 
 ## 4. One step
 All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
