@@ -119,7 +119,8 @@ void main() {
     float kept = 1.;
     if (e < 11000.) {
         vec3 at = EYE + d * e; float lost = shaded(at), low = LOWER > 0. ? shaded(at - vec3(0, LOWER, 0)) : lost;
-        if (low > lost + .01) lost = mix(lost, low, 1. - smoothstep(-.25, .05, dot(side(q, d * e, e), SUN)));
+        // of what stands upright before the sun only the side turned from it is seen, whatever the ragged leaves of a crown say of their slope
+        if (low > lost + .01) { vec3 n = side(q, d * e, e); lost = mix(lost, low, max(1. - smoothstep(-.25, .05, dot(n, SUN)), smoothstep(0., .4, dot(d, SUN)) * (1. - smoothstep(.4, .8, n.y)))); }
         if (lost > 0.) {
             lost *= SUNSHARE;
             if (FOG.y > 0.) lost *= 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
