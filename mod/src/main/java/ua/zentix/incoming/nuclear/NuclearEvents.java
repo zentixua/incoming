@@ -380,11 +380,6 @@ public final class NuclearEvents extends SavedData {
         return clock(d, level).strike(game - d.gameTime(), r[0], r[1]);
     }
 
-    /** Detonation {@code d}'s motion age M at a past game time {@code game}, seconds since the burst. */
-    public double motionAt(Detonation d, ServerLevel level, long game) {
-        return clock(d, level).motion(game - d.gameTime(), readingAt(d, level, game)[1]);
-    }
-
     /** {clock without jumps, counted jumps} at game time {@code game}: history, or as a vanilla day without it. */
     private double[] readingAt(Detonation d, ServerLevel level, long game) {
         long now = level.getGameTime();

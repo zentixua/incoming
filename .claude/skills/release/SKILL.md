@@ -12,6 +12,7 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
 1. Bump `mod_version` in `mod/gradle.properties`.
 2. Write `docs/releases/<version>.md`: English, then the same in Russian under `## Русский` (the preflight requires
    it); no HTML comments, one line per paragraph, the compatibility line first.
+   Remove the line "version in development" from the top of README, the guide's README and their Russian versions.
 3. A release whose changes can affect frame cost: `tools/stand/stand.py release ci:<SHA> --post` on that commit's CI
    jar, its branch up to date with `main` (status `Цель производительности`, `target.json`/`target.py`).
    Every release: the sets of AGENTS.md, "The mod is tested by itself", once more; no modpack.

@@ -699,11 +699,6 @@ final class RuinContext {
         return true;
     }
 
-    /** A window for the chunk's plan is assembling or waiting for a worker ({@link #requestWindow}). */
-    boolean windowPending(long chunk) {
-        return pendingWindows.contains(chunk);
-    }
-
     /**
      * The chunk's plan no longer waits for its window (its chunk waits for something else, or the pool refused it): the
      * window's snapshots become an ordinary cache ({@link #trimShots}); asking again reads what is missing.

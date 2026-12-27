@@ -856,11 +856,6 @@ public final class FxQuads {
         return keys[i];
     }
 
-    /** Quad written at index i of the sorted place k (after {@link #prepare}). */
-    int sortedIndex(int k) {
-        return drawn[k];
-    }
-
     /** Part of quad i in the write order (checks). */
     public Part partOf(int i) {
         return Part.values()[parts[i]];

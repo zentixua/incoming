@@ -1,5 +1,7 @@
 # Incoming: Air Strikes & Nukes
 
+> В этой ветке версия в разработке. Руководство к выпущенной 3.15.2 лежит [по её тегу](https://github.com/zentixua/incoming/blob/v3.15.2/docs/guide/ru/README.md).
+
 ![Incoming: ядерный огненный шар над горизонтом ночью](docs/media/banner.jpg)
 
 Удары с воздуха и ПВО для Minecraft 1.21.1.

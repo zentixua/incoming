@@ -87,7 +87,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 8. One ear, one shake and one flash per client live in scene; blast and the nuke give the dose and the light.
 9. Ore and contents are never lost: a broken block drops by the explosion's rule (one list per event) or gives its item when its rubble is mined; chests and machines spill where they stood.
 
-10. From the joint scene (probe/together): `Consequences.moved(from, to, piece)`, so fire travels with a flying wall and goes on in the pile; whoever changes a block's look (charring) tells destruction, so its pieces look
+10. `Consequences.moved(from, to, piece)`, so fire travels with a flying wall and goes on in the pile; whoever changes a block's look (charring) tells destruction, so its pieces look
    the same; blast gives its `Heat` before blocks are removed; the block gone and the piece born reach the client in one packet; the tick of the burst itself is portioned (one house took 49 ms in one tick).
 
 11. Falling and flying pieces are walls for matter too. Destruction's client gives scene its big pieces as moving solids: boxes with place, turn and speed, small pieces not at all; at most 64, big and near first. A piece becomes a solid in the frame

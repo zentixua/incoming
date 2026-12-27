@@ -11,8 +11,6 @@ import ua.zentix.base.api.Visibility;
 public final class ThermalModel {
     /** First-degree burn, cal/cm². */
     public static final double BURN_1 = 3;
-    /** Second-degree burn. */
-    public static final double BURN_2 = 5;
     /** Third-degree burn. */
     public static final double BURN_3 = 8;
     /** Visibility, m: clear, rain, thunderstorm — same as visuals ({@link Visibility}). */

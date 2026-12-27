@@ -186,15 +186,6 @@ public final class ChunkShot {
         }
     }
 
-    /**
-     * Distinct states of section {@code i} ({@link #states}; none for an all-air section): a snapshot taken without
-     * publishing ({@link #take(LevelChunk, RuinContext.Applied, RuinPlan, boolean, boolean)}) publishes them section by
-     * section with {@link #ensure}.
-     */
-    void sectionStates(int i, java.util.function.Consumer<BlockState> out) {
-        if (states[i] != null) states(states[i], out);
-    }
-
     /** Publish one snapshot state, with its log axes and lone-chest form (server thread). */
     static void ensure(BlockState st) {
         Blast.ensure(st);
@@ -216,7 +207,7 @@ public final class ChunkShot {
 
     /**
      * The same; {@code publish} false leaves the states unpublished: the caller publishes them in its own time portions
-     * ({@link #sectionStates}, {@link #ensure}) before a background reader gets the property table.
+     * ({@link #ensure}) before a background reader gets the property table.
      */
     @SuppressWarnings("unchecked")
     static ChunkShot take(LevelChunk chunk, @Nullable RuinContext.Applied applied, @Nullable RuinPlan flash, boolean publish) {

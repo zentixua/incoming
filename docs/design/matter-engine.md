@@ -1,6 +1,6 @@
 # Matter engine: smoke, dust and haze as one moving gas
 
-Status: built and in use for every strike, blast and fire, the nuclear cloud and the smoke of a burning city. The design passed an independent review (`matter-engine-review.md`). The goals are the
+Status: built and in use for every strike, blast and fire, the nuclear cloud and the smoke of a burning city. The goals are the
 agreement approved by Artem (https://claude.ai/artifact/8a7h2An1cXzjvkTBA58SSF); this document says how they are met.
 Prototype of the solver outside the game: `tools/matter_lab`.
 
@@ -236,10 +236,8 @@ In the game (`INCOMING_MATTER=exact`, 512 bricks, CPU renderer; m² of extinctio
 
 ![walls](matter/walls-game.jpg)
 
-Not shown yet, so tested by the probe: nested levels, old smoke at coarse cells, near detail, real GPU time.
-
 **Cost.** 424 texture reads a cell-step were counted in the first lab shaders; the budget of cells follows the measured time of
-the frame, and reads and bytes a frame are counted by the probe. Real GPU time is a gate, not an estimate.
+the frame. Real GPU time is a gate, not an estimate.
 
 | Quality | Cells | Memory |
 |---|---|---|
@@ -254,7 +252,7 @@ good look that does not fit is shown with its numbers, not cut.
 |---|---|---|---|---|---|
 | 8 | 6 | 5 | 3 | 12 | 14 |
 
-One strike may be up to 15 % slower than the closed-form shapes of 3.15.2 where it looks clearly better. Strict: the engine makes no single frame more
+Strict: the engine makes no single frame more
 than about 8 ms longer, strikes landing included; that is a matter of spreading work.
 In the first three seconds after a great burst, when the whole game is at work and the frames are slow, a frame gives at most 8 ms (`Matter.BLIND`), and the smoke of a machine under
 20 frames a second may run slower than the clock for that time. The memory of an engine is made while the strike that needs it still flies (`Matter.expect`): in the burst's own frame the driver took
@@ -265,10 +263,9 @@ Memory is counted without the frames of a view (117 MB at 2560 × 1600), and all
 Needs OpenGL 4.3 with compute. Without it there is no engine matter, and with `effects_quality` OFF only a detonation's cloud; fire,
 flash and debris stay. No second drawer is kept for that case.
 
-## 9. Acceptance: goes on only if all pass
+## 9. Acceptance
 In the game, one missile and a Grad raid:
-1. **Near** (25 m, inside the dust): no grain, squares or soap; blind plausibility against footage ≥ 7 of 10 and above both
-   3.15.2 and #964 in the same scenes.
+1. **Near** (25 m, inside the dust): no grain, squares or soap; plausible beside footage.
 2. **Blocks:** closed house stays empty (≤ 1 % of outside), an open one fills and clears, a pit holds dust, a wall broken
    in dust lets it in within a second; upwind face ≤ 2× the free stream after the first 2 s.
 3. **Far** (Grad at 500 m, missile at 1 and 3 km): width and height within 10 % of the same strike at fine cells; no visible
@@ -281,19 +278,13 @@ In the game, one missile and a Grad raid:
    never swapped for another; no jump when a solution, a level, a brick or a source comes or goes. Blur is no cure: the
    cause is removed. Checked frame by frame on a film, since averages over a frame hide single jumps.
 
-If near or blocks fail with this method, the engine stops and the design returns here.
-
-## 10. Order and parts
+## 10. Parts
 `mod/matter` (engine: `ua.zentix.matter`, its `source` and `blocks`; knows no weapon) and `client/matter/` of Incoming (events, laws). One
 call in: `Matter.add(source, at)`.
 
-1. Probe: brick pool and nested levels, solver, march.
-2. In parallel: blocks; sources; light and detail; levels 5-7 with the nuclear haze blanket.
-3. Everything of the inventory's first step moves (`reports/volume-engine/old-models-inventory.md` in the project files):
-   strikes, ground dust, collapse, ejecta, condensation, water blasts, launches, trails, fires, puffs, wisps, nuclear dust
-   wave, fire-zone haze, breach streaks, flash wisps. Trails and wisps thinner than a cell are the one doubtful case: they enter as
-   matter and are drawn by a line of their own only if the probe proves a cell cannot show them.
-4. Old models, their shaders, tests and tools go. The mushroom and firestorm followed; the fireball and the Wilson shell are light and a thin shell, drawn by their law (`nuke-mushroom.md`).
+Everything that smokes or raises dust goes through it: strikes, ground dust, collapse, ejecta, condensation, water blasts, launches, fires, the
+nuclear cloud, wave and fire storm. Trails and wisps thinner than a cell are drawn as lines (`ThinSmoke`); the fireball and the Wilson shell are light and a
+thin shell, drawn by their law (`nuke-mushroom.md`).
 
 ## 11. Known risks
 | Risk | Answer |
