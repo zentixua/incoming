@@ -254,8 +254,11 @@ public final class RuinsAhead {
     public static void frame() {
         ClientLevel level = Minecraft.getInstance().level;
         if (level != world) {
+            // ruins that came before the first frame of this world are dropped here, and the server would not send them again
+            boolean came = !GOT.isEmpty();
             clear();
             world = level;
+            if (level != null && came) login();
         }
         if (level == null || builder == null) return;
         long now = System.nanoTime();

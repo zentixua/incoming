@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -48,6 +49,7 @@ import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import ua.zentix.destruction.client.sweep.Cells;
@@ -116,11 +118,14 @@ public final class WaveFalls {
     private static final double OPEN = 20;
 
     /** One chunk: its pieces, and what it is changed to: far away for Voxy, near by the sections that change. {@code print}: of the ruins it was made from. */
-    private record Part(int x, int z, int print, @Nullable Cut cut, byte @Nullable [] far, @Nullable Ruins near) {
+    private record Part(int x, int z, int print, @Nullable Cut cut, byte @Nullable [] far, @Nullable Ruins near, List<Land> down) {
         long key() {
             return ChunkPos.asLong(x, z);
         }
     }
+
+    /** Heights of a chunk down the wind, cells of {@code size} blocks: pieces fly there, and where nothing breaks no cut tells how high it lies. */
+    private record Land(long chunk, int size, float[] heights) {}
 
     /** The sections of a held chunk that change, made ready in the background: hundreds of chunks change in the first frames after a burst. */
     private record Ruins(int[] changed, @Nullable LevelChunkSection[] sections) {}
@@ -151,6 +156,9 @@ public final class WaveFalls {
         final Long2ObjectOpenHashMap<Standing> standing = new Long2ObjectOpenHashMap<>();
         /** Far chunks whose ruins came and are not given to Voxy yet: the server believes they are. */
         final LongOpenHashSet owed = new LongOpenHashSet();
+        /** Chunks whose heights were read, and those the card has them of a cut for. */
+        final Set<Long> land = ConcurrentHashMap.newKeySet();
+        final LongOpenHashSet cuts = new LongOpenHashSet();
         /** Chunks that change on their own at their moment. */
         final List<Standing> waiting = new ArrayList<>();
         /** While the missile flies: far chunks Voxy was not given yet, the nearest to the burst first. */
@@ -172,12 +180,16 @@ public final class WaveFalls {
             CUTTER.execute(VoxyCells::forget);
         }
 
-        Sweep.@Nullable Batch add(Cut cut) {
+        Sweep.@Nullable Batch add(Part p) {
+            Cut cut = p.cut;
             if (sweep == null) {
                 sweep = new Sweep(BlockPos.containing(at.burst().x, at.ground(), at.burst().z));
                 if (law != null) sweep.burst(law);
             }
-            return sweep.add(cut);
+            for (Land l : p.down) if (!cuts.contains(l.chunk)) sweep.land(ChunkPos.getX(l.chunk) << 4, ChunkPos.getZ(l.chunk) << 4, 16 / l.size, l.size, l.heights);
+            Sweep.Batch b = sweep.add(cut);
+            if (b != null) cuts.add(p.key());
+            return b;
         }
 
         /** Other ruins came for this chunk: the older ones are not shown. */
@@ -335,7 +347,7 @@ public final class WaveFalls {
                 double away = p.cut == null ? distance(e, p.x, p.z) : p.cut.near();
                 // too late: the wave's own chunk is about to come or came
                 boolean late = e.d != null && seconds(e, partial) > breaks(e, away) + LATE;
-                Standing s = new Standing(p, p.cut == null || late ? null : e.add(p.cut), away);
+                Standing s = new Standing(p, p.cut == null || late ? null : e.add(p), away);
                 e.standing.put(p.key(), s);
                 if (e.d != null) s.breaks = breaks(e, away);
                 if (e.d == null && p.far != null) e.next.add(s);
@@ -525,14 +537,16 @@ public final class WaveFalls {
                 CUTTER.execute(() -> {
                     if (of.over) return;
                     Cut cut = null;
+                    List<Land> down = List.of();
                     if (seen && VoxyCells.enter(voxy)) try {
                         cut = far(level, voxy, p, coarse(away), away, burst);
+                        if (cut != null) down = down(of, p.x(), p.z(), burst, c -> land(level, VoxyCells.of(voxy, 2), c));
                     } catch (RuntimeException ex) {
                         Incoming.LOG.warn("Wave falls: far chunk {} {} goes without pieces", p.x(), p.z(), ex);
                     } finally {
                         VoxyCells.leave(voxy);
                     }
-                    of.cut.add(new Part(p.x(), p.z(), print, cut, p.sections(), null));
+                    of.cut.add(new Part(p.x(), p.z(), print, cut, p.sections(), null, down));
                 });
                 continue;
             }
@@ -554,6 +568,7 @@ public final class WaveFalls {
                 continue;
             }
             double away = away(p.x(), p.z());
+            List<Land> down = down(e, p.x(), p.z(), burst, at -> land(level, at));
             List<PalettedContainerRO<Holder<Biome>>> biomes = new ArrayList<>();
             for (LevelChunkSection own : level.getChunk(p.x(), p.z()).getSections()) biomes.add(own.getBiomes());
             CUTTER.execute(() -> {
@@ -563,7 +578,7 @@ public final class WaveFalls {
                     for (int i = 0; i < ruins.length; i++) if (changed[i] != 0) ruins[i] = ruined(then.getSection(i), biomes.get(i));
                     Cells cells = c;
                     for (int i = coarse(away); i > 0; i--) cells = cells.coarser();
-                    of.cut.add(new Part(p.x(), p.z(), print, Cut.of(cells, burst), null, new Ruins(changed, ruins)));
+                    of.cut.add(new Part(p.x(), p.z(), print, Cut.of(cells, burst), null, new Ruins(changed, ruins), down));
                 } catch (RuntimeException ex) {
                     Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);
                 }
@@ -626,6 +641,44 @@ public final class WaveFalls {
         walls(c, (i, y, k) -> then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k));
         ground(c, (i, y, k) -> y < min || y >= level.getMaxBuildHeight() ? Blocks.AIR.defaultBlockState() : then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k));
         return c;
+    }
+
+    /** How far a piece flies at most, chunks: off a mountain it is in the air for some five seconds. */
+    private static final int FLIES = 12;
+
+    /** The land behind a chunk as seen from the burst, what of it was not read yet. */
+    private static List<Land> down(Event e, int x, int z, Vec3 burst, java.util.function.LongFunction<@Nullable Land> read) {
+        double dx = (x << 4) + 8 - burst.x, dz = (z << 4) + 8 - burst.z, d = Math.max(1, Math.hypot(dx, dz));
+        List<Land> out = new ArrayList<>();
+        for (int k = 0; k <= FLIES; k++) for (int side = -1; side <= 1; side++) {
+            long c = ChunkPos.asLong(x + (int) Math.round((dx * k - dz * side) / d), z + (int) Math.round((dz * k + dx * side) / d));
+            if (!e.land.add(c)) continue;
+            Land l = read.apply(c);
+            if (l != null) out.add(l);
+            else e.land.remove(c);
+        }
+        return out;
+    }
+
+    /** Of a chunk the client holds. */
+    private static @Nullable Land land(ClientLevel level, long at) {
+        LevelChunk chunk = level.getChunkSource().getChunk(ChunkPos.getX(at), ChunkPos.getZ(at), false);
+        if (chunk == null) return null;
+        float[] h = new float[256];
+        for (int i = 0; i < 256; i++) h[i] = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, i & 15, i >> 4) + 1;
+        return new Land(at, 1, h);
+    }
+
+    /** Of a chunk only Voxy holds, by cells of four blocks. */
+    private static Land land(ClientLevel level, VoxyCells cells, long at) {
+        float[] h = new float[16];
+        int low = level.getMinBuildHeight() >> 2, high = level.getMaxBuildHeight() >> 2;
+        for (int i = 0; i < 16; i++) {
+            int y = high - 1;
+            while (y >= low && cells.state((ChunkPos.getX(at) << 2) + (i & 3), y, (ChunkPos.getZ(at) << 2) + (i >> 2)).isAir()) y--;
+            h[i] = y < low ? -1e5f : y + 1 << 2;
+        }
+        return new Land(at, 4, h);
     }
 
     private interface At {

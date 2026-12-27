@@ -34,3 +34,5 @@ paths:
   `-Dincoming.falls.count=true`.
 - With a shader pack the world's render events come from its shadow map too, with the sun's matrices: `draw` leaves those out (`ShaderPack.shadows`), or the size of a pixel is the sun's and
   houses are cut into cubes of sixteen blocks, each face one stretched texture. The shadows of pieces come by `Shadows`.
+- A piece comes to rest on the map of heights the cuts fill. Off a hillside it flies past them, so with a cut goes the land down the wind (`WaveFalls.down`, twelve chunks), or
+  leaves and logs stop in the air at the height of their own tree.

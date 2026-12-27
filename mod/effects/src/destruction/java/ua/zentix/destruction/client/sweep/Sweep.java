@@ -230,6 +230,11 @@ public final class Sweep {
         full = Math.max(Math.max((allFaces += faces) / (double) FACES, (allPieces += pieces) / (double) PIECES), Math.max((allSlabs += slabs) / (double) SLABS, (allBoxes += boxes) / (double) BOXES));
     }
 
+    /** Land where nothing breaks but pieces may come down, {@code h}: heights of {@code n} by {@code n} cells of {@code size} blocks. Before the cut of the same place, if there is one. */
+    public void land(int x, int z, int n, int size, float[] h) {
+        ground(x, z, n, n, size, h);
+    }
+
     /** Heights on which things come to rest, {@code nx} by {@code nz} cells of {@code size} blocks. */
     private void ground(int x, int z, int nx, int nz, int size, float[] h) {
         int tx = x - origin.getX() + MAP / 2, tz = z - origin.getZ() + MAP / 2, w = nx * size, d = nz * size;
