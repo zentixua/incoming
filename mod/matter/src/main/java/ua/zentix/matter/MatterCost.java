@@ -9,9 +9,19 @@ import org.lwjgl.opengl.GL33;
  * falls behind gets larger cells until it keeps up. The flow, its laws and its amounts stay the same, only the cells grow.
  */
 final class MatterCost {
-    /** Coarsest a slow card makes the cells, times; how it is weighed: over this many measured frames. */
+    /** Coarsest a slow card makes the cells, times; how it is weighed: over this many measured frames ({@link #weighs}). */
     static final double MOST = 4;
     private static final int WINDOW = 30, RING = 8;
+
+    /**
+     * The frames weighed and their time, ms, at which they are enough all the same: thirty frames are a quarter of a second at 120 a second and one and a half at 20, so where the card needed relief most it came
+     * last, and a great burst ran at 20 for its first four seconds, each slow frame putting off the cure.
+     */
+    private static final int LEAST = 8;
+    private static final double WAITS = 400;
+
+    /** Whether {@code frames} measured ones that took {@code ms} together are enough to weigh the cells by. */
+    static boolean weighs(int frames, double ms) { return frames >= WINDOW || frames >= LEAST && ms >= WAITS; }
 
     private final GpuWatch watch = new GpuWatch(GlUtil.getRenderer());
     private final int[] queries = new int[3 * RING];
@@ -69,7 +79,7 @@ final class MatterCost {
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
             sum += all; steps += step; lengths += length[i];
-            if (own[i] && ++frames == WINDOW) { coarser = CELLS > 0 ? CELLS : watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / WINDOW, steps / WINDOW, lengths / WINDOW, around.settings().budget()); frames = 0; sum = steps = lengths = 0; }
+            if (own[i]) frames++; if (own[i] && weighs(frames, lengths)) { coarser = CELLS > 0 ? CELLS : watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / frames, steps / frames, lengths / frames, around.settings().budget()); frames = 0; sum = steps = lengths = 0; }
         }
     }
 

@@ -574,7 +574,7 @@ public final class MatterEngine {
         double[] of = new double[now.size()];
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
         hard = Math.max(hard, bodies.parts(grid, time, dt)); parts = hard / dt;
-        int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
+        int n = (int) Math.clamp(Math.ceil(hard), 1, most());
         List<Release> given = share(now, of, n, owed); float d = dt / n;
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known
@@ -592,7 +592,10 @@ public final class MatterEngine {
     }
 
     /** Whether a step of {@code dt} would need more parts than it may have, as the last one went: a jet still blows, and in a long step its air would cross cells unseen. */
-    boolean violent(double dt) { return parts * dt > PARTS; }
+    boolean violent(double dt) { return parts * dt > most(); }
+
+    /** Parts a step may be cut into: fewer the more bricks each of them works on. */
+    private int most() { return Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS); }
 
     /** Sources the next step can still take beside what is owed. */
     int places() { return MOST - owed.size(); }
@@ -807,7 +810,7 @@ public final class MatterEngine {
         force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); force.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); force.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(force.at("ROLL"), roll());
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
-        if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(1, a); ends(hurl, total * 2); over(hurl, 8); }
+        if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); ends(hurl, total * 2); over(hurl, 8); }
         bodies.after(time, next); airs(next);
         average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
