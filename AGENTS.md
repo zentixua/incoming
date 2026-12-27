@@ -46,9 +46,10 @@ python3 tools/logscan.py --since 18:30                        # a log after play
   (`dev_client.sh probe`, spark).
 - **Bugs:** reproduce the symptom, name the cause from data, fix the cause, add a regression test (skill `deep-debug`). A few attempts without
   measured progress: stop and go back to the data.
-- **A look matched to real footage** is compared from the whole to the part, in motion: first a map of all differences, then their cause, the eye
-  last (skill `look`). The bar is that someone who has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic
-  never pass.
+- **A look is always checked by numbers and by eye, in one way** (skill `look`): the digital fingerprint of the take (`tools/fingerprint.py`) finds what
+  the eye passes over, the eye judges what numbers cannot. Only what it is compared with changes: a reference, or, where none exists, the take before the
+  change and the faults that need none. It holds for everything the mod shows, not for one weapon. In full when the work begins and before "done"; between them a number or two.
+  The bar is that someone who has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic never pass.
 
 **Work and merge.** Branch, code, draft PR, one independent review by a fresh session, squash on green `Итог`. Serious findings (wrong behaviour,
 crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.
@@ -125,7 +126,8 @@ like the best real footage, and the world remembers it.
 - **Presentation is free within plausibility:** light, colour, contrast, detail, motion, sound and camera may be
   strengthened toward the reference, marked `presentation:` in code; sizes and shapes serving the agreed look are the
   owner's call. Never add what reality lacks (fire on every block, smoke from nowhere, Hollywood craters, cartoon looks).
-- **Reference:** the best real footage, then physically plausible film VFX (nuclear blast wave and haze: Silo S3E09,
+- **Reference:** the most trustworthy model of the phenomenon we can find: real footage as a rule, then plausible film VFX,
+  a simulation or another mod, for comparison only (nuclear blast wave and haze: Silo S3E09,
   01:00:26–01:00:37).
 - **Vanilla first:** the look is built without shaders; under a shader pack (Iris) every effect works and looks at
   least as good.
