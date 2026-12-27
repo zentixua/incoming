@@ -12,14 +12,15 @@ paths:
 
 # Client runs: pitfalls
 
-How to run the dev client, sandbox, scenarios and full-pack client, their catalogs and timings: skill
+How to run the dev client, sandbox, scenarios and a copy of a player's pack, their catalogs and timings: skill
 `client-runs`; the design reasons behind `Sandbox` (`mod/sandbox`) and Incoming's `IncomingPart`/`SandboxCommand` (time receipt, quiet window, `nuke … near`
 determinism, hot-swap limits) are in the `sandbox` skill's `commands.md`, the scenario environment (`INCOMING_EXPORT`, `INCOMING_SIZE`)
 in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
 
 ## Page media (Artem's shot rules)
 - A fixed camera per page clip: no keyframe motion, pan or zoom unless Artem asks. The mod's effects, impact camera
-  shake included, stay on (never disabled in the filming copy). Record with the normal full pack and shaderpack, then
+  shake included, stay on (never disabled in the filming copy). Record Incoming with Sodium,
+  Iris and the shader pack (Voxy when the far view is in frame), then
   Flashback's native keyframe and export; stills come from that same exported take.
 - Factory shots: near ground level, looking slightly up, about half sky and half target; several missiles launched
   ~1.5 km behind the camera through a waypoint above it, a few dozen blocks of target spread: missiles against the sky

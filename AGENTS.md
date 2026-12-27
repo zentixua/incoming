@@ -43,8 +43,15 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   with your own agent's `Co-Authored-By:`.
 - **Checks fit the change**, as in any normal team: `./gradlew build` and the touched area's GameTest for code; CI for
   docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
-  review changed it), with before/after frames or WAV in the PR. Whole-pack takes and the scene bench are
-  for changes that can affect frame cost and defects seen only on the GPU.
+  review changed it), with before/after frames or WAV in the PR. The scene bench is for changes that can affect frame
+  cost and defects seen only on the GPU.
+- **The mod is tested by itself, as other mods' authors test theirs.** Everyday work: Incoming alone, on the dev run's own
+  dependencies. Speed and graphics: also with Sodium, then with Sodium, Iris and a shader pack (Photon). Support of another mod
+  (Create, Sable and Aeronautics, Voxy, Distant Horizons…): with that one mod and what it requires, when that support
+  changed. Before a release: the same sets once more. A modpack is no test, not even the last one: a hundred foreign mods share the threads
+  and the card, so its numbers do not say what is ours, and its runs are slow. A mod we do not support is looked at when
+  someone reports a fault of ours with it, first beside that mod alone. A pack takes the finished jar and is checked in
+  its own repository.
 - **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
   seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
   silently: Artem sees both.
@@ -162,8 +169,16 @@ like the best real footage, and the world remembers it.
   each effect holds a frame-cost limit at any strike count; optimize what is visibly slow, by measurement. Target the
   majority of players' hardware, not every machine, where "everyone" would hold the picture back; macOS support is
   not required.
-- **One phenomenon, one model:** fix the producing model, not its output; no glue or look patches on top of a law. A
-  handoff between models is a crossfade; no condition returns to an older model without Artem's agreement.
+- **No limits of our own making.** The hardware is the limit: any technique and all the resources of the server and of the
+  player's machine are open when they give a result that is seen or felt. The cost is known by measurement, not guessed;
+  "players would not like it" without a number is no reason to hold back. On weaker hardware the mod takes less by itself.
+- **Steady frames before record ones,** for one missile as for a raid or the nuke: a steady 50 FPS is better than 90 with
+  hitches.
+- **What is known ahead is prepared ahead,** little by little (a missile in flight: its target area); what is not known
+  goes through the same code at once.
+- **One task, one solution:** no second way to do the same thing while the first can be tuned. For what is seen:
+  fix the producing model, not its output; no glue or look patches on top of a law. A handoff between models is a
+  crossfade; no condition returns to an older model without Artem's agreement.
 - **Every weapon, the nuke included,** has a realistic launch, flight and impact; effects at the target follow the
   weapon's published specs and physical laws; numbers come from `WeaponSpec` or a sourced law, missing data marked
   `(est.)`.
@@ -191,20 +206,22 @@ like the best real footage, and the world remembers it.
   wrong law, and the law is fixed.
 - **Proven on strikes first:** a new part becomes good on strikes in Incoming before it ships as a mod of its own.
 - Compatibility through loader channels (NeoForge events, tags, data maps, configs, vanilla identity). Integrations are
-  optional `compat/` modules on public APIs, loaded only with that mod. Never disable other mods' mechanics; only the
-  explosions and fires mods take over what is theirs by name.
+  optional `compat/` modules, loaded only with that mod: its open interface where it has one, else reflection or a narrow
+  mixin with its reason, made so that after that mod's update the game runs on without our part. Mixins into the game
+  itself follow the same rule. Never disable other mods' mechanics; only the explosions and fires mods take over what is
+  theirs by name.
 - A conflicting mod: its settings or the pack's choice first; its bug goes to its author; a crash without API gets a
   narrow guard with its reason; a fundamental incompatibility is declared in `mods.toml`.
 
 ## Environment
-Key mods: Create 6.0.10, Create Aeronautics 1.3.3 + Sable 2.0.6 (craft are sub-levels with blocks in a distant "plot";
-vanilla explosion breaks them through a Sable mixin), Sodium, host Iris with shaders, Voxy (via Roxy) with LOD Server
-Support (Distant Horizons is not in the pack; its support stays an optional `compat/` path), Flashback, Essential. Server and clients both require the
+Mods we support: Create 6.0.10, Create Aeronautics 1.3.3 + Sable 2.0.6 (craft are sub-levels with blocks in a distant "plot";
+vanilla explosion breaks them through a Sable mixin), Sodium, Iris with shader packs, Voxy (via Roxy) with LOD Server
+Support, Distant Horizons, Flashback. Server and clients both require the
 mod jar.
 
 ## `.claude/rules/` files
-- `tools.md` (paths, `tools/` scripts, CI); `rigs.md` (laptop jobs, GPU lease, isolation, multiplayer, full-pack
-  client); `gametest.md` (GameTest, flight scenarios); `unit-tests.md`; `client-scenario.md` (client run pitfalls;
+- `tools.md` (paths, `tools/` scripts, CI); `rigs.md` (laptop jobs, GPU lease, isolation, multiplayer, a copy of a
+  player's pack); `gametest.md` (GameTest, flight scenarios); `unit-tests.md`; `client-scenario.md` (client run pitfalls;
   the live sandbox in the `sandbox` skill, other client runs in `client-runs`, releases in the `release` skill); `trailer.md`.
 - `strike.md` (`strike/`, `target/`: orders, spec, launch, virtual flight, areas, hits, owner attribution);
   `progress.md` (advancements, statistics); `sides.md` (friend or foe, team mods); `entity.md` (`entity/`, `guidance/`:
