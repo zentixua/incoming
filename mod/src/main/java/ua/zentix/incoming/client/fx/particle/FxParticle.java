@@ -191,7 +191,8 @@ public final class FxParticle {
         // entering another block, otherwise every LIGHT_TICKS (LambDynamicLights makes each read a locked lookup over its
         // light sources, a few percent of the frame for a nuclear wave's flakes and debris)
         long cell = BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-        if (cell != lightCell || (age + variant) % LIGHT_TICKS == 0) worldLight = light(level);
+        // in the open the next block is as light: what flies there changes block every tick, and asks only as often as what lies
+        if (cell != lightCell && worldLight != LightTexture.FULL_SKY || (age + variant) % LIGHT_TICKS == 0) worldLight = light(level);
         if (smoke != null && smokeSoot > 0 && age % SMOKE_EVERY == 0 && (float) age / life <= smokeUntil) smoke();
     }
 
