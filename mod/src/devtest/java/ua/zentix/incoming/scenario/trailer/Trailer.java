@@ -665,7 +665,8 @@ public final class Trailer {
         if (!land) {
             var d = list.getLast().d;
             double m = Math.min(3000, d.windSpeed() * 150) * d.scale();
-            double dx = Math.cos(d.windDir()), dz = Math.sin(d.windDir());
+            double[] axis = d.falloutAxis(m);
+            double dx = (axis[0] - d.burst().x) / m, dz = (axis[1] - d.burst().z) / m;
             falloutSpot = server.submit(() -> openGround(server.overworld(), d.burst().x, d.burst().z, dx, dz, m)).join();
             falloutRain = Math.max(3000, (long) Math.ceil(20 * d.falloutArrivalSeconds(falloutSpot.x, falloutSpot.z)));
             placeHidden(new Vec3(falloutSpot.x, 200, falloutSpot.z));

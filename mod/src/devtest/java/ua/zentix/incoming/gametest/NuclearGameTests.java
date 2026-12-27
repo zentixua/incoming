@@ -1627,9 +1627,9 @@ public final class NuclearGameTests {
         ServerLevel level = h.getLevel();
         // zone-by-wave diagnostics without -Dincoming.nukeDiag=true is silent: no line “DIAG”, no stream of stack snapshots
         h.assertFalse(ua.zentix.incoming.nuclear.world.NukeDiag.ON, "diagnostics included in GameTest");
-        // i/O queue diagnostics reads by reflection: fields IOWorker in place (names Mojang, as in the game)
+        // the disk queue of the world is the game's own and its length can be read
         String io = ua.zentix.incoming.nuclear.world.NukeDiag.io(level);
-        h.assertFalse(io.contains("unreadable"), "i/O diagnostics: " + io);
+        h.assertTrue(io.startsWith("writes pending "), "i/O diagnostics: " + io);
         java.util.List<String> diag = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
         Runnable unwatch = watchLog(line -> {
             if (line.startsWith("DIAG")) diag.add(line);

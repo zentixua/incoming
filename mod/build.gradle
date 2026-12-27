@@ -629,6 +629,9 @@ neoForge.ideSyncTask generateModMetadata
 // GPL: a copy of the license — in each jar that goes to players
 tasks.named('jar', Jar) {
     from(file('../LICENSE'))
+    // where it comes from (META-INF/CONTENTS.txt)
+    manifest.attributes('Implementation-Title': mod_name, 'Implementation-Version': version, 'Implementation-Vendor': mod_authors, 'Implementation-URL': mod_url,
+            'Source-Commit': commitLabel())
 }
 
 tasks.withType(JavaCompile).configureEach {
