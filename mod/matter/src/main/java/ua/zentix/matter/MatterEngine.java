@@ -154,7 +154,7 @@ public final class MatterEngine {
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         p = MatterGl.volume(MatterGl.R32F, x, y, z, true); a = MatterGl.volume(GL11C.GL_RGBA8, x, y, z, false);
-        page = MatterGl.volume(GL30C.GL_R16UI, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, false);
+        bodies.make(); page = MatterGl.volume(GL30C.GL_R16UI, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, false);
         bricks = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * MatterGrid.WORDS * 4, GL15C.GL_DYNAMIC_DRAW);
         lists = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
         spare = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
@@ -172,7 +172,7 @@ public final class MatterEngine {
     static boolean stock(int slots, int most) {
         int x = 8 * PAD, y = 8 * PAD, z = (slots + 63) / 64 * PAD, f = MatterGl.RGBA16F; List<int[]> all = new ArrayList<>();
         for (int i = 0; i < 7; i++) all.add(new int[]{f, x, y, z});
-        all.add(new int[]{MatterGl.R32F, x, y, z}); all.add(new int[]{GL11C.GL_RGBA8, x, y, z});
+        all.add(new int[]{MatterGl.R32F, x, y, z}); for (int i = 0; i < 2; i++) all.add(new int[]{GL11C.GL_RGBA8, x, y, z});
         int k = MatterPicture.NODES; for (int i = 0; i < 14; i++) all.add(new int[]{f, 8 * k, 8 * k, (slots + 63) / 64 * k});
         all.add(new int[]{f, x, y, 2 * z}); for (int i = 0; i < 7; i++) all.add(new int[]{f, 8 * k, 8 * k, 2 * ((slots + 63) / 64) * k});
         MatterGl.forgetErrors(); boolean more = true;
