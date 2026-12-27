@@ -247,6 +247,7 @@ final class Waves {
                 // one patch may ask for many bricks, and each of them for the blocks where it is
                 if (one && enough.getAsBoolean()) { roomed = n - 1; celled = c; return false; }
                 one = true; e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2], thrown);
+                if (e.cramped()) { roomed = celled = 0; return true; }
             }
         }
         roomed = celled = 0; return true;

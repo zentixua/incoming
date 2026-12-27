@@ -327,7 +327,10 @@ public final class MatterGame {
     /** Every client tick, paused or not. */
     public static void tick(@Nullable ClientLevel level) {
         NUCLEAR.values().removeIf(l -> l != level);
-        if (level != null && (ClientFlights.near(400) || ClientNuclear.approaches().entries().stream().anyMatch(ua.zentix.incoming.client.nuclear.IcbmApproaches.Entry::head))) MATTER.expect();
+        if (level != null) {
+            if (ClientFlights.near(400)) MATTER.expect();
+            for (var e : ClientNuclear.approaches().entries()) if (e.head()) { Vec3 at = e.path.geometry().burst(); MATTER.expect(at.x, at.z); break; }
+        }
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires
         boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }
