@@ -110,7 +110,7 @@ swap() {
   [ "$res" -gt 0 ] && { reload || return 1; }
   # recipes, loot, tags: the game's own /reload
   [ "$data" -gt 0 ] && { hand "cmd reload" || return 1; }
-  mv "$stamp" "$DEV/swapped"
+  mark_swapped "$DEV/swapped"; mv "$stamp" "$DEV/swapped"
   echo "swap: classes ${#classes[@]}, resources $res, data $data, $(since "$t0") s"
 }
 
@@ -264,7 +264,7 @@ start() {
   (cd "$ROOT/mod" && ./gradlew --daemon rigLaunch -PrigRun=runClient -PrigOut=dev-client "-PquickPlay=$save" -PdevInbox "${debugger[@]}" \
       "-PclientSize=$size" -q --console=plain) || exit 1
   # what this build compiled is what the game starts with: the first swap takes only what changes after it
-  touch "$DEV/swapped"
+  mark_swapped "$DEV/swapped"
   echo "built: $(since "$t0") s"
   echo "$port" > "$DEV/port"; echo "$save" > "$DEV/save"
   rig_java "$ROOT/mod/build/rig/dev-client.sh" > "$DEV/java"
