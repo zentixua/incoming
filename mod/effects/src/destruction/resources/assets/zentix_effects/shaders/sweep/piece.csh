@@ -140,6 +140,6 @@ void main() {
     }
     o.at = vec4(at, 2);
     o.turn = mul(quat(axis, angle), q);
-    if (glass) o.look.y = max(.3, 1 - .7 * min(1, u * 4));
+    if (glass) o.look.y = max(.45, 1 - .55 * min(1, u * 4));
     poses[i] = o;
 }
