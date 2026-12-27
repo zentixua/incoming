@@ -53,6 +53,17 @@ public final class FlightList {
         float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
         List<Kind> kinds = new ArrayList<>();
         List<S2C.NukeWarning> icbms = icbms();
+        if (mc.level != null) {
+            long now = mc.level.getGameTime();
+            // still on the pad: the time is to lift-off, and none of the way is behind it
+            List<S2C.NukeWarning> ready = icbms.stream().filter(w -> w.launchTime() > now).toList();
+            if (!ready.isEmpty()) {
+                Component what = Component.translatable("incoming.map.flights.preparing", brief(WeaponType.NUKE));
+                kinds.add(new Kind(WeaponType.NUKE, ready.size() > 1 ? Component.translatable("incoming.map.flights", what, ready.size()) : what,
+                        ready.stream().mapToDouble(w -> w.launchTime() - now - (double) partial).min().orElse(0) / 20, new double[]{0}));
+                icbms = icbms.stream().filter(w -> !ready.contains(w)).toList();
+            }
+        }
         if (!icbms.isEmpty() && mc.level != null) {
             long now = mc.level.getGameTime();
             double[] way = icbms.stream().mapToDouble(w -> Mth.clamp((now - w.launchTime() + (double) partial) / Math.max(1, w.detonateTime() - w.launchTime()), 0, 1)).toArray();
@@ -68,7 +79,13 @@ public final class FlightList {
         return kinds.size() > KINDS ? kinds.subList(0, KINDS) : kinds;
     }
 
-    /** ICBMs the player has launched that have not burst yet. */
+    /** An ICBM of the player's is on the pad: it can still be called off. */
+    public static boolean preparing() {
+        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        return level != null && icbms().stream().anyMatch(w -> w.launchTime() > level.getGameTime());
+    }
+
+    /** ICBMs the player has ordered that have not burst yet. */
     public static List<S2C.NukeWarning> icbms() {
         List<S2C.NukeWarning> own = new ArrayList<>();
         for (S2C.NukeWarning w : ClientNuclear.warnings()) if (w.mine()) own.add(w);
