@@ -130,10 +130,10 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
   A phase that began again between the two is not seen on the way: it is the earlier one's until the later one's time. So is how far the turn of the soon renewed pair has got when it ends between them:
   the later one tells of the next turn, and mixed in it made every lump that was left turn within a frame or two, a leap along the torn edges of a cloud.
 - One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`), in its ground too, towards which matter thins, and has its own light with the next solution.
-- So the solver runs ahead (`Pairs`): a step whose works the frames share is begun .05 s before the time shown reaches its beginning, and is done by then: three frames at 60. None begins over a
+- So the solver runs ahead (`Pairs`): a step whose works the frames share is begun three frames, .05 to .1 s, before the time shown reaches its beginning, and is done by then. None begins over a
   solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame.
   Sources are laws of their age and are asked ahead. What bursts while the solver is ahead gives at once what it owes, and is seen from the next pair on: in smoke that stands (steps of .1 s) at
-  most .15 s after the flash and whole after .2 (computed). A solution that comes late leaves the last one going on with its velocity.
+  most .15 s after the flash and whole after .2 at 60 frames a second, .05 s later at 30 (computed). A solution that comes late leaves the last one going on with its velocity.
 - The frames of a step share its time on the card, not a list of shares: how the works compare depends on the card and the bricks, so the card stamps each work and `Costs` keeps its usual time
   (`works=` in the log). The light of a solution comes in the last frame, after the works, and counts there. A work is not divided: a frame may have half a work more than its part.
 
