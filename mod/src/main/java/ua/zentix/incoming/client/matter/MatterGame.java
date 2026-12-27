@@ -329,8 +329,8 @@ public final class MatterGame {
     private static List<Matter.Event> coming(ClientLevel level, Detonation d) {
         Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface();
         var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed(); Ground earth = OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z));
-        DoubleFunction<Shape> cap = Mushroom.cap(kt, hob, surface, scale, 1 / scale, wx, wz); DoubleUnaryOperator cell = Mushroom.cell(kt, hob, surface, scale);
-        return List.of(MATTER.plan(Mushroom.of(kt, hob, surface, scale, 1 / scale, wx, wz, earth), at, d.groundY(), d.seed()).vast(cap, cell).vast(Mushroom.bell(kt, hob, surface, cap), cell).thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age))),
+        DoubleFunction<Shape> cap = Mushroom.cap(kt, hob, surface, scale, 1 / scale, wx, wz), bell = Mushroom.bell(kt, hob, surface, 1 / scale, cap); DoubleUnaryOperator cell = Mushroom.cell(kt, hob, surface, scale);
+        return List.of(MATTER.plan(Mushroom.of(kt, hob, surface, scale, 1 / scale, wx, wz, earth), at, d.groundY(), d.seed()).vast(cap, cell).vast(bell, cell).thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age), bell.apply(age))),
                 MATTER.plan(NuclearHaze.wave(d, earth == Ground.WATER), at, d.groundY(), d.seed()));
     }
 
