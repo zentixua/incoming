@@ -75,14 +75,25 @@ public final class FlightList {
         return own;
     }
 
+    /** Width of the picture before a line. */
+    private static final int PICTURE = 19;
+
     /** Lines from {@code (x, y)} down, {@code w} wide. */
     public static void draw(GuiGraphics g, List<Kind> kinds, int x, int y, int w) {
         Font font = Minecraft.getInstance().font;
-        int x0 = x + 19, x1 = x + w;
+        int x1 = x + w;
         for (Kind k : kinds) {
-            WeaponView.draw(g, k.weapon, x, y - 1, 16, 16, true);
             Component eta = Double.isNaN(k.seconds) ? Component.empty() : Ui.time(k.seconds);
-            g.drawString(font, font.plainSubstrByWidth(k.name.getString(), x1 - x0 - font.width(eta) - 4), x0, y, Ui.WHITE);
+            String name = k.name.getString();
+            // in a small window the name takes the picture's place, and its end, the number, stays
+            int x0 = x + (font.width(name) + font.width(eta) + 4 > w - PICTURE ? 0 : PICTURE), room = x1 - x0 - font.width(eta) - 4;
+            if (x0 > x) WeaponView.draw(g, k.weapon, x, y - 1, 16, 16, true);
+            if (font.width(name) > room) {
+                int comma = name.lastIndexOf(',');
+                String end = "…" + (comma < 0 ? "" : name.substring(comma));
+                name = font.plainSubstrByWidth(name.substring(0, comma < 0 ? name.length() : comma), room - font.width(end)) + end;
+            }
+            g.drawString(font, name, x0, y, Ui.WHITE);
             g.drawString(font, eta, x1 - font.width(eta), y, Ui.WHITE);
             g.fill(x0, y + 11, x1, y + 14, Ui.BLACK);
             g.fill(x0 + 1, y + 12, x1 - 1, y + 13, 0xFFC8CACD);

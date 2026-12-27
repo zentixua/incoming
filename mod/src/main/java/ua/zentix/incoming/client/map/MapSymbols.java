@@ -52,8 +52,12 @@ public final class MapSymbols {
 
     /** Aiming cross. */
     public static void cross(GuiGraphics g, int x, int y) {
+        cross(g, x, y, Ui.RED);
+    }
+
+    static void cross(GuiGraphics g, int x, int y, int color) {
         for (int pass = 0; pass < 2; pass++) {
-            int e = 1 - pass, c = pass == 0 ? Ui.BLACK : Ui.RED;
+            int e = 1 - pass, c = pass == 0 ? Ui.BLACK : color;
             g.fill(x - 9 - e, y - e, x - 3 + e, y + 1 + e, c);
             g.fill(x + 4 - e, y - e, x + 10 + e, y + 1 + e, c);
             g.fill(x - e, y - 9 - e, x + 1 + e, y - 3 + e, c);

@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Visibility;
@@ -18,6 +19,8 @@ import java.util.List;
 public final class BurstPlan implements AutoCloseable {
     /** Rings drawn, from the widest. */
     public static final String[] RINGS = {"glass", "burn", "psi5"};
+    /** Radius of the ball, interface pixels, up to which it is a solid mark and from which the ground shows through. */
+    private static final float SOLID = 32, SHEER = 80;
     private final FalloutLayer forecast;
     @Nullable
     private ImpactPreview preview;
@@ -49,8 +52,10 @@ public final class BurstPlan implements AutoCloseable {
             if (r >= 6 && r < 4000) MapSymbols.ring(g, x + 0.5f, y + 0.5f, r, Ui.WHITE);
         }
         float ball = (float) Math.max(2, radius("ball") * scale);
-        HudDraw.disc(g, x + 0.5f, y + 0.5f, ball + 1, Ui.BLACK);
-        HudDraw.disc(g, x + 0.5f, y + 0.5f, ball, 0xFFFF3C28);
+        HudDraw.annulus(g, x + 0.5f, y + 0.5f, ball, ball + 1, Ui.BLACK);
+        // seen from near the ball covers the view: the ground shows through and a cross keeps the place
+        HudDraw.disc(g, x + 0.5f, y + 0.5f, ball, (int) Mth.clampedMap(ball, SOLID, SHEER, 0xFF, 0x60) << 24 | 0xFF3C28);
+        if (ball > (SOLID + SHEER) / 2) MapSymbols.cross(g, x, y, Ui.WHITE);
     }
 
     /** Fallout of a burst on the ground at {@code aim} in {@code seconds} from now; nothing for one in the air. */

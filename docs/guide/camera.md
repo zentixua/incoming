@@ -26,6 +26,6 @@ of your projectiles you are looking through and how far it has flown.
 The Lancet flies to the target and circles over it. Put the crosshair on a target below and press LMB: it dives at
 once. If you pick nothing, it dives by itself after about 25 seconds.
 
-![Lancet camera while circling, with flight data and time to impact](img/loiter-ui.png)
+![Lancet camera while circling: the flight, its speed and height, the keys](img/loiter-ui.jpg)
 
 ![A Lancet circles over the factory](img/loiter.webp)
