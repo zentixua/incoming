@@ -813,8 +813,8 @@ public final class Matter {
         }
         // a cloud's first step is late by nature: whole in the burst's own frame it would hold that up
         if (single && !eases && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
-        double real = now - start; slowly = !EXACT && !past && (eases || slowly && moment < real - 1e-6);
-        moment = slowly ? Pairs.shown(moment, real, engine.picture.to(), 2 * taken, frame) : real;
+        double real = now - start; slowly = !EXACT && !past && (eases || slowly);
+        moment = slowly ? Pairs.shown(moment, real, engine.picture.to(), 2 * taken, frame) : real; slowly &= eases || moment < real - 1e-6;
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given) && s.pent <= Release.NONE);      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
         if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
