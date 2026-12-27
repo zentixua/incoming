@@ -87,6 +87,27 @@ public final class LaunchPreparationGameTests {
         h.succeed();
     }
 
+    /** Nuclear weapons switched off while a paid missile waits: it stays for its absent owner, and leaves with a full flight once allowed again. */
+    @GameTest(template = "runway", batch = "launch_preparation_off", skyAccess = true, timeoutTicks = 200)
+    public static void switchedOffKeepsPaidMissileForAbsentOwner(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        setUp(h);
+        order(h, at(h, "prep_off", LAUNCHER), 1);
+        boolean enabled = IncomingConfig.SERVER.nukeEnabled.get();
+        StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.nukeEnabled.set(enabled));
+        IncomingConfig.SERVER.nukeEnabled.set(false);
+        h.runAfterDelay(40, () -> {
+            h.assertTrue(only(level).preparation().isPresent(), "left or lost while switched off");
+            IncomingConfig.SERVER.nukeEnabled.set(true);
+        });
+        h.runAfterDelay(45, () -> {
+            NuclearEvents.ScheduledStrike s = only(level);
+            h.assertTrue(s.preparation().isEmpty(), "did not leave once allowed");
+            h.assertTrue(s.detonateTime() - level.getGameTime() > NuclearKeys.MIN_WARNING - 10, "flight shortened by the wait");
+            h.succeed();
+        });
+    }
+
     /** The waiting state is saved: after a restart the missile still leaves, and its payment can still be returned. */
     @GameTest(template = "runway", batch = "launch_preparation_save", skyAccess = true)
     public static void preparationIsSaved(GameTestHelper h) {

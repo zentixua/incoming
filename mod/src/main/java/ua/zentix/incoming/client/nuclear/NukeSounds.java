@@ -80,7 +80,7 @@ public final class NukeSounds {
         if (mc.player == null || mc.level == null) return;
         long now = mc.level.getGameTime();
         // a launch still being prepared is silent; the client clock may run a few ticks behind the server at lift-off
-        if (w.mine() && now - w.launchTime() > -20 && now - w.launchTime() < 40) {
+        if (w.mine() && now - w.launchTime() > -10 && now - w.launchTime() < 40) {
             // power from first-stage solid-rocket law in ICBM sound spec, recording is pad launch
             Noise.Rocket motor = WeaponSpec.NUKE.airframe().noise().motor();
             Sources.Source s = Sources.NUKE_LAUNCH;

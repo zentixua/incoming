@@ -235,8 +235,8 @@ public final class StrikeService {
                     from, owner, flightTicks, prep, round), eta);
         }
         boolean ok = target instanceof Target.Ground
-                ? NuclearStrikes.launch(level, point, true, nuke.yieldKt(), nuke.airBurst(), shooter, flightTicks, prep, round)
-                : NuclearStrikes.launch(level, NuclearStrikes.ground(level, point), false, nuke.yieldKt(), nuke.airBurst(), shooter, flightTicks, prep, round);
+                ? NuclearStrikes.launch(level, point, true, nuke.yieldKt(), nuke.airBurst(), shooter, owner, flightTicks, prep, round)
+                : NuclearStrikes.launch(level, NuclearStrikes.ground(level, point), false, nuke.yieldKt(), nuke.airBurst(), shooter, owner, flightTicks, prep, round);
         return new Result(ok, eta);
     }
 
@@ -775,7 +775,6 @@ public final class StrikeService {
         };
     }
 
-    /** Above-hotbar line and designator click for launching player: launched weapon and time to impact. */
     /** The ICBM is being prepared: lift-off in {@code prepTicks}, burst in {@code etaTicks}. */
     public static void confirmPreparing(ServerPlayer player, int prepTicks, int etaTicks) {
         player.displayClientMessage(Component.translatable("incoming.nuke.prep.started", clock(prepTicks), clock(etaTicks)).withStyle(ChatFormatting.GOLD), true);
@@ -788,6 +787,7 @@ public final class StrikeService {
         return String.format(java.util.Locale.ROOT, "%d:%02d", s / 60, s % 60);
     }
 
+    /** Above-hotbar line and designator click for launching player: launched weapon and time to impact. */
     public static void confirm(ServerPlayer player, WeaponType weapon, int etaTicks) {
         player.displayClientMessage(Component.translatable("incoming.launched." + weapon.getSerializedName(), (etaTicks + 19) / 20,
                         Component.keybind(Incoming.CAMERA_KEY))

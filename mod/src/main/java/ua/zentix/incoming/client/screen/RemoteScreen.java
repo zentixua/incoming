@@ -275,7 +275,7 @@ public class RemoteScreen extends Screen {
         int prep = LaunchPreparation.seconds(loadout.nuke().withPreparation(PREP_STEPS[step]));
         LocalPlayer p = Minecraft.getInstance().player;
         int flight = IncomingConfig.SERVER.nukeFlightTime.get();
-        if (p != null && !p.hasPermissions(2)) flight = Math.max(flight, NuclearKeys.MIN_WARNING);
+        if (p != null && !p.hasPermissions(2) && !Minecraft.getInstance().hasSingleplayerServer()) flight = Math.max(flight, NuclearKeys.MIN_WARNING);
         return Component.translatable(step == 0 ? "incoming.remote.prep.auto" : "incoming.remote.prep", Countdown.clock(prep), Countdown.clock(prep + flight / 20.0));
     }
 

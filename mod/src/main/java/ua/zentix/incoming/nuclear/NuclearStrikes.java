@@ -71,16 +71,17 @@ public final class NuclearStrikes {
      */
     public static boolean launch(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable ServerPlayer owner,
                                  int flightTicks) {
-        return launch(level, target, surface, yieldKt, airBurst, owner, flightTicks, 0, null);
+        return launch(level, target, surface, yieldKt, airBurst, owner, null, flightTicks, 0, null);
     }
 
     /**
      * Same as order round {@code round}: the scheduled strike carries it ({@link #schedule}); lift-off after
-     * {@code prepTicks} of preparation ({@code strike.LaunchPreparation}).
+     * {@code prepTicks} of preparation ({@code strike.LaunchPreparation}). {@code ownerId}: whose strike it is when
+     * {@code owner} is not in this dimension to launch it from beside them.
      */
     public static boolean launch(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable ServerPlayer owner,
-                                 int flightTicks, int prepTicks, @Nullable RoundRef round) {
-        return owner == null ? launchFrom(level, target, surface, yieldKt, airBurst, null, 0, null, flightTicks, prepTicks, round)
+                                 @Nullable UUID ownerId, int flightTicks, int prepTicks, @Nullable RoundRef round) {
+        return owner == null ? launchFrom(level, target, surface, yieldKt, airBurst, null, 0, ownerId, flightTicks, prepTicks, round)
                 : launchFrom(level, target, surface, yieldKt, airBurst, owner.position(), owner.getYRot(), owner.getUUID(), flightTicks, prepTicks, round);
     }
 
@@ -250,17 +251,22 @@ public final class NuclearStrikes {
     /**
      * Preparation is over: the missile leaves its pad and the flight begins; notices go out as for a launch at once.
      *
-     * @return the strike in flight; null — it did not leave (nuclear weapons switched off, or the world refused the missile)
+     * @return the strike in flight; null — it did not leave (nuclear weapons switched off, or the world refused the missile;
+     * a paid one waits on the pad for its offline owner, who gets the munition back on return)
      */
     @Nullable
     private static NuclearEvents.ScheduledStrike liftOff(ServerLevel level, NuclearEvents.ScheduledStrike s) {
         NuclearEvents.Preparation prep = s.preparation().orElseThrow();
         List<ServerPlayer> online = level.getServer().getPlayerList().getPlayers();
+        ServerPlayer owner = s.owner().map(level.getServer().getPlayerList()::getPlayer).orElse(null);
         if (!IncomingConfig.SERVER.nukeEnabled.get()) {
+            if (prep.paid() && owner == null) return null;
+            if (owner != null) ua.zentix.incoming.strike.ServerActions.refuse(owner, net.minecraft.network.chat.Component.translatable("incoming.nuke.disabled"));
             cancel(level, s::equals, online, StrikeRoundEvent.Outcome.RECALLED, "nuclear weapons disabled before launch");
             return null;
         }
-        NuclearEvents.ScheduledStrike flying = s.withPreparation(null);
+        // after such a wait the flight is as long as ordered
+        NuclearEvents.ScheduledStrike flying = s.withPreparation(null).delayed(level.getGameTime() - s.launchTime());
         if (prep.missile()) {
             var from = new ua.zentix.incoming.strike.LaunchOrigin.Place(s.launchPos());
             Terrain.Surface ground = Terrain.estimate(level, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(s.launchPos().x),
@@ -268,6 +274,7 @@ public final class NuclearStrikes {
             Vec3 pad = ground.known() ? new Vec3(s.launchPos().x, ground.y(), s.launchPos().z) : s.launchPos();
             IcbmEntity icbm = raise(level, from, pad, s.target(), s.owner().orElse(null), (int) (s.detonateTime() - s.launchTime()));
             if (icbm == null) {
+                if (owner != null) ua.zentix.incoming.strike.ServerActions.refuse(owner, net.minecraft.network.chat.Component.translatable("incoming.launch_failed"));
                 cancel(level, s::equals, online, StrikeRoundEvent.Outcome.FAILED, "nuclear launch failed");
                 return null;
             }
@@ -275,9 +282,9 @@ public final class NuclearStrikes {
         }
         NuclearEvents.get(level).replace(s, flying);
         s.round().ifPresent(r -> Orders.released(level, r, WeaponType.NUKE, s.owner().orElse(null), s.launchPos(), s.target()));
-        Incoming.LOG.info("ICBM #{} lifts off, detonation in {} s", s.id(), (s.detonateTime() - level.getGameTime()) / 20);
+        Incoming.LOG.info("ICBM #{} lifts off, detonation in {} s", s.id(), (flying.detonateTime() - level.getGameTime()) / 20);
         warn(level, flying);
-        if (prep.keyed()) ua.zentix.incoming.strike.NuclearKeys.liftedOff(level, s.launchPos(), s.target(), online);
+        if (prep.keyed()) ua.zentix.incoming.strike.NuclearKeys.liftedOff(level, prep.missile() || owner == null ? s.launchPos() : owner.position(), s.target(), online);
         return flying;
     }
 

@@ -48,8 +48,8 @@ public final class NukeHud {
         Set<Integer> shown = new HashSet<>();
         for (S2C.NukeWarning w : ClientNuclear.warnings()) {
             shown.add(w.strikeId());
-            if (w.launchTime() > now) {
-                // before lift-off only the owner has this warning
+            if (w.launchTime() > now + 3) {
+                // before lift-off only the owner has this warning; the client clock may run a few ticks behind the server
                 double left = COUNTDOWNS.computeIfAbsent(w.strikeId(), id -> new Countdown()).next((w.launchTime() - now) / 20);
                 Component c = Component.translatable("incoming.nuke.prep.countdown", Countdown.clock(left), Math.round(w.yieldKt())).withStyle(ChatFormatting.YELLOW);
                 g.drawString(font, c, cx - font.width(c) / 2, y, 0xFFFFFFFF);

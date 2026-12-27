@@ -93,6 +93,11 @@ public final class NuclearEvents extends SavedData {
             return new ScheduledStrike(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, arrival, Optional.ofNullable(r), preparation);
         }
 
+        /** Same strike {@code ticks} later. */
+        public ScheduledStrike delayed(long ticks) {
+            return new ScheduledStrike(id, target, yieldKt, airBurst, launchTime + ticks, detonateTime + ticks, launchPos, owner, surface, arrival, round, preparation);
+        }
+
         public ScheduledStrike withPreparation(@org.jetbrains.annotations.Nullable Preparation p) {
             return new ScheduledStrike(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, arrival, round, Optional.ofNullable(p));
         }
