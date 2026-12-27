@@ -32,6 +32,12 @@ const float EDGE = .02;
 float carried(float s) { float x = min(s / BLOWS, 1.); return BLOWS * (exp(-FADES * x) * (FADES * x - FADES + 1.) + FADES - 1.) / (FADES * FADES); }
 // How open the four sides of a cell are, and so how freely the air there swells aside as over open ground: beside walls it had only slits to leave by and shot out of a yard at 420 m/s, of 240 in the open
 float roomy(ivec3 t, vec4 open) { float f = dot(vec4(open.xz, texelFetch(A, t + ivec3(1, 0, 0), 0).x, texelFetch(A, t + ivec3(0, 0, 1), 0).z), vec4(.25)); f *= f; return f * f; }
+// The other level part of the speed at this face, before this step's causes: of the four faces round it, those this level itself carries
+float beside(int a) {
+    int o = 2 - a; vec2 all_ = vec2(0);
+    for (int n = 0; n < 4; n++) { int b = bi; ivec3 f = c; f[a] -= n & 1; f[o] += n >> 1; if (find(b, f) && !finer(b, f)) all_ += vec2(texelFetch(U, tex(b, f), 0)[o], 1); }
+    return all_.x / max(all_.y, 1.);
+}
 const float STOPS = 12., STANDS = 2.;
 void main() {
     cell(); if (none() || covered()) return; ivec3 t = tex(bi, c); vec4 open = texelFetch(A, t, 0), u; vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5); bool any_ = false; float sky = -1.; if (open.w <= 0.) return;
@@ -51,15 +57,21 @@ void main() {
         float lies = (1. - smoothstep(.2, .55, at)) * step(0., s) * step(s, .4), thrust = lies * smoothstep(0., .05, s) * (1. - smoothstep(.18, .4, s));
         // the front itself sets the air going and whirling, all at once; from then on it is held to it
         float starts = smoothstep(0., .25, then) - smoothstep(0., .25, s), deep = 1. - smoothstep(1.2, 1.8, at); vec3 e = vec3(0);
-        // the whirls go on while its wind drives them, from .5 of its time on at a tenth: kept for good they mixed the hollows full, and the dust was an even wool a second later
-        if (deep > 0. && (starts > 0. || held > 0.)) { e = deep * mix(1., .1, smoothstep(.25, .5, s)) * STIRS * min(th.x, WILD) * eddies(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), th.z, h.x); e.y = min(e.y, abs(e.y) * (1. - crest)); }
+        // its wind drives the whirls to half of its time; then only the wind along its way is still held, and they turn on and die by the air's own law. Kept driven they mixed the hollows full, and
+        // the dust was an even wool a second later; held down to a tenth they left it standing: it crept at half the speed for seconds
+        float free = smoothstep(.25, .5, s);
+        if (deep > 0. && (starts > 0. || held > 0.)) { e = deep * mix(1., .1, free) * STIRS * min(th.x, WILD) * eddies(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), th.z, h.x); e.y = min(e.y, abs(e.y) * (1. - crest)); }
         vec3 kick = e * starts + vec3(dir.x, 0, dir.y) * force * max(wind - blows(even.x), 0.);
         for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += kick[a];
         vec2 to = dir * max(th.x * thrust, force * wind) + e.xz * held; float hold = min(DT * max(HOLDS * lies, KEEPS * held) / cs.y, 1.);
-        for (int a = 0; a < 3; a += 2) if (open[a] > 0. && (only < 0 || a == only)) u[a] += (to[a >> 1] - u[a]) * hold;
+        for (int a = 0; a < 3; a += 2) if (open[a] > 0. && (only < 0 || a == only)) {
+            int i = a >> 1, o = 1 - i; float lacks = to[i] - u[a], along = lacks * dir[i];
+            if (free > 0. && hold > 0.) along += (to[o] - beside(a)) * dir[o];
+            u[a] += mix(lacks, along * dir[i], free) * hold;
+        }
         // the air is pressed at the front and widens behind it: this much goes in and comes out where the wind changes, or the pressure would take the wind for a fault and undo it
         if (only < 0) u.w += force * (blows(even.y - EDGE) - blows(even.y + EDGE)) / (2. * EDGE) * max(course(k, r + 8.).x - cs.x, 0.) / (8. * cs.y);
-        if (open.y > 0. && (only < 0 || only == 1)) u.y += (e.y - u.y) * min(DT * KEEPS * held * deep / cs.y, 1.) * smoothstep(.1, .3, s);
+        if (open.y > 0. && (only < 0 || only == 1)) u.y += (e.y - u.y) * min(DT * KEEPS * held * deep / cs.y, 1.) * smoothstep(.1, .3, s) * (1. - free);
         if (only < 0 && y < low && s > 0. && s < .45) {
             u.w += roomy(t, open) * SWELLS * th.y / low * smoothstep(0., .1, s) * (1. - smoothstep(.25, .45, s)) * tongues(q, th.z, s);
         }
