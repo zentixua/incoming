@@ -71,8 +71,7 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
         return incoming$store.building ? prepare.call(level, pos, incoming$store.copies(this.level, cache)) : prepare.call(level, pos, cache);
     }
 
-    @Inject(method = "submitSectionTask(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/RenderSection;ILnet/caffeinemc/mods/sodium/client/render/chunk/UploadResourceBudget;Z)V",
-            at = @At("HEAD"), cancellable = true)
+    @Inject(method = "submitSectionTask", at = @At("HEAD"), cancellable = true, require = 1)
     private void incoming$ready(@org.spongepowered.asm.mixin.injection.Coerce Object collector, RenderSection section, int type, @org.spongepowered.asm.mixin.injection.Coerce Object budget, boolean blocking, CallbackInfo ci) {
         if (section.isDisposed() || !ChunkUpdateTypes.isRebuild(type)) return;
         ChunkBuildOutput ready = incoming$store.take(level, section, frame);
