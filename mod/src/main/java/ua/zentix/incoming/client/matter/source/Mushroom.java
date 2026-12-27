@@ -125,7 +125,7 @@ public final class Mushroom {
      * While the drawn ball gives way (OPENED to OPEN of the roll-up, within and a little past {@code NukeBall.GIVES} to {@code GIVEN}) and before, the gas shines within WHOLE of the ball's radius round a place so far, RAISED, over its middle, cap and bell alike:
      * all of the ball's top and sides, for that gas is what shows as the ball gives way, but not what is thrown out along the ground, which beside a ball still whole stood as hard white scraps with a gap between. A ball whose middle is CLEAR of its radii over the ground throws out none, and from LOW_BALL on less.
      */
-    private static final double WHOLE = 1, RAISED = .6, OPENED = .2, OPEN = .32, LOW_BALL = .8, CLEAR = 1.3;
+    private static final double WHOLE = 1, RAISED = .6, OPENED = .2, OPEN = .32, LOW_BALL = .6, CLEAR = .9;
     /** How far out a hot body shines, and how far it is all fire, of its radius ({@code hot.glsl}, {@code shines}). */
     static final double EDGE = 1.25, FULL = 1.1;
     /** Colder than this nothing shines, K. */

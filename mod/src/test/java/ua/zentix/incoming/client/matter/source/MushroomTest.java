@@ -63,7 +63,9 @@ class MushroomTest {
             float[] hot = Mushroom.hot(t, 15, true, 1, 1, cap, bell); var ball = cap.apply(t); double r = ball.radius();
             for (double up = 0; up < .28; up += .05) assertTrue(far(hot, 1.07 * r, up * r) > Mushroom.EDGE, "scraps at " + t + ", " + up); assertTrue(far(hot, 0, ball.y() + 1.1 * r) < Mushroom.FULL, "top at " + t); assertTrue(far(hot, 1.05 * r, ball.y()) < Mushroom.EDGE, "side at " + t);
         }
-        var high = Mushroom.cap(15, 600, false, 1, 1, 0, 0); assertEquals(high.apply(2).y(), Mushroom.hot(2, 15, false, 1, 1, high, Mushroom.bell(15, 600, false, 1, high))[1], 1e-3, "a high ball shines all round");
+        for (double hob : new double[]{160, 600}) {
+            var high = Mushroom.cap(15, hob, false, 1, 1, 0, 0); assertEquals(high.apply(2.6).y(), Mushroom.hot(2.6, 15, false, 1, 1, high, Mushroom.bell(15, hob, false, 1, high))[1], .05 * high.apply(2.6).radius(), "a ball clear of the ground shines all round, burst at " + hob);
+        }
         float[] open = Mushroom.hot(.35 * seconds, 15, true, 1, 1, cap, bell); assertTrue(open[3] > 1.2 * cap.apply(.35 * seconds).radius()); assertTrue(open[10] > 1.2 * bell.apply(.35 * seconds).radius());
     }
 
