@@ -81,10 +81,6 @@ final class SlabBreach {
             return r + tolerance + 1;
         }
 
-        /** Ray {@code (dx, dy, dz)} enters obstacle. */
-        boolean inward(double dx, double dy, double dz) {
-            return open == null || dx * open.x + dy * open.y + dz * open.z < 0;
-        }
     }
 
     /** Block {@code s} at {@code p} for explosion {@code e}'s breach. */

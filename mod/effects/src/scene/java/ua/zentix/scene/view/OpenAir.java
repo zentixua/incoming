@@ -457,11 +457,6 @@ public final class OpenAir {
                 + 0.0722 * Math.pow((c >> 16 & 0xFF) / 255.0, 2.2);
     }
 
-    /** Debug: voxels in the window lit by the light engine's block light. */
-    static int litVoxels() {
-        return lit;
-    }
-
     /** Debug: block light / 15 the light engine put at eye block (x, y, z), −1 outside the window. */
     static int blockAt(int x, int y, int z) {
         if (!ready || !inside(x, y, z)) return -1;

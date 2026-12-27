@@ -20,12 +20,6 @@ public final class Debris {
     /** Farthest displacement (Chebyshev, blocks) resolved block by block: the exact collapse ring around a chunk. */
     static final int REACH = Collapse.C;
     /**
-     * Share of a strike's fallen block that lands as a rubble block (est.). A Minecraft wall or floor is a metre of solid material
-     * where a real wall or slab is 0.15–0.3 m, and rubble swells ×1.3–1.5 when broken: 0.12–0.3 of the block; the low end,
-     * since part of a collapsing building turns to dust and fines. A 15-block house column leaves about 2 blocks.
-     */
-    static final double SOLID_SHARE = 0.12;
-    /**
      * Swell of broken masonry, concrete and timber against the intact element, ×1.3–1.5 (est.: demolition rubble), and
      * the share of it that goes up as dust and fines rather than lying as pieces (est.).
      */

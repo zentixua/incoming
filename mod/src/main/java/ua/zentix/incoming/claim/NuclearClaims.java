@@ -103,12 +103,6 @@ public final class NuclearClaims extends SavedData {
                 new Vec3((ChunkPos.getX(chunk) << 4) + 8.5, y, (ChunkPos.getZ(chunk) << 4) + 8.5));
     }
 
-    /** Denied chunk count of detonation {@code id} (logs, tests). */
-    public int deniedCount(int id) {
-        LongOpenHashSet set = denied.get(id);
-        return set == null ? 0 : set.size();
-    }
-
     public static NuclearClaims load(CompoundTag tag, HolderLookup.Provider registries) {
         NuclearClaims c = new NuclearClaims();
         CompoundTag all = tag.getCompound("denied");

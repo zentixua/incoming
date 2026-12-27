@@ -279,18 +279,6 @@ public final class Autopilot {
     }
 
     /**
-     * The dive cannot wait: proportional navigation from here at full dive speed {@code diveSpeed} would already ask for
-     * the whole dive envelope ({@link FlightController#NAVIGATION}·v²·sin ε / D ≥ a, ε the angle off the nose, beyond
-     * 90° counted as 90°). Its arc through the aim needs 2/N of that, so committing here reaches the aim with load to
-     * spare.
-     */
-    static boolean withinTurn(Craft c, Vec3 aim, Bearing toAim, WeaponSpec.Envelope dive, double diveSpeed) {
-        double off = Math.min(90, offNose(c, aim));
-        double v = Math.max(diveSpeed, c.speed());
-        return FlightController.NAVIGATION * v * v * Math.sin(Math.toRadians(off)) >= dive.accel() * Math.max(toAim.distance(), 1);
-    }
-
-    /**
      * The last moment the dive still reaches the aim: the arc through it, tangent to the path (Park, Deyst and How, "A
      * New Nonlinear Guidance Logic for Trajectory Tracking", 2004: a = 2·v²·sin ε / D), asks for the whole dive
      * envelope at full dive speed {@code diveSpeed}, counted from where the airframe answers, one response lag of

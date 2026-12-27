@@ -18,7 +18,7 @@ paths:
   - "tools/probes/**"
   - "tools/{sandbox,client_scenario,dev_client}.sh"
   - "tools/test_{gpu_lease,sandbox,stray_clients}.sh"
-  - "tools/{stand,look_gate,laptop-jobs,media,clips,replayscan}/**"
+  - "tools/{stand,look_gate,media,clips,replayscan}/**"
   - "tools/trailer/record.sh"
   - "mod/src/devtest/java/ua/zentix/incoming/rig/**"
   - "mod/src/devtest/java/ua/zentix/incoming/stress/**"

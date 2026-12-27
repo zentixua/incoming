@@ -41,7 +41,7 @@ public final class DebrisSpawner {
      * Share of the crater's ejected mass in clods (soil, as the client's nearby clods, {@code BlastTarget.Matter}: est.), each kept
      * block standing for a block's worth of them, and the bulk soil density (dry, kg/m³).
      */
-    static final double BOULDER_SHARE = 0.5, SOIL_KG_M3 = 1600;
+    static final double BOULDER_SHARE = 0.5;
     /** Craft blocks one hit throws as chips (est.). */
     static final int CRAFT_CHIPS = 4;
     /** Share of the charge's energy (TNT 4.184 MJ/kg) a surviving part takes as kinetic energy (est.), and the fastest it flies, m/s. */

@@ -86,8 +86,6 @@ public final class FarBlasts {
     static final double BEHIND = 0.001;
     /** Radius of the glowing air around a covered ball, in ball radii: farther out the scattered light weakens as 1/r. */
     static final double HALO_SIZE = 3;
-    /** Centre of the fireball above the explosion point (in radii): a ground ball is a hemisphere, its bottom in the ground. */
-    public static final double BALL_LIFT = 0.45;
     /**
      * Glow on the clouds: the underside of the clouds over the place is lit by the ball (illuminance E = I/h², brightness ≈ albedo·E/π) — a spot
      * of radius {@link #SKY_SPREAD} cloud heights above the place (at one height — a third of the peak, at two — a tenth); the peak against
