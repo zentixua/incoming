@@ -94,9 +94,9 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   frame, sky clouds start the same. `walk <m/s> [from s] [until s]`: the camera goes straight ahead. Start with `--exact`, or a compositor shrinks the window.
 - `rejoin seek|join <s>`: the effect as a replay seek or a player joining at that second sees it.
 - The hard smoke scenes in one run, each frame at the same second for every branch: `tools/matter_scenes/` (README).
-- `arrival [count] [flash]`: a client-only 12-second terminal sequence (1–128 heads), warning and authoritative
+- `arrival [count] [flash]`: a client-only 30-second terminal sequence (1–128 heads), warning and authoritative
   approach packets, no siren or boost sound; `flash` adds the unchanged 15 kt airburst for the first head.
-  `--cam '2000 2 0 800'` frames the ground observer; capture 10–12.2 s, day/night, with WAV.
+  `--cam '2000 2 0 800'` frames the ground observer; capture 28–33 s (the burst at about 30), day/night, with WAV.
 - Camera and view: `cam <distance> [height] [azimuth] [gaze]` relative to the point (azimuth like player yaw: 0 south,
   90 west); `track on` follows a `launch`/`flight` projectile; `zoom <k>` (FOV / k last, like Ok Zoomer; 1 none);
   `time day|night`; `stance stand|fly` (standing creative player without flight, or spectator, the default; check
