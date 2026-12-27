@@ -100,12 +100,6 @@ vec3 within(int b, bool walls, vec3 c, out bool apart) {
 // high: the half of the volumes the ray sees.
 vec3 cellsOf(int b, vec3 x) { return x / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.; }          // a place in the brick's cells
 vec3 nodeOf(int b, int high) { return vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1.; }
-// What the parent's cells will hold at c once brick b is gone: the middle of one of the eight around, each as often as it weighs there, and from b itself, for till then the parent
-// does not know of rooms and of the air over roofs (restrict.csh).
-vec4 coarseAt(int b, vec3 c, int high, vec3 chance) {
-    vec3 r = RAT[br[b].org.w], g = c / r - .5; g = (floor(g) + step(chance, fract(g)) + .5) * r;
-    return textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + clamp(g, vec3(-.5), vec3(16.5))) / SZ, high), 0.);
-}
 vec4 cellAt(int b, vec3 c, int high, out bool apart) { bool w = walled(b); return textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + within(b, w, c, apart)) / SZ, high), 0.); }
 // The sky's light on matter that a fire lights too. The blue of a night is what the eye makes of light too weak for colour: beside a fire it sees the
 // flame's own hue, and what the sky adds is faint and grey; so it is wherever the eye looks, once the fire's light reaches it. Added as it is, the
@@ -239,7 +233,7 @@ void main() {
             bool as_ = fract(j + float(i) * .41421) < .0625 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
             vec3 lc = (nodeOf(h, high) + cellsOf(h, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[h].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
-            float cell = CELL[br[h].org.w].x; bool empty_ = fl.w * cell < 1e-5 && room > 1.;
+            float cell = CELL[br[h].org.w].x * (as_ ? 2. : 1.); bool empty_ = fl.w * cell < 1e-5 && room > 1.;
 #ifdef FRONT
             // the way on is for both solutions: a burst that only the other has is not to be stepped over
             if (empty_ && seenOr > 0) { empty_ = textureLod(FLOW, vec3(lc.xy, lc.z + .5 - float(high)), 0.).w * cell < 1e-5; READ(1); }
@@ -251,11 +245,10 @@ void main() {
                     if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
                     lc = (nodeOf(h, high) + c * .5) * NODES;
                 }
+                // what the parent's cells will hold there once this brick is gone: the middle of one of the eight around, each as often as it weighs there, and from the brick itself, for till then
+                // the parent does not know of rooms and of the air over roofs (restrict.csh). A read of its own, or its densest matter, costs a card a block of registers more
+                if (as_) { vec3 r = RAT[br[h].org.w], g = c / r - .5; c = clamp((floor(g) + step(fract(j * vec3(7.31, 13.77, 29.13) + float(i) * .7549), fract(g)) + .5) * r, vec3(-.5), vec3(16.5)); }
                 a = cellAt(h, c, high, apart); READ(1);
-                if (as_ && br[h].par >= 0) {
-                    a = coarseAt(h, c, high, fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302))); READ(2); int up_ = br[h].par; cell = CELL[br[up_].org.w].x;
-                    fl.w = max(a.w, textureLod(FLOW, (nodeOf(up_, high) + cellsOf(up_, EYE + d * s) * .5) * NODES, 0.).w);
-                }
             }
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
 #ifndef FRONT

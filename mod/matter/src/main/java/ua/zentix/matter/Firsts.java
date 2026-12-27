@@ -41,8 +41,11 @@ final class Firsts {
         before = null; now.clear(); most = FEW;
     }
 
-    /** It still has time for as many again. */
-    void more() { most = now.size() + FEW; }
+    /** New programs of one frame while an event waits: a driver that finishes them behind the clock's back must not get all in one. */
+    private static final int WAITED = 4 * FEW;
+
+    /** Lets as many again into this frame; false: it has met enough. */
+    boolean more() { most = Math.min(now.size() + FEW, WAITED); return now.size() < WAITED; }
 
     /** It ends after {@code ms}; from here on nothing waits. */
     void end(double ms) {

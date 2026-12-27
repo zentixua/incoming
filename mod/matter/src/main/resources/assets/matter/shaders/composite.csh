@@ -56,6 +56,7 @@ float face(vec3 d) {
     for (int i = 0; i < 8 && PLACES[i].z > 0.; i += 2) {
         float t = dot(PLACES[i].xy, d.xz) / w; if (t < 0. && length(PLACES[i].xy) > PLACES[i].z) continue;
         float r = PLACES[i].z; vec2 o = d.xz * t - PLACES[i].xy; vec3 c = vec3(PLACES[i].x, PLACES[i + 1].x + r, PLACES[i].y); float g = t - sqrt(max(r * r - dot(o, o), 0.) / w), m = dot(c, d);
+        if (m <= 0. && dot(c, c) > r * r && d.y * g < c.y) continue;      // the whole ball is behind
         if (d.y * g < c.y) g = m - sqrt(max(m * m - dot(c, c) + r * r, 0.));
         near = min(near, max(g, 0.));
     }

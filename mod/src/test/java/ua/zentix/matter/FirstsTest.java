@@ -24,8 +24,8 @@ class FirstsTest {
     @Test
     void aFrameWithTimeLeftMeetsMore() {
         Firsts f = new Firsts(); f.begin(16); int fresh = 0;
-        for (int i = 0; i < 3; i++) { if (i > 0) f.more(); for (int p = 0; p < 30; p++) if (!f.met("p" + p) && f.may("p" + p)) fresh++; }
-        assertEquals(3 * Firsts.FEW, fresh);
+        for (int i = 0; i < 9; i++) { if (i > 0 && !f.more()) break; for (int p = 0; p < 30; p++) if (!f.met("p" + p) && f.may("p" + p)) fresh++; }
+        assertEquals(4 * Firsts.FEW, fresh);
     }
 
     @Test

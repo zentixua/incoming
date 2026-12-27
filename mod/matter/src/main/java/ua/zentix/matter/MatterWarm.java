@@ -72,7 +72,7 @@ final class MatterWarm {
         if (level == null || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { stop(); return; }
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         long began = System.nanoTime(); MatterGl.FIRSTS.begin(Minecraft.getInstance().getFrameTimeNs() / 1e6);
-        try { step(level, p, around); while (left > 0 && !all() && System.nanoTime() - began < time) { MatterGl.FIRSTS.more(); step(level, p, around); } spent += System.nanoTime() - began; frames++; if (spent > MOST && all() || frames > PATIENCE || !all() && MatterGl.FIRSTS.stuck()) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
+        try { step(level, p, around); while (left > 0 && !all() && System.nanoTime() - began < time && MatterGl.FIRSTS.more()) step(level, p, around); spent += System.nanoTime() - began; frames++; if (spent > MOST && all() || frames > PATIENCE || !all() && MatterGl.FIRSTS.stuck()) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
             Matter.LOG.warn("[matter] rehearsal given up", x); left = 0; if (engine == null) MatterGl.freeMemory();       // half an engine; there is no other
         } finally {
             if (left == 0) stop(); keep.restore(); GL20C.glUseProgram(program); MatterGl.FIRSTS.end((System.nanoTime() - began) / 1e6); if (left == 0) told();
