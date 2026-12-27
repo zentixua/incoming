@@ -48,7 +48,8 @@ python3 tools/logscan.py --since 18:30                        # a log after play
   measured progress: stop and go back to the data.
 - **A look is always checked by numbers and by eye, in one way** (skill `look`): the digital fingerprint of the take (`tools/fingerprint.py`) finds what
   the eye passes over, the eye judges what numbers cannot. Only what it is compared with changes: a reference, or, where none exists, the take before the
-  change and the faults that need none. It holds for everything the mod shows, not for one weapon. In full when the work begins and before "done"; between them a number or two.
+  change and the faults that need none. It holds for everything the mod shows, not for one weapon. The whole effect when the work
+  begins, when a fix has worked and before "done"; after each change a short take, still the whole frame.
   The bar is that someone who has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic never pass.
 
 **Work and merge.** Branch, code, draft PR, one independent review by a fresh session, squash on green `Итог`. Serious findings (wrong behaviour,

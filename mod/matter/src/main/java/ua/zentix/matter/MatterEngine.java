@@ -564,10 +564,15 @@ public final class MatterEngine {
     /** No matter was given to the bricks there are. */
     private boolean empty;
 
+    /** Cells the fastest gas may cross in a part of a step: matter goes no further in one ({@code adv_m.csh}), and the air itself is found up to fourteen away ({@code adv_u.csh}). */
+    private static final double CROSSES = 6;
+    /** Cells finer than this, m, ask for no more parts than cells of it: gas over 80 m/s goes a little less far there than the air does, for a step near the eye in half as many parts. */
+    private static final float FINEST = 2 / 3f;
+
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
         unforesee(false); work(1); deepen(); end = time + dt;
-        double hard = crossed * dt / 4;   // the fastest gas crosses at most about four of its own cells a step: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
+        double hard = crossed * dt / CROSSES;   // of its own cells: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
@@ -1132,7 +1137,7 @@ public final class MatterEngine {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
                 if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
-                crossed = Math.max(crossed, speed / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), 1));
+                crossed = Math.max(crossed, speed / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST));
                 race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
@@ -1182,11 +1187,20 @@ public final class MatterEngine {
         ready = grid.ready(); leaving = 0; for (Brick b : going) if (b.idle <= 0 && b.smooth <= 0 || !grid.loose(b)) leaving++;
     }
 
+    /**
+     * Whether the eye is in the brick or within half its width of it. There it is seen as itself from its first reading on: beside one that is, a brick still seen as its parent ends in an upright edge
+     * across the view, for the wider cells carry haze from under the eye up to it.
+     */
+    private boolean close(Brick b) {
+        float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16, x = b.x * s, y = b.y * t, z = b.z * s;
+        float dx = clamp(eyeX, x, x + s) - eyeX, dy = clamp(eyeY, y, y + t) - eyeY, dz = clamp(eyeZ, z, z + s) - eyeZ; return dx * dx + dy * dy + dz * dz < s * s / 4;
+    }
+
     /** A brick over its parent's detail goes to its own lumps, one that says no more than its parent to the parent's, a fourth at a reading ({@link Brick#grain}). */
     private void grains(Brick[] of) {
         for (Brick b : of) {
             if (b == null || grid.at[b.slot] != b) continue;
-            int grain = b.turned(grid.freeSlots() < grid.slots / 12); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
+            int grain = close(b) ? 0 : b.turned(grid.freeSlots() < grid.slots / 12); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
         }
     }
 }
