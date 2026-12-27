@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.screen;
 
+import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.net.C2S;
@@ -16,25 +17,27 @@ import java.util.UUID;
 public final class NuclearHold {
     /** The server's own three seconds and a little for the way there. */
     static final int TICKS = NuclearReview.HOLD_TICKS + 2;
-    /** Ticks without the server's review after which the press counts as refused. */
-    private static final int NO_REVIEW = 40;
+    /** Ticks without the server's review after which it is asked again (it drops requests that follow too soon), and after which the press ends. */
+    private static final int ASK_AGAIN = 15, NO_REVIEW = 60;
 
     @Nullable
     private static NuclearHold now;
 
     /** Called when the server has ended it: launched or called off. */
     private final Runnable over;
+    private final C2S.Fire order;
     @Nullable
     private UUID review;
     private int held, waited;
 
-    private NuclearHold(Runnable over) {
+    private NuclearHold(C2S.Fire order, Runnable over) {
+        this.order = order;
         this.over = over;
     }
 
     public static void begin(C2S.Fire order, Runnable over) {
         release();
-        now = new NuclearHold(over);
+        now = new NuclearHold(order, over);
         PacketDistributor.sendToServer(new C2S.ReviewNuclear(order));
     }
 
@@ -61,22 +64,30 @@ public final class NuclearHold {
         NuclearHold h = now;
         if (h == null) return;
         if (h.review == null) {
-            if (++h.waited > NO_REVIEW) release();
+            if (++h.waited == ASK_AGAIN) PacketDistributor.sendToServer(new C2S.ReviewNuclear(h.order));
+            else if (h.waited > NO_REVIEW) {
+                release();
+                MapScreen.refused(Component.translatable("incoming.nuke.no_answer"));
+            }
         } else if (++h.held >= TICKS && (h.held - TICKS) % 10 == 0) {
             PacketDistributor.sendToServer(new C2S.NuclearAction(h.review, C2S.NuclearAction.COMMIT));
         }
     }
 
-    /** The server's word: the review of the order held here (one that comes after the release is thrown away), or the end of it. */
+    /**
+     * The server's word: the review of the order held here (one that comes after the release is thrown away), or the end of it.
+     * The server keeps only its newest review, so a newer one takes the place of what was held and the hold begins again.
+     */
     public static void answered(S2C.NuclearReview p) {
         NuclearHold h = now;
         if (p.finished()) {
             // a refusal has come before this and ended the hold: what is still held has gone, or was called off
             if (h != null && p.id().equals(h.review)) abort();
-        } else if (h == null || h.review != null) {
+        } else if (h == null) {
             PacketDistributor.sendToServer(new C2S.NuclearAction(p.id(), C2S.NuclearAction.DISCARD));
         } else {
             h.review = p.id();
+            h.held = 0;
             PacketDistributor.sendToServer(new C2S.NuclearAction(p.id(), C2S.NuclearAction.BEGIN));
         }
     }

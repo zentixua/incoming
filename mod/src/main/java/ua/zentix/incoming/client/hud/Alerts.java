@@ -72,6 +72,11 @@ public final class Alerts {
         return banner;
     }
 
+    /** A salvo of the player's has rounds that have not left yet. */
+    public static boolean waiting() {
+        return salvoLeft > 0 && salvoFired < salvoTotal;
+    }
+
     /** Rounds of a running salvo of {@code weapon} that have not left yet. */
     static int waiting(WeaponType weapon) {
         return salvoLeft > 0 && salvoWeapon == weapon.id() ? Math.max(0, salvoTotal - salvoFired) : 0;

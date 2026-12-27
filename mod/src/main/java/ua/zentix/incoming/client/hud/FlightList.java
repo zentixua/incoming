@@ -55,8 +55,11 @@ public final class FlightList {
         List<S2C.NukeWarning> icbms = icbms();
         if (!icbms.isEmpty() && mc.level != null) {
             long now = mc.level.getGameTime();
-            kinds.add(Kind.of(WeaponType.NUKE, icbms.size(), icbms.stream().mapToDouble(w -> Math.max(0, w.detonateTime() - now - (double) partial) / 20).min().orElse(0),
-                    icbms.stream().mapToDouble(w -> Mth.clamp((now - w.launchTime() + (double) partial) / Math.max(1, w.detonateTime() - w.launchTime()), 0, 1)).toArray()));
+            double[] way = icbms.stream().mapToDouble(w -> Mth.clamp((now - w.launchTime() + (double) partial) / Math.max(1, w.detonateTime() - w.launchTime()), 0, 1)).toArray();
+            // past its time and still no burst: the server is loading the place
+            if (icbms.stream().anyMatch(w -> ClientNuclear.detonationOverdue(w, now)))
+                kinds.add(new Kind(WeaponType.NUKE, Component.translatable("incoming.nuke.delayed"), Double.NaN, way));
+            else kinds.add(Kind.of(WeaponType.NUKE, icbms.size(), icbms.stream().mapToDouble(w -> Math.max(0, w.detonateTime() - now - (double) partial) / 20).min().orElse(0), way));
         }
         Map<WeaponType, List<ClientFlights.Tracked>> by = new LinkedHashMap<>();
         for (ClientFlights.Tracked f : ClientFlights.all()) by.computeIfAbsent(f.weapon(), w -> new ArrayList<>()).add(f);

@@ -24,6 +24,7 @@ behind a hill, in the next town. Open it with `,` or with Shift+RMB while holdin
 | pick a launch site (operators and the host) | Ctrl+LMB |
 | move / remove the launch site | drag its mark / RMB on it |
 | launch | Enter or **Launch** |
+| call off what flies and what has not left yet | **Call off** under the flight list, or RMB menu |
 | close | Esc or `,` |
 
 The map shows your projectiles in flight, your teammates, and other players where they were last
@@ -41,7 +42,7 @@ lane beside it ([how they fly](weapons.md#how-they-fly)). The B-2 finishes its p
 
 An operator or the world host can choose where the projectiles take off: Ctrl+LMB on the map, or RMB and
 **Launch from here**. A mark appears there. On launch, a launcher sets up at that spot, turns toward the target (or the first
-route point) and stays until [Abort](designator.md#abort); the next strikes with the same weapon from that spot use it
+route point) and stays until [calling off](designator.md#call-off); the next strikes with the same weapon from that spot use it
 again. If that area is not loaded, the server loads it first, and the strike fires once it is ready (usually within
 seconds; after 30 s the projectiles take off from the spot without a launcher). If the spot itself is no place for a
 launcher (water, forest, a slope, a roof over it, or a blocked launch sector), the crew drives to the nearest place

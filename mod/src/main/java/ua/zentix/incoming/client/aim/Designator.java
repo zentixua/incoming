@@ -91,6 +91,7 @@ public final class Designator {
             if (raised > 0) {
                 NuclearHold.release();
                 ScopeHud.close();
+                SpreadZone.close();
             }
             reset();
             return;
@@ -165,10 +166,11 @@ public final class Designator {
         raised = 0;
     }
 
+    /** The order as shown and sent: within this world's limits. */
     private static Loadout loadout() {
         InteractionHand hand = scopingHand();
         LocalPlayer p = Minecraft.getInstance().player;
-        return hand == null || p == null ? Loadout.DEFAULT : DesignatorItem.loadout(p.getItemInHand(hand));
+        return hand == null || p == null ? Loadout.DEFAULT : new Order(true).loadout();
     }
 
     /**
@@ -255,6 +257,11 @@ public final class Designator {
     /** Hide the hand holding the remote while using binoculars. */
     public static void hideHand(RenderHandEvent e) {
         if (isScoping()) e.setCanceled(true);
+    }
+
+    /** Hearts, armour, food and air of this frame are drawn: the next frame's words stand over them. */
+    public static void barsDrawn() {
+        ScopeHud.bars = Math.max(Minecraft.getInstance().gui.leftHeight, Minecraft.getInstance().gui.rightHeight);
     }
 
     // ---------------------------------------------------------------- target frame in the world

@@ -24,6 +24,7 @@ import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.aim.Designator;
+import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.client.hud.ClientFlights;
 import ua.zentix.incoming.client.hud.FlightList;
 import ua.zentix.incoming.client.hud.HudDraw;
@@ -130,7 +131,7 @@ public class MapScreen extends Screen {
     private PushButton launch, callOff;
     /** Lower edge of the flight list. */
     private int flightsBottom;
-    private int orderX, orderY, orderH, stripY, legendX, legendY, legendW;
+    private int orderX, orderY, orderH, modelH, stripY, legendX, legendY, legendW;
     /** Panels over the map in this frame (x0, y0, x1, y1): words of the map keep out of them. */
     private final List<int[]> panels = new ArrayList<>();
     @Nullable
@@ -203,7 +204,7 @@ public class MapScreen extends Screen {
         settings.setPosition(Ui.MARGIN + 7, height - 28);
         settings.setTooltip(Tooltip.create(Component.translatable("incoming.remote.settings")));
         addRenderableWidget(settings);
-        callOff = new PushButton(flightsWidth() - 2 * Ui.MARGIN, Component.translatable("incoming.remote.clear"), () -> PacketDistributor.sendToServer(new C2S.Clear()));
+        callOff = new PushButton(flightsWidth() - 2 * Ui.MARGIN, Component.translatable("incoming.remote.clear"), MapScreen::callOff);
         callOff.setTooltip(Tooltip.create(Component.translatable("incoming.remote.clear.tooltip")));
         callOff.setX(flightsX() + Ui.MARGIN);
         addRenderableWidget(callOff);
@@ -246,6 +247,8 @@ public class MapScreen extends Screen {
             b.setTooltip(Tooltip.create(Component.translatable("incoming.remote.warhead.tooltip")));
             widgets(b);
         }
+        rows.add(new Row(Ui.LINE + 4, () -> aimPoint().isEmpty() && order.player().isPresent() && problem() == null, List.of(), List.of(),
+                () -> new Component[]{Component.translatable("incoming.map.target_player"), Component.literal(order.player().orElse(""))}));
         rows.add(new Row(Ui.LINE + 4, () -> aimPoint().isPresent(), List.of(), List.of(), this::timeText));
         rows.add(new Row(() -> saidLines().size() * Ui.LINE + 4, () -> said() != null, List.of(), List.of(), () -> new Component[]{said(), null}));
         int linked = order.linked();
@@ -267,12 +270,15 @@ public class MapScreen extends Screen {
 
     /** Rows stand on the bottom right corner; a line that has nothing to say takes no place. */
     private void arrange() {
-        int h = Ui.MARGIN + MODEL_H + Ui.MARGIN - Ui.GAP;
+        int h = 2 * Ui.MARGIN - Ui.GAP;
         for (Row r : rows) if (r.shown.getAsBoolean()) h += r.height.getAsInt() + Ui.GAP;
+        // a long refusal on a small screen takes the place of the model
+        modelH = h + MODEL_H + Ui.MARGIN > height ? 0 : MODEL_H;
+        h += modelH;
         orderX = width - ORDER_W - Ui.MARGIN;
         orderY = height - h - Ui.MARGIN;
         orderH = h;
-        int y = orderY + Ui.MARGIN + MODEL_H;
+        int y = orderY + Ui.MARGIN + modelH;
         for (Row r : rows) {
             if (!r.shown.getAsBoolean()) continue;
             r.y = y;
@@ -282,14 +288,14 @@ public class MapScreen extends Screen {
         launch.active = problem() == null && !(order.nuclear() && !NuclearHold.active() && !inputReady);
         launch.fill(NuclearHold.progress());
         // what carries a nuclear warhead is not called back: the server leaves it flying
-        callOff.visible = ClientFlights.all().stream().anyMatch(f -> !f.nuclear());
-        int kinds = FlightList.kinds().size(), flightsH = kinds == 0 ? 0 : 6 + kinds * FlightList.LINE + (callOff.visible ? Ui.H + Ui.MARGIN : 0);
+        callOff.visible = Alerts.waiting() || ClientFlights.all().stream().anyMatch(f -> !f.nuclear());
+        int kinds = FlightList.kinds().size(), flightsH = kinds == 0 && !callOff.visible ? 0 : 6 + kinds * FlightList.LINE + (callOff.visible ? Ui.H + Ui.MARGIN : 0);
         callOff.setY(Ui.MARGIN + 6 + kinds * FlightList.LINE);
         panels.clear();
         panels.add(new int[]{Ui.MARGIN, stripY, left(), stripY + slots.size() * SLOT + 8});
         panels.add(new int[]{orderX, orderY, orderX + ORDER_W, height - Ui.MARGIN});
         flightsBottom = Ui.MARGIN + flightsH;
-        if (kinds > 0) panels.add(new int[]{flightsX(), Ui.MARGIN, flightsX() + flightsWidth(), flightsBottom});
+        if (flightsH > 0) panels.add(new int[]{flightsX(), Ui.MARGIN, flightsX() + flightsWidth(), flightsBottom});
         legendW = legendWidth();
         legendX = orderX - legendW - Ui.MARGIN;
         legendY = height - Ui.MARGIN - LEGEND_H;
@@ -347,6 +353,10 @@ public class MapScreen extends Screen {
     }
 
     // ---------------------------------------------------------------- order
+
+    private static void callOff() {
+        PacketDistributor.sendToServer(new C2S.Clear());
+    }
 
     private void choose(WeaponType w) {
         if (order.weapon() == w) return;
@@ -407,6 +417,12 @@ public class MapScreen extends Screen {
         if (Minecraft.getInstance().screen instanceof MapScreen map) map.notice(e.getMessage().copy().withStyle(ChatFormatting.RESET));
     }
 
+    /** Why a launch did not go: over the button of an open map, else over the hotbar. */
+    static void refused(Component why) {
+        if (Minecraft.getInstance().screen instanceof MapScreen map) map.notice(why);
+        else if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+    }
+
     private void notice(Component text) {
         notice = text;
         noticeLeft = NOTICE_TICKS;
@@ -451,6 +467,16 @@ public class MapScreen extends Screen {
 
     // ---------------------------------------------------------------- nuclear hold
 
+    /** What was on the map when the hold began: the server launches that, so a change lets go. */
+    private record Held(Loadout loadout, int yield, Optional<MapTarget.Place> place, Optional<UUID> craft, List<MapTarget.Place> route, Optional<MapTarget.Place> launch) {}
+
+    @Nullable
+    private Held held;
+
+    private Held now() {
+        return new Held(order.loadout(), yieldKt(), selected(), order.craft(), route(), launchSite());
+    }
+
     private void begin(int key) {
         if (!inputReady || NuclearHold.active() || problem() != null) return;
         holdKey = key;
@@ -458,6 +484,7 @@ public class MapScreen extends Screen {
         NuclearHold.begin(packet(), () -> {
             if (Minecraft.getInstance().screen == this) Minecraft.getInstance().setScreen(null);
         });
+        held = now();
     }
 
     /** The key ({@code 0}: left mouse button) is physically down and the game is in front; scripted checks press here. */
@@ -470,7 +497,7 @@ public class MapScreen extends Screen {
     private void holdTick() {
         if (!down(0) && !down(GLFW.GLFW_KEY_ENTER) && !down(GLFW.GLFW_KEY_KP_ENTER)) inputReady = true;
         if (!NuclearHold.active()) return;
-        if (!down(holdKey) || holdKey == 0 && !launch.isHovered()) NuclearHold.release();
+        if (!down(holdKey) || holdKey == 0 && !launch.isHovered() || !now().equals(held)) NuclearHold.release();
         else NuclearHold.tick();
     }
 
@@ -616,6 +643,20 @@ public class MapScreen extends Screen {
                 g.fill(sx + 4, sy + 4, sx + 7, sy + 9, Ui.BLUE);
                 g.fill(sx + 3, sy + 6, sx + 8, sy + 7, Ui.BLUE);
             }, Component.translatable("incoming.map.menu.launch"), () -> placeLaunch(x, y)));
+        // with players off the map they are still targets, by name
+        if (marks.isEmpty()) {
+            int room = height / PopupMenu.ROW - items.size() - 2;
+            MapPlayers.targets(Minecraft.getInstance().level).stream().limit(Math.max(0, room)).forEach(name -> items.add(new PopupMenu.Item(
+                    (g, sx, sy) -> g.fill(sx + 3, sy + 4, sx + 8, sy + 9, Ui.RED), Component.literal(name), () -> order.aimAtPlayer(name))));
+        }
+        // a launcher left standing or an order still waiting shows no flight to call off
+        if (!callOff.visible)
+            items.add(new PopupMenu.Item((g, sx, sy) -> {
+                for (int i = 0; i < 6; i++) {
+                    g.fill(sx + 3 + i, sy + 4 + i, sx + 4 + i, sy + 5 + i, Ui.WHITE);
+                    g.fill(sx + 8 - i, sy + 4 + i, sx + 9 - i, sy + 5 + i, Ui.WHITE);
+                }
+            }, Component.translatable("incoming.remote.clear"), MapScreen::callOff));
         menu = new PopupMenu(items, (int) x + 4, (int) y + 4, width, height);
     }
 
@@ -709,7 +750,7 @@ public class MapScreen extends Screen {
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
             if (getFocused() != null && getFocused() != launch) return super.keyPressed(key, scan, modifiers);
             if (order.nuclear()) begin(key);
-            else fire();
+            else if (inputReady) fire();
             return true;
         }
         if (key == GLFW.GLFW_KEY_SPACE && getFocused() == null) {
@@ -1010,7 +1051,7 @@ public class MapScreen extends Screen {
         legend(g);
         int over = menu != null ? -1 : mouseX;
         for (var r : renderables) r.render(g, over, mouseY, partial);
-        WeaponView.draw(g, order.weapon(), orderX + 10, orderY + 4 - MODEL_UP, ORDER_W - 20, MODEL_H + MODEL_UP - 1, false);
+        if (modelH > 0) WeaponView.draw(g, order.weapon(), orderX + 10, orderY + 4 - MODEL_UP, ORDER_W - 20, MODEL_H + MODEL_UP - 1, false);
         for (Row r : rows) if (r.text != null && r.shown.getAsBoolean()) text(g, r);
         note(g);
         if (menu != null) menu.render(g, mouseX, mouseY);
@@ -1065,7 +1106,7 @@ public class MapScreen extends Screen {
 
     private void flightPanel(GuiGraphics g) {
         List<FlightList.Kind> kinds = FlightList.kinds();
-        if (kinds.isEmpty()) return;
+        if (flightsBottom == Ui.MARGIN) return;
         int w = flightsWidth();
         Ui.panel(g, flightsX(), Ui.MARGIN, w, flightsBottom - Ui.MARGIN);
         FlightList.draw(g, kinds, flightsX() + 7, Ui.MARGIN + 7, w - 15);

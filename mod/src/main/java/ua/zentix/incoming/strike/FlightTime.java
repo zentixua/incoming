@@ -51,7 +51,7 @@ public final class FlightTime {
             }
             case ROCKET -> {
                 Vec3 start = level(from, aim);
-                yield waiting(spec) + spec.airframe().launchProfile().boostTicks()
+                yield deploying(spec) + spec.airframe().ballistic().rocket().ignitionTicks()
                         + Ballistics.ticksFor(start, aim, spec.rack().elevation(), spec.airframe().ballistic().rocket().minFlight());
             }
             case ICBM -> throw new IllegalArgumentException("the ICBM's flight is a world setting");
@@ -85,7 +85,11 @@ public final class FlightTime {
 
     /** From the order to the round leaving a launcher that has yet to be set up. */
     private static int waiting(WeaponSpec spec) {
-        return Math.max(LauncherEntity.DEPLOY_TICKS + 5, spec.rack().minReady()) + spec.airframe().launchProfile().ignitionTicks();
+        return deploying(spec) + spec.airframe().launchProfile().ignitionTicks();
+    }
+
+    private static int deploying(WeaponSpec spec) {
+        return Math.max(LauncherEntity.DEPLOY_TICKS + 5, spec.rack().minReady());
     }
 
     private static Vec3 level(Vec3 p, Vec3 aim) {

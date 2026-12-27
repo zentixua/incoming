@@ -205,6 +205,7 @@ public final class IncomingClient {
         e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("flash"), Flash::render);
         e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("nuke_flash"), NukeFlash::render);
         e.registerAbove(VanillaGuiLayers.CROSSHAIR, Incoming.id("scope"), Designator::renderHud);
+        e.registerAbove(VanillaGuiLayers.AIR_LEVEL, Incoming.id("scope_bars"), (g, delta) -> Designator.barsDrawn());
         e.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR, Incoming.id("strikes"), StrikesHud::render);
         e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("projectile_camera"), ProjectileCamera::render);
         e.registerAbove(VanillaGuiLayers.HOTBAR, Incoming.id("geiger"), Geiger::render);

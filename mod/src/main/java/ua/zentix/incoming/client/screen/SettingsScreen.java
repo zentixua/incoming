@@ -31,7 +31,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
-import java.util.function.Supplier;
 
 /**
  * The settings people change, in four tabs, with the game's own tabs, buttons and sliders. A value goes into the config at
@@ -49,7 +48,7 @@ public final class SettingsScreen extends Screen {
     @Nullable
     private TabNavigationBar bar;
     private Button undo;
-    private int tab;
+    private int tab, laidW, laidH;
 
     public SettingsScreen(ModContainer mod, @Nullable Screen parent) {
         super(Component.translatable("incoming.settings.title"));
@@ -59,6 +58,8 @@ public final class SettingsScreen extends Screen {
 
     @Override
     protected void init() {
+        laidW = width;
+        laidH = height;
         bar = TabNavigationBar.builder(tabs, width).addTabs(mine(), strikes(), nuclear(), world()).build();
         addRenderableWidget(bar);
         int w = Math.min(W, (width - 2 * Ui.GAP - 2 * Ui.GAP) / 3), x = (width - 3 * w - 2 * Ui.GAP) / 2, y = height - FOOTER + 6;
@@ -72,7 +73,7 @@ public final class SettingsScreen extends Screen {
     @Override
     protected void repositionElements() {
         if (bar == null) return;
-        if (bar.getRectangle().width() != 0 && undo != null && undo.getY() != height - FOOTER + 6) {
+        if (laidW != 0 && (laidW != width || laidH != height)) {
             rebuildWidgets();
             return;
         }
@@ -90,7 +91,7 @@ public final class SettingsScreen extends Screen {
                 .flag("blast_effects", c.blastEffects).pick("effects_quality", c.effectsQuality)
                 .percent("flash", c.flash, 100).pick("glow", c.glow)
                 .percent("camera_shake", c.cameraShake, 200).percent("screen_effects", c.screenEffects, 100)
-                .number("zoom", 2, 10, false, () -> (int) Math.round(c.zoom.get()), v -> set(c.zoom, (double) v), v -> Component.literal(v + "×"), c.zoom).flag("nuke_tinnitus", c.nukeTinnitus)
+                .number("zoom", 2, 10, false, z -> (int) Math.round(z), v -> set(c.zoom, (double) v), v -> Component.literal(v + "×"), c.zoom).flag("nuke_tinnitus", c.nukeTinnitus)
                 .flag("hud", c.hud).flag("auto_camera", c.autoCamera)
                 .flag("sound_muffling", c.soundMuffling);
     }
@@ -112,7 +113,7 @@ public final class SettingsScreen extends Screen {
         return new Page(2, "nuclear", IncomingConfig.SERVER_SPEC)
                 .flag("nuke_enabled", s.nukeEnabled).flag("nuke_ops_only", s.nukeOpsOnly)
                 .flag("carrier_nukes", s.carrierNukes).number("nuke_max_yield", s.nukeMaxYield, true, v -> Component.translatable("incoming.scope.kt", v))
-                .number("nuke_flight_time", 10, 600, true, () -> s.nukeFlightTime.get() / 20, v -> set(s.nukeFlightTime, v * 20), Ui::time, s.nukeFlightTime).number("nuke_second_key_window", s.nukeSecondKeyWindow, false, Ui::time)
+                .number("nuke_flight_time", 10, 600, true, t -> t / 20, v -> set(s.nukeFlightTime, v * 20), Ui::time, s.nukeFlightTime).number("nuke_second_key_window", s.nukeSecondKeyWindow, false, Ui::time)
                 .flag("nuke_block_damage", s.nukeBlockDamage).flag("nuke_crater", s.nukeCrater)
                 .flag("nuke_fires", s.nukeFires).flag("nuke_tree_fall", s.nukeTreeFall)
                 .flag("nuke_fallout", s.nukeFallout).flag("nuke_black_rain", s.nukeBlackRain)
@@ -126,7 +127,7 @@ public final class SettingsScreen extends Screen {
                 .flag("early_warning", s.earlyWarning).flag("map_players", s.mapPlayers)
                 .flag("sight_rules", s.sightRules).number("sight_memory", 0, 300, false, s.sightMemory, Ui::time)
                 .flag("grid_enabled", s.gridEnabled).flag("grid_nuke", s.gridNuke)
-                .number("grid_restore_hours", 0, 168, false, () -> (int) Math.round(s.gridRestoreHours.get()), v -> set(s.gridRestoreHours, (double) v), v -> Component.translatable("incoming.settings.hours", v), s.gridRestoreHours)
+                .number("grid_restore_hours", 0, 168, false, h -> (int) Math.round(h), v -> set(s.gridRestoreHours, (double) v), v -> Component.translatable("incoming.settings.hours", v), s.gridRestoreHours)
                 .number("far_range", s.farRange, true, Ui::distance)
                 .number("work_budget", s.workBudgetMs, false, v -> Component.translatable("incoming.settings.ms", v));
     }
@@ -197,7 +198,7 @@ public final class SettingsScreen extends Screen {
         }
 
         Page percent(String key, ModConfigSpec.DoubleValue v, int max) {
-            return number(key, 0, max, false, () -> (int) Math.round(now(v) * 100), p -> set(v, p / 100.0), p -> Component.literal(p + "%"), v);
+            return number(key, 0, max, false, x -> (int) Math.round(x * 100), p -> set(v, p / 100.0), p -> Component.literal(p + "%"), v);
         }
 
         Page number(String key, ModConfigSpec.IntValue v, boolean log, IntFunction<Component> said) {
@@ -207,11 +208,12 @@ public final class SettingsScreen extends Screen {
 
         /** Within {@code min..max}, the part of its range that makes sense by hand. */
         Page number(String key, int min, int max, boolean log, ModConfigSpec.IntValue v, IntFunction<Component> said) {
-            return number(key, min, max, log, () -> now(v), n -> set(v, n), said, v);
+            return number(key, min, max, log, n -> n, n -> set(v, n), said, v);
         }
 
-        Page number(String key, int min, int max, boolean log, Supplier<Integer> get, IntConsumer set, IntFunction<Component> said, ModConfigSpec.ConfigValue<?> v) {
-            int value = loaded ? get.get() : ((Number) v.getDefault()).intValue();
+        /** {@code get}: the stored value in the units shown. */
+        <T> Page number(String key, int min, int max, boolean log, java.util.function.ToIntFunction<T> get, IntConsumer set, IntFunction<Component> said, ModConfigSpec.ConfigValue<T> v) {
+            int value = get.applyAsInt(now(v));
             return add(new ValueSlider(W, n -> named(key, said.apply(n)), Math.min(min, value), Math.max(max, value), log && min > 0, value, n -> {}, set), v);
         }
 

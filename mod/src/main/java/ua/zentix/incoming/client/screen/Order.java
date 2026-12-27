@@ -11,6 +11,7 @@ import net.neoforged.neoforge.items.wrapper.PlayerInvWrapper;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.map.MapPlayers;
 import ua.zentix.incoming.client.map.MapTarget;
 import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.item.DesignatorItem;
@@ -194,6 +195,8 @@ public final class Order {
     @Nullable
     private static Asked asked;
     private static int ticks;
+    private static long askedAt;
+    private static final long ASK_NANOS = 200_000_000L;
 
     /** Seconds from the order to the first impact at {@code aim} by the weapon's own flight law ({@link FlightTime}); the player at {@code me}. */
     public double seconds(Vec3 me, Vec3 aim) {
@@ -207,11 +210,14 @@ public final class Order {
         float yaw = site.isPresent() ? FlightController.anglesTo(from, at)[0] : Minecraft.getInstance().player.getYRot();
         Asked now = new Asked(weapon(), from, at, Math.round(yaw / 5) * 5, via(), site.isPresent() || linked() > 0 || IncomingConfig.SERVER.launchNearPlayer.get(),
                 nuclear() && loadout.nuke().airBurst());
-        if (!now.equals(asked)) {
+        // a moving aim asks anew every frame; the time it had is as good for a few ticks
+        if (!now.equals(asked) && (asked == null || asked.weapon != now.weapon || System.nanoTime() - askedAt > ASK_NANOS)) {
             asked = now;
+            askedAt = System.nanoTime();
             ticks = FlightTime.ticks(now.weapon, now.from, now.aim, now.yaw, now.via, now.launcher, now.airBurst);
         }
-        return ticks / 20.0;
+        // the alarm goes to the target first, the carrier after it (NuclearKeys)
+        return (nuclear() && !mayPickLaunchSite() ? ticks + MIN_WARNING : ticks) / 20.0;
     }
 
     private static Vec3 whole(Vec3 v) {
@@ -229,7 +235,9 @@ public final class Order {
             if (!IncomingConfig.SERVER.nukeEnabled.get()) return Component.translatable("incoming.map.problem.nuke_off");
             if (linked() > 0) return Component.translatable("incoming.map.problem.linked_nuke");
         }
-        if (aim == null && player().isEmpty()) return Component.translatable("incoming.map.problem.no_target");
+        // a player the server no longer shows as a target is not one, though the remote remembers the name
+        if (aim == null && player().filter(name -> MapPlayers.targets(Minecraft.getInstance().level).stream().anyMatch(name::equalsIgnoreCase)).isEmpty())
+            return Component.translatable("incoming.map.problem.no_target");
         if (pays()) {
             Munitions.Bill bill = Munitions.Bill.of(ServerActions.clamp(loadout));
             if (stock() < bill.shots()) return Component.translatable("incoming.map.problem.no_rounds");

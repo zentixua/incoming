@@ -30,7 +30,7 @@ to another side, or be too far from the target. To make the designator fire by i
 ## Firing
 
 Each new redstone signal is one order: a single round or the mission's whole salvo. The rounds fly in the name of the
-launcher's owner, even when the owner is offline, and Abort on the owner's designator calls them off. The launcher
+launcher's owner, even when the owner is offline, and **Call off** on the owner's map calls them off. The launcher
 fires only while its chunk is loaded.
 
 If the launcher clicks but does not fire, RMB on it with an empty hand shows the owner's side and operators why: no

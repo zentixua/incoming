@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -15,6 +16,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import ua.zentix.incoming.client.render.FarDraw;
 
 /**
@@ -35,25 +38,58 @@ final class SpreadZone {
         java.util.Arrays.fill(READ, Long.MIN_VALUE / 2);
     }
 
+    /** The tint, on the card: on rough ground it is tens of thousands of quads, so it is made at most once a tick and only for a new place or ground. */
+    private record Fill(ClientLevel level, int cx, int cz, double radius, long made, @Nullable VertexBuffer mesh) {
+        void close() {
+            if (mesh != null) mesh.close();
+        }
+    }
+
+    /** How much nearer to the eye the tint stands ({@link Pen}). */
+    private static final double FILL_LIFT = 0.0010;
+    @Nullable
+    private static Fill fill;
+
+    static void close() {
+        if (fill != null) fill.close();
+        fill = null;
+    }
+
     /** @param pixel width of the edge a block away */
     static void draw(ClientLevel level, RenderLevelStageEvent e, Vec3 centre, double radius, double pixel) {
+        int cx = Mth.floor(centre.x), cz = Mth.floor(centre.z);
+        long now = level.getGameTime();
+        Fill f = fill;
+        if (f == null || f.level != level || f.made != now && (f.cx != cx || f.cz != cz || f.radius != radius || Math.abs(now - f.made) > FRESH)) {
+            close();
+            f = fill = new Fill(level, cx, cz, radius, now, tint(level, cx, cz, radius, now));
+        }
         Vec3 eye = FarDraw.eye(e);
         BufferBuilder out = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        zone(level, new Pen(out, eye), Mth.floor(centre.x), Mth.floor(centre.z), radius, pixel);
-        MeshData mesh = out.build();
-        if (mesh == null) return;
+        edges(level, new Pen(out, eye), f.cx, f.cz, f.radius, pixel, now);
+        MeshData line = out.build();
         FarDraw.begin(e, eye);
         FarDraw.blend(false);
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferUploader.drawWithShader(mesh);
+        if (f.mesh != null) {
+            Matrix4f view = new Matrix4f(RenderSystem.getModelViewMatrix()).scale((float) (1 - FILL_LIFT))
+                    .translate((float) (f.cx - eye.x), (float) -eye.y, (float) (f.cz - eye.z));
+            f.mesh.bind();
+            f.mesh.drawWithShader(view, RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
+            VertexBuffer.unbind();
+        }
+        if (line != null) BufferUploader.drawWithShader(line);
         FarDraw.end();
     }
 
-    private static void zone(ClientLevel level, Pen pen, int cx, int cz, double radius, double pixel) {
+    /** Tops and open sides inside the circle, from its centre; null where nothing is loaded. */
+    @Nullable
+    private static VertexBuffer tint(ClientLevel level, int cx, int cz, double radius, long now) {
+        BufferBuilder out = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        Pen pen = new Pen(out, new Vec3(cx, 0, cz));
         double rr = radius * radius;
         int r = Mth.ceil(radius);
-        long now = level.getGameTime();
         for (int dz = -r; dz <= r; dz++) {
             int half = (int) Math.floor(Math.sqrt(Math.max(0, rr - dz * dz)));
             // one quad over a run of columns of one height: flat ground costs next to nothing
@@ -62,7 +98,6 @@ final class SpreadZone {
                 while (to <= half && top(level, cx + to, cz + dz, now) == h) to++;
                 double x0 = cx + from, x1 = cx + to, z0 = cz + dz;
                 if (h != UNKNOWN) {
-                    pen.lift = 0.0010;
                     pen.quad(FILL, x0, h, z0, x1, h, z0, x1, h, z0 + 1, x0, h, z0 + 1);
                     side(pen, h, top(level, cx + from - 1, cz + dz, now), x0, z0, x0, z0 + 1);
                     side(pen, h, top(level, cx + to, cz + dz, now), x1, z0, x1, z0 + 1);
@@ -72,6 +107,18 @@ final class SpreadZone {
                 from = to;
             }
         }
+        MeshData mesh = out.build();
+        if (mesh == null) return null;
+        VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+        buffer.bind();
+        buffer.upload(mesh);
+        VertexBuffer.unbind();
+        return buffer;
+    }
+
+    private static void edges(ClientLevel level, Pen pen, int cx, int cz, double radius, double pixel, long now) {
+        double rr = radius * radius;
+        int r = Mth.ceil(radius);
         Long2ObjectOpenHashMap<double[]> corners = new Long2ObjectOpenHashMap<>();
         for (int pass = 0; pass < 2; pass++) {
             pen.lift = pass == 0 ? 0.0018 : 0.0026;

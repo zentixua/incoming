@@ -20,7 +20,7 @@ does not fire for other players.
 
 ## Binoculars
 
-![Binoculars: the reticle, the weapons and the launch key](img/scope.png)
+![Binoculars: the reticle, the weapons and the launch key](img/scope.jpg)
 
 Hold RMB to look through the binoculars. The distance stands under the reticle, the weapons at the bottom, with what
 will fly and when it lands above them. When the reticle locks onto a mob, a player or an aircraft, the designator beeps.
@@ -54,9 +54,9 @@ frame stays on a moving player or mob and grows with it when you zoom in.
 The time to impact counts the turns along the route and the turn back to a target too close to dive on, so a missile
 launched away from its target or sent through a sharp waypoint shows its real flight time.
 
-![A Shahed salvo: the flight list in the top left](img/hud.webp)
+![A Shahed salvo: the flight list in the top left](img/hud.jpg)
 
-## Abort
+## Call off
 
 The **Call off** button under the flight list on the map calls off **your** strikes: projectiles self-destruct in the air without exploding, the
 B-2 turns away, and unfired rounds of a salvo return to your inventory. A nuclear strike, Grad rockets in flight and a

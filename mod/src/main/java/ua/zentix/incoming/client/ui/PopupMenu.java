@@ -9,7 +9,7 @@ import java.util.List;
 
 /** Right-click menu: rows of a sign and a word; a press anywhere closes it. */
 public final class PopupMenu {
-    private static final int ROW = 14, PAD = 3;
+    public static final int ROW = 14, PAD = 3;
 
     /** @param sign drawn in the 12×14 field before the word */
     public record Item(PushButton.Sign sign, Component text, Runnable action) {}

@@ -46,6 +46,9 @@ final class ScopeHud {
     private static final int KEYS_TIMES = 5, INSET = 90;
     private static final BurstPlan PLAN = new BurstPlan("scope");
 
+    /** Height of the bars over the hotbar in the last frame: this one's are not drawn yet. */
+    static int bars = 39;
+
     private ScopeHud() {}
 
     static void close() {
@@ -75,7 +78,7 @@ final class ScopeHud {
             if (struck) said = Component.translatable("incoming.map.you_hit", said);
             Ui.label(g, said, cx, cy + (hold >= 0 ? 30 : 13), struck ? Ui.BAD : Ui.WHITE);
         }
-        int bar = h - 22, words = bar - 22 - (p.hasInfiniteMaterials() || p.isSpectator() ? 0 : Math.max(mc.gui.leftHeight, mc.gui.rightHeight) - 22);
+        int bar = h - 22, words = bar - 22 - (p.hasInfiniteMaterials() || p.isSpectator() ? 0 : bars - 22);
         order(g, mc.font, order, p, aim, cx, words);
         weapons(g, order.weapon(), cx, bar);
         if (nuclear && aim != null) inset(g, p, aim, order.seconds(p.position(), aim), h);

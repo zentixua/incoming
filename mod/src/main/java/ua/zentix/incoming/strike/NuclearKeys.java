@@ -376,7 +376,8 @@ public final class NuclearKeys {
             // only those who may turn the key are asked (Authority: incoming.nuclear)
             if (!Authority.allows(Authority.Action.SECOND_KEY, p)) continue;
             o.prompted.add(p.getUUID());
-            PacketDistributor.sendToPlayer(p, new S2C.SecondKey(owner.getDisplayName(), what(o.loadout), left, window(), distance(), false));
+            PacketDistributor.sendToPlayer(p, new S2C.SecondKey(owner.getDisplayName(),
+                    Component.translatable("incoming.nuke.key.at", what(o.loadout), Mth.floor(o.aim.point().x), Mth.floor(o.aim.point().z)), left, window(), distance(), false));
         }
     }
 

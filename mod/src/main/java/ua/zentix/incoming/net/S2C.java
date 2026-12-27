@@ -4,7 +4,6 @@ import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -43,8 +42,8 @@ public final class S2C {
     public record SecondKey(Component who, Component what, int left, int window, int distance, boolean mine) implements CustomPacketPayload {
         public static final SecondKey OVER = new SecondKey(Component.empty(), Component.empty(), 0, 0, 0, false);
         public static final Type<SecondKey> TYPE = new Type<>(Incoming.id("second_key_wait"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, SecondKey> CODEC = StreamCodec.composite(
-                ComponentSerialization.TRUSTED_STREAM_CODEC, SecondKey::who, ComponentSerialization.TRUSTED_STREAM_CODEC, SecondKey::what,
+        public static final StreamCodec<ByteBuf, SecondKey> CODEC = StreamCodec.composite(
+                ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC, SecondKey::who, ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC, SecondKey::what,
                 ByteBufCodecs.VAR_INT, SecondKey::left, ByteBufCodecs.VAR_INT, SecondKey::window, ByteBufCodecs.VAR_INT, SecondKey::distance,
                 ByteBufCodecs.BOOL, SecondKey::mine, SecondKey::new);
 

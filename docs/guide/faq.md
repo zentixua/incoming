@@ -15,7 +15,7 @@ English · [Русский](ru/faq.md)
 | "Only operators can use the designator here…" | the world owner set it up that way (Settings → Launch) |
 | "Nothing under the crosshair…" | aim the binoculars at the ground, a block, a mob or an aircraft |
 | "Nuclear strikes: operators and the world host only…", "Nuclear weapons are off…", "… is above this world's limit…" | the world owner decides in Settings → Nuclear weapons; in your own single-player world that is you ([nuclear strike](nuke.md)) |
-| "Too many strikes in progress…" | the world owner set a limit: wait for impacts or [abort](designator.md#abort) |
+| "Too many strikes in progress…" | the world owner set a limit: wait for impacts or [abort](designator.md#call-off) |
 | "Mission given to launchers…" | [launchers](launcher.md#mission) are linked to the designator; unlink them with RMB to make it fire by itself |
 | "Incoming: the smoke and dust of strikes are not drawn: your graphics driver has no OpenGL 4.3…" | the smoke and dust of every strike, of its fires and of the nuclear wave need OpenGL 4.3; the rest is drawn, and the strike itself is the same; install the newest driver of your graphics card |
 | "Incoming: the smoke and dust of strikes are not drawn until you restart the game…", "Incoming: the smoke and dust of strikes failed…" | one frame of them took your graphics card over a second, or an error stopped them; the rest is drawn, and the strike itself is the same; update the graphics driver, set "Effects quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |

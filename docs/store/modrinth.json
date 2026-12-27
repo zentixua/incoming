@@ -74,7 +74,7 @@
       "description": "A ballistic missile in flight."
     },
     {
-      "file": "docs/guide/img/scope.png",
+      "file": "docs/guide/img/scope.jpg",
       "title": "Binocular targeting",
       "description": "Aim at anything you can see."
     },
@@ -82,6 +82,11 @@
       "file": "docs/guide/img/map.png",
       "title": "The map",
       "description": "Weapon, count, target and route on one map."
+    },
+    {
+      "file": "docs/guide/img/remote-nuke.png",
+      "title": "Nuclear strike on the map",
+      "description": "How far it reaches and where the fallout goes."
     }
   ],
   "discord_url": null
