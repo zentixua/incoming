@@ -144,6 +144,9 @@ def voxyModPatterns = System.getenv('INCOMING_VOXY') ? ['sodium-neoforge-*.jar',
 // ... and with LOD Server Support: the far map terrain from the server (tools/client_scenario.sh target-map lss;
 // the script puts the jar in place — the host's build does not have it yet)
 def lssModPatterns = System.getenv('INCOMING_LSS') ? ['lod-server-support-neoforge-*.jar'] : []
+// the dev client beside the renderers players have, without Create and Sable (tools/dev_client.sh start --sodium | --photon)
+def devView = System.getenv('INCOMING_DEV_VIEW') ?: ''
+def devViewPatterns = devView == 'photon' ? ['sodium-neoforge-*.jar', 'iris-neoforge-*.jar'] : ['sodium-neoforge-*.jar']
 // GameTest with Lithium, as on the host (-PwithLithium): a manual compatibility check, none in CI
 def lithiumModPatterns = project.hasProperty('withLithium') ? ['lithium-neoforge-*.jar'] : []
 
@@ -182,7 +185,8 @@ neoForge {
         // -PhotSwap[=<port>]: JetBrains Runtime from the Gradle toolchain (foojay downloads it; vendor JETBRAINS), enhanced
         // class redefinition and a JDWP port on loopback (default 5005), where an IDE's "reload changed classes" or jdb's
         // `redefine` replaces classes in the running client.
-        // -PclientSize=WxH: window size (vanilla --width/--height). INCOMING_CLIENT_HEAP: fixed heap (tools/soft_gl.sh).
+        // -PclientSize=WxH: window size (vanilla --width/--height). INCOMING_CLIENT_HEAP: fixed heap (tools/soft_gl.sh);
+        // INCOMING_CLIENT_JVM: further JVM flags, separated by spaces (the owner's own ones for a measurement).
         client {
             client()
             gameDirectory = project.file('run/client')
@@ -192,6 +196,7 @@ neoForge {
                 programArguments.addAll '--width', size[0], '--height', size[1]
             }
             if (System.getenv('INCOMING_CLIENT_HEAP')) jvmArgument "-Xmx${System.getenv('INCOMING_CLIENT_HEAP')}"
+            (System.getenv('INCOMING_CLIENT_JVM') ?: '').tokenize(' ').each { jvmArgument it }
             if (project.hasProperty('hotSwap')) {
                 def port = project.findProperty('hotSwap') ?: '5005'
                 jvmArgument '-XX:+AllowEnhancedClassRedefinition'
@@ -510,7 +515,7 @@ def writeFmlOverrides = { File gameDir ->
     File config = new File(gameDir, 'config/fml.toml')
     // sandbox — mod only: overriding absent FML mods shows a warning screen before the main
     // menu, and the windowless client gets stuck on it
-    if (sandbox && gameDir == project.file(scenarioDir)) {
+    if (sandbox && gameDir == project.file(scenarioDir) || devView && gameDir == project.file('run/client')) {
         if (config.isFile() && config.text.startsWith(fmlDependencyOverrides.readLines().first())) config.delete()
         return
     }
@@ -578,11 +583,12 @@ def copyRuntimeMods = { String runDir ->
     tasks.register("copyRuntimeMods_${runDir}", Sync) {
         // sandbox — without Create and Sable (starts in seconds); sable-companion is not embedded in dev — its jar sits
         // next to it
-        if (sandbox && runDir == 'scenario') from(configurations.sandboxMods)
+        if (sandbox && runDir == 'scenario' || devView && runDir == 'client') from(configurations.sandboxMods)
         if (runDir == 'scenario') from(configurations.viewFxMods)
         if (runDir == 'gametest' && project.hasProperty('withLss')) from(configurations.lssGameTestMods)
         def patterns = runDir == 'scenario' ? (sandbox ? sandboxJarPatterns : runtimeModPatterns) + sparkModPatterns + shaderModPatterns + dhModPatterns + voxyModPatterns + lssModPatterns
-                : runDir in ['gametest', 'scenario-sweep', 'scenario-record'] ? runtimeModPatterns + lithiumModPatterns : runtimeModPatterns + sparkModPatterns
+                : runDir in ['gametest', 'scenario-sweep', 'scenario-record'] ? runtimeModPatterns + lithiumModPatterns
+                : (devView && runDir == 'client' ? devViewPatterns : runtimeModPatterns) + sparkModPatterns
         // without from() patterns it would take the whole mods directory; the patterns are in this from(): in the
         // each-closure an include would go to the task root and would filter out the sandbox jar as well
         if (patterns) from(mcModsDir, { CopySpec spec -> spec.include(patterns) } as Action<CopySpec>)
