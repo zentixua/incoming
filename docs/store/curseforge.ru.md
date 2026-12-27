@@ -74,4 +74,4 @@ Incoming добавляет удары с воздуха со взрывами, 
 ## Лицензия и авторы
 
 Автор — ZentixUA. [GPL-3.0-only](https://github.com/zentixua/incoming/blob/main/LICENSE). [Авторы звуков](https://github.com/zentixua/incoming/blob/main/SOUND-CREDITS.md) · [Источники текстур](https://github.com/zentixua/incoming/blob/main/tools/bake_fx/SOURCES.md).
-В jar входят sable-companion и FastNoiseLite Джордана Пека (MIT); текстуры огня и дыма сделаны из симуляций JangaFX под CC0.
+В jar входят Jolt Physics с jolt-jni, sable-companion и FastNoiseLite Джордана Пека (MIT); текстуры огня и дыма сделаны из симуляций JangaFX под CC0.

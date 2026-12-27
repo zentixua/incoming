@@ -1923,7 +1923,8 @@ public final class ClientScenario {
         //  fires goes there until 440 s after the explosion (8800 tick). Deadline - according to the game clock: the server may lag behind the client's frame counter
         var fd = ua.zentix.incoming.client.nuclear.ClientNuclear.detonations().getLast().d;
         double fm = Math.min(3000, fd.windSpeed() * 150) * fd.scale();
-        falloutSpot = new Vec3(fd.burst().x + Math.cos(fd.windDir()) * fm, 200, fd.burst().z + Math.sin(fd.windDir()) * fm);
+        double[] axis = fd.falloutAxis(fm);
+        falloutSpot = new Vec3(axis[0], 200, axis[1]);
         falloutGo = fd.gameTime() + Math.max(3000, (long) Math.ceil(20 * fd.falloutArrivalSeconds(falloutSpot.x, falloutSpot.z))) + 900;
     }
 

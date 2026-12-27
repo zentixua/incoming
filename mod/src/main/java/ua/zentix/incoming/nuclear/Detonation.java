@@ -6,6 +6,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.api.Wind;
 import ua.zentix.incoming.nuclear.model.ArrivalTable;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.BlackRainModel;
@@ -388,8 +389,43 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
 
     // ---------------------------------------------------------------- fallout
 
+    /**
+     * The fallout trace. Its path and patches come from the burst's tick and place (the world's wind is a function of time
+     * and place), so server, clients and a {@link #forecast} have the same trace without a field in the save or the packet.
+     */
     public FalloutModel falloutModel() {
-        return new FalloutModel(yieldKt, hobMetres(), windDir, windSpeed);
+        return Caches.fallout(this);
+    }
+
+    private FalloutModel falloutNow() {
+        // the wind around, turned as a whole so that at the burst it is the burst's own wind: the trace leaves the way the cloud drifts
+        double off = windDir - Wind.at(burst.x, 0, burst.z, gameTime).direction();
+        return new FalloutModel(yieldKt, hobMetres(), windDir, windSpeed,
+                FalloutModel.Path.of(yieldKt, windDir, windSpeed, (x, z, height) ->
+                        off + Wind.at(burst.x + blocks(x), height, burst.z + blocks(z), gameTime).direction()),
+                FalloutModel.patchesAt(burst.x, burst.z, Math.floorDiv(gameTime, Wind.DAY)));
+    }
+
+    /**
+     * The detonation a strike is expected to make, for its fallout on the map before launch ({@link #falloutH1},
+     * {@link #falloutArrivalSeconds}, {@link #groundReach}): ground at the target, burst at game tick {@code tick}. The trace that will lie if the
+     * strike arrives there and then ({@link FalloutModel#patchesAt} says how near); no fires, no rain, no number. The world's
+     * switch for fallout and its limit of yield are the caller's to apply.
+     *
+     * @param target ground point, blocks
+     * @param scale  the world's {@code effects_scale}
+     */
+    public static Detonation forecast(Vec3 target, double yieldKt, boolean airBurst, float scale, long tick) {
+        double hob = airBurst ? ua.zentix.incoming.nuclear.model.Yield.optimalBurstHeight(yieldKt) * scale : 0;
+        Wind wind = Wind.at(tick);
+        return new Detonation(-1, target.add(0, hob, 0), target.y, yieldKt, hob / scale < FireballModel.maxRadius(yieldKt, true), tick, (float) wind.direction(), (float) wind.speed(),
+                (float) ThermalModel.VISIBILITY_CLEAR, 0, scale, true, OLD_WAVE, NO_DAY_TIME, false, false);
+    }
+
+    /** World x and z of the fallout trace's axis {@code blocks} from the burst. */
+    public double[] falloutAxis(double blocks) {
+        double[] a = falloutModel().axis(metres(blocks));
+        return new double[]{burst.x + blocks(a[0]), burst.z + blocks(a[1])};
     }
 
     /** Black rain from this detonation's fires (no fires or rain disabled at detonation, no rain). */
@@ -532,6 +568,12 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
             double r = d.groundReachNow(groundHours, rate);
             GROUND_REACH.put(d, new double[]{groundHours, rate, r});
             return r;
+        }
+
+        private static final java.util.Map<Detonation, FalloutModel> FALLOUT = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+        static FalloutModel fallout(Detonation d) {
+            return FALLOUT.computeIfAbsent(d, Detonation::falloutNow);
         }
 
         static double lastLanding(Detonation d) {
