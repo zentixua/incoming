@@ -226,7 +226,11 @@ start() {
   echo "code: $(git -C "$ROOT" log -1 --format='%h of %cd' --date=short), $(git -C "$ROOT" rev-list --count HEAD..origin/main) commits behind origin/main"
   mkdir -p "$RUN/saves" "$RUN/logs" "$DEV"
   rm -f "$DEV/lease"
-  if [ ! -d "$RUN/saves/$save" ]; then
+  # a measurement opens the kept copy, never the ruins of the last strike
+  if [ -n "$view" ] && [ -z "$from" ] && [ -d "$WORLDS/$save" ]; then
+    copy_world "$WORLDS/$save" "$RUN/saves/$save" || exit 1
+    echo "world: the kept copy $WORLDS/$save"
+  elif [ ! -d "$RUN/saves/$save" ]; then
     [ -n "$from" ] || { [ -d "$WORLDS/$save" ] && from="$WORLDS/$save"; }
     [ -n "$from" ] || { echo "no saved world $RUN/saves/$save: give --from <world dir>" >&2; exit 2; }
     cp -a --reflink=auto "$from" "$RUN/saves/$save" || exit 1
