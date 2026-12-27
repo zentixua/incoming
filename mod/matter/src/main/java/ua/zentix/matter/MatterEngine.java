@@ -271,10 +271,11 @@ public final class MatterEngine {
     /**
      * How coarse the cells are kept next: {@code free}, {@code leaving}: shares of the bricks. Those that are to leave count as free, half of
      * them while they are still there (their matter needs bricks of the coarser level): what was asked a second ago and is not done yet is not asked again.
+     * It grows by what is short, for all that is in sight pays: grown by a twelfth a step at once, it left a fourth of the bricks unused for good.
      */
     static float tight(float tight, float free, float leaving, int used, int few) {
         float soon = free + .5f * leaving;
-        if (soon < .2f) return Math.min(tight * (free < .12f ? 1.12f : 1.04f), 64);
+        if (soon < .2f) return Math.min(tight * (free < .08f ? 1.12f : 1 + .3f * (.2f - soon)), 64);
         if (tight > 1) return free > .26f ? Math.max(tight * (1 - .1f * (free - .26f)), 1) : tight;
         if (used < few) return Math.max(tight * .97f, .4f);
         return used > 1.75f * few ? Math.min(tight * 1.03f, 1) : tight;
@@ -422,11 +423,15 @@ public final class MatterEngine {
         for (int i = 0; i <= n; i++) { float f = (float) i / n, x = s.x() + ax * f, y = s.y() + ay * f, z = s.z() + az * f; room(l, x - r, y - r, z - r, x + r, y + r, z + r); }
     }
 
+    /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
+    static final float HEAPED = 3.2f;
+
     /** Bricks for a patch of dust {@code top} m deep, of optical depth {@code depth} from above, on the ground at {@code y}; finer where a front throws it, whose lobes are far smaller than its crest is high. */
     void roomAt(float x, float y, float z, float side, float top, float depth, boolean thrown) {
         int l = levelFor(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= (thrown ? .16 : .7) * Math.pow(Math.max(top, 1), .8)) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
-        room(l, x - side, y + .1f, z - side, x + side, y + top, z + side);
+        float heap = Math.clamp((MatterGrid.ACROSS[l] / Math.max(top, 1) - .4f) / .6f, 0, 1); heap *= heap * (3 - 2 * heap);      // wide() of waves.glsl
+        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? 1 + (HEAPED - 1) * heap : 1), z + side);
     }
 
     /** What a front lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
@@ -640,12 +645,12 @@ public final class MatterEngine {
         lately.addLast(now); if (lately.size() > 16) lately.removeFirst();
     }
 
-    /** Places of a fault in the world, whose engine begins at ({@code x}, {@code z}): the fastest air, the worst leak, and what was given last nearest to the fastest. */
-    String where(double x, double z) {
+    /** Places of a fault in the world, whose engine begins at ({@code x}, {@code z}): the fastest air, the worst leak, and what was given last nearest to the fastest. {@code cells}: with the fastest cell itself, for which the card is waited for (80 ms in a frame full of its work). */
+    String where(double x, double z, boolean cells) {
         if (swiftest == null) return "worst leak in " + place(leakiest, x, z) + ", no number in " + place(unnumbered, x, z);
         Release by = null; double least = Double.POSITIVE_INFINITY; double[] at = middle(swiftest);
         for (List<Release> step : lately) for (Release r : step) { double far = Math.sqrt((r.x() - at[0]) * (r.x() - at[0]) + (r.y() - at[1]) * (r.y() - at[1]) + (r.z() - at[2]) * (r.z() - at[2])); if (far <= least) { least = far; by = r; } }
-        return "fastest in " + place(swiftest, x, z) + fastest(swiftest, x, z) + ", worst leak in " + place(leakiest, x, z) + (unnumbered == null ? "" : ", no number in " + place(unnumbered, x, z)) + (by == null ? ", nothing given lately"
+        return "fastest in " + place(swiftest, x, z) + (cells ? fastest(swiftest, x, z) : "") + ", worst leak in " + place(leakiest, x, z) + (unnumbered == null ? "" : ", no number in " + place(unnumbered, x, z)) + (by == null ? ", nothing given lately"
                 : String.format(java.util.Locale.ROOT, ", given %.0f m from there: %s at %.0f %.0f %.0f, %s", least, by.shape(), by.x() + x, by.y(), by.z() + z, by.amounts()));
     }
 
@@ -1112,7 +1117,8 @@ public final class MatterEngine {
         for (Brick b : now) b.claimed = false;
         for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null && levelFor(q) <= q.level) q.claimed = true; }
         for (Brick b : now) b.kept();
-        empty.addAll(finer); empty.addAll(even); empty.removeIf(b -> b.claimed); grid.spare(empty);
+        finer.addAll(even); finer.sort(java.util.Comparator.comparingInt(b -> -b.grain));     // those already seen as their parents first
+        empty.addAll(finer); empty.removeIf(b -> b.claimed); grid.spare(empty);
         int patience = grid.freeSlots() < grid.slots / 5 ? 4 : 20;      // readings without detail of its own after which a brick goes
         for (Brick b : now) {
             if (grid.at[b.slot] != b) continue;       // gave way to one before it
@@ -1139,7 +1145,7 @@ public final class MatterEngine {
     private void grains(Brick[] of) {
         for (Brick b : of) {
             if (b == null || grid.at[b.slot] != b) continue;
-            int grain = b.turned(); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
+            int grain = b.turned(grid.freeSlots() < grid.slots / 12); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
         }
     }
 }
