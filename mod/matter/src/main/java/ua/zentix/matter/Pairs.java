@@ -16,6 +16,21 @@ final class Pairs {
      */
     static double lead(boolean single, double frame, double step) { return single ? Math.clamp(3 * frame, WORK, Math.max(step, WORK)) : 0; }
 
+    /** Frames longer than this, s, have no time to spare on the card. What a burst's first moments left undone is then made up by {@link #GAIN} more than the time that goes: all at once it makes those frames longer still. */
+    static final double FULL = 1 / 40., GAIN = 1.15;
+
+    /** Whether the solver, {@code late} s behind where it would now begin, makes that up little by little in frames of {@code frame} s. Much later than that it would show. */
+    static boolean eases(boolean single, double frame, double late) { return single && frame > FULL && late > 3 * WORK + frame && late < 1; }
+
+    /** Seconds the solver may go on by after a frame of {@code frame} s, with {@code had} left; a step begun takes its own. */
+    static double credit(double had, double frame) { return Math.min(had + GAIN * frame, GAIN * frame + 2 * WORK); }
+
+    /** Whether there is enough {@code credit} for a step of {@code step} s, or will be within half a frame. */
+    static boolean affords(double credit, double frame, double step) { return credit + GAIN * frame / 2 >= step; }
+
+    /** Share of the works of a step of {@code step} s begun at {@code begun} to be done by the end of a frame that shows {@code t}, where it is made up little by little, in whole frames and rather one less, for the credit holds the next back. */
+    static double eased(double t, double frame, double begun, double step) { return (t + frame - begun) / Math.max(Math.floor(step / GAIN / frame + .15), 1) / frame; }
+
     /** Whether at {@code t} the step of {@code step} seconds from {@code end} on is due. */
     static boolean begins(double t, double end, double lead) { return end <= t + lead + 1e-6; }
 
