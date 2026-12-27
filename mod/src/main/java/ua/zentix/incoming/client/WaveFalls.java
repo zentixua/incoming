@@ -97,6 +97,7 @@ public final class WaveFalls {
         return t;
     });
     private static long report;
+    private static double said;
     /** For the lab: the pieces again from this moment after the burst, s; null: the game's own time. Kept as long as {@code keep}. */
     public static java.util.function.@Nullable DoubleSupplier labClock;
     public static boolean keep;
@@ -176,6 +177,7 @@ public final class WaveFalls {
                 all.remove();
                 continue;
             }
+            if (now > said + .2 || now < said) { said = now; Incoming.LOG.info("Wave falls: at {} s, game time {}, waiting {}", Math.round(now * 100) / 100., level.getGameTime(), e.waiting.size()); }
             e.waiting.removeIf(s -> due(level, e, s, now));
             if (!keep && e.waiting.isEmpty() && e.cut.isEmpty() && e.sweep.batches().stream().allMatch(b -> now > b.to() + Sweep.LASTS)) {
                 e.sweep.free();

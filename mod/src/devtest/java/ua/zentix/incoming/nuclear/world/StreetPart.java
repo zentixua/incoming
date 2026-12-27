@@ -156,8 +156,16 @@ final class StreetPart implements SandboxPart {
                 int flight = (int) c.number(2, 60) * 20;
                 ChunkPos at = eye;
                 WaveFalls.labClock = null;
+                ua.zentix.incoming.client.nuclear.ClientNuclear.filmed = true;
                 box.onServer(server -> NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, flight));
+                // the first frame of a burst takes seconds without a graphics card: the server must not run on meanwhile
+                long bursts = Minecraft.getInstance().level.getGameTime() + flight - 10;
+                boolean[] slow = {false};
                 box.await(() -> {
+                    if (!slow[0] && Minecraft.getInstance().level.getGameTime() >= bursts) {
+                        slow[0] = true;
+                        box.onServer(server -> server.tickRateManager().setTickRate(2));
+                    }
                     for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) if (!known.contains(a.d.id())) {
                         box.begin(box.tick() - (int) Math.round(a.airTicks(1)));
                         return;
