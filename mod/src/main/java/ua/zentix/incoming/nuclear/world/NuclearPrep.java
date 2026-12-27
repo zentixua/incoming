@@ -384,6 +384,7 @@ public final class NuclearPrep {
             Prep p = it.next();
             try {
                 if (p.draining) {
+                    if (p.detonation < 0) p.far.undo(level);
                     discardPreparation(p);
                     p.lods.clear(level);
                     // before detonation preparation tasks not handed off: abandon

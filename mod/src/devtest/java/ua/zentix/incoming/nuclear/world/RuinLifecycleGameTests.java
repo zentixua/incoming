@@ -267,16 +267,17 @@ public final class RuinLifecycleGameTests {
             ua.zentix.incoming.compat.DhUpdates.testSink(level, null);
         };
         h.assertTrue(held && !free && !after, "shown ruined: " + held + ", the one beside it " + free + ", after its burst " + after);
-        h.runAfterDelay(5, () -> {
-            boolean good = sent.contains(other) && !sent.contains(pos);
-            if (!good) end.run();
-            h.assertTrue(good, "sent while its ruins were on the way: " + sent);
-            preparations(prep).remove(flying);
-        });
+        // within this tick: the next one drops a preparation whose strike nobody ordered
+        var tick = ua.zentix.incoming.compat.DhUpdates.class.getDeclaredMethod("tick", net.minecraft.server.level.ServerLevel.class);
+        tick.setAccessible(true);
+        tick.invoke(level.getData(ua.zentix.incoming.registry.ModAttachments.DH_UPDATES), level);
+        boolean waits = sent.contains(other) && !sent.contains(pos);
+        if (!waits) end.run();
+        h.assertTrue(waits, "sent while its ruins were on the way: " + sent);
         h.runAfterDelay(30, () -> {
             boolean good = sent.contains(pos);
             end.run();
-            h.assertTrue(good, "not sent once its ruins were in the world");
+            h.assertTrue(good, "not sent once no ruins were on the way");
             h.succeed();
         });
     }

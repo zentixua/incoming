@@ -10,6 +10,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.network.PacketDistributor;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.compat.VoxyLods;
 import ua.zentix.incoming.net.S2C;
@@ -77,13 +78,23 @@ final class FarAhead {
                 var packet = new S2C.RuinAhead(strike, -1, dimension, at.x, at.z, blocks);
                 level.getServer().execute(() -> {
                     for (ServerPlayer p : level.players())
-                        if (AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key)) PacketDistributor.sendToPlayer(p, packet);
+                        if (AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key)) {
+                            PacketDistributor.sendToPlayer(p, packet);
+                            VoxyLods.gave(p, key, blocks);
+                        }
                 });
             }).whenComplete((v, e) -> {
                 reading.decrementAndGet();
                 if (e != null) Incoming.LOG.warn("Ruins ahead: far chunk {} not prepared", at, e);
             });
         }
+    }
+
+    /** The strike will not come as planned: the far picture gets the land as it stands. */
+    void undo(ServerLevel level) {
+        for (long chunk : asked) DhUpdates.mark(level, new ChunkPos(chunk), level.getGameTime());
+        asked.clear();
+        todo.clear();
     }
 
     /** Players may already see this chunk ruined from afar. */
