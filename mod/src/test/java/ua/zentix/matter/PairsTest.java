@@ -24,8 +24,8 @@ class PairsTest {
         double before = 0, end = 0, time = 0, from = Double.NaN, to = 0, begun = 0, length = 0, leap = 0, late = 0, most = 0, first = -1, last = 0, gap = 0, burst = 0, pace = frame.applyAsDouble(0);
         int steps = 0, frames = 0, prepare = 0, work = WORKS.length; MatterEngine.Pace spread = new MatterEngine.Pace();
         for (double t = 0; t < seconds; ) {
-            double f = frame.applyAsDouble(frames++), took = 0; pace += (f - pace) * .1; boolean single = pace < .05; double behind = Math.max(t + .05 + Pairs.lead(single) - end, 0);
-            if (Pairs.free(single, prepare > 0 || work < WORKS.length, time != to)) while (Pairs.begins(t, end, single)) {
+            double f = frame.applyAsDouble(frames++), took = 0; pace += (f - pace) * .1; boolean single = pace < .05; double lead = Pairs.lead(single, pace, length), behind = Math.max(t + .05 + (single ? Pairs.WORK : 0) - end, 0);
+            if (Pairs.free(single, prepare > 0 || work < WORKS.length, time != to)) while (Pairs.begins(t, end, lead)) {
                 length = single && behind - .05 > .2 ? .1 : step.applyAsDouble(steps); steps++; begun = t; end += length;
                 if (single) { prepare = prepares; work = 0; before = 0; if (prepares == 0) spread.ready(0); break; }
                 time = end;
@@ -79,6 +79,14 @@ class PairsTest {
     @Test
     void aPreparedStepIsSharedToo() {
         for (double fps : new double[]{60, 75, 90, 144}) { Seen s = run(5, i -> 1 / fps, i -> .05, 1); assertTrue(s.most < .56, fps + " fps: " + s); assertTrue(s.late < 1 / fps + 1e-6, fps + " fps: " + s); }
+    }
+
+    /** At 30 frames a second one frame of three took a whole step of a tenth, and the two after it none: 40, 22 and 22 ms on the card. */
+    @Test
+    void longStepsAreSharedBySlowFrames() {
+        for (double fps : new double[]{25, 30, 36, 45}) for (int prepares : new int[]{0, 1}) {
+            Seen s = run(5, i -> 1 / fps, i -> .1, prepares); assertTrue(s.most < .58, fps + " fps, " + prepares + ": " + s); assertTrue(s.late < 1 / fps + 1e-6, fps + " fps: " + s);
+        }
     }
 
     /** Whatever the works cost on a card, and with the light in the last frame, no frame of three has more than its third and half a work. */
@@ -154,9 +162,9 @@ class PairsTest {
             boolean made = works.busy(); if (made) through.run();
             if (!works.busy()) { time = end; for (int i = 0; i < 3; i++) {
                 if (i > 0) { through.run(); if (works.busy()) break; made = true; time = end; }
-                if (!Pairs.begins(t, end, false) || !Pairs.another(made, left.getAsLong(), works.prepared())) break;
+                if (!Pairs.begins(t, end, 0) || !Pairs.another(made, left.getAsLong(), works.prepared())) break;
                 for (int p = 0; p < parts; p++) { for (int j = 0; j < prepares; j++) works.prepare(() -> clock[0] += 1_000_000); for (double w : WORKS) works.add(new Works.Work(0, w, () -> {}, false)); }
-                works.begun(LIGHT); end += behind > .2 || Pairs.begins(t, end + .05, false) ? .1 : .05;
+                works.begun(LIGHT); end += behind > .2 || Pairs.begins(t, end + .05, 0) ? .1 : .05;
             } }
             through.run(); if (!works.busy()) time = end;
             if (!works.busy() && time != to) { shown++; to = time; }
