@@ -136,7 +136,7 @@ public final class Mushroom {
     }
 
     /** presentation: what the skin of a young cap leaves of the light, soot and burnt soil among its brown gas: on film of Grable rust brown beside the fire, all but black at 8 s. */
-    private static final float[] BURNT = {.2f, .13f, .1f};
+    private static final float[] BURNT = {.3f, .21f, .165f};
     /**
      * How far its smoke stands out, of the law's cap: narrower, the skin left a pale rim; and from when to when it turns pale, of the roll-up: on film of Fizeau (11 kt) it is dark slate brown to 16 s and
      * slowly paler to 35.

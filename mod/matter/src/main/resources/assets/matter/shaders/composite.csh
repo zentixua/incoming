@@ -121,7 +121,10 @@ void main() {
         if (x.a >= 0. && x.a < .998) {
             stands = face(d); veil = x.a;
             vec4 a = beforeFace(uv, min(stands, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
-            own = a.rgb + x.a * (own - a.rgb); others = x.rgb * (a.a - c.a); parted = true;
+            // Matter that shines white is seen through such a cloud wherever its face is, and no darker than it is alone: the front volume knows no fire, and divided by it a burning ball stood
+            // grey while the cloud before it gave way. Over white is only what is white hot (march.csh: HOTTER)
+            float blaze = smoothstep(1., 1.3, c.r / max(1. - c.a, 1e-3)) * (1. - c.a); vec3 whole = own;
+            own = a.rgb + x.a * (own - a.rgb); others = x.rgb * (a.a - c.a); own += blaze * max(whole - own - (MODE.y == 1 ? pow(others, vec3(2.2)) : others), 0.); parted = true;
         }
     }
     if (c.a < .999) for (int k = 1; k >= 0; k--) if (flame[k].a > .004) {       // the further first. What is behind a flame shows through it, and only what is before it hides it
