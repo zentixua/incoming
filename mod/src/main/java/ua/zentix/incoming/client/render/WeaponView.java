@@ -28,7 +28,7 @@ public final class WeaponView {
             LARGE.put(w, switch (w) {
                 case DRONE -> new View(w, 125, 40, 0, false);
                 case LOITER -> new View(w, 125, 35, 0, false);
-                case MISSILE -> new View(w, 125, 30, 28, false);
+                case MISSILE -> new View(w, 125, 25, 0, false);
                 case ROCKET -> new View(w, 130, 20, 0, false);
                 case BUNKER -> new View(w, 140, 40, 0, true);
                 case NUKE -> new View(w, 95, 8, 0, false);
@@ -92,11 +92,17 @@ public final class WeaponView {
             pose.translate(x + w / 2f, y + h / 2f, 100);
             // flat in depth: a long body turned to the viewer must not come out through what is drawn over it
             pose.mulPose(new Matrix4f().scaling(s, -s, s * 0.2f));
+            // … but lit as the round body it is: the flattening is not for the normals
+            pose.last().normal().scaling(1, -1, 1);
             pose.translate(-(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2, 0);
             pose.mulPose(turn);
             RenderSystem.setShaderLights(KEY, FILL);
+            // presentation: charcoal paint disappears on the dark panel, so the panel's lamp is stronger for it
+            float lamp = weapon == WeaponType.DRONE || weapon == WeaponType.BUNKER ? 1.7f : 1.1f;
+            RenderSystem.setShaderColor(lamp, lamp, lamp, 1);
             parts(pose, new WeaponModels.Buffers().into(g.bufferSource(), LightTexture.FULL_BRIGHT));
             g.flush();
+            RenderSystem.setShaderColor(1, 1, 1, 1);
             Lighting.setupFor3DItems();
             pose.popPose();
         }

@@ -14,6 +14,7 @@
 #                         (about 0.7 GB an hour), else no sound
 #   tools/dev_client.sh cmd '<command>' …      chat commands in order (without the slash): tp @s 3514 73 -2298 55 -2
 #   tools/dev_client.sh hud on|off              F1
+#   tools/dev_client.sh ui '<words>' …          the map's console: the sandbox's `ui` words (devtest UiScene), places from the player
 #   tools/dev_client.sh smoke on|off            log every smoke source twice a second ("DEV smoke": kind, age, bounds,
 #                                               selected, sample age, clumps and their masses; the puff fill): a cloud's pop by source
 #   tools/dev_client.sh watch on|off            log every frame whose upper screen jumps in luminance ("DEV pop": a
@@ -53,7 +54,7 @@ need_running() { running || { echo "dev client is not running (tools/dev_client.
 # The java a rigLaunch script runs (its jdb redefines classes): the last quoted .../bin/java on its exec line
 rig_java() { sed -n "s/^exec env .* '\([^']*\/bin\/java\)' .*/\1/p" "$1"; }
 
-# One line to the dev client (DevHands: cmd, reload, shot, hud, press, diag, age, skip, watch, smoke), waits for its answer; prints it, code 1 on "error"
+# One line to the dev client (DevHands: cmd, ui, reload, shot, hud, press, diag, age, skip, watch, smoke), waits for its answer; prints it, code 1 on "error"
 hand() {
   local id done t=0 res limit=${2:-300}
   id=$(date +%s%N); mkdir -p "$DEV/inbox"
@@ -222,6 +223,7 @@ c=${1:-}; shift || true
 case "$c" in
   start) [ $# -ge 1 ] || { echo "start <save> [--from <world dir>]" >&2; exit 2; }; start "$@" ;;
   cmd) need_running; for a in "$@"; do hand "cmd $a" || exit 1; done ;;
+  ui) need_running; for a in "$@"; do hand "ui $a" || exit 1; done ;;
   hud) need_running; hand "hud ${1:-off}" ;;
   swap) need_running; swap ;;
   reload) need_running; reload ;;

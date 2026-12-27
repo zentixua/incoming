@@ -20,7 +20,7 @@ import java.util.concurrent.CompletableFuture;
  * hour from the time the dust lies there (or from now, once it does), orange: within a day, yellow: sickness within a day.
  * Only a ground burst's plume; black rain after a city's fires is not foretold.
  * <p>
- * The bands are a picture in world cells of one or two screen pixels, computed off the render thread for the view with a
+ * The bands are a picture in world cells of a half to one interface pixel, computed off the render thread for the view with a
  * margin; until a new one is ready the last stays where it belongs.
  */
 public final class FalloutLayer {
@@ -73,7 +73,7 @@ public final class FalloutLayer {
      * @param ground the same on the ground's clock
      */
     public void draw(GuiGraphics g, MapProjection map, int left, int top, int right, int bottom, Detonation d, Object source, double air, double ground, long tick) {
-        double cell = Math.pow(2, Mth.clamp(Math.ceil(Math.log(1 / map.k()) / Math.log(2)), 0, 12));
+        double cell = Math.pow(2, Mth.clamp(Math.floor(Math.log(1 / map.k()) / Math.log(2)), 0, 12));
         double x0 = map.worldX(left), x1 = map.worldX(right), z0 = map.worldZ(top), z1 = map.worldZ(bottom);
         boolean live = !Double.isNaN(air);
         Key want = new Key(source, cell, live ? tick / REFRESH : 0);

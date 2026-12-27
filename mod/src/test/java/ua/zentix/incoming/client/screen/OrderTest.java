@@ -14,9 +14,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.map.MapTarget;
+import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.WeaponType;
@@ -29,8 +31,8 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** A remote may hold more than this world allows: the map opens with what will really fly. */
-class MapFireReadinessTest {
+/** The order the map opens with: what this world allows, at the place already picked, whatever the remote was left in. */
+class OrderTest {
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
@@ -72,6 +74,31 @@ class MapFireReadinessTest {
             assertNull(order.problem(Vec3.ZERO, new Vec3(20, 0, 20)));
             assertNotNull(order.problem(Vec3.ZERO, null), "no target");
             assertNotNull(order.problem(Vec3.ZERO, new Vec3(IncomingConfig.SERVER.mapRange.get() + 1, 0, 0)), "out of range");
+        } finally {
+            detached.set(null, previous);
+            MapTarget.reset();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TargetMode.class, names = {"AIRCRAFT", "PLAYER", "MAP"})
+    void nobodyPickedMeansThePlaceAlreadyPicked(TargetMode left) throws Exception {
+        Minecraft client = mock(Minecraft.class);
+        client.level = mock(ClientLevel.class);
+        when(client.level.dimension()).thenReturn(Level.OVERWORLD);
+        Field detached = Order.class.getDeclaredField("detached");
+        detached.setAccessible(true);
+        Object previous = detached.get(null);
+        try (var minecraft = mockStatic(Minecraft.class)) {
+            minecraft.when(Minecraft::getInstance).thenReturn(client);
+            MapTarget.set(client.level, new MapTarget.Place(20, 20));
+            detached.set(null, Loadout.DEFAULT.withMode(left));
+            MapScreen map = new MapScreen();
+            var packet = MapScreen.class.getDeclaredMethod("packet");
+            packet.setAccessible(true);
+            C2S.Fire order = (C2S.Fire) packet.invoke(map);
+            assertEquals(Loadout.DEFAULT.withMode(TargetMode.MAP), order.loadout());
+            assertEquals(20, order.aim().orElseThrow().point().x);
         } finally {
             detached.set(null, previous);
             MapTarget.reset();

@@ -88,7 +88,7 @@ public class MapScreen extends Screen {
     /** A look nearer than this, blocks, is not taken for a target when the map opens. */
     private static final double NEAR_LOOK = 16;
     /** Weapon slot, order panel, its model's height, flight list. */
-    private static final int SLOT = 26, ORDER_W = 136, MODEL_H = 46, FLIGHTS_W = 136, MODEL_UP = 6;
+    private static final int SLOT = 26, ORDER_W = 136, MODEL_H = 46, FLIGHTS_W = 136, MODEL_UP = 6, LEGEND_H = 54;
     private static final int BG = 0xFF0E1512, SPREAD_FILL = 0x46E23220;
     /** Hold: the server's own three seconds and a little for the way there. */
     private static final int HOLD = NuclearReview.HOLD_TICKS + 2;
@@ -132,7 +132,9 @@ public class MapScreen extends Screen {
     private final Map<Integer, FalloutLayer> traces = new HashMap<>();
     private final FalloutLayer forecast = new FalloutLayer("forecast");
     private PushButton launch, callOff;
-    private int orderX, orderY, orderH, stripY;
+    private int orderX, orderY, orderH, stripY, legendX, legendY, legendW;
+    /** Panels over the map in this frame (x0, y0, x1, y1): words of the map keep out of them. */
+    private final List<int[]> panels = new ArrayList<>();
     @Nullable
     private PopupMenu menu;
     @Nullable
@@ -288,6 +290,24 @@ public class MapScreen extends Screen {
         launch.fill(!holding ? -1 : (float) held / HOLD);
         callOff.visible = !ClientFlights.all().isEmpty();
         callOff.setY(Ui.MARGIN + 6 + flightGroups().size() * 21);
+        panels.clear();
+        panels.add(new int[]{Ui.MARGIN, stripY, left(), stripY + slots.size() * SLOT + 8});
+        panels.add(new int[]{orderX, orderY, orderX + ORDER_W, height - Ui.MARGIN});
+        if (callOff.visible) panels.add(new int[]{flightsX(), Ui.MARGIN, flightsX() + flightsWidth(), callOff.getY() + Ui.H + Ui.MARGIN});
+        legendW = legendWidth();
+        legendX = orderX - legendW - Ui.MARGIN;
+        legendY = height - Ui.MARGIN - LEGEND_H;
+        if (legendW > 0) panels.add(new int[]{legendX, legendY, legendX + legendW, height - Ui.MARGIN});
+    }
+
+    /** Words of the map at the first of {@code tops} where they are whole on the screen and clear of the panels; moved sideways off the screen's edge. */
+    private void say(GuiGraphics g, Component text, int cx, int color, int... tops) {
+        int half = font.width(text) / 2 + 2, x = Mth.clamp(cx, half, Math.max(half, width - half));
+        for (int y : tops) {
+            if (y < 2 || y > height - 11 || panels.stream().anyMatch(p -> x + half > p[0] && x - half < p[2] && y + 10 > p[1] && y - 1 < p[3])) continue;
+            Ui.label(g, text, x, y, color);
+            return;
+        }
     }
 
     private int flightsX() {
@@ -820,7 +840,9 @@ public class MapScreen extends Screen {
         if (at != null && order.player().isEmpty() && order.craft().isEmpty() && !(nuclear && contour("ball") * scale > 5)) MapSymbols.cross(g, at[0], at[1]);
         launchPlace(g, map, mouseX, mouseY);
 
-        MapSymbols.arrow(g, own[0], own[1], p.getViewYRot(partial), Ui.WHITE);
+        int[] away = edge(own[0], own[1]);
+        if (away == null) MapSymbols.arrow(g, own[0], own[1], p.getViewYRot(partial), Ui.WHITE);
+        else pointer(g, away, own, Ui.WHITE);
         captions(g, me, own, aim, at, mouseX, mouseY);
     }
 
@@ -884,11 +906,11 @@ public class MapScreen extends Screen {
     private void zoneNames(GuiGraphics g, int[] at) {
         for (String k : new String[]{"glass", "burn", "psi5"}) {
             double r = contour(k);
-            int px = (int) Math.round(r * scale), y = k.equals("psi5") ? at[1] + px + 5 : at[1] - px - 12;
-            // the ring's top off the screen: its name goes to the bottom, if that is seen
-            if (y < 2 && !k.equals("psi5")) y = at[1] + px + 5;
-            if (px < 14 || y < 2 || y > height - 11) continue;
-            Ui.label(g, Component.translatable("incoming.map.zone." + k, Ui.distance(r)), at[0], y, Ui.WHITE);
+            int px = (int) Math.round(r * scale), over = at[1] - px - 12, under = at[1] + px + 5;
+            if (px < 14) continue;
+            Component name = Component.translatable("incoming.map.zone." + k, Ui.distance(r));
+            if (k.equals("psi5")) say(g, name, at[0], Ui.WHITE, under, over);
+            else say(g, name, at[0], Ui.WHITE, over, under);
         }
     }
 
@@ -1000,12 +1022,14 @@ public class MapScreen extends Screen {
         Component threat = threat(me), said = threat != null ? threat
                 : nuclear ? struck ? Component.translatable("incoming.map.you_hit", Ui.distance(way)) : Ui.distance(way)
                 : struck ? Component.translatable("incoming.map.you_hit_near") : Component.translatable("incoming.map.you");
-        if (inside(own)) Ui.label(g, said, own[0], own[1] + (nuclear || threat != null ? -17 : 8), struck || threat != null ? Ui.BAD : Ui.WHITE);
+        int[] edge = edge(own[0], own[1]), mine = edge == null ? own : edge;
+        boolean up = nuclear || threat != null;
+        say(g, edge != null && aim != null && !struck && threat == null ? Ui.distance(way) : said, mine[0], struck || threat != null ? Ui.BAD : Ui.WHITE,
+                mine[1] + (up ? -17 : 8), mine[1] + (up ? 8 : -17));
         if (at == null) return;
         if (!nuclear && order.player().isEmpty() && order.craft().isEmpty() && inside(at)) {
             int r = Math.max(9, (int) Math.round(spreadBlocks() * scale));
-            int y = at[1] + r + 5;
-            Ui.label(g, Ui.distance(way), at[0], y > height - 12 ? at[1] + 12 : y, Ui.WHITE);
+            say(g, Ui.distance(way), at[0], Ui.WHITE, at[1] + r + 5, at[1] - r - 13, at[1] + 12);
         }
         if (menu == null && !dragging && onMap(mouseX, mouseY) && near(at, mouseX, mouseY)) {
             List<Component> lines = new ArrayList<>();
@@ -1134,23 +1158,29 @@ public class MapScreen extends Screen {
         }
     }
 
-    /** What the bands of fallout mean; only while there are any. */
-    private void legend(GuiGraphics g) {
+    private static final String[] LEGEND = {"hour", "day", "sick"};
+
+    /** Width of the legend; 0 while there is no fallout to explain. */
+    private int legendWidth() {
         boolean plume = order.nuclear() && !order.airBurst() && aimPoint().isPresent() && IncomingConfig.SERVER.nukeFallout.get()
                 || ClientNuclear.detonations().stream().anyMatch(a -> a.d.fallout() && a.d.falloutModel().surfaceFraction() > 0);
-        if (!plume) return;
-        String[] keys = {"hour", "day", "sick"};
+        if (!plume) return 0;
+        int w = font.width(Component.translatable("incoming.map.fallout")) + 14;
+        for (String k : LEGEND) w = Math.max(w, font.width(Component.translatable("incoming.map.fallout." + k)) + 27);
+        return w;
+    }
+
+    /** What the bands of fallout mean; only while there are any. */
+    private void legend(GuiGraphics g) {
+        if (legendW == 0) return;
         int[] colors = {FalloutLayer.RED, FalloutLayer.ORANGE, FalloutLayer.YELLOW};
-        Component title = Component.translatable("incoming.map.fallout");
-        int w = font.width(title) + 14;
-        for (String k : keys) w = Math.max(w, font.width(Component.translatable("incoming.map.fallout." + k)) + 27);
-        int x = orderX - w - Ui.MARGIN, y = height - Ui.MARGIN - 54;
-        Ui.panel(g, x, y, w, 54);
-        g.drawString(font, title, x + 7, y + 6, Ui.DIM);
+        int x = legendX, y = legendY;
+        Ui.panel(g, x, y, legendW, LEGEND_H);
+        g.drawString(font, Component.translatable("incoming.map.fallout"), x + 7, y + 6, Ui.DIM);
         for (int i = 0; i < 3; i++) {
             g.fill(x + 7, y + 17 + i * 11, x + 15, y + 25 + i * 11, Ui.BLACK);
             g.fill(x + 8, y + 18 + i * 11, x + 14, y + 24 + i * 11, colors[i]);
-            g.drawString(font, Component.translatable("incoming.map.fallout." + keys[i]), x + 19, y + 17 + i * 11, Ui.WHITE);
+            g.drawString(font, Component.translatable("incoming.map.fallout." + LEGEND[i]), x + 19, y + 17 + i * 11, Ui.WHITE);
         }
     }
 

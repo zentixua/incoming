@@ -22,7 +22,7 @@ import java.util.List;
  * {@code click:x,y}, {@code menu:x,y}, {@code hover:x,y} in interface units, {@code hold} and {@code release} the launch
  * key, {@code enter}, {@code lang:ru_ru}, {@code gui:4}.
  */
-final class UiScene {
+public final class UiScene {
     private static final String WORDS = "ui on|<weapon> [count: spread: kt: air carrier at: via: from: view: scale: player: click: menu: hover: hold release enter lang: gui:]";
     /** The scripted launch key. */
     private static boolean pressed;
@@ -37,7 +37,7 @@ final class UiScene {
         }
     }
 
-    static void show(Minecraft mc, Vec3 site, List<String> args) {
+    public static void show(Minecraft mc, Vec3 site, List<String> args) {
         if (args.getFirst().equals("on")) {
             for (String a : args.subList(1, args.size())) act(mc, a);
             return;
@@ -59,8 +59,7 @@ final class UiScene {
                 case "via" -> MapTarget.add(mc.level, place(site, pair(v)));
                 case "from" -> MapTarget.setLaunch(mc.level, place(site, pair(v)));
                 case "player" -> player = v;
-                case "air", "carrier" -> {}
-                default -> act(mc, a);
+                default -> {}
             }
         }
         MapTarget.set(mc.level, place(site, at));
@@ -83,6 +82,7 @@ final class UiScene {
         field("viewZ", site.z + view[1]);
         field("scale", scale);
         hover(mc, 200, 4);
+        for (String a : args.subList(1, args.size())) if (a.matches("(click|menu|hover|lang|gui):.*|hold|release|enter")) act(mc, a);
     }
 
     private static void act(Minecraft mc, String a) {
