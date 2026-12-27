@@ -107,20 +107,20 @@ class FireballLightTest {
 
     @Test
     void theVeilCopyMatchesTheShader() throws IOException {
-        String composite = Files.readString(SHADERS.resolve("core/fx_pall_composite.fsh"));
+        String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
         assertTrue(composite.contains("const float FLASH_VEIL = " + (float) NukePall.FLASH_VEIL + ";"), "NukePall.veilPeak copies flashVeil");
         assertTrue(composite.contains("float k = FLASH_VEIL * 31.4 / (th * th)"));
     }
 
     @Test
     void theEyesVeilStaysOffTheBallAndOutOfTheNight() throws IOException {
-        String composite = Files.readString(SHADERS.resolve("core/fx_pall_composite.fsh"));
-        assertTrue(composite.contains("vec3 veil = flashVeil(dir0, behind) * PallFlash.y;"), "the veil by day only");
+        String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
+        assertTrue(composite.contains("vec3 veil = flashVeil(dir, behind) * PallFlash.y;"), "the veil by day only");
         assertTrue(composite.contains("max(behind, smoothstep(disc * 1.02, disc * 1.25, theta))"),
                 "in the eye: over the shell and smoke, never over the ball's own disc");
         assertTrue(composite.contains("return min(veil, vec3(FLASH_VEIL_PEAK));") && composite.contains("const float FLASH_VEIL_PEAK = 0.3;"),
                 "under the ball's on-screen brightness: its pattern stays readable");
-        assertTrue(composite.contains("laid.rgb += held * (1.0 - shown) * flashAmber(dir0);"),
+        assertTrue(composite.contains("laid.rgb += held * (1.0 - shown) * flashAmber(dir);"),
                 "the amber dome is ball light: only the sky under it dims");
     }
 
@@ -135,10 +135,10 @@ class FireballLightTest {
     void aWorldFarAboveWhiteWashesTowardWhiteNotNeon() throws IOException {
         String pall = Files.readString(SHADERS.resolve("include/pall.glsl"));
         GlslFunction over = GlslFunction.parse(pall, "pallOverWhite");
-        String composite = Files.readString(SHADERS.resolve("core/fx_pall_composite.fsh"));
+        String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
         String heat = Files.readString(SHADERS.resolve("core/fx_heat.fsh"));
         String lighting = body(composite, "vec3 ballLitWorld(");
-        int cross = lighting.indexOf("lit += vec3(CROSS"), wash = lighting.indexOf("lit = pallWashWhite(lit);"), display = lighting.indexOf("vec3 shown = ");
+        int cross = lighting.indexOf("lit += vec3(PALL_CROSS"), wash = lighting.indexOf("lit = pallWashWhite(lit);"), display = lighting.indexOf("vec3 shown = ");
         assertTrue(cross >= 0 && cross < wash && wash < display, "the nuclear world: CROSS, then the wash, then the display");
         assertTrue(heat.contains("lit += vec3(CROSS * max(dot(lit, LUMA) - 1.0, 0.0));") && !heat.contains("pallWashWhite(lit"),
                 "conventional world light keeps its look (a few whites at most)");

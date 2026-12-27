@@ -1,9 +1,9 @@
 package ua.zentix.incoming.client.far;
 
+import ua.zentix.incoming.client.fx.smoke.SmokeOptics;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.fx.smoke.SmokeGrid;
 
 import java.io.IOException;
 import java.util.Locale;
@@ -131,7 +131,7 @@ class EyeInSmokeTest {
         if (w2 < 1e-12) return Math.abs(d) < SIGMA ? 0 : 1;
         double w = Math.sqrt(w2), t0 = d * a / w2, r2 = d * d * b * b / w2;
         double tau = E / (2 * Math.PI * SIGMA * SIGMA) * Math.exp(-r2 / (2 * SIGMA * SIGMA)) * SIGMA / w * Math.sqrt(Math.PI / 2)
-                * (1 + SmokeGrid.erf(w * t0 / (Math.sqrt(2) * SIGMA)));
+                * (1 + SmokeOptics.erf(w * t0 / (Math.sqrt(2) * SIGMA)));
         return Math.exp(-tau);
     }
 }

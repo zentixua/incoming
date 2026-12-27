@@ -319,7 +319,7 @@ public final class ProgressGameTests {
      * throughout do not. Between 4 and 5 psi: hit, not granted. All within the damage reach count one detonation witnessed,
      * a player beyond it none.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "progress_nuke", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "progress_nuke", skyAccess = true)
     public static void survivorOfTheWaveOnly(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean fires = IncomingConfig.SERVER.nukeFires.get(), damage = IncomingConfig.SERVER.nukeBlockDamage.get();

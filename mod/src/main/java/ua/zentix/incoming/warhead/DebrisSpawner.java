@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.entity.DebrisEntity;
 import ua.zentix.incoming.entity.WreckPart;
 import ua.zentix.incoming.nuclear.model.CraterModel;
@@ -24,7 +24,7 @@ import java.util.UUID;
  * client's particles from the same laws ({@code BlastEffects}).
  * <ul>
  * <li><b>Ground</b>: the crater's kept clods — the clod share {@value #BOULDER_SHARE} (est.) of its ejected mass (crater volume
- * {@link CraterModel#chargeVolume} × {@value #SOIL_KG_M3} kg/m³ bulk soil) in pieces of a block ({@value #SOIL_KG_M3} kg), thrown by the
+ * {@link CraterModel#chargeVolume} × 1600 kg/m³ bulk soil) in pieces of a block (1600 kg), thrown by the
  * Housen law ({@link EjectaLaw}); an intact cohesive face gives chips. Water gives none.</li>
  * <li><b>A craft hit</b> throws the craft's own blocks as chips (at most {@value #CRAFT_CHIPS}, est.), never ground.</li>
  * <li><b>The weapon's own parts</b> that survive its blast ({@link WreckPart#survivors}: an engine, a light wing set, a motor tube),
@@ -41,7 +41,7 @@ public final class DebrisSpawner {
      * Share of the crater's ejected mass in clods (soil, as the client's nearby clods, {@code BlastTarget.Matter}: est.), each kept
      * block standing for a block's worth of them, and the bulk soil density (dry, kg/m³).
      */
-    static final double BOULDER_SHARE = 0.5, SOIL_KG_M3 = 1600;
+    static final double BOULDER_SHARE = 0.5;
     /** Craft blocks one hit throws as chips (est.). */
     static final int CRAFT_CHIPS = 4;
     /** Share of the charge's energy (TNT 4.184 MJ/kg) a surviving part takes as kinetic energy (est.), and the fastest it flies, m/s. */
@@ -161,7 +161,7 @@ public final class DebrisSpawner {
 
     /** The hit craft's own blocks at {@code at} as chips, at most {@code n}, thrown up to 0.4/0.7 blocks/tick (est.); nothing if its plot is not ready. */
     private static int craft(ServerLevel level, Vec3 at, int n, StrikeRules rules, @Nullable UUID owner, RandomSource r) {
-        List<BlockPos> cells = SubLevels.plotBlocksAt(level, at);
+        List<BlockPos> cells = Craft.plotBlocksAt(level, at);
         int out = 0;
         for (BlockPos cell : cells) {
             if (!Terrain.ready(level, cell)) continue;

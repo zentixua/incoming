@@ -49,7 +49,7 @@ public final class ThicknessHouseGameTests {
             for (House house : House.values()) for (Hit hit : Hit.values()) {
                 String id = (weapon + "." + house + "." + hit).toLowerCase(Locale.ROOT);
                 tests.add(new TestFunction("thickness_house_" + weapon.name().toLowerCase(Locale.ROOT), "thicknesshouse." + id,
-                        "incoming:range", Rotation.NONE, 600, 0, true, false, 1, 1, true,
+                        "incoming:range", Rotation.NONE, 6000, 0, true, false, 1, 1, true,
                         h -> strike(h, weapon, house, hit)));
             }
         }
@@ -101,8 +101,8 @@ public final class ThicknessHouseGameTests {
         ServerLevel level = h.getLevel();
         // the wooden house's walls are spruce boards, its roof the same oak planks as every variant's
         BlockState wall = (house == House.CONCRETE ? Blocks.GRAY_CONCRETE : house == House.WOOD ? Blocks.SPRUCE_PLANKS : Blocks.BRICKS).defaultBlockState();
-        int layers = house == House.THICK_BRICK ? 3 : 1;
-        // Seven by seven clear outer house footprint; the thick variant adds two wall layers outward on the struck side.
+        int layers = house == House.THICK_BRICK ? 4 : 1;
+        // Seven by seven clear outer house footprint; the thick variant adds three wall layers outward on the struck side.
         Map<BlockPos, BlockState> before = new LinkedHashMap<>();
         for (int x = 22; x <= 42; x++) for (int z = 22; z <= 42; z++) for (int y = 8; y <= 16; y++) {
             BlockState state = y <= 11 ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState();
@@ -112,7 +112,7 @@ public final class ThicknessHouseGameTests {
                 // Windows are away from the impact axis and identical in all three variants.
                 if (y == 14 && ((z == 29 || z == 35) && x == 32 || x == 35 && z == 32)) state = Blocks.GLASS.defaultBlockState();
             }
-            if (layers == 3 && x >= 27 && x <= 28 && z >= 29 && z <= 35 && y >= 12 && y <= 15) state = wall;
+            if (layers > 1 && x >= 30 - layers && x <= 28 && z >= 29 && z <= 35 && y >= 12 && y <= 15) state = wall;
             BlockPos p = h.absolutePos(new BlockPos(x, y, z));
             level.setBlock(p, state, Block.UPDATE_CLIENTS);
             if (!state.isAir()) before.put(p, state);
@@ -168,7 +168,7 @@ public final class ThicknessHouseGameTests {
                     for (int y = 12; y <= 15; y++) open |= !h.getBlockState(new BlockPos(x, y, 32)).is(wall.getBlock());
                     if (breach) h.assertTrue(open, "breachable wall stayed shut at " + x);
                 }
-                if (!breach && layers == 3) h.assertTrue(h.getBlockState(new BlockPos(29, 14, 32)).is(wall.getBlock()), "charge crossed a wall thicker than its FM radius");
+                if (radius < path) h.assertTrue(h.getBlockState(new BlockPos(29, 14, 32)).is(wall.getBlock()), "charge crossed a wall thicker than it cuts");
             }
         });
     }

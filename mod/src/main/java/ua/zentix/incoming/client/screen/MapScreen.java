@@ -23,7 +23,7 @@ import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.model.ImpactPreview;
-import ua.zentix.incoming.util.Visibility;
+import ua.zentix.base.api.Visibility;
 import ua.zentix.incoming.client.hud.ClientFlights;
 import ua.zentix.incoming.client.hud.HudDraw;
 import ua.zentix.incoming.client.map.MapPlayers;

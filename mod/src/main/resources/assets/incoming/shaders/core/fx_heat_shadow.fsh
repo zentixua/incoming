@@ -1,7 +1,6 @@
 #version 150
 
 #moj_import <incoming:pall.glsl>
-#moj_import <incoming:mushroom.glsl>
 #moj_import <incoming:scene.glsl>
 #moj_import <incoming:heat.glsl>
 

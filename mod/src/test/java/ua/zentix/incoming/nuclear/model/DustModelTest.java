@@ -70,7 +70,7 @@ class DustModelTest {
                         double t = (i + 0.5) * dt, x = t / positive;
                         want += DustModel.flux(rho, u0 * (1 - x) * Math.exp(-x), front * t, threshold) * dt;
                     }
-                    assertEquals(want, DustModel.soil(kpa, along, positive, threshold), 1e-12 * want, psi + " psi, " + along + ", " + threshold);
+                    assertEquals(want, DustModel.soil(kpa, along, positive, threshold, 0), 1e-12 * want, psi + " psi, " + along + ", " + threshold);
                     if (want > 0) checked++;
                 }
             }
@@ -205,7 +205,7 @@ class DustModelTest {
     }
 
     /**
-     * Dust rising at once behind a nuclear front ({@link DustModel#prompt}): near ground zero the wind is far above ten thresholds —
+     * Dust rising at once behind a nuclear front ({@link DustModel.Place#prompt}): near ground zero the wind is far above ten thresholds —
      * suspension, no delay (Mirels); farther out saltation carries a large share and develops over {@link DustModel#SALTATION_S}
      * (the dust-wall foot thickens behind the front). Over hard ground ({@link DustModel.Surface#PAVED}) only debris dust rises:
      * far less than over soil near ground zero, where soil dominates.
@@ -213,8 +213,8 @@ class DustModelTest {
     @Test
     void nuclearDustRisesPromptlyOnlyNearGroundZero() {
         DustModel.Surface soil = DustModel.Surface.REFERENCE;
-        assertTrue(DustModel.prompt(100, 0, 15, soil) > 0.99, "15 kt at 100 m: suspension");
-        assertTrue(DustModel.prompt(2000, 0, 15, soil) < 0.6, "15 kt at 2 km: mostly saltation");
+        assertTrue(new DustModel.Place(100, 0, 15, true, 20_000).prompt(soil) > 0.99, "15 kt at 100 m: suspension");
+        assertTrue(new DustModel.Place(2000, 0, 15, true, 20_000).prompt(soil) < 0.6, "15 kt at 2 km: mostly saltation");
         for (double r : new double[]{300, 600, 1000}) {
             double paved = DustModel.column(r, 0, 15, true, 20_000, DustModel.Surface.PAVED).mass();
             double ref = DustModel.column(r, 0, 15, true, 20_000, soil).mass();

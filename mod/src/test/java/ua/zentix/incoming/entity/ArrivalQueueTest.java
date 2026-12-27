@@ -50,6 +50,20 @@ class ArrivalQueueTest {
         assertEquals(12.0, x.getLast(), 2.0, "a tick behind the server at most");
     }
 
+    /** The body must be at the target as the blast comes: the server detonates in the tick after the last position it sends. */
+    @Test
+    void lastDiveReachesTheTargetWithTheBlast() {
+        ArrivalQueue q = new ArrivalQueue(); double x = 0, sent = 0;
+        for (int t = 0; t < 140; t++) {
+            if (t % 7 != 3) q.add(at(sent += 2));
+            if (t % 7 == 4) q.add(at(sent += 2));
+            q.diving(t >= 60);
+            double was = x; x = q.next(x, 64, 0, 0, 0).x();
+            if (t > 60) assertTrue(x - was > 1.7 && x - was < 2.5, t + ": " + (x - was));
+        }
+        assertEquals(sent + 2, x, .6);
+    }
+
     @Test
     void missedTickGoesOnByLastStep() {
         even(play(1, 1, 0, 2, 1, 1, 1), 0.11);

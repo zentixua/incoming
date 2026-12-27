@@ -4,7 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 
 import java.util.ArrayList;
 import java.util.List;

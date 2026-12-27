@@ -8,7 +8,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.entity.IcbmEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
@@ -70,8 +70,8 @@ public final class FlightStatus {
             }
         } else if (t instanceof Target.OfSubLevel s) {
             kind = S2C.Flight.TARGET_AIRCRAFT;
-            SubLevelAccess sub = SubLevels.containing(p.level(), s.plotPos());
-            String n = sub == null ? null : SubLevels.name(sub);
+            SubLevelAccess sub = Craft.containing(p.level(), s.plotPos());
+            String n = sub == null ? null : Craft.name(sub);
             name = n == null ? "" : n;
         }
         if (name.length() > S2C.Flight.MAX_NAME) name = name.substring(0, S2C.Flight.MAX_NAME);

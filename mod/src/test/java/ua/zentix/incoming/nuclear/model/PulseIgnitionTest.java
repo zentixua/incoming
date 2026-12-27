@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.blast.law.FuelBall;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.strike.WeaponType;
 
@@ -40,8 +41,8 @@ class PulseIgnitionTest {
      */
     @Test
     void droneAndMissileFireballs() {
-        double drone = FuelFireball.exposure(FuelFireball.ballKg(WeaponType.DRONE.spec().fuelAtImpact()));
-        double missile = FuelFireball.exposure(FuelFireball.ballKg(WeaponType.MISSILE.spec().fuelAtImpact()));
+        double drone = FuelBall.exposure(FuelBall.ballKg(WeaponType.DRONE.spec().fuelAtImpact()));
+        double missile = FuelBall.exposure(FuelBall.ballKg(WeaponType.MISSILE.spec().fuelAtImpact()));
         assertEquals(8.4, drone, 0.2);
         assertEquals(17.5, missile, 0.3);
         double grass = PulseIgnition.share(drone, PulseIgnition.Fuel.GRASS);

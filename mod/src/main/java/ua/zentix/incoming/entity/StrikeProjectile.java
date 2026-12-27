@@ -18,14 +18,15 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.flight.ChunkHold;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.entity.flight.TargetAreaHold;
@@ -36,7 +37,7 @@ import ua.zentix.incoming.util.Relief;
 import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.guidance.Mission;
 import ua.zentix.incoming.guidance.Route;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import ua.zentix.incoming.util.Local;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.util.TerrainSurvey;
@@ -512,7 +513,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
      * heading ({@link Route#flown}): a missile launched away from its target or round a sharp corner turns on hundreds of
      * blocks, which the legs alone leave out of its time to impact and its range.
      */
-    protected final double pathToAim() {
+    protected double pathToAim() {
         Vec3 aim = tracker == null ? position() : tracker.point();
         double flown = pathTo(aim);
         return route != null && !route.finished() ? flown : Math.max(position().distanceTo(aim), flown);
@@ -990,10 +991,19 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /**
      * Target area should tick ({@link TargetAreaHold}): at most {@link #AREA_TICK_LEAD} ticks to impact, or projectile
-     * already waiting for area at surface where outside-world path ended. Earlier it only loads.
+     * already waiting for the area (off-world path ended at the surface, or held at the target): a held projectile's
+     * time to impact stands still. Earlier it only loads.
      */
     protected boolean targetAreaTicks() {
-        return grounded != null || etaTicks() <= AREA_TICK_LEAD;
+        return grounded != null || areaWait > 0 || etaTicks() <= AREA_TICK_LEAD;
+    }
+
+    /**
+     * Flying past the target to come back to it ({@code Autopilot.Reapproach}): near it, but not arriving. Its area only
+     * loads until the return, so an off-world projectile does not stop to wait for it.
+     */
+    protected boolean flyingPast() {
+        return false;
     }
 
     /**
@@ -1301,9 +1311,12 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         boolean onTarget = onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad;
         if (onTarget && armed() && Terrain.readyAlong(level, pos, aim)) {
             // Snapping to a nearby point still crosses every block between the entity and that point.
-            Vec3 contact = blockContact(level, pos, aim);
-            impact(level, contact != null ? burst(level, contact, dir) : aim, null);
-            return false;
+            Vec3 contact = blockContact(level, pos, aim), beyond = contact == null ? beyond(level, aim, dir) : null;
+            if (beyond == null) {
+                impact(level, contact != null ? burst(level, contact, dir) : aim, null);
+                return false;
+            }
+            flyOn(beyond);
         }
         if (exhausted()) {
             // Self-destruct: failed to reach target. Nuclear warhead does not detonate far from target — only body/fuel.
@@ -1366,11 +1379,56 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     /** Blocks the body punched through after its first contact ({@link #burst}): they break with its explosion. */
     private List<BlockPos> holed = List.of();
 
+    /** How far behind a point in open air a round looks for what it flies into, blocks. */
+    private static final double BEYOND = 64;
+
+    /** The place of the order before this round's own miss and scatter; null: unknown. */
+    @Nullable
+    private Vec3 ordered;
+    /** That place hangs in open air itself: an air burst was asked for. Null: its chunks were not there to tell. */
+    @Nullable
+    private Boolean orderedAloft;
+
+    /** The place of the order before this round's miss and scatter; {@code aloft}: {@link #hangs} for it if already known. */
+    public void ordered(ServerLevel level, Vec3 at, @Nullable Boolean aloft) {
+        ordered = at;
+        orderedAloft = aloft != null ? aloft : hangs(level, at);
+    }
+
+    /** Whether nothing solid and no water is within a block of a place; null while its chunks are not ready. */
+    @Nullable
+    public static Boolean hangs(ServerLevel level, Vec3 at) {
+        if (!Terrain.readyAround(level, at, 3)) return null;
+        return level.noCollision(null, AABB.ofSize(at, 2, 2, 2))
+                && level.clip(new ClipContext(at, at.add(0, -1, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty())).getType() == HitResult.Type.MISS;
+    }
+
+    /**
+     * What stands behind {@code aim} on the round's way when the aim hangs in open air though the order did not: the round's own miss
+     * ({@link WeaponSpec.Route#miss}) or scatter shifted it off a wall, and an impact fuze fires on matter, not on a point. Null: the aim lies on
+     * something, the order was a place in the air or a target the round still follows, or nothing stands there.
+     */
+    @Nullable
+    private Vec3 beyond(ServerLevel level, Vec3 aim, Vec3 dir) {
+        Target target = tracker.target();
+        if (nuclear != null || !(target instanceof Target.Point || target instanceof Target.Ground || target instanceof Target.Sighted && !tracker.inSight())) return null;
+        if (!Boolean.TRUE.equals(hangs(level, aim))) return null;
+        if (orderedAloft == null && ordered != null) orderedAloft = hangs(level, ordered);
+        if (Boolean.TRUE.equals(orderedAloft)) return null;
+        return blockContact(level, aim, Terrain.readyUntil(level, aim, aim.add(dir.scale(BEYOND))));
+    }
+
+    /** The round goes on to {@code point}, straight behind the one it was sent to. */
+    protected void flyOn(Vec3 point) {
+        mission().chase(tracker.point().distanceTo(point));
+        settleAim(point);
+    }
+
     /** First contact on an already chunk-checked segment, in world coordinates (Sable returns plot coordinates). */
     @Nullable
     private Vec3 blockContact(ServerLevel level, Vec3 from, Vec3 to) {
         BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
-        return hit.getType() == HitResult.Type.MISS ? null : SubLevels.toWorld(level, hit.getLocation());
+        return hit.getType() == HitResult.Type.MISS ? null : ua.zentix.base.api.Craft.toWorld(level, hit.getLocation());
     }
 
     /**
@@ -1398,13 +1456,13 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             return false;
         }
         Vec3 pos = position();
-        boolean near = onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad + 48;
-        if (near && !aimAreaReady(level, aim)) {
+        boolean near = onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad + 48, ready = !near || aimAreaReady(level, aim);
+        if (!ready && !flyingPast()) {
             // Await area loading (ticket acquired on approach).
             return waitForAimArea(aim);
         }
-        if (onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad) {
-            // Target area ticks (otherwise waiting above): reenter at target — VirtualFlights does it this tick.
+        if (ready && onFinalLeg() && pos.distanceTo(aim) <= speed + reachPad) {
+            // Target area ticks (otherwise waiting above or flying past): reenter at target — VirtualFlights does it this tick.
             moveAlong(level, aim, dir);
             arrived = true;
             return true;
@@ -1784,6 +1842,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** This client tick's position from queue; empty — predict on credit from last received position ({@link ArrivalQueue}). */
     private void clientLerp() {
+        arrivals.diving(flightPhase() == FlightPhase.TERMINAL);
         ArrivalQueue.Sample s = arrivals.next(getX(), getY(), getZ(), getYRot(), getXRot());
         if (clientRail()) return;
         if (s != null) lerpPositionAndRotationStep(1, s.x(), s.y(), s.z(), s.yRot(), s.xRot());
@@ -1853,6 +1912,8 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         areaWait = tag.getInt("area_wait");
         mission = readMission(tag);
         grounded = Nbt.getVec(tag, "grounded");
+        ordered = Nbt.getVec(tag, "ordered");
+        orderedAloft = tag.contains("ordered_aloft") ? tag.getBoolean("ordered_aloft") : null;
         readyTicks = tag.getInt("ready_ticks");
         entityData.set(DATA_RAIL, tag.contains("rail_of") ? Optional.of(BlockPos.of(tag.getLong("rail_of"))) : Optional.empty());
         entityData.set(DATA_RAIL_CELL, tag.getInt("rail_cell"));
@@ -1888,6 +1949,8 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         tag.putInt("area_wait", areaWait);
         tag.put("mission", mission().save());
         if (grounded != null) Nbt.putVec(tag, "grounded", grounded);
+        if (ordered != null) Nbt.putVec(tag, "ordered", ordered);
+        if (orderedAloft != null) tag.putBoolean("ordered_aloft", orderedAloft);
         tag.putInt("ready_ticks", readyTicks);
         entityData.get(DATA_RAIL).ifPresent(at -> {
             tag.putLong("rail_of", at.asLong());

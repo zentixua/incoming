@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.plume;
 
+import ua.zentix.base.api.BlackBody;
 /**
  * Engine plume at one altitude — {@link FlameModel} output: one record for the nearby jet ({@code PlumeRenderer}) and distant
  * light ({@code FarFlightView}), so the same plume spans the render boundary. Metres (= blocks) aft along the axis from the nozzle exit.

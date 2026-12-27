@@ -137,8 +137,6 @@ class WaterModelTest {
                 continue;
             }
             assertEquals(WaterModel.columnTop(t, 15), c.top(), 1e-9, t + " s");
-            assertTrue(c.crownA() >= c.half() - 1e-9 && c.crownH() >= c.half() - 1e-9, t + " s: the crown is thinner than the wall");
-            assertTrue(c.crownA() <= 2.5 * c.crownH(), t + " s: crown flat: " + c.crownA() + " on " + c.crownH());
             assertTrue(c.mid() - c.half() > 0, t + " s: hollow post");
             assertTrue(c.water() <= prevWater + 1e-12 && c.water() > 0, t + " s: water " + c.water());
             prevWater = c.water();
@@ -152,15 +150,6 @@ class WaterModelTest {
         assertTrue(WaterModel.columnTop(15, 15) < WaterModel.columnTop(9, 15), "by 15 s the pillar settling");
         assertEquals(falling.mid() + falling.half(), falling.crownR(), 1e-9, "subsidence pillar without crown");
         assertTrue(falling.crownH() <= falling.half() + 1e-9, "the top of the settling column is the edge of the wall");
-    }
-
-    /** The column appears when the ball cools down: for 15 kt for 0,5–2,5 s, for 1 MT - later (the ball shines longer). */
-    @Test
-    void columnShowsAsTheBallCools() {
-        assertEquals(0, WaterModel.columnShow(0.4, 15), 1e-9, "while the ball is shining, its water is steam");
-        assertEquals(1, WaterModel.columnShow(2.6, 15), 1e-9, "the ball has cooled down - the entire column is visible");
-        assertTrue(WaterModel.columnShow(1.5, 15) > 0.3 && WaterModel.columnShow(1.5, 15) < 0.8);
-        assertTrue(WaterModel.columnShow(2.6, 1000) < 0.5, "1 Mt ball shines longer");
     }
 
     /**

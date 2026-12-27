@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import ua.zentix.sandbox.FrameClock;
 
 /**
  * Trailer plan recording: 60 frames per second of video, frame k is exactly the moment {@code k·step()} tick from the beginning of plan
@@ -170,7 +171,7 @@ final class Recorder implements SoundEventListener {
 
     /** Mod path filter (air, obstacles): [volume, high share]; without filter - [1, 1]. */
     private static String lowpass(SoundInstance s) {
-        if (s instanceof ua.zentix.incoming.client.sound.SoundFilters.Muffled m) {
+        if (s instanceof ua.zentix.scene.sound.SoundFilters.Muffled m) {
             return String.format(Locale.ROOT, "[%.3f,%.3f]", m.lowpassGain(), m.lowpassHighs());
         }
         return "[1,1]";

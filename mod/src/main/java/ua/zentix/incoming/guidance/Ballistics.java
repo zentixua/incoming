@@ -2,8 +2,8 @@ package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.strike.Article;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.StandardAtmosphere;
 
 /**
  * Unpowered flight by ticks: gravity, quadratic drag relative to air at standard-atmosphere altitude density, and

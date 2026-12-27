@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 
 import java.util.List;
 import java.util.UUID;

@@ -2,7 +2,6 @@ package ua.zentix.incoming.compat;
 
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
-import net.minecraft.Util;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -39,6 +38,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
@@ -107,6 +108,24 @@ public final class VoxyLods {
      * 3.5 MiB a tick, 70 MiB/s of sections at 20 TPS (about 7.7 MB/s on the wire at {@link #WIRE_RATIO}).
      */
     static final int STOCK_BYTES = 7 << 19;
+    /**
+     * Chunks a player gets in a tick at most. Voxy builds the mesh of each anew on every core it has, some 26 ms of a laptop's processor a chunk (RTX 4060 laptop, a city under 15 kt,
+     * 26.12.2026: 13 911 chunks in 26 s held all cores at 91-99 % for ten seconds, 8 FPS).
+     */
+    static final int CHUNKS_A_TICK = 12;
+    /**
+     * And while that processor is full: in the first seconds of the same strike 14 of its 16 threads were busy, the frame waited for a core and ran a third slower on it (26.12.2026).
+     * What stood tallest still goes, and the rest is made up for as soon as there is room (est.).
+     */
+    static final int CHUNKS_AT_LEAST = 4;
+    /** So many reports in a row of a full processor, half a second each or more: it is no longer a strike's first seconds but a slow machine, and the far city may not wait for minutes (est.). */
+    static final int FULL_AT_MOST = 8;
+    /** Most a tick while the player's processor has cores to spare: from the sixth second on half of that laptop's had nothing to do, and the towers of the far city still waited (est.). */
+    static final int CHUNKS_AT_MOST = 48;
+    /** The pace grows below the first and falls above the second load of the player's processor, percent ({@link C2S.LodBatchReceived#load}). */
+    private static final int SPARE = 70, FULL = 85;
+    /** Side of a square of chunks sent together, as a power of two: its neighbours share meshes, which are then built once and not for each of them. */
+    static final int TILE = 3;
     /** Section bytes one pump task writes before it yields the event loop to other connections and game packets. */
     static final int PUMP_BYTES = 256 * 1024;
     /**
@@ -116,8 +135,15 @@ public final class VoxyLods {
     static final int REMEMBERED = C2S.VoxyStale.REMEMBERED;
     /** Maximum waiting player queue size; this does not bound bytes already handed to the connection. */
     static final long QUEUE_BYTES = 48L << 20;
+    /**
+     * How full of it {@link #room} still asks for chunks, and how full for those where something tall has fallen. At {@link #CHUNKS_A_TICK} a city's wave fills it for tens of seconds, and
+     * what does not fit is lost for good: the rest is for chunks larger than was thought and for those still being built. Grass and soot may not take the room of falling towers.
+     */
+    static final long ASKED_BYTES = 16L << 20, FALLEN_BYTES = 40L << 20;
     /** Estimated chunk size (for {@link #room}): 24 sections with palettes and surface light — ~40 KB before compression. */
     static final int CHUNK_BYTES = 40 * 1024;
+    /** From so many waiting chunks on their own mean size counts: a city's copies are of 10 KB. */
+    private static final int ENOUGH = 64;
     /**
      * Maximum LSS-overwritten chunks a player can report per second: each costs a disk header read or a read and copy;
      * the client itself reports at most {@link C2S.VoxyStale#PER_TICK} per tick; excess reports are dropped.
@@ -210,9 +236,24 @@ public final class VoxyLods {
         /** Chunks not sent again since the minute report: same bytes as the last queued ({@link #offer}). */
         long repeats;
 
+        /** Chunks a tick now. */
+        private volatile float pace = CHUNKS_A_TICK;
+        /** Reports in a row of a full processor. Event loop. */
+        private int full;
+
+        /** Event loop: the player's processor is {@code load} percent busy; -1: not known. */
+        void loaded(int load) {
+            if (load < 0) return;
+            full = load > FULL ? full + 1 : 0;
+            if (load < SPARE) pace = Math.clamp(pace * 1.4f, CHUNKS_A_TICK, CHUNKS_AT_MOST);
+            else if (full == 0 || full > FULL_AT_MOST) pace = Math.max(pace > CHUNKS_A_TICK && full > 0 ? pace * .7f : pace, CHUNKS_A_TICK);
+            else pace = pace > CHUNKS_A_TICK ? Math.max(pace * .7f, CHUNKS_A_TICK) : CHUNKS_AT_LEAST;
+        }
+
         /** Server thread, every tick: top up the event loop's stock and let it send. Never waits for the network. */
         void drain() {
-            stockUp();
+            if (queue.isEmpty()) pace = CHUNKS_A_TICK;
+            stockUp((int) pace);
             if (!stock.isEmpty()) schedulePump();
         }
 
@@ -225,16 +266,67 @@ public final class VoxyLods {
             });
         }
 
-        /** Server thread. */
         void stockUp() {
-            for (Iterator<S2C.VoxyChunk> q = queue.values().iterator(); q.hasNext() && stockBytes.get() < STOCK_BYTES; ) {
-                S2C.VoxyChunk packet = q.next();
-                q.remove();
-                bytes -= packet.sections().length;
-                stock.add(packet);
-                stockBytes.addAndGet(packet.sections().length);
+            stockUp(Integer.MAX_VALUE);
+        }
+
+        /** Server thread: up to {@code most} chunks, square by square ({@link #TILE}): first where the tallest thing to the player's eye has fallen, then the nearest. */
+        private void stockUp(int most) {
+            while (most > 0 && !queue.isEmpty() && stockBytes.get() < STOCK_BYTES) {
+                long tile = firstTile();
+                for (Iterator<Map.Entry<Long, S2C.VoxyChunk>> q = queue.entrySet().iterator(); q.hasNext() && most > 0 && stockBytes.get() < STOCK_BYTES; ) {
+                    Map.Entry<Long, S2C.VoxyChunk> e = q.next();
+                    if (tile(e.getKey()) != tile) continue;
+                    S2C.VoxyChunk packet = e.getValue();
+                    q.remove();
+                    fallen.remove((long) e.getKey());
+                    bytes -= packet.sections().length;
+                    stock.add(packet);
+                    stockBytes.addAndGet(packet.sections().length);
+                    most--;
+                }
             }
         }
+
+        private static long tile(long chunk) {
+            return ChunkPos.asLong(ChunkPos.getX(chunk) >> TILE, ChunkPos.getZ(chunk) >> TILE);
+        }
+
+        /** Of the waiting chunks' squares, the one where something has fallen that stood tallest to the player's eye; where nothing has, the nearest; of equal ones, the one that waits longest. */
+        private long firstTile() {
+            long best = 0, least = Long.MAX_VALUE;
+            double most = 0;
+            for (long chunk : queue.keySet()) {
+                int fell = fallen.get(chunk);
+                if (fell == 0 && most > 0) continue;
+                long tile = tile(chunk);
+                if (fell > 0) {
+                    double seen = fell / Math.max(1, Math.hypot(ChunkPos.getX(chunk) - atX, ChunkPos.getZ(chunk) - atZ));
+                    if (seen > most) {
+                        most = seen;
+                        best = tile;
+                    }
+                    continue;
+                }
+                long dx = ChunkPos.getX(tile) - (atX >> TILE), dz = ChunkPos.getZ(tile) - (atZ >> TILE), far = dx * dx + dz * dz;
+                if (far < least) {
+                    least = far;
+                    best = tile;
+                }
+            }
+            return best;
+        }
+
+        /** By how many blocks a chunk's top has fallen since the player last got it, whichever of its copies is the one that waits. */
+        private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap fallen = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+
+        void fell(long chunk, int blocks) {
+            if (fallen.size() >= REMEMBERED) fallen.clear();
+            fallen.put(chunk, Math.max(blocks, fallen.get(chunk)));
+        }
+
+        /** Chunk the player is in. */
+        private int atX, atZ;
 
         long stockBytes() {
             return stockBytes.get();
@@ -244,6 +336,7 @@ public final class VoxyLods {
         void clear() {
             queue.clear();
             last.clear();
+            fallen.clear();
             bytes = 0;
             for (S2C.VoxyChunk packet; (packet = stock.poll()) != null; ) stockBytes.addAndGet(-packet.sections().length);
         }
@@ -348,7 +441,7 @@ public final class VoxyLods {
     }
 
     /** Built copy: recipient and earliest world tick for delivery ({@code notBefore}). */
-    private record Built(ResourceKey<Level> dimension, long chunk, @Nullable byte[] data, List<UUID> to, long notBefore) {}
+    private record Built(ResourceKey<Level> dimension, long chunk, @Nullable byte[] data, List<UUID> to, long notBefore, int lowered) {}
 
     /** The connection's viewer, for acknowledgements handled on its network thread. */
     private static final AttributeKey<Viewer> VIEWER = AttributeKey.valueOf("incoming:voxy_lods");
@@ -358,8 +451,13 @@ public final class VoxyLods {
     private final ConcurrentLinkedQueue<Built> built = new ConcurrentLinkedQueue<>();
     /** Built copies whose time has not yet come (heavy-zone copies wait for the wave front). */
     private final List<Built> held = new ArrayList<>();
+    private long heldBytes;
+    /** By how many blocks a loaded chunk's top has fallen, told right before its {@link #send}. */
+    private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap fell = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
     /** Copies being built (their queue space is already reserved for {@link #room}). */
     private int building;
+    /** The last of each chunk's copies being built, by world. Server thread. */
+    private final Map<ResourceKey<Level>, Map<Long, CompletableFuture<Void>>> last = new HashMap<>();
     private long nextReport;
 
     /** For {@link ModAttachments#VOXY_LODS}: on the main world, non-persistent. */
@@ -375,17 +473,33 @@ public final class VoxyLods {
     }
 
     /**
-     * How many more chunks can be delivered now: space in the fullest queue of this world's Voxy players, estimated using
-     * {@link #CHUNK_BYTES}; no players — {@link Integer#MAX_VALUE}.
+     * How many more chunks can be delivered now: space in the fullest queue of this world's Voxy players, by the size of
+     * those waiting there, {@link #CHUNK_BYTES} while they are few; no players — {@link Integer#MAX_VALUE}.
      */
     public static int room(ServerLevel level) {
+        return room(level, ASKED_BYTES);
+    }
+
+    /** The same for chunks where something tall has fallen ({@link #fell}) and those held for the front. */
+    public static int fallenRoom(ServerLevel level) {
+        return room(level, FALLEN_BYTES);
+    }
+
+    /** The top of a loaded chunk, whose {@link #send} comes next, has fallen by {@code blocks} where it fell most: its copy goes before those of grass and soot. Server thread. */
+    static void fell(ServerLevel level, long chunk, int blocks) {
+        VoxyLods v = get(level.getServer());
+        if (v.levels.contains(level.dimension())) v.fell.put(chunk, blocks);
+    }
+
+    private static int room(ServerLevel level, long full) {
         VoxyLods v = get(level.getServer());
         long free = Long.MAX_VALUE;
         for (Map.Entry<UUID, Viewer> e : v.viewers.entrySet()) {
-            if (e.getValue().dimension == level.dimension()) free = Math.min(free, QUEUE_BYTES - e.getValue().bytes);
+            Viewer viewer = e.getValue();
+            if (viewer.dimension == level.dimension()) free = Math.min(free, (full - viewer.bytes - v.heldBytes - (long) v.building * CHUNK_BYTES) / (viewer.queue.size() < ENOUGH ? CHUNK_BYTES : viewer.bytes / viewer.queue.size()));
         }
         if (free == Long.MAX_VALUE) return Integer.MAX_VALUE;
-        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, free / CHUNK_BYTES - v.building - v.held.size()));
+        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, free));
     }
 
     /**
@@ -413,11 +527,23 @@ public final class VoxyLods {
         send(level, chunk, Long.MIN_VALUE, player);
     }
 
+    /**
+     * Threads that build the copies: two, and they give way to all others. A nuclear wave changes a city's thousands of chunks within seconds, and in the game's own pool they held every
+     * core, so that the frame and the server's tick waited.
+     */
+    private static final Executor BUILDERS = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "Incoming far copies");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+
     private static void send(ServerLevel level, ChunkAccess chunk, long notBefore, @Nullable UUID only) {
         VoxyLods v = get(level.getServer());
         if (!v.levels.contains(level.dimension())) return;
         ChunkPos pos = chunk.getPos();
         boolean loaded = chunk instanceof LevelChunk;
+        int lowered = chunk instanceof LodSections.DiskCopy d ? d.lowered : v.fell.remove(pos.toLong());
         List<UUID> to = new ArrayList<>();
         Set<ServerPlayer> seeing = loaded ? new HashSet<>(level.getChunkSource().chunkMap.getPlayers(pos, false)) : Set.of();
         for (ServerPlayer p : level.players()) {
@@ -428,16 +554,29 @@ public final class VoxyLods {
         }
         if (to.isEmpty()) return;
         ResourceKey<Level> dim = level.dimension();
+        // a chunk's copies go out in the order they were asked for: an older one still being built would undo a newer one
+        Map<Long, CompletableFuture<Void>> last = v.last.computeIfAbsent(dim, d -> new HashMap<>());
+        CompletableFuture<Void> before = last.get(pos.toLong());
+        if (before != null && before.isDone()) before = null;
         if (loaded) {
-            v.enqueue(level.getServer(), new Built(dim, pos.toLong(), LodSections.ofLoaded(level, chunk), to, notBefore));
+            Built now = new Built(dim, pos.toLong(), LodSections.ofLoaded(level, chunk), to, notBefore, lowered);
+            if (before == null && v.built.isEmpty()) {
+                v.enqueue(level.getServer(), now);
+                return;
+            }
+            v.building++;
+            if (before == null) v.built.add(now);
+            else last.put(pos.toLong(), before.thenRun(() -> v.built.add(now)));
             return;
         }
         boolean sky = level.dimensionType().hasSkyLight();
         v.building++;
-        CompletableFuture.supplyAsync(() -> LodSections.ofCopy(chunk, sky), Util.backgroundExecutor()).whenComplete((data, error) -> {
+        CompletableFuture<Void> start = before == null ? CompletableFuture.completedFuture(null) : before;
+        last.put(pos.toLong(), start.thenApplyAsync(x -> LodSections.ofCopy(chunk, sky), BUILDERS).handle((data, error) -> {
             if (error != null) Incoming.LOG.warn("Voxy LOD of changed chunk {} not built", pos, error);
-            v.built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore));
-        });
+            v.built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore, lowered));
+            return null;
+        }));
     }
 
     /** 64-bit fingerprint of a chunk's bytes: CRC32C in the high half, {@code Arrays.hashCode} in the low, the length mixed in. */
@@ -456,6 +595,7 @@ public final class VoxyLods {
         ServerLevel level = server.getLevel(b.dimension);
         if (level != null && level.getGameTime() < b.notBefore) {
             held.add(b);
+            heldBytes += b.data.length;
             return;
         }
         S2C.VoxyChunk packet = new S2C.VoxyChunk(b.dimension.location(), ChunkPos.getX(b.chunk), ChunkPos.getZ(b.chunk), b.data);
@@ -464,6 +604,7 @@ public final class VoxyLods {
             Viewer viewer = viewers.get(id);
             if (viewer == null || viewer.dimension != b.dimension) continue;
             viewer.offer(b.chunk, packet, print);
+            if (b.lowered > 0 && viewer.queue.containsKey(b.chunk)) viewer.fell(b.chunk, b.lowered);
         }
     }
 
@@ -477,12 +618,14 @@ public final class VoxyLods {
         if (!held.isEmpty()) {
             List<Built> due = new ArrayList<>(held);
             held.clear();
+            heldBytes = 0;
             for (Built b : due) enqueue(server, b);
         }
         for (Built b; (b = built.poll()) != null; ) {
             building--;
             if (b.data != null) enqueue(server, b);
         }
+        for (Map<Long, CompletableFuture<Void>> world : last.values()) world.values().removeIf(CompletableFuture::isDone);
         levels.clear();
         for (Iterator<Map.Entry<UUID, Viewer>> it = viewers.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Viewer> entry = it.next();
@@ -503,6 +646,8 @@ public final class VoxyLods {
                 viewer.staleBudget = STALE_PER_SECOND;
                 if (LodDiag.ON) viewer.diagSecond(p.getGameProfile().getName(), p.connection.latency());
             }
+            viewer.atX = p.chunkPosition().x;
+            viewer.atZ = p.chunkPosition().z;
             viewer.drain();
         }
         long now = server.getTickCount();
@@ -526,8 +671,12 @@ public final class VoxyLods {
         Channel channel = context.connection().channel();
         Viewer viewer = channel.attr(VIEWER).get();
         if (viewer == null) return;
-        if (channel.eventLoop().inEventLoop()) viewer.acknowledged(packet.id());
-        else channel.eventLoop().execute(() -> viewer.acknowledged(packet.id()));
+        Runnable then = () -> {
+            viewer.loaded(packet.load());
+            viewer.acknowledged(packet.id());
+        };
+        if (channel.eventLoop().inEventLoop()) then.run();
+        else channel.eventLoop().execute(then);
     }
 
     /** The client reported whether it renders Voxy, into which the mod ingests chunks. Server thread. */

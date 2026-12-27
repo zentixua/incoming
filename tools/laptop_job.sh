@@ -18,7 +18,7 @@
 # ends with "laptop_job <name>: memory ceiling … reached", instead of the kernel picking a victim on the whole laptop.
 # Ceilings from measured unit peaks (journal, 14 days to 20.11, RAM + swap): GameTest, sweeps, builds and GPU jobs at most
 # 9.5 + 1.5 GB (a 7 h GameTest run) and 8.8 + 4.2 GB (a GPU sandbox with a shader pack), so 10 GB + 4 GB swap;
-# --full (the whole pack: prod_client.py, look gate; ≈12 GB, runs alone) 20 GB + 4 GB; --soft its client's own
+# --full (a copy of a whole pack: prod_client.py; ≈12 GB, runs alone) 20 GB + 4 GB; --soft its client's own
 # (soft_gl.sh soft_mem_cap) without swap. INCOMING_JOB_MEM=<size> (INCOMING_JOB_SWAP) sets MemoryMax (MemorySwapMax) for one job.
 #
 # No job queue: one session works on visuals and GPU at a time, enforced by the GPU lease
@@ -29,11 +29,15 @@
 #            directory): shared machine. If caller exits (timeout, lost session) while job waits for game, job never starts (code 75).
 #            His game started while the job runs (polled every second) stops the job: "Artem's game started at T: job
 #            stopped", code 75. A lost GPU (gpu_lost: nvidia-smi does not answer) refuses with code 69
+#            A fault of the card in the kernel log (NVIDIA Xid) while the job runs stops it the same way, code 69: work after
+#            a fault can turn a recovered card into one that only a reboot brings back
+#            The laptop runs in the balanced power mode for the job and gets the owner's mode back at stop (power_mode.sh);
+#            a mode that changed on the way is said in the output: its numbers do not count
 #   --light  same as no flag: immediate, no lease (GameTest, build, server need no GPU)
 #   --soft   vanilla client (tools/soft_gl.sh: shared GPU slot or CPU): immediate, no lease, idle CPU priority (CPUWeight=idle:
 #            Artem's game and every normal process go first), memory capped (soft_gl.sh soft_mem_cap) without swap; a CPU client keeps running while Artem plays
-#   --full   the whole pack (prod_client.py, look gate; with any mode but --soft): the larger memory ceiling; only with
-#            --acceptance (a final take: acceptance clip, page media, a measurement only the pack gives), refused (2) without
+#   --full   a copy of a whole pack (prod_client.py; with any mode but --soft): the larger memory ceiling; only with
+#            --acceptance (said on purpose: a fault reported from a pack, or filming with one), refused (2) without
 #            it; every such take is a `take <epoch> <task> <name>` row in the load log, and the job prints the task's count
 set -euo pipefail
 
@@ -52,6 +56,8 @@ fi
 # It also removes the job's own TMPDIR (only one under agents-tmp: never a caller's)
 if [ "${1:-}" = --account ]; then
   set +e
+  # the owner's power mode comes back however the job ended (a killed job too)
+  [ -n "${TMPDIR:-}" ] && "$(dirname "$(readlink -f "$0")")/power_mode.sh" end "$TMPDIR/power-was" 2>/dev/null
   case "${TMPDIR:-}" in */agents-tmp/incoming-job-*) rm -rf -- "$TMPDIR" ;; esac
   cg=$(cut -d: -f3 /proc/self/cgroup 2>/dev/null | head -n 1)
   us=$(awk '$1 == "usage_usec" { print $2 }' "/sys/fs/cgroup$cg/cpu.stat" 2>/dev/null)
@@ -114,6 +120,8 @@ if [ "${1:-}" = --in-unit ]; then
   # session lease renews while it holds the lock
   tree=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
   gpu_client_hold "$INCOMING_GPU_OWNER" "$tree" "job $name" || exit $?
+  power="$tree/tools/power_mode.sh"; power_was="${TMPDIR:-/tmp}/power-was"
+  "$power" begin "$power_was" && power_ok=1 || power_ok=
   # Artem's game started during the job (19.11: a GPU run measured frame times while he watched a replay): poll every
   # second, stop the whole job (its own process group: TERM, KILL after 10 s) and say so; the job ends with 75.
   # The service stops whatever else is left in its group when this script exits
@@ -121,19 +129,31 @@ if [ "${1:-}" = --in-unit ]; then
   "$@" &
   job=$!
   set +m
-  code=
+  # faults of the card since the job started: one follower of the kernel log, stopped with this script's unit
+  faults="${TMPDIR:-/tmp}/card-faults-$$"
+  journalctl --dmesg --follow --lines=0 --output=short-iso --grep='NVRM: Xid' > "$faults" 2>/dev/null &
+  follower=$!
+  code= unwatched=
   while kill -0 "$job" 2>/dev/null; do
-    if artem_playing; then
-      echo "$name: Artem's game started at $(date +%T): job stopped"
+    why=
+    if grep -qs Xid "$faults"; then why="the card failed: $(grep -m 1 Xid "$faults")"; code=69
+    elif artem_playing; then why="Artem's game started at $(date +%T)"; code=75; fi
+    if [ -n "$why" ]; then
+      echo "$name: $why: job stopped"
       kill -TERM -- "-$job" 2>/dev/null
       for _ in $(seq 100); do kill -0 -- "-$job" 2>/dev/null || break; sleep 0.1; done
       kill -KILL -- "-$job" 2>/dev/null
-      code=75
       break
     fi
+    if [ -n "$power_ok" ] && ! "$power" check "$power_was"; then power_ok=; fi
+    if [ -z "$unwatched" ] && ! kill -0 "$follower" 2>/dev/null; then unwatched=1; echo "$name: the kernel log cannot be followed: card faults will not stop this job"; fi
     sleep "${INCOMING_GAME_POLL:-1}"
   done
+  # the fault may have ended the job itself before the next look
+  if [ -z "$code" ] && grep -qs Xid "$faults"; then echo "$name: the card failed: $(grep -m 1 Xid "$faults"): job ended with it"; code=69; fi
+  kill "$follower" 2>/dev/null; rm -f "$faults"
   wait "$job"; rc=$?
+  "$power" end "$power_was"
   [ -n "$code" ] || code=$rc
   lease_renew "$INCOMING_GPU_OWNER" "$tree" || true
   exit $code
@@ -149,11 +169,11 @@ case "${1:-}" in --gpu) mode=gpu; shift ;; --light) mode=light; shift ;; --soft)
 acceptance=; [ -n "$full" ] && [ "${1:-}" = --acceptance ] && { acceptance=1; shift; }
 [ $# -ge 3 ] && [ "$2" = "--" ] || { echo "usage: $0 [--gpu [--wait]|--light|--soft] [--full --acceptance] <name> -- <command …> | --status | --ceiling <mode>" >&2; exit 2; }
 name=$1; shift 2
-# A whole-pack take is a final take, never the look loop (look skill, "Iterate in the dev client"): it states so with
+# A whole pack is no test of the mod (AGENTS.md) and never the look loop (look skill, "Iterate in the dev client"): the job says it is meant with
 # --acceptance, and each one that starts is counted for its task in the load log (`take` rows)
 if [ -n "$full" ]; then
   if [ -z "$acceptance" ]; then
-    echo "laptop_job $name: a whole-pack job is a final take (an acceptance clip, page media, or a measurement only the pack gives: frame cost under his pack, a bug only the pack shows): add --acceptance. A look change iterates in the dev client in seconds (tools/dev_client.sh, client-scenario.md)" >&2
+    echo "laptop_job $name: a whole pack is for a fault reported from it or for filming; speed and looks are judged without it (AGENTS.md, The mod is tested by itself). For those add --acceptance. A look change iterates in the dev client in seconds (tools/dev_client.sh, client-scenario.md)" >&2
     exit 2
   fi
 fi

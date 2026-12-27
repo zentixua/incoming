@@ -11,7 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.Optional;
@@ -174,8 +174,8 @@ public sealed interface Target permits Target.Point, Target.Ground, Target.OfEnt
 
         @Override
         public Optional<Vec3> resolve(ServerLevel level) {
-            if (!SubLevels.isInPlot(level, plotPos)) return Optional.empty();
-            return Optional.of(SubLevels.toWorld(level, plotPos));
+            if (!Craft.isInPlot(level, plotPos)) return Optional.empty();
+            return Optional.of(Craft.toWorld(level, plotPos));
         }
 
         @Override

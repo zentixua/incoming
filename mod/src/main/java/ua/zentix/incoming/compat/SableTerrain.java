@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
+import ua.zentix.base.api.Craft;
 
 /**
  * Ruins written directly into sections ({@code RuinPlan}), for Sable craft physics. Sable 2.0.5–2.0.6 keeps a copy of world
@@ -38,7 +39,7 @@ public final class SableTerrain {
         if (!present()) return false;
         var pos = chunk.getPos();
         Vec3 centre = new Vec3(pos.getMiddleBlockX(), (level.getMinBuildHeight() + level.getMaxBuildHeight()) / 2.0, pos.getMiddleBlockZ());
-        return !SubLevels.near(level, centre, 8 + NEAR + (level.getMaxBuildHeight() - level.getMinBuildHeight()) / 2.0).isEmpty();
+        return !Craft.near(level, centre, 8 + NEAR + (level.getMaxBuildHeight() - level.getMinBuildHeight()) / 2.0).isEmpty();
     }
 
     /** A chunk position changed outside {@code LevelChunk.setBlockState}: Sable updates its copy. */

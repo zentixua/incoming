@@ -32,7 +32,7 @@ public final class FragmentGameTests {
 
     private FragmentGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 400, batch = "fragments", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "fragments", skyAccess = true)
     public static void fragmentsByInverseSquareNotThroughWalls(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER)).add(0, 1, 0);

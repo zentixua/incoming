@@ -3,7 +3,9 @@
     "fragment": "incoming:fx_water",
     "samplers": [
         { "name": "Sampler0" },
-        { "name": "Sampler1" }
+        { "name": "Sampler1" },
+        { "name": "Sampler2" },
+        { "name": "Sampler3" }
     ],
     "uniforms": [
         { "name": "InvProj", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
@@ -13,6 +15,9 @@
         { "name": "Haze", "type": "float", "count": 4, "values": [ 0.0, 1000000000.0, 2000000000.0, 0.0 ] },
         { "name": "Pixel", "type": "float", "count": 1, "values": [ 0.001 ] },
         { "name": "Pack", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "Shift", "type": "float", "count": 2, "values": [ 0.0, 0.055 ] },
+        { "name": "Near", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "Known", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
         { "name": "Ring0", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 1.0 ] },
         { "name": "Ring1", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 1.0 ] },
         { "name": "Ring2", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 1.0 ] },

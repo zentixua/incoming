@@ -12,8 +12,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.CameraLink;
@@ -88,7 +88,7 @@ public final class Sightings {
 
     /** Side {@code side} sees Sable craft {@code craft} now. */
     public static void spot(ServerLevel level, String side, SubLevelAccess craft, Source source) {
-        get(level).put(side, new Contact(craft.getUniqueId(), Objects.requireNonNullElse(SubLevels.name(craft), ""), Kind.AIRCRAFT, SubLevels.center(craft),
+        get(level).put(side, new Contact(craft.getUniqueId(), Objects.requireNonNullElse(Craft.name(craft), ""), Kind.AIRCRAFT, Craft.center(craft),
                 level.getGameTime(), source));
     }
 
@@ -158,8 +158,8 @@ public final class Sightings {
                 if (by != null) s.put(side, new Contact(other.getUUID(), other.getGameProfile().getName(), Kind.PLAYER,
                         other.position(), now, by));
             }
-            if (SubLevels.mayHaveCraftNear(level, viewer.position(), Sight.viewRange(viewer))) {
-                for (SubLevelAccess craft : SubLevels.near(level, viewer.position(), Sight.viewRange(viewer))) {
+            if (Craft.mayHaveCraftNear(level, viewer.position(), Sight.viewRange(viewer))) {
+                for (SubLevelAccess craft : Craft.near(level, viewer.position(), Sight.viewRange(viewer))) {
                     if (seesCraft(viewer, craft)) spot(level, side, craft, Source.EYES);
                 }
             }
@@ -186,7 +186,7 @@ public final class Sightings {
      * itself or nothing (eyes or own projectile camera). Loads no chunks.
      */
     public static boolean seesCraft(ServerPlayer viewer, SubLevelAccess craft) {
-        Vec3 center = SubLevels.center(craft);
+        Vec3 center = Craft.center(craft);
         if (!Sight.within(viewer, center)) return false;
         if (facing(viewer.getEyePosition(), viewer.getViewVector(1), center) && craftInSight(viewer.serverLevel(), viewer.getEyePosition(), craft, center)) {
             return true;
@@ -200,7 +200,7 @@ public final class Sightings {
         if (!Terrain.readyAlong(level, eye, center)) return false;
         BlockHitResult hit = level.clip(new ClipContext(eye, center, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, CollisionContext.empty()));
         if (hit.getType() == HitResult.Type.MISS) return true;
-        SubLevelAccess on = SubLevels.containing(level, hit.getLocation());
+        SubLevelAccess on = Craft.containing(level, hit.getLocation());
         return on != null && on.getUniqueId().equals(craft.getUniqueId());
     }
 

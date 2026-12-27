@@ -1,6 +1,7 @@
 package ua.zentix.incoming.sound;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.sound.Air;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

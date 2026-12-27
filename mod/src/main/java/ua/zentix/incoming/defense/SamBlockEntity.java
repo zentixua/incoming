@@ -130,11 +130,6 @@ public class SamBlockEntity extends BlockEntity {
         return lastHostile;
     }
 
-    /** Distance from the antenna to the nearest hostile track of the latest sweep, blocks; infinite without one. */
-    public double nearestHostile() {
-        return lastNearest;
-    }
-
     /** The sky above is blocked: the SAM does not fire (latest sweep). */
     public boolean covered() {
         return covered;

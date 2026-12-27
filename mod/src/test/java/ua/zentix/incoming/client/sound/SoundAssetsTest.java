@@ -1,11 +1,17 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.scene.sound.EchoMix;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.client.sounds.JOrbisAudioStream;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.sound.Ear;
+import ua.zentix.scene.sound.Envelope;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.Quarters;
+import ua.zentix.scene.sound.Rumble;
 import ua.zentix.incoming.client.nuclear.Deafness;
 import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -34,9 +40,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SoundAssetsTest {
     private static final String ASSETS = "/assets/incoming/";
     /** Angles of one explosion: the option selects one seed, so there are equal numbers of options. */
-    private static final List<String> PERSPECTIVES = List.of("blast.near", "blast.mid", "blast.far");
+    private static final List<String> PERSPECTIVES = List.of("explosion.near", "explosion.mid", "explosion.far");
     /** Explosions are played at the tick of the arrival of the front: the files are parsed in advance, without delay on the first sound. */
-    private static final List<String> PRELOAD = List.of("blast.near", "blast.mid", "blast.far", "blast.sub");
+    private static final List<String> PRELOAD = List.of("explosion.near", "explosion.mid", "explosion.far", "explosion.low");
 
     @Test
     void craterFireHasNoBakedFadeOrSilentLoopBoundary() throws IOException {
@@ -103,7 +109,7 @@ class SoundAssetsTest {
         }
         Quarters mid = new Quarters();
         mid.add(Math.PI / 4, Loudness.REF, 1, 1);
-        double ga = mid.volume(0, Loudness.Law.STRIKE, Loudness.ENGINE_LUFS), gb = mid.volume(1, Loudness.Law.STRIKE, Loudness.ENGINE_LUFS);
+        double ga = mid.volume(0, Loudness.Law.QUARTER, Loudness.ENGINE_LUFS), gb = mid.volume(1, Loudness.Law.QUARTER, Loudness.ENGINE_LUFS);
         for (int i = 0; i < loops.length; i++) {
             for (int j = i + 1; j < loops.length; j++) {
                 double[] cr = new double[size], ci = new double[size];
@@ -161,6 +167,31 @@ class SoundAssetsTest {
         return out;
     }
 
+    /** The blast library's own: {@code BlastSound} plays them. */
+    @Test
+    void explosionsOfTheLibraryAreWhole() throws IOException {
+        JsonObject json = JsonParser.parseReader(new InputStreamReader(open("/assets/zentix_effects/sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        for (String p : PRELOAD) {
+            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
+                String name = s.getAsJsonObject().get("name").getAsString();
+                try (InputStream in = open("/assets/zentix_effects/sounds/" + name.substring("zentix_effects:".length()) + ".ogg")) {
+                    assertEquals(1, vorbisChannels(in.readNBytes(4096)), name + ": channels");
+                }
+            }
+        }
+        for (String p : PERSPECTIVES) {
+            assertEquals(variants(json, PERSPECTIVES.get(0)), variants(json, p), "the options for angles are equal: " + p);
+            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
+                assertTrue(!s.isJsonObject() || !s.getAsJsonObject().has("weight"), p + ": weights are equal - otherwise the seed will select different records");
+            }
+        }
+        for (String p : PRELOAD) {
+            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
+                assertTrue(s.isJsonObject() && s.getAsJsonObject().has("preload") && s.getAsJsonObject().get("preload").getAsBoolean(), p + ": preload");
+            }
+        }
+    }
+
     @Test
     void everyEventHasMonoFiles() throws IOException {
         JsonObject json = JsonParser.parseReader(new InputStreamReader(open(ASSETS + "sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
@@ -181,17 +212,6 @@ class SoundAssetsTest {
         while (m.find()) registered.add(m.group(1));
         assertTrue(registered.size() > 30);
         assertEquals(registered, json.keySet(), "events ModSounds and sounds.json");
-        for (String p : PERSPECTIVES) {
-            assertEquals(variants(json, PERSPECTIVES.get(0)), variants(json, p), "the options for angles are equal: " + p);
-            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
-                assertTrue(!s.isJsonObject() || !s.getAsJsonObject().has("weight"), p + ": weights are equal - otherwise the seed will select different records");
-            }
-        }
-        for (String p : PRELOAD) {
-            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
-                assertTrue(s.isJsonObject() && s.getAsJsonObject().has("preload") && s.getAsJsonObject().get("preload").getAsBoolean(), p + ": preload");
-            }
-        }
         try (InputStream in = open(ASSETS + "sounds/credits.txt")) {
             assertTrue(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("freesound.org"));
         }
@@ -231,7 +251,7 @@ class SoundAssetsTest {
 
     /**
      * Files of motors and launches - the volume at which the client expects them ({@link Loudness#MOTOR_LUFS} for events
-     * {@code MOTOR} assembly, {@link Loudness#ROCKET_LAUNCH_LUFS} for launch rail exit of an MLRS projectile, {@link Loudness#ENGINE_LUFS} for
+     * {@code MOTOR} assembly, {@link EngineSound#ROCKET_LAUNCH_LUFS} for launch rail exit of an MLRS projectile, {@link Loudness#ENGINE_LUFS} for
      *  clap of a compartment and catapult): the file is quieter than the calculation - the volume rests on it earlier ceiling, and
      *  sounds the same louder (3.5.0: the impact of igniting the rocket and SAM is closer ~45 m to the launcher). The measure is the highest instantaneous
      *  volume EBU R128, at the hinges - in a circle, as in an assembly.
@@ -249,7 +269,7 @@ class SoundAssetsTest {
         Set<String> checked = new HashSet<>(motor);
         checked.addAll(oneShots);
         for (String ev : checked) {
-            double want = motor.contains(ev) ? ev.equals("rocket.launch") ? Loudness.ROCKET_LAUNCH_LUFS : Loudness.MOTOR_LUFS : Loudness.ENGINE_LUFS;
+            double want = motor.contains(ev) ? ev.equals("rocket.launch") ? EngineSound.ROCKET_LAUNCH_LUFS : Loudness.MOTOR_LUFS : Loudness.ENGINE_LUFS;
             for (JsonElement s : json.getAsJsonObject(ev).getAsJsonArray("sounds")) {
                 String name = s.isJsonObject() ? s.getAsJsonObject().get("name").getAsString() : s.getAsString();
                 String file = ASSETS + "sounds/" + name.substring("incoming:".length()) + ".ogg";
@@ -284,7 +304,7 @@ class SoundAssetsTest {
         for (JsonElement s : json.getAsJsonObject("blast.rumble").getAsJsonArray("sounds")) {
             String name = s.isJsonObject() ? s.getAsJsonObject().get("name").getAsString() : s.getAsString();
             String file = ASSETS + "sounds/" + name.substring("incoming:".length()) + ".ogg";
-            assertEquals(BlastSounds.RUMBLE_LUFS, momentaryMax(file, true), 0.5, file + ": volume, LUFS");
+            assertEquals(Ear.RUMBLE_LUFS, momentaryMax(file, true), 0.5, file + ": volume, LUFS");
         }
     }
 

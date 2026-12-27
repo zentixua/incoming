@@ -8,6 +8,8 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.WorldClock;
 import ua.zentix.incoming.Incoming;
 
 import java.io.IOException;
@@ -29,6 +31,8 @@ public final class OldNamespace {
     public static final String ID = "airstrike";
     private static final String DATA_PREFIX = ID + "_";
 
+    private static final List<String> GIVEN = List.of("world_clock");
+
     private OldNamespace() {}
 
     /** Before {@code register(modBus)}: registry entries have already been created by their static fields. */
@@ -42,7 +46,10 @@ public final class OldNamespace {
     public static void onServerAboutToStart(ServerAboutToStartEvent event) {
         MinecraftServer server = event.getServer();
         try {
-            for (Path data : dataFolders(server)) adoptSavedData(data);
+            for (Path data : dataFolders(server)) {
+                adoptSavedData(data);
+                giveToLibrary(data);
+            }
         } catch (IOException e) {
             Incoming.LOG.error("Could not rename the world data of the Airstrike mod in {}", server.getWorldPath(LevelResource.ROOT), e);
         }
@@ -70,6 +77,20 @@ public final class OldNamespace {
             if (Files.exists(target)) continue;
             Files.move(file, target);
             Incoming.LOG.info("World data of the Airstrike mod renamed: {} -> {}", file.getFileName(), target.getFileName());
+        }
+    }
+
+    /** What the base library keeps now ({@link WorldClock}) in worlds saved up to 3.15.x: under its name, if that file does not exist yet. */
+    static void giveToLibrary(Path folder) throws IOException {
+        for (String name : GIVEN) {
+            Path file = folder.resolve(Incoming.MOD_ID + "_" + name + ".dat"), target = folder.resolve(Base.ID + "_" + name + ".dat");
+            if (!Files.isRegularFile(file)) continue;
+            if (Files.exists(target)) {
+                Incoming.LOG.warn("{} is left unread: the library has its own {}", file.getFileName(), target.getFileName());
+                continue;
+            }
+            Files.move(file, target);
+            Incoming.LOG.info("World data moved to the library: {} -> {}", file.getFileName(), target.getFileName());
         }
     }
 }

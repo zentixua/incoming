@@ -6,7 +6,7 @@ the matter against walls, openings, pits, distance, night and numbers. `scenes.j
 two branches are compared frame by frame.
 
 ```sh
-tools/sandbox.sh start --wait                          # in the tree under test (cloud: client-runs skill, sandbox.md)
+tools/sandbox.sh start --wait                          # in the tree under test (cloud: sandbox skill)
 uv run tools/matter_scenes/run.py --list
 uv run tools/matter_scenes/run.py mybranch --core      # the short set; without --core every light view
 uv run tools/matter_scenes/run.py mybranch --only pit,street/along
@@ -26,6 +26,6 @@ and look at the sheets as they appear. To compare trees, copy a label folder fro
 - **Nuclear scenes** (`heavy`) load the server for good: play one view per sandbox start, by name, with `INCOMING_SOFT_HEAP=4g` in the
   cloud.
 - **Not here:** frame cost (`tools/stand/` on a real GPU; software rendering says nothing about it), views under a shader
-  pack (sandbox `start shaders`, real GPU) and burning substations (the client scenario).
+  pack (sandbox `start shaders`, real GPU).
 - A new scene must ask something no other scene asks, and its camera must keep the thing asked about in frame for all
   its seconds.

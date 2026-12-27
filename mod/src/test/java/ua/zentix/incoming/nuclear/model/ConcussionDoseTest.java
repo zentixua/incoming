@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.base.api.sound.Exposure;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -34,7 +35,7 @@ class ConcussionDoseTest {
     void briefHasShahedAndLancetResponseButNoDistantTomahawkOrGradResponse() {
         for (double[] c : new double[][]{{50, 30, 1}, {3, 10, 1}, {150, 100, 0}, {6.4, 1000, 0}}) {
             ShockAtBody s = ShockAtBody.chemical(c[0], true, c[1]);
-            double shift = HearingModel.shift(HearingModel.exposure(s.pressurePa(), s.positiveSeconds()));
+            double shift = HearingModel.shift(Exposure.of(s.pressurePa(), s.positiveSeconds()));
             assertEquals(c[2] > 0, ConcussionDose.dose(s, shift, Math.toRadians(2)) > 0);
         }
         double previous = 1;

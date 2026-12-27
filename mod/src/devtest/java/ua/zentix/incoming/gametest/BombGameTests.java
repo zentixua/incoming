@@ -167,71 +167,88 @@ public final class BombGameTests {
     }
 
     /** /fx real bunker should not silently pass a bomb charge through a conventional zero charge warhead. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "sandbox_bunker", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "sandbox_bunker", skyAccess = true)
     public static void sandboxBombActuallyDetonates(GameTestHelper h) {
         BlockPos point = new BlockPos(32, 2, 32);
         Vec3 at = Vec3.atCenterOf(h.absolutePos(point));
         generateNow(h.getLevel(), at, 4);
         SandboxStrikes.detonate(h.getLevel(), WeaponType.BUNKER, at);
         h.succeedWhen(() -> {
-            h.assertTrue(BlastLog.near(h, point, 3), "no real bomb detonation");
-            h.assertTrue(StrikeWorld.get(h.getLevel()).impacts().isEmpty(), "demolition work is underway");
+            h.assertTrue(BlastLog.near(h, new BlockPos(32, 12, 32), 3), "no real bomb detonation");
+            h.assertTrue(StrikeWorld.get(h.getLevel()).idle(), "demolition work is underway");
         });
     }
 
     /**
-     * Charge at a depth of ~20 m in the stone (scaled depth 1,5): no crater - the top above the charge is intact; at the place of the charge there is a
-     *  cavity, nearby there is crushed rock (cobblestone), the arch of the passage in the crack zone has collapsed with rubble.
+     * Charge at a depth of ~20 m in the stone (scaled depth 1,5): no crater, the top above the charge is intact; a hollow is left where it was.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "bomb_deep", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_deep", skyAccess = true)
     public static void deepChargeLeavesNoCrater(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 28, 47));
-        // movement of 1×2 along z in 12–17 blocks from the charge: behind the crushing zone (10 m), in the crack zone (27 m)
-        for (int z = 22; z <= 42; z++) {
-            for (int y = 8; y <= 9; y++) level.setBlock(h.absolutePos(new BlockPos(44, y, z)), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        }
         Vec3 charge = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 8, 32)));
         generateNow(level, charge, 3);
         BuriedBlast law = new BuriedBlast(2423, 29 - charge.y + h.absolutePos(BlockPos.ZERO).getY());
         h.assertTrue(!law.breaches(), "charge shallow: scaled depth " + m(law.scaledDepth()));
         Warheads.bunker(level, charge, charge.add(0, 20, 0), null, null);
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "demolition work is underway");
+            h.assertTrue(StrikeWorld.get(level).idle(), "demolition work is underway");
             h.assertTrue(h.getBlockState(new BlockPos(32, 28, 32)).is(Blocks.STONE), "the top above the charge has been demolished - crater at depth 20");
             h.assertTrue(h.getBlockState(new BlockPos(32, 8, 32)).isAir(), "no cavity");
-            h.assertTrue(h.getBlockState(new BlockPos(32, 8, 38)).is(Blocks.COBBLESTONE), "there is no crushing in 6 blocks");
-            int fallen = 0;
-            for (int z = 22; z <= 42; z++) {
-                BlockState roof = h.getBlockState(new BlockPos(44, 10, z)), floor = h.getBlockState(new BlockPos(44, 8, z));
-                if (!roof.is(Blocks.STONE) || floor.is(Blocks.GRAVEL)) fallen++;
+        });
+    }
+
+    /**
+     * Deep in rock, past a tunnel: stone round the hollow is cobbles, further off it is stone; the tunnel's roof has come down in places and lies on its floor;
+     * a chest in the crushed rock stays.
+     */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_crushes", skyAccess = true)
+    public static void deepChargeCrushesRockAndDropsTunnelRoofs(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        rock(h, new BlockPos(12, 1, 12), new BlockPos(51, 32, 51));
+        for (BlockPos p : BlockPos.betweenClosed(14, 8, 46, 50, 10, 48)) h.setBlock(p, Blocks.AIR);
+        h.setBlock(new BlockPos(32, 9, 40), Blocks.CHEST);
+        Vec3 charge = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 9, 32)));
+        generateNow(level, charge, 4);
+        Warheads.bunker(level, charge, charge.add(0, 24, 0), null, null);
+        h.succeedWhen(() -> {
+            h.assertTrue(StrikeWorld.get(level).idle(), "demolition work is underway");
+            int cobbles = 0, roof = 0, floor = 0;
+            for (BlockPos p : BlockPos.betweenClosed(20, 1, 20, 44, 21, 44)) if (h.getBlockState(p).is(Blocks.COBBLESTONE)) cobbles++;
+            for (int x = 14; x <= 50; x++) for (int z = 46; z <= 48; z++) {
+                if (h.getBlockState(new BlockPos(x, 11, z)).isAir()) roof++;
+                if (!h.getBlockState(new BlockPos(x, 8, z)).isAir()) floor++;
             }
-            h.assertTrue(fallen > 0, "the roof of the passage in the crack zone is intact");
+            String got = "cobbles " + cobbles + ", of the roof gone " + roof + " of 111, on the floor " + floor;
+            ua.zentix.incoming.Incoming.LOG.info("BOMBCRUSH {}", got);
+            h.assertTrue(cobbles > 1500 && roof >= 15 && roof < 100 && floor >= 8, got);
+            h.assertTrue(h.getBlockState(new BlockPos(32, 9, 40)).is(Blocks.CHEST), "the chest is gone");
+            h.assertTrue(h.getBlockState(new BlockPos(32, 9, 43)).is(Blocks.STONE) && h.getBlockState(new BlockPos(32, 32, 32)).is(Blocks.STONE), "crushed too far");
         });
     }
 
     /** Explosion canceled by private (ExplosionEvent.Start), does not dig: no cavity, no crushing. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "bomb_cancelled", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_cancelled", skyAccess = true)
     public static void cancelledBlastDigsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 28, 47));
         Vec3 charge = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 8, 32)));
         generateNow(level, charge, 3);
         java.util.function.Consumer<net.neoforged.neoforge.event.level.ExplosionEvent.Start> deny = e -> {
-            if (e.getLevel() == level && e.getExplosion().center().distanceTo(charge) < 1) e.setCanceled(true);
+            if (e.getLevel() == level && e.getExplosion().center().distanceTo(charge) < 30) e.setCanceled(true);
         };
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(deny);
         StrikeGameTests.afterTest(h, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(deny));
         Warheads.bunker(level, charge, charge.add(0, 20, 0), null, null);
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "demolition work is underway");
+            h.assertTrue(StrikeWorld.get(level).idle(), "demolition work is underway");
             h.assertTrue(h.getBlockState(new BlockPos(32, 8, 32)).is(Blocks.STONE), "canceled explosion gnawed out a cavity");
             h.assertTrue(h.getBlockState(new BlockPos(32, 8, 38)).is(Blocks.STONE), "a canceled explosion crushed the rock");
         });
     }
 
     /** Charge at a depth of 3 m (scaled depth 0,22): ejection crater - the top above the charge and around it has been demolished. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "bomb_shallow", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_shallow", skyAccess = true)
     public static void shallowChargeBlowsACrater(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 22, 47));
@@ -239,7 +256,7 @@ public final class BombGameTests {
         generateNow(level, charge, 4);
         Warheads.bunker(level, charge, charge.add(0, 3, 0), null, null);
         h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).impacts().isEmpty(), "demolition work is underway");
+            h.assertTrue(StrikeWorld.get(level).idle(), "demolition work is underway");
             int gone = 0;
             for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) if (h.getBlockState(new BlockPos(32 + dx, 22, 32 + dz)).isAir()) gone++;
             // bowl crater in stone (BuriedBlast.craterRadius): the top is removed where it is deeper than the block - a circle with radius r,

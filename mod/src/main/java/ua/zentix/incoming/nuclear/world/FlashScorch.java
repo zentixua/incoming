@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.base.api.WorkClock;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ChunkHolder;
@@ -40,14 +41,13 @@ import java.util.concurrent.Future;
  * remainder: front ruins matter more than distant flash layers, {@link NuclearWorld#tick}). First unit collects
  * in-memory chunks that ruins will reach ({@link ScarQueue#inRange}) and light will mark ({@link #reach}), player-visible
  * first (nearest player first), then others outward from epicenter; visible chunks near their deadline (the tick ruins
- * replace the chunk, {@link #deadline}) also go through the urgent pass ({@link #urgent}); then one unit per chunk for
+ * replace the chunk, {@link #deadline}) go before both ({@link #urgent}); then one unit per chunk for
  * snapshots (detonation
  * ruin cache: same snapshots as ruins) and background layer plan ({@link RuinWorkers}: visible priority for visible
  * chunks); one unit per ready layer writes it like ruins ({@link RuinPlan#applyFlash}: directly to sections, same-tick
  * section packets to players, Distant Horizons LODs). A chunk is applied no earlier than light at its ground point
  * nearest the ball reaches ignition threshold ({@link Detonation#flashTicks}): immediately near epicenter, near pulse
- * end at the edge (15 kt — 1.24 s, 1 Mt — 10 s). Layer fire does not tick before chunk ruins: neither grows nor goes out
- * until then ({@link RuinPlan#applyFlash}).
+ * end at the edge (15 kt — 1.24 s, 1 Mt — 10 s). What the light sets burning burns from then on ({@link NukeFires}).
  * <p>
  * A layer only counts before its deadline: near ground zero the wave follows the flash within ticks (15 kt ground burst at
  * 500 m: ignition tick 1.5, wave tick 10.7; airburst at 592 m: 1.3 and 24.6 at ground zero), at the viewer it takes
@@ -57,10 +57,11 @@ import java.util.concurrent.Future;
  * Order alone did not fix it: the layer ran last in the nuclear lane, on what pulse, front, ruins and craters left, and
  * their heavy units (crater column 3–5 ms, ruin swaps) kept the lane's estimate above the remainder (DIAG, 15 kt at 1.5 km,
  * wave 0.35: first layer unit on tick 104, written layers a median 122 ticks after ignition; full host pack, ruins ending
- * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So player-visible chunks whose deadline is
- * within {@link #URGENT_TICKS} run right after the ruins players see due this tick and before craters and unseen ruins
- * ({@link #workUrgent}, earliest deadline first); the rest, unseen chunks included, still use what ruins leave
- * ({@link #work}): a unit due now comes before a later deadline, and an unseen layer's timing shows to no one, while
+ * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So player-visible chunks run right after the
+ * ruins players see due this tick and before craters and unseen ruins ({@link #workUrgent}): those whose deadline is within
+ * {@link #URGENT_TICKS} first, then the rest. When only the near deadlines ran there, the ground of the whole view burnt square by
+ * square seconds after the flash, right before the dust wall. Unseen chunks use what ruins leave
+ * ({@link #work}): their layer's timing shows to no one, while
  * unseen front ruins lagged 5 ticks behind it (GameTest {@code ruinsPreparedDuringFlightFallWithFront}). Layer units have their own clock estimate
  * ({@link #KIND}): a 0.2 ms layer unit is not refused for a crater column's.
  * <p>
@@ -68,7 +69,7 @@ import java.util.concurrent.Future;
  * chunks near Sable craft without in-memory neighbors (Sable reads neighbors at every position — writing would load
  * them; ruins wait for neighbors themselves); new chunks while detonation snapshots and layers exceed
  * {@link NuclearPrep#PLANS_CAP} or heap is tight ({@link HeapWatch}). Chunks loaded after detonation get everything with
- * ruins. Job is non-persistent: pulse lasts seconds; the chunk remembers that the layer lit fire ({@link #mark}).
+ * ruins. Job is non-persistent: pulse lasts seconds.
  */
 public final class FlashScorch {
     /**
@@ -156,81 +157,6 @@ public final class FlashScorch {
         return waiting;
     }
 
-    // ---------------------------------------------------------------- chunk mark
-
-    /** Detonation {@code id}'s flash layer lit fire in the chunk (server thread; saved with chunk). */
-    static void mark(LevelChunk chunk, int id) {
-        chunk.setData(ModAttachments.FLASH_LAYER, id);
-        chunk.setUnsaved(true);
-    }
-
-    /** Chunk has detonation {@code id}'s flash layer with fire, but no ruins yet. */
-    public static boolean marked(LevelChunk chunk, int id) {
-        return marks(chunk.getExistingData(ModAttachments.FLASH_LAYER).orElse(0), id);
-    }
-
-    /** {@code marker} (from chunk or disk data) belongs to detonation {@code id}'s layer. */
-    static boolean marks(int marker, int id) {
-        return id > 0 && marker == id;
-    }
-
-    /** Detonation {@code id}'s ruins applied: remove its layer mark (and older marks). */
-    static void unmark(LevelChunk chunk, int id) {
-        int was = chunk.getExistingData(ModAttachments.FLASH_LAYER).orElse(0);
-        if (was == 0 || was > id) return;
-        chunk.removeData(ModAttachments.FLASH_LAYER);
-        chunk.setUnsaved(true);
-    }
-
-    /**
-     * Chunk loaded with layer mark but no ruins will follow — detonation forgotten ({@link NuclearEvents}, neither active
-     * nor past, nor cleared after its wave reached the chunk) — true: layer fire needs ticks ({@link #burnOut}, during
-     * world tick: ticks cannot yet be scheduled on load). If already ruined, remove mark here too.
-     */
-    static boolean forgotten(LevelChunk chunk, NuclearEvents events) {
-        int id = chunk.getExistingData(ModAttachments.FLASH_LAYER).orElse(0);
-        if (id == 0) return false;
-        if (chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= id) {
-            unmark(chunk, id);
-            return false;
-        }
-        return events.detonations().stream().noneMatch(e -> e.id() == id) && events.past().stream().noneMatch(e -> e.id() == id)
-                && events.cleared().stream().noneMatch(c -> c.detonation().id() == id && ScarQueue.reached(chunk.getPos(), c));
-    }
-
-    /**
-     * The detonation whose layer is in the chunk will not produce ruins: schedule fire ticks as for placement
-     * ({@code FireBlock.onPlace}: 30–39 ticks), remove mark (server thread, chunk fully in memory).
-     */
-    static void burnOut(ServerLevel level, LevelChunk chunk) {
-        LevelChunkSection[] sections = chunk.getSections();
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        ChunkPos pos = chunk.getPos();
-        for (int i = 0; i < sections.length; i++) {
-            LevelChunkSection s = sections[i];
-            if (s.hasOnlyAir() || !Palettes.contains(s.getStates(), st -> st.getBlock() instanceof BaseFireBlock)) continue;
-            int y0 = chunk.getSectionYFromSectionIndex(i) << 4;
-            for (int k = 0; k < 4096; k++) {
-                BlockState st = s.getBlockState(k & 15, k >> 8, (k >> 4) & 15);
-                if (!(st.getBlock() instanceof BaseFireBlock)) continue;
-                m.set(pos.getMinBlockX() + (k & 15), y0 + (k >> 8), pos.getMinBlockZ() + ((k >> 4) & 15));
-                level.scheduleTick(m.immutable(), st.getBlock(), 30 + (int) (RuinPlanner.hash(m.getX(), m.getY(), m.getZ(), 31) * 10));
-            }
-        }
-        chunk.removeData(ModAttachments.FLASH_LAYER);
-        chunk.setUnsaved(true);
-    }
-
-    /**
-     * For checks: marked chunk reloaded ({@link #forgotten}), detonation forgotten: schedule fire ticks immediately
-     * ({@link #burnOut}). false — detonation still known or no mark.
-     */
-    public static boolean burnOutForTest(ServerLevel level, LevelChunk chunk) {
-        if (!forgotten(chunk, NuclearEvents.get(level))) return false;
-        burnOut(level, chunk);
-        return true;
-    }
-
     // ---------------------------------------------------------------- work
 
     /**
@@ -284,10 +210,9 @@ public final class FlashScorch {
     }
 
     /**
-     * Urgent pass in the nuclear lane, after seen ruins due this tick and before craters and unseen ruins (server thread):
-     * player-visible chunks whose deadline is within {@link #URGENT_TICKS} — first unit (collection), writes whose light has
-     * come, chunks whose window finished reading, submissions — earliest deadline first. Everything else waits for
-     * {@link #work}, after ruins.
+     * Pass of what players see, in the nuclear lane after seen ruins due this tick and before craters and unseen ruins (server thread):
+     * first unit (collection), writes whose light has come, chunks whose window finished reading, submissions. Chunks whose deadline is within
+     * {@link #URGENT_TICKS} go first, earliest deadline first; then the rest of the view, nearest player first. Unseen chunks wait for {@link #work}, after ruins.
      */
     public void workUrgent(ServerLevel level, long now, WorkClock clock) {
         if (order == null && !collect(level, clock)) return;
@@ -300,6 +225,13 @@ public final class FlashScorch {
             int k = byDeadline[nextUrgent];
             if (!started[k] && start(level, ctx, k, clock) == BUSY) return;
             nextUrgent++;
+        }
+        // then the rest of the view, nearest player first ({@link #order}: seen chunks lead it): light marks the ground while the flash still whitens the frame
+        if (!write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, true)) return;
+        if (!retryReading(level, ctx, now, clock, Long.MAX_VALUE, true)) return;
+        while (next < seenCount) {
+            if (!started[next] && start(level, ctx, next, clock) == BUSY) return;
+            next++;
         }
     }
 
@@ -321,7 +253,7 @@ public final class FlashScorch {
      * Write ready layers whose light has come and whose deadline is no later than {@code until} (player-visible ones only
      * when {@code seenOnly}); abandon stuck ones. The urgent pass ({@code seenOnly}) writes earliest deadline first: layers the
      * regular pass submitted nearest player first otherwise kept that order once urgent, and a 4 ms remainder spent on 19
-     * later deadlines left the one due now to its ruins (review of #663). The regular pass writes in submission order.
+     * later deadlines left the one due now to its ruins (review of #663). Without a deadline layers go in submission order.
      * false — lane refused a unit this tick.
      */
     private boolean write(ServerLevel level, RuinContext ctx, ScarQueue scars, ColumnScar.Budget budget, long now, WorkClock clock, long until, boolean seenOnly) {
@@ -337,7 +269,7 @@ public final class FlashScorch {
             if (due[k] > now || ends[k] > until || seenOnly && !seen[k]) continue;
             ready.add(k);
         }
-        if (seenOnly) ready.sort((it.unimi.dsi.fastutil.ints.IntComparator) (x, y) -> Long.compare(ends[x], ends[y]));
+        if (until != Long.MAX_VALUE) ready.sort((it.unimi.dsi.fastutil.ints.IntComparator) (x, y) -> Long.compare(ends[x], ends[y]));
         for (int i = 0; i < ready.size(); i++) {
             int k = ready.getInt(i);
             if (!admits(clock, k)) return false;
@@ -564,7 +496,7 @@ public final class FlashScorch {
             double reach = reach(d);
             for (ChunkHolder holder : level.getChunkSource().chunkMap.getChunks()) {
                 ChunkPos p = holder.getPos();
-                // ruins only reach the ruin queue radius (ground range, as scorch): without them layer fire would never receive ticks
+                // ruins only reach the ruin queue radius (ground range, as scorch)
                 if (NuclearPrep.horizontal(p, d) <= reach && ScarQueue.inRange(p, d) && level.getChunkSource().getChunkNow(p.x, p.z) != null) in.add(p.toLong());
             }
         }

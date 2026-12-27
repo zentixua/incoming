@@ -283,6 +283,19 @@ else
   kill $j 2>/dev/null; wait $j 2>/dev/null
   out=$(PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH "$ROOT/tools/laptop_job.sh" --in-unit gpu quick $$ -- bash -c 'exit 3' 2>&1); rc=$?
   [ $rc = 3 ] && [[ $out != *"Artem's game"* ]] && ok "job without his game keeps its own exit code" || bad "plain job: code $rc $out"
+  # a fault of the card in the kernel log while the job runs stops it too, with 69
+  mkdir -p "$tmp/fault"
+  printf '#!/bin/bash\nsleep 1; echo "kernel: NVRM: Xid (PCI:0000:01:00): 109, CTX SWITCH TIMEOUT"; exec sleep 60\n' > "$tmp/fault/journalctl"; chmod +x "$tmp/fault/journalctl"
+  start=$(date +%s)
+  out=$(PATH="$tmp/fault:$PATH" PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH INCOMING_GAME_POLL=0.2 "$ROOT/tools/laptop_job.sh" --in-unit gpu faulty $$ -- sleep 30 2>&1); rc=$?
+  took=$(( $(date +%s) - start ))
+  [ $rc = 69 ] && [[ $out == *"the card failed: "*"Xid"*": job stopped"* ]] && [ $took -lt 6 ] \
+    && ok "a card fault mid-job stops the job in ${took} s with 69" || bad "card fault: code $rc after $took s: $out"
+  out=$(PATH="$tmp/fault:$PATH" PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH INCOMING_GAME_POLL=2 "$ROOT/tools/laptop_job.sh" --in-unit gpu crashed $$ -- bash -c 'sleep 1.5; exit 1' 2>&1); rc=$?
+  [ $rc = 69 ] && [[ $out == *"the card failed: "* ]] && ok "a job that dies of the card fault ends with 69" || bad "crash by card fault: code $rc $out"
+  printf '#!/bin/bash\nexit 1\n' > "$tmp/fault/journalctl"
+  out=$(PATH="$tmp/fault:$PATH" PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH INCOMING_GAME_POLL=0.2 "$ROOT/tools/laptop_job.sh" --in-unit gpu blind $$ -- sleep 1 2>&1); rc=$?
+  [ $rc = 0 ] && [[ $out == *"kernel log cannot be followed"* ]] && ok "a job without the kernel log runs and says so" || bad "blind job: code $rc $out"
 fi
 
 # Shared GPU slots (vanilla clients): taken without waiting while the GPU is free of exclusive work, at most
@@ -401,7 +414,7 @@ fi
 [ "$("$ROOT/tools/laptop_job.sh" --ceiling heavy)" = "10G 4G" ] && [ "$("$ROOT/tools/laptop_job.sh" --ceiling gpu)" = "10G 4G" ] \
   && [ "$("$ROOT/tools/laptop_job.sh" --ceiling full)" = "20G 4G" ] && [ "$(INCOMING_SOFT_HEAP=3g "$ROOT/tools/laptop_job.sh" --ceiling soft)" = "5120M 0" ] \
   && [ "$(INCOMING_JOB_MEM=2G "$ROOT/tools/laptop_job.sh" --ceiling heavy)" = "2G 4G" ] && ok "memory ceiling for every mode" || bad "ceilings: $("$ROOT/tools/laptop_job.sh" --ceiling heavy)"
-# A whole-pack job is a final take: refused (2) without --acceptance before any lease or service; with it, a `take` row of
+# A whole-pack job is said on purpose: refused (2) without --acceptance before any lease or service; with it, a `take` row of
 # its task goes to the load log (systemd may be absent here: only the guard and the row are checked)
 out=$(DELEGATE_LOAD_LOG=$tmp/takes.tsv DELEGATE_TASK=t1 "$ROOT/tools/laptop_job.sh" --full take1 -- true 2>&1); rc=$?
 [ $rc = 2 ] && [[ $out == *"add --acceptance"* ]] && [ ! -s "$tmp/takes.tsv" ] && ok "--full without --acceptance refused (2), no take counted" \

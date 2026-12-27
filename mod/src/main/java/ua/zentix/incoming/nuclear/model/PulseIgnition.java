@@ -1,7 +1,9 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.blast.law.FuelBall;
+
 /**
- * What a short thermal pulse ignites (fuel fireball, {@link FuelFireball}): each fuel has a threshold — fluence at which
+ * What a short thermal pulse ignites (fuel fireball, {@link FuelBall}): each fuel has a threshold — fluence at which
  * half the samples ignite and sustain burning. Thresholds from Glasstone &amp; Dolan, “The Effects of Nuclear Weapons”
  * (1977), 1 Mt ignition fluence table (reprinted by Collins, Melosh, Marcus, “Earth Impact Effects Program”,
  * Meteoritics &amp; Planetary Science 40, 2005, table 1; arXiv 2107.05988): foliage 0.25 MJ/m², newspaper 0.33,

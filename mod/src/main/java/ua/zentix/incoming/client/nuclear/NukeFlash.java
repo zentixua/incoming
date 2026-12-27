@@ -399,6 +399,7 @@ public final class NukeFlash {
         if (shader == null) return;
         float x = afterX * w, y = afterY * h;
         RenderSystem.setShader(() -> shader);
+        ua.zentix.incoming.client.matter.MatterPass.bindFront(shader); // smoke and dust hide it
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
         // spot up to 800 pixels — analytic glow (an image would show texture-pixel squares)

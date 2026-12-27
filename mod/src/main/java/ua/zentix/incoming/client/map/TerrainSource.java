@@ -4,13 +4,14 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.GroundChanges;
+import ua.zentix.base.api.DustTop;
 
 /** Map terrain source: ground top and colour in each column. */
 interface TerrainSource {
     /**
      * Column top: first air height above ground (as in a heightmap), top block's map colour, water depth above the
      * bottom (0 means land), and the canopy: blocks from the top down to the ground under leaves and what grows through
-     * them ({@code Terrain.dustTop}, where nuclear dust lies; 0 without leaves on top), −1 unknown.
+     * them ({@code DustTop.top}, where nuclear dust lies; 0 without leaves on top), −1 unknown.
      */
     record Column(int height, MapColor color, int waterDepth, int canopy) {
         /** A column whose canopy is unknown. */

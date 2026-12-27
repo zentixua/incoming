@@ -28,7 +28,7 @@ import java.util.Optional;
  * the ball emits the model power). Brightness and color are a black body at the {@code MushroomModel} temperature; the pattern only sets where
  * the surface is hotter or colder. Frames follow the ball's rise distance in ball radii ({@code FireballModel.surfaceRise}).
  * Uploaded as a 3D R16 texture (u, v, frame): linear between frames. Drawn by the pall pass
- * ({@code fx_pall}: {@code PallBall}); if not loaded, the ball has no pattern, as before ({@link #ready}).
+ * ({@code fx_nuke_ball}); if not loaded, the ball has no pattern, as before ({@link #ready}).
  */
 public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBallSurface.Data> {
     public static final NukeBallSurface INSTANCE = new NukeBallSurface();
@@ -114,7 +114,7 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
         data = d;
     }
 
-    /** Pattern loaded and in video memory: the ball uses it ({@code MushroomField}: pattern share), otherwise the previous billow tongues. */
+    /** Pattern loaded and in video memory: the ball uses it, otherwise it is even. */
     public static boolean ready() {
         return data != null;
     }
@@ -148,7 +148,7 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
         return d == null ? 0 : d.rises.length;
     }
 
-    /** Bind to the pall ray pass after shader {@code apply()}: unit {@link #UNIT}, sampler {@code PallBall}. */
+    /** Bind to {@code fx_nuke_ball} after shader {@code apply()}: unit {@link #UNIT}, sampler {@code PallBall}. */
     public static void bind(ShaderInstance s) {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
@@ -166,7 +166,7 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
     }
 
     /**
-     * Octahedral direction map (x, y, z; y up) → u 0..1 (as in {@code mushOctU} in {@code mushroom.glsl} and
+     * Octahedral direction map (x, y, z; y up) → u 0..1 (as in {@code nukeOctU} in {@code nuke.glsl} and
      * {@code octa_decode} in {@code pack.py}): upper hemisphere — diamond in the center; lower — its corners.
      */
     public static double octU(double x, double y, double z) {
@@ -175,7 +175,7 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
         return 0.5 * (x / s + 1);
     }
 
-    /** Same for v ({@code mushOctV}). */
+    /** Same for v ({@code nukeOctV}). */
     public static double octV(double x, double y, double z) {
         double s = Math.abs(x) + Math.abs(y) + Math.abs(z);
         if (y < 0) return 0.5 * ((1 - Math.abs(x / s)) * Math.signum(z) + 1);

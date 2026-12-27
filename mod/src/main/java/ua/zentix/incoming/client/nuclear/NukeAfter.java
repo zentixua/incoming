@@ -12,13 +12,14 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.BlastEffects;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
-import ua.zentix.incoming.client.sound.AmbientLoop;
+import ua.zentix.scene.sound.AmbientLoop;
 import ua.zentix.incoming.client.sound.FireRoar;
 import ua.zentix.incoming.client.sound.Sources;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.registry.ModSounds;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
+import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.ArrayList;
@@ -253,7 +254,7 @@ final class NukeAfter {
     private void roar() {
         Sources.Source src = Sources.NUKE_FIRE;
         ClientLevel level = Minecraft.getInstance().level;
-        fire.finish(src.spectrum(), level == null ? Propagation.Weather.NIGHT : ua.zentix.incoming.util.Air.weather(level));
+        fire.finish(src.spectrum(), level == null ? Propagation.Weather.NIGHT : SoundWeather.of(level));
         for (int q = 0; q < QUADRANTS; q++) {
             roarVolume[q] = fire.volume(q, src.fileLufs(), src.law());
             roarDistance[q] = fire.distance(q);

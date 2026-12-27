@@ -1,0 +1,266 @@
+package ua.zentix.matter;
+
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL13C;
+import org.lwjgl.opengl.GL20C;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL42C;
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Front;
+import ua.zentix.matter.source.Unevenness;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Dust the fronts lift. A wave gets a map of the ground it will meet: height of the first surface under open sky and the dust a
+ * square metre of it gives, read piece by piece shortly before its front comes; and a table of the front's timing by distance.
+ * A wave wider than {@link #WIDE} m gets one of the few large maps.
+ */
+final class Waves {
+    static final int SIDE = 128, LARGE = 512, MOST = 16, FEW = 8, NODES = 64;
+    private static final float WIDE = 600;
+    /** Seconds before the front that the ground may be read, and the time a frame, however many steps it takes, gives to what no front has reached yet, ns. */
+    private static final double AHEAD = 1.5;
+    private static final long BUDGET = 1_000_000;
+
+    /** A piece of a wave's map: its place in it, and when the front first touches it and leaves its last corner. */
+    private record Piece(int i, int j, double from, double until) {}
+
+    private static final class Wave {
+        final Front law; final float x, z, outer, cell, uneven;
+        /** Its age is {@code age} at engine time {@code since} and goes on {@code rate} s a second. */
+        double age, since, rate = 1;
+        final long seed; final int layer, side, piece; final float[] map; final List<Piece> pieces = new ArrayList<>();
+        /** Pieces read so far: they are in the front's order. */
+        int read;
+        /** What a piece's cells have whatever the ground is, by its place among the pieces: another thread works it out ahead. */
+        final java.util.concurrent.atomic.AtomicReferenceArray<float[]> ahead; volatile boolean over;
+
+        /** Of each cell of a piece: how uneven its dust lies, and how high. */
+        float[] shape(Piece p) {
+            float[] s = new float[piece * piece * 2]; double patch = Math.min(WIDE / 2 / outer, 1);       // patches grow with the wave, or its cells would even them out
+            for (int j = 0; j < piece; j++) for (int i = 0; i < piece; i++) {
+                float dx = (p.i + i + .5f) * cell - outer, dz = (p.j + j + .5f) * cell - outer; double r = Math.hypot(dx, dz); if (r >= outer) continue;
+                int k = (j * piece + i) * 2; s[k] = (float) Unevenness.ground(uneven, seed, dx * patch, dz * patch);
+                s[k + 1] = (float) (law.topAt(r) * (.5 + .5 * Unevenness.ground(uneven, seed + 1, dx * patch, dz * patch)));
+            }
+            return s;
+        }
+
+        private void shapes() { for (int i = 0; i < pieces.size() && !over; i++) if (i >= read) ahead.set(i, shape(pieces.get(i))); }
+
+        Wave(Front law, float x, float z, double since, double age, float uneven, long seed, int layer, int side) {
+            this.law = law; this.x = x; this.z = z; this.since = since; this.age = age; this.uneven = uneven; this.seed = seed; this.layer = layer; this.side = side;
+            piece = side == LARGE ? 8 : 16;       // a large map's cells are asked at many points
+            outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4];
+            for (int j = 0; j < side; j += piece) for (int i = 0; i < side; i += piece) {
+                double x0 = i * cell - outer, z0 = j * cell - outer, w = piece * cell;
+                double near = Math.hypot(Math.max(Math.max(x0, -x0 - w), 0), Math.max(Math.max(z0, -z0 - w), 0)) - cell, far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + w)), Math.max(Math.abs(z0), Math.abs(z0 + w)));
+                if (near < outer) pieces.add(new Piece(i, j, at(law, law.arrival(), near), at(law, law.arrival(), far) + at(law, law.duration(), far)));
+            }
+            pieces.sort(java.util.Comparator.comparingDouble(Piece::from));
+            ahead = new java.util.concurrent.atomic.AtomicReferenceArray<>(pieces.size()); java.util.concurrent.ForkJoinPool.commonPool().execute(this::shapes);
+        }
+
+        /** Age at which the front meets the next piece not read yet. */
+        double next() { return read < pieces.size() ? pieces.get(read).from : Double.POSITIVE_INFINITY; }
+
+        double ageAt(double time) { return age + (time - since) * rate; }
+    }
+
+    /** A wide wave's map laid out for nobody: Java compiles the way of it before the first such event, whose frame it would take 10 ms ({@link MatterWarm#run}). */
+    static int rehearse(int seed) {
+        double[] r = new double[NODES], t = new double[NODES], some = new double[NODES]; for (int i = 0; i < NODES; i++) { r[i] = 60 * i + 1; t[i] = i * .2; some[i] = 1; }
+        Wave w = new Wave(new Front(r, t, some, some, List.of(Dust.EARTH), new double[][]{some}, new double[][]{some}, new double[][]{some}, some, 1), 0, 0, 0, 0, .6f, seed, 0, LARGE); w.over = true; return w.pieces.size();
+    }
+
+    private final List<Wave> waves = new ArrayList<>();
+    private final boolean[] taken = new boolean[MOST + FEW];
+    private final int map, large, course;
+    private final float[] place = new float[4 * MOST], age = new float[4 * MOST], kinds = new float[4 * KINDS];
+
+    private final MatterStream stream;
+
+    Waves(MatterStream stream) {
+        this.stream = stream;
+        map = texture(SIDE, SIDE, MOST); large = texture(LARGE, LARGE, FEW); course = texture(NODES, 2, MOST + FEW);
+    }
+
+    private static int texture(int w, int h, int d) {
+        int target = GL30C.GL_TEXTURE_2D_ARRAY, t = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_RGBA32F, (long) w * h * d); GL11C.glBindTexture(target, t); GL42C.glTexStorage3D(target, 1, GL30C.GL_RGBA32F, w, h, d);
+        GL11C.glTexParameteri(target, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST); GL11C.glTexParameteri(target, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_NEAREST);
+        return t;
+    }
+
+    void close() { for (Wave w : waves) w.over = true; MatterGl.free(map, large, course); }
+
+    /** A wave of a burst over ({@code x}, {@code z}), {@code age} s old at engine time {@code now}. The newest wins where too many run at once. */
+    Wave add(Front law, float x, float z, double now, double age, float uneven, long seed) {
+        boolean wide = law.outer() > WIDE; int from = wide ? MOST : 0, to = wide ? MOST + FEW : MOST, layer = from;
+        while (layer < to && taken[layer]) layer++;
+        if (layer == to || waves.size() == MOST) {
+            Wave old = null; for (Wave w : waves) if (layer < to ? old == null || old.layer >= MOST && w.layer < MOST : old == null && w.layer >= from && w.layer < to) old = w;       // a wide one runs for minutes: it goes last
+            waves.remove(old); old.over = true; taken[old.layer] = false; if (layer == to) layer = old.layer;
+        }
+        taken[layer] = true;
+        float[] c = new float[NODES * 8]; double outer = law.outer();
+        for (int i = 0, k = 4 * NODES; i < NODES; i++, k += 4) {
+            double r = outer * (i + .5) / NODES; c[4 * i] = (float) at(law, law.arrival(), r); c[4 * i + 1] = (float) Math.max(at(law, law.duration(), r), .01); c[4 * i + 2] = (float) at(law, law.heat(), r); c[4 * i + 3] = (float) law.warm();
+            c[k] = (float) at(law, law.ahead(), r); c[k + 1] = (float) at(law, law.up(), r); c[k + 2] = (float) Math.max(at(law, law.top(), r), 1);
+        }
+        upload(course, 0, 0, NODES, 2, layer, c);
+        Wave w = new Wave(law, x, z, now, age, uneven, seed, layer, wide ? LARGE : SIDE); waves.add(w); return w;
+    }
+
+    /** Sets the pace at which the wave reaches age {@code until} over the {@code dt} s from engine time {@code from}. */
+    void steer(Object wave, double from, float dt, double until) { Wave w = (Wave) wave; w.age = w.ageAt(from); w.since = from; w.rate = Math.max((until - w.age) / dt, 0); }
+
+    private long left = BUDGET;
+
+    /** A new frame. */
+    void frame() { left = BUDGET; }
+
+    /**
+     * Reads the pieces of ground the fronts reach until {@code until}, engine time, and in what is left of the frame's time those they reach next.
+     * False: {@code enough} ended it before all the fronts reach was read.
+     */
+    private boolean read(double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
+        long began = System.nanoTime(); boolean one = false;
+        for (Wave w : waves) while (w.next() < w.ageAt(until)) { if (one && enough.getAsBoolean()) return false; read(w, ground); one = true; }
+        while (left > 0 && !enough.getAsBoolean()) {
+            Wave first = null; double least = AHEAD;
+            for (Wave w : waves) { double wait = (w.next() - w.ageAt(until)) / Math.max(w.rate, 1); if (wait < least) { least = wait; first = w; } }
+            if (first == null) return true;
+            read(first, ground); long now = System.nanoTime(); left -= now - began; began = now;
+        }
+        return true;
+    }
+
+    /** Reads the wave's next piece. */
+    private void read(Wave w, MatterBlocks ground) {
+        int at = w.read++; Piece p = w.pieces.get(at); int side = w.piece; float[] m = new float[side * side * 4], s = w.ahead.getAndSet(at, null); if (s == null) s = w.shape(p);
+        for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
+            float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
+            if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
+            else {
+                Patch g = patch(ground, w.law, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height; float u = s[k / 2];
+                m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g.kind);
+            }
+            System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
+        }
+        upload(w.side == LARGE ? large : map, p.i, p.j, side, side, w.side == LARGE ? w.layer - MOST : w.layer, m);
+    }
+
+    /** Blocks between the points a cell of the map is asked at, a house's half (est.), and the most of them along its side. */
+    private static final float HALF_HOUSE = 7;
+    private static final int POINTS = 5;
+
+    /** The ground of one cell of a wave's map: its mean height, the dust a square metre of it gives, and the dust of the kind that gives most of it. */
+    record Patch(float height, float fine, float coarse, Dust kind) {}
+
+    /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
+    static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) {
+        int n = ground.near(x, z) ? Math.clamp((int) Math.ceil(cell / HALF_HOUSE), 1, POINTS) : 1; Dust[] kinds = new Dust[n * n]; int[] times = new int[n * n]; int met = 0; double height = 0;
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
+            float px = x + ((i + .5f) / n - .5f) * cell, pz = z + ((j + .5f) / n - .5f) * cell; Dust d = ground.kind(px, pz); int k = 0;
+            height += ground.height(px, pz); while (k < met && kinds[k] != d) k++;
+            if (k == met) kinds[met++] = d;
+            times[k]++;
+        }
+        double fine = 0, coarse = 0, most = -1; Dust kind = kinds[0];
+        for (int k = 0; k < met; k++) {
+            Amounts a = law.lifted(kinds[k], r, 0, 1e9); double share = (double) times[k] / (n * n), f = (a.fine() + a.mist()) * share, c = a.coarse() * share;
+            fine += f; coarse += c; if (f + c > most) { most = f + c; kind = kinds[k]; }
+        }
+        return new Patch((float) (height / (n * n)), (float) fine, (float) coarse, law.dust(kind));
+    }
+
+    private static double at(Front law, double[] v, double at) {
+        double[] r = law.r();
+        if (at <= r[0]) return v[0];
+        for (int i = 1; i < r.length; i++) if (at < r[i]) return v[i - 1] + (v[i] - v[i - 1]) * (at - r[i - 1]) / (r[i] - r[i - 1]);
+        return v[v.length - 1];
+    }
+
+    private void upload(int t, int x, int y, int w, int h, int layer, float[] data) {
+        stream.room(4 * data.length).asFloatBuffer().put(data); GL11C.glBindTexture(GL30C.GL_TEXTURE_2D_ARRAY, t);
+        stream.image(GL30C.GL_TEXTURE_2D_ARRAY, 0, x, y, layer, w, h, 1, GL11C.GL_RGBA, GL11C.GL_FLOAT);
+    }
+
+    /** Kinds of ground met so far, by their place in the shader's table. */
+    private final List<Dust> met = new ArrayList<>();
+    private static final int KINDS = 16;
+
+    /** The kind's place in the table. Where it is full, that of the kind nearest in colour among those that behave the same. */
+    private int kind(Dust d) {
+        for (int k = 0; k < met.size(); k++) if (met.get(k) == d) return k;
+        int at = met.indexOf(d);
+        if (at < 0) at = place(met, d);
+        if (at < met.size()) return at;
+        met.add(d); kinds[4 * at] = d.red(); kinds[4 * at + 1] = d.blue(); kinds[4 * at + 2] = d.white() ? 1 : 0; kinds[4 * at + 3] = d.warms() ? 1 : 0;
+        return at;
+    }
+
+    /** The place of a kind not met yet: a new one while there is room. */
+    static int place(List<Dust> met, Dust d) {
+        if (met.size() < KINDS) return met.size();
+        int best = 0; double least = Double.MAX_VALUE;
+        for (int k = 0; k < met.size(); k++) {
+            Dust o = met.get(k); double far = Math.hypot(o.red() - d.red(), o.blue() - d.blue()) + (o.white() == d.white() ? 0 : 4) + (o.warms() == d.warms() ? 0 : 2);
+            if (far < least) { least = far; best = k; }
+        }
+        return best;
+    }
+
+    boolean running() { return !waves.isEmpty(); }
+
+    /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
+    private static final double LATE = .2;
+    /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
+    private static final double BLOWS = 1.6;
+
+    /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
+    boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer()) + (BLOWS + LATE - 1) * w.law.duration()[w.law.duration().length - 1]) return true; return false; }
+
+    /** Slower than this, m/s, a throw makes no lobes to see, and its dust gets the bricks of a layer. */
+    private static final double THROWN = 8;
+
+    /** Pieces of this step that have their bricks, and cells of the one after them: a frame's time was up, the rest comes in the next. */
+    private int roomed, celled;
+
+    /** Bricks for the dust lifted from {@code from} to {@code until}, engine time; false: {@code enough} ended it, and it is to be asked again. */
+    boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
+        waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) { taken[w.layer] = false; w.over = true; } return over; });
+        if (roomed == 0 && celled == 0 && !read(until, ground, enough)) return false;
+        int n = 0; boolean one = false;
+        for (Wave w : waves) for (Piece p : w.pieces) {
+            if (p.from >= w.ageAt(until)) break;
+            if (p.until < w.ageAt(from) || n++ < roomed) continue;
+            int first = n - 1 == roomed ? celled : 0, half = w.piece / 2;
+            for (int c = first; c < half * half; c++) {
+                int i = p.i + 2 * (c % half), j = p.j + 2 * (c / half), k = (j * w.side + i) * 4;
+                if (w.map[k + 1] + w.map[k + 2] < Front.SEEN) continue;
+                float dx = (i + .5f) * w.cell - w.outer, dz = (j + .5f) * w.cell - w.outer; double r = Math.hypot(dx, dz), a = at(w.law, w.law.arrival(), r); boolean thrown = at(w.law, w.law.up(), r) > THROWN;
+                if (a > w.ageAt(until) || a + (thrown ? 1 + LATE : 1) * at(w.law, w.law.duration(), r) < w.ageAt(from)) continue;
+                // one patch may ask for many bricks, and each of them for the blocks where it is
+                if (one && enough.getAsBoolean()) { roomed = n - 1; celled = c; return false; }
+                one = true; e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2], thrown);
+                if (e.cramped()) { roomed = celled = 0; return true; }
+            }
+        }
+        roomed = celled = 0; return true;
+    }
+
+    void use(MatterGl.Program q, double from, double until) {
+        int n = 0;
+        for (Wave w : waves) {
+            place[4 * n] = w.x; place[4 * n + 1] = w.z; place[4 * n + 2] = w.outer; place[4 * n + 3] = w.layer;
+            age[4 * n] = (float) (w.ageAt(from)); age[4 * n + 1] = (float) (w.ageAt(until)); n++;
+        }
+        GL20C.glUniform4fv(q.at("KIND"), kinds);
+        GL20C.glUniform4fv(q.at("WAT"), place); GL20C.glUniform4fv(q.at("WAGE"), age); q.i("WAVES", n);
+        int unit = 5; for (int t : new int[]{map, course, large}) { GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit++); GL11C.glBindTexture(GL30C.GL_TEXTURE_2D_ARRAY, t); }
+    }
+}

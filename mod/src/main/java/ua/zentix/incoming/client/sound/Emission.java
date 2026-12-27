@@ -4,8 +4,8 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Propagation;
+import ua.zentix.base.api.sound.Spectrum;
 import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.strike.WeaponType;
 

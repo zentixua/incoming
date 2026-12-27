@@ -1,5 +1,6 @@
 package ua.zentix.incoming.work;
 
+import ua.zentix.base.api.UnitQueue;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
@@ -12,7 +13,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import ua.zentix.incoming.grid.PowerGrid;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.ArrayList;
@@ -84,7 +85,7 @@ public final class BlockLighting {
 
     private void request(ServerLevel level, ChunkPos pos, boolean repair) {
         // Sable owns plot chunks and their storage; its ticket guard cannot create a vanilla light ring there.
-        if (ua.zentix.incoming.compat.SubLevels.inPlotGrid(level, pos)) return;
+        if (ua.zentix.base.api.Craft.inPlotGrid(level, pos)) return;
         Batch batch = batches.get(pos.toLong());
         if (batch == null) {
             batch = new Batch(pos);
@@ -101,7 +102,7 @@ public final class BlockLighting {
     /** Recover pre-fix spill once in saved scar/outage contexts; borrowed loads do not recursively admit recovery. */
     public static void onLoad(ChunkEvent.Load event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) return;
-        if (ua.zentix.incoming.compat.SubLevels.inPlotGrid(level, chunk.getPos())) return;
+        if (ua.zentix.base.api.Craft.inPlotGrid(level, chunk.getPos())) return;
         if (chunk.hasData(ModAttachments.LIGHT_REPAIRED) && chunk.getData(ModAttachments.LIGHT_REPAIRED)) return;
         if (event.isNewChunk()) {
             chunk.setData(ModAttachments.LIGHT_REPAIRED, true);
@@ -130,7 +131,7 @@ public final class BlockLighting {
 
     private void offerRepair(ServerLevel level, ChunkPos pos) {
         long key = pos.toLong();
-        if (ua.zentix.incoming.compat.SubLevels.inPlotGrid(level, pos)
+        if (ua.zentix.base.api.Craft.inPlotGrid(level, pos)
                 || repairs.contains(key) || activeRepair != null && activeRepair.center.equals(pos)) return;
         repairLogPending = true;
         if (repairs.size() == PENDING_REPAIRS) {

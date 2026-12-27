@@ -1,0 +1,45 @@
+#include common
+#include cells
+#include live
+#include vel
+#include source
+#include waves
+#include thrown
+// The dust and heat the fronts lift from the ground they pass, in place.
+layout(rgba16f, binding = 0) uniform image3D O;
+layout(rgba16f, binding = 1) uniform image3D O2;
+// What was lifted since the air was clean, fine dust in 2^-13 m2: low word, high word. A group adds its sum at once.
+// Rounded by chance: thin dust far out lifts less than half a part a cell and step, and to the nearest all of it went uncounted.
+layout(std430, binding = 3) buffer Lifted { uint low, high; };
+shared uint gL, gW;       // parts, and whole 32 m2: a coarse group under a great wave lifts more than one word of parts holds
+uniform vec4 KIND[16];     // by ground: red, blue of its dust; share that is mist, share of the heat it took that it gives back
+float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - exp(-2. * x) * (y * y / 2. - y / 2. + .25)) / .216166; } // DustModel.lifted
+// presentation: dust that is thrown is born from the ground up to this part of its crest, between the tongues and in them, once this part of the time its wind blows has gone
+// by, lower before: the film's wall is opaque to two thirds of its crest .12 s after its edge has come, a face of 45 degrees no thrown grain could climb so soon
+const float BORN = .85, STEEP = .16, WARM = .25; // the ground's heat goes into the lowest quarter
+// The heaps, four crests wide, in crests (wide)
+float far(vec2 q, float top) { return mix(.5, HEAPED, smoothstep(.45, .8, .7 * unoise(97, vec3(q / (4. * top), 0)) + .3 * unoise(98, vec3(q / (1.6 * top), 0)))); }
+void lift() {
+    if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
+    float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 s = vec4(0), s2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;
+    vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5);
+    for (int k = 0; k < WAVES; k++) {
+        vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
+        vec4 t = course(k, r), th = thrown(k, r); if (th.y > 0.) t.x += late(q, th.z) * t.y; float share = lifted((WAGE[k].y - t.x) / t.y) - lifted((WAGE[k].x - t.x) / t.y), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
+        if (share <= 0. && warm <= 0.) continue;
+        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, broad = wide(th, h.x), most = mix(1., HEAPED, broad); if (lo >= g.x + max(top * most, h.y)) continue;
+        if (th.y > 0.) top = max(max(mix(min(BORN * stands(q, th.z), 1.), far(q, th.z), broad) * min(((WAGE[k].y - t.x) / t.y + .02) / STEEP, 1.) * g.w, h.y), .5);
+        low = th.y > 0. ? max(max(WARM * g.w, h.y), .5) : top; float in_ = max(min(lo + h.y, g.x + top) - max(lo, g.x), 0.) / (top * h.y), hot = max(min(lo + h.y, g.x + low) - max(lo, g.x), 0.) / (low * h.y);
+        if (in_ + hot <= 0.) continue;
+        // only under open air: the map of surfaces is too coarse for the walls of a room
+        if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
+        vec2 e = share * g.yz * in_, dry = e * (1. - kind.z); s.yz += dry; s.w += warm * t.z * kind.w * hot; s2 += vec4((e.x + e.y) * kind.z, 0, (dry.x + dry.y) * kind.xy); any_ = true;
+    }
+    if (any_) { imageStore(O, at, grown(imageLoad(O, at), s, at)); imageStore(O2, at, grown(imageLoad(O2, at), s2, at)); if (!covered()) { float v = s.y * h.x * h.y * h.z, w = floor(v / 32.); atomicAdd(gL, uint((v - w * 32.) * 8192. + rnd(uvec3(br[bi].org.xyz * 16 + c + 40000) + uint(WAGE[0].y * 997.)))); if (w > 0.) atomicAdd(gW, uint(w)); } }
+}
+void add(uint n) { if (n == 0u) return; uint l = atomicAdd(low, n); if (l + n < l) atomicAdd(high, 1u); }
+void main() {
+    if (gl_LocalInvocationIndex == 0u) { gL = 0u; gW = 0u; }
+    barrier(); lift(); barrier();
+    if (gl_LocalInvocationIndex == 0u) { add(gL); add(gW << 18); if (gW >> 14 > 0u) atomicAdd(high, gW >> 14); }
+}

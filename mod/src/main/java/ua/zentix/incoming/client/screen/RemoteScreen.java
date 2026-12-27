@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.model.ImpactPreview;
 import net.minecraft.client.gui.components.Tooltip;
@@ -279,10 +280,10 @@ public class RemoteScreen extends Screen {
     private void collectAircraft() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        List<SubLevelAccess> near = SubLevels.near(mc.level, mc.player.position(), 600);
-        near.sort(Comparator.comparingDouble(s -> SubLevels.center(s).distanceTo(mc.player.position())));
+        List<SubLevelAccess> near = Craft.near(mc.level, mc.player.position(), 600);
+        near.sort(Comparator.comparingDouble(s -> Craft.center(s).distanceTo(mc.player.position())));
         for (SubLevelAccess s : near) {
-            int d = (int) SubLevels.center(s).distanceTo(mc.player.position());
+            int d = (int) Craft.center(s).distanceTo(mc.player.position());
             choices.add(new Choice(Component.translatable("incoming.remote.aircraft_entry", SubLevels.describe(s), d), "", s.getUniqueId()));
         }
     }

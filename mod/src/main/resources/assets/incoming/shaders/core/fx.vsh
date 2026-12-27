@@ -1,8 +1,7 @@
 #version 330
 
 #moj_import <incoming:pall.glsl>
-#moj_import <incoming:mushroom.glsl>
-#moj_import <incoming:pall_front.glsl>
+#moj_import <incoming:nuke.glsl>
 #moj_import <incoming:fx_balls.glsl>
 #moj_import <incoming:bloom.glsl>
 
@@ -47,13 +46,18 @@ uniform float FxProbes;
 
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
-// pall, dust wall and mushrooms of the frame — pall_front.glsl; fire storm: the fire maps of the slots and fire slots
-// (pall.glsl) — light
-// of fires from below on the layer's smoke and dust
+// fireballs and Wilson clouds of the frame (nuke.glsl), 1: there are some
+uniform float NukeOn;
+uniform mat4 NukeAt;
+uniform mat4 NukeLook;
+uniform mat4 NukeShell;
+// fire storms: maps of their fires and ground zeros from the eye (pall.glsl), light of the fires from below on the layer's smoke and dust
 uniform sampler2D Sampler7;
 uniform sampler2D Sampler8;
 uniform mat4 PallFire0;
 uniform mat4 PallFire1;
+uniform vec3 PallFireAt0;
+uniform vec3 PallFireAt1;
 
 out vec2 texCoord0;
 out vec4 vertexColor;
@@ -62,9 +66,9 @@ out float softness;
 out float fog;
 out float nearest;
 out float opacity;
-// how much the pall between the eye and the square passes (its light — in fx.fsh, by the pall on the frame)
-out float pallFront;
-// the square's place relative to the eye (fx.fsh heroFront: the strike volumes' boxes on its pixel's ray)
+// how much the balls and shells between the eye and the square pass (their light: fx.fsh, by their picture)
+out float nukeFront;
+// the square's place relative to the eye (fx.fsh: the matter engine's front)
 out vec3 eyeAt;
 // smoke ribbon (FxQuads.ribbon, Normal.y RIBBON_MODE): break-up 0…1, matter age, s, trail seed 0…255; centre optical depth across
 // (RibbonNoise.tau of the Emit byte) and the strip's half-width in σ (RibbonNoise.edge)
@@ -112,29 +116,14 @@ vec3 balls(vec3 p) {
     return sum;
 }
 
-// light of a burning city from below at point p (from the camera): flames from the whole area ~2h wide under it, as
-// glow on the pall
-// (fx_pall), by half: a particle is lit from below only on one side; near the ground — stronger, higher up the
+// light of a burning city from below at point p (from the camera): flames from the whole area ~2h wide under it,
+// by half: a particle is lit from below only on one side; near the ground — stronger, higher up the
 // smoke between them dims it
-vec3 firelight(sampler2D map, mat4 S, mat4 F, vec3 p) {
+vec3 firelight(sampler2D map, vec3 at, mat4 F, vec3 p) {
     if (F[0].x <= 0.0) return vec3(0.0);
-    float h = p.y - S[0].z;
-    float flame = textureLod(map, fireUv(S, F, p.xz), fireGlowLod(h, F[0].y)).r;
+    float h = p.y - at.y;
+    float flame = textureLod(map, fireUv(at, F, p.xz), fireGlowLod(h, F[0].y)).r;
     return F[3].rgb * (0.5 * F[1].w * flame * exp(-max(h, 0.0) / F[0].z));
-}
-
-// Pall, mushrooms and strike smoke in front of point p (the real one, from the eye): their volumes are already on
-// the frame (PallPass) — up to the world behind
-// the pixel; a square nearer than the world must be behind that part of them which is between it and the eye
-// (pallThrough; mushrooms — likewise, by their own noise-free field; strike smoke in fx.fsh, heroFront)
-float pall(vec3 p) {
-    float len = length(p);
-    if (PallAmbient.w < 0.5 || len < 1e-3) return 1.0;
-    vec3 dir = p / len;
-    // strike smoke: fx.fsh heroFront; the grid cells' mean only as the diagnostic DustWallDiag.heroFront 0
-    float heroes = 1.0;
-    if (HeroFrontF.w > 1.5) heroes = heroFrontThrough(p);
-    return pallThrough(Sampler1, dir, len) * mushTransmit(Sampler11, dir, len, 6) * heroes;
 }
 
 void main() {
@@ -170,7 +159,7 @@ void main() {
         // Add fireball light to the lightmap relative to open-sky light on screen, capped at daylight brightness.
         // The screen cannot show more; self-lit material (FULL_BRIGHT) does not receive it.
         vec3 add = balls(Position / unfold);
-        if (PallAmbient.w > 0.5) add += firelight(Sampler7, PallSlot0, PallFire0, Position / unfold) + firelight(Sampler8, PallSlot1, PallFire1, Position / unfold);
+        add += firelight(Sampler7, PallFireAt0, PallFire0, Position / unfold) + firelight(Sampler8, PallFireAt1, PallFire1, Position / unfold);
         light.rgb += add / max(1.0, dot(add, LUMA));
     }
     // glare and veil at the eye are cut by nothing in front of them: they are visible as far as the source itself is
@@ -198,6 +187,9 @@ void main() {
         if (Emit > 0.5) ribbonTau = RIBBON_TAU_MIN * exp((Emit - 1.0) * RIBBON_TAU_STEP);
         ribbonEdge = clamp(sqrt(2.0 * log(max(ribbonTau, RIBBON_EDGE_TAU) / RIBBON_EDGE_TAU)), RIBBON_EDGE_MIN, RIBBON_EDGE_MAX);
     }
+    // a fireball: the share of it melted into its smoke (FxQuads.fireballMix)
+    if (Normal.y > 0.55 && Normal.y < 0.68) ribbonLook.x = Look.x / 255.0;
+
     if (ribbon) ribbonSunAcross = vec3(float(((UV2.y & 255) ^ 128) - 128) / 127.0, float(UV2.x >> 8) / 127.0, float(UV2.y >> 8) / 127.0);
     veilNearDepth = 0.0;
     veilAheadDepth = 0.0;
@@ -225,11 +217,12 @@ void main() {
     // frame
     bool glowPass = FxGlowPass.x > 0.5;
     if (!ribbon && ((Emit > 129.5 && !glowPass) || (Emit > 0.5 && Emit < 1.5 && glowPass))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    // glare and veil with a probe: the pall and mushrooms in front of the source — already in it (fx_probe, up to the
-    // source itself); at the corners
-    // of the square at the eye they must not be counted — light at the eye comes from the source, and the glare's
-    // corner in its own cap would dim it above it
-    pallFront = 1.0;
-    if (UV1.x >= 0 || FxProbes < 0.5) pallFront = pall(Position / unfold);
+    // glare and veil with a probe have it already (fx_probe): light at the eye comes from the source, not from the corners of its square
+    nukeFront = 1.0;
+    if (NukeOn > 0.5 && (UV1.x >= 0 || FxProbes < 0.5)) {
+        vec3 p = Position / unfold;
+        float len = length(p);
+        if (len > 1e-3) nukeFront = nukeThrough(NukeAt, NukeLook, NukeShell, p / len, len, false);
+    }
     eyeAt = Position / unfold;
 }

@@ -33,7 +33,7 @@ FX_OUT = ROOT / "mod" / "run" / "sandbox" / "fx" / "out"
 OUT = ROOT / "mod" / "run" / "matter_scenes"
 LOST_TICKS = 40
 # every view starts from the same state, whatever ran before it
-RESET = ["clear", "turn 0", "zoom 1", "track off", "later off", "rejoin off", "weather clear", "air standard", "scenery grass"]
+RESET = ["clear", "turn 0", "walk 0", "zoom 1", "track off", "later off", "rejoin off", "weather clear", "air standard", "scenery grass"]
 
 
 def views(spec: dict, only: str | None, core: bool, heavy: bool) -> list:
@@ -126,7 +126,7 @@ def main() -> int:
         if a.clip:
             start, end, fps = a.clip
             at = [round(start + i / fps, 3) for i in range(int((end - start) * fps) + 1)]
-        setup = [*RESET, *scene["setup"], f"zoom {view.get('zoom', 1)}"]
+        setup = [*RESET, *scene["setup"], *view.get("more", []), f"zoom {view.get('zoom', 1)}"]
         shot = f"ms_{name}_{vname}".replace("-", "_")
         t0 = time.time()
         dest = base / f"{name}-{vname}{'-clip' if a.clip else ''}"

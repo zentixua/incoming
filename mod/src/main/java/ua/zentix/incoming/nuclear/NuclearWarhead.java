@@ -39,7 +39,7 @@ import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModDamageTypes;
 import ua.zentix.incoming.strike.StrikeOwner;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.util.Wind;
+import ua.zentix.base.api.Wind;
 
 import java.util.UUID;
 
@@ -101,9 +101,8 @@ public final class NuclearWarhead {
         if (round != null) events.impact(d.id(), round, owner);
         // grid.enabled as the order was made (a strike without one: the config now)
         boolean grid = (round != null ? round.rules() : ua.zentix.incoming.strike.StrikeRules.live()).grid();
-        var birth = NuclearWorld.get(level).materials.detonate(level, events, strikeId, d);
         PacketDistributor.sendToPlayersInDimension(level, new S2C.NukeDetonation(d, (float) Blackouts.nukeRadius(d, grid), strikeId,
-                birth.id, (byte) birth.seed()));
+                java.util.UUID.randomUUID()));
         Orders.queue(level, new NuclearDetonationEvent(level.dimension(), d.id(), d.burst(), yieldKt, !d.surface(), owner,
                 round == null ? null : round.order(), round == null ? null : round.round(), round == null ? null : round.tag()));
 
@@ -208,7 +207,7 @@ public final class NuclearWarhead {
             // mobs get sick like players (undead and armor stands do not); a mob loaded late was dosed at the burst, as long
             // ago as the detonation's own strike clock says (its body had that one cause then)
             if (RadiationTicker.affectsMob(living)) RadiationTicker.addDose(living, gy, d, late
-                    ? NuclearEvents.get(level).seconds(d, level) / ua.zentix.incoming.util.WorldClock.SECONDS_PER_TICK : 0);
+                    ? NuclearEvents.get(level).seconds(d, level) / ua.zentix.base.api.WorldClock.SECONDS_PER_TICK : 0);
         } else if (rem >= 1000) {
             StrikeOwner.hurt(living, ModDamageTypes.source(level, ModDamageTypes.RADIATION, null, attacker), Float.MAX_VALUE);
         } else if (rem >= 400) {

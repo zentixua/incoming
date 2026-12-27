@@ -876,4 +876,22 @@ public final class LifecycleGameTests {
     private static int chunkTickets(ServerLevel level, UUID id) {
         return TicketProbe.count(level, "incoming_projectile", id);
     }
+
+    /** Fire of a flash in a world of 3.15.2, saved before the wave: set without a tick it would burn for ever; on loading it gets one and the chunk's mark goes. */
+    @GameTest(template = "range", timeoutTicks = 20, batch = "old_flash_fire")
+    public static void oldFlashFireBurnsOut(GameTestHelper h) {
+        ServerLevel level = h.getLevel(); BlockPos at = h.absolutePos(new BlockPos(1, 2, 1));
+        var chunk = level.getChunkAt(at); var section = chunk.getSection(chunk.getSectionIndex(at.getY())); Block fire = net.minecraft.world.level.block.Blocks.FIRE;
+        BlockState was = section.setBlockState(at.getX() & 15, at.getY() & 15, at.getZ() & 15, fire.defaultBlockState());
+        try {
+            h.assertFalse(level.getBlockTicks().hasScheduledTick(at, fire), "the fire has a tick already: nothing to check");
+            chunk.setData(ua.zentix.incoming.registry.ModAttachments.FLASH_LAYER, 5);
+            ua.zentix.incoming.legacy.FlashFire.burnOut(level, chunk);
+            h.assertTrue(level.getBlockTicks().hasScheduledTick(at, fire), "the old flash's fire got no tick");
+            h.assertFalse(chunk.hasData(ua.zentix.incoming.registry.ModAttachments.FLASH_LAYER), "the chunk is still marked");
+        } finally {
+            section.setBlockState(at.getX() & 15, at.getY() & 15, at.getZ() & 15, was);
+        }
+        h.succeed();
+    }
 }

@@ -41,5 +41,5 @@ OFF none, LOW/MEDIUM FAST, HIGH FULL). The layer itself: `client-fx.md`.
   jumps several-fold. Level samples by `gl_FragCoord` (texture-size midpoints stretch odd sides ~20 %). Own full-frame
   triangle and vertex array, then `BufferUploader.invalidate()`.
 - Cost is the chain of small dependent passes, not pixels: trust part timings only on `LayerTimes` drain frames, the
-  whole only by A/B of the layer (line `bloom`). `FxBloom.halo` is the CPU replica the test uses. The nuclear ball (pall
-  volume) does not glow here.
+  whole only by A/B of the layer (line `bloom`). `FxBloom.halo` is the CPU replica the test uses. The nuclear ball
+  (`NukePass`) does not glow here.

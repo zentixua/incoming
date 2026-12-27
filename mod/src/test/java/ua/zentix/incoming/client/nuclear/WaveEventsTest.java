@@ -19,7 +19,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.sound.Clatter;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 import org.mockito.ArgumentCaptor;
 
 import static org.mockito.Mockito.*;
@@ -49,9 +49,25 @@ class WaveEventsTest {
             }
             assertEquals(List.of(0, 1, 2, 3), ordinals);
             for (int t = 100 + lead; t <= 351; t++)
-                events.drain(t, (batch, pieces) -> pieces.forEach(p -> delivered.add(p.pos().getX())), null);
+                events.drain(t, () -> true, (batch, pieces) -> pieces.forEach(p -> delivered.add(p.pos().getX())), null);
             assertEquals(lead <= 20 ? List.of(100, 101, 350) : List.of(350), delivered);
         }
+    }
+
+    @Test
+    void whatATickHasNoTimeForCrossesInTheNextOnes() {
+        var events = new WaveEvents();
+        var many = new ArrayList<S2C.NukeDebris.Piece>();
+        for (int i = 0; i < 150; i++) many.add(new S2C.NukeDebris.Piece(new BlockPos(100, i, 0), Blocks.STONE.defaultBlockState()));
+        events.receive(new S2C.NukeDebris(7, many, 1), 100, 5, p -> p.pos().getX());
+        var taken = new ArrayList<Integer>();
+        for (int t = 100; t < 104; t++) {
+            int[] n = {0};
+            events.drain(t, () -> false, (batch, pieces) -> n[0] += pieces.size(), null);
+            taken.add(n[0]);
+        }
+        assertEquals(150, taken.stream().mapToInt(i -> i).sum());
+        assertTrue(taken.getFirst() < 100, "a busy tick takes a share: " + taken);
     }
 
     @Test

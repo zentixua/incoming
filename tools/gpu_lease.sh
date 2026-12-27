@@ -272,7 +272,8 @@ artem_playing() {
 gpu_lost() {
   command -v nvidia-smi >/dev/null || return 1
   [ -n "$(ls -A "${INCOMING_NV_GPUS:-/proc/driver/nvidia/gpus}" 2>/dev/null)" ] || return 1
-  timeout 20 nvidia-smi --query-gpu=name --format=csv,noheader >/dev/null 2>&1 && return 1
+  # a card that needs a reset still answers its name (22.12: "[GPU requires reset]" in its temperature)
+  local heat; heat=$(timeout 20 nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader 2>/dev/null) && [[ "$heat" != *"requires reset"* ]] && return 1
   echo "GPU lost: nvidia-smi does not answer (the NVIDIA driver needs a reboot; Artem reboots, never an agent)"
 }
 

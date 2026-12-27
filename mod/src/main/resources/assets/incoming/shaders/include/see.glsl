@@ -24,7 +24,7 @@ bool seeBehind(float distance, float surface) {
 }
 
 // A medium along the ray to the world (the pall: light, transmittance tau as laid) with a see-through surface on the
-// ray, and the part of it in front of the surface (lightFront, tauFront; fx_pall_composite: mediumTo): the part in front
+// ray, and the part of it in front of the surface (lightFront, tauFront; fx_nuke): the part in front
 // reaches the eye as it is, the rest through the surface. Laid with ONE, SRC_ALPHA over the frame X + T·W. Exact for any
 // split (SeeThroughGlslTest).
 float seeMediumLight(float light, float tau, float lightFront, float tauFront, float glassLight, float through) {

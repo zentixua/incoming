@@ -4,8 +4,8 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.far.Sightline;
-import ua.zentix.incoming.client.fx.layer.PallPass;
+import ua.zentix.base.api.Sightline;
+import ua.zentix.incoming.client.fx.layer.WaterDecal;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.util.Arrays;
@@ -13,15 +13,10 @@ import java.util.Comparator;
 import java.util.stream.IntStream;
 
 /**
- * Terrain beneath a detonation pall — a coarse heightmap for pall rays with no world geometry behind them ({@code pallFloor} in
- * {@code pall.glsl}): beyond render distance without Distant Horizons, beyond its LOD edge and between them, the ray would otherwise not know
- * where to end. A ground-zero plane is unsuitable: a camera in a valley below it looks downward through empty space,
- * ending the ray right at the eye — a straight cutoff below the horizon without pall. The second channel is cell water fraction: what
- * the pall consists of ({@link PallField}: dust over land, spray over water; the shader samples where the material was lofted). The third
- * is the hard share of the ground ({@link FarTerrain#hard}: rock, roofs, roads, ice, snow — no soil on top): the wave lofts only debris
- * dust there ({@code DustModel.Surface.PAVED}), so the dust-wall head and the pall thin over it. The fourth is the sand share of the
- * ground ({@link FarTerrain#sand}, like the hard share a fraction of the sampled columns): what colour the lofted dust has — desert sand ({@code SAND} in {@code fx_pall}) or the reference loamy
- * soil under grass and forest ({@code DUST}).
+ * Terrain beneath a detonation pall — a coarse map for what the camera asks of the pall where its own columns are unknown: the
+ * ground's height, the water share of a cell ({@link PallField}: dust over land, spray over water, taken where the material was
+ * lofted) and the hard share of the ground ({@link FarTerrain#hard}: rock, roofs, roads, ice, snow — no soil on top): the wave lofts
+ * only debris dust there ({@code DustModel.Surface.PAVED}), so the dust-wall head and the pall thin over it.
  * <p>
  * A square of {@link #SIDE}² cells around ground zero covers pall at its source ({@link PallField#sourceExtent}: table,
  * haze plume, base surge), dust-wall head and camera with {@link #AROUND_EYE_M} margin (as it grows, the map
@@ -38,19 +33,18 @@ import java.util.stream.IntStream;
  * smoothly top-down); ground-zero elevation has weight one cell; far away — the mean observed elevation;</li>
  * <li>water is a cell property (land or water), extended outward: shore continues, open sea remains sea. Averaging
  * known data would produce nonexistent "half-water" (camera by a pond — pale dust over all unknown land; near a shore —
- * half-dust over sea around the detonation), so use the nearest known value ({@link #nearest}), treating ground zero as a known
+ * half-dust over sea around the detonation), so use the nearest known value ({@link #sources}), treating ground zero as a known
  * point equal to observed cells.</li>
  * </ul>
  * If nothing is known, the whole map follows ground zero: its elevation, and a sea burst is over sea (as for the firestorm,
  * {@link FireStorm#survey}). Refill the map at most once per second and only after learning something (changed water resolution beneath
- * ground zero — immediately); upload by {@link #version} ({@code PallPass}, RGBA16F: height, water, hard ground, sand). Per-frame cost:
- * map samples along rays into empty space and a water sample per pall ray step where water exists below; per-tick cost — up to
+ * ground zero — immediately). Per-tick cost — up to
  * {@link #PER_TICK} cells of four columns while cells are new or changed, at most {@link #TICK_BUDGET} for all detonations
  * together, none once the map is known.
  */
-public final class PallGround {
+public final class PallGround implements WaterDecal.Waters {
     /** Cells per map side. */
-    static final int SIDE = 128;
+    static final int SIDE = WaterDecal.WATERS;
     /** Minimum cell width in blocks (a small detonation uses a smaller map, not a finer one). */
     static final double MIN_CELL = 16;
     /** Cells per tick: the full map in 6.4 s. */
@@ -60,6 +54,13 @@ public final class PallGround {
      * {@link #PER_TICK}: up to four maps fill at full pace, eleven bursting together in 18 s; settled maps read nothing.
      */
     static final int TICK_BUDGET = 4 * PER_TICK;
+    /**
+     * And no longer than this for all of them, ns: a far column costs what its source asks, and over a town that a wave rebuilds the machine is busy as it is.
+     * A map is read later then, from ground zero outward as ever.
+     */
+    static final long TICK_NANOS = 700_000;
+    /** Cells between looks at the clock: so many are read in any case. */
+    private static final int CLOCK_CELLS = 8;
     /**
      * Cells with columns still unknown are retried in turn, the whole map per this many ticks: a terrain source that reports no
      * change (sources report chunks they change, tiles their first terrain) is learned within five minutes.
@@ -73,9 +74,9 @@ public final class PallGround {
     static final double GROW = 1.25;
     /** Mapped terrain around the camera extends this many meters (× strike scale): layer floor and ray end are visible up close there. */
     static final double AROUND_EYE_M = 2000;
-    /** Map channels per cell: height, water, hard ground, sand (fractions of the ground). */
-    static final int CHANNELS = 4;
-    /** Water or land below this fraction of the whole map is considered absent beneath the pall ({@link #hasWater}, {@link #hasLand}). */
+    /** Map channels per cell: height, water, hard ground (fractions of the ground). */
+    static final int CHANNELS = 3;
+    /** Water or hard ground below this fraction everywhere is considered absent beneath the pall ({@link #hasWater}, {@link #hasHard}). */
     static final float TRACE = 1e-3f;
     private static final int LEVELS = Integer.numberOfTrailingZeros(SIDE) + 1;
     /** Cells by distance from map center: sampling moves outward from ground zero. */
@@ -104,21 +105,26 @@ public final class PallGround {
      * Cell heights above ground zero, blocks, and water fractions 0..1; {@link Float#NaN} — unknown (the client knows height and water
      * separately: a map tile can lack water depth).
      */
-    private float[] known = new float[SIDE * SIDE], knownWet = new float[SIDE * SIDE], knownHard = new float[SIDE * SIDE],
-            knownSand = new float[SIDE * SIDE];
+    private float[] known = new float[SIDE * SIDE], knownWet = new float[SIDE * SIDE], knownHard = new float[SIDE * SIDE];
     /**
-     * Filled map (for the shader): per cell, x fastest, {@link #CHANNELS} numbers — height above ground zero (blocks), water fraction,
-     * hard-ground fraction, sand fraction.
+     * What the readers see: the cells filled at one moment, with the bounds they were filled for. {@code map}: per cell, x fastest,
+     * {@link #CHANNELS} numbers — height above ground zero (blocks), water fraction, hard-ground fraction. {@code lo}, {@code hi}: its bottom and
+     * top; {@code water}, {@code hard}: whether it has any; {@code under}: water beneath ground zero it was filled with.
      */
-    private final float[] map = new float[CHANNELS * SIDE * SIDE];
-    /** Filled-map bottom and top, blocks above ground zero. */
-    private float lo, hi;
-    /** Water beneath ground zero used to fill the map ({@link PallField#under}). */
-    private float filledUnder;
-    /** Whether the filled map contains water, land, hard ground and sand. */
-    private boolean water, land, hard, sand;
+    private record Filled(float[] map, double half, double cell, float lo, float hi, boolean water, boolean hard, float under) {}
+    private Filled filled;
+    /**
+     * Fills the map: a worker, away from the client tick (a fill is thousands of cells at once); readers keep the last map, bounds and all, until
+     * the next is whole. {@code null}: in place.
+     */
+    @Nullable
+    private final java.util.concurrent.Executor worker;
+    @Nullable
+    private java.util.concurrent.CompletableFuture<Filled> filling;
     private int next, version, sinceFill;
     private boolean dirty;
+    /** Something is known of a cell. */
+    private boolean learned;
     /** Whether a cell's columns were all known at its last reading ({@link #survey}): otherwise it is retried. */
     private boolean[] settled = new boolean[SIDE * SIDE];
     /** Cells to read again. */
@@ -129,15 +135,23 @@ public final class PallGround {
     private long reads;
     /** Whether the last {@link #measure} knew all four columns. */
     private boolean known4;
-    /** Smaller copies for {@link #fill} (shared: one thread fills maps — the client tick). */
-    private static final float[][] V = new float[LEVELS][], W = new float[LEVELS][];
-    /**
-     * For {@link #nearest}: nearest known source per cell (cell index or {@link #EPICENTRE}) and squared
-     * distance to it, cells (shared like {@link #V}).
-     */
-    private static final int[] SOURCE = new int[SIDE * SIDE];
-    private static final float[] DIST = new float[SIDE * SIDE];
-    /** "Ground zero" source — map center ({@link #nearest}). */
+    /** What {@link #fill} works in. */
+    private static final class Scratch {
+        /** Smaller copies ({@link #pullPush}): values and weights. */
+        final float[][] v = new float[LEVELS][], w = new float[LEVELS][];
+        /** For {@link #sources}: nearest known source per cell (cell index or {@link #EPICENTRE}) and squared distance to it, cells. */
+        final int[] source = new int[SIDE * SIDE];
+        final float[] dist = new float[SIDE * SIDE];
+
+        Scratch() {
+            for (int l = 0; l < LEVELS; l++) {
+                v[l] = new float[(SIDE >> l) * (SIDE >> l)];
+                w[l] = new float[(SIDE >> l) * (SIDE >> l)];
+            }
+        }
+    }
+
+    /** "Ground zero" source — map center ({@link #sources}). */
     private static final int EPICENTRE = SIDE * SIDE;
 
     PallGround(Detonation d, PallField pall) {
@@ -146,6 +160,11 @@ public final class PallGround {
 
     /** Map with half-side {@code half} blocks (0 — from pall bounds): fill checks use a map of their own cells. */
     PallGround(Detonation d, PallField pall, double half) {
+        this(d, pall, half, null);
+    }
+
+    PallGround(Detonation d, PallField pall, double half, @Nullable java.util.concurrent.Executor worker) {
+        this.worker = worker;
         this.pall = pall;
         this.d = d;
         this.cx = d.burst().x;
@@ -154,19 +173,26 @@ public final class PallGround {
         Arrays.fill(known, Float.NaN);
         Arrays.fill(knownWet, Float.NaN);
         Arrays.fill(knownHard, Float.NaN);
-        Arrays.fill(knownSand, Float.NaN);
         resize(half > 0 ? half : pall.extent(0) * GROW);
-        fill();
+        first();
+    }
+
+    /** A map of a known world, filled away from the client tick ({@link ClientNuclear#warm}). */
+    static void warm(Detonation d, PallField pall) {
+        PallGround g = new PallGround(d, pall);
+        for (int i = 0; i < SIDE * SIDE; i += 3) g.known[i] = g.knownWet[i] = g.knownHard[i] = i % 2;
+        g.fillKnown();
     }
 
     /**
      * Diagnostics (client scenario {@code dw:ground=<prefix>}): the map as filled and as known, little-endian float32
-     * {@code <prefix>_filled.f32} (height, water, hard, sand per cell) and {@code <prefix>_known.f32} (height; NaN unknown), with its
+     * {@code <prefix>_filled.f32} (height, water, hard per cell) and {@code <prefix>_known.f32} (height; NaN unknown), with its
      * place in {@code <prefix>.json}.
      */
     public void writeDiag(String prefix) throws java.io.IOException {
         java.nio.file.Path base = java.nio.file.Path.of(prefix);
         java.nio.file.Files.createDirectories(base.toAbsolutePath().getParent());
+        float[] map = filled.map;
         java.nio.ByteBuffer a = java.nio.ByteBuffer.allocate(map.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         a.asFloatBuffer().put(map);
         java.nio.file.Files.write(java.nio.file.Path.of(prefix + "_filled.f32"), a.array());
@@ -177,37 +203,35 @@ public final class PallGround {
         for (float k : known) if (!Float.isNaN(k)) n++;
         java.nio.file.Files.writeString(java.nio.file.Path.of(prefix + ".json"), String.format(java.util.Locale.ROOT,
                 "{\"side\": %d, \"cx\": %.3f, \"cz\": %.3f, \"groundY\": %.3f, \"half\": %.3f, \"cell\": %.3f, \"lo\": %.3f, \"hi\": %.3f, \"known\": %d, \"version\": %d}",
-                SIDE, cx, cz, groundY, half, cell, lo, hi, n, version));
+                SIDE, cx, cz, groundY, filled.half, filled.cell, filled.lo, filled.hi, n, version));
     }
 
     /** Map half-side, blocks. */
-    double half() {
-        return half;
+    @Override
+    public double half() {
+        return filled.half;
     }
 
     /** Map fill version: changes when refilled or remapped. */
-    int version() {
+    @Override
+    public int version() {
         return version;
     }
 
-    /** Whether water exists beneath the pall (anywhere in the filled map): otherwise the shader does not sample water. */
+    /** Water share of the filled map's cell. */
+    @Override
+    public float water(int i) {
+        return filled.map[CHANNELS * i + 1];
+    }
+
+    /** Whether water exists beneath the pall (anywhere in the filled map). */
     boolean hasWater() {
-        return water;
+        return filled.water;
     }
 
-    /** Whether land exists beneath the pall: otherwise no dust or haze (detonation at open sea). */
-    boolean hasLand() {
-        return land;
-    }
-
-    /** Whether hard ground exists beneath the pall: otherwise the shader does not sample it (dust as over soil everywhere). */
+    /** Whether hard ground exists beneath the pall. */
     boolean hasHard() {
-        return hard;
-    }
-
-    /** Whether sand exists beneath the pall: otherwise the dust is the reference soil's everywhere. */
-    boolean hasSand() {
-        return sand;
+        return filled.hard;
     }
 
     /**
@@ -219,12 +243,12 @@ public final class PallGround {
      * data, refill at most once per {@link #FILL_TICKS} ticks; changed water resolution beneath ground zero — immediately.
      */
     void survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water) {
-        survey(ticks, wall, eye, heights, water, null, null);
+        survey(ticks, wall, eye, heights, water, null);
     }
 
     void survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
-                @Nullable FarTerrain.Water ground, @Nullable FarTerrain.Water soil) {
-        survey(ticks, wall, eye, heights, water, ground, soil, PER_TICK);
+                @Nullable FarTerrain.Water ground) {
+        survey(ticks, wall, eye, heights, water, ground, PER_TICK);
     }
 
     /**
@@ -234,13 +258,21 @@ public final class PallGround {
      * still unknown, once per {@link #RETRY_TICKS} ticks (a source that tells no change).
      */
     int survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
-               @Nullable FarTerrain.Water ground, @Nullable FarTerrain.Water soil, int budget) {
+               @Nullable FarTerrain.Water ground, int budget) {
+        return survey(ticks, wall, eye, heights, water, ground, budget, Long.MAX_VALUE);
+    }
+
+    /** As above, within {@code nanos} ns. */
+    int survey(double ticks, double wall, double eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
+               @Nullable FarTerrain.Water ground, int budget, long nanos) {
+        long began = System.nanoTime();
         double extent = Math.max(wall, Math.min(pall.extent(ticks), Math.max(pall.sourceExtent(ticks), eye + d.blocks(AROUND_EYE_M))));
-        // map and half-side enter the frame together: a remapped map is immediately filled
+        take();
+        // map and half-side enter the frame together: a remapped map is filled at once
         boolean grew = extent > half;
         if (grew) resize(extent * GROW);
         int read = 0;
-        if (heights != null || water != null || ground != null || soil != null) {
+        if (heights != null || water != null || ground != null) {
             if (!GroundChanges.since(changes, this::changed)) requeueAll();
             changes = GroundChanges.head();
             // cells with columns still unknown, a few a tick in turn (a full turn per RETRY_TICKS)
@@ -249,7 +281,7 @@ public final class PallGround {
                 retryAt = (retryAt + 1) % ORDER.length;
                 if (!settled[i]) enqueue(i);
             }
-            while (read < budget) {
+            while (read < budget && (read == 0 || read % CLOCK_CELLS != 0 || System.nanoTime() - began < nanos)) {
                 int i;
                 if (next < ORDER.length) i = ORDER[next++];
                 else if (!queue.isEmpty()) i = queue.poll();
@@ -260,7 +292,7 @@ public final class PallGround {
                 if (heights != null) {
                     double h = measure(i, heights::at);
                     all = known4;
-                    if (!Double.isNaN(h) && !tiled[i]) dirty |= learn(known, i, (float) (h - groundY), 0.5f);
+                    if (!Double.isNaN(h)) dirty |= learn(known, i, (float) (h - groundY), 0.5f);
                 }
                 if (water != null) {
                     double w = measure(i, water::at);
@@ -272,15 +304,11 @@ public final class PallGround {
                     all &= known4;
                     if (!Double.isNaN(g)) dirty |= learn(knownHard, i, (float) g, 0.01f);
                 }
-                if (soil != null) {
-                    double g = measure(i, soil::at);
-                    all &= known4;
-                    if (!Double.isNaN(g)) dirty |= learn(knownSand, i, (float) g, 0.01f);
-                }
                 settled[i] = all;
+                learned |= dirty;
             }
         }
-        if (grew || (float) pall.under() != filledUnder || ++sinceFill >= FILL_TICKS && dirty) fill();
+        if (grew || (float) pall.under() != filled.under && filling == null || ++sinceFill >= FILL_TICKS && dirty) fill();
         return read;
     }
 
@@ -308,42 +336,6 @@ public final class PallGround {
         return reads;
     }
 
-    /**
-     * Learn heights from the dust's eye-centred coarse tile ({@link DustGround}): each map cell a quarter or more of whose area the
-     * tile knows takes the mean of what it knows there (the map's four fixed columns per cell know a few cells of a 1 Mt map near the eye, the
-     * rest is a fill up to ±25 m off the real ground).
-     */
-    void learnAround() {
-        DustGround.Tile t = DustGround.coarse();
-        if (!t.on || !t.any) return;
-        float[] sum = SUM, count = COUNT;
-        Arrays.fill(sum, 0);
-        Arrays.fill(count, 0);
-        // what the client knows only (the tile's held guesses past it would stick in the map after the eye leaves)
-        for (int j = 0; j < DustGround.SIDE; j++) {
-            for (int i = 0; i < DustGround.SIDE; i++) {
-                float h = t.known[j * DustGround.SIDE + i];
-                if (Float.isNaN(h)) continue;
-                double x = t.x0 + (i + 0.5) * t.cell, z = t.z0 + (j + 0.5) * t.cell;
-                int ci = Mth.floor((x - cx + half) / cell), cj = Mth.floor((z - cz + half) / cell);
-                if (ci < 0 || cj < 0 || ci >= SIDE || cj >= SIDE) continue;
-                sum[cj * SIDE + ci] += h;
-                count[cj * SIDE + ci]++;
-            }
-        }
-        double need = Math.max(1, 0.25 * cell * cell / (t.cell * t.cell));
-        for (int i = 0; i < SIDE * SIDE; i++) {
-            if (count[i] < need) continue;
-            dirty |= learn(known, i, (float) (sum[i] / count[i] - groundY), 0.5f);
-            tiled[i] = true;
-        }
-    }
-
-
-    private static final float[] SUM = new float[SIDE * SIDE], COUNT = new float[SIDE * SIDE];
-    /** Cells whose height came from the dust's tile (the coarser four-column survey leaves them). */
-    private boolean[] tiled = new boolean[SIDE * SIDE];
-
     /** Cell i is now {@code v}: true for new data (previously unknown or difference exceeds {@code tolerance}). */
     private static boolean learn(float[] cells, int i, float v, float tolerance) {
         if (!Float.isNaN(cells[i]) && Math.abs(cells[i] - v) <= tolerance) return false;
@@ -370,11 +362,9 @@ public final class PallGround {
     private void resize(double to) {
         double h = Math.max(to, MIN_CELL * SIDE / 2), c = 2 * h / SIDE;
         if (half > 0) {
-            tiled = new boolean[SIDE * SIDE];
             known = moved(known, h, c);
             knownWet = moved(knownWet, h, c);
             knownHard = moved(knownHard, h, c);
-            knownSand = moved(knownSand, h, c);
             // new cells: the first pass again, outward from ground zero
             next = 0;
             settled = new boolean[SIDE * SIDE];
@@ -398,69 +388,92 @@ public final class PallGround {
     }
 
     /**
-     * Fill the map: heights use the average of surrounding known data ({@link #pullPush}; ground zero — its ground, 0); water, hard
-     * ground and sand use nearest known data ({@link #nearest}; ground zero — {@link PallField#under}, soil and no sand, 0: unknown ground
+     * Fill the map: heights use the average of surrounding known data ({@link #pullPush}; ground zero — its ground, 0); water and hard
+     * ground use nearest known data ({@link #sources}; ground zero — {@link PallField#under}, soil, 0: unknown ground
      * is the reference soil, as before the map knew it).
      */
     void fill() {
+        if (!learned) {
+            first();
+            return;
+        }
+        fillKnown();
+    }
+
+    void fillKnown() {
+        sinceFill = 0;
+        dirty = false;
         float under = (float) pall.under();
-        pullPush(known, 0);
+        double h = half, c = cell;
+        if (worker == null) {
+            show(filled(new Scratch(), known, knownWet, knownHard, h, c, under));
+            return;
+        }
+        // the client tick goes on writing its own
+        float[] height = known.clone(), wet = knownWet.clone(), rock = knownHard.clone();
+        filling = java.util.concurrent.CompletableFuture.supplyAsync(() -> filled(new Scratch(), height, wet, rock, h, c, under), worker);
+    }
+
+    /** A burst's first map: nothing but ground zero is known. */
+    private void first() {
+        float under = (float) pall.under(), wet = Mth.clamp(under, 0, 1);
+        float[] map = new float[CHANNELS * SIDE * SIDE];
+        for (int i = 0; i < SIDE * SIDE; i++) map[CHANNELS * i + 1] = wet;
+        sinceFill = 0;
+        dirty = false;
+        show(new Filled(map, half, cell, 0, 0, wet > TRACE, false, under));
+    }
+
+    /** The map a worker has filled, once it is whole. */
+    private void take() {
+        if (filling == null || !filling.isDone()) return;
+        Filled f = filling.join();
+        filling = null;
+        show(f);
+    }
+
+    private void show(Filled f) {
+        filling = null;
+        filled = f;
+        version++;
+    }
+
+    private static Filled filled(Scratch scratch, float[] known, float[] knownWet, float[] knownHard, double half, double cell, float under) {
+        float[] map = new float[CHANNELS * SIDE * SIDE];
+        pullPush(scratch, known, 0);
         float a = Float.MAX_VALUE, b = -Float.MAX_VALUE;
         for (int i = 0; i < SIDE * SIDE; i++) {
-            float h = V[0][i];
+            float h = scratch.v[0][i];
             map[CHANNELS * i] = h;
             a = Math.min(a, h);
             b = Math.max(b, h);
         }
-        lo = a;
-        hi = b;
-        nearest(knownWet, under, 1);
-        nearest(knownHard, 0, 2);
-        nearest(knownSand, 0, 3);
-        float most = 0, least = 1, rock = 0, sandy = 0;
+        sources(scratch, knownWet);
+        spread(scratch, map, knownWet, under, 1);
+        // the same columns tell both: nearly always the nearest known cells are the same
+        if (!sameKnown(knownWet, knownHard)) sources(scratch, knownHard);
+        spread(scratch, map, knownHard, 0, 2);
+        float most = 0, rock = 0;
         for (int i = 0; i < SIDE * SIDE; i++) {
             float w = Mth.clamp(map[CHANNELS * i + 1], 0, 1);
             map[CHANNELS * i + 1] = w;
             most = Math.max(most, w);
-            least = Math.min(least, w);
             float g = Mth.clamp(map[CHANNELS * i + 2], 0, 1);
             map[CHANNELS * i + 2] = g;
             rock = Math.max(rock, g);
-            float q = Mth.clamp(map[CHANNELS * i + 3], 0, 1);
-            map[CHANNELS * i + 3] = q;
-            sandy = Math.max(sandy, q);
         }
-        water = most > TRACE;
-        land = least < 1 - TRACE;
-        hard = rock > TRACE;
-        sand = sandy > TRACE;
-        filledUnder = under;
-        version++;
-        sinceFill = 0;
-        dirty = false;
-    }
-
-    /** The last {@link #pullPush} result (shared: client tick thread only); copy it before the next fill. */
-    static float[] pulled() {
-        return V[0];
+        return new Filled(map, half, cell, a, b, most > TRACE, rock > TRACE, under);
     }
 
     /**
-     * Fill {@code cells} (NaN — unknown) into {@code V[0]} (pull-push): smaller copies average known data by cell
+     * Fill {@code cells} (NaN — unknown) into {@code v[0]} of the scratch (pull-push): smaller copies average known data by cell
      * count (copy weight is the known data beneath it), then top-down unknown and partly known areas (weight below 1)
      * take a coarser copy (bilinear, no steps). Ground zero is always known — {@code centre} in its four surrounding cells
      * with weight one cell; if nothing is known, {@code centre} everywhere.
      */
-    static void pullPush(float[] cells, float centre) {
+    private static void pullPush(Scratch scratch, float[] cells, float centre) {
         int levels = LEVELS;
-        float[][] v = V, w = W;
-        if (v[0] == null) {
-            for (int l = 0; l < levels; l++) {
-                int n = SIDE >> l;
-                v[l] = new float[n * n];
-                w[l] = new float[n * n];
-            }
-        }
+        float[][] v = scratch.v, w = scratch.w;
         for (int i = 0; i < SIDE * SIDE; i++) {
             boolean has = !Float.isNaN(cells[i]);
             v[0][i] = has ? cells[i] : 0;
@@ -505,17 +518,17 @@ public final class PallGround {
     }
 
     /**
-     * Fill {@code cells} (NaN — unknown) into map channel {@code channel} (water, hard ground) from nearest known data: known cells stay unchanged,
-     * unknown cells take the nearest known cell or ground zero (a point at map center, {@code centre}), whichever is closer, by
+     * Where each cell takes its water or hard ground from ({@link #spread}), {@code cells} (NaN — unknown): a known cell from itself,
+     * an unknown one from the nearest known cell or ground zero (a point at map center), whichever is closer, by
      * cell-center distance. Two passes propagating sources (8SSEDT, Danielsson 1980; Leymarie &amp; Levine
      * 1992): a cell takes a neighbor's source if closer than its own; distances are nearly Euclidean, 16 thousand cells
      * cost fractions of a millisecond once per second. Boundary between sources with different water is midway between them (the map
-     * transitions over one cell there: bilinear in the shader).
+     * transitions over one cell there: bilinear).
      */
-    private void nearest(float[] cells, float centre, int channel) {
+    private static void sources(Scratch scratch, float[] cells) {
         int n = SIDE * SIDE;
-        int[] src = SOURCE;
-        float[] dist = DIST;
+        int[] src = scratch.source;
+        float[] dist = scratch.dist;
         for (int i = 0; i < n; i++) {
             boolean has = !Float.isNaN(cells[i]);
             src[i] = has ? i : EPICENTRE;
@@ -525,38 +538,49 @@ public final class PallGround {
         for (int j = 0; j < SIDE; j++) {
             for (int i = 0; i < SIDE; i++) {
                 int c = j * SIDE + i;
-                if (i > 0) take(c, c - 1);
+                if (i > 0) take(src, dist, c, c - 1);
                 if (j > 0) {
-                    take(c, c - SIDE);
-                    if (i > 0) take(c, c - SIDE - 1);
-                    if (i < SIDE - 1) take(c, c - SIDE + 1);
+                    take(src, dist, c, c - SIDE);
+                    if (i > 0) take(src, dist, c, c - SIDE - 1);
+                    if (i < SIDE - 1) take(src, dist, c, c - SIDE + 1);
                 }
             }
-            for (int i = SIDE - 2; i >= 0; i--) take(j * SIDE + i, j * SIDE + i + 1);
+            for (int i = SIDE - 2; i >= 0; i--) take(src, dist, j * SIDE + i, j * SIDE + i + 1);
         }
         for (int j = SIDE - 1; j >= 0; j--) {
             for (int i = SIDE - 1; i >= 0; i--) {
                 int c = j * SIDE + i;
-                if (i < SIDE - 1) take(c, c + 1);
+                if (i < SIDE - 1) take(src, dist, c, c + 1);
                 if (j < SIDE - 1) {
-                    take(c, c + SIDE);
-                    if (i > 0) take(c, c + SIDE - 1);
-                    if (i < SIDE - 1) take(c, c + SIDE + 1);
+                    take(src, dist, c, c + SIDE);
+                    if (i > 0) take(src, dist, c, c + SIDE - 1);
+                    if (i < SIDE - 1) take(src, dist, c, c + SIDE + 1);
                 }
             }
-            for (int i = 1; i < SIDE; i++) take(j * SIDE + i, j * SIDE + i - 1);
+            for (int i = 1; i < SIDE; i++) take(src, dist, j * SIDE + i, j * SIDE + i - 1);
         }
-        for (int i = 0; i < n; i++) map[CHANNELS * i + channel] = src[i] == EPICENTRE ? centre : cells[src[i]];
     }
 
-    /** Cell c takes neighbor {@code from}'s source if closer than its own ({@link #nearest}). */
-    private static void take(int c, int from) {
-        int s = SOURCE[from];
-        if (s == SOURCE[c]) return;
+    /** Map channel {@code channel} from {@code cells} by the {@link #sources} found last; ground zero gives {@code centre}. */
+    private static void spread(Scratch scratch, float[] map, float[] cells, float centre, int channel) {
+        int[] src = scratch.source;
+        for (int i = 0; i < SIDE * SIDE; i++) map[CHANNELS * i + channel] = src[i] == EPICENTRE ? centre : cells[src[i]];
+    }
+
+    /** Whether the same cells are known in both. */
+    private static boolean sameKnown(float[] a, float[] b) {
+        for (int i = 0; i < a.length; i++) if (Float.isNaN(a[i]) != Float.isNaN(b[i])) return false;
+        return true;
+    }
+
+    /** Cell c takes neighbor {@code from}'s source if closer than its own ({@link #sources}). */
+    private static void take(int[] src, float[] dist, int c, int from) {
+        int s = src[from];
+        if (s == src[c]) return;
         float d = distance(c, s);
-        if (d < DIST[c]) {
-            DIST[c] = d;
-            SOURCE[c] = s;
+        if (d < dist[c]) {
+            dist[c] = d;
+            src[c] = s;
         }
     }
 
@@ -584,48 +608,32 @@ public final class PallGround {
         return a + (b - a) * fy;
     }
 
-    /** Filled-map height above ground zero at world (x, z), blocks, as in the shader (bilinear, edges clamped). */
+    private float seen(int channel, double x, double z) {
+        Filled f = filled;
+        return bilinear(f.map, SIDE, CHANNELS, channel, (float) ((x - cx + f.half) / f.cell - 0.5), (float) ((z - cz + f.half) / f.cell - 0.5));
+    }
+
+    /** Filled-map height above ground zero at world (x, z), blocks (bilinear, edges clamped). */
     double at(double x, double z) {
-        return bilinear(map, SIDE, CHANNELS, 0, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
+        return seen(0, x, z);
     }
 
-    /** Filled-map water fraction at world (x, z) 0..1, as in the shader ({@code pallWater}). */
+    /** Filled-map water fraction at world (x, z) 0..1. */
     double water(double x, double z) {
-        return bilinear(map, SIDE, CHANNELS, 1, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
+        return seen(1, x, z);
     }
 
-    /** Filled-map hard-ground fraction at world (x, z) 0..1, as in the shader ({@code pallHard}). */
+    /** Filled-map hard-ground fraction at world (x, z) 0..1. */
     double hard(double x, double z) {
-        return bilinear(map, SIDE, CHANNELS, 2, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
+        return seen(2, x, z);
     }
 
-    /** Filled-map sand fraction of the ground at world (x, z) 0..1, as in the shader ({@code pallSoil}). */
-    double sand(double x, double z) {
-        return bilinear(map, SIDE, CHANNELS, 3, (float) ((x - cx + half) / cell - 0.5), (float) ((z - cz + half) / cell - 0.5));
-    }
-
-    /** Mean water fraction in the filled map (for the scenario line). */
-    double waterShare() {
-        double sum = 0;
-        for (int i = 0; i < SIDE * SIDE; i++) sum += map[CHANNELS * i + 1];
-        return sum / (SIDE * SIDE);
-    }
-
-    /** Map bottom and top above ground zero, blocks (as in the shader). */
+    /** Map bottom and top above ground zero, blocks. */
     float low() {
-        return lo;
+        return filled.lo;
     }
 
     float high() {
-        return hi;
-    }
-
-    /** For the effects layer: map and its parameters ({@code pall.glsl}: half-side, bottom, top, cell width). */
-    void frame(PallPass.Ground out) {
-        out.params.set((float) half, lo, hi, (float) cell);
-        out.map = map;
-        out.side = SIDE;
-        out.source = this;
-        out.version = version;
+        return filled.hi;
     }
 }

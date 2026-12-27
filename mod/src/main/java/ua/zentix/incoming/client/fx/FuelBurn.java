@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Burning crater fuel as known to the client: server state ({@code S2C.FuelFire}, {@code warhead/FuelFires}) —
+ * Burning crater fuel as known to the client: server state ({@code S2C.FuelFire}, recordings before the fires library) —
  * cells in burnout order and those extinguished early — plus the fuel law ({@link FuelPool}). Supplies smoke source heat
  * ({@link FireSmoke#pool}), position and rumble ({@code CraterFire}): drained fuel moves the source to where it now burns; buried or
  * flooded fuel burns over a smaller area; all finished — source dies out. No Minecraft client dependency.
@@ -56,21 +56,11 @@ public final class FuelBurn {
         if (n > 0) centre = new Vec3(x / n, y / n, z / n);
     }
 
-    /** Cells whose fuel did not end early (their fire is fuel, {@link FuelCells}). */
+    /** Cells whose fuel did not end early (their fire is fuel). */
     List<BlockPos> live() {
         List<BlockPos> out = new ArrayList<>(cells.size());
         for (int k = 0; k < cells.size(); k++) if ((smothered >>> k & 1) == 0) out.add(cells.get(k));
         return out;
-    }
-
-    /**
-     * How far downwind (unit wind toward wx, wz) of {@link #centre} the burning cells reach, m: the farthest live cell's downwind
-     * edge (a block is 1 m), at least half a block.
-     */
-    double reach(double wx, double wz) {
-        double far = 0.5;
-        for (BlockPos p : live()) far = Math.max(far, (p.getX() + 0.5 - centre.x) * wx + (p.getZ() + 0.5 - centre.z) * wz + 0.5 * (Math.abs(wx) + Math.abs(wz)));
-        return far;
     }
 
     /** Fuel law on this crater's cells. */

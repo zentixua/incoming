@@ -1,6 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
-import ua.zentix.incoming.util.Visibility;
+import ua.zentix.base.api.Visibility;
 
 /**
  * Thermal fluence: Q = f·Y·10¹²·τ / (4π·(100·R)²) cal/cm², f — thermal energy fraction: 0.35 airburst, 0.18 surface burst.
@@ -11,8 +11,6 @@ import ua.zentix.incoming.util.Visibility;
 public final class ThermalModel {
     /** First-degree burn, cal/cm². */
     public static final double BURN_1 = 3;
-    /** Second-degree burn. */
-    public static final double BURN_2 = 5;
     /** Third-degree burn. */
     public static final double BURN_3 = 8;
     /** Visibility, m: clear, rain, thunderstorm — same as visuals ({@link Visibility}). */

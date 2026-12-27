@@ -8,7 +8,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.registry.ModSounds;
 
@@ -27,8 +27,8 @@ import java.util.WeakHashMap;
 /**
  * Player hearing after a nuclear or conventional blast wave (DESIGN-nuke §5, laws in {@link HearingModel}): threshold
  * shift from audible energy at the ear, recovery on the ear's recovery clock (one hour — 1000 ticks), eardrum rupture. All game sounds are muffled by an OpenAL EFX
- * low-pass filter ({@link ua.zentix.incoming.client.sound.SoundFilters}; own sources —
- * {@link ua.zentix.incoming.client.sound.OwnSources}): lows lose volume through cochlear and conductive loss, highs lose
+ * low-pass filter ({@link ua.zentix.scene.sound.SoundFilters}; own sources —
+ * {@link ua.zentix.scene.sound.OwnSources}): lows lose volume through cochlear and conductive loss, highs lose
  * the high–low difference on top of that. Ears ring faintly for seconds to tens of seconds after a close blast
  * ({@link HearingModel#ringingAfter}).
  * The player's category volumes are unchanged.
@@ -43,7 +43,7 @@ import java.util.WeakHashMap;
  */
 public final class Deafness {
     /** World-clock ticks per hour. */
-    private static final double HOUR_TICKS = ua.zentix.incoming.util.WorldClock.HOUR;
+    private static final double HOUR_TICKS = ua.zentix.base.api.WorldClock.HOUR;
     /**
      * Ringing loop volume for a tone as loud as world sound ({@link HearingModel#ringing} 1) (est.); at the ring's ceiling the
      * loop plays under the quiet ambience ({@code SoundAssetsTest.ringingPlaysUnderTheQuietAmbience}).
@@ -101,7 +101,7 @@ public final class Deafness {
     private Deafness() {}
 
     /**
-     * The wave reached the ear: {@code exposure} — its audible energy, dB·s ({@link HearingModel#exposure(double, double)}, minus
+     * The wave reached the ear: {@code exposure} — its audible energy, dB·s ({@link ua.zentix.base.api.sound.Exposure#of(double, double)}, minus
      * path losses), {@code kpa} — ear pressure, {@code seed} — blast seed (eardrums rupture identically
      * on replaying the same blast).
      */
@@ -284,7 +284,7 @@ public final class Deafness {
         return b == null ? highs : b[1];
     }
 
-    /** Current world-sound volume — including own OpenAL sources ({@link ua.zentix.incoming.client.sound.OwnSources}). */
+    /** Current world-sound volume — including own OpenAL sources ({@link ua.zentix.scene.sound.OwnSources}). */
     public static float gain() {
         return gain;
     }
@@ -333,7 +333,7 @@ public final class Deafness {
             target = 0;
         }
 
-        /** Whether it is playing (like {@link ua.zentix.incoming.client.sound.AmbientLoop#playing}). */
+        /** Whether it is playing (like {@link ua.zentix.scene.sound.AmbientLoop#playing}). */
         boolean playing() {
             return !isStopped() && Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.containsKey(this);
         }

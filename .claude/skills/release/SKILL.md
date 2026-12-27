@@ -11,8 +11,10 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
 1. Bump `mod_version` in `mod/gradle.properties`.
 2. Write `docs/releases/<version>.md`: English, then the same in Russian under `## Русский` (the preflight requires
    it); no HTML comments, one line per paragraph, the compatibility line first.
+   Remove the line "version in development" from the top of README, the guide's README and their Russian versions.
 3. A release whose changes can affect frame cost: `tools/stand/stand.py release ci:<SHA> --post` on that commit's CI
    jar, its branch up to date with `main` (status `Цель производительности`, `target.json`/`target.py`).
+   Every release: the sets of AGENTS.md, "The mod is tested by itself", once more; no modpack.
 4. Merge into `main` and run the `build` workflow manually on `main` with `release=true`. After all checks it releases
    `v<version>` with the jar (friends take it from there), and `publish` uploads the same jar to Modrinth and
    CurseForge by itself (step `release`; a manual `publish release` re-sends a version and skips stores that already
@@ -22,6 +24,11 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
 5. The open-skies-friends build takes the jar by itself (its `update` workflow runs every 3 hours; start it manually on
    its `main` to run at once), checks it and releases it; players with auto-update get it on their next launch.
 6. A PR moves `mod_version` on `main` to the next `X.Y.Z-dev`.
+
+## A fix for the released version
+While `main` holds an unfinished next version, a fix for players goes by PR into `claude/release-<X.Y>` (3.15.2:
+`claude/release-3.15`) with its version bump and notes; the `build` workflow runs on that branch with `release=true`. Stores
+and packs follow as in steps 4 and 5; step 6 and the README line do not apply.
 
 ## Test builds and pins
 - A test build for players or a server is `X.Y.Z-rc.N` (the next N for every rebuild; the release preflight refuses

@@ -55,7 +55,7 @@ public final class InstantChunks {
     static synchronized void acquire() {
         if (!registered) {
             registered = true;
-            NeoForge.EVENT_BUS.addListener(InstantChunks::onServerTick);
+            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, InstantChunks::onServerTick);
         }
         users++;
     }

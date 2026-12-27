@@ -1,4 +1,4 @@
-// World behind frame pixel for world-lighting passes (fx_pall_composite — nuclear ball light; fx_heat — conventional
+// World behind frame pixel for world-lighting passes (fx_nuke — nuclear ball light; fx_heat — conventional
 // flash/fire light): position, neighbor-derived normal, Minecraft face shade, lit pixel channel. World distance map
 // (SceneDepth), inverse view/projection, gaze and face shade passed as parameters; requires pall.glsl (pallScene,
 // pallLinear) before this file.
@@ -34,7 +34,7 @@ float faceShade(vec4 shade, vec3 n) {
     return a.z >= a.x ? shade.z : shade.w;
 }
 
-// One world pixel channel under ball light (MushroomField.relit): display world, remaining display-light share kept
+// One world pixel channel under ball light (ballLitWorld in fx_nuke): display world, remaining display-light share kept
 // (shadow), open-sky light on white block open (display, face-shaded), ball light on white wall added (linear).
 // Block color is pixel / open-sky light (weaker Minecraft light indoors/in caves also reduces ball light, which cannot
 // reach there), capped at white. Linear result

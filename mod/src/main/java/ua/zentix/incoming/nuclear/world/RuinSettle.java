@@ -1,5 +1,7 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.base.api.WorkBudget;
+import ua.zentix.base.api.WorkClock;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
@@ -9,7 +11,6 @@ import net.neoforged.neoforge.attachment.AttachmentHolder;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.work.ChunkLoadPace;
-import ua.zentix.incoming.work.WorkScheduler;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.registry.ModAttachments;
@@ -469,7 +470,7 @@ final class RuinSettle {
         long[] times = server.getTickTimesNanos();
         long sum = 0;
         for (int i = 1; i <= 20; i++) sum += Math.max(0,
-                times[Math.floorMod(tick - i, times.length)] - WorkScheduler.ownNanos(tick - i));
+                times[Math.floorMod(tick - i, times.length)] - WorkBudget.ownNanos(tick - i));
         return sum / 20e6;
     }
 

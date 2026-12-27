@@ -60,7 +60,10 @@ What the sample shows:
 - Most YouTube comments react to one showcase, not to play; Discord, Telegram, TikTok and Russian-language video
   were not searched.
 
-## 3. Where Incoming is a closed box today
+## 3. Where Incoming was a closed box when this was written
+
+State of 23.11.2026, the reason for the roadmap. Since then the items marked done in section 7 closed most points, and the charge,
+the collapse and the fires moved to the libraries (`modules.md`): the classes of `J/warhead/` named here may be gone.
 
 What already connects:
 - The main charge of a conventional warhead builds a real vanilla `Explosion` and fires `ExplosionEvent.Start` and
@@ -132,7 +135,7 @@ The pack's, through other mods:
 
 Rules for every item (AGENTS.md "Mod boundaries" and concept): loader channels first (NeoForge events, tags, data
 maps, PermissionAPI, vanilla advancements and statistics); a mod-specific call only in an optional `compat/` module
-that loads with that mod; no vanilla mixins; settings stay causes, not consequences; nothing returns a damage or
+that loads with that mod; a mixin only where no open way exists; settings stay causes, not consequences; nothing returns a damage or
 crater multiplier. Events are posted only on the server thread, never from worker phases. A PR that changes packet
 or entity-data formats bumps `IncomingNetwork.PROTOCOL`; persisted fields get old-save
 defaults; a release whose behavior or lang keys differ from the last shipped jar bumps it too.
@@ -399,7 +402,7 @@ A guide page "For server owners and pack makers" (both languages) grows with eac
 - **Damage or crater multipliers, "game-size" blasts:** real charges by design (AGENTS.md concept); a pack that wants
   different results changes block data (penetration, nuclear classes), which is a cause.
 - **HBM-style production chains:** component items (5F) let a pack plug us into its own chains instead.
-- **Code for specific mods in the main code:** only optional `compat/` modules through public APIs.
+- **Code for specific mods in the main code:** only optional `compat/` modules: a public API where there is one, else a narrow mixin.
 
 ## 9. Open contract cases
 

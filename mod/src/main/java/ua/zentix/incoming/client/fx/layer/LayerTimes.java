@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL33;
 import org.lwjgl.opengl.GLCapabilities;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.scene.view.FxViews;
 
 import java.util.Arrays;
 import java.util.List;
@@ -45,7 +46,7 @@ public final class LayerTimes {
      * tail is charged to them.
      */
     enum Pass {
-        MODELS, DEPTH, WATER, PALL, HEAT, PROBES, QUADS, PROBE, BLOOM;
+        MODELS, DEPTH, WATER, NUKE, HEAT, PROBES, QUADS, PROBE, BLOOM;
 
         final String label = name().toLowerCase(Locale.ROOT);
     }

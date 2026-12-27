@@ -24,7 +24,7 @@ public final class Condensation {
     @Nullable
     private final ChemicalFront front;
     private final double humidity;
-    private final double[] radius = new double[RINGS], volume = new double[RINGS], arrival = new double[RINGS], phase = new double[RINGS];
+    private final double[] radius = new double[RINGS], volume = new double[RINGS];
     public final double reach, life;
 
     public Condensation(double kg, boolean surface, double humidity) {
@@ -43,14 +43,13 @@ public final class Condensation {
             double r = Math.sqrt(a * b);
             radius[i] = r;
             volume[i] = (surface ? 2 : 4) * Math.PI / 3 * (b * b * b - a * a * a);
-            arrival[i] = front.arrivalSeconds(r);
-            phase[i] = BlastModel.chemicalPhaseSeconds(r, kg, surface);
+            double phase = BlastModel.chemicalPhaseSeconds(r, kg, surface);
             // Tangential view through the rarefaction shell; below the particle layer's visibility threshold no cloud.
             double tau = DROP_EXTINCTION * water(front.kpa(r), -Math.min(P0 * 0.5, 1000 * front.kpa(r) / Math.exp(2)), this.humidity)
-                    * 2 * Math.sqrt(2 * r * 3 * phase[i] * BlastModel.SOUND_SPEED);
+                    * 2 * Math.sqrt(2 * r * 3 * phase * BlastModel.SOUND_SPEED);
             if (tau >= CloudModel.SEEN) {
                 max = b;
-                last = arrival[i] + 8 * phase[i];
+                last = front.arrivalSeconds(r) + 8 * phase;
             }
         }
         reach = max;
@@ -98,34 +97,31 @@ public final class Condensation {
         return water(peak, -under * tail * tail * (3 - 2 * tail), humidity);
     }
 
-    /** Conservative support for every shell cell, before density or droplets are evaluated. */
-    public void bounds(double seconds, SmokeBounds out) {
-        if (seconds <= 0 || seconds >= life || reach <= 0) return;
-        // Every shell centre is within reach; sigma never exceeds 0.14 times its radius.
-        double r = reach * (1 + SmokeBounds.PUFF * 0.14);
-        out.box(-r, -r, -r, r, r, r);
-    }
-
-    /** Shell cells follow the local pressure history; shape discretization only, no static sphere at t=0. */
-    public void blobs(double seconds, CloudModel.Blobs out) {
+    /**
+     * The fog at {@code seconds} round (x, y, z): one ball of it ({@link ThinSmoke#fog}) a direction, holding the water of every shell there at
+     * its middle radius. The pressure history is the ambient air's, not the hot products' in the ball of radius {@code ball} at
+     * (bx, by, bz) from the point: what lies in it is left out, smoothly over the fog's own width (shape estimate).
+     */
+    public void draw(double seconds, double x, double y, double z, double bx, double by, double bz, double ball, ThinSmoke.Strips out) {
         if (front == null || seconds <= 0 || seconds >= life || reach <= 0) return;
-        for (int j = 0; j < RINGS; j++) {
-            double r = radius[j];
-            double water = r > reach ? 0 : density(r, seconds) * volume[j] / DIRECTIONS;
-            if (water <= 0) {
-                // Preserve each cell’s puff identity as other shells appear or evaporate.
-                for (int i = 0; i < DIRECTIONS; i++) out.blob(0, 0, 0, 0, 0, 0, 0, 0, T0, 0);
-                continue;
-            }
-            double sigma = Math.min(0.14 * r, Math.max(0, front.radiusAt(seconds) - r) / 4);
-            if (sigma <= 0) continue;
-            for (int i = 0; i < DIRECTIONS; i++) {
-                double vertical = (i + 0.5) / DIRECTIONS;
-                if (!front.surface) vertical = 2 * vertical - 1;
-                double horizontal = Math.sqrt(1 - vertical * vertical), az = i * Math.PI * (3 - Math.sqrt(5));
-                out.blob(r * horizontal * Math.cos(az), r * vertical, r * horizontal * Math.sin(az), sigma, sigma,
-                        0, 0, water, T0, 0);
-            }
+        double sum = 0, mean = 0, square = 0;
+        for (int j = 0; j < RINGS && radius[j] <= reach; j++) {
+            double w = density(radius[j], seconds) * volume[j];
+            sum += w;
+            mean += w * radius[j];
+            square += w * radius[j] * radius[j];
+        }
+        if (!(sum > 0)) return;
+        mean /= sum;
+        // as wide as the water lies along the ray, and wide enough that neighbours join
+        double sigma = Math.max(Math.sqrt(Math.max(0, square / sum - mean * mean)), 0.14 * mean), area = sum * DROP_EXTINCTION / DIRECTIONS;
+        for (int i = 0; i < DIRECTIONS; i++) {
+            double vertical = (i + 0.5) / DIRECTIONS;
+            if (!front.surface) vertical = 2 * vertical - 1;
+            double horizontal = Math.sqrt(1 - vertical * vertical), az = i * Math.PI * (3 - Math.sqrt(5));
+            double px = mean * horizontal * Math.cos(az), py = mean * vertical, pz = mean * horizontal * Math.sin(az);
+            double d = Math.sqrt((px - bx) * (px - bx) + (py - by) * (py - by) + (pz - bz) * (pz - bz)), cold = Math.clamp((d - ball) / sigma, 0, 1);
+            ThinSmoke.fog(out, x + px, y + py, z + pz, sigma, area * cold * cold * (3 - 2 * cold), seconds);
         }
     }
 }

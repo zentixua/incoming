@@ -3,7 +3,7 @@ package ua.zentix.incoming.strike;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 
 import java.util.Locale;
 

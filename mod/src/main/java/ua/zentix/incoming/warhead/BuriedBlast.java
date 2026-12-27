@@ -1,5 +1,7 @@
 package ua.zentix.incoming.warhead;
 
+import ua.zentix.destruction.law.Cut;
+import ua.zentix.destruction.law.Opening;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 
 /**
@@ -18,16 +20,11 @@ public record BuriedBlast(double tnt, double depth) {
     static final double CAVITY = 0.25;
     /** Crushing zone in cavity radii (review says “several radii”, estimate). */
     static final double CRUSH = 3;
-    /**
-     * Cracking/tunnel and cave collapse up to this ·W^⅓ m (review says “tens of meters”, estimate): 2.4 t gives
-     * 27 m.
-     */
-    static final double FRACTURE = 2;
     /** Below this scaled depth, explosion ejects ground outward, forming crater (TM 5-855-1: ~1 m/kg^⅓). */
     static final double BREACH = 1;
     /**
-     * Cavity roof collapses upward in chimney this many cavity radii (estimate from underground nuclear test
-     * chimneys, 4–6 radii); near top causes surface subsidence.
+     * How far the stones of a cavity's roof fall, in cavity radii (estimate from underground nuclear test chimneys,
+     * 4–6 radii): how loud and how late the collapse is. How deep it is still felt at the top: {@link #subsides}.
      */
     static final double CHIMNEY = 5;
 
@@ -70,7 +67,7 @@ public record BuriedBlast(double tnt, double depth) {
 
     /** Tunnel/cave roof collapse reach, m. */
     public double fracture() {
-        return FRACTURE * cube();
+        return Opening.shaken(tnt);
     }
 
     /** Chimney height above cavity center, m. */
@@ -78,9 +75,14 @@ public record BuriedBlast(double tnt, double depth) {
         return CHIMNEY * cavity();
     }
 
-    /** Roof collapse reaches top: surface subsidence (blast did not break out, but chimney reaches top). */
-    public boolean subsides() {
-        return !breaches() && depth <= chimney();
+    /** The ground over the charge sinks: the blast did not break out, but the hollow in this material is not filled before the top ({@link Opening#sinks}). */
+    public boolean subsides(Cut in) {
+        return !breaches() && depth <= Opening.sinks(tnt, in);
+    }
+
+    /** Volume of the hollow the charge presses in this material, m³. */
+    public double hollow(Cut in) {
+        return 4.0 / 3 * Math.PI * Math.pow(Opening.hollow(tnt, in), 3);
     }
 
     /**

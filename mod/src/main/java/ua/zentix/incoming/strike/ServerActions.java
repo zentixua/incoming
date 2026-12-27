@@ -18,6 +18,7 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.api.StrikeOrderEvent;
@@ -563,7 +564,7 @@ public final class ServerActions {
             id = rider.getUUID();
             name = rider.getDisplayName();
         } else {
-            SubLevelAccess craft = SubLevels.containing(level, ((Target.OfSubLevel) target).plotPos());
+            SubLevelAccess craft = Craft.containing(level, ((Target.OfSubLevel) target).plotPos());
             if (craft == null) return sighted;
             id = craft.getUniqueId();
             name = SubLevels.describe(craft);
@@ -587,7 +588,7 @@ public final class ServerActions {
         return switch (subject) {
             case Target.OfEntity e -> level.getEntity(e.uuid()) instanceof Entity victim
                     && (Sightings.sees(player, victim) || rider(victim) instanceof Player rider && rider != victim && Sightings.sees(player, rider));
-            case Target.OfSubLevel s -> SubLevels.containing(level, s.plotPos()) instanceof SubLevelAccess craft && Sightings.seesCraft(player, craft);
+            case Target.OfSubLevel s -> Craft.containing(level, s.plotPos()) instanceof SubLevelAccess craft && Sightings.seesCraft(player, craft);
             default -> true;
         };
     }
@@ -808,8 +809,8 @@ public final class ServerActions {
                 }
             }
             case C2S.AimHint.AIRCRAFT -> {
-                SubLevelAccess sub = SubLevels.containing(level, h.plotPos());
-                Vec3 world = sub == null ? null : SubLevels.toWorld(level, h.plotPos());
+                SubLevelAccess sub = Craft.containing(level, h.plotPos());
+                Vec3 world = sub == null ? null : Craft.toWorld(level, h.plotPos());
                 // Otherwise aim-point range check would fail to constrain it: point nearby, craft anywhere.
                 if (world != null && world.distanceToSqr(h.point()) <= AIRCRAFT_HINT_SLACK * AIRCRAFT_HINT_SLACK) {
                     return new Aim(new Target.OfSubLevel(h.plotPos()), world, SubLevels.describe(sub));
@@ -868,13 +869,13 @@ public final class ServerActions {
                 return null;
             }
             case AIRCRAFT -> {
-                SubLevelAccess sub = aircraft == null ? null : SubLevels.byId(level, player.position(), aircraft);
+                SubLevelAccess sub = aircraft == null ? null : Craft.byId(level, player.position(), aircraft);
                 if (sub == null) {
                     notFound(player);
                     return null;
                 }
-                Vec3 c = SubLevels.center(sub);
-                return new Aim(new Target.OfSubLevel(SubLevels.toPlot(sub, c)), c, SubLevels.describe(sub));
+                Vec3 c = Craft.center(sub);
+                return new Aim(new Target.OfSubLevel(Craft.toPlot(sub, c)), c, SubLevels.describe(sub));
             }
             default -> {
                 TargetPicker.Pick pick = TargetPicker.pick(level, player, player.getEyePosition(), player.getLookAngle(), IncomingConfig.SERVER.aimRange.get());

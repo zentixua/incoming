@@ -17,10 +17,10 @@ import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.StandardAtmosphere;
 
 import java.util.SplittableRandom;
 import java.util.function.Supplier;
@@ -461,7 +461,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             if (handling == null) return Attack.NONE;
             double v = cruiseSpeed(x);
             Envelope dive = handling.dive();
-            return new Attack(dive.radius(v), impactAngle <= 0 ? 0 : popUpRange(x), v * dive.delay(dive.accel()));
+            boolean popUp = impactAngle > 0;
+            return new Attack(dive.radius(v), popUp ? popUpRange(x) : 0, v * dive.delay(dive.accel()), dive.radius(popUp ? diveSpeed(x) : v), v);
         }
 
         /**
@@ -785,7 +786,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
 
     /**
      * Unpowered flight ({@code guidance.Ballistics}): Grad after burnout, falling bomb. Real gravity, quadratic
-     * air-relative drag (world wind, {@code util.Air}) with standard-atmosphere altitude density; coefficient is
+     * air-relative drag (world wind, {@code Air}) with standard-atmosphere altitude density; coefficient is
      * game-based, not physical: real article coefficient (ρ₀·C<sub>d</sub>A / 2m, {@link Article}) is barely
      * visible at game speeds/ranges; similarity-scaled coefficient (game/real length scale) would restrict Grad
      * to a few kilometers and cause wind drift of tens of percent. Chosen to make trajectory legible (descent
@@ -838,9 +839,41 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param diveLead travel at cruise speed before a dive from cruise takes its whole load, blocks: one response
      * ({@link Envelope#delay}) of the dive envelope; a dive not yet committed reaches a point only from beyond it
      * ({@code guidance.Autopilot#diveReaches})
+     * @param diveRadius radius of the arc the dive pulls down on, blocks: at cruise speed for a dive from cruise (its
+     * speed builds slowly through the arc), at dive speed for a pop-up attack (within a few ticks of the commit)
+     * @param speed cruise speed the others are given at, blocks/tick ({@link #at})
      */
-    public record Attack(double reattackMin, double terminalRange, double diveLead) {
-        public static final Attack NONE = new Attack(0, 0, 0);
+    public record Attack(double reattackMin, double terminalRange, double diveLead, double diveRadius, double speed) {
+        public static final Attack NONE = new Attack(0, 0, 0, 0, 0);
+
+        /** The same for an attack begun at {@code v}, faster than cruise: off a dive just cancelled the next one is as wide. */
+        public Attack at(double v) {
+            if (popsUp() || speed <= 0 || v <= speed) return this;
+            double k = v / speed;
+            return new Attack(reattackMin * k * k, terminalRange, diveLead * k, diveRadius * k * k, v);
+        }
+
+        /** The attack is a pop-up planned to reach the target from afar, not a dive straight from cruise (Shahed). */
+        public boolean popsUp() {
+            return terminalRange > 0;
+        }
+
+        /**
+         * Horizontal range within which the turn circle does not cancel the attack: {@link #reattackMin}, where the dive's
+         * own turn swings onto the point; none for a pop-up not begun ({@code committed} false), which turns onto the
+         * target on its cruise circle first.
+         */
+        public double swing(boolean committed) {
+            return popsUp() && !committed ? 0 : reattackMin;
+        }
+
+        /**
+         * Horizontal range within which an attack not yet committed asks whether its dive reaches the target: a dive from
+         * cruise as it comes within reach of its swing, a pop-up at any range (it may stand high over the target).
+         */
+        public double asks() {
+            return popsUp() ? Double.POSITIVE_INFINITY : reattackMin + diveLead;
+        }
     }
 
     /** Final straight target leg on world flight scale, blocks ({@link #finalLeg(double)}). */

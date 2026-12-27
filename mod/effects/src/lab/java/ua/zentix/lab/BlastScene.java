@@ -1,0 +1,72 @@
+package ua.zentix.lab;
+
+import java.util.function.BiConsumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import ua.zentix.base.Base;
+import ua.zentix.blast.run.Takeover;
+
+/** The game's own TNT under our laws, to look at: in a field, by a house, in a pond. */
+record BlastScene(BiConsumer<ServerLevel, BlockPos> builds, Vec3 tnt, Vec3 eye, Vec3 target) implements LabScene {
+    private static final Takeover OURS = new Takeover(Base.id("lab_scene"), x -> true);
+    private static boolean on;
+
+    static final BlastScene FIELD = new BlastScene((level, at) -> {}, new Vec3(.5, 0, .5), new Vec3(-22, 3, -14), new Vec3(0, 5, 0));
+    static final BlastScene HOUSE = new BlastScene((level, at) -> {
+        for (int x = 3; x <= 11; x++) for (int z = -4; z <= 4; z++) for (int y = 0; y <= 5; y++) {
+            boolean side = x == 3 || x == 11 || z == -4 || z == 4;
+            if (y == 5 || side) level.setBlockAndUpdate(at.offset(x, y, z), (y == 5 ? Blocks.OAK_PLANKS : (x + z) % 3 == 0 && y > 0 && y < 3 ? Blocks.GLASS : Blocks.BRICKS).defaultBlockState());
+        }
+    }, new Vec3(.5, 0, .5), new Vec3(-16, 4, -18), new Vec3(4, 4, 0));
+    /** Seen from upwind: the dust of the house goes away from the camera. */
+    static final BlastScene INSIDE = new BlastScene(HOUSE.builds, new Vec3(7.5, 0, .5), new Vec3(-14, 5, 20), new Vec3(8, 6, 0));
+    /** A brick cottage with a pitched roof round one TNT. */
+    static final BlastScene COTTAGE = new BlastScene(BlastScene::cottage, new Vec3(.5, 0, 0), new Vec3(19.5, 8, -27.9), new Vec3(0, 6, 0));
+    static final BlastScene POND = pond(3), POOL = pond(1);
+
+    private static void cottage(ServerLevel level, BlockPos at) {
+        BlockPos o = at.offset(-4, 0, -4);
+        for (int x = 0; x < 9; x++) for (int z = 0; z < 8; z++) {
+            boolean endX = x == 0 || x == 8, endZ = z == 0 || z == 7;
+            level.setBlockAndUpdate(o.offset(x, 4, z), Blocks.OAK_PLANKS.defaultBlockState());
+            if (endX || endZ) for (int y = 0; y < 4; y++) {
+                boolean window = (y == 1 || y == 2) && (endZ && (x == 2 || x == 6) || endX && (z == 3 || z == 4)), door = z == 0 && x == 4 && y < 2;
+                if (!door) level.setBlockAndUpdate(o.offset(x, y, z), (window ? Blocks.GLASS : Blocks.BRICKS).defaultBlockState());
+            }
+            if (endX) for (int up = 1; up <= Math.min(3, Math.min(z, 7 - z)); up++) level.setBlockAndUpdate(o.offset(x, 4 + up, z), Blocks.BRICKS.defaultBlockState());
+        }
+        for (int up = 0; up <= 4; up++) for (int x = -1; x <= 9; x++) for (int z : new int[]{up - 1, 8 - up})
+            level.setBlockAndUpdate(o.offset(x, 4 + up, z), Blocks.DEEPSLATE_TILES.defaultBlockState());
+    }
+
+    private static BlastScene pond(int deep) {
+        return new BlastScene((level, at) -> {
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-12, -1 - deep, -12), at.offset(12, -1, 12)))
+                level.setBlock(p, (p.getY() < at.getY() - deep || Math.max(Math.abs(p.getX() - at.getX()), Math.abs(p.getZ() - at.getZ())) == 12 ? Blocks.STONE : Blocks.WATER).defaultBlockState(), 2);
+        }, new Vec3(.5, -deep, .5), new Vec3(-30, 5, -20), new Vec3(0, 11, 0));
+    }
+
+    @Override
+    public double lasts() {
+        return 9;
+    }
+
+    @Override
+    public void build(ServerLevel level, BlockPos at) {
+        if (!on) OURS.register(NeoForge.EVENT_BUS);
+        on = true;
+        builds.accept(level, at);
+    }
+
+    @Override
+    public void start(ServerLevel level, BlockPos at) {
+        PrimedTnt t = new PrimedTnt(level, at.getX() + tnt.x, at.getY() + tnt.y, at.getZ() + tnt.z, null);
+        t.setDeltaMovement(Vec3.ZERO);
+        t.setFuse(1);
+        level.addFreshEntity(t);
+    }
+}

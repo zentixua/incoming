@@ -144,6 +144,8 @@ public final class HotswapAgent {
     static final class Watcher {
         private final List<Path> roots;
         private Map<Path, Long> seen;
+        /** Of the bytes: a build that writes a class again as it was changes nothing (mixins and interfaces could not be replaced at all). */
+        private final Map<Path, Long> sums = new HashMap<>();
         private final Map<String, Path> pending = new TreeMap<>();
         /** Consecutive polls without new changes. */
         private int quiet;
@@ -151,6 +153,7 @@ public final class HotswapAgent {
         Watcher(List<Path> roots) {
             this.roots = roots;
             this.seen = scan();
+            for (Path p : seen.keySet()) sums.put(p, sum(p));
         }
 
         /** Last scan found nothing and no replacements pending. */
@@ -165,8 +168,9 @@ public final class HotswapAgent {
             for (var e : now.entrySet()) {
                 Long before = seen.get(e.getKey());
                 if (before == null || !before.equals(e.getValue())) {
-                    pending.put(className(e.getKey()), e.getKey());
                     moved = true;
+                    Long sum = sum(e.getKey());
+                    if (!sum.equals(sums.put(e.getKey(), sum))) pending.put(className(e.getKey()), e.getKey());
                 }
             }
             seen = now;
@@ -175,6 +179,17 @@ public final class HotswapAgent {
             Map<String, Path> out = new TreeMap<>(pending);
             pending.clear();
             return out;
+        }
+
+        /** −1: gone or being written; it is looked at again when its stamp changes. */
+        private static long sum(Path file) {
+            var crc = new java.util.zip.CRC32();
+            try {
+                crc.update(Files.readAllBytes(file));
+                return crc.getValue();
+            } catch (IOException e) {
+                return -1;
+            }
         }
 
         private Map<Path, Long> scan() {

@@ -4,9 +4,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.PowerMix;
+import ua.zentix.scene.sound.Quarters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.fx.FuelBurn;
 import ua.zentix.incoming.nuclear.model.FuelPool;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
 
 import java.util.ArrayList;
@@ -91,12 +95,12 @@ class FireRaysTest {
             double g = SoundFilters.blockedGain((float) world.open.applyAsDouble(f.burnCentre().add(0, 1.5, 0)));
             if (Loudness.fade(e.margin()) > 0) mix.add(e.level(), Loudness.fade(e.margin()) * g);
         }
-        return Math.min(1, Math.pow(Loudness.volume(mix.gain(Loudness.Law.STRIKE), Spectra.BLAST_FIRE_LUFS), 2));
+        return Math.min(1, Math.pow(Loudness.volume(mix.gain(Loudness.Law.QUARTER), Spectra.BLAST_FIRE_LUFS), 2));
     }
 
     private static double power(Quarters q) {
         double p = 0;
-        for (int k = 0; k < Quarters.N; k++) p += Math.pow(q.volume(k, Loudness.Law.STRIKE, Spectra.BLAST_FIRE_LUFS), 2);
+        for (int k = 0; k < Quarters.N; k++) p += Math.pow(q.volume(k, Loudness.Law.QUARTER, Spectra.BLAST_FIRE_LUFS), 2);
         return p;
     }
 

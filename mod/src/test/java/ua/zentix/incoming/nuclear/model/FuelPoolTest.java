@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.blast.law.FuelBall;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.strike.WeaponType;
 
@@ -32,7 +33,7 @@ class FuelPoolTest {
         assertTrue(missile.seconds() > 800 && missile.seconds() < 1050, "rocket: " + missile.seconds() + " s");
         for (FuelPool p : new FuelPool[]{drone, missile}) {
             assertEquals(p.kg() * p.fuel().heatJPerKg, p.watts() * p.seconds(), 1e-6 * p.kg() * p.fuel().heatJPerKg);
-            assertEquals(FuelFireball.POOL_SHARE, p.kg() / (p == drone ? WeaponType.DRONE : WeaponType.MISSILE).spec().fuelAtImpact(), 1e-12);
+            assertEquals(FuelBall.POOL_SHARE, p.kg() / (p == drone ? WeaponType.DRONE : WeaponType.MISSILE).spec().fuelAtImpact(), 1e-12);
         }
     }
 

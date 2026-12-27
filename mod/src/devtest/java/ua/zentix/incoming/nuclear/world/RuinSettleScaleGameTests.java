@@ -199,6 +199,11 @@ public final class RuinSettleScaleGameTests {
 
     /** A city chunk: ground at 64, four houses (floors every 4, glass, a core and partitions), not installed in the world. */
     static LevelChunk building(ServerLevel level, ChunkPos pos, int low) {
+        return building(level, pos, pos, low);
+    }
+
+    /** @param plot the place its houses are drawn from */
+    static LevelChunk building(ServerLevel level, ChunkPos pos, ChunkPos plot, int low) {
         LevelChunk chunk = new LevelChunk(level, pos);
         BlockState stone = Blocks.STONE.defaultBlockState(), dirt = Blocks.DIRT.defaultBlockState(), road = Blocks.SMOOTH_STONE.defaultBlockState(),
                 grass = Blocks.GRASS_BLOCK.defaultBlockState(), floor = Blocks.POLISHED_ANDESITE.defaultBlockState(), core = Blocks.CALCITE.defaultBlockState();
@@ -209,7 +214,7 @@ public final class RuinSettleScaleGameTests {
             set(chunk, x, ground, z, x == 0 || z == 0 || x == 8 || z == 8 ? road : grass);
         }
         for (int hx = 0; hx < 2; hx++) for (int hz = 0; hz < 2; hz++) {
-            long hash = it.unimi.dsi.fastutil.HashCommon.mix(pos.toLong() * 4 + hx * 2 + hz);
+            long hash = it.unimi.dsi.fastutil.HashCommon.mix(plot.toLong() * 4 + hx * 2 + hz);
             int top = low + (int) Math.floorMod(hash, low * 5L + 1);
             BlockState wall = WALLS[(int) Math.floorMod(hash >> 8, (long) WALLS.length)], glass = GLASS[(int) Math.floorMod(hash >> 16, (long) GLASS.length)];
             int ox = hx * 8 + 1, oz = hz * 8 + 1;

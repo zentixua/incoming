@@ -1,0 +1,44 @@
+---
+paths:
+  - "mod/effects/**"
+  - "mod/sandbox/**"
+  - "mod/gradle/library.gradle"
+  - "mod/settings.gradle"
+  - "mod/gradle/world_mod.gradle"
+  - "mod/explosions/**"
+  - "mod/fires/**"
+  - "tools/clean_install.py"
+  - "tools/check_libraries.py"
+---
+
+# Libraries (`mod/matter`, `mod/effects`)
+
+Who does what, imports, shared types and calls: `docs/design/modules.md`. The engine: `matter.md`. Here: how they are built.
+
+- Each library is a Gradle project, its jar nested in Incoming's by `jarJar project(...)`. A nested jar of the same project gets its hash for a version, and the
+  loader could not merge the copies two mods carry. The plugin writes the nested range without an upper bound: the upper bound is `libraries_range` in each mod's `mods.toml`.
+- Do not give `jarJar project(...)` a version block: ModDevGradle ends in a StackOverflowError.
+- Loader ids `zentix_matter`, `zentix_effects` (fixed: world files and recorded packets carry them); one version, `libraries_version`. The loader takes the newest copy in the game (`clean_install.py --beside` runs one mod with newer ones). Packets are registered with `Base.version()`: another library on the other side is refused at login.
+- `mod/effects/src/<part>` = package `ua.zentix.<part>`. The class path of each set in `effects/build.gradle` is the border; that only the client half (package `client` of a part) uses `scene`, `matter` and the game's client is held by
+  `tools/check_libraries.py`. A part may have its own `@Mod("zentix_effects")` class; the client half is one with `dist = Dist.CLIENT`.
+- One package belongs to one jar: the game refuses to start when two mods share one. Hence `src/strikeLab` (package of the engine, uses Incoming) runs in the engine's
+  group and goes into the nested engine of the scenario jar.
+- Incoming takes the libraries as class folders (`libraries` in `build.gradle`), so hot swap and the sandbox see their changes.
+- Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes; with `-PmcModsDir=run/ci-mods` Sable is in it too, else the tests of craft pass over), `runPartsClient`;
+  Look loop of every part: the live sandbox, `lab <scene>` (skill `sandbox`).
+  Without Incoming, to see that a part lives alone: `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
+- What the parts cost together, by the real clock: `tools/parts_cost.sh <name> [scenes]` (`lab/client/Cost.java`, scenes `house`, `fires`, `raid` of `lab/Together.java`; Sodium,
+  shader packs and Voxy by its variables). Numbers count only from the laptop's card; its first scene is the session's first blast, cold, so `blast` stands twice.
+- `mod/sandbox` (`zentix_sandbox`): the live sandbox, a development mod in nobody's jar. It depends on none of our mods or libraries; they depend on it from their
+  development sets only (`effects` lab, Incoming's `devtest`) and bring their words as a `SandboxPart`. What only one mod needs never goes into it.
+- Unit tests of a part: `mod/effects/src/test`.
+- The mods over the libraries (`mod/explosions`, `mod/fires`) share `gradle/world_mod.gradle`. Each alone: `./gradlew :explosions:runExplosionsTest`, `:fires:runFiresTest`. Beside Incoming: any run with `-PworldMods`
+  (`WorldModsGameTests`, batches `world_mods_.*`). Real jars, a world of a released Incoming and two clients: `tools/clean_install.py <incoming jar> --beside <jar> <jar> --client --world-of <released jar>`.
+- A round of Incoming that explodes through the game goes on the list `data/zentix_explosions/tags/*/keeps_its_explosion.json` (`everyRoundKeepsItsExplosion`), or the explosions mod takes it for an ordinary one.
+- Other mods' explosions (`mod/explosions`): what no charge is but goes off as one stands by class in `WorldExplosions.NO_CHARGE` (a cannon's shot that strikes); a mod that shows an explosion by a packet of its own keeps still when `Takeover.took` it, through a `@Pseudo` mixin by name, no jar of it on
+  the class path. A hook that no longer fits lets that mod show its own as well, it never stops the game (`defaultRequire` 0): with a new version of such a mod run `:explosions:runExplosionsTest` with 1 and the jars in `explosions/run/gametest/mods` (`OtherModsGameTests`; without them they pass over).
+- The fires mod has one hook, in the game's fire block; where another mod has written that anew there is no place for it: the game starts, `Hook` logs a warning and ordinary fire stays the game's.
+- A machine of Incoming is a thin cabin, not the steel its sound tells: its material is in `data/zentix_effects/data_maps/block/facts.json`, so a blast beside it breaks it.
+- The GameTest server has `doFireTick` off: a test of fire turns it on and back.
+- Destruction's physics library (Jolt) lies in the jar as data and runs in a class loader of its own (`run/Physics.java`): never `jarJar` it. Only `destruction/jolt` may name its classes.
+- World state of the base lives in level attachments and objects tied to the level, never statics. `ua.zentix.base.inside` is nobody's to import: parts use `api`.

@@ -18,6 +18,8 @@ final class RuinCost {
     static final int BANDS = EDGES.length;
     private static final LongAdder[] PLAN_NS = adders(), COLLAPSE_NS = adders(), PLANS = adders(), PLAN_BYTES = adders(), PLAN_CELLS = adders(),
             SHOT_NS = adders(), SHOTS = adders(), SWAP_NS = adders(), SWAPS = adders();
+    /** Fractures solved ({@link Blast}): more than one a plan means the detonation's cache loses them. */
+    private static final LongAdder FRACTURE_NS = new LongAdder(), FRACTURES = new LongAdder();
 
     private RuinCost() {}
 
@@ -54,6 +56,11 @@ final class RuinCost {
         SWAPS[band].increment();
     }
 
+    static void fracture(long nanos) {
+        FRACTURE_NS.add(nanos);
+        FRACTURES.increment();
+    }
+
     /** One log line per non-empty band: count and mean cost. */
     static void log(int detonation) {
         for (int b = 0; b < BANDS; b++) {
@@ -65,6 +72,9 @@ final class RuinCost {
                     n == 0 ? 0 : PLAN_BYTES[b].sum() / 1024.0 / n, n == 0 ? 0 : (double) PLAN_CELLS[b].sum() / n,
                     w, w == 0 ? 0 : SHOT_NS[b].sum() / 1e6 / w, s, s == 0 ? 0 : SWAP_NS[b].sum() / 1e6 / s));
         }
+        long f = FRACTURES.sumThenReset();
+        double ms = FRACTURE_NS.sumThenReset() / 1e6;
+        if (f > 0) Incoming.LOG.info(String.format(Locale.ROOT, "Ruin cost #%d: fractures %d avg %.2f ms", detonation, f, ms / f));
         for (LongAdder[] a : new LongAdder[][]{PLAN_NS, COLLAPSE_NS, PLANS, PLAN_BYTES, PLAN_CELLS, SHOT_NS, SHOTS, SWAP_NS, SWAPS}) for (LongAdder x : a) x.reset();
     }
 }

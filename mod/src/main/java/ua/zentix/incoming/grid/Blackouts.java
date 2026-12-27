@@ -14,21 +14,21 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.api.ClaimQuery;
+import ua.zentix.base.api.Craft;
+import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.incoming.warhead.Warheads;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.api.GridOutageEvent;
 import ua.zentix.incoming.api.GridRestoreEvent;
 import ua.zentix.incoming.strike.Orders;
 import ua.zentix.incoming.strike.StrikeRules;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.util.RecoveryClock;
@@ -92,10 +92,10 @@ public final class Blackouts {
      */
     public static void onExplosion(ExplosionEvent.Detonate e) {
         if (!(e.getLevel() instanceof ServerLevel level)) return;
-        // Incoming's claim question is no explosion (api.ClaimQuery)
-        if (e.getExplosion() instanceof ClaimQuery) return;
+        // a claim question is no explosion
+        if (OwnExplosions.question(e.getExplosion())) return;
         // a strike's explosion follows the rules its order was made under; any other explosion, the config now
-        StrikeRules rules = Warheads.rulesOf(e.getExplosion());
+        StrikeRules rules = Warheads.rulesOf(level, e.getExplosion());
         if (!(rules != null ? rules : StrikeRules.live()).grid()) return;
         if (e.getExplosion().getBlockInteraction() == Explosion.BlockInteraction.TRIGGER_BLOCK || e.getExplosion().radius() < MIN_BLAST) return;
         Vec3 at = e.getExplosion().center();
@@ -108,7 +108,7 @@ public final class Blackouts {
             if (Vec3.atCenterOf(n.pos()).distanceToSqr(at) <= reach * reach) hit.add(n);
         }
         // a strike's show holds the repairs it causes at real rate (Outage, RecoveryClock)
-        long until = Warheads.showOf(e.getExplosion());
+        long until = Warheads.showOf(level, e.getExplosion());
         hit.forEach(n -> knockOut(level, n, restoreAt(now(level)), -1, until == Long.MIN_VALUE ? Outage.NO_SHOW : until));
     }
 
@@ -317,16 +317,6 @@ public final class Blackouts {
     }
 
     /**
-     * A conventional strike's show that was to end at game time {@code from} ends at {@code to} (its crater fuel lit,
-     * {@code StrikeShow}): the outages it caused wait for it.
-     */
-    public static void extendShow(ServerLevel level, long from, long to) {
-        if (from == Long.MIN_VALUE || to <= from) return;
-        PowerGrid grid = PowerGrid.get(level);
-        for (Outage o : List.copyOf(grid.outages())) if (o.until() == from) grid.hold(o.heldBy(-1, to));
-    }
-
-    /**
      * One second of outage {@code o} held by its causes' shows, with its recovery clock {@code c} and the lag it had when the
      * hold began ({@code base}); the clocks as {@link RecoveryClock#step} takes them. The result trails the grid clock by the
      * world's rate it did not take. A jump nobody was awake for ends the conventional show in {@code c}; the outage keeps that
@@ -385,7 +375,7 @@ public final class Blackouts {
     // ---------------------------------------------------------------- events
 
     /**
-     * Blackout in all dimensions uses the common tick-budget {@link WorkScheduler.Lane#GRID} lane: no more than
+     * Blackout in all dimensions uses the common tick-budget {@code GRID} lane of {@link WorkScheduler}: no more than
      * {@code WorkScheduler.GRID_SHARE} of the total budget and no more than higher lanes left. {@code levels} starts with
      * the next dimension, like nuclear queues.
      *
@@ -402,7 +392,7 @@ public final class Blackouts {
                 Substations.sync(level, grid, now(level));
             }
             // Twins in Sable craft plots — also after restart, when no outages remain.
-            List<SubLevelAccess> ships = plots ? SubLevels.all(level) : List.of();
+            List<SubLevelAccess> ships = plots ? Craft.all(level) : List.of();
             if (!ships.isEmpty()) BlackoutWorld.get(level).relightPlots(level, ships);
             // Worlds without outages or blackout work take no time.
             if (!grid.outages().isEmpty() || level.hasData(ModAttachments.BLACKOUT_WORLD) && BlackoutWorld.get(level).busy()) {

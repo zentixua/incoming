@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.fx.layer;
 
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -10,6 +9,9 @@ import org.joml.Vector3f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.util.Arrays;
+import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.OpenAir;
+import ua.zentix.scene.view.FxViews;
 
 /**
  * Quads for the effects-layer frame: accumulated in reusable off-heap memory, then sorted far to near by their true
@@ -195,7 +197,16 @@ public final class FxQuads {
      * Fire frames — a blend in the shader with multiplied alpha, not two quads with a brightness dip between frames.
      */
     public void fireballMix(float mix) {
-        nearest = (byte) (mix < 0 ? 0 : 80);
+        fireballMix(mix, 1);
+    }
+
+    /** {@code Normal.y} of fireball frames: in their band of {@code fx.fsh} (0.55…0.68). */
+    private static final byte FIREBALL = 80;
+
+    /** The same of a ball of which {@code left} is still shown as it melts into the smoke, 0…1: its own soot is lit then ({@code fx.fsh}, {@code ballSoot}). */
+    public void fireballMix(float mix, double left) {
+        nearest = mix < 0 ? 0 : FIREBALL;
+        ribbonLook = mix < 0 ? 0 : (int) Math.round(Mth.clamp(1 - left, 0, 1) * 255);
         opacity = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(mix, 0, 1) * 127);
     }
 
@@ -231,7 +242,7 @@ public final class FxQuads {
         ribbonLook = Math.round(Mth.clamp(sparse, 0, 1) * 255) | (t & 0xFFFF) << 8 | (seed & 255) << 24;
     }
 
-    /** Look bytes of a ribbon's next vertices ({@link #ribbon}): x break-up, y–z age ticks, w seed; its centre depth code. */
+    /** Look bytes of a ribbon's next vertices ({@link #ribbon}): x break-up, y–z age ticks, w seed; its centre depth code. Of a fireball x: the share melted. */
     private int ribbonLook;
     private byte ribbonTau;
 
@@ -332,7 +343,7 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 34, opacity);
         boolean ribbon = nearest == RIBBON;
         MemoryUtil.memPutByte(p + 35, ribbon ? ribbonTau : emit);
-        MemoryUtil.memPutInt(p + 36, ribbon ? ribbonLook : 0);
+        MemoryUtil.memPutInt(p + 36, ribbon || nearest == FIREBALL ? ribbonLook : 0);
         if (emit != 0 && !ribbon) {
             glows = true;
             emits[n - 1] = true;
@@ -488,6 +499,13 @@ public final class FxQuads {
         vertex(x + ax - bx, y + ay - by, z + az - bz, s.u0(), s.v1(), r, g, b, a, soft, unfold, light, fog);
     }
 
+    /** The frame's quads far to near, for {@link #screen}. */
+    int[] order() {
+        drawn = sort.sort(keys, n);
+        glowFrom = glowStart(drawn);
+        return drawn;
+    }
+
     /**
      * Sort the frame's quads far to near and upload them for {@link #drawRange} (and the glow pass, {@link #drawGlow});
      * the frame's memory stays for the next frame. false — nothing to draw.
@@ -495,9 +513,7 @@ public final class FxQuads {
     boolean prepare() {
         glowFrom = n;
         if (n == 0) return false;
-        int[] order = sort.sort(keys, n);
-        drawn = order;
-        glowFrom = glowStart(order);
+        int[] order = order();
         long dst = out.reserve(n * QUAD);
         for (int i = 0; i < n; i++) MemoryUtil.memCopy(stage + (long) order[i] * QUAD, dst + (long) i * QUAD, QUAD);
         ByteBufferBuilder.Result result = out.build();
@@ -838,11 +854,6 @@ public final class FxQuads {
     /** Sort key (distance) of quad i in writing order (checks). */
     public float key(int i) {
         return keys[i];
-    }
-
-    /** Quad written at index i of the sorted place k (after {@link #prepare}). */
-    int sortedIndex(int k) {
-        return drawn[k];
     }
 
     /** Part of quad i in the write order (checks). */

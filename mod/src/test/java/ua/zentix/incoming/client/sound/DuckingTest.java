@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.blast.client.BlastMix;
+import ua.zentix.base.api.sound.Outdoor;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.strike.WeaponType;
@@ -14,7 +16,7 @@ class DuckingTest {
     @Test
     void distantBlastLeavesEnginesAlone() {
         Ducking d = new Ducking();
-        d.blast(BlastMix.loudness(BlastMix.pressure(SHAHED, Outdoor.NEAR)));
+        d.blast(BlastMix.loudness(BlastMix.pressure(BlastSounds.charge(SHAHED), Outdoor.NEAR)));
         assertEquals(1, d.factor(), 1e-6);
     }
 
@@ -43,7 +45,7 @@ class DuckingTest {
         d.blast(BlastMix.NEAR_LUFS);
         for (int i = 0; i < 10; i++) d.tick();
         float before = d.factor();
-        double quieter = BlastMix.loudness(BlastMix.pressure(SHAHED, 150));
+        double quieter = BlastMix.loudness(BlastMix.pressure(BlastSounds.charge(SHAHED), 150));
         Ducking alone = new Ducking();
         alone.blast(quieter);
         assertTrue(alone.factor() < 0.9 && alone.factor() > before, "by itself it muffles, but less");

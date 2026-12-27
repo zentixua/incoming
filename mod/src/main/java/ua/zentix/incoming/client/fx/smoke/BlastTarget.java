@@ -16,14 +16,14 @@ import ua.zentix.incoming.warhead.GroundMaterial;
  * <li>{@link Family#SOIL}: supported loose matter (soil, sand, gravel, snow, clay); crater throws a soil curtain
  * ({@link Ejecta}).</li>
  * <li>{@link Family#HARD}: supported cohesive matter (rock, concrete, masonry, boards on ground); no soil cone, only
- * chips and crushing dust in the material's colour.</li>
+ * chips; its crushed dust is the matter engine's.</li>
  * <li>{@link Family#SLAB}: slab above a void that the charge breaches (roof, decking, floor); slab fragments upward
  * and downward, breach dust; no soil.</li>
  * <li>{@link Family#WATER}: water ({@link WaterBlast}).</li>
  * <li>{@link Family#AIR}: burst above cratering height ({@link CloudModel#digs}); detonation-product ball without soil.</li>
  * </ul>
  * Matter values ({@link Matter}) are estimates, each with its reason: no tests for every target with 6.4–150 kg charges
- * (front F physics.md, 25.10). Law is invalid indoors (products venting through openings); no indoor model here.
+ * (front F physics.md, 25.10). Law is invalid indoors (products venting through openings); the matter engine's air carries them there.
  *
  * @param family   family
  * @param material material under point (blast packet)

@@ -31,7 +31,7 @@ import ua.zentix.incoming.nuclear.Detonation;
  * path did not lengthen, and hanging masonry formerly held by a row between supports on both sides only while still held by
  * such row ({@link #unspanned}). Only wave-deprived support falls: {@code after > L}
  * and ({@code before ≤ L}, or {@code after ≥ before + 3}, avoiding slits around floor holes, or unsupported before strike
- * and touching broken block); already “hanging” natural arches/overhangs stand.</li>
+ * and touching broken block); already “hanging” arches/overhangs of a ground mass ({@link #MASS}) stand.</li>
  * <li>Computed only if wave broke load-bearing block with survivors above or beside it; uses chunk
  * window (±16 blocks), falls within chunk (exact within 8 blocks around it: support paths shorter than {@link #C}).</li>
  * <li>Leaves attach to trunks (like game: no farther than 6 leaves); fall without trunk.</li>
@@ -217,6 +217,15 @@ final class Collapse {
     // ---------------------------------------------------------------- solution
 
     private void run() {
+        w.spread(yb, yt);
+        try {
+            solve();
+        } finally {
+            w.fold();
+        }
+    }
+
+    private void solve() {
         // third wave round: survivors near neighbors' breaches (exact within 9 blocks around chunk, support read reach)
         IntArrayList breaks = new IntArrayList();
         for (int k = 0; k < 9; k++) {
@@ -332,7 +341,7 @@ final class Collapse {
         }
         // structure unsupported even before strike within {@link #C} (hall wider than 2C, blocks on floating
         // platform): everything touching broken/falling blocks falls, cascading through connections to fixed point.
-        // Ground does not fall this way: preexisting natural “hanging” arches/overhangs stand. Nuclear only: around a
+        // A mass of ground does not fall this way: preexisting natural “hanging” arches/overhangs stand. Nuclear only: around a
         // ruined district a floating remnant would read wrong; a conventional hit on a hall roof wider than the game's
         // spans (est. numbers, real trusses span it) would otherwise bring down the whole roof
         IntArrayList queue = new IntArrayList();
@@ -344,8 +353,8 @@ final class Collapse {
             for (int wz = LO - C; wz < HI + C; wz++) {
                 for (int wx = LO - C; wx < HI + C; wx++) {
                     int i = idx(wx, y, wz);
-                    if (!unsupported(i, wx, y, wz, down)) continue;
-                    if (touches(wx, y, wz, gone) || touches(wx, y, wz, down)) {
+                    if (before[i] < INF || after[i] < INF) continue;
+                    if ((touches(wx, y, wz, gone) || touches(wx, y, wz, down)) && unsupported(i, wx, y, wz, down)) {
                         set(down, i);
                         queue.add(i);
                     }
@@ -365,20 +374,134 @@ final class Collapse {
             }
         }
         for (int i = 0; i < fall.size(); i++) set(gone, fall.getInt(i));
+        alone();
     }
 
-    /** Non-ground load-bearing block unsupported within {@link #C} before/after strike, not yet falling. */
+    /** Widest column, blocks, that {@link #alone} takes for a slender one. */
+    private static final int SLENDER = 3;
+
+    /**
+     * A tower's core or a pier whose floors and walls have fallen: with nothing beside it or on it, taller than masonry of its
+     * thickness stands ({@link ua.zentix.incoming.nuclear.model.WaveLoad#standsAlone}), it buckles and falls whole from
+     * where it became free. What stood so before the wave stands on, and so does a pillar with something on its top.
+     */
+    private void alone() {
+        Slender at = new Slender();
+        for (int wz = LO - C; wz < HI + C; wz++) {
+            for (int wx = LO - C; wx < HI + C; wx++) {
+                // free: height without a neighbour now; was: the longest part of it that had none before
+                int foot = 0, free = 0, bare = 0, was = 0;
+                double thick = Double.MAX_VALUE;
+                for (int y = Math.max(yb, surface + 1); y <= yt + 1; y++) {
+                    if (y <= yt && standing(wx, y, wz) && slender(wx, y, wz, at)) {
+                        if (free++ == 0) foot = y;
+                        thick = Math.min(thick, at.thick);
+                        bare = at.lost ? 0 : bare + 1;
+                        was = Math.max(was, bare);
+                        continue;
+                    }
+                    double stands = free == 0 ? 0 : ua.zentix.incoming.nuclear.model.WaveLoad.standsAlone(thick);
+                    if (free > stands && was <= stands && !standing(wx, y, wz)) {
+                        for (int k = foot; k < y; k++) if (!props(wx, k, wz).anchored()) set(gone, idx(wx, k, wz));
+                    }
+                    free = bare = was = 0;
+                    thick = Double.MAX_VALUE;
+                }
+            }
+        }
+    }
+
+    /** The narrow thing a block is part of ({@link #slender}). */
+    private static final class Slender {
+        /** Its thickness, m. */
+        double thick;
+        /** Something that stood against it at this height is gone. */
+        boolean lost;
+    }
+
+    /** Whether the block is part of a narrow thing, and of what; wide on some side, or natural mass: no. */
+    private boolean slender(int wx, int y, int wz, Slender to) {
+        int[] ends = new int[4];
+        to.thick = Double.MAX_VALUE;
+        to.lost = false;
+        for (int axis = 0; axis < 2; axis++) {
+            int dx = 1 - axis, n = 1;
+            double t = props(wx, y, wz).stuff().thickness();
+            for (int side = -1; side <= 1; side += 2) {
+                int k = 1;
+                for (; standing(wx + dx * side * k, y, wz + axis * side * k); k++) {
+                    if (++n > SLENDER) return false;
+                    t += props(wx + dx * side * k, y, wz + axis * side * k).stuff().thickness();
+                }
+                ends[axis * 2 + (side + 1) / 2] = k;
+            }
+            to.thick = Math.min(to.thick, t);
+        }
+        for (int z = wz - ends[2]; z <= wz + ends[3]; z++) {
+            for (int x = wx - ends[0]; x <= wx + ends[1]; x++) {
+                if (isGone(x, y, z) && props(x, y, z).bearing() && !felled(idx(x, y, z))) to.lost = true;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Load-bearing block unsupported within {@link #C} before/after strike, not yet falling. Ground counts when it is laid
+     * as a slab or a wall (the floors of a tower that leans are stone and terracotta too), not as part of a {@link #mass}.
+     */
     private boolean unsupported(int i, int wx, int y, int wz, long[] down) {
         if (bit(gone, i) || bit(down, i) || before[i] < INF || after[i] < INF) return false;
         Blast.Props p = props(wx, y, wz);
-        return p.bearing() && !p.fixed() && p.response().kind() != BlockResponse.Kind.GROUND;
+        return p.bearing() && !p.anchored() && (p.response().kind() != BlockResponse.Kind.GROUND || !mass(wx, y, wz));
     }
 
-    /** Touches broken/falling load-bearing block (nearby flower, torch, leaves do not start cascade). */
+    /** Side of the largest solid cube ending at a cell (its low corner away), up to {@link #MASS}; null until asked. */
+    @org.jetbrains.annotations.Nullable
+    private byte[] cubes;
+    /** Side of the solid cube, blocks, from which ground is a mass and not a plate: thicker than the wave's law breaks through. */
+    private static final int MASS = Blast.THICK + 1;
+
+    /** Whether the block was part of a solid mass before the wave: some cube of {@link #MASS} blocks holds it. */
+    private boolean mass(int wx, int y, int wz) {
+        if (cubes == null) cubes = cubes();
+        for (int dy = 0; dy < MASS; dy++) {
+            for (int dz = 0; dz < MASS; dz++) {
+                for (int dx = 0; dx < MASS; dx++) {
+                    if (inside(wx + dx, y + dy, wz + dz) && cubes[idx(wx + dx, y + dy, wz + dz)] == MASS) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private byte[] cubes() {
+        byte[] out = new byte[SIDE * SIDE * h];
+        for (int y = yb; y <= yt; y++) {
+            for (int wz = 0; wz < SIDE; wz++) {
+                for (int wx = 0; wx < SIDE; wx++) {
+                    int i = idx(wx, y, wz);
+                    if (!bit(bear, i)) continue;
+                    int least = y == yb || wz == 0 || wx == 0 ? 0 : MASS - 1;
+                    for (int k = 1; k < 8 && least > 0; k++) {
+                        least = Math.min(least, out[i - (k & 1) - (k >> 1 & 1) * SIDE - (k >> 2) * SIDE * SIDE]);
+                    }
+                    out[i] = (byte) (least + 1);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Touches broken/falling load-bearing block (nearby flower, torch, leaves do not start cascade; a tree felled whole does
+     * not bring down the ground it stood on).
+     */
     private boolean touches(int wx, int y, int wz, long[] bits) {
+        boolean ground = props(wx, y, wz).response().kind() == BlockResponse.Kind.GROUND;
         for (Direction dir : DIRECTIONS) {
             int nx = wx + dir.getStepX(), ny = y + dir.getStepY(), nz = wz + dir.getStepZ();
-            if (inside(nx, ny, nz) && bit(bits, idx(nx, ny, nz)) && props(nx, ny, nz).bearing()) return true;
+            if (inside(nx, ny, nz) && bit(bits, idx(nx, ny, nz)) && props(nx, ny, nz).bearing()
+                    && !(ground && felled(idx(nx, ny, nz)))) return true;
         }
         return false;
     }
@@ -386,10 +509,10 @@ final class Collapse {
     /**
      * Whether block with post-strike support {@code a} falls: beyond its span and wave removed support (closer before,
      * or lengthened by 3 or more; no farther than {@link #INF}). Unsupported before strike ({@code INF}) handled separately
-     * ({@link #support}). Indestructible blocks never fall.
+     * ({@link #support}). Bedrock and its like never fall; obsidian, which no wave breaks, needs support as any block.
      */
     private boolean falls(int i, int a, Blast.Props p) {
-        if (p.fixed()) return false;
+        if (p.anchored()) return false;
         int b = before[i];
         // structural ground (terracotta, calcite, stone) is unreinforced masonry: once cracked it holds only as
         // before strike; cantilever whose support path lengthened falls
@@ -631,19 +754,19 @@ final class Collapse {
         return out;
     }
 
-    /** Indestructible load-bearing blocks in window (only sections whose palettes know them), support like ground. */
+    /** Bedrock and its like in window (only sections whose palettes know them), support like ground. */
     private long[] fixedCells() {
         long[] out = new long[gone.length];
         for (int k = 0; k < 9; k++) {
             if (!w.present(k)) continue;
             int bx = (k % 3) << 4, bz = (k / 3) << 4;
             for (int sec = (yb - w.minY) >> 4; sec <= (yt - w.minY) >> 4; sec++) {
-                if (!w.mayHave(k, sec, st -> w.view.get(st).fixed() && w.view.get(st).bearing())) continue;
+                if (!w.mayHave(k, sec, st -> w.view.get(st).anchored() && w.view.get(st).bearing())) continue;
                 for (int y = Math.max(yb, w.minY + (sec << 4)); y <= Math.min(yt, w.minY + (sec << 4) + 15); y++) {
                     for (int lz = 0; lz < 16; lz++) {
                         for (int lx = 0; lx < 16; lx++) {
                             Blast.Props p = props(bx + lx, y, bz + lz);
-                            if (p.fixed() && p.bearing()) set(out, idx(bx + lx, y, bz + lz));
+                            if (p.anchored() && p.bearing()) set(out, idx(bx + lx, y, bz + lz));
                         }
                     }
                 }
@@ -1024,7 +1147,8 @@ final class Collapse {
                         if (own) landed.add((long) ((wz - LO) << 4 | (wx - LO)) << 40 | (long) (y - yb) << 16 | paletteOf(landedState(w.get(wx, y, wz))));
                         continue;
                     }
-                    if (RuinPlanner.hash(x, y, z, 71) >= Debris.SOLID_SHARE) continue;
+                    // what nothing breaks comes down whole
+                    if (!p.fixed() && RuinPlanner.hash(x, y, z, 71) >= p.stuff().rubble()) continue;
                     int fall = Math.min(h, y - below);
                     double[] row = drifts[k * 2 + (p.wood() ? 1 : 0)];
                     double drift = row[fall];

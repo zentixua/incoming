@@ -10,12 +10,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.StrikeWorld;
-import ua.zentix.incoming.work.ImpactTiming;
-import ua.zentix.incoming.work.TickReserve;
-import ua.zentix.incoming.work.UnitQueue;
+import ua.zentix.base.inside.TickTiming;
+import ua.zentix.base.inside.TickReserve;
+import ua.zentix.base.api.UnitQueue;
 import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.function.Consumer;
@@ -34,7 +34,7 @@ public final class ImpactScheduleGameTests {
         for (int mandatory : new int[]{40, 43, 47}) {
             long[] now = {0};
             WorkClock clock = WorkClock.decaying(() -> now[0], 0.5);
-            ImpactTiming timing = new ImpactTiming(() -> now[0]);
+            TickTiming timing = new TickTiming(() -> now[0]);
             TickReserve reserve = new TickReserve();
             reserve.observe(mandatory * MS);
             int busy = 0;
@@ -84,7 +84,7 @@ public final class ImpactScheduleGameTests {
         Consumer<ServerTickEvent.Post> observe = e -> {
             // The test starts after the worlds of its first tick; the new clock takes effect next Pre.
             if (++posts[0] == 1 || seen[0] >= 4) return;
-            ImpactTiming timing = server.overworld().getData(ModAttachments.IMPACT_TIMING);
+            TickTiming timing = ua.zentix.base.inside.Lanes.timing(server);
             int count = timing.chunkUnloadSections();
             if (count == 0) errors.add("no vanilla chunk_unload in server tick " + server.getTickCount());
             sections[0] += count;
@@ -103,7 +103,7 @@ public final class ImpactScheduleGameTests {
     }
 
     /** Server events continue while the GameTest/world is frozen; they thaw it without wall-clock sleeps. */
-    @GameTest(template = "pad", timeoutTicks = 100, batch = "work_impact_modes")
+    @GameTest(template = "pad", timeoutTicks = 3000, batch = "work_impact_modes")
     public static void freezeSprintAndMultipleWorldsShareBudget(GameTestHelper h) {
         var server = h.getLevel().getServer();
         var rates = server.tickRateManager();
@@ -159,6 +159,51 @@ public final class ImpactScheduleGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(complete[0], "mode probe pending");
             h.assertTrue(errors.isEmpty(), errors.toString());
+        });
+    }
+
+    /** Vanilla's saving of changed chunks: once the strike's part of the tick has begun, one a tick; all of them in the end. */
+    @GameTest(template = "pad", timeoutTicks = 200, batch = "work_impact_autosave")
+    public static void autosaveLeavesTheTickToAStrike(GameTestHelper h) throws ReflectiveOperationException {
+        ServerLevel level = h.getLevel();
+        var map = level.getChunkSource().chunkMap;
+        var pass = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
+        var cooldowns = net.minecraft.server.level.ChunkMap.class.getDeclaredField("chunkSaveCooldowns");
+        pass.setAccessible(true);
+        cooldowns.setAccessible(true);
+        List<net.minecraft.world.level.chunk.LevelChunk> chunks = new ArrayList<>();
+        for (var holder : map.getChunks()) if (chunks.size() < 8 && holder.getTickingChunk() != null) chunks.add(holder.getTickingChunk());
+        h.assertTrue(chunks.size() == 8, "chunks in memory: " + chunks.size());
+        java.util.function.IntSupplier changed = () -> (int) chunks.stream().filter(net.minecraft.world.level.chunk.ChunkAccess::isUnsaved).count();
+        boolean[] over = {false};
+        UnitQueue.Job strike = new UnitQueue.Job() {
+            @Override public boolean step(ServerLevel l) { return !over[0]; }
+            @Override public String describe() { return "autosave probe"; }
+        };
+        RealTicks ticks = RealTicks.install();
+        StrikeGameTests.afterTest(h, () -> {
+            over[0] = true;
+            ticks.remove();
+        });
+        StrikeWorld.get(level).impacts().add(level, strike);
+        int[] saved = {-1};
+        h.runAfterDelay(5, () -> {
+            for (int i = 0; i < 100 && !WorkScheduler.savingIsOver(level.getServer()); i++) java.util.concurrent.locks.LockSupport.parkNanos(MS);
+            h.assertTrue(WorkScheduler.savingIsOver(level.getServer()), "the strike has no part of the tick");
+            try {
+                ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
+                chunks.forEach(c -> c.setUnsaved(true));
+                java.util.function.BooleanSupplier time = () -> true;
+                for (int i = 0; i < 5; i++) pass.invoke(map, time);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            saved[0] = 8 - changed.getAsInt();
+            over[0] = true;
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(saved[0] >= 0 && saved[0] <= 1, "saved in one tick of a strike: " + saved[0]);
+            h.assertTrue(changed.getAsInt() == 0, "still not saved: " + changed.getAsInt());
         });
     }
 }

@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.util.OpenBox;
 import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
 import org.joml.Quaternionf;
@@ -96,7 +96,7 @@ public final class Fragments {
     private static long tick;
     private static final RandomSource RANDOM = RandomSource.create();
     /**
-     * This tick's answer whether a Sable craft may be near a 16-block cell ({@link SubLevels#mayHaveCraftNear}): a piece
+     * This tick's answer whether a Sable craft may be near a 16-block cell ({@link Craft#mayHaveCraftNear}): a piece
      * there moves through vanilla's {@code Particle.move}, which Sable wraps to collide with craft; elsewhere a piece in open
      * air skips the block sweep ({@link Fragment#move}). Keyed by cell, cleared every tick: pieces fly in clusters.
      */
@@ -207,6 +207,18 @@ public final class Fragments {
     public static boolean torn(ClientLevel level, BlockState state, BlockPos from, Kind kind, double x, double y, double z, double vx, double vy, double vz,
                                float size, double terminalMps, Wind wind, int delay, boolean edge) {
         if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !state.shouldSpawnTerrainParticles()) return false;
+        if (rehearsing) {
+            Fragment f = new Fragment(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, 0, LIFE_MAX, edge);
+            for (int i = 0; i < 8; i++) f.tick();
+            // some go on in the game's own list, with whatever other mods do there, too small to be seen
+            if (shown < SHOWN && !Minecraft.getInstance().isPaused() && RANDOM.nextInt(12) == 0) {
+                shown++;
+                f.unseen = true;
+                f.setLifetime(60);
+                Minecraft.getInstance().particleEngine.add(f);
+            }
+            return true;
+        }
         // no slots — evict the farthest from the camera if farther than the new piece ({@link FarthestPool}): wave travels toward the camera, and
         // nearby destroyed sites arrive last — otherwise distant chunk debris would take all slots and the camera,
         // where pieces are visible, would see none
@@ -221,12 +233,31 @@ public final class Fragments {
         return true;
     }
 
+    /** Pieces are made and flown a few ticks: none is counted or seen ({@link StrikeRehearsal}). */
+    private static boolean rehearsing;
+    /** Of them given to the game's own list so far, and at most. */
+    private static int shown;
+    private static final int SHOWN = 300;
+    /** Pieces of one source in it. */
+    private static int tried;
+
+    /** Runs {@code source}, whose pieces, {@code most} of them, only try their flight. Client thread. */
+    static void rehearse(int most, Runnable source) {
+        tried = most;
+        rehearsing = true;
+        try {
+            source.run();
+        } finally {
+            rehearsing = false;
+        }
+    }
+
     /** Whether a craft may be within reach of a piece at (x, y, z) this tick. */
     private static boolean craftNear(ClientLevel level, double x, double y, double z) {
         int cx = Mth.floor(x / CRAFT_CELL), cy = Mth.floor(y / CRAFT_CELL), cz = Mth.floor(z / CRAFT_CELL);
         long key = BlockPos.asLong(cx, cy, cz);
         if (CRAFT.containsKey(key)) return CRAFT.get(key);
-        boolean near = SubLevels.mayHaveCraftNear(level, new Vec3((cx + 0.5) * CRAFT_CELL, (cy + 0.5) * CRAFT_CELL, (cz + 0.5) * CRAFT_CELL),
+        boolean near = Craft.mayHaveCraftNear(level, new Vec3((cx + 0.5) * CRAFT_CELL, (cy + 0.5) * CRAFT_CELL, (cz + 0.5) * CRAFT_CELL),
                 CRAFT_CELL / 2.0 + CRAFT_MARGIN);
         CRAFT.put(key, near);
         return near;
@@ -243,7 +274,7 @@ public final class Fragments {
      * 8 × 900 tufts for 1200 slots, almost all immediately evicted (tens of ms on the birth tick).
      */
     public static int share(int wanted) {
-        return Math.min(wanted, Math.max(cap() / 4, cap() - alive()));
+        return Math.min(wanted, rehearsing ? tried : Math.max(cap() / 4, cap() - alive()));
     }
 
     /** Live piece count. */
@@ -323,8 +354,11 @@ public final class Fragments {
         private int delay, rest;
         /** First flight tick passed (bounds extracted from blocks). */
         private boolean out;
+        private boolean unseen;
         /** Vertical motion was blocked once: vanilla moves the particle no more ({@code stoppedByCollision}). */
         private boolean stopped;
+        /** Stopped with no craft near, so by blocks: a craft takes the fall before vanilla sees it, and vanilla goes on moving the piece. */
+        private boolean landed;
         /** Hit a block other than from above (ceiling, canopy above): vanilla no longer moves it, but does not set onGround. */
         private boolean stuck;
         /** {@link Fragments#tick} tick when the piece last ticked (stops when the engine discards it). */
@@ -461,18 +495,22 @@ public final class Fragments {
         /**
          * Vanilla's {@code Particle.move}, except that a step in open air with no craft near skips the block sweep, which
          * would return the step unchanged ({@link OpenBox}); the rest of the bookkeeping is vanilla's. Vanilla's own
-         * stop flag is private, so the same condition is kept here ({@link #stopped}); a stopped piece goes on through
-         * vanilla's call (and Sable's wrapper around it), as it always did.
+         * stop flag is private, so the same condition is kept here ({@link #stopped}); a piece stopped by blocks ({@link #landed})
+         * vanilla moves no more, and only a craft near it may (Sable's wrapper around vanilla's call).
          */
         @Override
         public void move(double dx, double dy, double dz) {
+            boolean craft = craftNear(level, x, y, z);
+            if (landed && !craft) return;
             AABB box = getBoundingBox();
-            if (stopped || !hasPhysics || dx == 0 && dy == 0 && dz == 0 || dx * dx + dy * dy + dz * dz >= MAX_COLLISION_SPEED_SQR
-                    || craftNear(level, x, y, z)
+            if (stopped || craft || !hasPhysics || dx == 0 && dy == 0 && dz == 0 || dx * dx + dy * dy + dz * dz >= MAX_COLLISION_SPEED_SQR
                     || !OpenBox.clear(level, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, dx, dy, dz)) {
                 double y0 = y;
                 super.move(dx, dy, dz);
-                if (Math.abs(dy) >= 1.0E-5F && Math.abs(y - y0) < 1.0E-5F) stopped = true;
+                if (Math.abs(dy) >= 1.0E-5F && Math.abs(y - y0) < 1.0E-5F) {
+                    stopped = true;
+                    landed |= !craft;
+                }
                 return;
             }
             setBoundingBox(box.move(dx, dy, dz));
@@ -485,6 +523,7 @@ public final class Fragments {
             if (delay > 0) return;
             float shrink = Mth.clamp((lifetime - age - partial) / SHRINK, 0, 1);
             if (shrink <= 0) return;
+            if (unseen) shrink = 0;
             Vec3 cam = camera.getPosition();
             float box = bbHeight * 0.5f;
             float px = (float) (Mth.lerp(partial, xo, x) - cam.x), py = (float) (Mth.lerp(partial, yo, y) - cam.y + box),

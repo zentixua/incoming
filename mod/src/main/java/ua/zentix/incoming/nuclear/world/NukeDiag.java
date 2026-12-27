@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Post-wave zone diagnostics for laptop runs: only counts and logs “DIAG …”, no behavior changes.
  * Enabled by JVM property {@code -Dincoming.nukeDiag=true}; without it no lines or threads.
- * Measurement, not world state (as {@code WorkScheduler.ownNanos}).
+ * Measurement, not world state (as {@code WorkBudget.ownNanos}).
  */
 public final class NukeDiag {
     public static final boolean ON = Boolean.getBoolean("incoming.nukeDiag");

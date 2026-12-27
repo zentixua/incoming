@@ -110,7 +110,7 @@ python3 -c 'import json,sys,wave; w=wave.open(sys.argv[1]); a=json.load(open(sys
 ( shot n4 'blast drone' --at 0.5 --wav 2 --no-swap ) >/dev/null 2>&1
 grep -qx 'shots n4 0.5 0' "$tmp/fx.log" && [ "$(grep -cE '^shots _wav-n4-[A-Za-z0-9]+ none@0 2$' "$tmp/fx.log")" = 1 ] \
   && ok "GPU shot: frames take without sound, then a sound take" || bad "GPU shot: $(tr '\n' ';' < "$tmp/fx.log")"
-# every take name sent to the client is one its `shots` accepts (SandboxCommand: not starting with a dot), and a first
+# every take name sent to the client is one its `shots` accepts (ua.zentix.sandbox.Words: not starting with a dot), and a first
 # frame with a time of day gives the sound take a plain second
 : > "$tmp/fx.log"
 ( shot n9 'blast drone' --at -0.5@12500,1 --wav 2 --no-swap ) >/dev/null 2>&1

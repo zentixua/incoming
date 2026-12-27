@@ -1,0 +1,18 @@
+{
+  "vertex": "zentix_effects:fireball",
+  "fragment": "zentix_effects:fireball",
+  "samplers": [{ "name": "Sampler0" }],
+  "uniforms": [
+    { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+    { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+    { "name": "Screen", "type": "float", "count": 2, "values": [1, 1] },
+    { "name": "Picture", "type": "float", "count": 1, "values": [0] },
+    { "name": "Fire", "type": "float", "count": 1, "values": [1] },
+    { "name": "Bright", "type": "float", "count": 1, "values": [1] },
+    { "name": "Glare", "type": "float", "count": 1, "values": [1] },
+    { "name": "Far", "type": "float", "count": 1, "values": [1] },
+    { "name": "Up", "type": "float", "count": 4, "values": [0, 1, 0, 100] },
+    { "name": "Fades", "type": "float", "count": 1, "values": [1] },
+    { "name": "Smoke", "type": "float", "count": 1, "values": [0] }
+  ]
+}

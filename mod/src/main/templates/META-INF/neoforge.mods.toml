@@ -38,6 +38,21 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
+# Our libraries, nested in this jar: when two mods carry them, the loader takes the newest copy this range allows.
+[[dependencies.${mod_id}]]
+modId = "zentix_matter"
+type = "required"
+versionRange = "${libraries_range}"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "zentix_effects"
+type = "required"
+versionRange = "${libraries_range}"
+ordering = "AFTER"
+side = "BOTH"
+
 # Sable and Create Aeronautics are optional: without them, there are no craft.
 [[dependencies.${mod_id}]]
 modId = "sable"

@@ -3,7 +3,7 @@ package ua.zentix.incoming.grid;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

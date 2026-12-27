@@ -1,10 +1,10 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.base.api.WorkBudget;
 import net.minecraft.server.MinecraftServer;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
@@ -49,7 +49,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class RuinWorkers {
     /**
-     * External tick time (server tick minus mod lanes, {@link WorkScheduler#ownNanos}) above {@code 50 − work_ms_per_tick +}
+     * External tick time (server tick minus mod lanes, {@link WorkBudget#ownNanos}) above {@code 50 − work_ms_per_tick +}
      * {@link #MARGIN_MS} reduces active threads: server cannot hold 20 TPS even with mod lanes
      * using exactly their budget; below {@code 50 − work_ms_per_tick −} {@link #MARGIN_MS} increases them. Own lanes do not
      * count: budgeted by design; full tick (41–49 ms, up to 30 nuke) would reduce pool to one thread
@@ -61,6 +61,11 @@ public final class RuinWorkers {
     private static final int ADAPT_EVERY = 20;
     /** Pool tasks per active thread: queue one tick ahead. */
     private static final int QUEUE_PER_THREAD = 4;
+    /**
+     * Same for {@link Priority#SEEN}: tasks enter only once a tick, and a thread finishes about fifteen light plans
+     * (3 ms each) in a tick, so four of them left the threads idle for most of it behind a city's front.
+     */
+    private static final int SEEN_QUEUE_PER_THREAD = 16;
 
     /** Pool queue priorities: earlier means more important. */
     public enum Priority {
@@ -144,12 +149,18 @@ public final class RuinWorkers {
         return Math.max(2, active * QUEUE_PER_THREAD);
     }
 
+    /** Tasks of {@code priority} and higher held in the pool at once. */
+    private static int capacity(Priority priority) {
+        int n = capacity();
+        return priority == Priority.SEEN ? n / QUEUE_PER_THREAD * SEEN_QUEUE_PER_THREAD : n;
+    }
+
     /**
-     * Whether another {@code priority} task admitted: pool tasks at its priority and higher below {@link #capacity}.
+     * Whether another {@code priority} task admitted: pool tasks at its priority and higher below its {@link #capacity(Priority)}.
      * Lower priorities excluded from count: queue puts this task before them.
      */
     public static boolean admit(Priority priority) {
-        return inFlight(priority) < capacity();
+        return inFlight(priority) < capacity(priority);
     }
 
     /** Pool tasks at {@code priority} and higher (running/queued). */
@@ -346,7 +357,7 @@ public final class RuinWorkers {
         long[] times = server.getTickTimesNanos();
         long sum = 0;
         int n = Math.min(ADAPT_EVERY, times.length);
-        for (int i = 1; i <= n; i++) sum += Math.max(0, times[Math.floorMod(tick - i, times.length)] - WorkScheduler.ownNanos(tick - i));
+        for (int i = 1; i <= n; i++) sum += Math.max(0, times[Math.floorMod(tick - i, times.length)] - WorkBudget.ownNanos(tick - i));
         double ms = sum / (double) n / 1e6;
         double room = TICK_MS - IncomingConfig.SERVER.workBudgetMs.get();
         double idle = idleCores();
@@ -445,7 +456,10 @@ public final class RuinWorkers {
         return size + " (working " + active + ", lowered " + lowered + ", raised " + raised + ", tasks abandoned " + expired + ")";
     }
 
-    /** All pool-thread solver buffers, bytes ((est.) for 48×48 window through world height: 7 bytes per position). */
+    /**
+     * All pool-thread solver buffers, bytes ((est.) for 48×48 window through world height: 7 bytes per position). Without the
+     * windows' softly held buffers ({@link RuinWindow#spread}): counted, they left disk settlement of a 24-thread machine no room.
+     */
     static long bufferBytes(int height) {
         return (long) Math.max(size, pool == null ? 0 : pool.getPoolSize()) * RuinWindow.SIDE * RuinWindow.SIDE * height * 7;
     }

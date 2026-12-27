@@ -10,6 +10,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.entity.InterceptorEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.guidance.Ballistics;
@@ -222,7 +223,7 @@ public final class Interceptor {
             return;
         }
         moveTo(next);
-        if (pos.y > spec.ceiling(ua.zentix.incoming.util.Terrain.sea(level)) || pos.y < level.getMinBuildHeight()) world.burst(level, this, pos, null, End.FUEL);
+        if (pos.y > spec.ceiling(Sea.of(level)) || pos.y < level.getMinBuildHeight()) world.burst(level, this, pos, null, End.FUEL);
     }
 
     /**

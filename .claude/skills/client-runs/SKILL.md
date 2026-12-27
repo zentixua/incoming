@@ -1,25 +1,29 @@
 ---
 name: client-runs
-description: "Run a game client for checks: the dev client look loop (tools/dev_client.sh), the effects sandbox (tools/sandbox.sh), headless client scenarios (tools/client_scenario.sh), the full-pack client (tools/prod_client.py), laptop and GPU jobs. Commands, the scenario and sandbox catalogs, environments (laptop, cloud, netcup), measured timings."
+description: "Run a game client for checks: the dev client on a real map (tools/dev_client.sh), headless client scenarios (tools/client_scenario.sh), a copy of a player's pack to repeat a reported fault (tools/prod_client.py), laptop and GPU jobs. Commands, the scenario catalog, environments (laptop, cloud, netcup), measured timings."
 ---
 
 # Client runs
 
-Pitfalls of every client run: `.claude/rules/client-scenario.md`; laptop jobs, GPU lease, nested KWin, full-pack
-client: `.claude/rules/rigs.md`. Reference files here: `sandbox.md` (sandbox commands, `shot`, hot swap),
+Pitfalls of every client run: `.claude/rules/client-scenario.md`; laptop jobs, GPU lease, nested KWin, a copy of a
+player's pack: `.claude/rules/rigs.md`. The live sandbox: skill `sandbox`. Reference file here:
 `scenarios.md` (client scenarios, `commands` steps, log lines).
 
 ## Which client
-- Look work: the dev client below (look skill, docs/dev-pipeline.md section 2).
-- Frames/WAV at exact effect seconds, before/after against `main` for the PR: the sandbox (`sandbox.md`).
+- Look work on a real map: the dev client below (look skill, docs/dev-pipeline.md section 2).
+- Any effect or part, frames, clips and sound at exact seconds: skill `sandbox`.
 - A scripted scene on a real generated world, `SCENARIO` log lines: `tools/client_scenario.sh <scenario> [shaders]
   [dh] [voxy] [lss] [vista] [gpu]` (`scenarios.md`). Run it bare: Gradle writes the launch script, then the client goes
   into its own `laptop_job.sh --soft` unit. Start a second Gradle run in the same tree (GameTest) only after the
   client's launch script exists (both use `downloadAssets`).
-- The whole host build as the player has it: `tools/prod_client.py` (below); a final check only, like `look_gate`
-  (`tools/look_gate/run.sh`, ~3 min to the first frame, 10–25 min per scene set) and the scene bench (`tools/stand`,
-  pre-release frame cost: `--packs none --scenes 100` for a quick sample; scenes compared with a release belong in its
-  `scenes.json`). Tool-improvement options: docs/dev-pipeline.md section 7.
+- Which mods stand beside ours: AGENTS.md, "The mod is tested by itself".
+- Speed: the scene bench (`tools/stand`: Sodium and Iris beside ours, Iris off with `--packs none`; `--packs none --scenes 100` for a
+  quick sample; scenes compared with a release belong in its `scenes.json`).
+- The look on Sodium: `tools/sandbox.sh start sodium`; under a shader pack: `start shaders` with
+  `INCOMING_SHADERPACK=<the Photon file>` (without it, and in a scenario, the pack chosen in the instance).
+- A copy of a player's pack: `tools/prod_client.py` (below), to repeat a fault reported from a pack,
+  or to film or read a recording made with one.
+- Tool-improvement options: docs/dev-pipeline.md section 7.
 
 ## Dev client: the look loop
 ModDevGradle's `runClient` (the mod with Create, Sable and Aeronautics, no pack) kept up in a saved world;
@@ -29,9 +33,9 @@ ModDevGradle's `runClient` (the mod with Create, Sable and Aeronautics, no pack)
   Runtime (Gradle toolchain, foojay) with `-XX:+AllowEnhancedClassRedefinition` and JDWP on a free loopback port. The
   display is `vanilla_display` (below) in a `laptop_job.sh --soft` unit with a ceiling of heap + 6 GB. `start` confirms
   vanilla's experimental-datapack question of a pack-made map (`press`).
-- Inbox commands (`cmd`, `reload`, `shot`, `hud`, `press <button>`, `dw <key>=<value>`, `age`, `skip <s>`, `watch
+- Inbox commands (`cmd`, `reload`, `shot`, `hud`, `press <button>`, `diag <key>=<value>`, `age`, `skip <s>`, `watch
   on|off`): one-line files in `mod/run/client/dev/inbox` read by devtest `DevHands` (`incoming.dev.inbox`, set by
-  `-PhotSwap`). `reload` answers when the reload has finished; `dw` sets dust-wave diagnostics like the scenario's `dw:`
+  `-PhotSwap`). `reload` answers when the reload has finished; `diag` sets the volume's diagnostics like the scenario's `diag:`
   steps (`rung=N` pins the pall's rung); `age` gives the newest detonation's shown age, front radius and eye distance;
   `skip <s>` moves the server's game time to the newest detonation that old (the client rebuilds as on a seek); `watch
   on` logs one-frame dropouts as `DEV pop` (it stalls the GPU every frame). Every opened screen logs `DEV screen`.
@@ -41,7 +45,7 @@ ModDevGradle's `runClient` (the mod with Create, Sable and Aeronautics, no pack)
   are reread when changed; `max_yield` is a config value there, not an `/incoming rule`.
 - Timings (laptop, shared GPU slot, a real map, a held 100 kt front): start 44.6 s to the player in the world; a shader
   edit to its frame 37.2 s cold, 16.6 s warm (F3+T 27.8/13.8 s of it); a Java method edit hot-swapped and running in
-  3.0 s; two held frames 3 s apart differ by 0.19 of 255 on average. A whole-pack take per change took 14.5 min.
+  3.0 s; two held frames 3 s apart differ by 0.19 of 255 on average.
 
 ## Vanilla rendering: shared GPU slot or CPU (`tools/soft_gl.sh`)
 `sandbox.sh start`, `dev_client.sh` and `client_scenario.sh` default to `vanilla_display`: at client launch a shared
@@ -75,7 +79,8 @@ slot N of 3` or `renderer: CPU (llvmpipe): <reason>`; `sandbox.sh start` repeats
   `tools/dev_client.sh stop` when done; a dropped plain `ssh vps cmd` sends nothing and the job ends at its own deadline.
   `tools/stray_clients.sh --host vps` lists clients that outlived their job.
 
-## Full-pack client (`tools/prod_client.py <scenario>`)
+## A copy of a player's pack (`tools/prod_client.py <scenario>`)
+To repeat a reported fault, or to film or read a recording made with the pack; never to judge the mod.
 A copy of the instance in `mod/run/prod` (`--copy-only`, `--no-copy`, `--dir D`; `headless_mods.py` prunes Essential),
 Prism's libraries and ForgeWrapper; scenarios from `./gradlew scenarioJar` (`build/scenario-libs`). Constraints:
 `rigs.md`. Scenarios: `nuke-profile` (a detonation measured), `strike-profile` (server ticks around strikes and

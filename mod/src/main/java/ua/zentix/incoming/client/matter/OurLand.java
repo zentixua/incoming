@@ -1,0 +1,113 @@
+package ua.zentix.incoming.client.matter;
+
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.material.MapColor;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Sea;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.far.GroundChanges;
+import ua.zentix.incoming.client.map.TerrainTiles;
+import ua.zentix.matter.blocks.Land;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.warhead.GroundMaterial;
+import ua.zentix.base.api.DustTop;
+
+import java.util.OptionalInt;
+
+/** Our ground for the matter engine: distant terrain ({@link TerrainTiles}), our heights and our kinds of ground. */
+public class OurLand implements Land {
+    /** The tags' names before the engine had its own ({@link Land#PASSES}, {@link Land#HOLDS}): packs may still add to them. */
+    private static final TagKey<Block> OLD_PASSES = TagKey.create(Registries.BLOCK, Incoming.id("gas_passes")), OLD_HOLDS = TagKey.create(Registries.BLOCK, Incoming.id("gas_holds"));
+
+    @Override public int top(LevelChunk chunk, int x, int z) { return DustTop.top(chunk, x, z); }
+
+    /** Under a canopy the forest floor. */
+    @Override
+    public double far(int x, int z) {
+        double floor = TerrainTiles.dustGround(x, z);
+        if (!Double.isNaN(floor)) return floor;
+        OptionalInt top = TerrainTiles.height(x, z);
+        return top.isPresent() ? top.getAsInt() : Double.NaN;
+    }
+
+    @Override public Dust farKind(int x, int z) { return kind(TerrainTiles.color(x, z)).dust; }
+    @Override public Dust kind(BlockState block) { return ground(block).dust; }
+    @Override public int sea(ClientLevel level) { return Sea.of(level); }
+    @Override public long changes() { return GroundChanges.head(); }
+    @Override public boolean since(long changes, Area to) { return GroundChanges.since(changes, to::changed); }
+    @Override public boolean passes(BlockState block) { return Land.super.passes(block) || block.is(OLD_PASSES); }
+    @Override public boolean holds(BlockState block) { return Land.super.holds(block) || block.is(OLD_HOLDS); }
+
+    /** Ground by the map's colour, far beyond the chunks; unknown: turf, which gives little. */
+    private static Ground kind(int color) {
+        if (color == MapColor.WATER.id) return Ground.WATER;
+        if (color == MapColor.SAND.id || color == MapColor.COLOR_ORANGE.id) return Ground.SAND;
+        if (color == MapColor.SNOW.id) return Ground.SNOW;
+        if (color == MapColor.DIRT.id || color == MapColor.CLAY.id) return Ground.SOIL;
+        if (color < 0 || color == MapColor.NONE.id || color == MapColor.GRASS.id || color == MapColor.PLANT.id || color == MapColor.PODZOL.id || color == MapColor.COLOR_GREEN.id) return Ground.TURF;
+        return color == MapColor.STONE.id || color == MapColor.DEEPSLATE.id || color == MapColor.ICE.id ? Ground.STONE : Ground.TOWN;
+    }
+
+    /** Rings round a strike where the land is looked at, m (est.): past the hole and the crater, whose earth is bare whatever grew there. */
+    private static final int[] ROUND = {8, 16, 32};
+
+    /** Grass grows on most of the land round a strike; {@code turf}: at so many blocks east and south of it. */
+    static boolean grown(java.util.function.BiPredicate<Integer, Integer> turf) {
+        int n = 0, of = 0;
+        for (int r : ROUND) for (int i = 0; i < 8; i++, of++) if (turf.test((int) Math.round(r * Math.cos(i * Math.PI / 4)), (int) Math.round(r * Math.sin(i * Math.PI / 4)))) n++;
+        return 2 * n > of;
+    }
+
+    /** Walls round a strike that stop what runs along the ground: at least so high, m, and so steep, seen from it (est.); looked for so far, m. */
+    private static final double WALL = 2, STEEP = 0.5, LOOK = 48;
+
+    /**
+     * How far the ground lies open round a strike, m: to the farthest of the walls when it stands in a bowl, an old crater or a quarry, else without end.
+     * {@code rise}: the ground so many blocks east and south of it, m above its own.
+     */
+    static double open(java.util.function.ToDoubleBiFunction<Integer, Integer> rise) {
+        if (rise.applyAsDouble(0, 0) > WALL) return Double.POSITIVE_INFINITY;
+        double far = 0;
+        for (int i = 0; i < 8; i++) {
+            double x = Math.cos(i * Math.PI / 4), z = Math.sin(i * Math.PI / 4), d = 2;
+            while (d <= LOOK && rise.applyAsDouble((int) Math.round(d * x), (int) Math.round(d * z)) < Math.max(WALL, STEEP * d)) d++;
+            if (d > LOOK) return Double.POSITIVE_INFINITY;
+            far = Math.max(far, d);
+        }
+        return far;
+    }
+
+    /** What lies on top there; beyond the chunks, by the map's colour. */
+    static Ground surface(ClientLevel level, int x, int z) {
+        LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        return c == null ? kind(TerrainTiles.color(x, z)) : ground(c.getBlockState(new net.minecraft.core.BlockPos(x, DustTop.top(c, x, z), z)));
+    }
+
+    static Ground ground(BlockState b) {
+        if (!b.getFluidState().isEmpty()) return b.getFluidState().is(FluidTags.WATER) ? Ground.WATER : Ground.STONE;
+        if (b.is(Blocks.GRASS_BLOCK) || b.is(Blocks.PODZOL) || b.is(Blocks.MYCELIUM) || b.is(BlockTags.LEAVES)) return Ground.TURF;
+        Ground g = ground(GroundMaterial.of(b));
+        return g != Ground.STONE || b.is(BlockTags.BASE_STONE_OVERWORLD) || b.is(BlockTags.ICE) || b.is(Blocks.BEDROCK) ? g : Ground.TOWN;
+    }
+
+    static Ground ground(@Nullable GroundMaterial m) {
+        return switch (m) {
+            case DIRT, GRAVEL -> Ground.SOIL;
+            case SAND -> Ground.SAND;
+            case SNOW -> Ground.SNOW;
+            case WOOD -> Ground.WOOD;
+            case BRICK, TERRACOTTA -> Ground.BRICK;
+            case WATER -> Ground.WATER;
+            case null, default -> Ground.STONE;
+        };
+    }
+}

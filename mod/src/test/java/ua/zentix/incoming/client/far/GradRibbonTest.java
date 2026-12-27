@@ -6,8 +6,8 @@ import ua.zentix.incoming.client.fx.plume.Smoke;
 import ua.zentix.incoming.client.fx.plume.TrailModel;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.Stability;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.Stability;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

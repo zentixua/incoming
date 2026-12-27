@@ -25,10 +25,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.Craft;
+import ua.zentix.base.api.WorldClock;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.entity.CruiseMissileEntity;
 import ua.zentix.incoming.entity.IcbmEntity;
 import ua.zentix.incoming.entity.LauncherEntity;
@@ -54,7 +54,7 @@ import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.NukeSeen;
 import ua.zentix.incoming.nuclear.world.ScarQueue;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.nuclear.world.RuinWorkers;
 import ua.zentix.incoming.nuclear.world.ThermalShadow;
 import ua.zentix.incoming.registry.ModAttachments;
@@ -241,7 +241,7 @@ public final class NuclearGameTests {
         // a plank whose position sends its rubble nowhere: on the ground, own rubble lands back on its cell
         for (int dx = 0; dx < 7 && planks == null; dx++) {
             BlockPos p = CENTER.south(18).east(dx % 2 == 0 ? dx / 2 : -(dx + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p))) planks = p;
+            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) planks = p;
         }
         h.assertTrue(planks != null, "every plank position on the row leaves its own rubble");
         h.setBlock(glass, Blocks.GLASS);
@@ -269,25 +269,32 @@ public final class NuclearGameTests {
     }
 
     /**
-     * Ruins: stone brick block 3 thick along the blast and 9 wide across it, 4 tall, in 480 m from 15 kt near the ground
-     *  (1 block = 40 m, ~30 psi) is collapsing, around its base lies a low pile of its bricks; chunk height maps - for ruins
+     * Ruins: stone brick block 3 thick along the blast and 9 wide across it, 4 tall, in 360 m from 15 kt near the ground
+     *  (1 block = 40 m, ~55 psi) is collapsing, around its base lies a low pile of its bricks; chunk height maps - for ruins
      *  (replacement of entire sections, without {@code setBlock} for each block). Debris for players ({@link RuinPlan#thrown}) -
      *  demolished places of the tower's middle with its block; the smaller limit is the beginning of the same list.
      *  <p>
-     *  Size: only {@code Debris.SOLID_SHARE} (0.12) of fallen blocks land, chosen by position hash, and GameTest places the
-     *  site at a random position each run; a 3×3×4 tower (36 blocks) left no brick in ~1 % of runs (0.88^36), 108 blocks
-     *  leave ~13 and none in ~1e-6.
+     *  Size: only a share of the fallen blocks lands (0.56 of masonry, its material's rubble), chosen by position hash, and GameTest places the
+     *  site at a random position each run.
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins", skyAccess = true)
     public static void collapsedBuildingLeavesRubble(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos tower = CENTER.east(12);
+        // A chunk's wind and its share of what drifts farther than Debris.REACH are taken at its middle, and with that middle almost at the burst
+        // nothing is left to find (Collapse.land). The site lies anywhere on the chunks, so the tower takes its place by its own: the middle is 15 blocks from the burst.
+        BlockPos any = h.absolutePos(CENTER.east(9));
+        BlockPos tower = CENTER.offset(9 + 2 - (any.getX() & 15), 0, 8 - (any.getZ() & 15)), center = tower.west(9);
         for (BlockPos p : BlockPos.betweenClosed(tower.offset(-1, 0, -4), tower.offset(1, 3, 4))) h.setBlock(p, Blocks.STONE_BRICKS);
-        List<RuinPlan> plans = scarAll(h, detonation(h, CENTER, 0, 15, 0.025f), new ColumnScar.Budget(false));
+        // every chunk plans from the untouched site, as in the queue (it keeps the old blocks for neighbors): the wind carries bricks over the chunk's edge
+        Detonation d = detonation(h, center, 0, 15, 0.025f);
+        List<LevelChunk> chunks = chunks(h);
+        List<RuinPlan> plans = new java.util.ArrayList<>();
+        for (LevelChunk chunk : chunks) plans.add(RuinPlanner.plan(level, d, chunk));
+        for (int i = 0; i < chunks.size(); i++) h.assertTrue(plans.get(i).apply(level, chunks.get(i), d, new ColumnScar.Budget(false)), "the plan is outdated");
         thrownTower(h, plans, tower);
-        // the tower's own bricks lie in a low pile around its base (Debris: a share of the fallen blocks, drifted downwind)
+        // the tower's own bricks lie in a low pile at its base and downwind (Debris: a share of the fallen blocks)
         int bricks = 0;
-        for (BlockPos p : BlockPos.betweenClosed(tower.offset(-4, 0, -4), tower.offset(4, 2, 4))) if (h.getBlockState(p).is(Blocks.STONE_BRICKS)) bricks++;
+        for (BlockPos p : BlockPos.betweenClosed(tower.offset(-4, 0, -6), tower.offset(14, 2, 6))) if (h.getBlockState(p).is(Blocks.STONE_BRICKS)) bricks++;
         h.assertTrue(bricks > 0, "no rubble of the tower's bricks around " + tower.toShortString());
         for (BlockPos p : BlockPos.betweenClosed(tower.offset(-1, 0, -4), tower.offset(1, 0, 4))) {
             BlockPos q = p.immutable();
@@ -405,7 +412,7 @@ public final class NuclearGameTests {
     }
 
     /** For the message: what is in the tower in 10 blocks - the core and everything else. */
-    private static String profile(GameTestHelper h, BlockPos c) {
+    static String profile(GameTestHelper h, BlockPos c) {
         StringBuilder out = new StringBuilder("stands at the waist (core/rest):");
         for (int y0 = 0; y0 < TOWER_HEIGHT; y0 += 10) {
             int core = 0, rest = 0;
@@ -419,6 +426,9 @@ public final class NuclearGameTests {
         }
         return out.toString();
     }
+
+    /** Highest a pile of the tower's rubble lies at its foot: half its blocks as a heap of 45° (est.). */
+    static final int HEAP = 14;
 
     /** From the tower there is a blockage and no more than 5% of blocks above it, nothing hangs above the void; how many blocks are above the rubble? */
     private static int towerFell(GameTestHelper h, Detonation d, BlockPos c, int built, String path) {
@@ -436,14 +446,15 @@ public final class NuclearGameTests {
                         air++;
                         continue;
                     }
-                    if (y >= 4) standing++;
+                    if (y >= HEAP) standing++;
                     if (air >= 3) h.fail(path + ": hanging in the air " + st + " in " + col.above(y).toShortString() + " over the void in " + air + " blocks; " + profile(h, c));
                     air = 0;
                 }
             }
         }
         h.assertTrue(standing * 20 <= built, path + ": the tower stands higher than the rubble " + standing + " blocks of " + built
-                + " (pressure at the tower " + String.format(Locale.ROOT, "%.0f", d.psi(Vec3.atCenterOf(h.absolutePos(c)))) + " psi)");
+                + " (pressure at the tower " + String.format(Locale.ROOT, "%.0f", d.psi(Vec3.atCenterOf(h.absolutePos(c)))) + " psi); " + profile(h, c));
+        ua.zentix.incoming.Incoming.LOG.info("Tower {}: {}", path, profile(h, c));
         h.assertTrue(rubble * 2 >= (2 * TOWER_HALF + 1) * (2 * TOWER_HALF + 1), path + ": there is not enough blockage - " + rubble + " columns");
         return standing;
     }
@@ -561,7 +572,8 @@ public final class NuclearGameTests {
         Detonation d = detonation(h, CENTER, Yield.optimalBurstHeight(15) * 0.3, 15, 0.3f);
         scarAll(h, d, new ColumnScar.Budget(false));
         for (int dz = 2; dz <= 8; dz++) {
-            for (int y = 5; y < height; y++) {
+            // under that lies the heap of what fell, of the same blocks
+            for (int y = HEAP; y < height; y++) {
                 BlockState st = h.getBlockState(c.offset(-1, y, dz));
                 if (!st.isAir()) h.fail("a blank wall on the border of the chunks stands: " + st + " on " + y + " block, " + c.offset(-1, y, dz).toShortString());
             }
@@ -570,30 +582,25 @@ public final class NuclearGameTests {
     }
 
     /**
-     * Brick houses 5×7 on five floors (floors across the 4 block, roof on the 20-m) where above the window ~4.5 psi: one
-     *  has a window in the wall to the explosion 3×3 - the glass is broken, the piers on the sides of the window and the wall above it stand (they are held by transverse
-     *  walls and ceilings: the shoulder of the pier is the floor); at the other window there is a ribbon along all the walls - the top of the house does not stand on anything
-     *  and falls entirely, neither brick nor glass hangs above the void (a rubble blockage on the collapsed one is possible).
+     * Brick houses 5×7 of five floors (a floor every 4 blocks, the roof at 20 m) where the wall above the window meets about 3 psi.
+     * One has a 3×3 window toward the burst: its glass is gone, the piers beside it and the wall above it stand, held by the cross
+     * walls and the floors. The other has windows all the way round: nothing carries its top, which falls whole; neither brick nor
+     * glass hangs over the void (a heap on what fell may lie there).
      * <p>
-     *  Why is this so. A free-standing wall 20 of blocks in a block thickness with 4.5 psi overturns entirely, like the
-     *  real one - therefore the walls in the house have transverse walls and ceilings; above the window, 12 rows are checked.
-     * The pressure is taken from the wall above the window (8 blocks above the ground): the element there is checked. The place is the first from the epicenter,
-     * , where the pressure dropped to 4.5 psi (the lower limit of 3.5 - just so that the search step does not overshoot the band); scale
-     * 0.018 - so that it fits on the site with both houses. Detonation near the ground: at a real house in 1,6 km from
-     *  air 15 kt the pressure at its height is almost the same (Mach stem), and on the site a house in 20 blocks is 1,1 km
-     *  height, above the air blast (11 blocks), and the bottom of the house would be under 6–7 psi; for ground - 4.9 near the ground, 4.3 above
-     *  window, 3.1 under the roof.
+     * A brick wall lets go at 2–10 psi by its span (docs/DESIGN-nuke.md, 3.3); above the window 12 rows are checked. A ground
+     * burst, because the houses are about 25 blocks from it, 2 km at the scale 0.012: under an air burst their feet would
+     * meet far more than their tops.
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_window", skyAccess = true)
     public static void wallAboveWindowStandsOnlyWithPiers(GameTestHelper h) {
-        Detonation d = detonation(h, CENTER, 0, 15, 0.018f);
+        Detonation d = detonation(h, CENTER, 0, 15, 0.012f);
         BlockPos far = null;
         for (int dx = 2; dx <= 26 && far == null; dx++) {
             // pressure at the wall above the window
             double psi = d.psi(Vec3.atCenterOf(h.absolutePos(CENTER.east(dx).above(8))));
-            if (psi >= 3.5 && psi <= 4.5) far = CENTER.east(dx);
+            if (psi >= 2.3 && psi <= 3.2) far = CENTER.east(dx);
         }
-        h.assertTrue(far != null, "no space with 3.5–4.5 psi on site");
+        h.assertTrue(far != null, "no place with 2.3–3.2 psi on site");
         BlockPos piers = far.north(8), ribbon = far.south(4);
         house(h, piers, 7, HOUSE_HEIGHT, (dx, y, dz) -> dx == 0 && y >= 5 && y <= 7 && dz >= 2 && dz <= 4);
         house(h, ribbon, 5, HOUSE_HEIGHT, (dx, y, dz) -> y >= 5 && y <= 7);
@@ -649,14 +656,14 @@ public final class NuclearGameTests {
     }
 
     /**
-     * 15 kt near the ground, 1 block = 40 m, in 240 m (~135 psi): the bunker under two blocks of soil is not touched
-     *  (under the arch there is no air with the sky - there is no difference), pillar obsidian and bedrock stand (strength ≥ 50 and
+     * 15 kt near the ground, 1 block = 40 m, in 240 m (~135 psi): the bunker under four blocks of ground is not touched
+     *  (that deep it is a mass, not a plate over a room), pillar obsidian and bedrock stand (strength ≥ 50 and
      *  indestructible), the free-standing narrow core 4×4×40 of calcite overturns and collapses entirely.
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_bunker", skyAccess = true)
     public static void bunkerStaysSlenderCoreFalls(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos bunker = CENTER.east(6).below(5);
+        BlockPos bunker = CENTER.east(6).below(7);
         List<BlockPos> shell = new java.util.ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(bunker.offset(-2, -1, -2), bunker.offset(2, 4, 2))) {
             BlockPos q = p.immutable();
@@ -715,6 +722,8 @@ public final class NuclearGameTests {
             boolean window = wall && y < 8 && dx * side > 0 && (y % 4 == 1 || y % 4 == 2) && Math.floorMod(dx + dz, 3) == 1;
             h.setBlock(p, window ? Blocks.GLASS : Blocks.BRICKS);
         }
+        // a dry plant burns, bare turf only chars
+        for (int x = 0; x < 64; x++) for (int z = 0; z < 64; z++) if (h.getBlockState(new BlockPos(x, c.getY(), z)).isAir()) h.setBlock(new BlockPos(x, c.getY(), z), Blocks.SHORT_GRASS);
         BlockPos burstAt = c.offset(28 * side, 0, 0);
         h.assertTrue(burstAt.getX() >= 2 && burstAt.getX() <= 61, "explosion beyond the edge of the site: " + burstAt.toShortString());
         Detonation d = atPsi(h, burstAt, false, c.above(4), 4);
@@ -930,7 +939,7 @@ public final class NuclearGameTests {
         for (BlockPos q : rock) if (h.getBlockState(q).isAir()) h.fail("the rock is knocked out: " + q.toShortString());
         for (int dx = 1; dx < 6; dx++) {
             for (int dz = 0; dz < 6; dz++) {
-                for (int y = 5; y < 30; y++) {
+                for (int y = HEAP; y < 30; y++) {
                     BlockState st = h.getBlockState(house.offset(dx, y, dz));
                     if (!st.isAir()) h.fail("the house stands by the cliff: " + st + " in " + house.offset(dx, y, dz).toShortString());
                 }
@@ -940,9 +949,38 @@ public final class NuclearGameTests {
     }
 
     /**
+     * Half a psi takes windows and nothing else. A bare iron mast ten blocks tall and a stone roof on four thin wooden pillars, taller
+     * than such things stand by the law of a bare column, stood so before the wave: with glass broken right beside them they
+     * stand on, and the roof keeps its pillars.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_slender", skyAccess = true)
+    public static void whatStoodSlenderStandsOnWhereOnlyWindowsBreak(GameTestHelper h) {
+        BlockPos mast = CENTER.offset(8, 0, -6), hall = CENTER.offset(8, 0, 4);
+        List<BlockPos> stands = new java.util.ArrayList<>(), glass = new java.util.ArrayList<>();
+        for (int y = 0; y < 10; y++) stands.add(mast.above(y));
+        for (BlockPos p : stands) h.setBlock(p, Blocks.IRON_BLOCK);
+        for (int dx = 0; dx < 6; dx++) {
+            for (int dz = 0; dz < 6; dz++) {
+                boolean pillar = dx % 5 == 0 && dz % 5 == 0;
+                for (int y = pillar ? 0 : 7; y < 8; y++) {
+                    stands.add(hall.offset(dx, y, dz));
+                    h.setBlock(hall.offset(dx, y, dz), y < 7 ? Blocks.OAK_PLANKS : Blocks.STONE_BRICKS);
+                }
+            }
+        }
+        for (int y = 0; y < 5; y++) for (int dz = -3; dz < 3; dz++) glass.add(CENTER.offset(5, y, dz * 2));
+        for (BlockPos p : glass) h.setBlock(p, Blocks.GLASS);
+        Detonation d = atPsi(h, CENTER.west(20), false, hall.above(4), .5);
+        scarAll(h, d, new ColumnScar.Budget(false));
+        h.assertTrue(glass.stream().anyMatch(p -> h.getBlockState(p).isAir()), "no glass broke: the wave asked nothing");
+        for (BlockPos p : stands) if (h.getBlockState(p).isAir()) h.fail("half a psi took " + p.toShortString() + " (mast at " + mast.toShortString() + ", hall at " + hall.toShortString() + ")");
+        h.succeed();
+    }
+
+    /**
      * The relief at the epicenter of the same tower ({@link #towerAtGroundZeroFalls}) does not change: a rock made of stone under turf with a riverbed
-     *  and a mesa made of terracotta with a closed cave under the arch in the 2 block - not a single knocked out block of soil, water is in place
-     *  and has not flowed out, the vault of the cave is intact: under it there is no air with the sky, there is no difference. The terracotta of the mesa is the same block as the
+     *  and a mesa made of terracotta with a closed cave under four blocks - not a single knocked out block of soil, water is in place
+     *  and has not flowed out, the vault of the cave is intact: that deep it is a mass, which does not bend. The terracotta of the mesa is the same block as the
      *  of the tower: the mountain is distinguished from the tower by its thickness and the sky on both sides, not the block.
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_terrain", skyAccess = true)
@@ -958,10 +996,10 @@ public final class NuclearGameTests {
             level.setBlock(h.absolutePos(q), st, 2);
             (river ? water : ground).add(q);
         }
-        // mesa 12×12×20 made of terracotta, in it there is a cave 4×3×4 under the arch in block 2
+        // mesa 12×12×20 made of terracotta, in it there is a cave 4×3×4 under four blocks
         for (BlockPos p : BlockPos.betweenClosed(new BlockPos(40, 12, 40), new BlockPos(51, 31, 51))) {
             BlockPos q = p.immutable();
-            boolean cave = q.getX() >= 44 && q.getX() <= 47 && q.getZ() >= 44 && q.getZ() <= 47 && q.getY() >= 27 && q.getY() <= 29;
+            boolean cave = q.getX() >= 44 && q.getX() <= 47 && q.getZ() >= 44 && q.getZ() <= 47 && q.getY() >= 25 && q.getY() <= 27;
             level.setBlock(h.absolutePos(q), cave ? Blocks.AIR.defaultBlockState() : (q.getY() % 3 == 0 ? Blocks.ORANGE_TERRACOTTA : Blocks.TERRACOTTA).defaultBlockState(), 2);
             if (!cave) ground.add(q);
         }
@@ -1332,6 +1370,59 @@ public final class NuclearGameTests {
             }
         }
         scarAll(h, d, new ColumnScar.Budget(false));
+        nothingHangs(h, d, floor, top);
+        h.succeed();
+    }
+
+    /**
+     * A tower that leans or twists carries its weight sideways at every step, so by the ruins' reach of support its upper
+     * storeys had none before the wave either. When its glass goes, the floors go too, whatever they are laid of: slabs of
+     * stone and terracotta are part of the building, not a cliff. Newisle 15 kt (25.12.2026): the tallest glass tower was
+     * left as strips of its floors in the sky.
+     */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_leaning", skyAccess = true)
+    public static void leaningTowerLeavesNoFloorsInTheAir(GameTestHelper h) {
+        int floor = CENTER.getY(), height = 90;
+        BlockState[] slabs = {Blocks.STONE.defaultBlockState(), Blocks.GRAY_CONCRETE.defaultBlockState(), Blocks.BROWN_TERRACOTTA.defaultBlockState(),
+                Blocks.POLISHED_ANDESITE.defaultBlockState(), Blocks.DEEPSLATE.defaultBlockState(), Blocks.SMOOTH_STONE.defaultBlockState()};
+        Detonation d = atPsi(h, new BlockPos(-60, floor, 32), false, new BlockPos(32, floor + 3, 32), 6);
+        for (int y = 0; y < height; y++) {
+            int lean = 12 + y / 4;
+            for (int x = 0; x < 15; x++) {
+                for (int z = 0; z < 15; z++) {
+                    boolean wall = x == 0 || x == 14 || z == 0 || z == 14;
+                    if (y % 5 == 4) h.setBlock(new BlockPos(lean + x, floor + y, 25 + z), slabs[y / 5 % slabs.length]);
+                    else if (wall) h.setBlock(new BlockPos(lean + x, floor + y, 25 + z), Blocks.LIGHT_BLUE_STAINED_GLASS);
+                }
+            }
+        }
+        scarAll(h, d, new ColumnScar.Budget(false));
+        nothingHangs(h, d, floor, floor + height);
+        h.succeed();
+    }
+
+    /** A mass of rock in the air (a natural overhang, too far from its support by the ruins' reach) stands when the house on it falls. */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_rock_mass", skyAccess = true)
+    public static void groundMassStandsInTheAir(GameTestHelper h) {
+        int floor = CENTER.getY(), low = floor + 30, thick = 6;
+        Detonation d = atPsi(h, new BlockPos(-60, floor, 32), false, new BlockPos(32, floor + 3, 32), 6);
+        for (int x = 20; x < 44; x++) {
+            for (int z = 20; z < 44; z++) {
+                for (int y = 0; y < thick; y++) h.setBlock(new BlockPos(x, low + y, z), Blocks.STONE);
+                boolean wall = (x == 26 || x == 36) && z >= 26 && z <= 36 || (z == 26 || z == 36) && x >= 26 && x <= 36;
+                if (wall) for (int y = 0; y < 8; y++) h.setBlock(new BlockPos(x, low + thick + y, z), Blocks.LIGHT_BLUE_STAINED_GLASS);
+            }
+        }
+        scarAll(h, d, new ColumnScar.Budget(false));
+        h.assertTrue(h.getBlockState(new BlockPos(26, low + thick + 4, 30)).isAir(), "the house on the rock stands: nothing to check");
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(20, low, 20), new BlockPos(43, low + thick - 1, 43))) {
+            h.assertTrue(!h.getBlockState(p).isAir(), "the rock lost a block at " + p.toShortString());
+        }
+        h.succeed();
+    }
+
+    /** Every block between the heights rests on the ground through other blocks. */
+    private static void nothingHangs(GameTestHelper h, Detonation d, int floor, int top) {
         java.util.function.Predicate<BlockPos> solid = p -> {
             var st = h.getBlockState(p);
             return !st.isAir() && st.getFluidState().isEmpty();
@@ -1368,7 +1459,6 @@ public final class NuclearGameTests {
         }
         if (floating > 0) h.fail(floating + " blocks hang in the air, highest " + h.getBlockState(first) + " at " + first.toShortString()
                 + String.format(Locale.ROOT, " (%.1f psi there)", d.psi(Vec3.atCenterOf(h.absolutePos(first)))));
-        h.succeed();
     }
 
     /**
@@ -1454,12 +1544,12 @@ public final class NuclearGameTests {
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true)
     public static void minedPlankMakesPlanStaleBeforeTheFlash(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        // a plank whose own rubble does not land back on its cell (RuinPlanner.leavesRubble, 12 % of positions): there the
+        // a plank whose own rubble does not land back on its cell (RuinPlanner.leavesRubble): there the
         // plank is not in the plan at all
         BlockPos plank = null;
         for (int dz = 0; dz < 7 && plank == null; dz++) {
             BlockPos p = CENTER.west(8).south(dz % 2 == 0 ? dz / 2 : -(dz + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p))) plank = p;
+            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) plank = p;
         }
         h.assertTrue(plank != null, "every plank position on the row leaves its own rubble");
         h.setBlock(plank, Blocks.OAK_PLANKS);
@@ -1473,7 +1563,10 @@ public final class NuclearGameTests {
         // (position hash). After the flash a plank a player mined is not taken for burned out
         h.setBlock(plank, Blocks.OAK_PLANKS);
         RuinPlan mined = RuinPlanner.plan(level, d, chunk);
-        chunk.setData(ua.zentix.incoming.registry.ModAttachments.FLASH_LAYER, d.id());
+        Burning.allow(h);
+        ua.zentix.fire.Fires.light(level, h.absolutePos(plank), new ua.zentix.base.api.Cause(java.util.UUID.randomUUID(), Incoming.id("test"), null, null,
+                ua.zentix.base.api.WorldRules.ALL));
+        h.assertTrue(ua.zentix.fire.Fires.touched(chunk), "the plank did not catch");
         net.minecraft.server.level.ServerPlayer player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
         // what ServerPlayerGameMode.destroyBlock posts before it removes the block
         h.assertFalse(net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level,
@@ -1513,6 +1606,14 @@ public final class NuclearGameTests {
         h.assertBlockNotPresent(Blocks.REDSTONE_LAMP, lamp);
         h.assertBlockNotPresent(Blocks.LANTERN, lantern);
         h.succeed();
+    }
+
+    /**
+     * Finished plans of the site's chunks not yet in place. Those of other chunks do not count: a neighboring site still in memory during the flight gets
+     * plans too, unloads before the wave, and its plans lie, holding no ticket, until somebody loads it.
+     */
+    static long left(GameTestHelper h, NuclearWorld w, Detonation d) {
+        return chunks(h).stream().filter(c -> w.scars().pendingPlan(d.id(), c.getPos().toLong())).count();
     }
 
     /**
@@ -1574,7 +1675,7 @@ public final class NuclearGameTests {
                 if (plannedBefore[0] <= 0) failure = "the ruins were not prepared during the flight";
                 else if (w.ruinStats()[0] == 0) failure = "not a single chunk fell into place according to a ready-made plan";
                 else if (glassGone[0] > due + 2) failure = "the ruins lagged behind the front: glass was broken through " + (glassGone[0] - due) + " tick after the wave arrives";
-                else if (w.plannedChunks() > 0 || w.prepTiles() > 0) {
+                else if (left(h, w, d) > 0 || w.prepTiles() > 0) {
                     // we wait until preparation releases the ticket; didn’t let go by the deadline - failure with her score lower, not a timeout
                     if (level.getGameTime() <= now + 850) return;
                 } else {
@@ -1590,13 +1691,14 @@ public final class NuclearGameTests {
                 }
             }
             if (failure != null || level.getGameTime() > now + 850) {
+                String state = "ready " + plannedBefore[0] + ", according to plan " + w.ruinStats()[0] + ", left here " + (d == null ? -1 : left(h, w, d)) + " of " + w.plannedChunks()
+                        + ", squares " + w.prepTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0];
                 unwatch.run();
                 IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                 NuclearWorld.useClock(level.getServer(), new WorkClock());
                 NuclearStrikes.resetForTest(level);
                 throw new net.minecraft.gametest.framework.GameTestAssertException(failure != null ? failure
-                        : "the detonation did not go through to the end: ready " + plannedBefore[0] + ", according to plan " + w.ruinStats()[0] + ", left " + w.plannedChunks()
-                        + ", squares " + w.prepTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0]);
+                        : "the detonation did not go through to the end: " + state);
             }
         });
     }
@@ -1684,8 +1786,11 @@ public final class NuclearGameTests {
     /** A forgotten explosion (the chunk loaded for the first time days later) burns, but does not set fire; fresh - sets fire. */
     @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_fires", skyAccess = true)
     public static void forgottenDetonationDoesNotIgnite(GameTestHelper h) {
+        Burning.allow(h);
         ScorchGameTests.fillBiome(h, 0, 63, ScorchGameTests.DRY_MEADOW);
         Detonation d = detonation(h, CENTER, 60, 15, 0.025f);
+        // dry fuel no wave throws: bales sunk into the ground
+        for (int x = 4; x < 64; x += 8) for (int z = 4; z < 64; z += 8) h.setBlock(new BlockPos(x, CENTER.getY() - 1, z), Blocks.HAY_BLOCK);
         scarAll(h, d, new ColumnScar.Budget(false));
         h.assertTrue(fires(h) == 0, "a forgotten explosion set fire to: " + fires(h));
         scarAll(h, d, new ColumnScar.Budget(true));
@@ -1693,12 +1798,26 @@ public final class NuclearGameTests {
         h.succeed();
     }
 
+    /** A burning wooden house that the fire weakens falls where the world is loaded; it brings no chunk into memory. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_fires_load", skyAccess = true)
+    public static void burningLoadsNoChunks(GameTestHelper h) {
+        Burning.allow(h);
+        ServerLevel level = h.getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(CENTER, CENTER.offset(4, 5, 4))) h.setBlock(p, Blocks.OAK_PLANKS);
+        BlockPos at = h.absolutePos(CENTER.offset(2, 5, 2));
+        ua.zentix.base.api.Cause cause = new ua.zentix.base.api.Cause(java.util.UUID.randomUUID(), Incoming.id("nuke"), null, null, ua.zentix.base.api.WorldRules.ALL);
+        int before = level.getChunkSource().getLoadedChunksCount();
+        ua.zentix.base.api.Consequences.of(cause).weakened(level, at, .3f, cause);
+        h.assertTrue(ua.zentix.destruction.api.Destruction.falls(level, at, 4), "no fall looks at what fire weakened");
+        h.runAfterDelay(100, () -> {
+            int now = level.getChunkSource().getLoadedChunksCount();
+            h.assertTrue(now <= before, "the burning house loaded " + (now - before) + " chunks");
+            h.succeed();
+        });
+    }
+
     private static int fires(GameTestHelper h) {
-        int n = 0;
-        for (BlockPos p : BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(63, 16, 63))) {
-            if (h.getBlockState(p).is(BlockTags.FIRE)) n++;
-        }
-        return n;
+        return Burning.in(h.getLevel(), h.absolutePos(BlockPos.ZERO), h.absolutePos(new BlockPos(63, 16, 63)));
     }
 
     /**
@@ -2147,7 +2266,7 @@ public final class NuclearGameTests {
         boolean fires = IncomingConfig.SERVER.nukeFires.get();
         h.startSequence()
                 .thenWaitUntil(() -> {
-                    List<SubLevelAccess> near = SubLevels.near(level, craft, 8);
+                    List<SubLevelAccess> near = Craft.near(level, craft, 8);
                     h.assertFalse(near.isEmpty(), "craft is not assembled");
                     sub[0] = near.getFirst();
                 })
@@ -2178,7 +2297,7 @@ public final class NuclearGameTests {
 
     /** The boards in plot craft are around its center. */
     private static int aircraftPlanks(ServerLevel level, SubLevelAccess sub) {
-        BlockPos c = BlockPos.containing(SubLevels.toPlot(sub, SubLevels.center(sub)));
+        BlockPos c = BlockPos.containing(Craft.toPlot(sub, Craft.center(sub)));
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-6, -6, -6), c.offset(6, 6, 6))) {
             if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) n++;
@@ -2288,6 +2407,8 @@ public final class NuclearGameTests {
                     for (ChunkPos p : new ChunkPos[]{f, g}) {
                         var holder = chunks.chunkMap.getVisibleChunkIfPresent(p.toLong());
                         h.assertTrue(chunks.getChunkNow(p.x, p.z) != null && holder.getGenerationRefCount() == 0, p + " loading");
+                        // nor does an earlier batch's strike: its fall holds the ground around it to its end
+                        h.assertTrue(ticketsAround(chunks, p).size() == 1, p + " is held by others too: " + ticketsAround(chunks, p));
                     }
                 })
                 .thenExecute(() -> {
@@ -2339,6 +2460,16 @@ public final class NuclearGameTests {
                 .thenSucceed();
     }
 
+    /** Tickets that may hold {@code p}: of chunks the levels reach it from. */
+    private static List<String> ticketsAround(net.minecraft.server.level.ServerChunkCache chunks, ChunkPos p) {
+        List<String> out = new java.util.ArrayList<>();
+        chunks.chunkMap.getDistanceManager().tickets.forEach((key, at) -> {
+            int away = new ChunkPos(key).getChessboardDistance(p);
+            for (var t : at) if (t.getTicketLevel() + away <= net.minecraft.server.level.ChunkLevel.MAX_LEVEL) out.add(new ChunkPos(key) + " " + t);
+        });
+        return out;
+    }
+
     /** Remove the ticket chunk and bring its holder to wait for unloading: not in the visible map, but in memory (full chunk). */
     private static void toPendingUnload(GameTestHelper h, net.minecraft.server.level.ServerChunkCache chunks, ChunkPos p) {
         chunks.removeRegionTicket(HOLD, p, 0, p);
@@ -2350,7 +2481,8 @@ public final class NuclearGameTests {
             chunks.tick(() -> false, false);
             ticks++;
         }
-        h.assertTrue(chunks.chunkMap.pendingUnloads.containsKey(p.toLong()), p + " did not wait for unloading for " + ticks + " tick chunks");
+        h.assertTrue(chunks.chunkMap.pendingUnloads.containsKey(p.toLong()), p + " did not wait for unloading for " + ticks + " tick chunks: tickets "
+                + ticketsAround(chunks, p) + ", holder " + chunks.chunkMap.getUpdatingChunkIfPresent(p.toLong()) + ", unload queue " + chunks.chunkMap.toDrop.size());
         // visible map - without it
         chunks.runDistanceManagerUpdates();
         h.assertTrue(chunks.chunkMap.getVisibleChunkIfPresent(p.toLong()) == null, p + " still in the visible map");

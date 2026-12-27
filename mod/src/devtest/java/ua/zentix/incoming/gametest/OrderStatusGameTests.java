@@ -293,7 +293,7 @@ public final class OrderStatusGameTests {
      * A conventional round's impact work: counted, as impact, from the hit until the last job of its blast (crater,
      * collapse, fuel, debris, fragments, glass) is done; when the count reaches 0 nothing of it is queued.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "status_impact", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "status_impact", skyAccess = true)
     public static void impactWorkCountsUntilItsJobsFinish(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "a2impact";

@@ -1,0 +1,159 @@
+package ua.zentix.matter;
+
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Shape;
+
+import java.nio.ByteBuffer;
+
+/**
+ * What one cause gives to the air during one step: whole amounts and the place they are born in, engine space. The GPU shares the
+ * amounts over the open air of the shape in sight of its middle, so a step adds exactly them at any cell size.
+ *
+ * @param roofed born in a building: the ground is where the event stands, not the first floor under a cell, which may be the roof
+ */
+public record Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Dust dust, boolean roofed) {
+    static final int BYTES = 112;
+    /** Place in it of the height over which nothing stands in its reach ({@link Touch#clear}): known when the bricks are. */
+    static final int CLEAR = BYTES - 4;
+
+    /** What {@code e}, whose event stands at ({@code x}, {@code y}, {@code z}), releases from age {@code from} to {@code until}; null: nothing. */
+    public static Release of(Emitter e, double x, double y, double z, double from, double until) {
+        Amounts a = e.released(from, until);
+        if (a.isNone()) return null;
+        Shape s = e.shape(.5 * (Math.max(from, e.start()) + Math.min(until, e.end())));
+        return new Release((float) (x + s.x()), (float) (y + s.y()), (float) (z + s.z()), s, a, (float) e.uneven(), (int) e.seed(), e.dust(), false);
+    }
+
+    /**
+     * The same where a ball rises from its burst at ({@code ax}, {@code ay}, {@code az}): a roof on the way holds it on the burst's side, or a
+     * room's smoke would be born beyond it. Once the roof is gone, the ball goes on.
+     */
+    Release held(MatterBlocks blocks, double ax, double ay, double az) {
+        if (shape.kind() != Shape.Kind.BALL) return this;
+        // a middle just inside the ground is seen from above it
+        int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+        double top = blocks.full(bx, by, bz) && !blocks.full(bx, by + 1, bz) ? by + 1.01 : y;
+        if (blocks.rises(ax, ay, az, x, top, z)) return this;
+        double dx = x - ax, dy = top - ay, dz = z - az, len = Math.sqrt(dx * dx + dy * dy + dz * dz), way = blocks.way(ax, ay, az, x, top, z);
+        double k = Math.max(way - .5, .5 * way) / len;
+        return new Release((float) (ax + k * dx), (float) (ay + k * dy), (float) (az + k * dz), shape, amounts, uneven, seed, dust, roofed);
+    }
+
+    Release roof() { return new Release(x, y, z, shape, amounts, uneven, seed, dust, true); }
+
+    /**
+     * The same with {@code more} m³ of new gas; less than nothing takes it away. A closed room has no place for gas, and a flow that cannot
+     * leave would multiply the matter: it waits for the walls to break.
+     */
+    Release vented(double more) {
+        Amounts a = amounts;
+        return new Release(x, y, z, shape, new Amounts(a.soot(), a.fine(), a.coarse(), a.mist(), a.grains(), a.heat(), a.gas() + more, a.pushX(), a.pushY(), a.pushZ(), a.outward()), uneven, seed, dust, roofed);
+    }
+
+    /**
+     * Speed of a burst's gas in the openings it leaves by, m/s (est.). A big burst's gas of a second through one door went at 1000 to 2900 m/s, and the solver made matter of it
+     * (lab, scene door); the walls of a house break long before its rooms could empty through a door.
+     */
+    static final double VENT = 100;
+    /** Seconds over which the gas that waited comes once there is room, and those in which it cools and shrinks meanwhile (est.). */
+    static final double LEAVES = 1, COOLS = 4;
+    /** Less gas waiting than this, m³, is forgotten. */
+    static final double NONE = 1;
+
+    /**
+     * What a source standing at the place gives, on its side of the walls. New gas leaves only as fast as the openings let it; what cannot waits, and comes from the place once they are
+     * wider, also when the source gives nothing any more.
+     *
+     * @param walls how many ways from the place end at a wall ({@link MatterBlocks#walls})
+     * @param pent gas that waits, m³
+     * @param dt   length of the step, s
+     * @return the gas that waits now
+     */
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, int walls, double x, double y, double z, double pent, double dt) {
+        in.replaceAll(r -> { Release h = r.held(blocks, x, y, z); return walls < MatterBlocks.INSIDE ? h : h.roof(); });
+        double fresh = 0; for (Release r : in) fresh += Math.max(r.amounts.gas(), 0);
+        double old = pent > NONE ? pent * Math.min(dt / LEAVES, 1) : 0, wants = fresh + old;
+        if (wants <= 0) return 0;
+        // a fire's gas goes through any door
+        double most = walls < MatterBlocks.WAYS && wants <= 2 * VENT * dt ? wants : walls == MatterBlocks.WAYS ? 0 : VENT * dt * blocks.opening(x, y, z, wants / (VENT * dt));
+        double now = Math.min(fresh, most), late = Math.min(old, most - now);
+        if (now < fresh) for (int i = 0; i < in.size(); i++) { double g = in.get(i).amounts.gas(); if (g > 0) in.set(i, in.get(i).vented(g * (now / fresh - 1))); }
+        if (late > 0) {
+            // so wide that the solver takes it in one part of a step (MatterEngine.parts)
+            double r = Math.max(Math.cbrt(2 * late), 1.5);
+            Release gas = new Release((float) x, (float) (y + 1), (float) z, Shape.ball(0, 0, 0, r), Amounts.NONE, 0, 0, ua.zentix.matter.source.Dust.EARTH, walls >= MatterBlocks.INSIDE).vented(late);
+            in.add(gas.held(blocks, x, y, z));
+        }
+        return fresh - now + (pent > NONE ? pent - late : 0) * Math.exp(-dt / COOLS);
+    }
+
+    /**
+     * What {@code e} gives in {@code real} s of the air's time while its own clock goes from age {@code from} to {@code until}: its rate then,
+     * for the real time. A clock running faster burns the source out sooner and makes it no stronger. Null: nothing.
+     */
+    public static Release of(Emitter e, double x, double y, double z, double from, double until, double real) {
+        Release r = until > from ? of(e, x, y, z, from, until) : null;
+        return r == null ? null : r.times(real / (until - from));
+    }
+
+    /** The same with the walls counted now. */
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent, double dt) { return in.isEmpty() && pent <= NONE ? 0 : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent, dt); }
+
+    Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed); }
+
+    /**
+     * What a step of {@code dt} s gives, born in cells {@code across} m wide in the wind {@code windX}, {@code windZ}. A hot place narrower than a cell would warm
+     * all of the lowest one a little and creep along the ground. Its plume is known: at x m downwind it stands
+     * 1.6·F^⅓·x^⅔/u high and .6 of that is its half-width (Briggs 1975), F its buoyancy a second over π, u the wind. So its smoke is given along that way, up
+     * to where it is as wide as five cells, at most twelve cells downwind (a weak one
+     * that creeps even so is left as it is, and one with a roof over that way too): the solver spreads a thinner one to that width, and it hardly rises (measured: over
+     * 3.6 MW it stood 9.6 m high after 26 s in cells of 4 m, 18.7 m in cells of 1 m; given so, 16.4 m in cells of 4 m). What stands x m down the way has risen for x/u s: it gets the push its heat
+     * gave it in that time, in the mean over the way half of the last.
+     */
+    Release fitted(MatterBlocks blocks, double across, double dt, double windX, double windZ) {
+        if (shape.kind() != Shape.Kind.COLUMN || shape.ax() != 0 || shape.az() != 0 || !(amounts.heat() > 0) || 2 * shape.radius() >= across || shape.ay() <= 0) return this;
+        // no more gas than its warmth makes, and no push: a plume, not a jet
+        if (amounts.gas() > amounts.heat() / 9 || amounts.pushX() != 0 || amounts.pushY() != 0 || amounts.pushZ() != 0) return this;
+        double u = Math.max(Math.hypot(windX, windZ), .5), rise = 1.6 * Math.cbrt(amounts.heat() / dt / Math.PI) / u;
+        double x = Math.min(Math.pow(2.5 * across / .6 / rise, 1.5), 12 * across), up = rise * Math.pow(x, 2 / 3.);
+        if (up <= Math.max(shape.ay(), x >= 12 * across ? 2 * across : 0)) return this;
+        double foot = y + .5;
+        if (!blocks.open(this.x, foot, z, this.x, y + up, z) || !blocks.open(this.x, foot, z, this.x + x * windX / u, y + up, z + x * windZ / u)) return this;
+        return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), x * windX / u, up, x * windZ / u, shape.radius()),
+                amounts.plus(Amounts.push(0, .5 * amounts.heat() * x / u, 0)), uneven, seed, dust, roofed);
+    }
+
+    /** Farthest the shape reaches from its place: x0 y0 z0 x1 y1 z1. */
+    void box(float[] b) {
+        float r = (float) shape.radius() * (shape.kind() == Shape.Kind.BALL ? 1.35f : 1), up = shape.kind() == Shape.Kind.DISC || shape.kind() == Shape.Kind.RING ? (float) shape.height() : shape.height() > 0 ? (float) shape.height() : r;
+        float down = shape.kind() == Shape.Kind.DISC || shape.kind() == Shape.Kind.RING ? 0 : up;
+        boolean column = shape.kind() == Shape.Kind.COLUMN;
+        float ax = column ? (float) shape.ax() : 0, ay = column ? (float) shape.ay() : 0, az = column ? (float) shape.az() : 0;
+        b[0] = x - r + Math.min(ax, 0); b[1] = y - down + Math.min(ay, 0); b[2] = z - r + Math.min(az, 0);
+        b[3] = x + r + Math.max(ax, 0); b[4] = y + up + Math.max(ay, 0); b[5] = z + r + Math.max(az, 0);
+    }
+
+    /** Volume of the shape, m³. */
+    float volume() {
+        double h = .1, r = Math.max(shape.radius(), h);
+        return (float) switch (shape.kind()) {
+            case BALL, JET -> 4.19 * r * r * r;
+            case DISC, RING -> Math.PI * (r * r - shape.inner() * shape.inner()) * Math.max(shape.height(), h);
+            case COLUMN -> Math.PI * r * r * (Math.sqrt(shape.ax() * shape.ax() + shape.ay() * shape.ay() + shape.az() * shape.az()) + r);
+        };
+    }
+
+    /** @param born width of the cells it is made for, m */
+    void write(ByteBuffer b, float born) {
+        b.putFloat(x).putFloat(y).putFloat(z).putFloat((float) shape.radius());
+        b.putFloat((float) shape.ax()).putFloat((float) shape.ay()).putFloat((float) shape.az()).putInt(shape.kind().ordinal());
+        b.putFloat((float) amounts.soot()).putFloat((float) amounts.fine()).putFloat((float) amounts.coarse()).putFloat((float) amounts.heat());
+        double d = amounts.fine() + amounts.coarse() + amounts.grains() * dust.damp();
+        b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.red())).putFloat((float) (d * dust.blue()));
+        b.putFloat((float) amounts.pushX()).putFloat((float) amounts.pushY()).putFloat((float) amounts.pushZ()).putFloat((float) amounts.outward());
+        b.putFloat((float) shape.inner()).putFloat((float) shape.height()).putFloat(uneven).putInt(seed);
+        b.putFloat((float) amounts.gas()).putFloat(born).putFloat(roofed ? 1 : 0).putFloat(Float.POSITIVE_INFINITY);
+    }
+}

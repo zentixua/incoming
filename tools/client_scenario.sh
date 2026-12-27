@@ -28,7 +28,7 @@
 #     INCOMING_EXPORT=2560x1440 - the game frame is larger than the window, as when outputting video Flashback;
 #   pall-low - the same, but the epicenter is on a pole at 45 m above the ground, the camera at 8 m above the ground (below the ground under the epicenter, like
 #     from the valley): frames pall_low_* through 5, 20 and 60 s after the front; pall - before the relief and after drawing (with and without dh);
-#   mushroom - mushroom volume: ground 15 kt in 10 km, viewer in the air; frames pall_mushroom_<seconds>s from 2 s to 4 minutes,
+#   mushroom - the cloud: ground 15 kt in 10 km, viewer in the air; frames pall_mushroom_<seconds>s from 2 s to 4 minutes,
 #     morning (sun on the side) or INCOMING_MUSHROOM=night; quality - INCOMING_PALL (default MEDIUM);
 #     INCOMING_MUSHROOM=shadow - shadow of a mushroom: explosion in 5 km to the east, after 3 minutes the ground is under the viewer in the sun
 #     from the east at different heights, the edge of the shadow - according to the viewer, and from the west (frames pall_shadow_<time>; 8000 - without shadow);
@@ -42,7 +42,7 @@
 #     (pall_blanket_ground_*) and pall through 1 and 5 minutes from the heights of 60–2500 blocks (pall_blanket_<minutes>m_up*, _over1000);
 #   firestorm - firestorm after air 15 kt: after ~1, 5 and 15 minutes (minutes are skipped by rewinding) from 2 km,
 #     from the roof at 800 m and from the inside at the fire tornado (frames fs_<night|day>_<point>_<seconds>s); at night (default) or
-#     INCOMING_FIRESTORM=day, pall quality — INCOMING_PALL (default MEDIUM), log — lines SCENARIO firestorm;
+#     INCOMING_FIRESTORM=day, effects quality — INCOMING_PALL (default MEDIUM), log — lines SCENARIO firestorm;
 #   wall - a wall of dust passes by the viewer 1,5 km from ground 15 CT: dust near the camera and the wall in one frame (wall_*, world
 #     walks slowly at the aisle); at night - INCOMING_WALL=night;
 #   debris - during the day on the plain there is a stone house with glass, a plank house and oak trees in 60 blocks north of the viewer, ground 15 kt
@@ -62,6 +62,8 @@
 #     route - without approach whistle), pass (flying past), grad (MLRS salvo from 32 overhead), far (missile and Shahed due to
 #     range of entities); each layer, loops, time stamps and totals “SCENARIO check ... PASS|FAIL” - to the log;
 #     one case - flyby-grad, several - flyby-approach,pass;
+#   matter-blocks - gas cells of blocks for the matter engine (MatterBlocksScenario): cost of a brick by cell size, 2000 bricks at
+#     once, ticks from a broken wall, an opened door and a crater to new cells, known heights past the client's chunks; no frames;
 #   Without shaders, dh, voxy, lss or vista the client is vanilla: on a shared GPU slot when one is free, else at once on
 #     the CPU (Mesa llvmpipe; tools/soft_gl.sh vanilla_display, INCOMING_CPU_ONLY=1 forces the CPU): no GPU lease,
 #     run it bare (the client goes into its own tools/laptop_job.sh --soft unit); frames are the vanilla picture, frame
@@ -110,7 +112,7 @@ export INCOMING_SCENARIO="${1:-all}"
 MC="$(python3 "$ROOT/tools/paths.py" MC)"
 # viewfx uses the disposable sandbox's flat world. Add "vista" to test actual TV feeds;
 # without it the same scenario checks the ordinary renderer. INCOMING_VIEWFX_FEEDS=4 exercises the cache bound.
-if [ "$INCOMING_SCENARIO" = viewfx ]; then export INCOMING_SANDBOX=1; fi
+if [ "$INCOMING_SCENARIO" = viewfx ] || [ "$INCOMING_SCENARIO" = matter-blocks ]; then export INCOMING_SANDBOX=1; fi
 unset INCOMING_SHADERS INCOMING_DH INCOMING_VOXY INCOMING_LSS INCOMING_VISTA
 GPU=
 for opt in "${@:2}"; do
@@ -132,7 +134,8 @@ for opt in "${@:2}"; do
   esac
 done
 # shader packs, LOD mods and TV feeds need the GPU alone; everything else is vanilla (shared GPU slot or CPU)
-[ -n "${INCOMING_SHADERS:-}${INCOMING_DH:-}${INCOMING_VOXY:-}${INCOMING_LSS:-}${INCOMING_VISTA:-}" ] && GPU=1
+# (INCOMING_CPU_ONLY=1, a machine without a GPU: on the CPU all the same, seconds a frame)
+[ -z "${INCOMING_CPU_ONLY:-}" ] && [ -n "${INCOMING_SHADERS:-}${INCOMING_DH:-}${INCOMING_VOXY:-}${INCOMING_LSS:-}${INCOMING_VISTA:-}" ] && GPU=1
 # an exclusive client never starts beside Artem's game (nested_kwin.sh checks again at admission); a refused run keeps the
 # previous run's frames
 if [ -n "$GPU" ]; then

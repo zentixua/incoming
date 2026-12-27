@@ -228,6 +228,9 @@ public final class ClientFlights {
         nextNumber = 1;
     }
 
+    /** Whether a munition known here may burst within {@code ticks}: one that is seen, or tracked and that near its target. */
+    public static boolean near(int ticks) { return !VISIBLE.isEmpty() || !FLIGHTS.isEmpty() && FLIGHTS.getFirst().data.eta() < ticks; }
+
     /** By impact ETA, soonest first. */
     public static List<Tracked> all() {
         return FLIGHTS;

@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.sound;
 
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.scene.sound.SoundFilters;
 
 /**
  * Smoothed projectile sound-path openness to ear (1) or behind hill/house (0); computed once per tick for all its layers.

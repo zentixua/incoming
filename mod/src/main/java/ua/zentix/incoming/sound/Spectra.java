@@ -1,5 +1,7 @@
 package ua.zentix.incoming.sound;
 
+import ua.zentix.base.api.sound.Spectrum;
+
 /**
  * Engine loop octave spectra (63 Hz–8 kHz, unweighted dB, total 0 dB) — the sounds played in the game.
  * Written by {@code tools/build_sounds.py} ({@code spectra} function), do not edit manually: rebuilding a loop changes

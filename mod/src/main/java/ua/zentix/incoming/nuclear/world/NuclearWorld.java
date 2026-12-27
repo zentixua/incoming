@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.base.api.WorkClock;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -40,7 +41,6 @@ public final class NuclearWorld {
      * tens of MB). Chunk whose neighbors arrive later builds ruins with new context.
      */
     private static final int RUINS_SWEEP = 100, RUINS_IDLE = 600;
-    public final MaterialSurveys materials = new MaterialSurveys();
     private final NuclearPrep prep = new NuclearPrep();
     private final RuinSettle settle = new RuinSettle();
 
@@ -65,11 +65,6 @@ public final class NuclearWorld {
     private record GroundHold(int detonation, ChunkPos centre, int radius, Runnable release) {}
     private final List<GroundHold> groundHolds = new ArrayList<>();
     private long lastFrontNanos, lastPulseNanos, lastScorchNanos, lastCraterNanos, lastScarNanos, lastPrepNanos, lastFalloutNanos, lastSettleNanos;
-    /**
-     * Chunks loaded since with flash-layer fire from forgotten detonation (no ruins coming): schedule fire ticks on world tick
-     * ({@link FlashScorch#burnOut}; no ticks scheduled during chunk load).
-     */
-    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet unburnt = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
     /** Unfinished saved craters resumed (after world load). */
     private boolean restored;
     /** World game time of last slow-tick log. */
@@ -188,6 +183,7 @@ public final class NuclearWorld {
     private static void releaseBuffers() {
         Collapse.releaseBuffers();
         Blast.releaseBuffers();
+        RuinWindow.releaseBuffers();
     }
 
     /** Tests: front hits stay queued while held (a clear that comes before the budget works them). */
@@ -230,7 +226,7 @@ public final class NuclearWorld {
 
     /** Retained preparation and active-context estimates, without the shared worker buffers. */
     long retainedRuinBytes() {
-        long bytes = prep.retainedBytes() + materials.reservedBytes();
+        long bytes = prep.retainedBytes();
         for (RuinContext ctx : ruins.values()) bytes += ctx.retainedBytes();
         return bytes;
     }
@@ -245,18 +241,18 @@ public final class NuclearWorld {
      * window 1) and starves a later strike's preparation.
      */
     long workingRuinBytes() {
-        long bytes = prep.retainedBytes() + materials.reservedBytes();
+        long bytes = prep.retainedBytes();
         for (RuinContext ctx : ruins.values()) bytes += ctx.workingBytes();
         return bytes;
     }
 
     /**
-     * Who holds {@link #workingRuinBytes} (settlement report): preparation, dust surveys and the three largest detonation
+     * Who holds {@link #workingRuinBytes} (settlement report): preparation and the three largest detonation
      * contexts with their waiting windows and tasks, so a stall at zero room names its holder.
      */
     String workingReport() {
         StringBuilder out = new StringBuilder();
-        out.append("preparation ").append(prep.retainedBytes() >> 20).append(" MB, dust surveys ").append(materials.reservedBytes() >> 20).append(" MB");
+        out.append("preparation ").append(prep.retainedBytes() >> 20).append(" MB");
         List<RuinContext> top = new ArrayList<>(ruins.values());
         top.sort(Comparator.comparingLong(RuinContext::workingBytes).reversed());
         long rest = 0;
@@ -484,22 +480,16 @@ public final class NuclearWorld {
     }
 
     public void onChunkLoad(ServerLevel level, LevelChunk chunk) {
-        materials.live(chunk);
         // front LOD copy unnecessary: world supplies chunk ruins/LODs
         prep.loaded(chunk.getPos().toLong());
         NuclearEvents events = NuclearEvents.get(level);
         for (Detonation d : events.past()) scars.offer(chunk, d);
         for (Detonation d : events.detonations()) scars.offer(chunk, d);
         for (NuclearEvents.Cleared c : events.cleared()) if (ScarQueue.reached(chunk.getPos(), c)) scars.offer(chunk, c.detonation());
-        // flash-layer fire waits for ruins without ticking: forgotten detonation means no ruins, time for fire to burn
-        if (FlashScorch.forgotten(chunk, events)) unburnt.add(chunk.getPos().toLong());
     }
 
     public void onChunkUnload(ServerLevel level, LevelChunk chunk) {
-        materials.unload(chunk);
         scars.drop(level, chunk.getPos());
-        // layer mark saved with chunk: reevaluate next load
-        unburnt.remove(chunk.getPos().toLong());
         // unloaded chunk's background plans: snapshots differ from chunk that will reload
         for (RuinContext ctx : ruins.values()) ctx.forget(chunk.getPos().toLong());
         prep.forget(chunk.getPos().toLong());
@@ -562,8 +552,6 @@ public final class NuclearWorld {
             LevelChunk chunk = NuclearTickets.inMemory(level, holder.getPos().toLong());
             if (chunk == null) continue;
             for (NuclearEvents.Cleared c : events.cleared()) if (ScarQueue.reached(chunk.getPos(), c)) scars.offer(chunk, c.detonation());
-            // flash-layer fire beyond the reach gets no ruins: it burns out as ordinary fire
-            if (FlashScorch.forgotten(chunk, events)) unburnt.add(chunk.getPos().toLong());
         }
     }
 
@@ -593,7 +581,6 @@ public final class NuclearWorld {
     private void stopQueues(ServerLevel level) {
         groundHolds.forEach(g -> g.release().run());
         groundHolds.clear();
-        materials.clear();
         // preparation before FarLods: copies return claimed requests there, to be removed with its queues
         settle.clear(level);
         prep.clear(level, scars);
@@ -606,7 +593,6 @@ public final class NuclearWorld {
         shadows.clear();
         scorches.forEach(FlashScorch::cancel);
         scorches.clear();
-        unburnt.clear();
         craters.forEach(c -> c.release(level));
         craters.clear();
         mobFallout.clear();
@@ -648,21 +634,6 @@ public final class NuclearWorld {
         flash.run();
         at[6] = System.nanoTime();
         return at;
-    }
-
-    /** Let forgotten detonations' flash-layer fire burn (chunks no longer fully loaded wait for next tick). */
-    private void burnOut(ServerLevel level) {
-        for (var it = unburnt.longIterator(); it.hasNext(); ) {
-            long key = it.nextLong();
-            LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
-            if (chunk == null) continue;
-            it.remove();
-            try {
-                FlashScorch.burnOut(level, chunk);
-            } catch (RuntimeException e) {
-                Incoming.LOG.error("Flash scorch: fires of chunk {} could not be scheduled", new ChunkPos(key), e);
-            }
-        }
     }
 
     /** @param clock server-tick budget, shared across dimensions (already started) */
@@ -739,7 +710,6 @@ public final class NuclearWorld {
         lastCraterNanos = at[4] - at[3];
         lastScarNanos = at[1] - at[0] + at[3] - at[2] + at[5] - at[4];
         long urgentNanos = at[2] - at[1];
-        if (!unburnt.isEmpty()) burnOut(level);
         long prepStart = System.nanoTime();
         lastScorchNanos = prepStart - at[5] + urgentNanos;
         // prebuilt ruins use remaining budget: already traveling wave matters more
@@ -765,7 +735,7 @@ public final class NuclearWorld {
         // from launch to the last settled chunk: ruins and settlement change blocks through the world; conventional
         // impact work too (blasts, collapse falls)
         boolean impacts = level.hasData(ua.zentix.incoming.registry.ModAttachments.STRIKE_WORLD)
-                && !ua.zentix.incoming.strike.StrikeWorld.get(level).impacts().isEmpty();
+                && !ua.zentix.incoming.strike.StrikeWorld.get(level).idle();
         NuclearTickets.holdOrigin(level, ua.zentix.incoming.compat.SableTerrain.present() && (busy() || !events.scheduled().isEmpty() || impacts));
     }
 

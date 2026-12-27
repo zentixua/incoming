@@ -93,13 +93,12 @@ final class ProbeScenario {
     /**
      * The game time from which the scene begins is as in the reference run of all scenes in a row (comparison 22.10, compare-final:
      * beginning of the scene in v3.4.1 and main - within 200 tick). The wind of the world and its stability class depend only on time
-     * games ({@code util.Wind}, {@code util.Air}): at night, near the boundary of the classes D and E, the wind near the ground is 1 or 5 m/s, and the trail of the fire is
+     * games ({@code Wind}, {@code Air}): at night, near the boundary of the classes D and E, the wind near the ground is 1 or 5 m/s, and the trail of the fire is
      * to stands up like a pillar, then spreads out. Sampling scenes without this would be in a different air than the reference; the scene that the game has not reached
      *  catches up with its time with accelerated ticks ({@code /tick sprint}). Time does not go backwards, so the sample scenes
      *  go in reference order ({@link #ALL}); a scene that started later (the previous scene took longer: the launch scenes are waiting for the
      *  rocket to descend), is valid as long as its air is the same as at the reference time ({@link #air}: the wind changes over the game day, and not over
-     * hundreds of ticks, but there is enough at the class boundary), otherwise - the line {@code SCENARIO probe FAIL} and the exit (its catches
-     * {@code tools/look_gate/check.py}). The flight time is according to the run main 22.10 (Cmain: between the launch at night and the explosion on
+     * hundreds of ticks, but there is enough at the class boundary), otherwise - the line {@code SCENARIO probe FAIL} and the exit. The flight time is according to the run main 22.10 (Cmain: between the launch at night and the explosion on
      *  water, like 3.4.1).
      */
     private static final java.util.Map<String, Integer> START = java.util.Map.ofEntries(
@@ -113,7 +112,7 @@ final class ProbeScenario {
             java.util.Map.entry("sam-burst", 23922), java.util.Map.entry("sam-night-burst", 24810));
     /**
      * The same air: wind near the ground - no further than this, m/s, its direction - degrees, stability class (continuous,
-     * {@code util.Stability}) - a fraction of the class (⚠ assessment: smoke drift per minute - within meters and degrees).
+     * {@code Stability}) - a fraction of the class (⚠ assessment: smoke drift per minute - within meters and degrees).
      */
     static final double SAME_WIND = 0.3, SAME_DIR = 3, SAME_CLASS = 0.1;
     /** The game time at which the current scene began; −1 - not a single one yet. */
@@ -237,7 +236,7 @@ final class ProbeScenario {
     private static double @org.jetbrains.annotations.Nullable [] air(long gameTime, boolean night) throws ReflectiveOperationException {
         Class<?> c;
         try {
-            c = Class.forName("ua.zentix.incoming.util.Air");
+            c = Class.forName("ua.zentix.base.api.Air");
         } catch (ClassNotFoundException e) {
             return null;
         }
@@ -262,8 +261,7 @@ final class ProbeScenario {
     }
 
     /**
-     * The run is not suitable for comparison: the line {@code SCENARIO probe FAIL} and the output - immediately, and not after an hour of shooting
-     *  ({@code tools/look_gate/check.py} catches it himself).
+     * The run is not suitable for comparison: the line {@code SCENARIO probe FAIL} and the output - immediately, and not after an hour of shooting.
      */
     private void fail(String why) {
         Incoming.LOG.error("SCENARIO probe FAIL {}", why);

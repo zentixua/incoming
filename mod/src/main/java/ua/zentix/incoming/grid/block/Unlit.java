@@ -9,7 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.grid.BlackoutWorld;
 import ua.zentix.incoming.grid.ChunkLights;
 
@@ -53,7 +53,7 @@ public interface Unlit {
      * {@link ua.zentix.incoming.grid.ChunkSaves}, and autosave runs before the server tick ends).
      */
     static void neighborChanged(BlockState state, Level level, BlockPos pos) {
-        if (level instanceof ServerLevel server && SubLevels.isInPlot(server, Vec3.atCenterOf(pos))) ChunkLights.relight(server, pos, state);
+        if (level instanceof ServerLevel server && Craft.isInPlot(server, Vec3.atCenterOf(pos))) ChunkLights.relight(server, pos, state);
     }
 
     /** Pick block (middle button) gives the lamp. */

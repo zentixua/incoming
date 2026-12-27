@@ -10,6 +10,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.layer.WaterDecal;
 import ua.zentix.incoming.client.fx.particle.Fx;
@@ -25,8 +26,8 @@ import java.util.OptionalInt;
  * Nuclear wave on water (DESIGN-nuke §6, "Water"): dark front ring on water — ripples in the wind behind the front, with foam
  * near ground zero (water decal in the effects layer, {@link WaterDecal}: model ring profile evaluated here per frame);
  * drops from wave crests behind the front near the camera (particles, {@link FxBudget#SPRAY}, {@link #front}); a burst on water
- * produces a crowned water column in the mushroom volume ({@link MushroomField}). The spray, mist and base surge are the dust
- * wave's water material ({@link DustSources}: water from the server's material map); no ground dust rises over water.
+ * produces a water column. The column, the spray, mist and base surge are the matter
+ * engine's ({@code matter/source/GroundWave}); no ground dust rises over water.
  * <p>
  * Water is known only from what the client already has: client chunks and terrain-map tiles ({@link FarTerrain#water}).
  * Water beneath ground zero far beyond render distance (no chunk or tile) is inferred from height: level ground exactly at sea level means sea.
@@ -82,7 +83,7 @@ public final class NukeWater {
         if (chunk != null) return new Under(chunk.getFluidState(new BlockPos(x, y, z)).is(FluidTags.WATER) ? 1 : 0, Source.CHUNK);
         OptionalInt depth = TerrainTiles.waterDepth(x, z);
         if (depth.isPresent()) return new Under(depth.getAsInt() > 0 ? 1 : 0, Source.TILES);
-        return new Under(guess(d.groundY(), ua.zentix.incoming.util.Terrain.sea(level)), Source.SEA_LEVEL);
+        return new Under(guess(d.groundY(), Sea.of(level)), Source.SEA_LEVEL);
     }
 
     /**
@@ -158,7 +159,7 @@ public final class NukeWater {
 
     /**
      * Camera spray: while the water front is within {@link NukeDust#NEAR} of the camera, drops fly from crests along its arc over water (loaded
-     * chunks), denser in stronger wind. The dust wave draws the mist itself (its water material) up to the height at which wind
+     * chunks), denser in stronger wind. The matter engine draws the mist itself up to the height at which wind
      * behind the front tears off crests ({@link WaterModel#sprayHeight}).
      */
     private static void front(ClientNuclear.Active a, ClientLevel level, Vec3 eye) {
@@ -223,7 +224,7 @@ public final class NukeWater {
         if (slant <= hob) return;
         double r = Math.sqrt(slant * slant - hob * hob);
         if (!profile(d, ticks, r, hob, DARK, FOAM)) return;
-        WaterDecal.ring(d.burst().x, d.burst().z, r, r, DARK, FOAM);
+        WaterDecal.ring(d.burst().x, d.burst().z, r, r, DARK, FOAM, a.ground);
     }
 
     /**

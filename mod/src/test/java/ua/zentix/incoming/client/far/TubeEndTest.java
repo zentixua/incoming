@@ -7,11 +7,12 @@ import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.Stability;
-import ua.zentix.incoming.util.Wind;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.Stability;
+import ua.zentix.base.api.Wind;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.light.Sight;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -305,8 +306,8 @@ class TubeEndTest {
             double[] nozzle = new double[3];
             f.track.at(t, nozzle);
             f.track.offset(t, f.airframe.nozzle(stage), nozzle);
-            f.cloudMotor = stage.flow();
-            f.share = f.cloudMotor == null ? 0 : ua.zentix.incoming.client.fx.smoke.LaunchCloud.groundShare(f.cloudMotor, nozzle[1] - 59, -1);
+            f.jetMotor = stage.flow();
+            f.share = f.jetMotor == null ? 0 : ua.zentix.incoming.client.fx.smoke.LaunchJet.groundShare(f.jetMotor, nozzle[1] - 59, -1);
             f.impinging = f.share > 0;
         };
         FlightTrack track = new FlightTrack(id, WeaponType.NUKE, false);
@@ -318,6 +319,8 @@ class TubeEndTest {
                         FlightPhase.BOOST.ordinal(), now, new Vec3(30_000, 70, 0)));
             if (track.lastTick() >= 0) FarFlightView.sample(far, Math.min(track.lastTick(), now - 1), points, (x, y, z) -> 0xF000F0, launch);
         }
+        // the densest end there is: a column that keeps what the ground takes of it
+        java.util.Arrays.fill(points.ground, 0);
         Vec3 eye = new Vec3(0, 89, 1500);
         Vector3f fwd = new Vec3(0, 75, 0).subtract(eye).toVector3f().normalize();
         Vector3f left = new Vector3f(0, 1, 0).cross(fwd, new Vector3f()).normalize(), up = fwd.cross(left, new Vector3f()).normalize();
@@ -351,6 +354,6 @@ class TubeEndTest {
                 assertTrue(Math.abs((byte) (w >> shift) - (byte) (v >> shift)) <= 1, "light at a node, byte " + shift / 8 + ": " + (byte) (w >> shift)
                         + " against " + (byte) (v >> shift) + " (depths " + p[9] + ", " + n[8] + ")");
         }
-        assertTrue(ends > 0, "the column's end beside its strip: " + pieces.size() + " pieces");
+        assertTrue(ends > 0, "the column's end beside its strip: " + pieces.size() + " pieces pieces");
     }
 }

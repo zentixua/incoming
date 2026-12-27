@@ -30,7 +30,12 @@ public class DroneEntity extends StrikeProjectile {
     /** Its autopilot flies past a target inside the turn circle and comes back ({@code DroneAutopilot}). */
     @Override
     protected Route.Turning turning(Vec3 aim) {
-        return Route.Turning.of(airframe(), cruiseSpeed(), autopilot.extending(), flightPhase() == FlightPhase.TERMINAL, flight.pitch(), getY() - aim.y);
+        return Route.Turning.of(airframe(), cruiseSpeed(), autopilot.extending(), flightPhase(), flight.pitch(), getY() - aim.y);
+    }
+
+    @Override
+    protected boolean flyingPast() {
+        return autopilot.extending();
     }
 
     public DroneEntity(EntityType<? extends DroneEntity> type, Level level) {
@@ -57,6 +62,11 @@ public class DroneEntity extends StrikeProjectile {
                                 @Nullable UUID owner) {
         super.placeOnLauncher(rail, yaw, elevation, readyTicks, hiddenTicks, target, targetPoint, owner);
         autopilot.fromLauncher(rail, targetPoint);
+    }
+
+    @Override
+    protected void onRetarget() {
+        autopilot.retarget(craft);
     }
 
     @Override

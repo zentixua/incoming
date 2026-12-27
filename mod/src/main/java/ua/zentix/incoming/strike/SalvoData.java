@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.api.StrikeRoundEvent.Outcome;
+import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.registry.ModTags;
@@ -274,6 +275,9 @@ public final class SalvoData extends SavedData {
          */
         @Nullable
         Boolean aloft;
+        /** The first centre hangs in open air ({@link StrikeProjectile#hangs}): asked before the salvo itself breaks what it is aimed at. */
+        @Nullable
+        Boolean hangs;
         /**
          * Entity followed last tick (unsaved: first found after loading). Dead/respawned player is a new {@code
          * ServerPlayer} with same UUID; otherwise salvo would follow to respawn site and strike there. Weak
@@ -418,6 +422,7 @@ public final class SalvoData extends SavedData {
 
         private StrikeService.Result fire(ServerLevel level, int index) {
             center.resolve(level).ifPresent(p -> lastCenter = p);
+            if (hangs == null) hangs = StrikeProjectile.hangs(level, lastCenter);
             int dx = 0, dz = 0;
             if (radius > 0) {
                 // Uniform circle: up to 8 attempts rejecting square points.
@@ -443,7 +448,7 @@ public final class SalvoData extends SavedData {
             double lane = weapon.spec().lanes().offset(seed, total - remaining, total);
             // One siren per salvo: first projectile enables it when “seen” approaching.
             RoundRef round = order == null ? null : RoundRef.of(order, index, tag, rules);
-            return StrikeService.launch(level, weapon, shot, point, shotYaw, owner, remaining == total, nuke, via, from, lane, round);
+            return StrikeService.launch(level, weapon, shot, point, shotYaw, owner, remaining == total, nuke, via, from, lane, round, new StrikeService.Ordered(lastCenter, hangs));
         }
 
         /**
@@ -489,6 +494,7 @@ public final class SalvoData extends SavedData {
             if (paid) t.putBoolean("paid", true);
             if (failed > 0) t.putInt("failed", failed);
             if (aloft != null) t.putBoolean("aloft", aloft);
+            if (hangs != null) t.putBoolean("hangs", hangs);
             t.putLong("seed", seed);
             if (order != null) t.putUUID("order", order);
             if (tag != null) t.putString("tag", tag);
@@ -513,6 +519,7 @@ public final class SalvoData extends SavedData {
                     t.hasUUID("owner") ? t.getUUID("owner") : null, t.getInt("cooldown"), nuke, via, LaunchOrigin.load(t), t.getBoolean("paid"),
                     t.getInt("failed"), t.getLong("seed"));
             if (t.contains("aloft")) s.aloft = t.getBoolean("aloft");
+            if (t.contains("hangs")) s.hangs = t.getBoolean("hangs");
             // Saved before order events: no order, its rounds post no events.
             if (t.hasUUID("order")) s.order = t.getUUID("order");
             if (t.contains("tag")) s.tag = t.getString("tag");

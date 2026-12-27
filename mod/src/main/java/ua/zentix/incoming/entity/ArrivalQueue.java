@@ -19,7 +19,7 @@ import java.util.ArrayDeque;
  * through a stall (no position for two ticks running: the server's projectile flies on, and its positions arrive later
  * in a burst), then the projectile stands. A stall ends when the late positions pass the clock or positions come two ticks
  * running; a clock then still ahead (a server hitch skips its ticks, no burst follows) holds until positions reach it.
- * The clock keeps {@link #LAG} ticks behind the last received position, a little faster when further behind, a little
+ * The clock keeps {@link #LAG} ticks behind the last received position (none on the last dive, {@link #diving}), a little faster when further behind, a little
  * slower when ahead; more than {@link #MAX_QUEUE} ticks behind (a client freeze) it skips to {@link #LAG}. A position
  * farther than {@link #JUMP} from the previous one (materialization, teleport) applies immediately and restarts the clock. A
  * position after a quiet spell longer than {@link #MAX_PREDICT} restarts the rate, and the clock too where the projectile
@@ -30,9 +30,14 @@ public final class ArrivalQueue {
     static final double JUMP = 64;
     /** Server ticks the clock keeps behind the last received position: arrival jitter over the internet (60–250 ms). */
     static final double LAG = 2;
-    /** Share of the server rate by which the clock speeds up or slows down per tick of distance from {@link #LAG}. */
+    /**
+     * On the last dive none, counted before the tick's step, so a tick goes by prediction past that position: the server sends none for the tick it detonates in, and the blast is
+     * shown as it comes. With a lag the body flew into its own fireball. The dive is straight enough for a tick of prediction to err by less than a block.
+     */
+    static final double DIVE_LAG = 0;
+    /** Share of the server rate by which the clock speeds up or slows down per tick of distance from {@link #LAG} or {@link #DIVE_LAG}. */
     static final double PULL = 0.05;
-    /** Least and most of the server rate the clock runs at while it pulls toward {@link #LAG}. */
+    /** Least and most of the server rate the clock runs at while it pulls. */
     static final double SLOWEST = 0.95, FASTEST = 1.5;
     /**
      * Client ticks over which the server's rate is counted ({@link #rate}): long against a tick's jitter and a stall (a tick
@@ -53,6 +58,8 @@ public final class ArrivalQueue {
     private double shown = Double.NaN;
     /** Server ticks per client tick, as positions arrived ({@link #RATE_TICKS}; 1 until a quarter of them have passed). */
     private double rate = 1;
+    /** Ticks behind the last received position that the clock keeps now. */
+    private double lag = LAG;
     /** Client ticks counted, up to {@link #RATE_TICKS}. */
     private int ticks;
     /**
@@ -72,6 +79,11 @@ public final class ArrivalQueue {
     /** Last received position and the one before it: their difference is the prediction step. */
     @Nullable
     private Sample last, before;
+
+    /** Whether it is on its last leg, down to where it bursts: over some two seconds the clock then gains its lag. */
+    public void diving(boolean yes) {
+        lag = yes ? DIVE_LAG : LAG;
+    }
 
     /** A position packet arrived. */
     public void add(Sample s) {
@@ -123,9 +135,9 @@ public final class ArrivalQueue {
             shown = newest;
         } else {
             double behind = newest - shown, was = shown;
-            if (behind > MAX_QUEUE) shown = newest - LAG;
+            if (behind > MAX_QUEUE) shown = newest - lag;
             // through a stall the server's projectile flies on at its rate: no pull toward positions that have not come
-            else shown += stall ? pace : Math.max(rate, 0) * Math.clamp(1 + PULL * (behind - LAG), SLOWEST, FASTEST);
+            else shown += stall ? pace : Math.max(rate, 0) * Math.clamp(1 + PULL * (behind - lag), SLOWEST, FASTEST);
             // else the clock runs no more than MAX_DEBT past the last position (a slower server); a clock already past that
             // holds where it is (a hitch without a burst): never backward
             shown = Math.min(shown, Math.max(newest + (stall ? MAX_PREDICT : MAX_DEBT), was));

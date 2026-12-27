@@ -1,0 +1,7 @@
+{
+  "values": {
+    "incoming:substation": {"material": "goods"},
+    "incoming:sam": {"material": "goods"},
+    "incoming:fixed_launcher": {"material": "goods"}
+  }
+}

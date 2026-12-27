@@ -399,6 +399,9 @@ On completion, exception, Ctrl+C or job TERM, no tagged processes remain."""
     # and under 6-core foreign load (A/B 25.10, scene 100, Photon). GPU-bound wait is buffer swap, outside
     # measurement. Caller environment override is not forwarded to the client
     env.pop("__GL_YIELD", None)
+    # diagnostics: extra JVM arguments for the client (laptop_job.sh forwards only INCOMING_* of the caller)
+    if os.environ.get("INCOMING_STAND_JVM"):
+        env["JDK_JAVA_OPTIONS"] = os.environ["INCOMING_STAND_JVM"]
     old = signal.signal(signal.SIGTERM, _term)
     hostf = proc = watch = None
 
@@ -436,7 +439,10 @@ On completion, exception, Ctrl+C or job TERM, no tagged processes remain."""
                 break
         # Nested KWin screen includes decoration height: window 2560×1600 plus title (28 px in Breeze) fits
         # fully, leaving exactly requested game dimensions (same-height screen shrank it to 2560×1572)
-        proc = subprocess.Popen([str(ROOT / "tools" / "nested_kwin.sh"), SOCKET, w, str(int(h) + DECOR), f"bash {script}"], stdout=logf,
+        # No KWin (a cloud container): Xvfb, a dry run of the plan on the CPU; its times mean nothing
+        screen = [str(ROOT / "tools" / "nested_kwin.sh"), SOCKET, w, str(int(h) + DECOR), f"bash {script}"] if shutil.which("kwin_wayland") \
+            else ["xvfb-run", "-a", "-s", f"-screen 0 {w}x{h}x24", "bash", str(script)]
+        proc = subprocess.Popen(screen, stdout=logf,
                                 stderr=subprocess.STDOUT, env=env, start_new_session=True)
         deadline = time.time() + limit_s + 600
         while True:

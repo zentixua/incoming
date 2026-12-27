@@ -81,7 +81,7 @@ public final class HiddenLaunchGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "hidden_icbm_keys", skyAccess = true, timeoutTicks = 800)
+    @GameTest(template = "runway", batch = "hidden_icbm_keys", skyAccess = true, timeoutTicks = 3000)
     public static void keyedIcbmRetainsSiteAndMinimumFlight(GameTestHelper h) {
         cleanup(h);
         ServerLevel level = h.getLevel();

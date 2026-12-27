@@ -67,6 +67,13 @@ final class FragmentHits {
         // distant hits are smaller: fewer rays with distance (all SHOWN nearby)
         int n = Math.min(Math.min(model.traced(), budgetLeft), (int) (Fx.count(SHOWN, pos) * Math.min(1, RANGE / Math.max(d, 1))));
         budgetLeft -= n;
+        trace(level, model, pos, axis, seed, n, out);
+        out.sort((a, b) -> Integer.compare(a.tick, b.tick));
+        return out;
+    }
+
+    /** The first {@code n} rays into {@code out}, as they come. */
+    private static void trace(ClientLevel level, FragmentModel model, Vec3 pos, Vec3 axis, long seed, int n, List<Hit> out) {
         for (int i = 0; i < n; i++) {
             FragmentModel.Fragment f = model.fragment(seed, i, axis);
             double range = Math.min(RANGE, f.range());
@@ -83,8 +90,12 @@ final class FragmentHits {
                 }
             });
         }
-        out.sort((a, b) -> Integer.compare(a.tick, b.tick));
-        return out;
+    }
+
+    /** Rays of {@code weapon} from {@code pos}, thrown away and off the tick's budget ({@link StrikeRehearsal}). */
+    static void rehearse(ClientLevel level, WeaponType weapon, Vec3 pos, long seed) {
+        FragmentModel model = FragmentModel.of(weapon.spec());
+        if (model != null) trace(level, model, pos, new Vec3(0, -1, 0), seed, 8, new ArrayList<>());
     }
 
     private static Hit hit(FragmentModel.Fragment f, double s, Vec3 point, BlockPos pos, BlockState state, @Nullable Direction face) {

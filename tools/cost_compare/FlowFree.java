@@ -1,0 +1,6 @@
+import java.nio.file.*; import java.util.*; import jdk.jfr.consumer.*;
+/** FlowFree <run>… : render-thread samples in Flow.free, total and by who calls it, against all render-thread samples */
+class FlowFree { public static void main(String[] a) throws Exception { for (String r : a) { int all = 0, free = 0; Map<String,Integer> m = new TreeMap<>();
+  try (RecordingFile f = new RecordingFile(Path.of(r, "recording.jfr"))) { while (f.hasMoreEvents()) { var e = f.readEvent(); String ty = e.getEventType().getName(); if (!ty.endsWith("MethodSample") && !ty.endsWith("ExecutionSample") || e.getThread("sampledThread") == null || e.getThread("sampledThread").getJavaThreadId() != 1 || e.getStackTrace() == null) continue; all++;
+    var fr = e.getStackTrace().getFrames(); for (int i = 0; i < fr.size(); i++) { String s = fr.get(i).getMethod().getType().getName(), n = fr.get(i).getMethod().getName(); if (s.endsWith(".Flow") && (n.equals("free") || n.startsWith("sweep") || n.equals("delete"))) { free++; m.merge(n + " < " + (i + 1 < fr.size() ? fr.get(i + 1).getMethod().getName() : ""), 1, Integer::sum); break; } } } }
+  System.out.println(Path.of(r).getFileName() + ": " + free + " of " + all + " samples " + m); } } }

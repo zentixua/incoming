@@ -3,11 +3,14 @@ package ua.zentix.incoming.client.sound;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.Quarters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.fx.FuelBurn;
 import ua.zentix.incoming.nuclear.model.FuelPool;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Spectrum;
 import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.Locale;
@@ -92,6 +95,6 @@ class CraterFireLevelTest {
         assertTrue(fire.hear(EAR, Propagation.Weather.NIGHT));
         fire.mix(mix, OPEN_PATH, 1);
         // Undo the game's playback mapping for an unmasked source below the ceiling.
-        return Loudness.REF + 20 / Loudness.SLOPE * Math.log10(mix.volume(0, Loudness.Law.STRIKE, Spectra.BLAST_FIRE_LUFS) / Loudness.fileGain(Spectra.BLAST_FIRE_LUFS));
+        return Loudness.REF + 20 / Loudness.SLOPE * Math.log10(mix.volume(0, Loudness.Law.QUARTER, Spectra.BLAST_FIRE_LUFS) / Loudness.fileGain(Spectra.BLAST_FIRE_LUFS));
     }
 }

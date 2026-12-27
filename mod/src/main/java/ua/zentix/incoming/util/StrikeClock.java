@@ -1,5 +1,7 @@
 package ua.zentix.incoming.util;
 
+import ua.zentix.base.api.WorldClock;
+
 /**
  * A strike's two ages ({@code docs/design/time.md} §8.3, rules 1, 5, 7), pure arithmetic shared by the server and clients.
  * <ul>

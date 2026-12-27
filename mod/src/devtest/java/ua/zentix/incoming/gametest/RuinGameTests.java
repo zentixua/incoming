@@ -31,7 +31,7 @@ import ua.zentix.incoming.nuclear.model.Yield;
 import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.List;
@@ -105,6 +105,32 @@ public final class RuinGameTests {
             }
         }
         if (left > 0) h.fail("from the roof of the hall " + (2 * r + 1) + "×" + (2 * r + 1) + " left " + left + " blocks, for example " + any.toShortString() + " (" + psi(d, h, c.above(5)) + ")");
+    }
+
+    /**
+     * Glass backed by a mass breaks like any window (6 psi and more here), and the mass stays: flush in a floor (only its top is open), in a niche of a
+     * heap (top and one side open), flush in the face of a wall 6 blocks thick. The wave has neither a room nor a way behind such glass.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_glass_on_mass", skyAccess = true)
+    public static void glassOnMassBreaks(GameTestHelper h) {
+        BlockPos floor = CENTER.offset(-12, -1, 10), niche = CENTER.offset(0, 1, 10), wall = CENTER.offset(12, 1, 10);
+        Block mass = Blocks.GRAY_CONCRETE;
+        for (BlockPos p : BlockPos.betweenClosed(floor.offset(-4, -4, -4), floor.offset(4, 0, 4))) h.setBlock(p, mass);
+        for (BlockPos p : BlockPos.betweenClosed(niche.offset(-4, -5, -4), niche.offset(4, 0, 4))) h.setBlock(p, mass);
+        h.setBlock(niche.east(), Blocks.AIR);
+        for (BlockPos p : BlockPos.betweenClosed(wall.offset(-4, -1, 0), wall.offset(4, 1, 5))) h.setBlock(p, mass);
+        List<BlockPos> glass = List.of(floor, niche, wall);
+        for (BlockPos p : glass) h.setBlock(p, Blocks.GLASS);
+        Detonation d = atPsi(h, CENTER, true, niche, 12);
+
+        scarAll(h, d, new ColumnScar.Budget(false));
+
+        for (BlockPos p : glass) {
+            BlockPos behind = p == wall ? p.south() : p.below();
+            h.assertTrue(!h.getBlockState(p).is(Blocks.GLASS), "glass on a mass is intact in " + p.toShortString() + " (" + psi(d, h, p) + ")");
+            h.assertTrue(h.getBlockState(behind).is(mass), "the mass behind the glass went with it in " + behind.toShortString() + " (" + psi(d, h, p) + ")");
+        }
+        h.succeed();
     }
 
     /**
@@ -204,7 +230,7 @@ public final class RuinGameTests {
                         air++;
                         continue;
                     }
-                    if (y >= 4) {
+                    if (y >= NuclearGameTests.HEAP) {
                         standing++;
                         if (st.is(Blocks.CYAN_CONCRETE)) core++;
                     }
@@ -213,7 +239,7 @@ public final class RuinGameTests {
                 }
             }
         }
-        h.assertTrue(standing * 20 <= built, "tower 21×21 stands: above the rubble " + standing + " blocks of " + built + ", of which the kernels " + core
+        h.assertTrue(standing * 20 <= built, "tower 21×21 stands: above the rubble " + standing + " blocks of " + built + ", of which the kernels " + core + "; " + NuclearGameTests.profile(h, c)
                 + " (at the base of the core " + psi(d, h, c.above(1)) + ")");
         h.succeed();
     }
@@ -297,9 +323,9 @@ public final class RuinGameTests {
     }
 
     /**
-     * Overlap with one hole (a glass block in a slab, a wave knocks it out from above) at ~3 psi: the hole does not cut any cracks.
-     *  Brick slab 9×9 - only glass falls out; the same 15×15, where in the middle the support is further than the span of the brick, -
-     * , too (the support has become less longer than 3); stone 9×9 (soil in the building - masonry without reinforcement, holds,
+     * Overlap with one hole (a glass block in a slab, a wave knocks it out from above) at ~1.1 psi, where the slab itself holds: the hole does not cut any cracks.
+     *  Brick slab 9×9 - only glass falls out; concrete 15×15, where in the middle the support is further than a brick spans, -
+     *  too; stone 9×9 (soil in the building - masonry without reinforcement, holds,
      *  only until the support is lengthened) - no more falls out than the neighbors of the hole. Detonation near the ground: airborne on the site
      *  (scale ~0.02) - in 12 blocks above it, and the bottom of the near wall of the box would be under 5 psi (reflected 12 - the masonry
      *  breaks, the slab loses support), and in a real house 2 km from the air 15 kt the altitude pressure is almost the same.
@@ -307,14 +333,14 @@ public final class RuinGameTests {
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_floor_hole", skyAccess = true)
     public static void floorWithHoleHasNoSlits(GameTestHelper h) {
         BlockPos masonry = new BlockPos(40, 12, 4), wide = new BlockPos(40, 12, 16), stone = new BlockPos(40, 12, 34);
-        Detonation d = atPsi(h, new BlockPos(8, 12, 24), false, wide.offset(7, 5, 7), 3);
+        Detonation d = atPsi(h, new BlockPos(8, 12, 24), false, wide.offset(7, 5, 7), 1.1);
         floor(h, masonry, 9, Blocks.STONE_BRICKS, 2, 4);
-        floor(h, wide, 15, Blocks.STONE_BRICKS, 6, 7);
+        floor(h, wide, 15, Blocks.WHITE_CONCRETE, 6, 7);
         floor(h, stone, 9, Blocks.STONE, 2, 4);
         scarAll(h, d, new ColumnScar.Budget(false));
         String at = " (" + psi(d, h, wide.offset(7, 5, 7)) + ")";
         slab(h, masonry, 9, Blocks.STONE_BRICKS, 2, 4, 1, "brick 9×9" + at);
-        slab(h, wide, 15, Blocks.STONE_BRICKS, 6, 7, 1, "brick 15×15" + at);
+        slab(h, wide, 15, Blocks.WHITE_CONCRETE, 6, 7, 1, "concrete 15×15" + at);
         slab(h, stone, 9, Blocks.STONE, 2, 4, 2, "stone 9×9" + at);
         h.succeed();
     }
@@ -434,7 +460,7 @@ public final class RuinGameTests {
     }
 
     /**
-     * Indestructible (bedrock, obsidian, barrier, block of light) does not fall or come off even in the air without support and
+     * What nobody can dig (bedrock, barrier, block of light) does not fall or come off even in the air without support and
      *  holds like the earth: concrete stands on hanging bedrock, although a nearby wave knocked out the glass.
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed", skyAccess = true)
@@ -456,6 +482,25 @@ public final class RuinGameTests {
         h.assertTrue(h.getBlockState(rock).is(Blocks.BEDROCK), "hanging bedrock fell" + where);
         h.assertFalse(h.getBlockState(rock.above().east()).is(Blocks.GLASS), "the glass is intact: the test did not check anything" + where);
         h.assertTrue(h.getBlockState(rock.above()).is(Blocks.WHITE_CONCRETE), "concrete on bedrock fell" + where);
+        h.succeed();
+    }
+
+    /** An obsidian shaft on a floor of planks goes down with the house: no wave breaks it, but nothing holds it in the air. */
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed_falls", skyAccess = true)
+    public static void obsidianFallsWithItsHouse(GameTestHelper h) {
+        BlockPos at = new BlockPos(44, 12, 30);
+        h.setBlock(at.below(), Blocks.STONE);
+        for (int y = 0; y < 4; y++) h.setBlock(at.above(y), Blocks.GLASS);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) h.setBlock(at.offset(dx, 4, dz), Blocks.OAK_PLANKS);
+        for (int y = 5; y < 9; y++) h.setBlock(at.above(y), Blocks.OBSIDIAN);
+        Detonation d = atPsi(h, CENTER.west(10), true, at, 8);
+        scarAll(h, d, new ColumnScar.Budget(false));
+        String where = " (" + psi(d, h, at) + ")";
+        h.assertFalse(h.getBlockState(at).is(Blocks.GLASS), "the glass is intact: the test did not check anything" + where);
+        for (int y = 5; y < 9; y++) h.assertFalse(h.getBlockState(at.above(y)).is(Blocks.OBSIDIAN), "obsidian hangs on " + y + where);
+        int lies = 0;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-12, -12, -12), at.offset(12, 4, 12))) if (h.getBlockState(p).is(Blocks.OBSIDIAN)) lies++;
+        h.assertTrue(lies == 4, "of 4 obsidian blocks " + lies + " lie below" + where);
         h.succeed();
     }
 
@@ -565,15 +610,15 @@ public final class RuinGameTests {
                     scarred = chunk != null && house != null && chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id()
                             && house.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id();
                 }
-                if (!scarred || w.plannedChunks() > 0 || w.prepTiles() > 0) {
+                if (!scarred || NuclearGameTests.left(h, w, d) > 0 || w.prepTiles() > 0) {
                     if (level.getGameTime() < d.gameTime() + 2400) return;
-                    failure = "the ruins near the wall did not stand behind 2400 tick after the explosion: left " + w.plannedChunks() + ", squares " + w.prepTiles()
+                    failure = "the ruins near the wall did not stand behind 2400 tick after the explosion: left " + NuclearGameTests.left(h, w, d) + ", squares " + w.prepTiles()
                             + ", wall and house chunks scarred " + scarred;
                 } else if (w.ruinStats()[0] == 0) {
                     failure = "not a single chunk fell into place according to a ready-made plan";
                 } else {
                     for (int v = 0; v <= 6 && failure == null; v++) {
-                        for (int y = 5; y < height; y++) {
+                        for (int y = NuclearGameTests.HEAP; y < height; y++) {
                             BlockPos p = x ? wallAt.offset(0, y, v) : wallAt.offset(v, y, 0);
                             if (!h.getBlockState(p).isAir()) {
                                 failure = "the wall on the border of the squares stands: " + h.getBlockState(p) + " in " + p.toShortString();

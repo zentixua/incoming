@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.fx.layer.FxLayer;
 import ua.zentix.incoming.client.fx.layer.HeatPass;
 import ua.zentix.incoming.client.fx.layer.FxLights;
@@ -12,6 +13,8 @@ import ua.zentix.incoming.client.fx.layer.FxQuads;
 import ua.zentix.incoming.client.fx.layer.SourceProbes;
 import ua.zentix.incoming.client.nuclear.NukeRenderer;
 import ua.zentix.incoming.client.render.FarDraw;
+import ua.zentix.scene.light.Sight;
+import ua.zentix.scene.light.WorldLight;
 
 import java.util.Arrays;
 
@@ -51,7 +54,7 @@ public final class FarRenderer {
      */
     public static void collect(FarView view, FxQuads out, FxLights lights, SourceProbes probes, float direct) {
         // smoke plans off the client thread (-Dincoming.smoke.inline=true: on it, as before, for comparison)
-        if (!smokePlanner && !ua.zentix.incoming.client.fx.layer.FxViews.secondary()) {
+        if (!smokePlanner && !ua.zentix.scene.view.FxViews.secondary()) {
             smokePlanner = true;
             if (!Boolean.getBoolean("incoming.smoke.inline")) SmokeRibbons.planner(SmokeRibbons.worker());
         }
@@ -60,7 +63,7 @@ public final class FarRenderer {
             SPRITES.counts(LAST_FRAME);
             return;
         }
-        // every smoke source's matter to its matter rows, its strips to the ribbons
+        // every thin smoke source's strips to the ribbons
         SmokeRibbons.collect(view, SPRITES);
         if (!FarBlasts.isEmpty() || !FarFlightView.isEmpty()) {
             FarBlasts.collect(view, SPRITES, lights);
@@ -93,13 +96,21 @@ public final class FarRenderer {
         SPRITES.models.warmup();
     }
 
+    /** The {@code n}-th of a strike's trails, laid into quads nobody draws ({@link SmokeRibbons#warm}). After the frame's own. */
+    public static void warm(FarView view, int puffs, int n, FxQuads into) {
+        into.begin(view.left(), view.up());
+        SPRITES.begin(view, into, null, 1);
+        SmokeRibbons.warm(view, puffs, n, SPRITES);
+        ua.zentix.incoming.client.fx.layer.FxLayer.rehearseOrder(into);
+    }
+
     /** Frame data needed by all distant visuals and effects layer. */
     public static FarView view(RenderLevelStageEvent e, Minecraft mc, ClientLevel level) {
         Camera camera = e.getCamera();
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(false);
         // projection: m11 = 1 / tan(fovY / 2) — vertical pixel angle
-        double pixel = 2 / (e.getProjectionMatrix().m11() * Math.max(1, ua.zentix.incoming.client.fx.layer.FxViews.height(mc.getWindow().getHeight())));
-        double edge = Math.atan(0.5 * pixel * Math.hypot(ua.zentix.incoming.client.fx.layer.FxViews.width(mc.getWindow().getWidth()), ua.zentix.incoming.client.fx.layer.FxViews.height(mc.getWindow().getHeight())));
+        double pixel = 2 / (e.getProjectionMatrix().m11() * Math.max(1, ua.zentix.scene.view.FxViews.height(mc.getWindow().getHeight())));
+        double edge = Math.atan(0.5 * pixel * Math.hypot(ua.zentix.scene.view.FxViews.width(mc.getWindow().getWidth()), ua.zentix.scene.view.FxViews.height(mc.getWindow().getHeight())));
         float ambient = FarView.ambient(level, partial);
         double exposure = FarView.exposure(level, partial);
         Vec3 eye = FarDraw.eye(e);
@@ -111,8 +122,8 @@ public final class FarRenderer {
         basis[1].set(camera.getLeftVector());
         basis[2].set(camera.getUpVector());
         return new FarView(eye, basis[0], basis[1], basis[2], partial,
-                FarView.depthFar(), pixel, edge, ambient, exposure, FarView.sky(mc.gameRenderer.lightTexture(), level, partial, new org.joml.Vector3f()), range, ua.zentix.incoming.client.fx.layer.FxViews.world(mc.options.getEffectiveRenderDistance() * 16.0),
-                level.effects().getCloudHeight(), level.getRainLevel(partial), Sight.Air.at(eye.y - ua.zentix.incoming.util.Terrain.sea(level), range),
+                FarView.depthFar(), pixel, edge, ambient, exposure, WorldLight.open(mc.gameRenderer.lightTexture(), level, partial, new org.joml.Vector3f()), range, ua.zentix.scene.view.FxViews.world(mc.options.getEffectiveRenderDistance() * 16.0),
+                level.effects().getCloudHeight(), level.getRainLevel(partial), Sight.Air.at(eye.y - Sea.of(level), range),
                 ua.zentix.incoming.client.fx.layer.FxLayer.daySun(level, partial));
     }
 
