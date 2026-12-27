@@ -181,15 +181,22 @@ public final class WaveFalls {
         }
 
         Sweep.@Nullable Batch add(Part p) {
-            Cut cut = p.cut;
+            Sweep.Batch b = card().add(p.cut);
+            if (b != null) cuts.add(p.key());
+            return b;
+        }
+
+        /** Its heights are read once: they go to the card though the chunk itself comes too late. */
+        void land(Part p) {
+            for (Land l : p.down) if (!cuts.contains(l.chunk)) card().land(ChunkPos.getX(l.chunk) << 4, ChunkPos.getZ(l.chunk) << 4, 16 / l.size, l.size, l.heights);
+        }
+
+        private Sweep card() {
             if (sweep == null) {
                 sweep = new Sweep(BlockPos.containing(at.burst().x, at.ground(), at.burst().z));
                 if (law != null) sweep.burst(law);
             }
-            for (Land l : p.down) if (!cuts.contains(l.chunk)) sweep.land(ChunkPos.getX(l.chunk) << 4, ChunkPos.getZ(l.chunk) << 4, 16 / l.size, l.size, l.heights);
-            Sweep.Batch b = sweep.add(cut);
-            if (b != null) cuts.add(p.key());
-            return b;
+            return sweep;
         }
 
         /** Other ruins came for this chunk: the older ones are not shown. */
@@ -341,6 +348,7 @@ public final class WaveFalls {
             // what is cut goes to the card a little a frame
             long until = System.nanoTime() + 1_500_000;
             for (Part p; System.nanoTime() < until && (p = e.cut.poll()) != null; ) {
+                e.land(p);
                 // newer ruins of this chunk are on their way
                 if (e.prints.get(p.key()) != p.print) continue;
                 e.retire(p.key());

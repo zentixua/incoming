@@ -49,8 +49,8 @@ public final class Sweep {
     private static final int FACES = 2_400_000, DRAWN = 600_000, PIECES = 500_000, SLABS = 200_000, BOXES = 32_768;
     /** Groups of 64 one call may start on any card. */
     private static final int CALL = 65_535;
-    /** Side of the height map, blocks. */
-    private static final int MAP = 2048;
+    /** The height map: a square of so many cells, blocks near the middle; below it in the same picture as many cells of {@code FAR} blocks, for what lies farther. */
+    private static final int MAP = 2048, FAR = 8;
     /** Pieces farther than this from the eye cast none, blocks. */
     private static final double SHADOWS = 128;
     /** The last piece is gone so long after the front, s. */
@@ -154,13 +154,13 @@ public final class Sweep {
         int was = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
         ground = GL11C.glGenTextures();
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, ground);
-        GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, MAP, MAP);
+        GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R16F, MAP, MAP * 2);
         GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST);
         GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_NEAREST);
         FloatBuffer none = MemoryUtil.memAllocFloat(MAP * MAP);
-        for (int i = 0; i < MAP * MAP; i++) none.put(i, -1e5f);
+        for (int i = 0; i < MAP * MAP; i++) none.put(i, -6e4f);
         unpack();
-        GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, MAP, MAP, GL11C.GL_RED, GL11C.GL_FLOAT, none);
+        for (int half = 0; half < 2; half++) GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, half * MAP, MAP, MAP, GL11C.GL_RED, GL11C.GL_FLOAT, none);
         MemoryUtil.memFree(none);
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, was);
         // a driver may take seconds over a program it sees for the first time: now, not at the blow
@@ -237,14 +237,38 @@ public final class Sweep {
 
     /** Heights on which things come to rest, {@code nx} by {@code nz} cells of {@code size} blocks. */
     private void ground(int x, int z, int nx, int nz, int size, float[] h) {
-        int tx = x - origin.getX() + MAP / 2, tz = z - origin.getZ() + MAP / 2, w = nx * size, d = nz * size;
+        int w = nx * size, d = nz * size;
+        put(x - origin.getX() + MAP / 2, z - origin.getZ() + MAP / 2, 0, w, d, (i, j) -> Math.max(-6e4f, h[j / size * nx + i / size]));
+        put(far(x, origin.getX()), far(z, origin.getZ()), MAP, w / FAR, d / FAR, (i, j) -> {
+            // a slope: the middle of what is known, else half of what comes down on it would stand above it
+            float sum = 0;
+            int known = 0;
+            for (int k = 0; k < FAR * FAR; k++) {
+                float at = h[(j * FAR + k / FAR) / size * nx + (i * FAR + k % FAR) / size];
+                if (at < -9000) continue;
+                sum += at;
+                known++;
+            }
+            return known == 0 ? -6e4f : sum / known;
+        });
+    }
+
+    private static int far(int at, int origin) {
+        return Math.floorDiv(at, FAR) - Math.floorDiv(origin, FAR) + MAP / 2;
+    }
+
+    private interface Height {
+        float at(int i, int j);
+    }
+
+    private void put(int tx, int tz, int below, int w, int d, Height h) {
         if (tx < 0 || tz < 0 || tx + w > MAP || tz + d > MAP) return;
         FloatBuffer f = MemoryUtil.memAllocFloat(w * d);
-        for (int j = 0; j < d; j++) for (int i = 0; i < w; i++) f.put(j * w + i, h[j / size * nx + i / size]);
+        for (int j = 0; j < d; j++) for (int i = 0; i < w; i++) f.put(j * w + i, h.at(i, j));
         int was = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, ground);
         unpack();
-        GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, tx, tz, w, d, GL11C.GL_RED, GL11C.GL_FLOAT, f);
+        GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, tx, below + tz, w, d, GL11C.GL_RED, GL11C.GL_FLOAT, f);
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, was);
         MemoryUtil.memFree(f);
     }
@@ -372,7 +396,7 @@ public final class Sweep {
         GL20C.glUniform1f(at(p, "range"), (float) law.range());
         GL20C.glUniform1f(at(p, "force"), force);
         GL20C.glUniform3f(at(p, "burst"), (float) (burst.x - origin.getX()), (float) (burst.y - origin.getY()), (float) (burst.z - origin.getZ()));
-        GL20C.glUniform2i(at(p, "groundFrom"), -MAP / 2, -MAP / 2);
+        GL20C.glUniform2i(at(p, "groundAt"), Math.floorMod(origin.getX(), FAR), Math.floorMod(origin.getZ(), FAR));
         GL20C.glUniform1f(at(p, "groundY"), origin.getY());
         boolean knows = !sun && !all && hides.bind();
         GL20C.glUniform1i(at(p, "hides"), knows ? 1 : 0);

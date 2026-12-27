@@ -18,7 +18,7 @@ layout(std430, binding = 15) readonly buffer Boxes { uvec4 boxes[]; };
 uniform int from;
 uniform float now, range;
 uniform vec3 burst;        // from the middle of the event
-uniform ivec2 groundFrom;  // of the height map, from the middle of the event
+uniform ivec2 groundAt;    // of the middle of the event in its far cell, blocks
 uniform float groundY;
 uniform float force;       // presentation: how much more a wall takes of the blow than its weight says
 
@@ -32,8 +32,14 @@ vec4 mul(vec4 a, vec4 b) { return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, 
 vec4 quat(vec3 axis, float angle) { return vec4(axis * sin(angle * .5), cos(angle * .5)); }
 
 float floorAt(vec3 p, float other) {
-    ivec2 t = ivec2(floor(p.xz)) - groundFrom;
-    if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, textureSize(ground, 0)))) return other;
+    // a cell a block near the middle, below it in the same picture a cell eight blocks
+    int side = textureSize(ground, 0).x;
+    ivec2 t = ivec2(floor(p.xz)) + side / 2;
+    if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, ivec2(side)))) {
+        t = ivec2(floor((p.xz + vec2(groundAt)) / 8.)) + side / 2;
+        if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, ivec2(side)))) return other;
+        t.y += side;
+    }
     float h = texelFetch(ground, t, 0).r;
     h -= groundY;
     // the top of a wall still standing is no floor for what lies beside it lower down
