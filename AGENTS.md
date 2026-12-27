@@ -45,7 +45,8 @@ python3 tools/logscan.py --since 18:30                        # a log after play
 - **Speed** only for a change that could have touched it: the same scene before and after in one session on Artem's laptop, without a debugger
   (`dev_client.sh probe`, spark).
 - **Bugs:** reproduce the symptom, name the cause from data, fix the cause, add a regression test (skill `deep-debug`). A few attempts without
-  measured progress: stop and go back to the data.
+  measured progress: stop and go back to the data. When it is unclear why something looks as it does, whatever it is, ask a captured frame first
+  (RenderDoc, `tools/renderdoc.sh`), then change code: it names the draw and the numbers, a guess does not.
 - **A look is always checked by numbers and by eye, in one way** (skill `look`): the digital fingerprint of the take (`tools/fingerprint.py`) finds what
   the eye passes over, the eye judges what numbers cannot. Only what it is compared with changes: a reference, or, where none exists, the take before the
   change and the faults that need none. It holds for everything the mod shows, not for one weapon. The whole effect when the work

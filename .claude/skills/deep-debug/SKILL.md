@@ -1,6 +1,6 @@
 ---
 name: deep-debug
-description: "Lag, freezes, FPS drops, bugs from Artem's game or odd mod behavior: plan a run that answers the question at once, name the cause with a number, then fix that cause."
+description: "Lag, freezes, FPS drops, a picture that looks wrong for an unknown reason, bugs from Artem's game or odd mod behavior: plan a run that answers the question at once, name the cause with a number, then fix that cause."
 ---
 
 # Deep debug
