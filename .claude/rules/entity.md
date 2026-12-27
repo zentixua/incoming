@@ -121,7 +121,7 @@ paths:
   the columns under its box (two layers deep: fence and wall posts reach 1.5 blocks) with those it fell asleep on and
   runs a full pass when one changes, it moves or gets velocity, a craft comes within `REST_CRAFT_REACH`, and every
   `REST_RECHECK`. The craft check runs every tick: Sable pushes an entity only inside its own `move`, so a sleeping wreck
-  would let an arriving hull pass through (`wreck_rest_craft`). Never loads a chunk. `wreck_rest`, scenario `wreck-rest`.
+  would let an arriving hull pass through (`wreck_rest_craft`). Never loads a chunk. `wreck_rest`.
 - Client position via `ArrivalQueue`, played out on the server's clock (the n-th position received is server tick n): a
   fixed lag behind, bounded prediction past the last position (longer through a stall), never backward; on the last
   dive no lag (`diving`), or the body flies into its own fireball: the blast is shown as it comes; after a long

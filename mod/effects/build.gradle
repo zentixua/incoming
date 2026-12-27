@@ -162,9 +162,11 @@ neoForge {
         }
     }
 }
-// -PmcModsDir=<folder>, as in mod/build.gradle: GameTests with Sable's craft; without it they pass over them
+// -PwithSable: GameTests with Sable's craft; without it they pass over them
+configurations { partsTestMods { transitive = false } }
+if (project.hasProperty('withSable')) dependencies.add('partsTestMods', "maven.modrinth:${rootProject.otherMods.sable}")
 tasks.register('partsTestMods', Sync) {
-    if (project.findProperty('mcModsDir')) from(rootProject.file(project.findProperty('mcModsDir'))) { include 'sable-neoforge-*.jar' }
+    from configurations.partsTestMods
     into 'run/gametest/mods'
 }
 tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }

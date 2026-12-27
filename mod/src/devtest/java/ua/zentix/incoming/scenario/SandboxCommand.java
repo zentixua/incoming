@@ -60,7 +60,7 @@ import ua.zentix.sandbox.Command;
  *       server strikes ({@code real}) are on the server's list;</li>
  *   <li>{@code diag <key>=<value>} — one pall-pass diagnostic, as the client scenario's {@code diag:} step ({@code DiagSteps}:
  *       {@code rung=<n>} a fixed quality rung, {@code history=0} raw rays, {@code composite=4} no pall air, …);</li>
- *   <li>{@code feed on|off} — with {@code INCOMING_VISTA=1}, a television 3 m before {@code cam 45 …} with the picture of a camera 35 m
+ *   <li>{@code feed on|off} — with {@code --beside vista,moonlight}, a television 3 m before {@code cam 45 …} with the picture of a camera 35 m
  *       east of the point.</li>
  * </ul>
  */

@@ -15,7 +15,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import org.jetbrains.annotations.Nullable;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
@@ -39,8 +38,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.Set;
-import java.util.HashSet;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 
@@ -536,7 +533,7 @@ public final class SurfaceGameTests {
             last[0] = now;
         });
         Consumer<ExplosionEvent.Start> first = e -> {
-            if (e.getLevel() == level && charge[0] == null && bomb.getUUID().equals(ua.zentix.incoming.stress.StressDirector.blastBy(e.getExplosion()))) {
+            if (e.getLevel() == level && charge[0] == null && bomb.getUUID().equals(BlastSource.blastBy(e.getExplosion()))) {
                 // the event is told of the face of the ground over it
                 charge[0] = bomb.position();
             }

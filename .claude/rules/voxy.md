@@ -29,7 +29,7 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   a pack (or `renderToVanillaDepth`) Voxy copies LODs into vanilla depth, far ones clamped one 24-bit step below 1: such
   a pixel is a LOD, distance from Voxy depth (`pinsWorldDepth`, `PINNED`; else `excludeLodsFromVanillaDepth`). Read
   nearest-texel (mixing on a hill edge invents a distance). Off: `-Dzentix.lodDepth.voxy=false`. Readout: log "Voxy
-  depth for the effects layer", `SCENARIO … depth:`; `tools/client_scenario.sh <scenario> voxy`.
+  depth for the effects layer"; `tools/dev_client.sh start <save> --voxy`.
 
 ## Terrain (`client/map/VoxyTerrain`)
 - LSS's path (`compat/VoxyTerrainProbe`, MIT): `WorldIdentifier.ofEngineNullable` (game thread, ≤ 1/s; null = silent) →

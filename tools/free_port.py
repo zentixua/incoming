@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Free TCP port on the loop (127.0.0.1) for verification servers: tools/stress.sh, tools/mp_scenario.sh."""
+"""Free TCP port on the loop (127.0.0.1) for verification servers: tools/mp_scenario.sh, debug ports."""
 import socket
 
 with socket.socket() as s:

@@ -73,7 +73,7 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
   `sounds.json` events and credits; sections using recordings cannot be built this way.
 
 ## Measuring takes
-- Minecraft → OpenAL Soft → scenario WAV plays a mono file into stereo ~4 dB below file loudness, for every sound:
+- Minecraft → OpenAL Soft → the WAV plays a mono file into stereo ~4 dB below file loudness, for every sound:
   subtract it when comparing probe recordings with the model. Measure a motor in its tone band (shaft 125 Hz × pitch):
   a scene's alert siren (436/877/1314 Hz) can sit over it.
 - Compare a raid's window with an isolated hit only at equal hearing: hits within 2 real minutes are one deafness dose

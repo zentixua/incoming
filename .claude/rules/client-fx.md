@@ -29,10 +29,10 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   `fx` shader. `BufferBuilder.setColor(float…)` writes a byte without clamping: above 1 it overflows. Vanilla fog turns
   blue in rain (`FogRenderer`): never mix distant haze with its colour.
 - Own sheet `FxAtlas`, not the Minecraft atlas: `MipmapGenerator` zeroes alpha under 96/255, so smoke behind a wall 100
-  blocks off vanished (scenario `occlusion`). Close particles draw as from the Minecraft atlas (nearest texel, cut under
+  blocks off vanished. Close particles draw as from the Minecraft atlas (nearest texel, cut under
   0.1: soft particles add up to murky haze); smoke, dust ring, flame, fireball (`FxParticle.soft`, `FxQuads.softTexels`)
   are bilinear inside their 64 px cell (`SOFT_CELL`) and fade over the cut (`SoftTexelsGlslTest`). A blocks-large glow
-  uses `Spec.smooth()` (nearest texel broke a half-screen arc flash into squares, scenario `flash`).
+  uses `Spec.smooth()` (nearest texel broke a half-screen arc flash into squares).
 - The halo `far/glow` larger than a quarter of its picture is computed by formula (`fx.fsh` `glowAlpha` = 
   `tools/gen_particles.py`, checked by `PallGlslTest`): a 64² picture stepped a screen-wide veil in 25 px squares. Warhead
   trail head and nuclear flash afterimage use only the formula (`nuke_flare` shader).
@@ -68,11 +68,10 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
 
 ## Particles and pieces
 - Particle slots by `FxBudget` group (fire, shock rings, litter, splashes, flashes, sparks, ash): a full group refuses
-  births (`FxPool.refused`, `SCENARIO particles`). Never thin births by fill (the first impacts' long-lived particles
+  births (`FxPool.refused`). Never thin births by fill (the first impacts' long-lived particles
   would starve later ones). A new kind gets its own group (`Spec.budget`). Frame culling by the whole quad's sphere
   (`FxParticle.reach`). From some hundreds of particles on helpers of the background pool take part in a tick (`Shares`): `FxParticle.ahead` may only
-  read the world and change its own particle; smoke trails and the vanilla sweep stay on the game's thread. Smoke and dust are never particles (`matter.md`). Check `tools/client_scenario.sh
-  occlusion [shaders] [dh]`.
+  read the world and change its own particle; smoke trails and the vanilla sweep stay on the game's thread. Smoke and dust are never particles (`matter.md`).
 - Fragment hits (`fx/FragmentHits`, not the nuke's `fx/Fragments`): the first `SHOWN` × `Fx.density` rays with the
   server's seed and axis (`warhead/FragmentModel`), within `RANGE`, on the arrival tick (`BlastEffects.FragmentQueue`);
   the fragment itself (below the Draper point) is not drawn. Burning fuel drops only from a fuelled tank, each with a
@@ -107,7 +106,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   landing code on the client thread joins one of them, and is measured there cold.
 - `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU);
   full depth readback only with `incoming.nukeDiag` (`SceneDepthTelemetryTest`).
-- Layer GPU time: `fx/layer/LayerTimes` runs only while its line is read (F3, `always()` in scenarios).
+- Layer GPU time: `fx/layer/LayerTimes` runs only while its line is read (F3, the sandbox's log).
   Marks at pass boundaries leak into the next pass; `-Dincoming.fx.drain=true` (never under F3:
   `LayerTimesTest.f3NeverDrains`) adds a drain frame every 2 s with per-part quads (`FxQuads.Part`, set by the writer,
   `LayerPartsTest`; new drawings get their own part); with half-resolution smoke each part draws as the frame drew it

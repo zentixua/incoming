@@ -23,6 +23,27 @@ base { archivesName = mod_id }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// Other mods the runs have beside ours: development dependencies from Modrinth (project:version), never in the jar.
+// INCOMING_BESIDE=sodium,iris,…: which of them a client gets (names of this map, or project:version of any other mod)
+ext.otherMods = [
+    create: "create:${create_version}",
+    sable: 'sable:2.0.6+mc1.21.1',
+    aeronautics: 'create-aeronautics:1.3.3+mc1.21.1',
+    spark: 'spark:1.10.124-neoforge',
+    lithium: 'lithium:mc1.21.1-0.15.4-neoforge',
+    sodium: "sodium:${sodium_version}",
+    iris: 'iris:1.8.14-beta.1+1.21.1-neoforge',
+    // Voxy's own jar for 1.21.11, which Roxy adapts to 1.21.1
+    voxy: 'voxy:H3w2nVdU',
+    roxy: 'roxy:JJlkgYxJ',
+    'forgified-fabric-api': 'forgified-fabric-api:C4eskNuR',
+    distanthorizons: 'distanthorizons:9w34y8ai', // 3.3.3
+    lss: "lod-server-support:${lss_version}",
+    lambdynamiclights: 'lambdynamiclights:bOIG2u1l',
+    vista: 'vista_tv:WphbaJfQ', // 5.6.9
+    moonlight: 'moonlight:yBea1yLM', // 3.8.3
+]
+
 // The libraries (settings.gradle, docs/design/modules.md): Incoming uses them, never the other way
 evaluationDependsOn(':matter')
 evaluationDependsOn(':effects')
@@ -57,14 +78,10 @@ sourceSets {
         // the libraries' scenes in the sandbox (fx 'lab <scene>'); elsewhere its game tests would run too
         if (System.getenv('INCOMING_SANDBOX') != null) runtimeClasspath += effectsLab
     }
-    // hot-swap agent of the effects sandbox (tools/sandbox.sh): its own jar for -javaagent, without Minecraft, not part
-    // of the mod
-    sandboxAgent {}
-    // unit tests of the pure parts of the checks (parsing the commands scenario — CommandPlanTest, sandbox commands,
-    // agent)
+    // unit tests of the pure parts of the checks (parsing the commands scenario — CommandPlanTest, sandbox commands)
     test {
-        compileClasspath += libraries + matterLab + sourceSets.strikeLab.output + sourceSets.devtest.output + sourceSets.sandboxAgent.output + sandboxSets.main.output
-        runtimeClasspath += libraries + matterLab + sourceSets.strikeLab.output + sourceSets.devtest.output + sourceSets.sandboxAgent.output + sandboxSets.main.output
+        compileClasspath += libraries + matterLab + sourceSets.strikeLab.output + sourceSets.devtest.output + sandboxSets.main.output
+        runtimeClasspath += libraries + matterLab + sourceSets.strikeLab.output + sourceSets.devtest.output + sandboxSets.main.output
     }
 }
 configurations {
@@ -72,10 +89,8 @@ configurations {
     devtestImplementation.extendsFrom implementation
     strikeLabCompileOnly.extendsFrom compileOnly
     strikeLabImplementation.extendsFrom implementation
-    // effects sandbox mods (copyRuntimeMods_scenario with INCOMING_SANDBOX)
-    sandboxMods { transitive = false }
-    lssGameTestMods { transitive = false }
-    viewFxMods { transitive = false }
+    // Photon, the shader pack the look is checked with (a client with iris beside it)
+    shaderPack { transitive = false }
 }
 
 repositories {
@@ -122,47 +137,38 @@ repositories {
     mavenCentral()
 }
 
-// Mods from the host's instance (the «Open Skies» pack) for runs from Gradle (Create, Sable, Aeronautics).
-// NeoForge 1.21.1 works on mojmap names, so jars from mods/ fit without remapping.
-// Directory — -PmcModsDir=..., otherwise from tools/paths.py (the only place for game paths; MC_DIR overrides it):
-// a separate copy of the path here survived the instance rename and silently pointed at nothing.
-def mcModsDir = file(project.findProperty('mcModsDir')
-        ?: providers.exec { commandLine 'python3', file('../tools/paths.py').path, 'MODS' }.standardOutput.asText.get().trim())
-def runtimeModPatterns = ['create-1.21.1-*.jar', 'sable-neoforge-1.21.1-*.jar', 'create-aeronautics-bundled-1.21.1-*.jar']
-// spark (the community profiler, in the host's pack) in hand-run clients, servers, scenarios and the sandbox: /spark
-// profiler and tickmonitor without a rerun; not in GameTest and flight scenarios, which run as in CI
-def sparkModPatterns = ['spark-*-neoforge.jar']
-// client scenario with Sodium and Iris, as on the host (tools/client_scenario.sh nuke shaders)
-// (and LambDynamicLights if the directory has it, as in the pack: a held torch lights the nuclear pall, MovingLight)
-def shaderModPatterns = System.getenv('INCOMING_SHADERS') ? ['sodium-neoforge-*.jar', 'iris-neoforge-*.jar', 'lambdynamiclights-*.jar'] : []
-// ... and with Distant Horizons, as on the host: the far terrain of the aiming map (tools/client_scenario.sh target-map
-// dh)
-def dhModPatterns = System.getenv('INCOMING_DH') ? ['DistantHorizons-*.jar'] : []
-// ... or with Voxy via Roxy (Voxy's official jar for 1.21.11, Roxy adapts it to 1.21.1; needs Sodium and Forgified
-// Fabric API): Voxy's terrain depth for the effects layer (tools/client_scenario.sh far voxy)
-def voxyModPatterns = System.getenv('INCOMING_VOXY') ? ['sodium-neoforge-*.jar', 'roxy-*.jar', 'voxy-*.jar', 'forgified-fabric-api-*.jar'] : []
-// ... and with LOD Server Support: the far map terrain from the server (tools/client_scenario.sh target-map lss;
-// the script puts the jar in place — the host's build does not have it yet)
-def lssModPatterns = System.getenv('INCOMING_LSS') ? ['lod-server-support-neoforge-*.jar'] : []
-// the dev client beside the renderers players have, without Create and Sable (tools/dev_client.sh start --sodium | --photon)
-def devView = System.getenv('INCOMING_DEV_VIEW') ?: ''
-def devViewPatterns = devView == 'photon' ? ['sodium-neoforge-*.jar', 'iris-neoforge-*.jar'] : ['sodium-neoforge-*.jar']
-// GameTest with Lithium, as on the host (-PwithLithium): a manual compatibility check, none in CI
-def lithiumModPatterns = project.hasProperty('withLithium') ? ['lithium-neoforge-*.jar'] : []
+// The mods of a run: the ones Incoming works with (Create, Sable, Aeronautics) or, in a client with INCOMING_BESIDE, those;
+// spark in every run by hand, not in the GameTests
+def withMods = ['create', 'sable', 'aeronautics']
+def beside = (System.getenv('INCOMING_BESIDE') ?: '').split(',').findAll { it }
 
 // the client directory of the scenario; in multiplayer each client has its own (tools/mp_scenario.sh) effects sandbox
-// (tools/sandbox.sh): the sandbox scenario in its own directory, only the mod (+ Iris and DH if wanted) and the
-// hot-swap agent that watches the mod's class directories
+// (tools/sandbox.sh): the sandbox scenario in its own directory, only the mod and INCOMING_BESIDE
 def sandbox = System.getenv('INCOMING_SANDBOX') != null
 // tools/sandbox.sh start --mods incoming,explosions: which of our mods the sandbox runs, each a project of settings.gradle; the libraries with their
-// scenes are always there. --jars: mods of others from the instance's folder, by pattern
+// scenes are always there
 def sandboxModNames = (System.getenv('INCOMING_SANDBOX_MODS') ?: 'incoming').split(',').findAll { it && it != 'none' }
-def sandboxJarPatterns = (System.getenv('INCOMING_SANDBOX_JARS') ?: '').split(',').findAll { it }
 def sandboxProjects = sandboxModNames.findAll { it != 'incoming' }.collect {
     if (!findProject(":$it")?.file("src/main/templates/META-INF/neoforge.mods.toml")?.isFile()) throw new GradleException("sandbox: no mod '$it' in settings.gradle")
     evaluationDependsOn(":$it")
 }
 def scenarioDir = project.findProperty('scenarioDir') ?: (sandbox ? 'run/sandbox' : 'run/scenario')
+def runMods = { String run ->
+    if (run in ['gametest', 'scenario-sweep', 'scenario-record']) return withMods + (project.hasProperty('withLithium') ? ['lithium'] : [])
+    if (run == 'scenario') return (sandbox ? [] : withMods) + beside + ['spark']
+    return (run == 'client' && beside ? beside : withMods) + ['spark']
+}
+// Hot swap (-PhotSwap[=<port>], for the dev client and the sandbox): JetBrains Runtime from the Gradle toolchain (foojay
+// downloads it), enhanced class redefinition and a JDWP port on loopback (default 5005), where an IDE's "reload changed
+// classes" or jdb's `redefine` (tools/hotswap.sh) replaces classes in the running game. A changed mixin needs a restart:
+// Mixin's agent does not reach NeoForge's module layer. Speed is measured without it, as a player has the game
+def hotSwap = project.hasProperty('hotSwap')
+def debugged = { run ->
+    if (!hotSwap) return
+    // (the runtime refuses it beside ZGC)
+    if (!(System.getenv('INCOMING_CLIENT_JVM') ?: '').contains('UseZGC')) run.jvmArgument '-XX:+AllowEnhancedClassRedefinition'
+    run.jvmArgument "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:${project.findProperty('hotSwap') ?: '5005'}"
+}
 
 neoForge {
     // -PnoRecompile: binary Minecraft, no decompile/recompile (Vineflower needs ~4 GB): CPU-render hosts with little free
@@ -182,9 +188,7 @@ neoForge {
     runs {
         // The standard dev client (docs/dev-pipeline.md, section 2; tools/dev_client.sh runs it without a window).
         // -PquickPlay=<save>: straight into that world of run/client/saves (vanilla --quickPlaySingleplayer).
-        // -PhotSwap[=<port>]: JetBrains Runtime from the Gradle toolchain (foojay downloads it; vendor JETBRAINS), enhanced
-        // class redefinition and a JDWP port on loopback (default 5005), where an IDE's "reload changed classes" or jdb's
-        // `redefine` replaces classes in the running client.
+        // -PhotSwap: classes replaced in the running client (above). -PdevInbox: the agent's keyboard (tools/dev_client.sh)
         // -PclientSize=WxH: window size (vanilla --width/--height). INCOMING_CLIENT_HEAP: fixed heap (tools/soft_gl.sh);
         // INCOMING_CLIENT_JVM: further JVM flags, separated by spaces (another collector for a measurement).
         client {
@@ -197,11 +201,8 @@ neoForge {
             }
             if (System.getenv('INCOMING_CLIENT_HEAP')) jvmArgument "-Xmx${System.getenv('INCOMING_CLIENT_HEAP')}"
             (System.getenv('INCOMING_CLIENT_JVM') ?: '').tokenize(' ').each { jvmArgument it }
-            if (project.hasProperty('hotSwap')) {
-                def port = project.findProperty('hotSwap') ?: '5005'
-                // (the runtime refuses it beside ZGC)
-                if (!(System.getenv('INCOMING_CLIENT_JVM') ?: '').contains('UseZGC')) jvmArgument '-XX:+AllowEnhancedClassRedefinition'
-                jvmArgument "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:${port}"
+            debugged(delegate)
+            if (project.hasProperty('devInbox')) {
                 // the agent's keyboard (tools/dev_client.sh, devtest DevHands): chat commands, F3+T, F2, F1 as files
                 systemProperty 'incoming.dev.inbox', project.file('run/client/dev/inbox').absolutePath
             }
@@ -217,8 +218,8 @@ neoForge {
             // fixed client heap (CPU-rendered clients, tools/soft_gl.sh: their unit has a memory ceiling); otherwise a
             // quarter of the machine
             if (System.getenv('INCOMING_CLIENT_HEAP')) jvmArgument "-Xmx${System.getenv('INCOMING_CLIENT_HEAP')}"
-            // scenario mode (all, launch, nuke, fx, models…) — the list is in tools/client_scenario.sh
-            systemProperty 'incoming.scenario', System.getenv('INCOMING_SCENARIO') ?: 'all'
+            // which one: tools/client_scenario.sh
+            systemProperty 'incoming.scenario', System.getenv('INCOMING_SCENARIO') ?: 'commands'
             if (sandbox) {
                 if (System.getenv('INCOMING_SCENARIO') == 'sandbox') systemProperty 'zentix.sandbox', 'true'
                 loadedMods = neoForge.mods.matching { (it.name != 'incoming' || 'incoming' in sandboxModNames) }
@@ -233,9 +234,6 @@ neoForge {
             // (INCOMING_WORLD=incoming_scenario: re-entry, e.g. LSS terrain from a file, when LSS sends only what
             // changed)
             if (System.getenv('INCOMING_WORLD')) systemProperty 'incoming.world', System.getenv('INCOMING_WORLD')
-            // probe scenario (gate): only these scenes (INCOMING_PROBE_CASES=flyby,grad-day — as --prop
-            // incoming.probe.cases)
-            if (System.getenv('INCOMING_PROBE_CASES')) systemProperty 'incoming.probe.cases', System.getenv('INCOMING_PROBE_CASES')
             // guide scenario: only these sections (INCOMING_GUIDE=recipes,map — the list is in GuideShots)
             if (System.getenv('INCOMING_GUIDE')) systemProperty 'incoming.guide', System.getenv('INCOMING_GUIDE')
             // window size: INCOMING_SIZE=1920x1080 (trailer), by default 1280x720
@@ -245,30 +243,19 @@ neoForge {
             systemProperty 'incoming.frame', size.join('x')
             systemProperty 'zentix.sandbox.frame', size.join('x')
             environment 'ALSOFT_CONF', project.file(sandbox ? "${scenarioDir}/alsoft.conf" : 'run/scenario/alsoft.conf').absolutePath
-            if (sandbox) {
-                def classes = ([sourceSets.main, matterSets.main, matterSets.lab, sourceSets.strikeLab, sourceSets.devtest, effectsSets.lab, sandboxSets.main] + effectsParts + sandboxProjects.collect { it.sourceSets.main }).collect { it.java.destinationDirectory.get().asFile.absolutePath }
-                jvmArgument "-javaagent:${project.file('build/sandbox/sandbox-agent.jar').absolutePath}=" +
-                        ([project.file("${scenarioDir}/fx/hotswap").absolutePath] + classes).join(';')
-                // JetBrains Runtime (INCOMING_SANDBOX_JAVA; the flag is known to it — tools/sandbox.sh checks it): hot
-                // swap accepts new fields, methods and lambdas too; a plain JVM does not start with this flag
-                if (System.getenv('INCOMING_SANDBOX_ENHANCED')) jvmArgument '-XX:+AllowEnhancedClassRedefinition'
-            }
+            debugged(delegate)
             // LSS serves LOD also through the built-in server of singleplayer — with its own test property (otherwise
             // only over the network)
-            if (System.getenv('INCOMING_LSS')) systemProperty 'lss.test.integratedServer', 'true'
+            if ('lss' in beside) systemProperty 'lss.test.integratedServer', 'true'
             // effects-layer GPU time per pass and part (drain frames, LayerTimes): INCOMING_FX_DRAIN=1 tools/sandbox.sh
             // start
             if (System.getenv('INCOMING_FX_DRAIN')) systemProperty 'incoming.fx.drain', 'true'
-            // smoke-salvo with client-side blasts at fixed places and ticks: frames comparable run to run (ClientScenario.fixedSalvo)
             if (System.getenv('INCOMING_MATTER') == 'exact') {
                 systemProperty 'matter.exact', 'true'
                 systemProperty 'zentix.sandbox.exact', 'true'
             }
             if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
             if (System.getenv('INCOMING_MATTER_CLEAN')) systemProperty 'matter.clean', System.getenv('INCOMING_MATTER_CLEAN')
-            if (System.getenv('INCOMING_SMOKE_FIXED')) systemProperty 'incoming.smoke.fixed', 'true'
-            // arriving blasts' ground dust built inline on the client thread (A/B against the worker, FarBlasts)
-            if (System.getenv('INCOMING_DUST_INLINE')) systemProperty 'incoming.dust.inline', 'true'
             // the nuclear diagnostics (clock CSV, dust wave A1/A4 lines) in scenario and sandbox runs
             if (System.getenv('INCOMING_NUKE_DIAG')) systemProperty 'incoming.nukeDiag', 'true'
         }
@@ -276,45 +263,6 @@ neoForge {
             server()
             gameDirectory = project.file(project.findProperty('serverDir') ?: 'run/server')
             programArgument '--nogui'
-        }
-        // load stand (tools/stress.sh): dedicated server with the director and player clients, see
-        // src/devtest/.../stress
-        stressServer {
-            server()
-            gameDirectory = project.file('run/stress/server')
-            programArgument '--nogui'
-            systemProperty 'incoming.stress', System.getenv('INCOMING_STRESS') ?: 'run'
-            systemProperty 'incoming.stress.players', System.getenv('INCOMING_STRESS_PLAYERS') ?: '3'
-            systemProperty 'incoming.stress.restart', System.getenv('INCOMING_STRESS_RESTART') ?: 'false'
-            systemProperty 'incoming.stress.probes', System.getenv('INCOMING_STRESS_PROBES') ?: 'true'
-            // server and three clients on one machine: without a limit each JVM takes ¼ of memory, and the kernel kills
-            // a client. INCOMING_RIG_JVM=artem — server with the JVM as in Artem's game (8 GB, generational ZGC), only
-            // where there is enough memory (VPS): 8 GB of server and three 2 GB clients would not fit in the 15 GB
-            // cloud. The director writes the collector into the log and does not start if the stand's JVM (the Gradle
-            // toolchain) runs with another collector (incoming.stress.gc — the start of the MXBean name: generational
-            // ZGC has «ZGC Minor/Major …», non-generational — «ZGC Cycles») or with a heap smaller than ordered
-            // (incoming.stress.heap, MB)
-            def rigJvm = System.getenv('INCOMING_RIG_JVM') ?: 'default'
-            if (rigJvm == 'artem') {
-                ['-Xmx8g', '-XX:+UseZGC', '-XX:+ZGenerational'].each { jvmArgument it }
-                systemProperty 'incoming.stress.gc', 'ZGC Minor'
-                systemProperty 'incoming.stress.heap', '8192'
-            } else if (rigJvm == 'default') {
-                jvmArgument '-Xmx4g'
-            } else {
-                throw new GradleException("INCOMING_RIG_JVM=${rigJvm}: expected artem or default")
-            }
-        }
-        stressClient {
-            client()
-            def name = System.getenv('INCOMING_STRESS_NAME') ?: 'Host'
-            gameDirectory = project.file("run/stress/${name}")
-            // the stand's server listens only on loopback, its port is free — tools/stress.sh picks it
-            def server = "127.0.0.1:${System.getenv('INCOMING_STRESS_PORT') ?: '25565'}"
-            programArguments.addAll '--username', name, '--quickPlayMultiplayer', server, '--width', '854', '--height', '480'
-            systemProperty 'incoming.stress.server', server
-            systemProperty 'incoming.stress.client', System.getenv('INCOMING_STRESS_ROLE') ?: 'friend'
-            jvmArgument '-Xmx2g'
         }
         gameTestServer {
             type = 'gameTestServer'
@@ -360,7 +308,7 @@ neoForge {
             // create first, and no ':' or ',' of an absolute path inside the option values. Outside logs/, so CI's public
             // failure artifacts (logs/) never carry a recording, whose JVM events include the environment
             def jfr = System.getenv('INCOMING_JFR') == 'profile' ? 'profile' : 'default'
-            def swapped = name == 'client' && project.hasProperty('hotSwap') || System.getenv('INCOMING_SANDBOX_ENHANCED')
+            def swapped = hotSwap && name in ['client', 'clientScenario']
             if (!swapped) jvmArgument "-XX:StartFlightRecording=name=incoming,settings=${jfr},disk=true,maxage=30m,maxsize=256m,dumponexit=true,filename=run.jfr"
             jvmArgument '-Xlog:gc*,safepoint:file=gc.log:time,uptime'
             // A run dies at its first JVM-raised OutOfMemoryError instead of hanging with its other threads alive (an OOM'd
@@ -442,7 +390,7 @@ dependencies {
     testImplementation "cc.tweaked:cc-tweaked-${minecraft_version}-core-api:${cctweaked_version}"
     testImplementation "cc.tweaked:cc-tweaked-${minecraft_version}-forge-api:${cctweaked_version}"
     // Create: only for compilation — Display Link sources of the SAM and the launcher (compat/create); the GameTest
-    // runtime has the same Create jar from the pack (runtimeModPatterns), so GameTests read the sources through Create
+    // runtime has the same Create jar (otherMods), so GameTests read the sources through Create
     compileOnly("maven.modrinth:create:${create_version}") { transitive = false }
     devtestCompileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
     // FTB Teams, Architectury and Open Parties and Claims: only their APIs for compilation — sides from parties
@@ -458,14 +406,7 @@ dependencies {
     jarJar project(':matter')
     jarJar project(':effects')
 
-    if (project.hasProperty('withLss')) lssGameTestMods "maven.modrinth:lod-server-support:${project.findProperty('lssTestVersion') ?: lss_version}"
-
-    sandboxMods "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}"
-
-    if (System.getenv('INCOMING_VISTA')) {
-        viewFxMods 'maven.modrinth:zuARv1N7:WphbaJfQ' // Vista 5.6.9, scenario only
-        viewFxMods 'maven.modrinth:twkfQtEc:yBea1yLM' // Moonlight 3.8.3, scenario only
-    }
+    shaderPack 'maven.modrinth:photon-shader:BnGklH5y' // Photon 1.4
 
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -514,26 +455,24 @@ def writeFmlOverrides = { File gameDir ->
     File config = new File(gameDir, 'config/fml.toml')
     // sandbox — mod only: overriding absent FML mods shows a warning screen before the main
     // menu, and the windowless client gets stuck on it
-    if (sandbox && gameDir == project.file(scenarioDir) || devView && gameDir == project.file('run/client')) {
+    if (sandbox && gameDir == project.file(scenarioDir) || beside && gameDir == project.file('run/client')) {
         // (FML rewrites the file at load, our first line with it)
         if (config.isFile()) config.delete()
         return
     }
-    // without Create Aeronautics in the run's pack there is nothing to override
-    if (!(mcModsDir.isDirectory() && mcModsDir.list().any { it.contains('aeronautics') })) return
     config.parentFile.mkdirs()
     config.text = fmlDependencyOverrides
 }
-// before each run from Gradle (client, server, GameTest, scenario, stand): the game directory — of the run task itself
+// before each run from Gradle (client, server, GameTest, scenario): the game directory — of the run task itself
 tasks.matching { it.name.startsWith('run') && it.hasProperty('gameDirectory') }.configureEach { task ->
     task.doFirst { writeFmlOverrides(task.gameDirectory.get().asFile) }
 }
 
-// Runs without a live Gradle (the stand tools/stress.sh, multiplayer tools/mp_scenario.sh): the Gradle process holds
+// Runs without a live Gradle (dev client, sandbox, multiplayer tools/mp_scenario.sh): the Gradle process holds
 // a UDP socket for file locks (DefaultFileLockCommunicator) on 0.0.0.0, and its address cannot be set. So the servers
 // and clients of the checks go not as a run* task but through a script that this task writes: ./gradlew rigLaunch
-// -PrigRun=runStressServer -PrigOut=stress-server → build/rig/stress-server.sh (the same java, arguments, classpath,
-// directory and environment as the run task; MDG argument files are copied: the stand's clients share one of them).
+// -PrigRun=runServer -PrigOut=mp-server → build/rig/mp-server.sh (the same java, arguments, classpath,
+// directory and environment as the run task; MDG argument files are copied: two clients share one of them).
 // Gradle exits, the game does not.
 tasks.register('rigLaunch') {
     def runName = project.findProperty('rigRun')
@@ -548,7 +487,7 @@ tasks.register('rigLaunch') {
         def run = tasks.getByPath(runName as String) // a library's run too: :effects:runPartsClient
         File dir = layout.buildDirectory.dir('rig').get().asFile
         dir.mkdirs()
-        // MDG @file — a copy under its own name: the next rigLaunch of the same run (another stand client) will
+        // MDG @file — a copy under its own name: the next rigLaunch of the same run (the second client) will
         // overwrite it
         def own = { String arg ->
             if (!arg.startsWith('@')) return arg
@@ -557,10 +496,7 @@ tasks.register('rigLaunch') {
             copy.bytes = src.bytes
             return '@' + copy.absolutePath
         }
-        // sandbox with JetBrains Runtime (INCOMING_SANDBOX_JAVA — its bin/java): hot swap of both new fields and
-        // methods
-        String java = sandbox && System.getenv('INCOMING_SANDBOX_JAVA') ? System.getenv('INCOMING_SANDBOX_JAVA')
-                : run.javaLauncher.get().executablePath.asFile.absolutePath
+        String java = run.javaLauncher.get().executablePath.asFile.absolutePath
         List<String> cmd = [java]
         // allJvmArgs of JavaExec does not carry the task's explicit jvmArgs, and those hold the MDG @file (modules,
         // --add-opens, the run's -D)
@@ -578,46 +514,38 @@ tasks.register('rigLaunch') {
     }
 }
 
-// Copies the build's mods into the run directory: FML unpacks the nested jars itself (Flywheel, Ponder, Veil…)
+// The run's mods in its mods folder: FML unpacks the nested jars itself (Flywheel, Ponder, Veil…)
 def copyRuntimeMods = { String runDir ->
+    def set = configurations.create("mods_${runDir}") { transitive = false }
+    def names = runMods(runDir)
+    names.unique().each { dependencies.add(set.name, "maven.modrinth:${otherMods[it] ?: it}") }
+    // sable-companion is not embedded in dev: without Sable its jar sits next to the mod
+    if (!('sable' in names)) dependencies.add(set.name, "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}")
+    if (runDir == 'gametest' && project.hasProperty('withLss')) dependencies.add(set.name, "maven.modrinth:lod-server-support:${project.findProperty('lssTestVersion') ?: lss_version}")
+    def dir = runDir == 'scenario' ? scenarioDir : project.findProperty(runDir + 'Dir') ?: 'run/' + runDir
     tasks.register("copyRuntimeMods_${runDir}", Sync) {
-        // sandbox — without Create and Sable (starts in seconds); sable-companion is not embedded in dev — its jar sits
-        // next to it
-        if (sandbox && runDir == 'scenario' || devView && runDir == 'client') from(configurations.sandboxMods)
-        if (runDir == 'scenario') from(configurations.viewFxMods)
-        if (runDir == 'gametest' && project.hasProperty('withLss')) from(configurations.lssGameTestMods)
-        def patterns = runDir == 'scenario' ? (sandbox ? sandboxJarPatterns : runtimeModPatterns) + sparkModPatterns + shaderModPatterns + dhModPatterns + voxyModPatterns + lssModPatterns
-                : runDir in ['gametest', 'scenario-sweep', 'scenario-record'] ? runtimeModPatterns + lithiumModPatterns
-                : (devView && runDir == 'client' ? devViewPatterns : runtimeModPatterns) + sparkModPatterns
-        // without from() patterns it would take the whole mods directory; the patterns are in this from(): in the
-        // each-closure an include would go to the task root and would filter out the sandbox jar as well
-        if (patterns) from(mcModsDir, { CopySpec spec -> spec.include(patterns) } as Action<CopySpec>)
-        into({ "${runDir == 'scenario' ? scenarioDir : project.findProperty(runDir + 'Dir') ?: 'run/' + runDir}/mods" })
-        onlyIf { (sandbox || System.getenv('INCOMING_VISTA')) && runDir == 'scenario' || mcModsDir.isDirectory() }
+        from set
+        into "$dir/mods"
+    }
+    tasks.register("copyShaderPack_${runDir}", Copy) {
+        onlyIf { 'iris' in names }
+        from(configurations.shaderPack) { rename { 'Photon.zip' } }
+        into "$dir/shaderpacks"
     }
 }
 ['client', 'server', 'gametest', 'scenario', 'scenario-sweep', 'scenario-record'].each { copyRuntimeMods(it) }
-tasks.register('copyRuntimeMods_stress', Sync) {
-    from(mcModsDir) { runtimeModPatterns.each { include it } }
-    into "run/stress/mods"
-    onlyIf { mcModsDir.isDirectory() }
-}
-tasks.matching { it.name in ['runStressServer', 'runStressClient'] }.configureEach { dependsOn 'copyRuntimeMods_stress' }
-tasks.matching { it.name == 'runClient' }.configureEach {
-    dependsOn 'copyRuntimeMods_client'
-    // -PhotSwap: the client runs on JetBrains Runtime (enhanced class redefinition); the build itself stays on the toolchain
-    if (project.hasProperty('hotSwap')) javaLauncher = javaToolchains.launcherFor {
+tasks.matching { it.name in ['runClient', 'runClientScenario'] }.configureEach {
+    def run = name == 'runClient' ? 'client' : 'scenario'
+    dependsOn "copyRuntimeMods_$run", "copyShaderPack_$run"
+    // the build itself stays on the toolchain
+    if (hotSwap) javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(21)
         vendor = JvmVendorSpec.JETBRAINS
     }
+    // without Incoming in the set it may not lie on the class path: NeoForge takes any class folder there with a mods.toml for a mod
+    if (run == 'scenario' && sandbox && !('incoming' in sandboxModNames)) classpathProvider.setFrom(files(classpathProvider.from.toList()) - sourceSets.main.output)
 }
 tasks.matching { it.name == 'runServer' }.configureEach { dependsOn 'copyRuntimeMods_server' }
-tasks.matching { it.name == 'runClientScenario' }.configureEach {
-    dependsOn 'copyRuntimeMods_scenario'
-    if (sandbox) dependsOn 'sandboxAgentJar'
-    // without Incoming in the set it may not lie on the class path: NeoForge takes any class folder there with a mods.toml for a mod
-    if (sandbox && !('incoming' in sandboxModNames)) classpathProvider.setFrom(files(classpathProvider.from.toList()) - sourceSets.main.output)
-}
 tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'copyRuntimeMods_gametest' }
 tasks.matching { it.name == 'runScenarioSweep' }.configureEach { dependsOn 'copyRuntimeMods_scenario-sweep' }
 tasks.matching { it.name == 'runScenarioRecord' }.configureEach { dependsOn 'copyRuntimeMods_scenario-record' }
@@ -663,15 +591,6 @@ tasks.withType(JavaCompile).configureEach {
     }
 }
 
-// Hot-swap agent of the effects sandbox (src/sandboxAgent, tools/sandbox.sh): -javaagent of the sandbox client
-tasks.register('sandboxAgentJar', Jar) {
-    archiveBaseName = 'sandbox-agent'
-    archiveVersion = ''
-    destinationDirectory = layout.buildDirectory.dir('sandbox')
-    from(sourceSets.sandboxAgent.output)
-    manifest.attributes('Premain-Class': 'ua.zentix.hotswap.HotswapAgent', 'Can-Redefine-Classes': 'true')
-}
-
 // All classes and resources the sandbox runs (tools/sandbox.sh swap)
 tasks.register('sandboxClasses') {
     dependsOn 'classes', 'strikeLabClasses', 'devtestClasses', ':matter:classes', ':matter:labClasses', ':effects:labClasses', ':sandbox:classes'
@@ -688,7 +607,7 @@ def scenarioMatterJar = tasks.register('scenarioMatterJar', Jar) {
 }
 
 // Test build for the production client (tools/prod_client.py): the mod together with the scenarios from devtest.
-// A separate directory, so that deploy.sh and the release never take it instead of the regular jar.
+// A separate directory, so that the release never takes it instead of the regular jar.
 tasks.register('scenarioJar', Jar) {
     dependsOn tasks.named('jar')
     archiveClassifier = 'scenario'

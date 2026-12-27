@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test dedicated-server configuration (tools/stress.sh, tools/mp_scenario.sh): no LAN advertising.
+"""Test dedicated-server configuration (tools/mp_scenario.sh): no LAN advertising.
 
 NeoForge advertises dedicated servers on the local network by default (advertiseDedicatedServerToLan in
 config/neoforge-server.toml): LanServerPinger holds a UDP socket on 0.0.0.0 and sends the MOTD and port to

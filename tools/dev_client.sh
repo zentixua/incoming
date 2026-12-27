@@ -6,17 +6,18 @@
 # vanilla_display: a shared GPU slot or the CPU, no host window or audio) passes no keyboard input to the game, so the keys
 # go in as files the dev client reads (devtest DevHands, incoming.dev.inbox).
 #
-# A try takes a couple of minutes and the game stays open: `start city --sodium`, then `again`, `probe`, `swap`, `again`, `probe` …
+# A try takes a couple of minutes and the game stays open: `start city --sodium`, then `again`, `probe`, the cure, `stop`, `start` (half a minute), `probe` …
 #
-#   tools/dev_client.sh start <save> [--from <world dir>] [--sodium | --photon] [--size 1280x720] [--sound]
+#   tools/dev_client.sh start <save> [--from <world dir>] [--sodium | --photon | --voxy] [--debug] [--size 1280x720] [--sound]
 #                         copy <world dir> into mod/run/client/saves/<save> once (reflink on btrfs: no extra disk),
 #                         build, launch straight into it (-PquickPlay, -PhotSwap; JDWP on a free loopback port), confirm
 #                         vanilla's one-time warning for a world with experimental settings; returns when the player is in
 #                         the world, HUD hidden (F1). --sound: OpenAL Soft's wave driver writes mod/run/client/audio.wav
-#                         (about 0.7 GB an hour), else no sound. --sodium, --photon: the mod with Sodium alone, or with
-#                         Sodium, Iris and Photon, without Create and Sable, 2560x1600: for speed and the look under a
-#                         shader pack; the card alone (laptop_job.sh --gpu, balanced power), at rest
-#                         30 FPS so that the laptop stays quiet; ends by itself after 30 min without a command
+#                         (about 0.7 GB an hour), else no sound. --sodium, --photon, --voxy: the mod with Sodium alone, or with
+#                         Sodium, Iris and Photon, or with Voxy, without Create and Sable, 2560x1600: for speed and the look
+#                         beside them; the card alone (laptop_job.sh --gpu, balanced power), at rest 30 FPS so that the laptop
+#                         stays quiet; ends by itself after 30 min without a command. Without a debugger, so the numbers are a
+#                         player's; --debug: with one, for hot swap there too
 #   tools/dev_client.sh keep  save the world as it stands now (scene built, chunks made, the eye in place) as its kept copy
 #   tools/dev_client.sh again leave, put the kept copy back, open it: an untouched world in the same running game
 #   tools/dev_client.sh probe '<command>' [--from flash|now] [--seconds 12] [--warm 5] [--profile]
@@ -40,7 +41,8 @@
 #   tools/dev_client.sh diag <key>=<value> …    diagnostics, as the client scenario's diag: steps (devtest
 #                                               DiagSteps: log, ground, f3, key, flashback)
 #   tools/dev_client.sh swap                    Gradle compiles; changed loaded classes are redefined (jdb); changed
-#                                               resources: the F3+T reload, answered when it has finished
+#                                               resources: the F3+T reload, answered when it has finished; changed data
+#                                               (recipes, loot, tags): /reload
 #   tools/dev_client.sh reload                  the F3+T reload alone (resources, the mod's shaders)
 #   tools/dev_client.sh shot <name> [--settle s] F2 after s seconds (default 1: temporal history after a change), the
 #                                               frame to mod/run/client/shots/<name>.png
@@ -54,6 +56,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RUN="$ROOT/mod/run/client"
 DEV="$RUN/dev"
 source "$ROOT/tools/soft_gl.sh"
+source "$ROOT/tools/hotswap.sh"
 # kept worlds live in the main tree: a fresh worktree has them at once
 WORLDS="${INCOMING_WORLDS:-$(cd "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)/mod/run/dev-worlds}"
 TREE_ID=$(tree_id "$ROOT")
@@ -67,9 +70,6 @@ running() {
 }
 since() { awk -v a="$1" -v b="$(date +%s.%N)" 'BEGIN { printf "%.1f", b - a }'; }
 need_running() { running || { echo "dev client is not running (tools/dev_client.sh start)" >&2; exit 1; }; }
-
-# The java a rigLaunch script runs (its jdb redefines classes): the last quoted .../bin/java on its exec line
-rig_java() { sed -n "s/^exec env .* '\([^']*\/bin\/java\)' .*/\1/p" "$1"; }
 
 # One line to the dev client (DevHands: cmd, ui, reload, shot, hud, press, diag, age, skip, watch, smoke), waits for its answer; prints it, code 1 on "error"
 hand() {
@@ -100,33 +100,18 @@ reload() {
 }
 
 swap() {
-  local t0 stamp classes res port out
-  t0=$(date +%s.%N); stamp=$(mktemp -p "$DEV" .swap.XXXX)
-  (cd "$ROOT/mod" && ./gradlew --daemon compileJava compileStrikeLabJava compileDevtestJava processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
-  mapfile -t classes < <(find "$ROOT"/mod/{.,matter,effects}/build/classes/java -name '*.class' -newer "$stamp")
-  res=$(find "$ROOT"/mod/{.,matter,effects}/build/resources -type f -newer "$stamp" 2>/dev/null | wc -l)
-  rm -f "$stamp"
-  if [ ${#classes[@]} -gt 0 ]; then
-    port=$(cat "$DEV/port")
-    local jdb; jdb="$(dirname "$(cat "$DEV/java" 2>/dev/null)")/jdb"
-    [ -x "$jdb" ] || { echo "no jdb beside the client's java ($DEV/java): tools/dev_client.sh stop, then start" >&2; return 3; }
-    # jdb redefines classes the client has loaded; a class not loaded yet loads the new file when first used
-    out=$(for f in "${classes[@]}"; do
-      local name=${f#*/build/classes/java/}; name=${name#*/}; name=${name%.class}; name=${name//\//.}
-      echo "redefine $name $f"
-    done | { cat; echo exit; } | "$jdb" -attach "127.0.0.1:$port" 2>&1)
-    # jdb prints "Initializing jdb" once attached; a refused or failed redefinition names it
-    if ! grep -q 'Initializing jdb' <<< "$out"; then
-      echo "jdb could not attach to 127.0.0.1:$port: $(head -n 2 <<< "$out")" >&2; return 3
-    fi
-    if grep -q -i 'failed\|unsupported\|exception\|error' <<< "$out"; then
-      grep -i 'failed\|unsupported\|exception' <<< "$out" | head -n 5 >&2
-      echo "hot swap refused (a mixin, registration or static initializer): tools/dev_client.sh stop, then start" >&2
-      return 3
-    fi
-  fi
+  [ -n "$(cat "$DEV/port")" ] || { echo "a measured client runs without a debugger: stop, start (or start … --debug for hot swap)" >&2; return 3; }
+  local t0 stamp classes res data
+  t0=$(date +%s.%N); stamp="$DEV/swapping"; touch "$stamp"
+  (cd "$ROOT/mod" && ./gradlew --daemon compileJava compileStrikeLabJava compileDevtestJava processResources processDevtestResources -q --console=plain) || return 2
+  mapfile -t classes < <(changed_since "$DEV/swapped" classes)
+  res=$(changed_since "$DEV/swapped" resources | wc -l); data=$(changed_since "$DEV/swapped" data | wc -l)
+  [ ${#classes[@]} = 0 ] || redefine "$(cat "$DEV/java")" "$(cat "$DEV/port")" "${classes[@]}" || return 3
   [ "$res" -gt 0 ] && { reload || return 1; }
-  echo "swap: classes ${#classes[@]}, resources $res, $(since "$t0") s"
+  # recipes, loot, tags: the game's own /reload
+  [ "$data" -gt 0 ] && { hand "cmd reload" || return 1; }
+  mv "$stamp" "$DEV/swapped"
+  echo "swap: classes ${#classes[@]}, resources $res, data $data, $(since "$t0") s"
 }
 
 shot() {
@@ -170,15 +155,15 @@ probe() {
   touch "$DEV/probe"
   local jfr bin; bin=$(dirname "$(cat "$DEV/java")")
   if [ -n "$profile" ]; then
-    "$bin/jcmd" "$(cat "$DEV/pid")" JFR.start name=incoming settings=default disk=true maxage=5m > "$DEV/jcmd.log" 2>&1 || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
+    "$bin/jcmd" "$(cat "$DEV/pid")" JFR.start name=probe settings=default disk=true maxage=5m > "$DEV/jcmd.log" 2>&1 || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
   fi
-  hand "fps $zero $seconds $warm $cmd" $((600 + ${seconds%.*})) || { [ -z "$profile" ] || "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=incoming >/dev/null 2>&1; return 1; }
+  hand "fps $zero $seconds $warm $cmd" $((600 + ${seconds%.*})) || { [ -z "$profile" ] || "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=probe >/dev/null 2>&1; return 1; }
   csv=$(find "$RUN/fps" -name '*.csv' -newer "$DEV/probe" 2>/dev/null | tail -n 1)
   [ -n "$csv" ] || { echo "the frame times were not written: $RUN/logs/latest.log" >&2; return 1; }
   echo "code $(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD || echo ' and local edits'), $(cat "$DEV/view"), frames: $csv, $(since "$t0") s"
   [ -n "$profile" ] || return 0
   jfr="${csv%.csv}.jfr"
-  "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=incoming "filename=$jfr" > "$DEV/jcmd.log" 2>&1 && [ -s "$jfr" ] || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
+  "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=probe "filename=$jfr" > "$DEV/jcmd.log" 2>&1 && [ -s "$jfr" ] || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
   "$bin/java" "$ROOT/tools/FrameProfile.java" "$jfr" "$csv" 2>/dev/null
 }
 
@@ -203,13 +188,14 @@ film() {
 set_option() { grep -v "^$1:" "$RUN/options.txt" > "$RUN/options.new"; echo "$1:$2" >> "$RUN/options.new"; mv "$RUN/options.new" "$RUN/options.txt"; }
 
 start() {
-  local save=$1 from= size= sound= view= port t0 gpu=; shift
+  local save=$1 from= size= sound= view= debug= port= t0 gpu=; shift
   while [ $# -gt 0 ]; do
     case "$1" in
       --from) from=$2; shift ;;
       --size) size=$2; shift ;;
       --sound) sound=1 ;;
-      --sodium|--photon) view=${1#--} ;;
+      --sodium|--photon|--voxy) view=${1#--} ;;
+      --debug) debug=1 ;;
       *) echo "unknown parameter: $1" >&2; exit 2 ;;
     esac
     shift
@@ -245,20 +231,19 @@ start() {
   else
     printf '[general]\ndrivers = null\n' > "$DEV/alsoft.conf"
   fi
-  export INCOMING_DEV_VIEW=$view
+  case "$view" in
+    sodium) export INCOMING_BESIDE=sodium ;;
+    photon) export INCOMING_BESIDE=sodium,iris ;;
+    voxy) export INCOMING_BESIDE=sodium,voxy,roxy,forgified-fabric-api ;;
+    *) unset INCOMING_BESIDE ;;
+  esac
   echo "$view" > "$DEV/asked"
   echo "${view:-Create, Sable and Aeronautics} beside the mod, $size" > "$DEV/view"
   if [ -n "$view" ]; then
     local o; for o in renderDistance:12 maxFps:30 enableVsync:false particles:0 fullscreen:false; do set_option "${o%%:*}" "${o#*:}"; done
-    mkdir -p "$RUN/config" "$RUN/shaderpacks"
-    printf 'enableShaders=false\ndisableUpdateMessage=true\n' > "$RUN/config/iris.properties"
-    if [ "$view" = photon ]; then
-      local packs pack; packs="$(python3 "$ROOT/tools/paths.py" MC)/shaderpacks"
-      pack=$(ls "$packs" 2>/dev/null | grep -i '^photon.*\.zip$' | sort -V | tail -n 1)
-      [ -n "$pack" ] || { echo "no Photon in $packs" >&2; exit 2; }
-      cp "$packs/$pack" "$RUN/shaderpacks/"
-      printf 'enableShaders=true\nshaderPack=%s\ndisableUpdateMessage=true\n' "$pack" > "$RUN/config/iris.properties"
-    fi
+    mkdir -p "$RUN/config"
+    # (Photon.zip comes from Gradle with the mods)
+    printf 'enableShaders=%s\nshaderPack=Photon.zip\ndisableUpdateMessage=true\n' "$([ "$view" = photon ] && echo true || echo false)" > "$RUN/config/iris.properties"
     [ -z "${INCOMING_CPU_ONLY:-}" ] && [ -e /dev/nvidia0 ] && command -v kwin_wayland >/dev/null && gpu=1
   fi
   # the unit's ceiling: a real map with Create's renderers peaked above heap + 2 GB (the sandbox's soft ceiling) at load
@@ -267,21 +252,18 @@ start() {
   local cap_mb=$INCOMING_JOB_MEM
   case "$cap_mb" in *[gG]) cap_mb=$(( ${cap_mb%?} * 1024 )) ;; *[mM]) cap_mb=${cap_mb%?} ;; esac
   if [ -n "$gpu" ]; then
-    # the client alone on the card. The collector is the JVM's own, as most players have it: hot swap of new methods and
-    # lambdas works with it and not with ZGC (INCOMING_CLIENT_JVM="-XX:+UseZGC -XX:+ZGenerational": then only of method bodies)
+    # the client alone on the card; the collector is the JVM's own, as most players have it (another: INCOMING_CLIENT_JVM)
     export INCOMING_CLIENT_HEAP=12288m INCOMING_CLIENT_JVM="-Xms6144m ${INCOMING_CLIENT_JVM:-}" INCOMING_JOB_MEM=20G
   else
     soft_mem_ok "$cap_mb" || exit 75
     soft_gl_env
   fi
-  port=$(python3 "$ROOT/tools/free_port.py")
-  (cd "$ROOT/mod" && ./gradlew --daemon rigLaunch -PrigRun=runClient -PrigOut=dev-client "-PquickPlay=$save" "-PhotSwap=$port" \
+  touch "$DEV/swapped"
+  # speed is measured without a debugger, as every modder does; --debug: that client with hot swap
+  local debugger=()
+  [ -n "$view" ] && [ -z "$debug" ] || { port=$(python3 "$ROOT/tools/free_port.py"); debugger=("-PhotSwap=$port"); }
+  (cd "$ROOT/mod" && ./gradlew --daemon rigLaunch -PrigRun=runClient -PrigOut=dev-client "-PquickPlay=$save" -PdevInbox "${debugger[@]}" \
       "-PclientSize=$size" -q --console=plain) || exit 1
-  # Gradle takes the mods by pattern and says nothing of one that is not there
-  if [ -n "$view" ]; then
-    compgen -G "$RUN/mods/sodium-neoforge-*.jar" >/dev/null && { [ "$view" = sodium ] || compgen -G "$RUN/mods/iris-neoforge-*.jar" >/dev/null; } \
-      || { echo "Sodium or Iris is missing in the instance's mods (tools/paths.py MODS)" >&2; exit 2; }
-  fi
   echo "built: $(since "$t0") s"
   echo "$port" > "$DEV/port"; echo "$save" > "$DEV/save"
   rig_java "$ROOT/mod/build/rig/dev-client.sh" > "$DEV/java"
@@ -300,7 +282,12 @@ EOF
   local job=$!; echo $job > "$DEV/queued"
   no_user_manager && job_pid_write "$DEV/job.pid" $job
   # the unit exists once laptop_job.sh passed its admission lock; a refusal ends the job first
-  until running; do kill -0 $job 2>/dev/null || { cat "$DEV/job.log" >&2; exit 1; }; sleep 0.2; done
+  local waited=0
+  until running; do
+    kill -0 $job 2>/dev/null || { cat "$DEV/job.log" >&2; exit 1; }
+    waited=$((waited + 1)); [ $waited = 25 ] && [ -n "$gpu" ] && echo "waiting for the card: $("$ROOT/tools/gpu_lease.sh" status 2>&1 | head -n 2 | tr '\n' ' ')"
+    sleep 0.2
+  done
   # in the world with all in view built, vanilla's warning for a world with experimental settings pressed, HUD hidden
   hand ready 900 || { tail -n 30 "$DEV/job.log" "$RUN/logs/latest.log" >&2; stop >&2; exit 1; }
   if [ -n "$view" ]; then hand cap >/dev/null; fi
@@ -354,7 +341,8 @@ run_gpu() {
     sleep 5
   done
   wait $pc; local code=$?
-  rm -f "$DEV/lease"  # laptop_job.sh gives the lease back itself
+  # a game that ended by itself leaves the card to the next one at once
+  rm -f "$DEV/lease"; "$ROOT/tools/gpu_lease.sh" release >/dev/null 2>&1
   return $code
 }
 

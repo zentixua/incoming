@@ -35,4 +35,4 @@ and packs follow as in steps 4 and 5; step 6 and the README line do not apply.
   any pre-release label: a release is plain X.Y.Z).
 - CI step `Version label` (`release_checks.py version-label`) fails while a released `X.Y.Z` labels changed mod sources.
 - Create, Sable and Aeronautics are pinned in the pack: a new version of them is a PR in open-skies-friends together
-  with the pins here (`gradle.properties`, `tools/fetch_runtime_mods.py`).
+  with the pins here (`gradle.properties`, `otherMods` in `build.gradle`).

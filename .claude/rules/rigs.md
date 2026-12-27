@@ -9,7 +9,6 @@ paths:
   - "tools/rig_*"
   - "tools/test_rig_procs.sh"
   - "tools/free_port.py"
-  - "tools/stress.sh"
   - "tools/mp_scenario.sh"
   - "tools/prod_client.py"
   - "tools/x11_record.py"
@@ -21,12 +20,12 @@ paths:
   - "tools/{media,clips,replayscan}/**"
   - "tools/trailer/record.sh"
   - "mod/src/devtest/java/ua/zentix/incoming/rig/**"
-  - "mod/src/devtest/java/ua/zentix/incoming/stress/**"
 ---
 
 # Rigs: laptop jobs, GPU lease, isolation, multiplayer, a copy of a player's pack
 
-Commands and catalogs: skill `client-runs`.
+Everyday starts of the game: skill `client-runs`; they call these scripts themselves.
+A long job started by an agent, a waiter in the card's queue too, needs a unit of its own (`systemd-run --user`): the agent's turn takes its children with it.
 
 ## Laptop jobs and memory (`tools/laptop_job.sh`)
 - Heavy laptop jobs go through `laptop_job.sh`: its own temporary systemd service (not in the Claude group), the laptop
@@ -130,14 +129,8 @@ Commands and catalogs: skill `client-runs`.
 - `tools/stray_clients.sh` only reports (job units whose caller is gone, sandboxes and dev clients idle past the limit,
   other jobs over 12 h, client JVMs whose wrapper is gone; exit 1 when any): stopping a stray is its owner's call.
 
-## Stress rig and measurement server
-- `tools/stress.sh` (`MODS=run/ci-mods` in the cloud): server and three clients on 4 cores/16 GB; JVM limits in
-  `build.gradle` (else the kernel kills a client). `INCOMING_RIG_JVM=artem` uses Artem's server JVM (8 GB, generational
-  ZGC; only where memory permits); the collector is in the "server started" line. For ticks > 0.5 s the director logs
-  the server stack: 35 s ticks in the cloud come from Sable (`PhysicsChunkTicketManager` loads chunks synchronously)
-  while generation waits in the queue.
-- Server without a panel: `./gradlew runServer -PserverDir=run/<name> -PmcModsDir=run/ci-mods` (after
-  `tools/fetch_runtime_mods.py`), `advertiseDedicatedServerToLan=false`, RCON for commands. `forceload add` only queues
+## Measurement server
+- `./gradlew runServer -PserverDir=run/<name>` with `advertiseDedicatedServerToLan=false`, RCON for commands. `forceload add` only queues
   tickets: wait with `execute if loaded`.
 - Slow-line test without sudo: one user+network namespace (`unshare -U -n --map-user=$(id -u) --map-group=$(id -g)
   --keep-caps`, inside a `laptop_job.sh` unit) holds the `rigLaunch` server and client; `tc` shapes loopback (`prio`
