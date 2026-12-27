@@ -17,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.Keys;
 import ua.zentix.incoming.client.hud.FirstUseHints;
@@ -27,6 +26,7 @@ import ua.zentix.incoming.client.map.MapSymbols;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.client.screen.NuclearHold;
 import ua.zentix.incoming.client.screen.Order;
+import ua.zentix.incoming.client.ui.KeyHints;
 import ua.zentix.incoming.client.ui.Ui;
 import ua.zentix.incoming.nuclear.model.ImpactPreview;
 import ua.zentix.incoming.strike.WeaponType;
@@ -80,7 +80,7 @@ final class ScopeHud {
         weapons(g, order.weapon(), cx, bar);
         if (nuclear && aim != null) inset(g, p, aim, order.seconds(p.position(), aim), h);
         if (FirstUseHints.offers(KEYS_HINT, KEYS_TIMES)) {
-            keys(g, mc.font, order, w, h);
+            keys(g, order);
             if (raised == 40) FirstUseHints.offered(KEYS_HINT, KEYS_TIMES);
         }
     }
@@ -176,41 +176,10 @@ final class ScopeHud {
         g.disableScissor();
     }
 
-    private static void keys(GuiGraphics g, Font font, Order order, int w, int h) {
-        int x = w - Ui.MARGIN, y = h - 3 * 15 - 1;
-        boolean click = Keys.FIRE.getKey().getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE && Keys.FIRE.getKey().getValue() == GLFW.GLFW_MOUSE_BUTTON_LEFT;
-        Component fire = Component.translatable(order.nuclear() ? "incoming.scope.key.hold" : "incoming.scope.key.fire");
-        int at = x - font.width(fire);
-        g.drawString(font, fire, at, y, Ui.WHITE);
-        if (click) mouse(g, at - 14, y - 1, false);
-        else cap(g, font, Keys.FIRE.getTranslatedKeyMessage(), at - 8, y);
-        line(g, font, "Shift", order.nuclear() ? "incoming.scope.key.yield" : "incoming.scope.key.count", x, y + 15);
-        if (!order.nuclear() || order.spec().warhead().chooseBurst())
-            line(g, font, "Ctrl", order.nuclear() ? "incoming.scope.key.burst" : "incoming.scope.key.spread", x, y + 30);
-    }
-
-    private static void line(GuiGraphics g, Font font, String key, String does, int x, int y) {
-        Component text = Component.translatable(does);
-        int at = x - font.width(text);
-        g.drawString(font, text, at, y, Ui.WHITE);
-        mouse(g, at - 14, y - 1, true);
-        cap(g, font, Component.literal(key), at - 20, y);
-    }
-
-    /** Key cap with its right edge at {@code x}. */
-    private static void cap(GuiGraphics g, Font font, Component name, int x, int y) {
-        int w = font.width(name) + 5;
-        g.fill(x - w - 1, y - 3, x + 1, y + 10, Ui.BLACK);
-        g.fill(x - w, y - 2, x, y + 9, 0xFF6C6E71);
-        g.fill(x - w + 1, y - 1, x, y + 9, 0xFF4A4C4F);
-        g.drawString(font, name, x - w + 3, y, Ui.WHITE);
-    }
-
-    /** Mouse: the left button or the wheel is what the line is about. */
-    private static void mouse(GuiGraphics g, int x, int y, boolean wheel) {
-        g.fill(x - 1, y - 1, x + 7, y + 10, Ui.BLACK);
-        g.fill(x, y, x + 6, y + 9, 0xFF8E9195);
-        if (wheel) g.fill(x + 2, y + 1, x + 4, y + 4, Ui.WHITE);
-        else g.fill(x, y, x + 3, y + 4, Ui.WHITE);
+    private static void keys(GuiGraphics g, Order order) {
+        KeyHints.Hint fire = KeyHints.Hint.of(Keys.FIRE, order.nuclear() ? "incoming.scope.key.hold" : "incoming.scope.key.fire"),
+                much = KeyHints.Hint.wheel("Shift", order.nuclear() ? "incoming.scope.key.yield" : "incoming.scope.key.count");
+        if (order.nuclear() && !order.spec().warhead().chooseBurst()) KeyHints.draw(g, fire, much);
+        else KeyHints.draw(g, fire, much, KeyHints.Hint.wheel("Ctrl", order.nuclear() ? "incoming.scope.key.burst" : "incoming.scope.key.spread"));
     }
 }

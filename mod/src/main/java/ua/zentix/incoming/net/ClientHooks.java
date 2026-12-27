@@ -40,6 +40,8 @@ public interface ClientHooks {
 
     default void nuclearReview(S2C.NuclearReview p) {}
 
+    default void secondKey(S2C.SecondKey p) {}
+
     default void cleared(S2C.Cleared p) {}
 
     default void nukeApproach(S2C.NukeApproach p) {}

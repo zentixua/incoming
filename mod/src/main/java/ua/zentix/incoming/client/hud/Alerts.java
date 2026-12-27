@@ -1,23 +1,16 @@
 package ua.zentix.incoming.client.hud;
 
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.sound.Sources;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.strike.WeaponType;
 
 /**
- * Alert for those under attack: sirens on both sides of the city and flashing text above the hotbar.
+ * Alert for those under attack: sirens on both sides of the city; the words are a boss bar ({@link BossBars}).
  * Each player has their own siren with 26 s memory (recording length): no second siren over it, but text updates.
- * Also the salvo progress line for the player who launched it.
+ * Also how much of the player's own salvo has left, for {@link FlightList}.
  */
 public final class Alerts {
     private static final int SIREN_MEMORY = 530;
@@ -34,7 +27,7 @@ public final class Alerts {
 
     public static void siren(S2C.Siren p) {
         boolean missile = p.kind() == S2C.Siren.MISSILE;
-        banner = Component.translatable(missile ? "incoming.alert.missile" : "incoming.alert.air_raid").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        banner = Component.translatable(missile ? "incoming.alert.missile" : "incoming.alert.air_raid");
         bannerLeft = BANNER_TICKS;
         if (ticks - lastSiren < SIREN_MEMORY) return;
         lastSiren = ticks;
@@ -70,36 +63,17 @@ public final class Alerts {
         salvoLeft = 0;
     }
 
-    /** Alert text (flashing) and salvo progress above the hotbar, at actionbar height. */
-    public static void render(GuiGraphics g, DeltaTracker delta) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui) return;
-        Font font = mc.font;
-        int cx = g.guiWidth() / 2;
-        int y = g.guiHeight() - 72;
-        if (bannerLeft > 0) {
-            double t = TickTime.at(ticks, delta.getGameTimeDeltaPartialTick(false));
-            float pulse = 0.55f + 0.45f * Mth.sin((float) (t * 0.45 % Mth.TWO_PI));
-            int alpha = (int) (255 * Math.min(1, bannerLeft / 20f) * pulse);
-            if (alpha > 8) {
-                g.pose().pushPose();
-                g.pose().translate(cx, y, 0);
-                g.pose().scale(1.5f, 1.5f, 1);
-                g.drawString(font, banner, -font.width(banner) / 2, 0, (alpha << 24) | 0xFF3030);
-                g.pose().popPose();
-            }
-            y -= 16;
-        }
-        if (salvoLeft > 0 && salvoTotal > 0) {
-            Component line = salvoFired >= salvoTotal
-                    ? Component.translatable("incoming.salvo.done").withStyle(ChatFormatting.GRAY)
-                    : Component.translatable("incoming.hud.salvo", weaponName(), salvoFired, salvoTotal).withStyle(ChatFormatting.YELLOW);
-            g.drawString(font, line, cx - font.width(line) / 2, y, 0xFFFFFFFF);
-        }
+    /** Share of the alarm's time left, 0 with none; what it says. */
+    static float raid() {
+        return bannerLeft / (float) BANNER_TICKS;
     }
 
-    private static Component weaponName() {
-        WeaponType[] w = WeaponType.values();
-        return salvoWeapon >= 0 && salvoWeapon < w.length ? w[salvoWeapon].displayName() : Component.empty();
+    static Component words() {
+        return banner;
+    }
+
+    /** Rounds of a running salvo of {@code weapon} that have not left yet. */
+    static int waiting(WeaponType weapon) {
+        return salvoLeft > 0 && salvoWeapon == weapon.id() ? Math.max(0, salvoTotal - salvoFired) : 0;
     }
 }

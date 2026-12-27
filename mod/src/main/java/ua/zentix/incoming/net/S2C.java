@@ -4,6 +4,9 @@ import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -26,6 +29,34 @@ import java.util.UUID;
 /** Server → client: events only; client builds everything visible/audible (particles, delayed sound, shake). */
 public final class S2C {
     private S2C() {}
+
+    /**
+     * A nuclear launch that waits for a second key, to its owner and to those near enough to turn it; repeated every second.
+     *
+     * @param who      the launching player
+     * @param what     weapon and yield
+     * @param left     ticks left to turn it; 0: the wait is over
+     * @param window   the whole wait, ticks
+     * @param distance how near the second player has to be, blocks
+     * @param mine     the receiver is the launching player
+     */
+    public record SecondKey(Component who, Component what, int left, int window, int distance, boolean mine) implements CustomPacketPayload {
+        public static final SecondKey OVER = new SecondKey(Component.empty(), Component.empty(), 0, 0, 0, false);
+        public static final Type<SecondKey> TYPE = new Type<>(Incoming.id("second_key_wait"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SecondKey> CODEC = StreamCodec.composite(
+                ComponentSerialization.TRUSTED_STREAM_CODEC, SecondKey::who, ComponentSerialization.TRUSTED_STREAM_CODEC, SecondKey::what,
+                ByteBufCodecs.VAR_INT, SecondKey::left, ByteBufCodecs.VAR_INT, SecondKey::window, ByteBufCodecs.VAR_INT, SecondKey::distance,
+                ByteBufCodecs.BOOL, SecondKey::mine, SecondKey::new);
+
+        public boolean over() {
+            return left <= 0;
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
 
     /** Server-approved order snapshot. This is a review, not a claim of prepared terrain/LOD readiness. */
     public record NuclearReview(UUID id, C2S.Fire order, Vec3 target, float visibility, float scale, boolean finished) implements CustomPacketPayload {

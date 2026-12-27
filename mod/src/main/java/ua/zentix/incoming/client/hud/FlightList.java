@@ -24,8 +24,28 @@ public final class FlightList {
 
     private FlightList() {}
 
-    /** @param progress share of the way behind each, 0..1 */
-    public record Kind(WeaponType weapon, int count, double seconds, double[] progress) {}
+    /** @param seconds to the first one's arrival, NaN: not shown. @param progress share of the way behind each, 0..1 */
+    public record Kind(WeaponType weapon, Component name, double seconds, double[] progress) {
+        static Kind of(WeaponType weapon, int count, double seconds, double[] progress) {
+            return new Kind(weapon, count > 1 ? Component.translatable("incoming.map.flights", brief(weapon), count) : brief(weapon), seconds, progress);
+        }
+    }
+
+    private static Component brief(WeaponType weapon) {
+        return weapon == WeaponType.MISSILE ? Component.translatable("incoming.map.flights.missile") : weapon.displayName();
+    }
+
+    /** One round alone: which of its kind it is. */
+    public static Kind one(ClientFlights.Tracked f, float partial) {
+        int all = Alerts.waiting(f.weapon()), number = 1;
+        for (ClientFlights.Tracked o : ClientFlights.all()) {
+            if (o.weapon() != f.weapon()) continue;
+            all++;
+            if (o.number < f.number) number++;
+        }
+        Component name = all > 1 ? Component.translatable("incoming.map.flights", brief(f.weapon()), Component.translatable("incoming.map.count", number, all)) : brief(f.weapon());
+        return new Kind(f.weapon(), name, Double.NaN, new double[]{f.progress(partial)});
+    }
 
     /** At most three kinds fit; the ICBM first. */
     public static List<Kind> kinds() {
@@ -35,12 +55,12 @@ public final class FlightList {
         List<S2C.NukeWarning> icbms = icbms();
         if (!icbms.isEmpty() && mc.level != null) {
             long now = mc.level.getGameTime();
-            kinds.add(new Kind(WeaponType.NUKE, icbms.size(), icbms.stream().mapToDouble(w -> Math.max(0, w.detonateTime() - now - (double) partial) / 20).min().orElse(0),
+            kinds.add(Kind.of(WeaponType.NUKE, icbms.size(), icbms.stream().mapToDouble(w -> Math.max(0, w.detonateTime() - now - (double) partial) / 20).min().orElse(0),
                     icbms.stream().mapToDouble(w -> Mth.clamp((now - w.launchTime() + (double) partial) / Math.max(1, w.detonateTime() - w.launchTime()), 0, 1)).toArray()));
         }
         Map<WeaponType, List<ClientFlights.Tracked>> by = new LinkedHashMap<>();
         for (ClientFlights.Tracked f : ClientFlights.all()) by.computeIfAbsent(f.weapon(), w -> new ArrayList<>()).add(f);
-        by.forEach((w, group) -> kinds.add(new Kind(w, group.size(), group.stream().mapToDouble(f -> f.etaSeconds(partial)).min().orElse(0),
+        by.forEach((w, group) -> kinds.add(Kind.of(w, group.size() + Alerts.waiting(w), group.stream().mapToDouble(f -> f.etaSeconds(partial)).min().orElse(0),
                 group.stream().mapToDouble(f -> f.progress(partial)).toArray())));
         return kinds.size() > KINDS ? kinds.subList(0, KINDS) : kinds;
     }
@@ -58,10 +78,8 @@ public final class FlightList {
         int x0 = x + 19, x1 = x + w;
         for (Kind k : kinds) {
             WeaponView.draw(g, k.weapon, x, y - 1, 16, 16, true);
-            Component kind = k.weapon == WeaponType.MISSILE ? Component.translatable("incoming.map.flights.missile") : k.weapon.displayName();
-            Component name = k.count > 1 ? Component.translatable("incoming.map.flights", kind, k.count) : kind;
-            Component eta = Ui.time(k.seconds);
-            g.drawString(font, font.plainSubstrByWidth(name.getString(), x1 - x0 - font.width(eta) - 4), x0, y, Ui.WHITE);
+            Component eta = Double.isNaN(k.seconds) ? Component.empty() : Ui.time(k.seconds);
+            g.drawString(font, font.plainSubstrByWidth(k.name.getString(), x1 - x0 - font.width(eta) - 4), x0, y, Ui.WHITE);
             g.drawString(font, eta, x1 - font.width(eta), y, Ui.WHITE);
             g.fill(x0, y + 11, x1, y + 14, Ui.BLACK);
             g.fill(x0 + 1, y + 12, x1 - 1, y + 13, 0xFFC8CACD);
