@@ -80,8 +80,8 @@ void main() {
         uint l = f.n[12 + i / 2] >> ((i & 1) * 16);
         float block = float(l & 255u), sky = float(l >> 8 & 255u);
         if ((flags & 8u) != 0u) block = 240;
-        sky = min(240, mix(sky, max(sky, 215), o.look.x));
-        block = min(240, block * (1 - .8 * o.look.x));
+        sky = min(240., mix(sky, max(sky, 215.), o.look.x));
+        block = min(240., block * (1 - .8 * o.look.x));
         corners[to] = floatBitsToUint(p[i].x);
         corners[to + 1u] = floatBitsToUint(p[i].y);
         corners[to + 2u] = floatBitsToUint(p[i].z);

@@ -39,7 +39,8 @@ float floorAt(vec3 p, float other) {
 }
 
 vec4 lawAt(float d) {
-    float a = clamp(d / range * (law.length() - 1), 0, law.length() - 1.001);
+    // all floats: NVIDIA takes no int between two of them
+    float last = float(law.length() - 1), a = clamp(d / range * last, 0., last - .001);
     return mix(law[int(a)], law[int(a) + 1], fract(a));
 }
 
@@ -49,16 +50,16 @@ struct Flight { vec3 move; vec3 speed; vec3 axis; float spin; };
 Flight flight(Slab s, float t, vec4 w, vec3 away, float up, float g) {
     float k = s.blow.y * s.blow.z * force, U = w.y, tp = w.z;
     float hit = 2 * w.w * .035 * k, a = .5 * 1.2 * 1.3 * k * U * U;
-    float x = min(t / tp, 1), e = exp(-2 * x);
+    float x = min(t / tp, 1.), e = exp(-2 * x);
     float V = a * tp * (e * (-.5 * x * x + .5 * x - .25) + .25), D = a * tp * tp * (e * (.25 * x * x + .125) - .125 + .25 * x);
-    D += V * max(0, t - tp);
+    D += V * max(0., t - tp);
     float v = hit + V, c = 1 / (1 + v / (.8 * min(U, FASTEST) + .1));
     vec3 side = vec3(s.wild.x, 0, s.wild.z);
     Flight f;
     f.move = away * (hit * t + D) * c + side * (hit * t + D) * c * .22 + vec3(0, up * t - .5 * g * t * t, 0);
     f.speed = (away + side * .22) * v * c + vec3(0, up - g * t, 0);
     f.axis = normalize(cross(vec3(0, 1, 0), away) + s.wild.xyz * .7 + vec3(1e-3));
-    f.spin = (.12 + .16 * v * c / max(1, s.at.w * .5)) * (s.own.x > .25 ? 1 : -.6);
+    f.spin = (.12 + .16 * v * c / max(1., s.at.w * .5)) * (s.own.x > .25 ? 1 : -.6);
     return f;
 }
 
@@ -85,17 +86,17 @@ void main() {
     // how violent: from a house that sinks where it stands to one that is blown off its place
     Flight f0 = flight(s, .3, w, away, 0, 0);
     float v = length(f0.speed);
-    float g = G * mix(.62, 1, smoothstep(2, 9, v)), up = v * (.05 + .22 * max(0, s.wild.y + (s.own.w - .5) * .6)) * s.blow.z;
+    float g = G * mix(.62, 1., smoothstep(2., 9., v)), up = v * (.05 + .22 * max(0., s.wild.y + (s.own.w - .5) * .6)) * s.blow.z;
     // when the slab comes down on what lies below, or cracks before
     float h = middle.y - s.own.z * .8 - floorAt(middle + away * v * .5, fallback);
-    float down = (up + sqrt(max(0, up * up + 2 * g * max(0, h)))) / g;
+    float down = (up + sqrt(max(0., up * up + 2 * g * max(0., h)))) / g;
     float cracks = glass ? 0 : .22 + s.own.w * 1.3 / (1 + v * .12);
     float whole = min(down, cracks);
     Flight f = flight(s, min(t, whole), w, away, up, g);
     float ts = min(t, whole);
     vec4 q = quat(f.axis, f.spin * ts * ts / (ts + .25));
     vec3 arm = turn(q, p.at.xyz - s.at.xyz);
-    o.look.x = clamp(t * 2.5, 0, 1);
+    o.look.x = clamp(t * 2.5, 0., 1.);
     if (t < whole) {
         o.at = vec4(middle + f.move + arm, 1);
         o.turn = q;
@@ -116,8 +117,8 @@ void main() {
     float rest = mix(p.at.w, p.own.w, .25);
     float lands = 0;
     for (int n = 0; n < 3; n++) {
-        float drop = max(0, from.y - rest - floorAt(from + go * lands, fallback));
-        lands = (go.y + sqrt(max(0, go.y * go.y + 2 * G * drop))) / G;
+        float drop = max(0., from.y - rest - floorAt(from + go * lands, fallback));
+        lands = (go.y + sqrt(max(0., go.y * go.y + 2 * G * drop))) / G;
     }
     lands = max(lands, .01);
     float a = min(u, lands);
@@ -126,14 +127,14 @@ void main() {
     float stays = glass ? .3 : 1.4 + 2.6 * hash(seed, 6);
     if (u > lands) {
         // one low bounce, then it slides to a stop
-        float hits = max(0, G * lands - go.y), hop = .2 * hits * hash(seed, 7), air = 2 * hop / G, b = min(u - lands, air);
+        float hits = max(0., G * lands - go.y), hop = .2 * hits * hash(seed, 7), air = 2 * hop / G, b = min(u - lands, air);
         vec3 lies = at + vec3(go.x, 0, go.z) * (.4 * air + .0625);
         at += vec3(go.x, 0, go.z) * .4 * b + vec3(0, hop * b - .5 * G * b * b, 0);
-        float slide = max(0, u - lands - air);
+        float slide = max(0., u - lands - air);
         at += vec3(go.x, 0, go.z) * .25 * (1 - exp(-4 * slide)) / 4;
         angle += spin * .6 * (b + (1 - exp(-6 * slide)) / 6);
         // slid over an edge: down to what is below, never left in the air
-        float below = max(0, at.y - rest - floorAt(lies, fallback));
+        float below = max(0., at.y - rest - floorAt(lies, fallback));
         at.y -= min(below, .5 * G * slide * slide);
         // the ruin under it is the true one: what lies on it goes down into it under the dust
         float over = slide - stays;
@@ -142,6 +143,6 @@ void main() {
     }
     o.at = vec4(at, 2);
     o.turn = mul(quat(axis, angle), q);
-    if (glass) o.look.y = max(.45, 1 - .55 * min(1, u * 4));
+    if (glass) o.look.y = max(.45, 1 - .55 * min(1., u * 4));
     poses[i] = o;
 }

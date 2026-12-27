@@ -94,6 +94,7 @@ public final class Sweep {
     private int cornerStore, drawStore, array, indices, words;
     private int pieceProgram, faceProgram;
     private boolean pack, freed;
+    private static boolean broken;
     private final Map<String, Integer> places = new HashMap<>();
     /**
      * presentation: how much more of the blow a wall takes than a wall of whole blocks would. A block of wall stands for one a third as
@@ -126,6 +127,8 @@ public final class Sweep {
         GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, MAP, MAP, GL11C.GL_RED, GL11C.GL_FLOAT, none);
         MemoryUtil.memFree(none);
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, was);
+        // a driver may take seconds over a program it sees for the first time: now, not at the blow
+        ready();
     }
 
     private static void unpack() {
@@ -158,7 +161,7 @@ public final class Sweep {
 
     /** {@code null}: no room for it, it goes as if there were no pieces. */
     public @Nullable Batch add(Cut c) {
-        if (faces + c.count() > FACES || pieces + c.pieces.length / Cut.PIECE > PIECES || slabs + c.slabs.length / Cut.SLAB > SLABS) return null;
+        if (broken || faces + c.count() > FACES || pieces + c.pieces.length / Cut.PIECE > PIECES || slabs + c.slabs.length / Cut.SLAB > SLABS) return null;
         Batch b = new Batch(c);
         put(slabStore, (long) slabs * Cut.SLAB * 4, c.slabs);
         put(pieceStore, (long) pieces * Cut.PIECE * 4, c.pieces);
@@ -188,6 +191,7 @@ public final class Sweep {
 
     private int program(String name) {
         String text;
+        long began = System.nanoTime();
         try (InputStream in = Sweep.class.getResourceAsStream("/assets/zentix_effects/shaders/sweep/" + name + ".csh")) {
             if (in == null) throw new IllegalStateException("no shader sweep/" + name);
             text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -203,19 +207,28 @@ public final class Sweep {
         GL20C.glLinkProgram(id);
         GL20C.glDeleteShader(s);
         if (GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException("sweep/" + name + ": " + GL20C.glGetProgramInfoLog(id));
+        Base.LOG.info("Sweep: {} built in {} ms", name, (System.nanoTime() - began) / 1_000_000);
         return id;
     }
 
     /** What the pieces are drawn with depends on whether a pack draws the world. */
-    private void ready() {
+    private boolean ready() {
         boolean now = ShaderPack.on();
-        if (array != 0 && now == pack && !anew) return;
+        if (broken) return false;
+        if (array != 0 && now == pack && !anew) return true;
         anew = false;
         if (array != 0) freeDraw();
         pack = now;
         places.clear();
-        pieceProgram = program("piece");
-        faceProgram = program("face");
+        try {
+            pieceProgram = program("piece");
+            faceProgram = program("face");
+        } catch (IllegalStateException e) {
+            // a driver that will not take them: things break without pieces, the game goes on
+            broken = true;
+            Base.LOG.error("Pieces before the wave are off", e);
+            return false;
+        }
         VertexFormat format = DefaultVertexFormat.BLOCK;
         if (pack) try {
             format = (VertexFormat) Class.forName("net.irisshaders.iris.vertices.IrisVertexFormats").getField("TERRAIN").get(null);
@@ -237,6 +250,7 @@ public final class Sweep {
         MemoryUtil.memFree(i);
         GlStateManager._glBindVertexArray(0);
         BufferUploader.invalidate();
+        return true;
     }
 
     private int at(int program, String name) {
@@ -276,7 +290,7 @@ public final class Sweep {
             took = System.nanoTime() - began;
             return;
         }
-        ready();
+        if (!ready()) return;
         int before = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, drawStore);
         GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[] {0, 1, 0, 0, 0, 0});
