@@ -25,7 +25,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
   light's nodes over 30 m, from 10 m a crossfade) are solid bodies of round knobs on film, and have the light of such a body:
   - A knob is lit by its slope (`KNOB`, `NEAR_`): towards the sun where the sun comes, towards the sky in the shade. Compared with a place a knob away, light and shade fell in patches, as on cotton wool.
     It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob. A young cap has half of that light (`ripe`): its skin is still whole, and by all of it the cap was a hide of two colours.
-  - In the shade what is turned to the sky takes up to 3.4 times its light (`SHADED`, presentation): dark smoke there is darker than the air before it is light, so its knobs were all there and the face looked flat.
+  - In the shade what is turned to the sky takes up to 5 times its light (`SHADED`, presentation): dark smoke there is darker than the air before it is light, so its knobs were all there and the face looked flat.
   - Only the bottom of a crease is dark (`DEEP`, `CREASE`, `DIM`), to a limit: a wide hollow was a black crescent.
   - A cell that nobody sees through is full, however much denser its neighbours are (`FULL`): by the share e / m alone gas beside a dense stem was cut away, a stem came out half as wide, and a second cap in pieces.
   - Nothing of a cell is spread over its parent's (`WIDE`): beside a body full to its edge the parent's mean of it stood as a flat slab over the cap.
@@ -252,6 +252,8 @@ engine), when the player goes to another world or leaves, and when the engine is
 - **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). A slice of the front volume is a third of its distance deep, so read
   at the ball's face it holds the gas behind the face too, square at its bricks. `beforeFace` reads it a slice and two before the face and carries it on. The volume has 37 slices, to 15.6 km:
   past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
+  The front volume knows no fire: what of the picture is white hot (`blaze` in `composite.csh`) is seen through such a cloud wherever its face is, never dimmer than alone. Without
+  it burning gas stood grey while the ball before it gave way to it.
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
