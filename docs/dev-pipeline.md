@@ -23,8 +23,9 @@ resolver is `tools/paths.py`. Without an instance, fetch the pinned runtime mods
 
 ## 2. Edit and inspect
 
-Visual, audio and gameplay changes follow the standard modder loop: one development client stays running in a
-saved test world and each change goes into it in seconds.
+The default way to work on the mod is the standard modder loop: one development client stays running in a
+saved test world and each change goes into it in seconds. The finished jar in an ordinary game is started once, before a
+release.
 
 - `./gradlew runClient` starts the mod with only its dependencies (Create, Sable, Aeronautics), no modpack.
   `-PquickPlay=<save>` passes the vanilla `--quickPlaySingleplayer <save>` flag and opens that world of

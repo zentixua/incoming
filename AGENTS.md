@@ -46,13 +46,15 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   and the card, so its numbers do not say what is ours, and its runs are slow. A mod we do not support is looked at when
   someone reports a fault of ours with it, first beside that mod alone. A pack takes the finished jar and is checked in
   its own repository.
-- **Speed is measured in the running game, a couple of minutes a try, as any mod developer does:** `tools/dev_client.sh`
-  on Artem's laptop, the prepared world open beside Sodium or Photon, the strike by command, FPS by second and a profile in
-  answer, the cure by `swap`, again. Only for a change that could have touched speed, or a look the cloud cannot show; several asks
-  share one session. One try differs from the next by 2-4 FPS: a pair is measured in one session, old and new in turn. The finished
-  jar in an ordinary game is looked at once, before a release.
-- **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
-  seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
+- **The game from the development environment is where the mod is made, by everyone and by default, as other mod developers
+  do.** It starts in half a minute, stays open with a prepared world or scene, the strike goes off by command, the cure goes in
+  live, and it is tried again: seconds to a couple of minutes a try, in the cloud or on the laptop, never a jar built and a
+  whole game started for one change. Its two hands: the sandbox (`tools/sandbox.sh`, any scene) and the dev client
+  (`tools/dev_client.sh`, a real map). The finished jar in an ordinary game is the exception: one look before a release.
+- **Speed is measured there too:** the dev client
+  on Artem's laptop beside Sodium or Photon answers a strike with FPS by second and a profile. Only for a change that could have touched speed, or a look the cloud cannot show; several asks
+  share one session. One try differs from the next by 2-4 FPS: a pair is measured in one session, old and new in turn.
+- **Judged by eye or ear means the live sandbox** (skill `sandbox`): an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
   silently: Artem sees both.
 - **A look matched to a reference is compared from the whole to the part:** a map of every difference over the whole picture
   in motion, a few groups of numbers (shape, colour and light, texture, motion), the cause where they part, the eye last.
