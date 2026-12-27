@@ -54,9 +54,53 @@ final class AheadChunks {
             next = now + REFRESH;
             for (ServerPlayer p : level.players()) find(p, plans);
         }
+        far(level, plans, next == now + REFRESH);
         for (ServerPlayer p : level.players()) {
             LongArrayList queue = todo.get(p.getUUID());
             for (int i = 0; i < PER_TICK && queue != null && !queue.isEmpty(); i++) send(level, p, queue.popLong(), plans);
+        }
+    }
+
+    /** How far beyond the loaded world the far picture is prepared, blocks. */
+    private static final double FAR = Double.parseDouble(System.getProperty("incoming.falls.far", "1500"));
+    private static final int FAR_READS = 12;
+    private final LongOpenHashSet farAsked = new LongOpenHashSet();
+    private final LongArrayList farTodo = new LongArrayList();
+    private final java.util.concurrent.atomic.AtomicInteger farReading = new java.util.concurrent.atomic.AtomicInteger();
+    private DiskShots.Format format;
+
+    /** Chunks no player holds, for the far picture (Voxy): blocks from the disk with the plan's ruins. */
+    private void far(ServerLevel level, Long2ObjectMap<RuinPlan> plans, boolean look) {
+        if (!level.players().isEmpty() && look && farTodo.isEmpty()) {
+            for (Long2ObjectMap.Entry<RuinPlan> e : plans.long2ObjectEntrySet()) {
+                long key = e.getLongKey();
+                if (e.getValue().lowered() < 3 || farAsked.contains(key) || FarLods.inWorld(level, key) || FarLods.nearest(level, key) > FAR) continue;
+                farTodo.add(key);
+            }
+            // what falls the most to the eye goes first
+            farTodo.sort((a, b) -> Double.compare(plans.get(a).lowered() / FarLods.nearest(level, a), plans.get(b).lowered() / FarLods.nearest(level, b)));
+        }
+        if (format == null && !farTodo.isEmpty()) format = DiskShots.Format.of(level);
+        DiskShots.Format f = format;
+        boolean sky = level.dimensionType().hasSkyLight();
+        var dimension = level.dimension().location();
+        while (!farTodo.isEmpty() && farReading.get() < FAR_READS) {
+            long key = farTodo.popLong();
+            RuinPlan plan = plans.get(key);
+            if (plan == null || !farAsked.add(key)) continue;
+            farReading.incrementAndGet();
+            ChunkPos at = new ChunkPos(key);
+            DiskShots.readSections(f, at).thenAccept(s -> {
+                FarLods.Built b = FarLods.build(f, s, plan, false, false);
+                if (b.copy() == null || !b.ruined()) return;
+                var packet = new S2C.RuinAhead(strike, dimension, at.x, at.z, LodSections.ofCopy(b.copy(), sky));
+                level.getServer().execute(() -> {
+                    for (ServerPlayer p : level.players()) if (p.position().distanceTo(new net.minecraft.world.phys.Vec3(at.getMiddleBlockX(), p.getY(), at.getMiddleBlockZ())) < FAR) PacketDistributor.sendToPlayer(p, packet);
+                });
+            }).whenComplete((v, e) -> {
+                farReading.decrementAndGet();
+                if (e != null) ua.zentix.incoming.Incoming.LOG.warn("Ruins ahead: far chunk {} not prepared", at, e);
+            });
         }
     }
 

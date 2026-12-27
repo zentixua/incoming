@@ -135,6 +135,9 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(ScreenProjection::capture);
         NeoForge.EVENT_BUS.addListener(NukeRenderer::render);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> WaveFalls.frame(e.getPartialTick().getGameTimeDeltaPartialTick(true)));
+        NeoForge.EVENT_BUS.addListener(WaveFalls::draw);
+        ua.zentix.scene.Shadows.add((buffers, pose, view, eye) -> WaveFalls.shadows(pose.pose(), eye));
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashMarksMesh::onSection);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashMarksClient::onChunkUnload);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashMarksClient::onLevelUnload);
@@ -524,11 +527,13 @@ public final class IncomingClient {
             // a state change, not a one-shot: replayed on a seek it only removes warnings already gone
             Replay.event("nuke_cancelled", live -> ClientNuclear.cancelled(p));
             RuinsAhead.cancelled(p.strikes());
+            WaveFalls.cancelled(p.strikes());
         }
 
         @Override
         public void ruinAhead(S2C.RuinAhead p) {
             RuinsAhead.accept(p);
+            WaveFalls.accept(p);
         }
 
         @Override
@@ -540,12 +545,14 @@ public final class IncomingClient {
         @Override
         public void nukeWarning(S2C.NukeWarning p) {
             Replay.event("warning", live -> ClientNuclear.warning(p, live));
+            WaveFalls.warned(p);
         }
 
         @Override
         public void nukeDetonation(S2C.NukeDetonation p) {
             Replay.event("nuke", live -> ClientNuclear.detonation(p, live));
             RuinsAhead.burst(p.strikeId());
+            WaveFalls.burst(p.strikeId(), p.detonation());
         }
 
         @Override
@@ -564,6 +571,7 @@ public final class IncomingClient {
             ClientNuclear.sync(p);
             // the whole state anew (join, an operator's clear): what was made ready belongs to the state before it
             RuinsAhead.clear("new state");
+            WaveFalls.clear();
         }
 
         @Override

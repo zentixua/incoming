@@ -1,0 +1,388 @@
+package ua.zentix.destruction.client.sweep;
+
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.ToIntFunction;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Cells a wave takes, cut into slabs that leave together and the pieces those break into, with their faces from the blocks' own models. Any thread; the result only goes to
+ * the card ({@link Sweep}).
+ */
+public final class Cut {
+    /** Numbers a slab, a piece, a face. */
+    static final int SLAB = 16, PIECE = 8, FACE = 16;
+    /** A slab is about this large, a piece of it this, a splinter of glass this, blocks. */
+    private static final double SLAB_SIZE = 6.5, PIECE_SIZE = 2.7, GLASS_SIZE = 1.5;
+    /** A face hidden while the slab stands; one hidden while the slab is whole; shaded by its direction; bright by itself. */
+    static final int IN_SLAB = 1, IN_PIECE = 2, SHADED = 4, GLOWS = 8;
+    private static final Direction[] SIDES = Direction.values();
+
+    final int x, y, z, size, nx, nz;
+    final float[] slabs, pieces, ground;
+    final int[] faces;
+    /** Nearest and farthest from the burst. */
+    final double near, far;
+    final double radius;
+    final Vec3 middle;
+
+    private Cut(Cells c, float[] slabs, float[] pieces, int[] faces, double near, double far, Vec3 middle, double radius) {
+        x = c.x;
+        y = c.y;
+        z = c.z;
+        size = c.size;
+        nx = c.nx;
+        nz = c.nz;
+        ground = c.ground;
+        this.slabs = slabs;
+        this.pieces = pieces;
+        this.faces = faces;
+        this.near = near;
+        this.far = far;
+        this.middle = middle;
+        this.radius = radius;
+    }
+
+    public int count() {
+        return faces.length / FACE;
+    }
+
+    public double near() {
+        return near;
+    }
+
+    /** What a pack calls a block; without one, nothing. */
+    private static volatile @Nullable ToIntFunction<BlockState> ids;
+
+    private static ToIntFunction<BlockState> ids() {
+        ToIntFunction<BlockState> f = ids;
+        if (f != null) return f;
+        f = s -> -1;
+        try {
+            Class<?> settings = Class.forName("net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings");
+            Object it = settings.getField("INSTANCE").get(null);
+            Method get = settings.getMethod("getBlockStateIds");
+            f = s -> {
+                try {
+                    return get.invoke(it) instanceof it.unimi.dsi.fastutil.objects.Object2IntMap<?> m ? m.getOrDefault((Object) s, -1) : -1;
+                } catch (ReflectiveOperationException e) {
+                    return -1;
+                }
+            };
+        } catch (ReflectiveOperationException | LinkageError e) {
+            // no Iris
+        }
+        return ids = f;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static SoundType sound(BlockState s) {
+        return s.getSoundType();
+    }
+
+    private static boolean glass(BlockState s) {
+        return sound(s) == SoundType.GLASS;
+    }
+
+    /** Area a kilogram offers the wind, m²: a wall one block thick of the material. */
+    private static float catches(BlockState s) {
+        if (glass(s)) return .02f;
+        if (s.is(BlockTags.LEAVES) || s.is(BlockTags.WOOL)) return .008f;
+        SoundType t = sound(s);
+        if (t == SoundType.WOOD || t == SoundType.CHERRY_WOOD || t == SoundType.BAMBOO_WOOD) return .0016f;
+        return .0006f;
+    }
+
+    private static double hash(long a, long b, long c, int salt) {
+        long h = a * 0x9E3779B97F4A7C15L ^ b * 0xC2B2AE3D27D4EB4FL ^ c * 0x165667B19E3779F9L ^ salt * 0xD6E8FEB86659FD93L;
+        h = (h ^ h >>> 32) * 0xD6E8FEB86659FD93L;
+        h = (h ^ h >>> 32) * 0xD6E8FEB86659FD93L;
+        return ((h ^ h >>> 32) >>> 11) * 0x1p-53;
+    }
+
+    /** The seed of a jittered lattice nearest to a place: pieces with uneven edges, the same wherever the box begins. */
+    private static long seed(double px, double py, double pz, double size, int salt) {
+        long bx = Mth.lfloor(px / size), by = Mth.lfloor(py / size), bz = Mth.lfloor(pz / size), best = 0;
+        double least = Double.MAX_VALUE;
+        for (long i = bx - 1; i <= bx + 1; i++) for (long j = by - 1; j <= by + 1; j++) for (long k = bz - 1; k <= bz + 1; k++) {
+            double dx = (i + .12 + .76 * hash(i, j, k, salt)) * size - px, dy = (j + .12 + .76 * hash(i, j, k, salt + 1)) * size - py, dz = (k + .12 + .76 * hash(i, j, k, salt + 2)) * size - pz;
+            double d = dx * dx + dy * dy + dz * dz;
+            if (d < least) {
+                least = d;
+                best = i * 73856093L ^ j * 19349663L * 31 ^ k * 83492791L * 961;
+            }
+        }
+        return best;
+    }
+
+    /** A smooth field from −1 to 1. */
+    private static double field(double px, double py, double pz, double size, int salt) {
+        double fx = px / size, fy = py / size, fz = pz / size;
+        long x = Mth.lfloor(fx), y = Mth.lfloor(fy), z = Mth.lfloor(fz);
+        double u = Mth.smoothstep(fx - x), v = Mth.smoothstep(fy - y), w = Mth.smoothstep(fz - z), sum = 0;
+        for (int c = 0; c < 8; c++)
+            sum += ((c & 1) != 0 ? u : 1 - u) * ((c & 2) != 0 ? v : 1 - v) * ((c & 4) != 0 ? w : 1 - w) * hash(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2), salt);
+        return 2 * sum - 1;
+    }
+
+    /** One group of cells of the same key that touch, after another; {@code keys} by cell. */
+    private static int groups(Cells c, int[] cells, long[] keys, int[] out) {
+        Arrays.fill(out, -1);
+        int n = 0, sx = 1, sz = c.nx + 2, sy = sz * (c.nz + 2);
+        int[] steps = {sx, -sx, sy, -sy, sz, -sz};
+        IntArrayList open = new IntArrayList();
+        for (int a : cells) {
+            if (out[a] >= 0) continue;
+            out[a] = n;
+            open.add(a);
+            while (!open.isEmpty()) {
+                int b = open.popInt();
+                for (int s : steps) {
+                    int d = b + s;
+                    if (c.gone.get(d) && out[d] < 0 && keys[d] == keys[b]) {
+                        out[d] = n;
+                        open.add(d);
+                    }
+                }
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /** {@code null}: nothing of it is seen to go. */
+    public static @Nullable Cut of(Cells c, Vec3 burst) {
+        c.gone.clear(c.states.length, Math.max(c.states.length, c.gone.length()));
+        int[] cells = c.gone.stream().filter(a -> c.states[a].getRenderShape() == RenderShape.MODEL).toArray();
+        if (cells.length == 0) return null;
+        c.gone.clear();
+        for (int a : cells) c.gone.set(a);
+        int sz = c.nx + 2, sy = sz * (c.nz + 2), s = c.size;
+        long[] keys = new long[c.states.length];
+        int[] slab = new int[keys.length], piece = new int[keys.length];
+        for (int a : cells) {
+            double px = c.x + (a % sz - .5) * s, py = c.y + (a / sy - .5) * s, pz = c.z + (a % sy / sz - .5) * s;
+            keys[a] = glass(c.states[a]) ? seed(px, py, pz, Math.max(GLASS_SIZE, s * 1.01), 40) | 1 : seed(px, py, pz, Math.max(SLAB_SIZE, s * 2.4), 10) & ~1L;
+        }
+        int slabCount = groups(c, cells, keys, slab);
+        for (int a : cells) {
+            double px = c.x + (a % sz - .5) * s, py = c.y + (a / sy - .5) * s, pz = c.z + (a % sy / sz - .5) * s;
+            if (!glass(c.states[a])) keys[a] = keys[a] * 31 + seed(px, py, pz, Math.max(PIECE_SIZE, s * 1.3), 70);
+        }
+        int pieceCount = groups(c, cells, keys, piece);
+        // boxes, middles and what they are of
+        float[] slabs = new float[slabCount * SLAB], pieces = new float[pieceCount * PIECE];
+        double[] sb = box(cells, slab, slabCount, sz, sy), pb = box(cells, piece, pieceCount, sz, sy);
+        double[] catches = new double[slabCount], open = new double[slabCount], lit = new double[pieceCount * 3];
+        int[] kinds = new int[slabCount];
+        double near = Double.MAX_VALUE, far = 0;
+        for (int a : cells) {
+            catches[slab[a]] += catches(c.states[a]);
+            open[slab[a]] += open(c, a, sz, sy, burst);
+            if (glass(c.states[a])) kinds[slab[a]] = 1;
+            for (int d : new int[] {1, -1, sz, -sz, sy, -sy}) {
+                if (solid(c.states[a + d])) continue;
+                int p = piece[a] * 3;
+                lit[p] += c.light[a + d] & 15;
+                lit[p + 1] += c.light[a + d] >> 4 & 15;
+                lit[p + 2]++;
+            }
+        }
+        for (int i = 0; i < slabCount; i++) {
+            int o = i * SLAB, b = i * 10;
+            double n = sb[b + 9], px = c.x + (sb[b + 6] / n - .5) * s, py = c.y + (sb[b + 7] / n - .5) * s, pz = c.z + (sb[b + 8] / n - .5) * s;
+            double hx = (sb[b + 3] - sb[b] + 1) * s / 2, hy = (sb[b + 4] - sb[b + 1] + 1) * s / 2, hz = (sb[b + 5] - sb[b + 2] + 1) * s / 2;
+            double away = burst.distanceTo(new Vec3(px, py, pz));
+            near = Math.min(near, away);
+            far = Math.max(far, away);
+            slabs[o] = (float) (px - c.x);
+            slabs[o + 1] = (float) (py - c.y);
+            slabs[o + 2] = (float) (pz - c.z);
+            slabs[o + 3] = (float) Math.sqrt(hx * hx + hy * hy + hz * hz);
+            slabs[o + 4] = (float) away;
+            slabs[o + 5] = (float) (catches[i] / n);
+            slabs[o + 6] = (float) (open[i] / n);
+            slabs[o + 7] = c.base - c.y;
+            slabs[o + 8] = (float) hash(Mth.lfloor(px * 8), Mth.lfloor(py * 8), Mth.lfloor(pz * 8), 3);
+            slabs[o + 9] = kinds[i];
+            slabs[o + 10] = (float) hy;
+            slabs[o + 11] = (float) hash(Mth.lfloor(px * 8), Mth.lfloor(py * 8), Mth.lfloor(pz * 8), 4);
+            for (int k = 0; k < 3; k++) slabs[o + 12 + k] = (float) Mth.clamp(1.7 * field(px, py, pz, 13, 20 + k), -1, 1);
+        }
+        for (int i = 0; i < pieceCount; i++) {
+            int o = i * PIECE, b = i * 10;
+            double n = pb[b + 9];
+            pieces[o] = (float) ((pb[b + 6] / n - .5) * s);
+            pieces[o + 1] = (float) ((pb[b + 7] / n - .5) * s);
+            pieces[o + 2] = (float) ((pb[b + 8] / n - .5) * s);
+            double hx = (pb[b + 3] - pb[b] + 1) * s / 2, hy = (pb[b + 4] - pb[b + 1] + 1) * s / 2, hz = (pb[b + 5] - pb[b + 2] + 1) * s / 2;
+            pieces[o + 3] = (float) Math.min(hx, Math.min(hy, hz));
+            pieces[o + 5] = (float) hash(i, Mth.lfloor(slabs[8] * 1e6), c.x ^ c.z, 5);
+            pieces[o + 6] = (float) hy;
+            pieces[o + 7] = (float) Math.sqrt(hx * hx + hy * hy + hz * hz);
+        }
+        for (int a : cells) pieces[piece[a] * PIECE + 4] = slab[a];
+        int[] faces = faces(c, cells, slab, piece, lit, sz, sy);
+        if (faces.length == 0) return null;
+        double hx = c.nx * s / 2., hy = c.ny * s / 2., hz = c.nz * s / 2.;
+        return new Cut(c, slabs, pieces, faces, near, far, new Vec3(c.x + hx, c.y + hy, c.z + hz), Math.sqrt(hx * hx + hy * hy + hz * hz));
+    }
+
+    /** Lowest, highest, sums and number of the cells of each group. */
+    private static double[] box(int[] cells, int[] group, int n, int sz, int sy) {
+        double[] b = new double[n * 10];
+        for (int i = 0; i < n; i++) for (int k = 0; k < 3; k++) {
+            b[i * 10 + k] = 1e9;
+            b[i * 10 + 3 + k] = -1e9;
+        }
+        for (int a : cells) {
+            int o = group[a] * 10;
+            int[] p = {a % sz, a / sy, a % sy / sz};
+            for (int k = 0; k < 3; k++) {
+                b[o + k] = Math.min(b[o + k], p[k]);
+                b[o + 3 + k] = Math.max(b[o + 3 + k], p[k]);
+                b[o + 6 + k] += p[k];
+            }
+            b[o + 9]++;
+        }
+        return b;
+    }
+
+    /** How openly a cell faces the burst: 1 at the wall that takes the blow, less behind what stands before it. */
+    private static double open(Cells c, int a, int sz, int sy, Vec3 burst) {
+        double x = a % sz + .5, y = a / sy + .5, z = a % sy / sz + .5;
+        Vec3 to = new Vec3(burst.x - (c.x + (x - 1) * c.size), burst.y - (c.y + (y - 1) * c.size), burst.z - (c.z + (z - 1) * c.size)).normalize();
+        int before = 0, last = a;
+        for (double t = .7; t * c.size < 14; t += .7) {
+            int i = Mth.floor(x + to.x * t), j = Mth.floor(y + to.y * t), k = Mth.floor(z + to.z * t);
+            if (i < 0 || j < 0 || k < 0 || i > c.nx + 1 || j > c.ny + 1 || k > c.nz + 1) break;
+            int b = (j * (c.nz + 2) + k) * sz + i;
+            if (b == last) continue;
+            last = b;
+            if (solid(c.states[b])) before++;
+        }
+        return 1 / (1 + .9 * before);
+    }
+
+    private static boolean solid(BlockState s) {
+        return s.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    private static int[] faces(Cells c, int[] cells, int[] slab, int[] piece, double[] lit, int sz, int sy) {
+        IntArrayList out = new IntArrayList(cells.length * 3 * FACE);
+        var mc = Minecraft.getInstance();
+        RandomSource random = RandomSource.create();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int[] steps = new int[6];
+        for (Direction d : SIDES) steps[d.get3DDataValue()] = d.getStepX() + d.getStepZ() * sz + d.getStepY() * sy;
+        for (int a : cells) {
+            BlockState s = c.states[a];
+            int i = a % sz - 1, j = a / sy - 1, k = a % sy / sz - 1;
+            pos.set(c.x + i * c.size, c.y + j * c.size, c.z + k * c.size);
+            var model = mc.getBlockRenderer().getBlockModel(s);
+            long seed = s.getSeed(pos);
+            int id = ids().applyAsInt(s);
+            for (int d = 0; d < 7; d++) {
+                Direction side = d == 6 ? null : Direction.from3DDataValue(d);
+                int hidden = 0;
+                if (side != null) {
+                    int b = a + steps[d];
+                    BlockState o = c.states[b];
+                    boolean same = o.getBlock() == s.getBlock() && !s.canOcclude();
+                    if (solid(o) || same) {
+                        if (c.gone.get(b) && piece[b] == piece[a]) continue;
+                        hidden = c.gone.get(b) && slab[b] == slab[a] ? IN_PIECE : IN_SLAB;
+                        if (same) continue;
+                    }
+                }
+                random.setSeed(seed);
+                List<BakedQuad> quads = model.getQuads(s, side, random, ModelData.EMPTY, null);
+                for (BakedQuad q : quads) face(c, out, mc, q, s, pos, a, i, j, k, hidden, piece[a], lit, id, sz, sy);
+            }
+        }
+        return out.toIntArray();
+    }
+
+    private static void face(Cells c, IntArrayList out, Minecraft mc, BakedQuad q, BlockState s, BlockPos pos, int a, int i, int j, int k, int hidden, int piece, double[] lit, int id, int sz, int sy) {
+        int tint = q.isTinted() ? mc.getBlockColors().getColor(s, mc.level, pos, q.getTintIndex()) : -1;
+        int[] v = q.getVertices();
+        Direction d = q.getDirection();
+        int o = out.size();
+        for (int n = 0; n < FACE; n++) out.add(0);
+        int[] f = out.elements();
+        int dark = 0;
+        for (int n = 0; n < 4; n++) {
+            float px = Float.intBitsToFloat(v[n * 8]), py = Float.intBitsToFloat(v[n * 8 + 1]), pz = Float.intBitsToFloat(v[n * 8 + 2]);
+            short16(f, o, n * 3, ((i + px) * c.size + 8) * 256);
+            short16(f, o, n * 3 + 1, ((j + py) * c.size + 8) * 256);
+            short16(f, o, n * 3 + 2, ((k + pz) * c.size + 8) * 256);
+            short16(f, o + 6, n * 2, Float.intBitsToFloat(v[n * 8 + 4]) * 65535);
+            short16(f, o + 6, n * 2 + 1, Float.intBitsToFloat(v[n * 8 + 5]) * 65535);
+            int block, sky;
+            float shade = 1;
+            if (hidden != 0) {
+                double of = Math.max(1, lit[piece * 3 + 2]);
+                block = (int) (lit[piece * 3] / of * 16);
+                sky = (int) (lit[piece * 3 + 1] / of * 16);
+            } else {
+                // as the game does it: the four cells round a corner before the face
+                int ax = d.getAxis() == Direction.Axis.X ? 0 : px > .5f ? 1 : -1, ay = d.getAxis() == Direction.Axis.Y ? 0 : py > .5f ? 1 : -1, az = d.getAxis() == Direction.Axis.Z ? 0 : pz > .5f ? 1 : -1;
+                int front = clamp(c, i + d.getStepX(), j + d.getStepY(), k + d.getStepZ());
+                if (solid(c.states[front])) front = a;
+                int u = d.getAxis() == Direction.Axis.X ? ay * sy : ax, w = d.getAxis() == Direction.Axis.Z ? ay * sy : az * sz;
+                if (c.size > 1) {
+                    block = (c.light[front] & 15) * 16;
+                    sky = (c.light[front] >> 4 & 15) * 16;
+                } else {
+                    boolean su = solid(safe(c, front + u)), sw = solid(safe(c, front + w)), sd = su && sw || solid(safe(c, front + u + w));
+                    shade = 1 - .2f * ((su ? 1 : 0) + (sw ? 1 : 0) + (sd ? 1 : 0));
+                    int all = 0;
+                    block = sky = 0;
+                    for (int m = 0; m < 4; m++) {
+                        if (m == 1 && su || m == 2 && sw || m == 3 && sd) continue;
+                        int b = front + (m & 1) * u + (m >> 1) * w;
+                        if (b < 0 || b >= c.light.length) continue;
+                        block += c.light[b] & 15;
+                        sky += c.light[b] >> 4 & 15;
+                        all++;
+                    }
+                    block = block * 16 / Math.max(1, all);
+                    sky = sky * 16 / Math.max(1, all);
+                }
+            }
+            dark |= Math.round(shade * 255) << n * 8;
+            f[o + 12 + n / 2] |= (Math.min(255, block) | Math.min(255, sky) << 8) << (n & 1) * 16;
+        }
+        f[o + 10] = tint & 0xFFFFFF | (hidden | (q.isShade() ? SHADED : 0) | ((v[6] & 0xF0) == 0xF0 ? GLOWS : 0)) << 24;
+        f[o + 11] = dark;
+        f[o + 14] = piece;
+        f[o + 15] = id;
+    }
+
+    private static BlockState safe(Cells c, int a) {
+        return a < 0 || a >= c.states.length ? c.states[0] : c.states[a];
+    }
+
+    private static int clamp(Cells c, int i, int j, int k) {
+        return c.at(Mth.clamp(i, -1, c.nx), Mth.clamp(j, -1, c.ny), Mth.clamp(k, -1, c.nz));
+    }
+
+    private static void short16(int[] f, int o, int n, float v) {
+        f[o + n / 2] |= Mth.clamp(Math.round(v), 0, 65535) << (n & 1) * 16;
+    }
+}

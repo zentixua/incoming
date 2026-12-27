@@ -1,0 +1,141 @@
+#version 430 core
+// Where every piece is now, from the time since the front passed it alone: nothing is kept from frame to frame, so a burst of any age can be shown at once.
+layout(local_size_x = 64) in;
+
+struct Slab { vec4 at; vec4 blow; vec4 own; vec4 wild; };   // middle, half diagonal | distance, m2/kg, openness, ground | hash, kind, half height, hash | smooth field, -
+struct Piece { vec4 at; vec4 own; };                         // middle, least half | slab, hash, half height, half diagonal
+struct Pose { vec4 at; vec4 turn; vec4 look; };              // middle now, stage | quaternion | openness to the sky, size, -, -
+
+layout(std430, binding = 8) readonly buffer Slabs { Slab slabs[]; };
+layout(std430, binding = 9) readonly buffer Pieces { Piece pieces[]; };
+layout(std430, binding = 10) writeonly buffer Poses { Pose poses[]; };
+layout(std430, binding = 11) readonly buffer Laws { vec4 law[]; };
+layout(binding = 0) uniform sampler2D ground;
+
+uniform int first, count, slabFirst;
+uniform float now, range;
+uniform vec3 origin;       // of the batch, from the middle of the event
+uniform vec3 burst;        // from the middle of the event
+uniform ivec2 groundFrom;  // of the height map, from the middle of the event
+uniform float groundY;
+uniform float force;       // presentation: how much more a wall takes of the blow than its weight says
+
+const float G = 9.81;
+
+float hash(float a, float b) { return fract(sin(a * 127.1 + b * 311.7) * 43758.5453); }
+vec3 turn(vec4 q, vec3 v) { return v + 2 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+vec4 mul(vec4 a, vec4 b) { return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz)); }
+vec4 quat(vec3 axis, float angle) { return vec4(axis * sin(angle * .5), cos(angle * .5)); }
+
+float floorAt(vec3 p, float other) {
+    ivec2 t = ivec2(floor(p.xz)) - groundFrom;
+    if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, textureSize(ground, 0)))) return other;
+    float h = texelFetch(ground, t, 0).r;
+    h -= groundY;
+    // the top of a wall still standing is no floor for what lies beside it lower down
+    return h < -9000 || h > p.y + 1.5 ? other : h;
+}
+
+vec4 lawAt(float d) {
+    float a = clamp(d / range * (law.length() - 1), 0, law.length() - 1.001);
+    return mix(law[int(a)], law[int(a) + 1], fract(a));
+}
+
+struct Flight { vec3 move; vec3 speed; vec3 axis; float spin; };
+
+// the slab as one body, t after the front reached it
+Flight flight(Slab s, float t, vec4 w, vec3 away, float up, float g) {
+    float k = s.blow.y * s.blow.z * force, U = w.y, tp = w.z;
+    float hit = 2 * w.w * .035 * k, a = .5 * 1.2 * 1.3 * k * U * U;
+    float x = min(t / tp, 1), e = exp(-2 * x);
+    float V = a * tp * (e * (-.5 * x * x + .5 * x - .25) + .25), D = a * tp * tp * (e * (.25 * x * x + .125) - .125 + .25 * x);
+    D += V * max(0, t - tp);
+    float v = hit + V, c = 1 / (1 + v / (.8 * U + .1));
+    vec3 side = vec3(s.wild.x, 0, s.wild.z);
+    Flight f;
+    f.move = away * (hit * t + D) * c + side * (hit * t + D) * c * .22 + vec3(0, up * t - .5 * g * t * t, 0);
+    f.speed = (away + side * .22) * v * c + vec3(0, up - g * t, 0);
+    f.axis = normalize(cross(vec3(0, 1, 0), away) + s.wild.xyz * .7 + vec3(1e-3));
+    f.spin = (.12 + .16 * v * c / max(1, s.at.w * .5)) * (s.own.x > .25 ? 1 : -.6);
+    return f;
+}
+
+void main() {
+    if (gl_GlobalInvocationID.x >= uint(count)) return;
+    int i = first + int(gl_GlobalInvocationID.x);
+    Piece p = pieces[i];
+    Slab s = slabs[slabFirst + int(p.own.x)];
+    vec4 w = lawAt(s.blow.x);
+    bool glass = s.own.y > .5;
+    float seed = p.own.y;
+    // behind other walls the blow comes a moment later, and nothing lets go at quite the same time
+    float t = now - w.x - (glass ? s.own.x * .05 : s.own.x * .10 + (1 - s.blow.z) * .16);
+    Pose o;
+    o.look = vec4(0, 1, 0, 0);
+    o.turn = vec4(0, 0, 0, 1);
+    o.at = vec4(origin + p.at.xyz, 0);
+    if (t <= 0) { poses[i] = o; return; }
+
+    vec3 middle = origin + s.at.xyz, away = middle - burst;
+    away.y = 0;
+    away = normalize(away + vec3(1e-3, 0, 0));
+    float fallback = origin.y + s.blow.w;
+    // how violent: from a house that sinks where it stands to one that is blown off its place
+    Flight f0 = flight(s, .3, w, away, 0, 0);
+    float v = length(f0.speed);
+    float g = G * mix(.62, 1, smoothstep(2, 9, v)), up = v * (.05 + .22 * max(0, s.wild.y + (s.own.w - .5) * .6)) * s.blow.z;
+    // when the slab comes down on what lies below, or cracks before
+    float h = middle.y - s.own.z * .8 - floorAt(middle + away * v * .5, fallback);
+    float down = (up + sqrt(max(0, up * up + 2 * g * max(0, h)))) / g;
+    float cracks = glass ? 0 : .22 + s.own.w * 1.3 / (1 + v * .12);
+    float whole = min(down, cracks);
+    Flight f = flight(s, min(t, whole), w, away, up, g);
+    float ts = min(t, whole);
+    vec4 q = quat(f.axis, f.spin * ts * ts / (ts + .25));
+    vec3 arm = turn(q, p.at.xyz - s.at.xyz);
+    o.look.x = clamp(t * 2.5, 0, 1);
+    if (t < whole) {
+        o.at = vec4(middle + f.move + arm, 1);
+        o.turn = q;
+        poses[i] = o;
+        return;
+    }
+    // apart: every piece for itself
+    float u = t - whole;
+    vec3 from = middle + f.move + arm;
+    vec3 r = vec3(hash(seed, 1), hash(seed, 2), hash(seed, 3)) * 2 - 1;
+    vec3 go = f.speed + cross(f.axis * f.spin, arm);
+    bool landed = down <= cracks;
+    float energy = landed ? abs(f.speed.y) : 0;
+    if (landed) go.y *= -.12 * hash(seed, 4);
+    go += r * (glass ? 2.5 + .10 * v : .5 + .13 * v + .24 * energy) * vec3(1, .6, 1);
+    vec3 axis = normalize(r.yzx + vec3(1e-3));
+    float spin = (1.2 + .25 * v + .2 * energy) * (.4 + hash(seed, 5)) / max(.6, p.own.w * .7);
+    float rest = mix(p.at.w, p.own.w, .25);
+    float lands = 0;
+    for (int n = 0; n < 3; n++) {
+        float drop = max(0, from.y - rest - floorAt(from + go * lands, fallback));
+        lands = (go.y + sqrt(max(0, go.y * go.y + 2 * G * drop))) / G;
+    }
+    lands = max(lands, .01);
+    float a = min(u, lands);
+    vec3 at = from + go * a - vec3(0, .5 * G * a * a, 0);
+    float angle = spin * a;
+    float stays = glass ? .3 : 1.4 + 2.6 * hash(seed, 6);
+    if (u > lands) {
+        // one low bounce, then it slides to a stop
+        float hits = max(0, G * lands - go.y), hop = .2 * hits * hash(seed, 7), air = 2 * hop / G, b = min(u - lands, air);
+        at += vec3(go.x, 0, go.z) * .4 * b + vec3(0, hop * b - .5 * G * b * b, 0);
+        float slide = max(0, u - lands - air);
+        at += vec3(go.x, 0, go.z) * .25 * (1 - exp(-4 * slide)) / 4;
+        angle += spin * .6 * (b + (1 - exp(-6 * slide)) / 6);
+        // the ruin under it is the true one: what lies on it goes down into it under the dust
+        float over = slide - stays;
+        if (over > 0) at.y -= over * (rest * 2 + .4) / 1.6;
+        if (over > 1.6) { o.at.w = 3; poses[i] = o; return; }
+    }
+    o.at = vec4(at, 2);
+    o.turn = mul(quat(axis, angle), q);
+    if (glass) o.look.y = max(.3, 1 - .7 * min(1, u * 4));
+    poses[i] = o;
+}
