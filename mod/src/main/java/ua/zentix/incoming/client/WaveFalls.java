@@ -52,8 +52,11 @@ import ua.zentix.incoming.nuclear.world.RuinPlan;
  * sections, far away Voxy's, and the pieces stand where the blocks stood until the front reaches each. Render thread, but for the cutting.
  */
 public final class WaveFalls {
-    /** Chunks a player holds nearer than this break block by block, the rest in twos and fours, or a city to the edge of sight does not fit on the card. */
-    private static final double WHOLE = 176;
+    /**
+     * The smallest thing cut takes about so many pixels, 3 to this; farther off cells of two, four, eight, sixteen blocks go as one, so that at any distance a
+     * house still falls apart in as many pieces as the eye tells. What falls by fewer than {@link #LEAST} pixels only changes to its ruins.
+     */
+    private static final double CELL = 6, LEAST = 2;
     private static final boolean ON = !Boolean.getBoolean("incoming.falls.off");
     /** The near picture changes so long before the front, s; the far one, which Voxy makes anew at its own pace. */
     private static final double NEAR_LEAD = .06, FAR_LEAD = Double.parseDouble(System.getProperty("incoming.falls.lead", "2.5"));
@@ -71,6 +74,24 @@ public final class WaveFalls {
         return comes - Math.min(BESIDE + (AHEAD - BESIDE) * way * way * (3 - 2 * way), comes * .45);
     }
 
+    /** So long before its turn a far chunk is given to Voxy already while Voxy has little to do, s: thousands at once would come late. */
+    private static final double FAR_EARLY = 10;
+    private static final int VOXY_IDLE = 64;
+
+    /** Pixels a block takes one block away, by the camera as it was in the last frame: a zoom makes everything finer that is cut while it lasts. */
+    private static volatile double pixels = 1000;
+
+    /** Cells of 2^this blocks. The fuller the card, the coarser what comes next, and that is less and less to the eye: a city of any size fits. */
+    private static int coarse(Event e, double away) {
+        double cell = CELL / Math.max(.02, 1 - e.sweep.full());
+        return Mth.clamp((int) Math.floor(Math.log(Math.max(1, away * cell / pixels)) / Math.log(2)), 0, 4);
+    }
+
+    private static double away(int x, int z) {
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        return Math.hypot(SectionPos.sectionToBlockCoord(x, 8) - eye.x, SectionPos.sectionToBlockCoord(z, 8) - eye.z);
+    }
+
     /** Pieces ready later than this after their moment are not shown: their house would stand up again, s. */
     private static final double LATE = .3;
     /** So long after a burst chunks may still come, s. */
@@ -85,6 +106,8 @@ public final class WaveFalls {
         final Part part;
         final Sweep.@Nullable Batch batch;
         final double distance;
+        /** When it breaks, s after the burst; known from the burst on. */
+        double breaks;
 
         Standing(Part part, Sweep.@Nullable Batch batch, double distance) {
             this.part = part;
@@ -168,10 +191,11 @@ public final class WaveFalls {
         WARNED.put(strike, e.at);
         burst = strike;
         double low = b.y - d.groundY();
-        e.sweep.burst(Law.of(b, 3200, r -> {
+        e.sweep.burst(Law.of(b, Math.max(3200, d.ruinRadius()), r -> {
             Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);
             return new Law.At(breaks(e, r), d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
         }));
+        for (Standing s : e.waiting) s.breaks = breaks(e, s.distance);
         e.waiting.sort((x, y) -> Double.compare(x.distance, y.distance));
         Incoming.LOG.info("Wave falls: burst #{}, chunks near {}, far {}; {}", strike, e.near, e.far, e.sweep);
     }
@@ -193,7 +217,9 @@ public final class WaveFalls {
                 double away = p.cut == null ? distance(e, p.x, p.z) : p.cut.near();
                 // too late: the wave's own chunk is about to come or came
                 boolean late = e.d != null && seconds(e, partial) > breaks(e, away) + LATE;
-                e.waiting.add(new Standing(p, p.cut == null || late ? null : e.sweep.add(p.cut), away));
+                Standing s = new Standing(p, p.cut == null || late ? null : e.sweep.add(p.cut), away);
+                if (e.d != null) s.breaks = breaks(e, away);
+                e.waiting.add(s);
                 if (late) e.late++;
             }
             if (e.d == null) continue;
@@ -204,7 +230,8 @@ public final class WaveFalls {
                 all.remove();
                 continue;
             }
-            e.waiting.removeIf(s -> due(level, e, s, now));
+            idle = VOXY_IDLE - Math.max(0, VoxyIngest.taskCount());
+            e.waiting.removeIf(s -> due(level, s, now));
             if (!keep && now > OPEN && e.waiting.isEmpty() && e.cut.isEmpty() && e.sweep.batches().stream().allMatch(b -> now > b.to() + Sweep.LASTS)) {
                 e.sweep.free();
                 all.remove();
@@ -228,8 +255,15 @@ public final class WaveFalls {
         return Double.NaN;
     }
 
-    private static boolean due(ClientLevel level, Event e, Standing s, double now) {
-        return now >= breaks(e, s.distance) - (s.batch == null ? 0 : s.part.far == null ? NEAR_LEAD : FAR_LEAD) && change(level, s);
+    /** Sections Voxy may still be given this frame before their turn. */
+    private static int idle;
+
+    private static boolean due(ClientLevel level, Standing s, double now) {
+        double left = s.breaks - now;
+        boolean far = s.part.far != null && s.batch != null, early = far && left <= FAR_EARLY && idle > 0;
+        if (!early && left > (s.batch == null ? 0 : far ? FAR_LEAD : NEAR_LEAD)) return false;
+        if (far) idle -= 4;
+        return change(level, s);
     }
 
     private static boolean change(ClientLevel level, Standing s) {
@@ -279,14 +313,11 @@ public final class WaveFalls {
                 Object voxy = VoxyCells.engine(level);
                 if (voxy == null) continue;
                 e.far++;
-                Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-                double away = Math.hypot(SectionPos.sectionToBlockCoord(p.x(), 8) - eye.x, SectionPos.sectionToBlockCoord(p.z(), 8) - eye.z);
-                double pixels = Minecraft.getInstance().getWindow().getHeight() / 1.4;
-                // a step coarser than Voxy's own picture: a flying piece needs less, and a far city's fits on the card whole
-                int coarse = Mth.clamp((int) Math.floor(Math.log(Math.max(1, away * VoxyCells.finest() / (16 * pixels))) / Math.log(2)), 0, 2);
+                double away = away(p.x(), p.z());
+                boolean seen = away < VoxyCells.shown();
                 CUTTER.execute(() -> {
                     try {
-                        e.cut.add(new Part(p.x(), p.z(), far(level, voxy, p, coarse, e.at.burst), deflate(p.sections())));
+                        e.cut.add(new Part(p.x(), p.z(), !seen ? null : far(level, voxy, p, coarse(e, away), away, e.at.burst), deflate(p.sections())));
                     } catch (RuntimeException ex) {
                         Incoming.LOG.warn("Wave falls: far chunk {} {} goes without pieces", p.x(), p.z(), ex);
                     }
@@ -301,11 +332,11 @@ public final class WaveFalls {
             e.near++;
             Cells c = near(level, p.x(), p.z());
             if (c == null) continue;
-            Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            double away = Math.hypot(SectionPos.sectionToBlockCoord(p.x(), 8) - eye.x, SectionPos.sectionToBlockCoord(p.z(), 8) - eye.z);
+            double away = away(p.x(), p.z());
             CUTTER.execute(() -> {
                 try {
-                    Cells of = away < WHOLE ? c : away < WHOLE * 2 ? c.coarser() : c.coarser().coarser();
+                    Cells of = c;
+                    for (int i = coarse(e, away); i > 0; i--) of = of.coarser();
                     e.cut.add(new Part(p.x(), p.z(), Cut.of(of, e.at.burst), null));
                 } catch (RuntimeException ex) {
                     Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);
@@ -389,7 +420,7 @@ public final class WaveFalls {
     }
 
     /** What a chunk nobody holds loses, from the far picture as it stands. */
-    private static @Nullable Cut far(ClientLevel level, Object voxy, S2C.RuinAhead p, int coarse, Vec3 burst) {
+    private static @Nullable Cut far(ClientLevel level, Object voxy, S2C.RuinAhead p, int coarse, double away, Vec3 burst) {
         Map<Integer, LevelChunkSection> then = new HashMap<>();
         int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
         for (LodSections.Section s : LodSections.read(p.sections(), level.registryAccess().registryOrThrow(Registries.BIOME))) {
@@ -398,7 +429,7 @@ public final class WaveFalls {
             high = Math.max(high, s.y() * 16 + 16);
         }
         int size = 1 << coarse, n = 16 >> coarse, bottom = low;
-        VoxyCells old = VoxyCells.of(voxy, coarse);
+        VoxyCells old = VoxyCells.of(voxy, coarse), finer = coarse == 0 ? old : VoxyCells.of(voxy, coarse - 1);
         At ruins = (i, y, k) -> {
             LevelChunkSection s = then.get(y >> 4);
             return s == null ? y < bottom ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState() : s.getBlockState(i, y & 15, k);
@@ -409,17 +440,28 @@ public final class WaveFalls {
         for (int j = 0; j < (high - low) >> coarse; j++) for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) {
             BlockState was = old.state((p.x() << 4 >> coarse) + i, (low >> coarse) + j, (p.z() << 4 >> coarse) + k);
             if (was.isAir()) continue;
-            boolean left = false;
-            for (int m = 0; m < size * size * size && !left; m++) {
-                BlockState now = ruins.at(i * size + m % size, low + j * size + m / size % size, k * size + m / size / size);
-                left = coarse == 0 ? !taken(was, now) : !now.isAir();
+            if (coarse == 0) {
+                if (!taken(was, ruins.at(i, low + j, k))) continue;
+            } else {
+                // by its eighths, before and after alike: a cell goes with most of what fills it, and rubble or ground in a corner of it does not hold a wall up
+                int before = 0, after = 0, half = size / 2;
+                for (int m = 0; m < 8; m++) {
+                    int a = i * 2 + (m & 1), b = j * 2 + (m >> 2), c = k * 2 + (m >> 1 & 1);
+                    if (finer.state((p.x() << 4 >> coarse - 1) + a, (low >> coarse - 1) + b, (p.z() << 4 >> coarse - 1) + c).isAir()) continue;
+                    before++;
+                    for (int n8 = 0; n8 < half * half * half; n8++) {
+                        if (ruins.at(a * half + n8 % half, low + b * half + n8 / half % half, c * half + n8 / half / half).isAir()) continue;
+                        after++;
+                        break;
+                    }
+                }
+                if (before == 0 || after * 2 > before) continue;
             }
-            if (left) continue;
             gone[(j * n + k) * n + i] = true;
             first = Math.min(first, j);
             last = Math.max(last, j);
         }
-        if (first > last) return null;
+        if (first > last || (last - first + 1) * size * pixels < LEAST * away) return null;
         Cells c = new Cells(p.x() << 4, low + first * size, p.z() << 4, n, last - first + 1, n, size);
         for (int j = -1; j <= c.ny; j++) for (int k = -1; k <= n; k++) for (int i = -1; i <= n; i++) {
             int vx = (p.x() << 4 >> coarse) + i, vy = (low >> coarse) + first + j, vz = (p.z() << 4 >> coarse) + k, l = old.light(vx, vy, vz);
@@ -454,6 +496,7 @@ public final class WaveFalls {
 
     public static void draw(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || EVENTS.isEmpty()) return;
+        pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;
         for (Event v : EVENTS.values()) {
             double now = now(v);
             if (!Double.isNaN(now)) v.sweep.draw(now, e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix());

@@ -9,6 +9,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.compat.HandleFailures;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+
 /** The far picture as Voxy holds it, cell by cell at one of its levels; for one background thread. */
 public final class VoxyCells {
     private static VoxyTerrain.@Nullable Access access;
@@ -40,6 +44,7 @@ public final class VoxyCells {
             tried = true;
             try {
                 access = new VoxyTerrain.Access(VoxyCells.class.getClassLoader());
+                settings();
             } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
                 // no Voxy, or not the one we know: VoxyTerrain has said so
             }
@@ -52,14 +57,25 @@ public final class VoxyCells {
         }
     }
 
-    /** Pixels a section takes on the screen before Voxy draws the finer one. */
-    public static double finest() {
+    private static @Nullable MethodHandle config, renders, distance;
+
+    /** How far Voxy draws, blocks, by its own settings; 0: it does not. Unknown: as far as it holds the land. */
+    public static double shown() {
+        if (distance == null) return Double.MAX_VALUE;
         try {
-            Class<?> config = Class.forName("me.cortex.voxy.client.config.VoxyConfig");
-            return ((Number) config.getField("subDivisionSize").get(config.getField("CONFIG").get(null))).doubleValue();
-        } catch (ReflectiveOperationException | LinkageError e) {
-            return 64;
+            Object c = (Object) config.invokeExact();
+            return (boolean) renders.invokeExact(c) ? (float) distance.invokeExact(c) * 512. : 0;
+        } catch (Throwable t) {
+            throw HandleFailures.propagate(t);
         }
+    }
+
+    private static void settings() throws ReflectiveOperationException {
+        Class<?> c = Class.forName("me.cortex.voxy.client.config.VoxyConfig", false, VoxyCells.class.getClassLoader());
+        MethodHandles.Lookup l = MethodHandles.publicLookup();
+        config = l.unreflectGetter(c.getField("CONFIG")).asType(MethodType.methodType(Object.class));
+        renders = l.unreflect(c.getMethod("isRenderingEnabled")).asType(MethodType.methodType(boolean.class, Object.class));
+        distance = l.unreflectGetter(c.getField("sectionRenderDistance")).asType(MethodType.methodType(float.class, Object.class));
     }
 
     public static VoxyCells of(Object engine, int level) {

@@ -171,6 +171,26 @@ final class StreetPart implements SandboxPart {
                     case "now" -> WaveFalls.labClock = null;
                     case "change" -> WaveFalls.changeAll();
                     case "drop" -> WaveFalls.keep = false;
+                    // what Voxy holds along a row of houses: chunk, height of the roof
+                    case "voxy" -> {
+                        var mc = Minecraft.getInstance();
+                        Object voxy = ua.zentix.incoming.client.map.VoxyCells.engine(mc.level);
+                        ChunkPos at = eye;
+                        Thread.ofPlatform().start(() -> {
+                            var cells = ua.zentix.incoming.client.map.VoxyCells.of(voxy, 0);
+                            StringBuilder b = new StringBuilder();
+                            for (int z = 0; z > -276; z -= 6) {
+                                int most = 0;
+                                for (int x = -80; x < 80; x += 5) {
+                                    int y = 120;
+                                    while (y > most && cells.state((at.x << 4) + x, y, z << 4 | 8).isAir()) y--;
+                                    most = Math.max(most, y);
+                                }
+                                b.append(z).append(':').append(most).append(' ');
+                            }
+                            Incoming.LOG.info("STREET voxy {}", b);
+                        });
+                    }
                     case "reload" -> WaveFalls.sweeps().forEach(s -> s.anew = true);
                     default -> WaveFalls.sweeps().forEach(s -> Incoming.LOG.info("STREET {}; drawn {}", s, s.drawn()));
                 }

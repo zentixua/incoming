@@ -467,6 +467,11 @@ public final class VoxyLods {
         return server.overworld().getData(ModAttachments.VOXY_LODS);
     }
 
+    /** The player's client has Voxy. Server thread. */
+    public static boolean shows(ServerPlayer player) {
+        return get(player.server).viewers.containsKey(player.getUUID());
+    }
+
     /** This world has a player with Voxy. Server thread. */
     public static boolean wanted(ServerLevel level) {
         return get(level.getServer()).levels.contains(level.dimension());

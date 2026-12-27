@@ -43,7 +43,7 @@ import ua.zentix.scene.view.ShaderPack;
  */
 public final class Sweep {
     /** Faces the card holds, faces a frame draws, pieces, slabs. */
-    private static final int FACES = 3_000_000, DRAWN = 420_000, PIECES = 320_000, SLABS = 120_000, BOXES = 8192;
+    private static final int FACES = 3_000_000, DRAWN = 420_000, PIECES = 500_000, SLABS = 200_000, BOXES = 32_768;
     /** Groups of 64 one call may start on any card. */
     private static final int CALL = 65_535;
     /** Side of the height map, blocks. */
@@ -85,6 +85,7 @@ public final class Sweep {
     private @Nullable Law law;
     private final List<Batch> batches = new ArrayList<>();
     private int slabs, pieces, faces;
+    private volatile double full;
     private final int slabStore, pieceStore, faceStore, poseStore, lawStore, boxStore, groupStore, ground;
     private int cornerStore, drawStore, array, indices, words;
     private int pieceProgram, faceProgram;
@@ -156,6 +157,11 @@ public final class Sweep {
         return batches;
     }
 
+    /** How much of the card's room is taken, 0 to 1. Any thread. */
+    public double full() {
+        return full;
+    }
+
     /** {@code null}: no room for it, it goes as if there were no pieces. */
     public @Nullable Batch add(Cut c) {
         if (broken || batches.size() >= BOXES || faces + c.count() > FACES || pieces + c.pieces.length / Cut.PIECE > PIECES || slabs + c.slabs.length / Cut.SLAB > SLABS) return null;
@@ -171,6 +177,7 @@ public final class Sweep {
         pieces += b.pieces;
         faces += b.faces;
         batches.add(b);
+        full = Math.max(Math.max(faces / (double) FACES, pieces / (double) PIECES), Math.max(slabs / (double) SLABS, batches.size() / (double) BOXES));
         ground(c.x, c.z, c.nx, c.nz, c.size, c.ground);
         return b;
     }
@@ -279,10 +286,9 @@ public final class Sweep {
         }
         for (Batch b : batches) {
             if (!b.shown || now > b.to() + LASTS) continue;
-            Vec3 m = b.middle.subtract(eye);
-            double r = b.radius + (now > b.from() ? 40 : 1);
-            boolean out = sun && m.length() - r > SHADOWS;
-            for (Vector4f p : planes) out |= p.x * m.x + p.y * m.y + p.z * m.z + p.w < -r;
+            double x = b.middle.x - eye.x, y = b.middle.y - eye.y, z = b.middle.z - eye.z, r = b.radius + (now > b.from() ? 40 : 1);
+            boolean out = sun && x * x + y * y + z * z > (SHADOWS + r) * (SHADOWS + r);
+            for (int i = 0; i < 5 && !out; i++) out = planes[i].x * x + planes[i].y * y + planes[i].z * z + planes[i].w < -r;
             if (!out) seen.add(b);
         }
         active = seen.size();
