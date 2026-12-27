@@ -523,6 +523,12 @@ public final class IncomingClient {
         public void nukeCancelled(S2C.NukeCancelled p) {
             // a state change, not a one-shot: replayed on a seek it only removes warnings already gone
             Replay.event("nuke_cancelled", live -> ClientNuclear.cancelled(p));
+            RuinsAhead.clear("cancelled");
+        }
+
+        @Override
+        public void ruinAhead(S2C.RuinAhead p) {
+            RuinsAhead.accept(p);
         }
 
         @Override

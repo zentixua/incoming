@@ -1,0 +1,123 @@
+package ua.zentix.incoming.mixin.sodium;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import it.unimi.dsi.fastutil.longs.Long2ReferenceMap;
+import net.caffeinemc.mods.sodium.client.render.chunk.ChunkUpdateTypes;
+import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
+import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
+import net.caffeinemc.mods.sodium.client.render.chunk.compile.BuilderTaskOutput;
+import net.caffeinemc.mods.sodium.client.render.chunk.compile.ChunkBuildOutput;
+import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkBuilder;
+import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkJobResult;
+import net.caffeinemc.mods.sodium.client.render.chunk.compile.tasks.ChunkBuilderMeshingTask;
+import net.caffeinemc.mods.sodium.client.world.LevelSlice;
+import net.caffeinemc.mods.sodium.client.world.cloned.ChunkRenderContext;
+import net.caffeinemc.mods.sodium.client.world.cloned.ClonedChunkSectionCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ua.zentix.incoming.client.RuinsAhead;
+import ua.zentix.incoming.client.sodium.SectionsAhead;
+
+import java.util.concurrent.ConcurrentLinkedDeque;
+
+/**
+ * Sections of the ruins are built while the missile flies ({@code client/RuinsAhead}), by Sodium's own task on its own threads: the task is
+ * given copies of the ruined blocks, and its result is kept. When Sodium asks for such a section after its chunk came, it gets the
+ * result at once.
+ */
+@Mixin(value = RenderSectionManager.class, remap = false)
+public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
+    @Shadow @Final private ClientLevel level;
+    @Shadow @Final private ChunkBuilder builder;
+    @Shadow @Final private Long2ReferenceMap<RenderSection> sectionByPosition;
+    @Shadow @Final private ConcurrentLinkedDeque<ChunkJobResult<? extends BuilderTaskOutput>> buildResults;
+    @Shadow private int frame;
+
+    @Shadow
+    public abstract ChunkBuilderMeshingTask createRebuildTask(RenderSection render, int frame);
+
+    @Unique
+    private final SectionsAhead incoming$store = new SectionsAhead();
+
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void incoming$begin(CallbackInfo ci) {
+        RuinsAhead.builder(this);
+    }
+
+    @Inject(method = "destroy", at = @At("HEAD"))
+    private void incoming$end(CallbackInfo ci) {
+        incoming$store.drop();
+    }
+
+    @Inject(method = "updateChunks", at = @At("HEAD"))
+    private void incoming$frame(boolean immediately, CallbackInfo ci) {
+        incoming$store.collect();
+        RuinsAhead.frame();
+    }
+
+    @WrapOperation(method = "createRebuildTask", at = @At(value = "INVOKE",
+            target = "Lnet/caffeinemc/mods/sodium/client/world/LevelSlice;prepare(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/SectionPos;Lnet/caffeinemc/mods/sodium/client/world/cloned/ClonedChunkSectionCache;)Lnet/caffeinemc/mods/sodium/client/world/cloned/ChunkRenderContext;"))
+    private ChunkRenderContext incoming$copies(Level level, SectionPos pos, ClonedChunkSectionCache cache, Operation<ChunkRenderContext> prepare) {
+        return incoming$store.building ? prepare.call(level, pos, incoming$store.copies(this.level, cache)) : prepare.call(level, pos, cache);
+    }
+
+    @Inject(method = "submitSectionTask(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/RenderSection;ILnet/caffeinemc/mods/sodium/client/render/chunk/UploadResourceBudget;Z)V",
+            at = @At("HEAD"), cancellable = true)
+    private void incoming$ready(@org.spongepowered.asm.mixin.injection.Coerce Object collector, RenderSection section, int type, @org.spongepowered.asm.mixin.injection.Coerce Object budget, boolean blocking, CallbackInfo ci) {
+        if (section.isDisposed() || !ChunkUpdateTypes.isRebuild(type)) return;
+        ChunkBuildOutput ready = incoming$store.take(level, section, frame);
+        if (ready == null) return;
+        buildResults.add(ChunkJobResult.successfully(ready));
+        section.setRunningJob(null);
+        section.setLastSubmittedFrame(frame);
+        section.clearPendingUpdate();
+        ci.cancel();
+    }
+
+    @Override
+    public boolean incoming$ahead(int x, int y, int z) {
+        RenderSection section = sectionByPosition.get(SectionPos.asLong(x, y, z));
+        if (section == null || !section.isBuilt() || SectionsAhead.modelData(level, x, y, z)) return false;
+        incoming$store.building = true;
+        @Nullable ChunkBuilderMeshingTask task;
+        try {
+            task = createRebuildTask(section, frame);
+        } finally {
+            incoming$store.building = false;
+        }
+        if (task == null) return false;
+        builder.scheduleTask(task, false, incoming$store.start(), false);
+        return true;
+    }
+
+    @Override
+    public boolean incoming$room() {
+        return incoming$store.room();
+    }
+
+    @Override
+    public boolean incoming$holds(long section) {
+        return incoming$store.holds(section);
+    }
+
+    @Override
+    public void incoming$drop() {
+        // called first while the manager is being made
+        if (incoming$store != null) incoming$store.drop();
+    }
+
+    @Override
+    public String toString() {
+        return incoming$store.toString();
+    }
+}
