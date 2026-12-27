@@ -26,7 +26,7 @@ public final class MatterPass {
     private MatterPass() {}
 
     /** Texture unit of the matter's front volume in the layer's programs, past the cached ones as {@code OpenAir}'s. */
-    private static final int FRONT_UNIT = 19, SEEN_UNIT = 20;
+    private static final int FRONT_UNIT = 19, SEEN_UNIT = 20, OTHERS_UNIT = 21;
     private static final float[] PLACES = new float[8 * NukeBall.BALLS];
     /** Colour of the world's fog in the frame, as shown: what distance fades to. */
     static float[] far = new float[4];
@@ -75,11 +75,14 @@ public final class MatterPass {
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, seen != null ? seen.front() : Empty3D.texture());
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + SEEN_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.picture() : 0);
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + OTHERS_UNIT);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.others() : 0);
         GlStateManager._activeTexture(unit);
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         ProgramManager.glUseProgram(s.getId());
         Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "MatterFront"), FRONT_UNIT);
         int at = Uniform.glGetUniformLocation(s.getId(), "MatterSeen"); if (at >= 0) Uniform.uploadInteger(at, SEEN_UNIT);
+        at = Uniform.glGetUniformLocation(s.getId(), "MatterOthers"); if (at >= 0) Uniform.uploadInteger(at, OTHERS_UNIT);
         ProgramManager.glUseProgram(program);
     }
 }
