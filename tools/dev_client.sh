@@ -139,7 +139,8 @@ shot() {
   mv "$RUN/screenshots/dev-$name.png" "$RUN/shots/$name.png" && echo "frame: $RUN/shots/$name.png ($(since "$t0") s)"
 }
 
-copy_world() { rm -rf "${2:?}.new" && mkdir -p "$(dirname "$2")" && cp -a --reflink=auto "$1" "$2.new" && rm -f "$2.new/session.lock" && rm -rf "$2" && mv "$2.new" "$2"; }
+# (the kept worlds are shared by every checkout: a copy of its own name until it is whole)
+copy_world() { local new="${2:?}.new$$"; mkdir -p "$(dirname "$2")" && cp -a --reflink=auto "$1" "$new" && rm -f "$new/session.lock" && rm -rf "$2" && mv -T "$new" "$2"; }
 
 keep() {
   local save t0; save=$(cat "$DEV/save"); t0=$(date +%s.%N)
@@ -165,8 +166,10 @@ probe() {
       *) echo "unknown parameter: $1" >&2; exit 2 ;;
     esac; shift
   done
+  touch "$DEV/probe"
   hand "fps $zero $seconds $warm $cmd" $((600 + ${seconds%.*})) || return 1
-  csv=$(ls -t "$RUN"/fps/*.csv | head -n 1)
+  csv=$(find "$RUN/fps" -name '*.csv' -newer "$DEV/probe" 2>/dev/null | tail -n 1)
+  [ -n "$csv" ] || { echo "the frame times were not written: $RUN/logs/latest.log" >&2; return 1; }
   echo "code $(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD || echo ' and local edits'), $(cat "$DEV/view"), frames: $csv, $(since "$t0") s"
   [ -n "$profile" ] || return 0
   local jfr="${csv%.csv}.jfr" bin; bin=$(dirname "$(cat "$DEV/java")")
@@ -207,15 +210,17 @@ start() {
     shift
   done
   if running; then
-    echo "dev client already running ($UNIT) in $(cat "$DEV/save" 2>/dev/null): stop it first for another save"
-    [ "$(cat "$DEV/save" 2>/dev/null)" = "$save" ] && exit 0 || exit 1
+    echo "dev client already running ($UNIT) in $(cat "$DEV/save" 2>/dev/null), $(cat "$DEV/view" 2>/dev/null): stop it first for another save or other mods"
+    [ "$(cat "$DEV/save" 2>/dev/null) $(cat "$DEV/asked" 2>/dev/null)" = "$save $view" ] && exit 0 || exit 1
   fi
+  if queued >/dev/null; then echo "a dev client of this checkout already waits for the card: tools/dev_client.sh stop cancels it" >&2; exit 1; fi
   t0=$(date +%s.%N)
   [ -n "$size" ] || { [ -n "$view" ] && size=2560x1600 || size=1280x720; }
   # what is tested is said at once: an old checkout has old code and old rules
   timeout 30 git -C "$ROOT" fetch -q origin main 2>/dev/null || echo "code: origin/main not fetched" >&2
   echo "code: $(git -C "$ROOT" log -1 --format='%h of %cd' --date=short), $(git -C "$ROOT" rev-list --count HEAD..origin/main) commits behind origin/main"
   mkdir -p "$RUN/saves" "$RUN/logs" "$DEV"
+  rm -f "$DEV/lease"
   if [ ! -d "$RUN/saves/$save" ]; then
     [ -n "$from" ] || { [ -d "$WORLDS/$save" ] && from="$WORLDS/$save"; }
     [ -n "$from" ] || { echo "no saved world $RUN/saves/$save: give --from <world dir>" >&2; exit 2; }
@@ -232,6 +237,7 @@ start() {
     printf '[general]\ndrivers = null\n' > "$DEV/alsoft.conf"
   fi
   export INCOMING_DEV_VIEW=$view
+  echo "$view" > "$DEV/asked"
   echo "${view:-Create, Sable and Aeronautics} beside the mod, $size" > "$DEV/view"
   if [ -n "$view" ]; then
     local o; for o in renderDistance:12 maxFps:30 enableVsync:false particles:0 fullscreen:false; do set_option "${o%%:*}" "${o#*:}"; done
@@ -252,8 +258,9 @@ start() {
   local cap_mb=$INCOMING_JOB_MEM
   case "$cap_mb" in *[gG]) cap_mb=$(( ${cap_mb%?} * 1024 )) ;; *[mM]) cap_mb=${cap_mb%?} ;; esac
   if [ -n "$gpu" ]; then
-    # the owner's own JVM flags; the client alone on the card
-    export INCOMING_CLIENT_HEAP=12288m INCOMING_CLIENT_JVM="-XX:+UseZGC -XX:+ZGenerational -Xms6144m ${INCOMING_CLIENT_JVM:-}" INCOMING_JOB_MEM=20G
+    # the client alone on the card. The collector is the JVM's own, as most players have it: hot swap of new methods and
+    # lambdas works with it and not with ZGC (INCOMING_CLIENT_JVM="-XX:+UseZGC -XX:+ZGenerational": then only of method bodies)
+    export INCOMING_CLIENT_HEAP=12288m INCOMING_CLIENT_JVM="-Xms6144m ${INCOMING_CLIENT_JVM:-}" INCOMING_JOB_MEM=20G
   else
     soft_mem_ok "$cap_mb" || exit 75
     soft_gl_env
@@ -281,18 +288,22 @@ EOF
   [ -n "$gpu" ] && mode=(--gpu --wait) run=_run_gpu w=$((w + 64)) h=$((h + 160))
   touch "$DEV/active"
   nohup "${own[@]}" "$ROOT/tools/laptop_job.sh" "${mode[@]}" "devclient-$TREE_ID" -- "$ROOT/tools/dev_client.sh" $run "$w" "$h" > "$DEV/job.log" 2>&1 &
-  local job=$!
+  local job=$!; echo $job > "$DEV/queued"
   no_user_manager && job_pid_write "$DEV/job.pid" $job
   # the unit exists once laptop_job.sh passed its admission lock; a refusal ends the job first
   until running; do kill -0 $job 2>/dev/null || { cat "$DEV/job.log" >&2; exit 1; }; sleep 0.2; done
   # in the world with all in view built, vanilla's warning for a world with experimental settings pressed, HUD hidden
-  hand ready 900 || { tail -n 30 "$DEV/job.log" "$RUN/logs/latest.log" >&2; exit 1; }
+  hand ready 900 || { tail -n 30 "$DEV/job.log" "$RUN/logs/latest.log" >&2; stop >&2; exit 1; }
   if [ -n "$view" ]; then hand cap >/dev/null; fi
   echo "dev client in $save: $(since "$t0") s from the command; $(grep -m1 '^renderer:' "$DEV/client.out" 2>/dev/null || echo "renderer: GPU (exclusive lease)")"
 }
 
+# the job of a start that still waits for the card has no unit yet
+queued() { local p; p=$(cat "$DEV/queued" 2>/dev/null) && [ -n "$p" ] && grep -qsz laptop_job.sh "/proc/$p/cmdline" && echo "$p"; }
+
 stop() {
-  running || { echo "dev client is not running"; return 0; }
+  local waits
+  running || { waits=$(queued) && kill -TERM "$waits" && echo "the start waiting for the card is cancelled" || echo "dev client is not running"; return 0; }
   # the client JVM first, alone (its shutdown saves the world and writes the JFR ring), then the unit with KWin and
   # Xwayland; JVMs of the unit's own cgroup subtree only (tools/sandbox.sh stop)
   local u cg p own java=() alive lead=
@@ -333,7 +344,9 @@ run_gpu() {
     fi
     sleep 5
   done
-  wait $pc
+  wait $pc; local code=$?
+  rm -f "$DEV/lease"  # laptop_job.sh gives the lease back itself
+  return $code
 }
 
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
@@ -356,7 +369,7 @@ case "$c" in
   diag) need_running; for a in "$@"; do hand "diag $a" || exit 1; done ;;
   shot) need_running; [ $# -ge 1 ] || { echo "shot <name> [--settle s]" >&2; exit 2; }; shot "$@" ;;
   stop) stop ;;
-  status) if running; then echo "running ($UNIT)"; else echo "not running"; fi ;;
+  status) if running; then echo "running ($UNIT)"; elif queued >/dev/null; then echo "waiting for the card"; else echo "not running"; fi ;;
   _run) vanilla_display "devclient-$TREE_ID" "$1" "$2" "bash $DEV/launch.sh" > "$DEV/client.out" 2>&1 ;;
   _run_gpu) run_gpu "$@" ;;
   *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2 ;;

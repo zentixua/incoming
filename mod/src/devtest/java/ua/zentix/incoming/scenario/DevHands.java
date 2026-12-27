@@ -151,6 +151,7 @@ public final class DevHands {
                 over = t0.frame(mc);
             } catch (RuntimeException ex) {
                 Incoming.LOG.error("DEV take failed", ex);
+                t0.fail(ex);
                 over = true;
             }
             if (over) take = null;

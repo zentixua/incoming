@@ -186,7 +186,7 @@ neoForge {
         // class redefinition and a JDWP port on loopback (default 5005), where an IDE's "reload changed classes" or jdb's
         // `redefine` replaces classes in the running client.
         // -PclientSize=WxH: window size (vanilla --width/--height). INCOMING_CLIENT_HEAP: fixed heap (tools/soft_gl.sh);
-        // INCOMING_CLIENT_JVM: further JVM flags, separated by spaces (the owner's own ones for a measurement).
+        // INCOMING_CLIENT_JVM: further JVM flags, separated by spaces (another collector for a measurement).
         client {
             client()
             gameDirectory = project.file('run/client')
@@ -199,7 +199,8 @@ neoForge {
             (System.getenv('INCOMING_CLIENT_JVM') ?: '').tokenize(' ').each { jvmArgument it }
             if (project.hasProperty('hotSwap')) {
                 def port = project.findProperty('hotSwap') ?: '5005'
-                jvmArgument '-XX:+AllowEnhancedClassRedefinition'
+                // (the runtime refuses it beside ZGC)
+                if (!(System.getenv('INCOMING_CLIENT_JVM') ?: '').contains('UseZGC')) jvmArgument '-XX:+AllowEnhancedClassRedefinition'
                 jvmArgument "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:${port}"
                 // the agent's keyboard (tools/dev_client.sh, devtest DevHands): chat commands, F3+T, F2, F1 as files
                 systemProperty 'incoming.dev.inbox', project.file('run/client/dev/inbox').absolutePath
@@ -516,7 +517,8 @@ def writeFmlOverrides = { File gameDir ->
     // sandbox — mod only: overriding absent FML mods shows a warning screen before the main
     // menu, and the windowless client gets stuck on it
     if (sandbox && gameDir == project.file(scenarioDir) || devView && gameDir == project.file('run/client')) {
-        if (config.isFile() && config.text.startsWith(fmlDependencyOverrides.readLines().first())) config.delete()
+        // (FML rewrites the file at load, our first line with it)
+        if (config.isFile()) config.delete()
         return
     }
     // without Create Aeronautics in the run's pack there is nothing to override

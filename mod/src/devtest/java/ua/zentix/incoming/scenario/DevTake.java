@@ -129,18 +129,30 @@ final class DevTake {
         double age = a != null ? a.seconds(mc.getTimer().getGameTimeDeltaPartialTick(false)) : (now - zero) / 1e9 * filmRate / 20;
         if (age < shown / (double) filmFps) return false;
         var image = Screenshot.takeScreenshot(mc.getMainRenderTarget());
-        Path file = out.resolve(String.format(Locale.ROOT, "f%05d.png", shown++));
+        // a renderer slower than the film repeats its frame: the clip's seconds stay the effect's
+        int first = shown, next = Math.max(first + 1, Math.min((int) (age * filmFps) + 1, (int) Math.ceil(seconds * filmFps)));
+        shown = next;
         Util.ioPool().execute(() -> {
             try (image) {
                 Files.createDirectories(out);
-                image.writeToFile(file);
+                image.writeToFile(file(first));
+                for (int i = first + 1; i < next; i++) Files.copy(file(first), file(i));
             } catch (IOException e) {
-                Incoming.LOG.warn("DEV film: {} not written", file, e);
+                Incoming.LOG.warn("DEV film: {} not written", file(first), e);
             }
         });
         if (shown < seconds * filmFps) return false;
         rate(mc, 20);
         return end(String.format(Locale.ROOT, "ok %d frames of %.1f s", shown, seconds));
+    }
+
+    private Path file(int i) {
+        return out.resolve(String.format(Locale.ROOT, "f%05d.png", i));
+    }
+
+    /** The try broke: its answer and the game's usual pace. */
+    void fail(Throwable why) {
+        end("error " + why);
     }
 
     private boolean end(String result) {
