@@ -119,6 +119,9 @@ final class GameBlocks implements MatterBlocks {
     /** Ground of the last event. */
     private int stood;
 
+    /** Bricks are made for an event to come over ground of that height. */
+    void expects(double ground) { stood = (int) Math.round(ground); }
+
     /** An event at engine ({@code x}, {@code y}, {@code z}) over ground of height {@code ground} begins. */
     void stands(double x, double y, double z, double ground) {
         frame++; stood = (int) Math.round(ground);

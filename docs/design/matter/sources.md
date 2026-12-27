@@ -22,6 +22,8 @@ only: no caps, stems or outlines.
   The whirls are nearly gone after half its time (`eddies`), or they mixed the hollows full and the dust was even a second later. In cells as wide as the crest is high no ridge is told from a hollow, and the dust ended in a line as straight
   as the horizon: there it lies in heaps four crests wide, some of them over the eye of who stands high (`far` in `wave.csh`).
   CI holds the order and the speeds (`run.sh surge check=1`).
+  The swell that lifts the dust is less where walls stand beside it (`roomy`): held to that of open ground, a yard's air left through its slits and windows at 420 m/s, of 240 in the open, and each step was cut in parts
+  for it. CI: `run.sh surge town=1 check=1 law=1`.
 - **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. Where
   a ball throws more it reaches farther, not denser (radius × weight^⅓): a denser patch inside opaque matter is not seen. On the ground more is
   denser. presentation.
