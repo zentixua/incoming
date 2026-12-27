@@ -19,14 +19,15 @@ class MobFalloutTest {
      */
     @Test
     void longStepsCountFromTheLanding() {
-        // 15 kt surface burst, no fires (no rain), wind 2.5 m/s along +x: 18 km downwind the plume lands 2 h after the burst
+        // 15 kt surface burst, no fires (no rain), wind 2.5 m/s: 18 km down the trace the plume lands 2 h after the burst
         var d = new ua.zentix.incoming.nuclear.Detonation(1, new net.minecraft.world.phys.Vec3(0, 64, 0), 64, 15, true, 0, 0f, 2.5f,
                 20_000, 0, 1f, true, 0.25f, 0L, false);
-        double x = 18_000, arrival = d.falloutArrivalSeconds(x, 0) / 3600, h0 = 0.4, h1 = 10.4;
+        double[] at = d.falloutAxis(18_000);
+        double x = at[0], z = at[1], arrival = d.falloutArrivalSeconds(x, z) / 3600, h0 = 0.4, h1 = 10.4;
         assertEquals(2, arrival, 0.01);
-        assertEquals(0, d.rainH1(x, 0), 0);
+        assertEquals(0, d.rainH1(x, z), 0);
         // a 24-hour day without jumps: the ground clock is the time since the burst
-        var p = new GroundFallout.Point(d.falloutH1(x, 0), new FalloutModel.Landing(arrival * 3600, 0), 0, null);
+        var p = new GroundFallout.Point(d.falloutH1(x, z), new FalloutModel.Landing(arrival * 3600, 0), 0, null);
         double rate = p.rate(h1 * 3600);
         double truth = rate * FalloutModel.decayHours(arrival, h1);
         assertEquals(truth, p.dose(h0 * 3600, h1 * 3600), truth * 1e-9);

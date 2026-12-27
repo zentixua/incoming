@@ -48,6 +48,41 @@ class WindTest {
         }
     }
 
+    /** Every day the wind aloft is turned by 40–100° to one side or the other, evenly with height, smoothly between days. */
+    @Test
+    void turnsWithHeight() {
+        int left = 0;
+        for (long day = 0; day < 200; day++) {
+            double turn = Math.toDegrees(aloft(day * 24_000));
+            assertTrue(Math.abs(turn) >= 40 - 1e-9 && Math.abs(turn) <= 100 + 1e-9, "day " + day + ": " + turn);
+            if (turn < 0) left++;
+        }
+        assertTrue(left > 60 && left < 140, "to one side on " + left + " days of 200");
+        for (long t = 0; t < 5 * 24_000; t += 20) assertEquals(aloft(t), aloft(t + 20), 0.005, "a jump at " + t);
+        double low = Wind.at(0, 1000, 0, 0).direction();
+        assertEquals(low, Wind.at(0, 10, 0, 0).direction(), 0, "one direction up to 1 km");
+        assertEquals(aloft(0) / 2, Wind.at(0, 5500, 0, 0).direction() - low, 1e-9);
+        assertEquals(aloft(0), Wind.at(0, 20_000, 0, 0).direction() - low, 1e-9);
+    }
+
+    private static double aloft(long t) {
+        return Wind.at(0, Wind.ALOFT, 0, t).direction() - Wind.at(0, Wind.REFERENCE, 0, t).direction();
+    }
+
+    /** From place to place the wind swerves by at most 40° about the world's wind, smoothly, the same whoever asks. */
+    @Test
+    void swervesFromPlaceToPlace() {
+        double most = 0;
+        for (long t : new long[]{0, 30_000, 999_999}) for (double x = -60_000; x < 60_000; x += 500) {
+            double d = Wind.at(x, 100, 3 * x, t).direction() - Wind.at(t).direction();
+            most = Math.max(most, Math.abs(d));
+            assertEquals(d, Wind.at(x + 50, 100, 3 * x, t).direction() - Wind.at(t).direction(), 0.02, "a jump at " + x);
+            assertEquals(Wind.at(x, 100, 3 * x, t), Wind.at(x, 100, 3 * x, t));
+            assertEquals(Wind.at(t).speed(), Wind.at(x, 100, 3 * x, t).speed(), 0);
+        }
+        assertTrue(Math.toDegrees(most) > 20 && Math.toDegrees(most) <= 40, "swerves by " + Math.toDegrees(most));
+    }
+
     @Test
     void weakerNearTheGroundAndMoreSoAtNight() {
         Wind w = new Wind(0, 10);

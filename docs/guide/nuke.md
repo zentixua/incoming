@@ -109,7 +109,9 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   roofs and walls: a block of stone or earth stops nearly all of it, a block of wood about 95%, glass almost nothing,
   and an open doorway lets it in. Water washes the dust off you (rain does not); otherwise it fades only as slowly
   as the fallout itself. Fallout lands where the wind carries the cloud, when the cloud gets there: tens of kilometres
-  downwind an hour or more after the burst, even after the cloud is too thin to see. On the ground it weakens as the
+  downwind an hour or more after the burst, even after the cloud is too thin to see. The trail is uneven: it bends, because
+  the wind blows differently higher up and from place to place, and lies in patches, so one place can be several times more dangerous than
+  another at the same distance. On the ground it weakens as the
   world's day runs, by the same law everywhere: seven times older, ten times weaker. It does not vanish on a set day:
   near ground zero of a ground burst it stays measurable for years of game time (15 kt: about a year and a half of play
   in a vanilla world), ever weaker, until `/incoming clear`.
