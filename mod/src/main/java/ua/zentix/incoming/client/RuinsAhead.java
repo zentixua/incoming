@@ -284,6 +284,8 @@ public final class RuinsAhead {
 
     /** What the wave has not brought is of no more use, nor is a chunk the player left behind. */
     private static void sweep(ClientLevel level, long now) {
+        // a film's frame takes seconds: by the wall clock the wave would be long past before it comes
+        if (ua.zentix.incoming.client.nuclear.ClientNuclear.filmed) return;
         boolean[] over = {false};
         drop(t -> {
             if (t.timed && now - t.wave > AFTER_WAVE && now - news > AFTER_WAVE) return over[0] = true;
