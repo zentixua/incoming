@@ -98,8 +98,7 @@ final class ProbeScenario {
      *  catches up with its time with accelerated ticks ({@code /tick sprint}). Time does not go backwards, so the sample scenes
      *  go in reference order ({@link #ALL}); a scene that started later (the previous scene took longer: the launch scenes are waiting for the
      *  rocket to descend), is valid as long as its air is the same as at the reference time ({@link #air}: the wind changes over the game day, and not over
-     * hundreds of ticks, but there is enough at the class boundary), otherwise - the line {@code SCENARIO probe FAIL} and the exit (its catches
-     * {@code tools/look_gate/check.py}). The flight time is according to the run main 22.10 (Cmain: between the launch at night and the explosion on
+     * hundreds of ticks, but there is enough at the class boundary), otherwise - the line {@code SCENARIO probe FAIL} and the exit. The flight time is according to the run main 22.10 (Cmain: between the launch at night and the explosion on
      *  water, like 3.4.1).
      */
     private static final java.util.Map<String, Integer> START = java.util.Map.ofEntries(
@@ -262,8 +261,7 @@ final class ProbeScenario {
     }
 
     /**
-     * The run is not suitable for comparison: the line {@code SCENARIO probe FAIL} and the output - immediately, and not after an hour of shooting
-     *  ({@code tools/look_gate/check.py} catches it himself).
+     * The run is not suitable for comparison: the line {@code SCENARIO probe FAIL} and the output - immediately, and not after an hour of shooting.
      */
     private void fail(String why) {
         Incoming.LOG.error("SCENARIO probe FAIL {}", why);
