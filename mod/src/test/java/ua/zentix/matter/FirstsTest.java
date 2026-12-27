@@ -22,6 +22,13 @@ class FirstsTest {
     }
 
     @Test
+    void aFrameWithTimeLeftMeetsMore() {
+        Firsts f = new Firsts(); f.begin(16); int fresh = 0;
+        for (int i = 0; i < 3; i++) { if (i > 0) f.more(); for (int p = 0; p < 30; p++) if (!f.met("p" + p) && f.may("p" + p)) fresh++; }
+        assertEquals(3 * Firsts.FEW, fresh);
+    }
+
+    @Test
     void outsideTheRehearsalNothingWaits() {
         Firsts f = new Firsts(); f.begin(16); f.end(1);
         for (int i = 0; i < 30; i++) assertTrue(f.may("p" + i));

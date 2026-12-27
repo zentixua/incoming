@@ -61,13 +61,18 @@ final class MatterWarm {
      * {@link Firsts#FEW} a frame: a new one beyond that is left out, and the steps go on until all have run. An event that comes meanwhile waits for
      * that ({@link #waits}), and what is left of the steps then is dropped.
      */
-    static void rehearse(@Nullable ClientLevel level, Surroundings around) {
+    static void rehearse(@Nullable ClientLevel level, Surroundings around) { rehearse(level, around, 0); }
+
+    /** Of a frame while an event waits, ns: at one piece a frame a strike in the first seconds after a player came in stood for seconds without its smoke. */
+    private static final long WAITED = 25_000_000;
+
+    private static void rehearse(@Nullable ClientLevel level, Surroundings around, long time) {
         if (left == 0 || !anew()) return;
         BlockPos p = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
         if (level == null || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { stop(); return; }
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         long began = System.nanoTime(); MatterGl.FIRSTS.begin(Minecraft.getInstance().getFrameTimeNs() / 1e6);
-        try { step(level, p, around); spent += System.nanoTime() - began; frames++; if (spent > MOST && all() || frames > PATIENCE || !all() && MatterGl.FIRSTS.stuck()) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
+        try { step(level, p, around); while (left > 0 && !all() && System.nanoTime() - began < time) { MatterGl.FIRSTS.more(); step(level, p, around); } spent += System.nanoTime() - began; frames++; if (spent > MOST && all() || frames > PATIENCE || !all() && MatterGl.FIRSTS.stuck()) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
             Matter.LOG.warn("[matter] rehearsal given up", x); left = 0; if (engine == null) MatterGl.freeMemory();       // half an engine; there is no other
         } finally {
             if (left == 0) stop(); keep.restore(); GL20C.glUseProgram(program); MatterGl.FIRSTS.end((System.nanoTime() - began) / 1e6); if (left == 0) told();
@@ -105,7 +110,7 @@ final class MatterWarm {
     static boolean waits(ClientLevel level, Surroundings around) {
         if (left == 0) return false;
         if (all()) { left = 0; told(); stop(); return false; }
-        rehearse(level, around); if (engine == null && ++frames > PATIENCE) left = 0;       // the ground under the eye may never come
+        rehearse(level, around, WAITED); if (engine == null && ++frames > PATIENCE) left = 0;       // the ground under the eye may never come
         return left > 0;
     }
 

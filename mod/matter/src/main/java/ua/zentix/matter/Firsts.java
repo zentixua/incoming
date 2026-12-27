@@ -41,6 +41,9 @@ final class Firsts {
         before = null; now.clear(); most = FEW;
     }
 
+    /** It still has time for as many again. */
+    void more() { most = now.size() + FEW; }
+
     /** It ends after {@code ms}; from here on nothing waits. */
     void end(double ms) {
         frames++; high = Math.max(high, now.size()); if (!now.isEmpty()) all = frames; before = now.isEmpty() ? "none new" : String.join(" ", now);
