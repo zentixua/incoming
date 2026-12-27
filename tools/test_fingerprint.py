@@ -135,6 +135,21 @@ class FingerprintTest(unittest.TestCase):
         found = self.run_tool(self.write("pop", spoil=spot(210)))["by itself"]
         self.assertLessEqual({"jump", "vanish"}, {w["what"] for w in found})
 
+    def test_one_frame_off_is_a_jump(self):
+        def black(f, k):
+            return f * 0 if k == 24.4 else f
+
+        for scene in (drift, lambda k: drift(0)):
+            found = self.run_tool(self.write("glitch", scene=scene, spoil=black, fps=60))["by itself"]
+            self.assertIn("jump", {w["what"] for w in found})
+
+    def test_fast_motion_is_no_fault(self):
+        wide = lumps(9, H, 1400)
+        for step, fps in ((4, 30), (8, 60)):  # px a frame: 240 and 960 px a second at the usual width
+            take = self.write("fast", fps=fps, scene=lambda k: np.dstack([wide[:, int(k * fps / FPS + 0.5) * step :][:, :W]] * 3).astype("u1"))
+            found = [w for w in self.run_tool(take)["by itself"] if w["what"] != "vanish"]
+            self.assertLess(sum(w["weight"] for w in found), 5, (step, fps, found[:3]))
+
     def test_shape_faults_in_the_effect_alone(self):
         for mark, told in ((None, set()), ("cut", {"line"}), ("repeat", {"repeat"}), ("hole", {"hole"})):
             found = self.run_tool(self.write("cloud", scene=cloud(mark)), "--empty", "0.1")["by itself"]
@@ -144,10 +159,15 @@ class FingerprintTest(unittest.TestCase):
         d = self.dir / "take"
         d.mkdir()
         for k in range(FPS * SECONDS):
-            cv2.imwrite(str(d / f"take_{k / FPS:.3f}s.png"), drift(k))
-        self.assertEqual([], self.run_tool(str(d))["by itself"])
+            cv2.imwrite(str(d / f"take_{k / FPS - 0.5:.3f}s.png"), spot(210)(drift(k), k))
+        w = next(w for w in self.run_tool(str(d), at=0.5)["by itself"] if w["what"] == "jump")
+        self.assertAlmostEqual(0, w["t"][0], delta=0.02)  # the 24th frame is 0.5 s by its name
         with self.assertRaises(SystemExit):
-            self.run_tool(str(d), at=1.9)
+            self.run_tool(str(d), at=1.4)
+        (d / f"take_{0.5:.3f}s.png").unlink()
+        (d / f"take_{0.5 + 1 / FPS:.3f}s.png").unlink()
+        with self.assertRaises(SystemExit):
+            self.run_tool(str(d), at=0.5)
 
 
 if __name__ == "__main__":

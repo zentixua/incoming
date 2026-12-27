@@ -10,13 +10,14 @@ nothing out of place is missed. One command, whatever there is to compare with (
   ... --before CLIP [--before-at S]                                           against our take before the change
       [--at S] [--crop x0,y0,x1,y1] [--ref-crop ...] [--before-crop ...] [--empty S] [--fps 24] [--width 960]
 
-A take is a video or a directory of PNG frames. --at, --ref-at and --before-at are the second of the same event in each
+A take is a video or a directory of PNG frames evenly apart (their seconds are those in the names, `_<second>s.png`). --at, --ref-at and --before-at are the second of the same event in each
 clip, --window the seconds about it. Crops (fractions of the frame) bring the takes to one framing, or narrow the look to
 one place: that is the quick loop, a short window and a crop on the fault at hand.
 
   numbers      light, colour, texture, edge, motion, change and flicker as means over the picture, for each take.
   by itself    faults that need no reference: flicker (light goes there and back between frames), jump (light changes in one
-               frame), vanish (goes or appears on the spot, motion taken out). With --empty S, a second before the effect
+               frame), vanish (goes or appears on the spot), all with motion taken out (vanish: up to
+               about 200 px/s; faster matter is listed though it only moved). With --empty S, a second before the effect
                seen by the same still camera, also in the effect alone: line (a long straight border), repeat (copied
                pieces), hole (background through it). A flash or a spark that belongs there is listed too: the eye says which is a fault.
   differences  the map against --ref or --before by group: what ours has too much and what it lacks, in tolerances.
@@ -45,7 +46,7 @@ import numpy as np
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from clip_metrics import frame_files, fractions  # noqa: E402
+from clip_metrics import AGE, frame_files, fractions  # noqa: E402
 
 CELL = 32  # px of the common scale
 GROUPS = ("light", "colour", "texture", "edge", "motion", "change")
@@ -82,10 +83,17 @@ class Clip:
 
     def __init__(self, path: str, at: float, crop):
         self.path, self.at, self.files = path, at, None
+        self.start = 0.0  # the second of the first frame: a directory's names may start elsewhere
         if Path(path).is_dir():
             self.files, self.fps = frame_files(Path(path), 30.0, None, Path())
             if not self.files:
                 raise SystemExit(f"no PNG frames in {path}")
+            ages = [AGE.search(f.name) for f in self.files]
+            self.start = float(ages[0].group(1)) if all(ages) else 0.0
+            if all(ages) and len(ages) > 2:
+                steps = np.diff([float(m.group(1)) for m in ages])
+                if steps.max() > 1.5 * np.median(steps) + 0.002:
+                    raise SystemExit(f"{path}: frames unevenly apart (up to {steps.max():.2f} s); take a clip")
             h, w = cv2.imread(str(self.files[0])).shape[:2]
         else:
             c = cv2.VideoCapture(path)
@@ -97,11 +105,11 @@ class Clip:
         self.box = np.s_[round(y0 * h) : round(y1 * h), round(x0 * w) : round(x1 * w)]
         self.aspect = (x1 - x0) * w / ((y1 - y0) * h)
 
-    def read(self, start: float, end: float, size) -> Take:
-        """Every frame shown in start..end seconds about the event."""
-        a, b = self.at + start, self.at + end
-        first = max(0, int(np.floor(a * self.fps + 1e-3)))
-        last = int(np.floor(b * self.fps + 1e-3))
+    def read(self, start: float, end: float, size, room: float = 0.0) -> Take:
+        """Every frame shown in start..end seconds about the event, and in `room` seconds more on each side where there are."""
+        a, b = self.at + start - self.start, self.at + end - self.start
+        first = max(0, int(np.floor((a - room) * self.fps + 1e-3)))
+        last = int(np.floor((b + room) * self.fps + 1e-3))
         frames = []
         if self.files is not None:
             source = (cv2.imread(str(f)) for f in self.files[first : last + 1])
@@ -109,9 +117,9 @@ class Clip:
             source = self._decode(first, last)
         for f in source:
             frames.append(cv2.resize(f[self.box], size, interpolation=cv2.INTER_AREA))
-        if a < -0.05 or len(frames) < last - first:
-            raise SystemExit(f"{self.path} does not cover {a:.2f}..{b:.2f} s")
-        return Take(frames, (first + np.arange(len(frames))) / self.fps)
+        if a < -0.05 or first + len(frames) < b * self.fps - 1:
+            raise SystemExit(f"{self.path} does not cover {a + self.start:.2f}..{b + self.start:.2f} s")
+        return Take(frames, self.start + (first + np.arange(len(frames))) / self.fps)
 
     def _decode(self, first: int, last: int):
         c = cv2.VideoCapture(self.path)
@@ -226,39 +234,51 @@ def repeats(clip: Clip, whole: Take, ref: Take, times: np.ndarray) -> list[Take]
 # ---- faults that need no reference
 
 
-def flicker_and_jump(take: Take, fps: float) -> tuple[np.ndarray, np.ndarray]:
-    """By frame and cell of 8 px: light there and back between neighbouring frames, mean over half a second; and light that
-    changed in one frame far more than in the frames about it. Both read every frame of the take."""
-    grid = np.stack([cv2.resize(light(f), None, fx=1 / 8, fy=1 / 8, interpolation=cv2.INTER_AREA) for f in take.frames])
-    d = np.diff(grid, axis=0)
-    back, jump = np.zeros_like(grid), np.zeros_like(grid)
-    back[1:-1] = np.where(d[:-1] * d[1:] < 0, np.minimum(abs(d[:-1]), abs(d[1:])), 0)
+def carried(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """b less a, both log light, once a is carried onto b by a flow smoothed over 10 px: a free flow would explain a fade as
+    motion. Zero where the flow reaches over the picture's border."""
+    h, w = a.shape
+    x, y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    grey = [np.uint8(np.clip((q + 5.9) / 5.9 * 255, 0, 255)) for q in (b, a)]
+    v = blur(cv2.DISOpticalFlow_create(2).calc(*grey, None), 10)
+    x, y = x + v[..., 0], y + v[..., 1]
+    moved = cv2.remap(a, x, y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    rest = blur(b, 1.5) - blur(moved, 1.5)
+    rest[(x < 3) | (y < 3) | (x > w - 4) | (y > h - 4)] = 0
+    return rest
+
+
+def halves(take: Take, pool) -> list[np.ndarray]:
+    """Log light of every frame at half the size: what the faults in time are told from."""
+    return list(pool.map(lambda f: cv2.resize(light(f), None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA), take.frames))
+
+
+def small(a: np.ndarray) -> np.ndarray:
+    """From half the size to cells of 8 px of the common scale."""
+    return cv2.resize(a, None, fx=1 / 4, fy=1 / 4, interpolation=cv2.INTER_AREA)
+
+
+def flicker_and_jump(half: list[np.ndarray], fps: float, pool) -> tuple[np.ndarray, np.ndarray]:
+    """By frame and cell of 8 px, motion taken out. Flicker: a frame lighter, or darker, than both its neighbours, mean over
+    half a second. Jump: light that changed in one frame far more than in the frames about it, or one frame far off both."""
+    n = len(half)
+    before = np.stack([small(half[0] * 0), *pool.map(lambda i: small(carried(half[i - 1], half[i])), range(1, n))])
+    after = np.stack([*pool.map(lambda i: small(carried(half[i + 1], half[i])), range(n - 1)), small(half[0] * 0)])
+    back = np.where(before * after > 0, np.minimum(abs(before), abs(after)), 0)
+    a = abs(before)
+    step = np.zeros_like(a)
+    step[2:-1] = np.where(a[2:-1] > 4 * np.maximum(a[1:-2], a[3:]), a[2:-1], 0)
+    jump = np.maximum(step, back)
     back = np.minimum(back, 3 * FLICKER)  # one flash or a spark passing is not a flicker, a repeat is
-    a = abs(d)
-    jump[2:-1] = np.where(a[1:-1] > 4 * np.maximum(a[:-2], a[2:]), a[1:-1], 0)
     return ndimage.uniform_filter1d(back, max(3, round(fps / 2)), axis=0), jump
 
 
-def vanish(take: Take, pool) -> tuple[np.ndarray, np.ndarray]:
-    """Light left over between frames a quarter of a second apart, by cell of 8 px, after a flow smoothed over 10 px (a free
-    flow would explain a fade as motion); and the index of the later frame of each pair."""
-    step = int(np.searchsorted(take.shown, take.shown[0] + 0.25 - 1e-3))
-    at = np.arange(step, len(take.frames), step)
-    l = [cv2.resize(light(take.frames[i]), None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA) for i in (0, *at)]
-    h, w = l[0].shape
-    x, y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
-
-    def one(pair):
-        a, b = pair
-        grey = [np.uint8(np.clip((q + 5.9) / 5.9 * 255, 0, 255)) for q in (b, a)]
-        v = blur(cv2.DISOpticalFlow_create(2).calc(*grey, None), 10)
-        moved = cv2.remap(a, x + v[..., 0], y + v[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        rest = abs(blur(moved, 1.5) - blur(b, 1.5))
-        px, py = x + v[..., 0], y + v[..., 1]
-        rest[(px < 3) | (py < 3) | (px > w - 4) | (py > h - 4)] = 0  # what came in over the picture's border
-        return cv2.resize(rest, None, fx=1 / 4, fy=1 / 4, interpolation=cv2.INTER_AREA)
-
-    return np.stack(list(pool.map(one, zip(l, l[1:])))) if len(at) else np.zeros((0, h // 4, w // 4)), at
+def vanish(half: list[np.ndarray], fps: float, pool) -> tuple[np.ndarray, np.ndarray]:
+    """Light left over between frames a quarter of a second apart, motion taken out, by cell of 8 px; and the index of the
+    later frame of each pair."""
+    step = max(1, round(fps / 4))
+    at = np.arange(step, len(half), step)
+    return np.stack(list(pool.map(lambda i: small(abs(carried(half[i - step], half[i]))), at))), at
 
 
 def shape_faults(frame: np.ndarray, empty: np.ndarray) -> list[tuple[str, float, tuple[int, int, int, int]]]:
@@ -403,8 +423,9 @@ def main(argv: list[str] | None = None) -> int:
         every = our.read(*a.window, size)
         mine = our.sample(every, times)
         grid = cells(mine, pool)
-        back, jump = flicker_and_jump(every, our.fps)
-        left, at = vanish(every, pool)
+        half = halves(every, pool)
+        back, jump = flicker_and_jump(half, our.fps, pool)
+        left, at = vanish(half, our.fps, pool)
         clock = every.shown - our.at
         table = {"ours": numbers(grid, back)}
         faults = regions(back / FLICKER, clock, 8, "flicker", 12) + regions(jump / JUMP, clock, 8, "jump", 12)
@@ -418,7 +439,7 @@ def main(argv: list[str] | None = None) -> int:
         found["by itself"] = sorted(faults, key=lambda w: -w["weight"])
         for i in moments:
             k = int(np.argmin(abs(clock - times[i])))
-            v = left[int(np.argmin(abs(at - k)))] if len(at) else np.zeros((1, 1))
+            v = left[int(np.argmin(abs(at - k)))]
             pic = paint(mine.frames[i], v / VANISH, "vanish")
             for w in found["by itself"]:
                 if w["what"] in ("line", "repeat", "hole") and w["t"][0] == round(float(times[i]), 2):
@@ -428,7 +449,7 @@ def main(argv: list[str] | None = None) -> int:
 
         for name, clip in against.items():
             room = 0.1 if name == "ref" else 0.0
-            read = clip.read(a.window[0] - room, a.window[1] + room, size)
+            read = clip.read(*a.window, size, room)
             ref = clip.sample(read, times)
             r = cells(ref, pool)
             tint = balance(ref, mine) if name == "ref" else np.array([1.0, 0, 0, 0])
@@ -439,7 +460,7 @@ def main(argv: list[str] | None = None) -> int:
                 for other in repeats(clip, read, ref, times):
                     d = differ(r, cells(other, pool, balance(ref, other)))
                     tolerance = np.maximum(tolerance, np.percentile(d, 95, axis=(0, 1, 2)))
-            table[name] = numbers(r, flicker_and_jump(read, clip.fps)[0])
+            table[name] = numbers(r, flicker_and_jump(halves(read, pool), clip.fps, pool)[0])
             ratio = differ(r, o) / tolerance
             print(f"{name}: tolerances", {g: round(float(t), 2) for g, t in zip(GROUPS, tolerance)})
             print(f"{name}: share out", {g: round(float((ratio[..., j] > 1).mean()), 3) for j, g in enumerate(GROUPS)})
