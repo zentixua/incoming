@@ -108,6 +108,17 @@ public final class MatterStream {
 
     private final ArrayDeque<Piece> answers = new ArrayDeque<>();
 
+    /** Pieces for uploads made before the first: a frame in which many bricks come fills some, and the driver may hold the thread 10 ms for each new one. */
+    static final int READY = 5;
+
+    /** Makes one more piece ahead of the first use, until there are {@code asks} for answers of {@code bytes} and {@code uploads}; false: there are more to make. */
+    boolean stock(int bytes, int asks, int uploads) {
+        if (answers.size() < asks) answers.add(new Piece(bytes, READ, lasting));
+        else if (empty.size() + full.size() + (piece == null ? 0 : 1) < uploads) empty.add(new Piece(PIECE, WRITE, lasting));
+        else return true;
+        return false;
+    }
+
     /** Asks for the first {@code bytes} of a buffer, always as many. */
     Answer ask(int buffer, int bytes) {
         Piece p = answers.isEmpty() ? new Piece(bytes, READ, lasting) : answers.poll();

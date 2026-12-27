@@ -26,6 +26,9 @@ final class MatterSight {
     private @org.jetbrains.annotations.Nullable MatterEngine of;
     private long at;
 
+    /** Makes the memory of its answer ahead; false: there is more to make. */
+    boolean stock() { return stream.stock(WORDS * 4, 1, 0); }
+
     /** The frame just drawn; {@code line}: what else the log says of it. Not while the one before is still under way. */
     void ask(MatterEngine e, MatterPicture.View v, int distance, MatterPicture.Screen s, String line) {
         if (asked != null) return;

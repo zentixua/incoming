@@ -61,6 +61,9 @@ final class MatterDraw {
         own.screen = null; own.screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); return true;
     }
 
+    /** Makes ahead what the first line for the log needs; false: there is more to make. */
+    boolean sight() { if (sight == null) { sight = new MatterSight(); return false; } return sight.stock(); }
+
     void draw(MatterView in, Matter.Frame f) {
         in.drawn = false; if (f.own()) { width = f.width(); height = f.height(); }
         if (failed || f.distance() < 0) return;
