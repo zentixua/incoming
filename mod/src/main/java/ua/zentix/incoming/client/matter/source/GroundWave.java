@@ -87,10 +87,10 @@ public final class GroundWave {
         case SNOW -> g.dust;
     }).toList();
 
-    /** The dust of ground {@code g} in the wave, and in all that stands up behind it. */
     /** The same of a burst over water, whose wave has come over no land: spray. */
     private static final List<Dust> AT_SEA = Arrays.stream(Ground.values()).map(g -> g == Ground.WATER ? g.dust : DUSTS.get(g.ordinal())).toList();
 
+    /** The dust of ground {@code g} in the wave, of the walls it breaks, and in all that stands up behind it. */
     static Dust dust(Ground g) { return DUSTS.get(g.ordinal()); }
 
     /**
