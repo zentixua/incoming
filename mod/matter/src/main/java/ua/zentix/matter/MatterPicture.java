@@ -411,9 +411,9 @@ public final class MatterPicture {
 
     private void prepareLight(int n) {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
-        look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.grid.deep > MatterGrid.SHALLOW ? 1 : 0); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
+        look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
         e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
-        light.i("HIGH", late); light.i("DARK", e.grid.deep > MatterGrid.SHALLOW ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
+        light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
         GL20C.glUniform2f(light.at("LIFE"), pairs[0].turns.ended, (float) pairs[0].turns.second());
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, carried[4]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
@@ -613,7 +613,7 @@ public final class MatterPicture {
         int night = night(v.sunLight, v.skyLight) ? 2 : 0;
         double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
         for (int side = 0; side < 2; side++) {
-            MatterGl.Program q = marches[side == 0 && e.grid.deep > MatterGrid.SHALLOW && !plain ? MARCHES + night / 2 + (behind.shine != null ? 2 : 0) : side == 0 && behind.shine != null ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
+            MatterGl.Program q = marches[side == 0 && e.great() && !plain ? MARCHES + night / 2 + (behind.shine != null ? 2 : 0) : side == 0 && behind.shine != null ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
             q.use(); half(q, s); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
@@ -646,7 +646,7 @@ public final class MatterPicture {
         int[] o = both(part, s.held[is]); s.held[is] = part; GL20C.glUniform4iv(resolve.at("AREA"), part); GL20C.glUniform2i(resolve.at("FROM"), o[0], o[1]);
         if (o[2] > o[0] && o[3] > o[1]) MatterGl.run((o[2] - o[0] + 7) / 8, (o[3] - o[1] + 7) / 8, 1);
         MatterGl.barrier(); MatterGl.mark("resolve");
-        composite.use(); half(composite, s); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
+        composite.use(); half(composite, s); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); composite.f("LOWER", e.great() ? 20 : 0); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
         GL20C.glUniform4fv(composite.at("AT"), squares); GL20C.glUniform1fv(composite.at("ON"), on); GL20C.glUniform1fv(composite.at("AHEAD"), ahead); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), across); GL20C.glUniform3fv(composite.at("SV"), upward); GL20C.glUniform2f(composite.at("SHARE"), late == 1 ? 1 - share : share, late == 1 ? share : 1 - share); composite.f("SUNSHARE", sunShare); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
         tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
         Open open = behind.open; composite.f4("OPENAT", open == null ? 0 : open.x, open == null ? 0 : open.y, open == null ? 0 : open.z, open == null ? 0 : 1);

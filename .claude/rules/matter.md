@@ -61,6 +61,10 @@ The engine is a product of its own inside this repository; Incoming is its first
   same age (`engine.wave(handle, until, dt)`).
 - A step takes `MatterEngine.MOST` sources. In a raid the strikes it has no place for wait with their `given` where it was and go first in the next
   one (`Matter.fits`); parts of a source the step cannot give are `owed` (`MatterEngine.share`): matter comes later, it is never lost (`MatterRaidTest`).
+- What is known to come is prepared by the same works that prepare every step, never in a state of its own that asks for an empty sky: a step (with no matter in the air, a tick) goes through what the
+  events of `Matter.expect(events, in)` give in their first half second, makes the bricks not there yet and keeps the rest (`MatterEngine.look`, `LOOKS` ms). So there is nothing to cancel or to take over: another place or another
+  burst is asked for from the next step on, and what is asked for no more goes as any empty brick does. The cells grow for it as they would for the burst, before the flash instead of after it. While steps go on a brick costs the card
+  in each, so it begins as long before as the work takes, measured (`leads`). A burst nobody knew of does it all in its own steps. Check: `run.sh foretold`.
 - `Matter.again` starts anew at the present ages: a counted jump (`CountedJump` → `MatterGame.jump`). There and after Effects OFF live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
 - A joiner's past (`Matter.PAST`: of 600 s at most, no older cloud comes back) runs unseen, then fades in: while a cloud is young (`Matter.YOUNG`) in the steps and cells of a live client, for a rise on

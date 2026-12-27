@@ -13,6 +13,7 @@ lab hills hills                         # wind and fires over hills in coarse ce
 lab draught draught                     # a burning quarter: draughts between houses do not gain speed for ever (4.6 m/s)
 lab sides sides                         # one push moves the air alike where finer cells begin and end (.01 apart)
 lab leap leap                           # fast matter goes whole from a step of short parts into a long one (.005 lost)
+lab foretold foretold                   # a burst that was foreseen finds its bricks, whatever smoke is in the air (4 born in its first half second, 261 without)
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
 lab calm calm                           # lumps of a great cloud at rest smooth by their law (.0002 off)

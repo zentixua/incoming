@@ -11,9 +11,9 @@ layout(rgba16f, binding = 0) uniform image3D O;
 const float HOLDS = 17., SWELLS = 2.;   // presentation: how fast the air takes the wind's speed, in parts of that time; how much of the swell goes up and not aside
 // presentation: the wall stands at its crest and does not grow over it, as the film's does: air that still rises there is stopped so fast, for so long. Left to itself
 // the thrown air carried the dust to twice the crest within two seconds, and a wave that passes under an eye hid all it saw
-// presentation: how fast the air takes the wind behind the front, in parts of its time; how long that wind blows and how fast it dies (a real one is weaker by then, and the dust stood still
+// presentation: how fast the air takes the wind behind the front, in parts of its time; how long that wind blows and how fast it dies (a real one is over in half of it, and the dust stood still
 // where the film's rolls on); what is left of it at the ground; how strong its whirls are, in parts of the front's speed, of which they take no more than so much, m/s: close to a great burst they would else be faster than its own wind
-const float KEEPS = 20., BLOWS = 1.6, FADES = .3, DRAG = .6, STIRS = 1.2, WILD = 45.;
+const float KEEPS = 20., BLOWS = 3.2, FADES = 1.6, DRAG = .6, STIRS = 1.2, WILD = 45.;
 // The slope of a smooth noise of values 0 to 1
 vec3 slope(int seed, vec3 p) {
     vec3 i = floor(p), f = p - i, w = f * f * (3. - 2. * f), d = 6. * f * (1. - f), g = vec3(0);
@@ -46,7 +46,7 @@ void main() {
         vec4 th = thrown(k, r), cs = course(k, r); if (th.y <= 0.) continue;
         // the wind comes evenly, for so does the pressure that makes it; the throw and the whirls later in places. Age now and at the end of the step this speed is for, in parts of the time it blows
         vec2 even = (WAGE[k].xy - cs.x) / cs.y; if (even.y <= -EDGE) continue;
-        float s = even.x - late(q, th.z), then = s + even.y - even.x; if (s > STANDS) continue;
+        float s = even.x - late(q, th.z), then = s + even.y - even.x; if (s > max(STANDS, BLOWS)) continue;
         int n; float y = x.y - ground(k, q, n).x, low = max(.25 * th.z, h.y); if (y > 3. * th.z + h.y || y < -h.y) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
         float at = y / th.z, crest = y > .5 * HOLLOW * LOWEST * th.z ? smoothstep(.5, 1., at / stands(q, th.z)) : 0.;       // whether it is over the crest

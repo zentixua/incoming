@@ -61,6 +61,8 @@ final class MatterGrid {
     int full() { int n = 0; for (var f : full) n += f.size(); return n; }
 
     int freeSlots() { return freeCount; }
+    /** Bricks made for what is to come and used by nothing yet. */
+    int ahead() { int n = 0; for (Brick b : at) if (b != null && b.ahead) n++; return n; }
     Brick get(int level, int x, int y, int z) { return byPlace.get(level).get(key(x, y, z)); }
 
     private boolean solid(int level, int x, int y, int z) { Full f = full.get(level).get(key(x, y, z)); return f != null && !f.open || blocks.solid(level, x, y, z); }

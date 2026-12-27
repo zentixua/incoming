@@ -39,6 +39,8 @@ final class Works {
     boolean busy() { return !left.isEmpty(); }
 
     /** The frame's time to prepare is up. */
+    /** What is left of the frame's time, ns. */
+    long left() { return Math.max(until - clock.getAsLong(), 0); }
     boolean enough() { return clock.getAsLong() > until; }
 
     /** What the render thread took to prepare the last step that is done, ns. */
