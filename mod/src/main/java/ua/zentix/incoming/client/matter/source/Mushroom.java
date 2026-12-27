@@ -440,9 +440,12 @@ public final class Mushroom {
         }
     }
 
-    /** Heaps of the bank of dust round the foot, and how far out they stand, of the ball's radius (est., by film of Grable: twice the cap's width at 12 s, 230 m high). */
-    private static final int HEAPS = 18;
-    private static final double FAR = 3.6;
+    /**
+     * Heaps of the bank of dust round the foot, how far out they stand, of the ball's radius, and how high the outermost are, of those at the foot (est., by film of Grable: a wall 230 m high at 12 s, and of Fizeau:
+     * lower outwards). So many that each stands against the next: fewer and farther out, one stood alone over the wave's dust as a bush.
+     */
+    private static final int HEAPS = 34;
+    private static final double FAR = 2.8, OUTWARDS = .3;
     /** Optical depth through a heap; its lift for each cubic metre, m/s² (est.: carries it up its own height in ten seconds). */
     private static final double THICK = 12, TEPID = .5;
     /** A heap grows out of the ground in so long, s, from so much of its height. Given whole within two seconds they stood as clouds hundreds of metres high about the ball, and hid it. */
@@ -455,13 +458,13 @@ public final class Mushroom {
     private static List<Emitter> bank(Rise r, Ground earth) {
         double rf = r.law(1).capR(), near = nearGround(r); if (near <= 0) return List.of(); List<Emitter> all = new ArrayList<>(); java.util.Random random = new java.util.Random(77);
         for (int n = 0; n < HEAPS; n++) {
-            double turn = n * 2.39996 + .5 * random.nextDouble(), away = rf * (.4 + (FAR - .4) * Math.sqrt((n + .5) / HEAPS)), wide = rf * (.28 + .2 * random.nextDouble()), at = (1 + away / 500) / r.pace, m = r.scale, area = near * THICK * Math.PI * wide * wide * m * m;
+            double turn = n * 2.39996 + .5 * random.nextDouble(), out = Math.sqrt((n + .5) / HEAPS), away = rf * (.4 + (FAR - .4) * out), tall = 1 - (1 - OUTWARDS) * out, wide = rf * (.3 + .2 * random.nextDouble()), at = (1 + away / 500) / r.pace, m = r.scale, area = near * THICK * Math.PI * wide * wide * m * m;
             List<Emitter.Key> keys = new ArrayList<>();
             for (int i = 0; i <= 6; i++) {
-                double grown = i / 6., high = FLAT_AT_FIRST + (1 - FLAT_AT_FIRST) * grown;
+                double grown = i / 6., high = tall * (FLAT_AT_FIRST + (1 - FLAT_AT_FIRST) * grown);
                 keys.add(new Emitter.Key(at + SWELLS * grown / r.pace, grown, new Shape(Shape.Kind.BALL, away * Math.cos(turn) * m, .65 * wide * high * m, away * Math.sin(turn) * m, 0, 0, 0, wide * m, 0, wide * high * m)));
             }
-            double lift = TEPID * 4 / 3. * Math.PI * wide * wide * wide * Math.pow(m, 4) * r.pace * r.pace;
+            double lift = TEPID * tall * tall * 4 / 3. * Math.PI * wide * wide * wide * Math.pow(m, 4) * r.pace * r.pace;
             Amounts dust = earth.dust(area, .1 * area);
             all.add(new Emitter(dust.plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)), keys, GroundWave.dust(earth), .6, 60 + n));
         }
