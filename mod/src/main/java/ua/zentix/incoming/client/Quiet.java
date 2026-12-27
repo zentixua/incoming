@@ -14,7 +14,9 @@ public final class Quiet {
     /** At most so long, ns. */
     private static final long MOST = 6_000_000_000L;
     /** After the front passed, ns. */
-    private static final long AFTER = 1_500_000_000L;
+    private static final long AFTER = 2_000_000_000L;
+    /** And at least so long: the ruins of the chunks round the player come in the first 3 s. */
+    private static final long LEAST = Long.getLong("incoming.quiet.least", 4) * 1_000_000_000L;
     /** Far meshes made at once meanwhile: the far ruins fall with the wave too. */
     public static final int FAR_MESHES = 2;
 
@@ -52,6 +54,7 @@ public final class Quiet {
         if (!ON || eye == null) return;
         long front = (long) (d.arrivalTicks(eye.position().distanceTo(d.burst())) * 50_000_000L) + AFTER;
         if (front > MOST) return;
+        front = Math.max(front, LEAST);
         long end = System.nanoTime() + front;
         if (!now() || end - until > 0) until = end;
         ua.zentix.incoming.Incoming.LOG.info("Quiet for {} s", front / 100_000_000L / 10.0);
