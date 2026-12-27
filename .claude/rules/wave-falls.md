@@ -18,6 +18,8 @@ paths:
   only changes to its ruins. The fuller the card, the coarser what comes next. No limit in blocks and no special case for a view.
 - **Hidden pieces are not drawn** (`Hides`): `hide.csh` makes squares of the farthest depth from the last frame, `piece.csh` drops what lies behind them or in thick smoke. Only while the depth
   of exactly the last frame is known (`SceneDepth.made`).
+- **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Clamped to the far plane they were all lost: Voxy pins its whole
+  far terrain one step before it. A piece counted as drawn is not yet seen: check far away with ground behind the pieces, not sky or houses still standing.
 - **Voxy meshes the ruins in flight** (`VoxyHold`): given at the burst, a city's 11 000 chunks took all cores for twenty seconds and houses stood whole meanwhile. Now it gets the blocks early, the finished
   meshes of a held square (512 blocks) wait, and go to the card when the first house in it is about to break. A chunk still standing in the world keeps out of the far picture
   once its ruins were sent (`NuclearWorld.shownRuined`), or its scorched copy puts the house up again. A strike called off: `FarAhead.undo` sends the land as it stands.

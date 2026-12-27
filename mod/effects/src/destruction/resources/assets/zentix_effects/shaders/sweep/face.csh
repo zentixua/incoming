@@ -10,7 +10,7 @@ layout(std430, binding = 8) readonly buffer Faces { Face faces[]; };
 layout(std430, binding = 9) readonly buffer Pieces { Piece pieces[]; };
 layout(std430, binding = 10) readonly buffer Poses { Pose poses[]; };
 layout(std430, binding = 12) writeonly buffer Corners { uint corners[]; };
-layout(std430, binding = 13) buffer Draw { uint indices, instances, firstIndex, baseVertex, baseInstance, made; };
+layout(std430, binding = 13) buffer Draw { uint near[5], far[5], made, nears, fars; };
 
 // what is seen this frame, in groups of 64: a box and which group of its own; boxes: first piece, pieces, first slab, first face | faces, middle of the event to its corner
 layout(std430, binding = 14) readonly buffer Groups { uvec2 groups[]; };
@@ -20,6 +20,8 @@ uniform int most;
 uniform vec3 eye;             // from the middle of the event
 uniform vec4 view[5];         // planes from the eye, inwards
 uniform float pixel;          // size of a pixel a block away
+uniform vec4 ahead;           // how far before the eye
+uniform float beyond;         // from there on a face goes among the far terrain, from the end of the corners
 uniform bool all;             // for the sun: no matter what the eye sees
 
 vec3 turn(vec4 q, vec3 v) { return v + 2 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
@@ -61,8 +63,8 @@ void main() {
         for (int i = 0; i < 5; i++) if (dot(view[i].xyz, mid) + view[i].w < -r) return;
         if (stage == 2 && area * .5 < pixel * pixel * dot(mid, mid) * .12) return;
     }
-    uint at = atomicAdd(made, 1u);
-    if (at >= uint(most)) return;
+    if (atomicAdd(made, 1u) >= uint(most)) return;
+    uint at = dot(ahead.xyz, mid) + ahead.w > beyond ? uint(most) - 1u - atomicAdd(fars, 1u) : atomicAdd(nears, 1u);
     vec2 uv[4], midUv = vec2(0);
     for (int i = 0; i < 4; i++) {
         uv[i] = vec2(half16(f.n, 6, i * 2), half16(f.n, 6, i * 2 + 1)) / 65535;

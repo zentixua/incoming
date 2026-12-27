@@ -46,7 +46,6 @@ final class VoxyDepth implements LodDepth.Source {
     private int logged = -1;
     private String described = "";
     private boolean broken;
-    private final Matrix4f projectionCopy = new Matrix4f();
     private final Vector4f point = new Vector4f();
 
     VoxyDepth(ClassLoader loader) throws ReflectiveOperationException {
@@ -117,7 +116,7 @@ final class VoxyDepth implements LodDepth.Source {
             out.empty = (float) clearDepth.invoke(p);
             out.world = (float) nearDepth.invoke(p);
             out.pinsWorldDepth = true;
-            projectionCopy.set((Matrix4fc) projection.get(view)).invert(out.inverseProjection);
+            out.projection.set((Matrix4fc) projection.get(view)).invert(out.inverseProjection);
             if (!out.inverseProjection.isFinite()) return false;
             int how = (reverse ? 1 : 0) | (zero2one ? 2 : 0);
             if (how != logged) {

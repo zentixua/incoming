@@ -35,6 +35,7 @@ import org.lwjgl.opengl.GL43C;
 import org.lwjgl.system.MemoryUtil;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.scene.view.LodTarget;
 import ua.zentix.scene.view.ShaderPack;
 
 /**
@@ -248,7 +249,7 @@ public final class Sweep {
         }
         words = format.getVertexSize() / 4;
         cornerStore = store((long) DRAWN * 4 * words * 4, GL15C.GL_DYNAMIC_COPY);
-        drawStore = store(24, GL15C.GL_DYNAMIC_COPY);
+        drawStore = store(56, GL15C.GL_DYNAMIC_COPY);
         array = GL30C.glGenVertexArrays();
         GlStateManager._glBindVertexArray(array);
         GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, cornerStore);
@@ -306,7 +307,7 @@ public final class Sweep {
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         int before = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, drawStore);
-        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[] {0, 1, 0, 0, 0, 0});
+        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[] {0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0});
         int unit = GL11C.glGetInteger(GL13C.GL_ACTIVE_TEXTURE);
         GL13C.glActiveTexture(GL13C.GL_TEXTURE0);
         int texture = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D), sampler = GL11C.glGetInteger(GL33C.GL_SAMPLER_BINDING);
@@ -350,6 +351,10 @@ public final class Sweep {
         GL20C.glUniform1f(at(p, "pixel"), 2 / (projection.m11() * window.getHeight()));
         GL20C.glUniform3f(at(p, "eye"), (float) (eye.x - origin.getX()), (float) (eye.y - origin.getY()), (float) (eye.z - origin.getZ()));
         for (int i = 0; i < 5; i++) GL20C.glUniform4f(at(p, "view[" + i + "]"), planes[i].x, planes[i].y, planes[i].z, planes[i].w);
+        // past the world's far plane its depth tells nothing apart: those faces go among the far terrain
+        Matrix4f beyond = sun ? null : LodTarget.projection();
+        GL20C.glUniform4f(at(p, "ahead"), whole.m03(), whole.m13(), whole.m23(), whole.m33());
+        GL20C.glUniform1f(at(p, "beyond"), beyond == null ? 1e9f : .95f * projection.m32() / (projection.m22() + 1));
         run(p, seen, true);
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         // six indices a face, and never more than there is room for
@@ -361,7 +366,7 @@ public final class Sweep {
         GL33C.glBindSampler(0, sampler);
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
         GL13C.glActiveTexture(unit);
-        paint(model, projection);
+        paint(model, projection, beyond);
         if (!sun) hides.keep(whole, eye, projection);
         took = System.nanoTime() - began;
     }
@@ -392,9 +397,13 @@ public final class Sweep {
         GL20C.glShaderSource(s, """
                 #version 430 core
                 layout(local_size_x = 1) in;
-                layout(std430, binding = 13) buffer Draw { uint indices, instances, firstIndex, baseVertex, baseInstance, made; };
+                layout(std430, binding = 13) buffer Draw { uint near[5], far[5], made, nears, fars; };
                 layout(location = 0) uniform int most;
-                void main() { indices = min(made, uint(most)) * 6u; }
+                void main() {
+                    near[0] = nears * 6u;
+                    far[0] = fars * 6u;
+                    far[2] = (uint(most) - fars) * 6u;
+                }
                 """);
         GL20C.glCompileShader(s);
         GL20C.glAttachShader(counter, s);
@@ -407,7 +416,7 @@ public final class Sweep {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, at, store);
     }
 
-    private void paint(Matrix4f model, Matrix4f projection) {
+    private void paint(Matrix4f model, Matrix4f projection, @Nullable Matrix4f beyond) {
         RenderType type = RenderType.cutoutMipped();
         type.setupRenderState();
         // what stands far beyond the world's own last chunk is drawn too, and no fog of its edge lies on it
@@ -418,9 +427,8 @@ public final class Sweep {
         }
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
-            shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, projection, Minecraft.getInstance().getWindow());
+            Window window = Minecraft.getInstance().getWindow();
             if (shader.CHUNK_OFFSET != null) shader.CHUNK_OFFSET.set(0f, 0f, 0f);
-            shader.apply();
             GlStateManager._glBindVertexArray(array);
             GL15C.glBindBuffer(GL40C.GL_DRAW_INDIRECT_BUFFER, drawStore);
             boolean clamp = GL11C.glIsEnabled(GL33C.GL_DEPTH_CLAMP);
@@ -428,6 +436,16 @@ public final class Sweep {
             // a wall still standing lies over the rubble that is already in its place
             RenderSystem.enablePolygonOffset();
             RenderSystem.polygonOffset(-1, -4);
+            // the far ones first: what is near does not stand in their depth
+            if (beyond != null) {
+                shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, beyond, window);
+                shader.apply();
+                boolean among = LodTarget.bind();
+                GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, 20L);
+                if (among) LodTarget.unbind();
+            }
+            shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, projection, window);
+            shader.apply();
             GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, 0L);
             RenderSystem.polygonOffset(0, 0);
             RenderSystem.disablePolygonOffset();
@@ -445,10 +463,10 @@ public final class Sweep {
     /** For the lab, it stops the card: faces of the last frame. */
     public int drawn() {
         if (drawStore == 0) return 0;
-        int[] n = new int[6];
+        int[] n = new int[13];
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, drawStore);
         GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, n);
-        return n[5];
+        return n[10];
     }
 
     /** For the lab, it stops the card: how many pieces of the last frame are hidden and by what, with some of each. */

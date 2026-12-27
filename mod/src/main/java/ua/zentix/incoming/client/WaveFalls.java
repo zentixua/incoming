@@ -611,7 +611,8 @@ public final class WaveFalls {
     public static boolean drawn;
 
     public static void draw(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        // Voxy has drawn, the entities have not: LodTarget
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) return;
         drawn = false;
         if (EVENTS.isEmpty()) return;
         pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;
