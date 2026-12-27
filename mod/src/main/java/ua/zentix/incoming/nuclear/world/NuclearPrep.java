@@ -714,6 +714,15 @@ public final class NuclearPrep {
         return FrontLods.NONE;
     }
 
+    /** The chunk went to players ruined ({@link FarAhead}), and the world has not applied these ruins yet. */
+    boolean shownRuined(long chunk, ScarQueue scars) {
+        for (Prep p : preps) {
+            if (p.draining || !p.far.sent(chunk)) continue;
+            if (p.detonation < 0 || !scars.ruined(p.detonation, chunk) && (scars.pendingPlan(p.detonation, chunk) || scars.queued(chunk))) return true;
+        }
+        return false;
+    }
+
     /** Chunk loaded: front LOD copy unnecessary, world supplies ruins/LODs. */
     void loaded(long chunk) {
         for (Prep p : preps) p.lods.loaded(chunk);

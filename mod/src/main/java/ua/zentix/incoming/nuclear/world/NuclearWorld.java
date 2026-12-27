@@ -523,6 +523,14 @@ public final class NuclearWorld {
         return scars.withholds(chunk, level.getGameTime());
     }
 
+    /**
+     * Whether players far away were already given this chunk's ruins, which the world is yet to apply: a copy of it as it still stands, only scorched or with its lamps out, would put the
+     * houses up again in their far picture. It goes with the ruins.
+     */
+    public boolean shownRuined(long chunk) {
+        return prep.shownRuined(chunk, scars);
+    }
+
     /** Whether any chunks withheld (fast check). */
     public boolean mayWithhold() {
         return scars.mayWithhold();

@@ -89,6 +89,7 @@ public final class Sweep {
     private final int slabStore, pieceStore, faceStore, poseStore, lawStore, boxStore, groupStore, ground;
     private int cornerStore, drawStore, array, indices, words;
     private int pieceProgram, faceProgram;
+    private final Hides hides = new Hides();
     private boolean pack, freed;
     private static boolean broken;
     private final Map<String, Integer> places = new HashMap<>();
@@ -100,6 +101,8 @@ public final class Sweep {
     /** For the lab: batches of the last frame, ns the frame thread took, faces the card drew some frames ago. */
     public int active;
     public long took;
+    /** For the lab: what stands behind other things is drawn too. */
+    public static boolean all = Boolean.getBoolean("zentix.sweep.all");
     /** For the lab: the shaders are read anew. */
     public boolean anew;
 
@@ -230,6 +233,7 @@ public final class Sweep {
         try {
             pieceProgram = program("piece");
             faceProgram = program("face");
+            hides.program = program("hide");
         } catch (IllegalStateException e) {
             // a driver that will not take them: things break without pieces, the game goes on
             broken = true;
@@ -297,6 +301,7 @@ public final class Sweep {
             return;
         }
         if (!ready()) return;
+        if (!sun && !all) hides.make();
         // the draw before this one, of the shadows or of the last frame, may still read what is written anew here
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         int before = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
@@ -321,7 +326,17 @@ public final class Sweep {
         GL20C.glUniform3f(at(p, "burst"), (float) (burst.x - origin.getX()), (float) (burst.y - origin.getY()), (float) (burst.z - origin.getZ()));
         GL20C.glUniform2i(at(p, "groundFrom"), -MAP / 2, -MAP / 2);
         GL20C.glUniform1f(at(p, "groundY"), origin.getY());
+        boolean knows = !sun && !all && hides.bind();
+        GL20C.glUniform1i(at(p, "hides"), knows ? 1 : 0);
+        if (knows) {
+            GL20C.glUniformMatrix4fv(at(p, "was"), false, hides.view);
+            GL20C.glUniform3f(at(p, "wasEye"), (float) (hides.eye.x - origin.getX()), (float) (hides.eye.y - origin.getY()), (float) (hides.eye.z - origin.getZ()));
+            GL20C.glUniform2f(at(p, "wasSize"), hides.width, hides.height);
+            GL20C.glUniform1f(at(p, "wasPixels"), hides.pixels * hides.height);
+            GL20C.glUniform1f(at(p, "smokes"), hides.smokes);
+        }
         run(p, seen, false);
+        if (knows) hides.unbind();
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
 
         p = faceProgram;
@@ -347,6 +362,7 @@ public final class Sweep {
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
         GL13C.glActiveTexture(unit);
         paint(model, projection);
+        if (!sun) hides.keep(whole, eye, projection);
         took = System.nanoTime() - began;
     }
 
@@ -437,7 +453,7 @@ public final class Sweep {
 
     @Override
     public String toString() {
-        return batches.size() + " boxes, " + slabs + " slabs, " + pieces + " pieces, " + faces + " faces; in view " + active + " boxes, frame thread " + took / 1000 + " us";
+        return batches.size() + " boxes, " + slabs + " slabs, " + pieces + " pieces, " + faces + " faces; in view " + active + " boxes, " + hides + ", frame thread " + took / 1000 + " us";
     }
 
     private void freeDraw() {
@@ -445,6 +461,7 @@ public final class Sweep {
         GL30C.glDeleteVertexArrays(array);
         GL20C.glDeleteProgram(pieceProgram);
         GL20C.glDeleteProgram(faceProgram);
+        hides.free();
         array = drawStore = 0;
     }
 

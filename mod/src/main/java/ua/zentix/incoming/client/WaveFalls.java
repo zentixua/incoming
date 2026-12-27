@@ -517,12 +517,19 @@ public final class WaveFalls {
         }
     }
 
+    /** This frame has pieces in it: the next one asks its depth what they hid. */
+    public static boolean drawn;
+
     public static void draw(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || EVENTS.isEmpty()) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        drawn = false;
+        if (EVENTS.isEmpty()) return;
         pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;
         for (Event v : EVENTS.values()) {
             double now = now(v);
-            if (!Double.isNaN(now)) v.sweep.draw(now, e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix());
+            if (Double.isNaN(now)) continue;
+            v.sweep.draw(now, e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix());
+            drawn |= v.sweep.active > 0;
         }
     }
 

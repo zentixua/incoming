@@ -237,6 +237,16 @@ public final class Cut {
             pieces[o + 7] = (float) Math.sqrt(hx * hx + hy * hy + hz * hz);
         }
         for (int a : cells) pieces[piece[a] * PIECE + 4] = slab[a];
+        // after the point: how much farther than its half diagonal it reaches from its middle, which is no box's middle but that of its cells
+        for (int i = 0; i < pieceCount; i++) {
+            int o = i * PIECE, b = i * 10;
+            double reach = 0;
+            for (int k = 0; k < 3; k++) {
+                double at = pb[b + 6 + k] / pb[b + 9], most = (Math.max(pb[b + 3 + k] - at, at - pb[b + k]) + .5) * s;
+                reach += most * most;
+            }
+            pieces[o + 4] += (float) Mth.clamp(Math.sqrt(reach) / pieces[o + 7] - 1, 0, .99);
+        }
         int[] faces = faces(c, cells, slab, piece, lit, sz, sy);
         if (faces.length == 0) return null;
         double hx = c.nx * s / 2., hy = c.ny * s / 2., hz = c.nz * s / 2.;

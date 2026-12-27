@@ -244,6 +244,43 @@ public final class RuinLifecycleGameTests {
         h.succeed();
     }
 
+    /** A chunk whose ruins the players far away were already given keeps out of their far picture while it still stands, and goes into it with its ruins. */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_shown", skyAccess = true, manualOnly = true)
+    public static void standingChunkWaitsForItsRuins(GameTestHelper h) throws ReflectiveOperationException {
+        var level = h.getLevel();
+        var prep = NuclearWorld.get(level).prep();
+        var pos = new net.minecraft.world.level.ChunkPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO));
+        var other = new net.minecraft.world.level.ChunkPos(pos.x + 1, pos.z);
+        Object flying = preparation(prep, 987_654);
+        ((it.unimi.dsi.fastutil.longs.LongOpenHashSet) field(field(flying, "far").get(flying), "asked").get(field(flying, "far").get(flying))).add(pos.toLong());
+        var sent = new java.util.ArrayList<net.minecraft.world.level.ChunkPos>();
+        ua.zentix.incoming.compat.DhUpdates.testSink(level, (l, c) -> sent.add(c.getPos()));
+        boolean held = NuclearWorld.get(level).shownRuined(pos.toLong()), free = NuclearWorld.get(level).shownRuined(other.toLong());
+        // over: its burst has nothing left to write here
+        field(flying, "detonation").setInt(flying, 987_654);
+        boolean after = NuclearWorld.get(level).shownRuined(pos.toLong());
+        field(flying, "detonation").setInt(flying, -1);
+        ua.zentix.incoming.compat.DhUpdates.mark(level, pos, level.getGameTime());
+        ua.zentix.incoming.compat.DhUpdates.mark(level, other, level.getGameTime());
+        Runnable end = () -> {
+            preparations(prep).remove(flying);
+            ua.zentix.incoming.compat.DhUpdates.testSink(level, null);
+        };
+        h.assertTrue(held && !free && !after, "shown ruined: " + held + ", the one beside it " + free + ", after its burst " + after);
+        h.runAfterDelay(5, () -> {
+            boolean good = sent.contains(other) && !sent.contains(pos);
+            if (!good) end.run();
+            h.assertTrue(good, "sent while its ruins were on the way: " + sent);
+            preparations(prep).remove(flying);
+        });
+        h.runAfterDelay(30, () -> {
+            boolean good = sent.contains(pos);
+            end.run();
+            h.assertTrue(good, "not sent once its ruins were in the world");
+            h.succeed();
+        });
+    }
+
     // Test-only fixture injection: delayed completion and estimated byte counts without a large world/allocation.
     private static Object preparation(NuclearPrep prep, int id) throws ReflectiveOperationException {
         Class<?> type = Class.forName(NuclearPrep.class.getName() + "$Prep");
@@ -256,8 +293,12 @@ public final class RuinLifecycleGameTests {
     }
 
     @SuppressWarnings("unchecked")
-    private static java.util.List<Object> preparations(NuclearPrep prep) throws ReflectiveOperationException {
-        return (java.util.List<Object>) field(prep, "preps").get(prep);
+    private static java.util.List<Object> preparations(NuclearPrep prep) {
+        try {
+            return (java.util.List<Object>) field(prep, "preps").get(prep);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static java.lang.reflect.Field field(Object value, String name) throws ReflectiveOperationException {

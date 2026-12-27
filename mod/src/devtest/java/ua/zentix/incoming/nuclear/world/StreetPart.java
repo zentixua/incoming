@@ -33,7 +33,7 @@ import ua.zentix.sandbox.SandboxPart;
 
 /**
  * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile,
- * {@code falls keep|now|info|reload}, {@code fallsplay <s>}: the pieces again from this second after the burst.
+ * {@code falls keep|now|info|reload|all}, {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
  */
 @SandboxPart.Here
 final class StreetPart implements SandboxPart {
@@ -191,14 +191,16 @@ final class StreetPart implements SandboxPart {
                             Incoming.LOG.info("STREET voxy {}", b);
                         });
                     }
+                    // with what stands behind other things, or without again
+                    case "all" -> ua.zentix.destruction.client.sweep.Sweep.all ^= true;
                     case "reload" -> WaveFalls.sweeps().forEach(s -> s.anew = true);
                     default -> WaveFalls.sweeps().forEach(s -> Incoming.LOG.info("STREET {}; drawn {}", s, s.drawn()));
                 }
             }
             default -> {
-                double from = c.number(0, 0);
+                double from = c.number(0, 0), pace = c.number(1, 1);
                 WaveFalls.sweeps().forEach(s -> s.anew = true);
-                WaveFalls.labClock = () -> from + Math.max(0, box.age(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)));
+                WaveFalls.labClock = () -> from + pace * Math.max(0, box.age(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)));
                 box.begin();
             }
         }

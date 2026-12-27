@@ -3,8 +3,8 @@
 layout(local_size_x = 64) in;
 
 struct Slab { vec4 at; vec4 blow; vec4 own; vec4 wild; };   // middle, half diagonal | distance, m2/kg, openness, ground | hash, kind, half height, hash | smooth field, -
-struct Piece { vec4 at; vec4 own; };                         // middle, least half | slab, hash, half height, half diagonal
-struct Pose { vec4 at; vec4 turn; vec4 look; };              // middle now, stage | quaternion | openness to the sky, size, -, -
+struct Piece { vec4 at; vec4 own; };                         // middle, least half | slab and how much farther than its half diagonal it reaches, hash, half height, half diagonal
+struct Pose { vec4 at; vec4 turn; vec4 look; };              // middle now, stage (3: not to be drawn) | quaternion | openness to the sky, size, -, -
 
 layout(std430, binding = 8) readonly buffer Slabs { Slab slabs[]; };
 layout(std430, binding = 9) readonly buffer Pieces { Piece pieces[]; };
@@ -46,6 +46,41 @@ vec4 lawAt(float d) {
     return mix(law[int(a)], law[int(a) + 1], fract(a));
 }
 
+// the last picture: what it showed is as good as what this one will, but for a frame's movement
+uniform bool hides;
+layout(binding = 1) uniform sampler2D farthest;   // hide.csh
+layout(binding = 2) uniform sampler3D smoke;      // light and share seen before a distance: matter's front.glsl
+uniform mat4 was;          // from a place off its eye to its square
+uniform vec3 wasEye;       // from the middle of the event
+uniform vec2 wasSize;      // pixels
+uniform float wasPixels;   // of a block a block away
+uniform float smokes;      // share of the smoke shown, 0: none
+const float MARGIN = 4;
+
+// a level that differs from piece to piece: not every driver takes it as an argument (llvmpipe reads the first one's for all)
+float farAt(ivec2 q, int l) {
+    return l == 0 ? texelFetch(farthest, q, 0).r : l == 1 ? texelFetch(farthest, q, 1).r : l == 2 ? texelFetch(farthest, q, 2).r : texelFetch(farthest, q, 3).r;
+}
+
+bool hidden(vec3 at, float r) {
+    vec3 d = at - wasEye;
+    vec4 c = was * vec4(d, 1);
+    float w = max(c.w, r + 4), wide = r * wasPixels / w + MARGIN;
+    vec2 uv = c.xy / w * .5 + .5, pixel = uv * wasSize;
+    if (c.w < r + 4 || any(lessThan(pixel, vec2(wide))) || any(greaterThan(pixel, wasSize - wide))) return false;
+    int l = clamp(int(ceil(log2(wide / 8.))), 0, 3);
+    ivec2 q = ivec2(pixel) >> l + 3, last = (textureSize(farthest, 0) >> l) - 1;
+    vec3 to = vec3(uv, (log2(max(0., length(d) - r) + 1.) * 31. / 12. + .5) / 37.);
+    vec2 side = (vec2(16.) + wide) / wasSize;
+    float far = 0., seen = 0.;
+    for (int i = 0; i < 9; i++) {
+        ivec2 o = ivec2(i % 3, i / 3) - 1;
+        far = max(far, farAt(clamp(q + o, ivec2(0), last), l));
+        seen = max(seen, textureLod(smoke, to + vec3(vec2(o) * side, 0.), 0.).a);
+    }
+    return wide <= 64. && c.w - r > far * 1.005 + .5 || smokes >= 1. && seen < .004;
+}
+
 struct Flight { vec3 move; vec3 speed; vec3 axis; float spin; };
 
 // the slab as one body, t after the front reached it
@@ -65,6 +100,11 @@ Flight flight(Slab s, float t, vec4 w, vec3 away, float up, float g) {
     return f;
 }
 
+void put(int i, Pose o, float r) {
+    if (hides && hidden(o.at.xyz, r)) o.at.w = 3;
+    poses[i] = o;
+}
+
 void main() {
     uvec2 g64 = groups[from + int(gl_WorkGroupID.x)];
     uvec4 box = boxes[g64.x * 2u];
@@ -74,6 +114,7 @@ void main() {
     vec3 origin = uintBitsToFloat(boxes[g64.x * 2u + 1u].yzw);       // of the box, from the middle of the event
     Piece p = pieces[i];
     Slab s = slabs[int(box.z) + int(p.own.x)];
+    float reach = p.own.w * (1. + fract(p.own.x));
     vec4 w = lawAt(s.blow.x);
     bool glass = s.own.y > .5;
     float seed = p.own.y;
@@ -83,7 +124,7 @@ void main() {
     o.look = vec4(0, 1, 0, 0);
     o.turn = vec4(0, 0, 0, 1);
     o.at = vec4(origin + p.at.xyz, 0);
-    if (t <= 0) { poses[i] = o; return; }
+    if (t <= 0) { put(i, o, reach); return; }
 
     vec3 middle = origin + s.at.xyz, away = middle - burst;
     away.y = 0;
@@ -106,7 +147,7 @@ void main() {
     if (t < whole) {
         o.at = vec4(middle + f.move + arm, 1);
         o.turn = q;
-        poses[i] = o;
+        put(i, o, reach);
         return;
     }
     // apart: every piece for itself
@@ -150,5 +191,5 @@ void main() {
     o.at = vec4(at, 2);
     o.turn = mul(quat(axis, angle), q);
     if (glass) o.look.y = max(.45, 1 - .55 * min(1., u * 4));
-    poses[i] = o;
+    put(i, o, reach);
 }

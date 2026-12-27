@@ -86,6 +86,11 @@ final class FarAhead {
         }
     }
 
+    /** Players may already see this chunk ruined from afar. */
+    boolean sent(long chunk) {
+        return asked.contains(chunk);
+    }
+
     /** Theirs come by {@link AheadChunks}. */
     private static boolean holds(ServerPlayer p, long chunk) {
         return p.getChunkTrackingView().contains(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
