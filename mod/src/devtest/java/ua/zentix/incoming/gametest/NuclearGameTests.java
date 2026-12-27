@@ -2509,7 +2509,7 @@ public final class NuclearGameTests {
      *  death after 0,4 game hour (400 ticks), and not at the time of the dose; the undead do not get sick; in the trail of precipitation, the mob gains a dose (in portions under the budget,
      * {@link MobFallout}). The patient is in a stone booth: the precipitation does not reach him, and the duration of the illness is not delayed by its dose.
      */
-    @GameTest(template = "range", timeoutTicks = 1300, batch = "nuke_mob_radiation", skyAccess = true, manualOnly = true)
+    @GameTest(template = "range", timeoutTicks = 1300, batch = "nuke_mob_radiation", skyAccess = true)
     public static void mobsGetRadiationSickness(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos booth = CENTER.east(10);

@@ -42,7 +42,7 @@ public final class ThicknessRoofGameTests {
         List<TestFunction> tests = new ArrayList<>();
         for (WeaponType weapon : List.of(WeaponType.LOITER, WeaponType.ROCKET)) {
             tests.add(new TestFunction("thickness_roof_" + weapon.name().toLowerCase(Locale.ROOT), "thicknessroof." + weapon.name().toLowerCase(Locale.ROOT),
-                    "incoming:range", Rotation.NONE, 600, 0, true, false, 1, 1, true, h -> strike(h, weapon)));
+                    "incoming:range", Rotation.NONE, 600, 0, true, true, 1, 1, true, h -> strike(h, weapon)));
         }
         return tests;
     }

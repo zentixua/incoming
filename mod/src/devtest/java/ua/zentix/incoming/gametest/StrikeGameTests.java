@@ -1181,7 +1181,7 @@ public final class StrikeGameTests {
      * operator (or the host) chooses it, no farther than {@code map_range} from themselves, within the world's bounds. An operator's order from the remote follows the rules
      * (munition taken); the launcher stands at his launch site, and his “Stand down” removes it.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_from_map", skyAccess = true, manualOnly = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_from_map", skyAccess = true)
     public static void designatorLaunchSite(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = top(h, RUNWAY_TARGET);
@@ -4391,7 +4391,7 @@ public final class StrikeGameTests {
         return TicketProbe.count(level, "incoming_area_load", who);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 2400, batch = "salvo", skyAccess = true, manualOnly = true)
+    @GameTest(template = "runway", timeoutTicks = 2400, batch = "salvo", skyAccess = true)
     public static void salvoFiresEveryShot(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 c = top(h, RUNWAY_TARGET);
