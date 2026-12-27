@@ -51,4 +51,4 @@ export INCOMING_SOFT_UNIT=1 INCOMING_SOFT_HEAP=2g INCOMING_SOFT_RESERVE_MB=1500 
 
 ## Which tool
 The sandbox first. A part without Incoming, to see that it lives alone: `tools/parts_shots.sh`, `tools/lab_film.sh`. Real maps, scripted
-scenarios, the whole pack: skill `client-runs`. Frame cost: `tools/stand`, `tools/parts_cost.sh`, never from sandbox frames.
+scenarios, the whole pack: skill `client-runs`. Frame cost: `tools/dev_client.sh probe`, never from sandbox frames.

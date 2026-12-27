@@ -38,8 +38,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   with your own agent's `Co-Authored-By:`.
 - **Checks fit the change**, as in any normal team: `./gradlew build` and the touched area's GameTest for code; CI for
   docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
-  review changed it), with before/after frames or WAV in the PR. The scene bench is for changes that can affect frame
-  cost and defects seen only on the GPU.
+  review changed it), with before/after frames or WAV in the PR.
 - **The mod is tested by itself, as other mods' authors test theirs.** Everyday work: Incoming alone, on the dev run's own
   dependencies. Speed and graphics: also with Sodium, then with Sodium, Iris and a shader pack (Photon). Support of another mod
   (Create, Sable and Aeronautics, Voxy, Distant Horizons…): with that one mod and what it requires, when that support
@@ -47,6 +46,11 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   and the card, so its numbers do not say what is ours, and its runs are slow. A mod we do not support is looked at when
   someone reports a fault of ours with it, first beside that mod alone. A pack takes the finished jar and is checked in
   its own repository.
+- **Speed is measured in the running game, a couple of minutes a try, as any mod developer does:** `tools/dev_client.sh`
+  on Artem's laptop, the prepared world open beside Sodium or Photon, the strike by command, FPS by second and a profile in
+  answer, the cure by `swap`, again. Only for a change that could have touched speed, or a look the cloud cannot show; several asks
+  share one session. One try differs from the next by 2-4 FPS: a pair is measured in one session, old and new in turn. The finished
+  jar in an ordinary game is looked at once, before a release.
 - **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
   seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
   silently: Artem sees both.
@@ -111,7 +115,7 @@ cd mod && ./gradlew runScenarioRecord   # rerecord the trajectory baseline; expl
 tools/dev_client.sh start <save>       # dev client for look work, in the cloud too (client-scenario.md)
 tools/sandbox.sh start; … shot a 'lab together' --at 0.5,2   # the live sandbox: any scene, hot swap (skill sandbox)
 tools/client_scenario.sh nuke          # headless client: screenshots, audio.wav, logs under mod/run/scenario
-tools/stand/run.sh <name> ci:<branch> --packs none --scenes 100   # scene bench (laptop GPU)
+tools/dev_client.sh start city --sodium; … again; … probe '<strike>' --profile   # FPS by second in the running game (laptop GPU)
 python3 tools/logscan.py [--since 18:30]   # after play: mod errors, strikes, detonations, Sable
 ```
 Scripts needing numpy/scipy/soundfile/Pillow declare them PEP 723 style: `uv run tools/<script>.py`; never install

@@ -107,7 +107,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   landing code on the client thread joins one of them, and is measured there cold.
 - `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU);
   full depth readback only with `incoming.nukeDiag` (`SceneDepthTelemetryTest`).
-- Layer GPU time: `fx/layer/LayerTimes` runs only while its line is read (F3, scene bench, `always()` in scenarios).
+- Layer GPU time: `fx/layer/LayerTimes` runs only while its line is read (F3, `always()` in scenarios).
   Marks at pass boundaries leak into the next pass; `-Dincoming.fx.drain=true` (never under F3:
   `LayerTimesTest.f3NeverDrains`) adds a drain frame every 2 s with per-part quads (`FxQuads.Part`, set by the writer,
   `LayerPartsTest`; new drawings get their own part); with half-resolution smoke each part draws as the frame drew it

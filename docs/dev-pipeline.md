@@ -80,11 +80,11 @@ about five times faster than the CPU) and otherwise render at once on the CPU wi
 (`tools/soft_gl.sh`), the way Fabric API's client GameTest takes screenshots on GPU-less CI runners and Godot and
 NeoForge start clients there: the sandbox and headless scenarios default to it, need no GPU lease, never queue and
 run side by side, on the laptop or netcup. The GPU alone (the lease) is reserved for shader-pack (Iris), Voxy/DH
-frames, frame time and the scene bench.
+frames and frame time.
 
-The scene bench (`tools/stand`) compares frame cost at 100 strikes against `main` in one GPU session. It runs once
-before a release whose changes can affect frame cost, or when Artem asks.
-See [the scene bench instructions](../tools/stand/README.md) for sampling and paired runs.
+Speed is measured in the same running client: `tools/dev_client.sh start <save> --sodium` (or `--photon`), then `probe '<strike>'
+--profile` gives FPS by second and what the threads did, `swap` brings the cure in, `again` an untouched world
+([client-runs skill](../.claude/skills/client-runs/SKILL.md), "Speed: a probe").
 
 Only one session may use the GPU at a time. `tools/gpu_lease.sh` coordinates ownership and caps its queue at
 two waiting sessions; the GPU-mode sandbox and headless client wrappers use it. Stop the sandbox and release the

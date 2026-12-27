@@ -50,11 +50,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
   night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
-- `stand/` (README there): the scene bench, a wrapper mod without dependency on Incoming (its own MDG project) playing
-  `scenes.json` with any Incoming 3.4.1+ jar. `run.sh` takes the GPU through its own `laptop_job.sh --gpu --wait`:
-  never wrap it in another GPU job (the inner one refuses with 75); `INCOMING_*` variables reach the client; `ci:main`
-  finds no jar when main's head changed only docs (CI builds none): build main's jar and pass its path. `stand.py pr
-  <PR> [--post]`: the pair verdict, status `Стенд сцен`; `stand.py release`: `release` skill.
+- `dev_client.sh probe` (skill `client-runs`): the only measure of speed; `FrameProfile.java` reads what it recorded.
 - `replayscan/` (README there): a Flashback replay analysed by the game into tables (events, paths, visibility, ground
   at explosions) and `replaydb.py` (DuckDB) for video plans; filming plans checked frame by frame
   (`-Dreplayscan.film`). `clips/` (README): moments, filming plans, editing. `replay_payloads.py`: replay bytes per
@@ -79,7 +75,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
 ## CI (`.github/workflows/build.yml`)
 - `Что изменилось` picks checks by changed paths: only `tools/` (except `fetch_runtime_mods.py`, `paths.py`), `docs/`,
   `*.md` build no mod and run no GameTest (`tools/replayscan` has its own build and unit tests, `tools/media` its
-  content tests, `tools/stand` the wrapper build, its unit tests and `test_gate.py`); store pages (`docs/store`,
+  content tests); store pages (`docs/store`,
   `docs/media`, `docs/guide`, README, `.github/scripts`, `publish.yml`) only `test_store*.py`; `mod/`, CI and unknown
   paths get the full check; a manual run (release) runs everything. The mod's checks and changes to `sandbox.sh`,
   `soft_gl.sh` or `gpu_lease.sh` also start "Песочница" (`sandbox.sh check`). The jar is the artifact `incoming-jar`.

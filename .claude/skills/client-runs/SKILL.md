@@ -17,8 +17,7 @@ player's pack: `.claude/rules/rigs.md`. The live sandbox: skill `sandbox`. Refer
   into its own `laptop_job.sh --soft` unit. Start a second Gradle run in the same tree (GameTest) only after the
   client's launch script exists (both use `downloadAssets`).
 - Which mods stand beside ours: AGENTS.md, "The mod is tested by itself".
-- Speed: the scene bench (`tools/stand`: Sodium and Iris beside ours, Iris off with `--packs none`; `--packs none --scenes 100` for a
-  quick sample; scenes compared with a release belong in its `scenes.json`).
+- Speed: the dev client below, "Speed: a probe".
 - The look on Sodium: `tools/sandbox.sh start sodium`; under a shader pack: `start shaders` with
   `INCOMING_SHADERPACK=<the Photon file>` (without it, and in a scenario, the pack chosen in the instance).
 - A copy of a player's pack: `tools/prod_client.py` (below), to repeat a fault reported from a pack,
@@ -46,6 +45,25 @@ ModDevGradle's `runClient` (the mod with Create, Sable and Aeronautics, no pack)
 - Timings (laptop, shared GPU slot, a real map, a held 100 kt front): start 44.6 s to the player in the world; a shader
   edit to its frame 37.2 s cold, 16.6 s warm (F3+T 27.8/13.8 s of it); a Java method edit hot-swapped and running in
   3.0 s; two held frames 3 s apart differ by 0.19 of 255 on average.
+
+## Speed: a probe
+```sh
+tools/dev_client.sh start city --sodium      # or --photon; 2560x1600, the card alone, balanced power; the first time --from <world>
+tools/dev_client.sh cmd 'gamemode spectator' 'tp @s -515 200 102 -131 12' 'time set noon' …   # the scene, once
+tools/dev_client.sh keep                     # the scene as it stands: the kept copy, for every worktree
+tools/dev_client.sh probe 'incoming nuke now at -39 67 -440 15 ground' --profile
+tools/dev_client.sh swap; tools/dev_client.sh again; tools/dev_client.sh probe …     # the cure, an untouched world, once more
+tools/dev_client.sh film falls 'incoming nuke now at …' 12                            # a clip at exact seconds of the effect
+```
+- `probe` answers with FPS, longest frame and longest tick by second from the flash (or the command: `--from now`), frames over 50
+  and 100 ms, tick p95; raw frame times lie in `mod/run/client/fps`. `--profile` adds what the render thread did in long frames, in the
+  others, and the server thread, from the recording every run keeps.
+- The first strike after a start is cold (classes, shaders): play one, `again`, then measure.
+- `nuke now` bursts at once: what is made during a missile's flight (ruins ahead of the wave, the smoke's memory) is not there. When
+  that is what is measured, launch it (`nuke at`, 90 s of flight): the zero is the flash all the same.
+- Old against new in one session: `git switch` the tree and `swap`; where the swap is refused, `stop` and `start` (under a minute).
+- Between commands the game rests at 30 FPS, and after 30 min without one it ends and gives back the card and the power mode. `stop`
+  when done.
 
 ## Vanilla rendering: shared GPU slot or CPU (`tools/soft_gl.sh`)
 `sandbox.sh start`, `dev_client.sh` and `client_scenario.sh` default to `vanilla_display`: at client launch a shared

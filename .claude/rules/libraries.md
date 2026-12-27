@@ -27,8 +27,7 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
 - Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes; with `-PmcModsDir=run/ci-mods` Sable is in it too, else the tests of craft pass over), `runPartsClient`;
   Look loop of every part: the live sandbox, `lab <scene>` (skill `sandbox`).
   Without Incoming, to see that a part lives alone: `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
-- What the parts cost together, by the real clock: `tools/parts_cost.sh <name> [scenes]` (`lab/client/Cost.java`, scenes `house`, `fires`, `raid` of `lab/Together.java`; Sodium,
-  shader packs and Voxy by its variables). Numbers count only from the laptop's card; its first scene is the session's first blast, cold, so `blast` stands twice.
+- What the parts cost together: Incoming's dev client (`tools/dev_client.sh probe`), with the parts as a player has them.
 - `mod/sandbox` (`zentix_sandbox`): the live sandbox, a development mod in nobody's jar. It depends on none of our mods or libraries; they depend on it from their
   development sets only (`effects` lab, Incoming's `devtest`) and bring their words as a `SandboxPart`. What only one mod needs never goes into it.
 - Unit tests of a part: `mod/effects/src/test`.

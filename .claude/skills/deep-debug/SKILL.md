@@ -68,7 +68,7 @@ many long ticks coincided with GC. Server ms per loaded chunk. Distribution in 5
 Where: the dev client or sandbox wherever you work (vanilla on a shared GPU slot or the CPU); the GPU alone only when the GPU itself is the
 measurement (GPU time, shader packs, Voxy), while Artem is not playing (`tools/gpu_lease.sh --wait`), on world copies.
 
-- **GPU time per pass**: `LayerTimes` (F3 and the bench line: non-blocking pass averages; exact passes and quad parts only with `-Dincoming.fx.drain=true`).
+- **GPU time per pass**: `LayerTimes` (F3: non-blocking pass averages; exact passes and quad parts only with `-Dincoming.fx.drain=true`).
 - **RenderDoc**: frame capture in `mod/run/renderdoc/`, cost per draw call, overdraw, analysis with its Python
   (`renderdoccmd` needs `-d "$PWD"`; run the qrenderdoc Python analysis outside nested KWin).
 - **Pixel defects** (dark spots, specks, holes, bands, flicker on an effect): a RenderDoc capture of the defect frame, then pixel history and shader debug of 2–3 bad pixels beside
@@ -80,9 +80,8 @@ measurement (GPU time, shader packs, Voxy), while Artem is not playing (`tools/g
   (user processes may count their own threads), joined with the frame log: instructions per frame and IPC on the
   render thread split a heavier frame from one starved by other threads. `-p` counts only threads alive when perf
   attaches: start it after the world loads; take compiler-thread load from schedstat.
-- **GPU clocks**: `nvidia-smi` log once a second; 45 s warm-up; the clock is written beside each view.
-- **Frames**: the same spot, the same moment after the strike, against `main` (`tools/sandbox.sh shot`); the scene
-  bench for frame cost.
+- **Frames**: the same spot, the same moment after the strike, against `main` (`tools/sandbox.sh shot`); frame cost and
+  what the threads did in long frames: `tools/dev_client.sh probe … --profile` (skill `client-runs`).
 - **Other vendors' drivers** (AMD, no such GPU here): `tools/amd_shader_check.py` gives AMD's own compiler output
   per program (VGPRs, scratch, code size, compiler memory and seconds); Mesa llvmpipe is the second compiler.
 - **A cloud that pops, vanishes in a step or appears whole**: `-Dincoming.dev.smoke=true` (scenario jar; also a Flashback

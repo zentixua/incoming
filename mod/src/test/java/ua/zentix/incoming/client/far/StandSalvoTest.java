@@ -8,7 +8,7 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The trails of the scene bench's 100-strike salvo in its 100/outside window ({@link StandSalvo}): the frame lays no more quads and
+ * The trails of the recorded 100-strike salvo in its 100/outside window ({@link StandSalvo}): the frame lays no more quads and
  * ribbon items than its pieces need, the counts the render thread's cost follows. A curved piece lays its end-on share as one
  * capsule ({@code FarSprites.End#lays}): a capsule for each of its Hermite sub-pieces (9 strip pieces each) draws 1174–1217
  * quads here and costs collection and planning 1.4–1.7 times the CPU; one a piece draws 1039–1066 quads and 450–466 items.

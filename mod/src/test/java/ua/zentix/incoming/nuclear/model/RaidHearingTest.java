@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A raid's hearing dose ({@code client-sound.md}, the raid window measurement): Shaheds landing 30–50 blocks away, one every
- * 1–2 s as the scene bench's launchers release them. The ear sums blasts within 2 minutes of event time
+ * 1–2 s as a raid's launchers release them. The ear sums blasts within 2 minutes of event time
  * ({@link HearingModel.Ear}); with the window on the world clock a vanilla day made it 1.7 real seconds, so a gap of 2 s
  * split the raid into several doses.
  */

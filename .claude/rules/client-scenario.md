@@ -75,8 +75,8 @@ in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
   cores to chunk meshing. Check hitches on a dedicated server (`incoming.server`).
 - llvmpipe and GPU pictures match (blast frames mean |Δ| 4–7 of 255, as between two GPU runs), but llvmpipe `nuke …
   near` frames lag the GPU's front by 80–90 m and llvmpipe sound takes of `real missile` are 5–11 dB louder at 2–6 s:
-  prefer the GPU when they differ. fps and GPU times on llvmpipe are not frame costs (GPU and
-  `tools/stand`).
+  prefer the GPU when they differ. fps and GPU times on llvmpipe are not frame costs (`tools/dev_client.sh probe` on
+  the laptop's card).
 - A sky-only mask frame (same camera and time, `blast drone`) differs from the nuke frame beyond render distance and
   where vanilla clouds drift (client ticks): the sandbox `options.txt` keeps
   `renderClouds:"false"` (`client_options`); cut the mask at the frame's own horizon.

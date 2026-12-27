@@ -18,7 +18,7 @@ paths:
   - "tools/probes/**"
   - "tools/{sandbox,client_scenario,dev_client}.sh"
   - "tools/test_{gpu_lease,sandbox,stray_clients}.sh"
-  - "tools/{stand,media,clips,replayscan}/**"
+  - "tools/{media,clips,replayscan}/**"
   - "tools/trailer/record.sh"
   - "mod/src/devtest/java/ua/zentix/incoming/rig/**"
   - "mod/src/devtest/java/ua/zentix/incoming/stress/**"
@@ -94,7 +94,7 @@ Commands and catalogs: skill `client-runs`.
   probes kept as regression tests: `tools/probes/`.
 - A lost GPU (the NVIDIA driver stops answering under load: `NV_ERR_RESET_REQUIRED` in the kernel log, `nvidia-smi`
   fails) recovers only by reboot, and further clients on it freeze the screen (the dGPU drives the panel). New GPU
-  clients and each bench client check it (`gpu_lost` in `gpu_lease.sh`, `gpu_lost()` in `stand.py`) and stop with 69
+  clients check it (`gpu_lost` in `gpu_lease.sh`) and stop with 69
   (callers keep the code): tell the lead, no retry before Artem reboots; other work goes on.
 - A fault of the card (`NVRM: Xid` in the kernel log) during a `laptop_job.sh --gpu` job stops that job at once: "the card failed: …", exit 69. It is
   no reason to stop the work or ask Artem (he knows this card fails): if `nvidia-smi` answers, let it cool and run again, noting the fault beside
