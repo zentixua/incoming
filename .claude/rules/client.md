@@ -86,15 +86,3 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   marks all of it with all neighbours four times over (a city at .6: 7 FPS in seconds 1-3). A chunk new to the client
   goes the vanilla way. Block entities are new objects after a resend: their sections are always built. `LightSourcesMixin` looks for
   the sky's reach in such a chunk from each column's highest block (by the blocks: a packet's heightmap is the server's live one in single player).
-- **Ruins built ahead** (`client/RuinsAhead`, with Sodium `client/sodium/SectionsAhead` and `mixin/sodium`; the server's side in
-  `nuclear-world.md`). A chunk as the wave will leave it is a `Twin`; Sodium's own task builds its sections from copies of the twin, the results
-  are held, and `submitSectionTask` hands one over when the real section came with the same blocks. One way for a flight and a sudden burst,
-  only the time differs. Off: `-Dincoming.ahead.off=true`. One log line a strike: built, shown, came as foreseen, different. Pitfalls:
-  - A twin or a neighbour that comes later puts out of date what was built with the older one (`Twin.version`, `Source.current`).
-  - A mark is put off only when what changed is the ruins as foreseen, and Sodium's copy of that section is dropped all the same (`incoming$stale`), or a
-    neighbour is built from it. `SETTLE` later a shown section is compared with the world (`differs`: blocks at its sides, light, biomes) and drawn
-    again where it is not the same: the twin's light is that of one chunk alone (`CopyLight`).
-  - A held section goes when a block beside it changes after its chunk came (`outdated`; single blocks by `BlockChangedMixin`), else its picture has a hole there.
-  - The server's memory of what was sent is of one `BuildsAhead`: a new renderer, world or dimension says it again.
-  - See-through sections and those with model data of block entities are not held: they are built when they come.
-  - The server's lag stretches the wave's way: twins are dropped by the last chunk that came, not by the wave's time alone.

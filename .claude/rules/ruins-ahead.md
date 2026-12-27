@@ -1,0 +1,28 @@
+---
+paths:
+  - "mod/src/main/java/ua/zentix/incoming/nuclear/world/AheadChunks.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/RuinsAhead.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/sodium/**"
+  - "mod/src/main/java/ua/zentix/incoming/mixin/sodium/**"
+  - "mod/src/main/java/ua/zentix/incoming/mixin/client/BlockChangedMixin.java"
+---
+
+# Ruins built ahead of the nuclear wave
+
+- **Server** (`AheadChunks`, one for each strike; `NuclearPrep` runs it in flight and hands it over, `NuclearWorld.sendAhead` after
+  the burst, a sudden one too). Sends `S2C.RuinAhead` only to clients that said `C2S.BuildsAhead`, only chunks that would go whole. The copy must be
+  what the client gets later, block for block: `RuinPlan.foresee` takes the chunk by the same rule as the ruins themselves (`current`: lamps out, flash, fire),
+  and lamps are put out where the strike's blackout reaches (`AheadChunksGameTests`). A sudden burst sends only what the ruin workers planned before the
+  wave: near the burst that is little, far from it most.
+  The copy has biomes of its own (`RuinPlan.copyWhole`): the world's container locks against a second thread and stops the game.
+- **Client** (`client/RuinsAhead`, with Sodium `client/sodium/SectionsAhead` and `mixin/sodium`). A chunk as the wave will leave it is a `Twin`; Sodium's own task builds its sections from copies of the twin, the results
+  are held, and `submitSectionTask` hands one over when the real section came with the same blocks. One way for a flight and a sudden burst,
+  only the time differs. Off: `-Dincoming.ahead.off=true`. One log line a strike: built, shown, came as foreseen, different. Pitfalls:
+  - A twin or a neighbour that comes later puts out of date what was built with the older one (`Twin.version`, `Source.current`).
+  - A mark is put off only when what changed is the ruins as foreseen, and Sodium's copy of that section is dropped all the same (`incoming$stale`), or a
+    neighbour is built from it. `SETTLE` later a shown section is compared with the world (`differs`: blocks at its sides, light, biomes) and drawn
+    again where it is not the same: the twin's light is that of one chunk alone (`CopyLight`).
+  - A held section goes when a block beside it changes after its chunk came (`outdated`; single blocks by `BlockChangedMixin`), else its picture has a hole there.
+  - The server's memory of what was sent is of one `BuildsAhead`: a new renderer, world or dimension says it again.
+  - See-through sections and those with model data of block entities are not held: they are built when they come.
+  - The server's lag stretches the wave's way: twins are dropped by the last chunk that came, not by the wave's time alone.
