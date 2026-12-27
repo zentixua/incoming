@@ -112,14 +112,14 @@ void main() {
             old += w * was; age += w * a.y; s += w;
         }
         // Each frame takes the past from between its pixels, and taken evenly from four it is blurred again every time: over twenty frames of slow matter by several pixels. Where all
-        // sixteen around are the same matter it is taken by a curve through them (Catmull-Rom), which keeps folds; the window below holds its overshoot
+        // sixteen around see the same distance of the scene it is taken by a curve through them (Catmull-Rom), which keeps folds and outlines; no further than the four nearest go, or an outline would ring
         if (s > .999 && broad == 0. && any(greaterThan(abs(f - round(f)), vec2(.02)))) {
-            vec2 g0 = f * (-.5 + f * (1. - .5 * f)), g1 = 1. + f * f * (1.5 * f - 2.5), g3 = f * f * (.5 * f - .5); vec4 gx = vec4(g0.x, g1.x, 1. - g0.x - g1.x - g3.x, g3.x), gy = vec4(g0.y, g1.y, 1. - g0.y - g1.y - g3.y, g3.y), sharp = vec4(0); bool same = true;
+            vec2 g0 = f * (-.5 + f * (1. - .5 * f)), g1 = 1. + f * f * (1.5 * f - 2.5), g3 = f * f * (.5 * f - .5); vec4 gx = vec4(g0.x, g1.x, 1. - g0.x - g1.x - g3.x, g3.x), gy = vec4(g0.y, g1.y, 1. - g0.y - g1.y - g3.y, g3.y), sharp = vec4(0), least = vec4(1e9), most = vec4(-1e9); bool same = true;
             for (int k = 0; k < 16 && same; k++) {
                 ivec2 o = ivec2(k & 3, k >> 2), p = clamp(ivec2(b) + o - 1, ivec2(0), all_); float a = texelFetch(WASA, p, 0).x;
-                same = abs(a - x.y) <= .1 * max(a, x.y) + .5; sharp += gx[o.x] * gy[o.y] * texelFetch(WAS, p, 0);
+                same = abs(a - x.y) <= .1 * max(a, x.y) + .5; vec4 was = texelFetch(WAS, p, 0); sharp += gx[o.x] * gy[o.y] * was; if ((o + 1) >> 1 == ivec2(1)) { least = min(least, was); most = max(most, was); }
             }
-            if (same) old = s * sharp;
+            if (same) old = s * clamp(sharp, least, most);
         }
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
     }

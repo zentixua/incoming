@@ -95,7 +95,7 @@ final class LabMushroom {
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && (e.time() - begun) >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs((e.time() - begun) - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom", new File(out, "mushroom-" + at + ".state"));
             // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
-            if (run > 0 && shot < shots.length && (e.time() - begun) > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
+            if (run > 0 && set.containsKey("cams") && shot < shots.length && (e.time() - begun) > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
                 String[] c = set.get("cams").split(",")[shot].split("/"); float[] eye = {X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])}; boolean last = (e.time() - begun) >= Float.parseFloat(shots[shot]) - 1e-3;
                 if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); BufferedImage seen = null;
                 for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(eye, drawn == 0 ? null : eye, drawn, dt / per, last && k == per); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
