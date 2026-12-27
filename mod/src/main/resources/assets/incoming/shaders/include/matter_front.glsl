@@ -24,11 +24,16 @@ float keptBefore(float v, float w, float p) {
 }
 // The same with the matter's own picture (composite.csh), seen up to world: the volume is coarse, so it only says what share of the
 // matter stands before len; its shape and light are the picture's, and a fire behind smoke leaves no smooth disc in it.
-vec4 matterFrontSeen(sampler3D front, sampler2D picture, vec2 uv, float len, float world) {
-    vec4 v = matterAt(front, uv, len), w = matterAt(front, uv, max(world, len)), p = textureLod(picture, uv, 0.0);
+// Where clouds (clouds: their light, and how much of them stands before len), panes or flames stand among the matter, the picture's light is with theirs in others, in display
+// values (alpha: how much of the clouds' light): it is taken from there. By the volume's own light a missile's trail behind dust was painted in
+// another colour than the dust round it, and stood in it as a pale column cut off where the clouds ended.
+vec4 matterFrontSeen(sampler3D front, sampler2D picture, sampler2D others, vec4 clouds, vec2 uv, float len, float world) {
+    vec4 v = matterAt(front, uv, len), w = matterAt(front, uv, max(world, len));
+    // one pixel of both: which of the two holds the light changes from one to the next at a cloud's edge, and a mean of each summed to more than either
+    ivec2 at = ivec2(uv * vec2(textureSize(picture, 0)));
+    vec4 p = texelFetch(picture, at, 0), o = texelFetch(others, at, 0);
     float cover = 1.0 - keptBefore(v.a, w.a, p.a);
-    vec3 light = p.rgb * clamp((v.rgb + 1e-5) / (w.rgb + 1e-5), 0.0, 1.0) / max(cover, 1e-3);
-    // where panes or a mushroom stand among the matter the picture keeps its light elsewhere
-    if (max(p.r, max(p.g, p.b)) < 1e-6) light = v.rgb / max(1.0 - v.a, 1e-3);
-    return vec4(matterShown(light) * cover, 1.0 - cover);
+    vec3 share = clamp((v.rgb + 1e-5) / (w.rgb + 1e-5), 0.0, 1.0);
+    return vec4(matterShown(p.rgb * share / max(cover, 1e-3)) * cover
+        + max(o.rgb - clouds.rgb * o.a, 0.0) * share + clouds.rgb * clouds.a * o.a * cover / max(1.0 - p.a, 1e-3), 1.0 - cover);
 }

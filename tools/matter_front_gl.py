@@ -38,13 +38,14 @@ FRAGMENT = """#version 150
 #moj_import <incoming:matter_front.glsl>
 uniform sampler3D MatterFront;
 uniform sampler2D MatterSeen;
+uniform sampler2D MatterOthers;
 uniform vec4 Probe[11];
 out vec4 fragColor;
 void main() {
     // column i: screen place Probe[i].xy, distance Probe[i].z, world's distance Probe[i].w (0: without the picture)
     vec4 p = Probe[int(gl_FragCoord.x)];
     fragColor = matterFront(MatterFront, p.xy, p.z);
-    if (p.w > 0.0) fragColor = matterFrontSeen(MatterFront, MatterSeen, p.xy, p.z, p.w);
+    if (p.w > 0.0) fragColor = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, vec4(0.0), p.xy, p.z, p.w);
 }
 """
 
@@ -79,11 +80,14 @@ def main():
     seen, whole = np.zeros((HEIGHT, WIDTH, 4), np.float32), math.exp(-CLOUD_TAU)
     seen[..., 3] = 1
     seen[:, WIDTH // 8:WIDTH // 2] = (*[CLOUD_LIGHT * (1 - whole)] * 3, whole)
-    flat = g.glGenTextures(1)
-    g.glBindTexture(g.GL_TEXTURE_2D, flat)
-    g.glTexImage2D(g.GL_TEXTURE_2D, 0, g.GL_RGBA16F, WIDTH, HEIGHT, 0, g.GL_RGBA, g.GL_FLOAT, seen)
-    for name in (g.GL_TEXTURE_MIN_FILTER, g.GL_TEXTURE_MAG_FILTER):
-        g.glTexParameteri(g.GL_TEXTURE_2D, name, g.GL_NEAREST)
+    # its light in itself, and laid with that of what stands among it (parted)
+    flats = g.glGenTextures(4)
+    dark, lights, none = seen * (0, 0, 0, 1), seen * (1, 1, 1, 0), np.zeros_like(seen)
+    for texture, texels in zip(flats, (seen, none, dark, lights)):
+        g.glBindTexture(g.GL_TEXTURE_2D, texture)
+        g.glTexImage2D(g.GL_TEXTURE_2D, 0, g.GL_RGBA16F, WIDTH, HEIGHT, 0, g.GL_RGBA, g.GL_FLOAT, texels.astype(np.float32))
+        for name in (g.GL_TEXTURE_MIN_FILTER, g.GL_TEXTURE_MAG_FILTER):
+            g.glTexParameteri(g.GL_TEXTURE_2D, name, g.GL_NEAREST)
     # name, place, distance, share passed, world distance (0: without the picture)
     cases = [("behind the cloud, 200 blocks", 0.25, 200, 1 - cover(200)), ("in front of the cloud, 30 blocks", 0.25, 30, 1.0),
              ("in the cloud's middle, 90 blocks", 0.25, 90, 1 - cover(90)), ("behind the clear right half, 200 blocks", 0.75, 200, 1.0),
@@ -96,19 +100,22 @@ def main():
     g.glActiveTexture(g.GL_TEXTURE0)
     g.glBindTexture(g.GL_TEXTURE_3D, volume)
     g.glUniform1i(loc(program, "MatterFront"), 0)
-    g.glActiveTexture(g.GL_TEXTURE1)
-    g.glBindTexture(g.GL_TEXTURE_2D, flat)
     g.glUniform1i(loc(program, "MatterSeen"), 1)
+    g.glUniform1i(loc(program, "MatterOthers"), 2)
     for i, (_, x, d, _, world) in enumerate(cases):
         g.glUniform4f(loc(program, f"Probe[{i}]"), x, 0.5, d, world)
-    quad(program)
-    out = read(len(cases), 1)
-    for i, (what, _, _, want, _) in enumerate(cases):
-        light, got = float(out[0, i, 0]), float(out[0, i, 3])
-        print(f"{what}: passes {got:.3f} (want {want:.3f}), the cloud's light {light:.3f}")
-        # slices stand 2^(12/31) apart: a sum between two of them is their mean, within 0.08 of this cloud's own curve
-        check(abs(got - want) < 0.08, f"{what}: passes {got:.3f} of its light, want {want:.3f}")
-        check(light <= 1 - got + 1e-3 and (light > 0.02) == (got < 0.98), f"{what}: light {light:.3f} for a cover of {1 - got:.3f}")
+    for parted in (0, 2):
+        for k in (0, 1):
+            g.glActiveTexture(g.GL_TEXTURE1 + k)
+            g.glBindTexture(g.GL_TEXTURE_2D, flats[parted + k])
+        quad(program)
+        out = read(len(cases), 1)
+        for i, (what, _, _, want, _) in enumerate(cases):
+            light, got = float(out[0, i, 0]), float(out[0, i, 3])
+            print(f"{'parted: ' * (parted > 0)}{what}: passes {got:.3f} (want {want:.3f}), the cloud's light {light:.3f}")
+            # slices stand 2^(12/31) apart: a sum between two of them is their mean, within 0.08 of this cloud's own curve
+            check(abs(got - want) < 0.08, f"{what}: passes {got:.3f} of its light, want {want:.3f}")
+            check(light <= 1 - got + 1e-3 and (light > 0.02) == (got < 0.98), f"{what}: light {light:.3f} for a cover of {1 - got:.3f}")
     return bool(namespace["FAILED"])
 
 
