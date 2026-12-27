@@ -510,9 +510,41 @@ public final class MatterEngine {
         if (bodies.on()) bodies.bind();
     }
 
+    /** Bricks of a burst to come: none were asked for, they are being made, all are there. */
+    enum Foreseen { NONE, BEGUN, DONE }
+    private Foreseen foreseen = Foreseen.NONE;
+    private final List<Waves.Wave> ahead = new ArrayList<>();
+
+    Foreseen foreseen() { return foreseen; }
+
+    /**
+     * Makes the bricks for the first {@code span} s of a burst to come and reads their blocks, for {@code slice} ns at a call, by the pieces every step is prepared by; the engine has no matter yet. The
+     * burst's own first steps ask for them again and find them. {@code of}: what it gives within that time.
+     */
+    void foresee(java.util.function.Supplier<List<Release>> of, List<ua.zentix.matter.source.Front> fronts, float x, float z, long seed, float span, long slice) {
+        if (foreseen == Foreseen.NONE) {
+            foreseen = Foreseen.BEGUN; vast = true; deepen(); List<Release> all = of.get();
+            prepare(() -> { grid.pass(); lacked = grid.refused; asked = grid.births; for (var f : fronts) ahead.add((Waves.Wave) wave(f, x, z, 0, seed)); });
+            prepare(() -> room(all, 0, true)); prepare(() -> front(span)); prepare(() -> fit(span, all)); prepare(this::opening);
+            // the first readings find them without matter: they stay until it should have come
+            prepare(() -> { for (Brick b : grid.at) if (b != null) b.idle = Math.min(b.idle, -10); waves.drop(ahead); ahead.clear(); foreseen = Foreseen.DONE; });
+        }
+        works.go(1, slice, true, this::take);
+    }
+
+    /** The burst comes, and its steps take over the bricks there are; {@code all}: it is not that one, or it does not come, and they go. */
+    void unforesee(boolean all) {
+        if (foreseen == Foreseen.NONE) return;
+        works.drop(); waves.drop(ahead); ahead.clear(); placed = 0; cut = false; counted = -1; foreseen = Foreseen.NONE; empty = true;
+        if (all) for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b);
+    }
+
+    /** No matter was given to the bricks there are. */
+    private boolean empty;
+
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
-        work(1); deepen(); end = time + dt;
+        unforesee(false); work(1); deepen(); end = time + dt;
         double hard = crossed * dt / 4;   // the fastest gas crosses at most about four of its own cells a step: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
@@ -577,7 +609,7 @@ public final class MatterEngine {
     private void later(Runnable rest) { works.later(rest); }
 
     private void room(List<Release> now, int from, boolean again) {
-        if (from == 0 && !again && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; lately.clear(); clean(); }
+        if (from == 0 && !again && (empty || grid.freeSlots() == grid.slots)) { empty = false; given = dust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
             Release s = now.get(i); if (cramped()) { cut = false; placed = 0; } else room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }

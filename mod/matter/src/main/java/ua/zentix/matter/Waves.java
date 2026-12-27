@@ -114,6 +114,9 @@ final class Waves {
         Wave w = new Wave(law, x, z, now, age, uneven, seed, layer, wide ? LARGE : SIDE); waves.add(w); return w;
     }
 
+    /** These are gone, and what was asked of the blocks for a step is begun anew. */
+    void drop(List<Wave> gone) { for (Wave w : gone) if (waves.remove(w)) { w.over = true; taken[w.layer] = false; } roomed = celled = 0; }
+
     /** Sets the pace at which the wave reaches age {@code until} over the {@code dt} s from engine time {@code from}. */
     void steer(Object wave, double from, float dt, double until) { Wave w = (Wave) wave; w.age = w.ageAt(from); w.since = from; w.rate = Math.max((until - w.age) / dt, 0); }
 
