@@ -182,11 +182,21 @@ public final class IncomingCommand {
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T yieldArgs(T node, NukeAction action, boolean launch) {
         var kt = nukePath(Commands.argument("kt", IntegerArgumentType.integer(1, Loadout.Nuke.MAX_YIELD)), action, launch,
                 ctx -> Loadout.Nuke.DEFAULT.withYield(IntegerArgumentType.getInteger(ctx, "kt")));
+        if (launch) kt.then(preparation(action, ctx -> Loadout.Nuke.DEFAULT.withYield(IntegerArgumentType.getInteger(ctx, "kt"))));
         for (boolean air : new boolean[]{true, false}) {
-            kt.then(nukePath(Commands.literal(air ? "air" : "ground"), action, launch,
-                    ctx -> new Loadout.Nuke(IntegerArgumentType.getInteger(ctx, "kt"), air)));
+            java.util.function.Function<CommandContext<CommandSourceStack>, Loadout.Nuke> nuke = ctx -> new Loadout.Nuke(IntegerArgumentType.getInteger(ctx, "kt"), air);
+            var burst = nukePath(Commands.literal(air ? "air" : "ground"), action, launch, nuke);
+            if (launch) burst.then(preparation(action, nuke));
+            kt.then(burst);
         }
         return nukePath(node, action, launch, ctx -> Loadout.Nuke.DEFAULT.withYield(IncomingConfig.SERVER.nukeDefaultYield.get())).then(kt);
+    }
+
+    /** “prep <seconds>”: preparation before lift-off instead of the automatic one ({@code strike.LaunchPreparation}). */
+    private static LiteralArgumentBuilder<CommandSourceStack> preparation(NukeAction action,
+            java.util.function.Function<CommandContext<CommandSourceStack>, Loadout.Nuke> loadout) {
+        return Commands.literal("prep").then(nukePath(Commands.argument("prep_seconds", IntegerArgumentType.integer(0, ua.zentix.incoming.strike.LaunchPreparation.MAX_SECONDS)),
+                action, true, ctx -> loadout.apply(ctx).withPreparation(IntegerArgumentType.getInteger(ctx, "prep_seconds"))));
     }
 
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T nukePath(T node, NukeAction action, boolean launch,

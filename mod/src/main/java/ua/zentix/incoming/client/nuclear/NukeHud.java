@@ -48,6 +48,14 @@ public final class NukeHud {
         Set<Integer> shown = new HashSet<>();
         for (S2C.NukeWarning w : ClientNuclear.warnings()) {
             shown.add(w.strikeId());
+            if (w.launchTime() > now) {
+                // before lift-off only the owner has this warning
+                double left = COUNTDOWNS.computeIfAbsent(w.strikeId(), id -> new Countdown()).next((w.launchTime() - now) / 20);
+                Component c = Component.translatable("incoming.nuke.prep.countdown", Countdown.clock(left), Math.round(w.yieldKt())).withStyle(ChatFormatting.YELLOW);
+                g.drawString(font, c, cx - font.width(c) / 2, y, 0xFFFFFFFF);
+                y += 12;
+                continue;
+            }
             double left = COUNTDOWNS.computeIfAbsent(w.strikeId(), id -> new Countdown()).next(Math.max(0, (w.detonateTime() - now) / 20.0));
             if (ClientNuclear.detonationOverdue(w, now)) {
                 // the deadline plus clock-lag allowance has passed without a detonation: the server is loading the impact site —

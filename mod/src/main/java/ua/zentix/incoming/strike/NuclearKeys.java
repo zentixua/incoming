@@ -2,6 +2,7 @@ package ua.zentix.incoming.strike;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -42,8 +43,8 @@ import java.util.UUID;
  * cell) and air-raid siren.
  * </ul>
  * Orders unsaved (last seconds): nuclear abort (operator/host), server stop, or launching player logout before
- * second key cancel with refund. Launching player cannot cancel their own nuclear strike: nuclear abort is only
- * for operator/host. Separate per world (in {@link StrikeWorld}); online players passed as parameter: GameTest
+ * second key cancel with refund. Launching player can cancel their own ICBM only during its preparation
+ * ({@link LaunchPreparation}); any other nuclear abort is only for operator/host. Separate per world (in {@link StrikeWorld}); online players passed as parameter: GameTest
  * {@code FakePlayer} is absent from player list.
  */
 public final class NuclearKeys {
@@ -307,14 +308,16 @@ public final class NuclearKeys {
             r = StrikeService.Result.FAILED;
             why = "nuclear launch failed with an exception";
         }
+        int prep = r.ok() && o.icbm() ? ua.zentix.incoming.nuclear.NuclearStrikes.preparing(o.level, o.round, o.ownerId, o.paid != null, true) : 0;
         if (owner != null) {
-            if (r.ok()) StrikeService.confirm(owner, l.weapon(), r.eta());
+            if (prep > 0) StrikeService.confirmPreparing(owner, prep, r.eta());
+            else if (r.ok()) StrikeService.confirm(owner, l.weapon(), r.eta());
             else ServerActions.refuse(owner, Component.translatable("incoming.launch_failed"));
         }
         if (!r.ok()) {
             boolean refunded = o.paid != null && Munitions.refund(owner != null ? List.of(owner) : online, o.ownerId, o.paid, why);
             end(o, StrikeRoundEvent.Outcome.FAILED, refunded);
-        } else {
+        } else if (prep == 0) {
             detected(o, online);
         }
         return r;
@@ -346,18 +349,31 @@ public final class NuclearKeys {
         if (!IncomingConfig.SERVER.earlyWarning.get()) return;
         Vec3 from = o.from == null ? o.lastPos : o.from.at(o.level);
         int x = cell(from.x), z = cell(from.z);
-        Component line = (o.icbm() ? Component.translatable("incoming.nuke.launch_detected", x, z)
-                : Component.translatable("incoming.nuke.launch_detected.carrier", item(o.loadout).getDescription(), x, z)).withStyle(ChatFormatting.RED);
-        double r = IncomingConfig.SERVER.nukeWarningRadius.get();
+        MutableComponent line = o.icbm() ? Component.translatable("incoming.nuke.launch_detected", x, z)
+                : Component.translatable("incoming.nuke.launch_detected.carrier", item(o.loadout).getDescription(), x, z);
         List<ServerPlayer> all = new ArrayList<>(online);
         ServerPlayer owner = o.owner(online);
         if (owner != null && !all.contains(owner)) all.add(owner);
-        for (ServerPlayer p : all) {
+        announce(o.level, o.icbm(), line, o.aim.point(), all);
+        Incoming.LOG.info("Nuclear launch detected: {} from area {} {} — {}", o.loadout.weapon().getSerializedName(), x, z, o.name);
+    }
+
+    /**
+     * “Launch detected” for a player-rule ICBM whose preparation has ended: it leaves {@code pad} now. Same line and siren
+     * as {@link #detected}.
+     */
+    public static void liftedOff(ServerLevel level, Vec3 pad, Vec3 target, Collection<? extends ServerPlayer> online) {
+        if (IncomingConfig.SERVER.earlyWarning.get()) announce(level, true, Component.translatable("incoming.nuke.launch_detected", cell(pad.x), cell(pad.z)), target, online);
+    }
+
+    private static void announce(ServerLevel level, boolean icbm, MutableComponent line, Vec3 target, Collection<? extends ServerPlayer> to) {
+        double r = IncomingConfig.SERVER.nukeWarningRadius.get();
+        line.withStyle(ChatFormatting.RED);
+        for (ServerPlayer p : to) {
             p.sendSystemMessage(line);
-            boolean alarmed = o.icbm() && p.level() == o.level && p.position().distanceToSqr(o.aim.point()) <= r * r;
+            boolean alarmed = icbm && p.level() == level && p.position().distanceToSqr(target) <= r * r;
             if (!alarmed) p.playNotifySound(ModSounds.SIREN.get(), SoundSource.MASTER, 1.0f, 1.0f);
         }
-        Incoming.LOG.info("Nuclear launch detected: {} from area {} {} — {}", o.loadout.weapon().getSerializedName(), x, z, o.name);
     }
 
     /** Area coordinate: nearest multiple of {@link #AREA_CELL}. */

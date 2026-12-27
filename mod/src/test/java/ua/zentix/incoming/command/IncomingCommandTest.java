@@ -223,6 +223,22 @@ class IncomingCommandTest {
     }
 
     @Test
+    void nuclearCommandPassesPreparationToLaunch() throws CommandSyntaxException {
+        ServerLevel level = mock(ServerLevel.class);
+        Vec3 point = new Vec3(10.25, 64.5, 20.75);
+        ServerActions.Aim aim = new ServerActions.Aim(new Target.Point(point), point, null);
+        for (boolean air : new boolean[]{true, false}) {
+            Loadout.Nuke nuke = new Loadout.Nuke(3, air).withPreparation(90);
+            try (var actions = mockStatic(ServerActions.class)) {
+                actions.when(() -> ServerActions.dispatch(any(), any(), any(), org.mockito.ArgumentMatchers.anyFloat(), any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt(), any(), any(), any(), any(), any(), any(), any())).thenAnswer(admits(1));
+                assertEquals(1, dispatcher.execute("incoming nuke at 10.25 64.5 20.75 3 " + (air ? "air " : "") + "prep 90", source(2, false, level)));
+                actions.verify(() -> ServerActions.dispatch(isNull(), eq(level), eq("test"), eq(0f), eq(WeaponType.NUKE), eq(1), eq(0), eq(aim), eq(nuke), eq(Waypoints.NONE), isNull(), isNull(), any(), any()));
+            }
+        }
+        assertThrows(CommandSyntaxException.class, () -> dispatcher.execute("incoming nuke now at 10 64 20 3 prep 90", source(2, false, level)));
+    }
+
+    @Test
     void rootAndAdministrativeBranchesRespectPermissionLevels() {
         for (boolean everyone : new boolean[]{false, true}) {
             IncomingConfig.SERVER.designatorForEveryone.set(everyone);

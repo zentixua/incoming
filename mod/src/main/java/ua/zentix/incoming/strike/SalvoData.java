@@ -443,7 +443,10 @@ public final class SalvoData extends SavedData {
             double lane = weapon.spec().lanes().offset(seed, total - remaining, total);
             // One siren per salvo: first projectile enables it when “seen” approaching.
             RoundRef round = order == null ? null : RoundRef.of(order, index, tag, rules);
-            return StrikeService.launch(level, weapon, shot, point, shotYaw, owner, remaining == total, nuke, via, from, lane, round);
+            StrikeService.Result r = StrikeService.launch(level, weapon, shot, point, shotYaw, owner, remaining == total, nuke, via, from, lane, round);
+            // The salvo is done with a prepared ICBM: from here the strike itself carries the payment.
+            if (r.ok() && weapon.spec().launch() == WeaponSpec.Launch.ICBM) ua.zentix.incoming.nuclear.NuclearStrikes.preparing(level, round, owner, paid, false);
+            return r;
         }
 
         /**

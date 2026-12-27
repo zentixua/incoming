@@ -263,6 +263,7 @@ public final class StrikeWorld {
         for (ServerLevel level : server.getAllLevels()) {
             n += SalvoData.get(level).remaining(owner);
             n += get(level).keys().waiting(owner);
+            n += ua.zentix.incoming.nuclear.NuclearStrikes.preparing(level, owner);
             for (StrikeProjectile p : projectiles(level)) {
                 if (owner.equals(p.ownerId())) n++;
             }

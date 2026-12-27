@@ -63,5 +63,6 @@ through a sharp waypoint shows its real flight time.
 ## Abort
 
 The Abort button on the console calls off **your** strikes: projectiles self-destruct in the air without exploding, the
-B-2 turns away, and unfired rounds of a salvo return to your inventory. A nuclear strike, Grad rockets in flight and a
+B-2 turns away, and unfired rounds of a salvo return to your inventory. An ICBM still in [preparation](nuke.md#how-to-launch) stays on
+the ground and is returned too. A nuclear strike under way, Grad rockets in flight and a
 dropped bomb still hit.

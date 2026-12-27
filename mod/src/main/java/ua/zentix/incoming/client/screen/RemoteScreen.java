@@ -27,6 +27,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.aim.Designator;
+import ua.zentix.incoming.client.hud.Countdown;
 import ua.zentix.incoming.client.map.MapPlayers;
 import ua.zentix.incoming.client.map.MapTarget;
 import ua.zentix.incoming.client.map.TerrainTiles;
@@ -35,7 +36,9 @@ import ua.zentix.incoming.item.DesignatorItem;
 import ua.zentix.incoming.launcher.LauncherLinks;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.registry.ModDataComponents;
+import ua.zentix.incoming.strike.LaunchPreparation;
 import ua.zentix.incoming.strike.Loadout;
+import ua.zentix.incoming.strike.NuclearKeys;
 import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.Waypoints;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -75,6 +78,10 @@ public class RemoteScreen extends Screen {
     private UUID aircraft;
     private int page;
     private boolean validYield = true;
+    /** Preparation choices, s: automatic, none, then up to an hour. */
+    private static final int[] PREP_STEPS = {Loadout.Nuke.AUTO, 0, 30, 60, 90, 120, 180, 300, 600, 900, 1800, LaunchPreparation.MAX_SECONDS};
+    @Nullable
+    private IntSlider prepSlider;
     /** Fire (or Mission) button: inactive while the order is incomplete ({@link #missing}). */
     @Nullable
     private Button fireButton;
@@ -111,7 +118,7 @@ public class RemoteScreen extends Screen {
     protected void init() {
         List<WeaponType> menu = WeaponType.menu();
         descLines = Math.max(1, menu.stream().mapToInt(w -> font.split(w.description(), W - 8).size()).max().orElse(1));
-        h = BASE_H + (descLines + HINT_LINES) * LINE + (loadout.nuclear() ? 22 : 0);
+        h = BASE_H + (descLines + HINT_LINES) * LINE + (loadout.nuclear() ? 22 : 0) + (prepared() ? 24 : 0);
         int x0 = (width - W) / 2, y0 = (height - h) / 2;
         int y = y0 + 22;
 
@@ -149,6 +156,7 @@ public class RemoteScreen extends Screen {
                 validYield = value.isPresent();
                 yield.setTextColor(validYield ? 0xFFFFFF : 0xFF6060);
                 if (validYield) commit(loadout.withNuke(loadout.nuke().withYield(value.getAsInt())));
+                if (prepSlider != null) prepSlider.updateMessage();
                 readiness();
             });
             validYield = true;
@@ -179,6 +187,15 @@ public class RemoteScreen extends Screen {
             }
             row(presets, x0);
             y += 22;
+        }
+        prepSlider = null;
+        if (prepared()) {
+            int now = 0;
+            for (int i = 1; i < PREP_STEPS.length; i++) if (n.prepSeconds() >= PREP_STEPS[i]) now = i;
+            prepSlider = addRenderableWidget(new IntSlider(x0 + 4, y, W - 8, 20, this::prepLabel, 0, PREP_STEPS.length - 1, now,
+                    v -> commit(loadout.withNuke(loadout.nuke().withPreparation(PREP_STEPS[v])))));
+            prepSlider.setTooltip(Tooltip.create(Component.translatable("incoming.remote.prep.tooltip")));
+            y += 24;
         }
 
         // Target mode.
@@ -243,6 +260,20 @@ public class RemoteScreen extends Screen {
         }).bounds(x0 + 136, by, 70, 22).tooltip(Tooltip.create(Component.translatable("incoming.remote.clear.tooltip"))).build());
         addRenderableWidget(Button.builder(Component.translatable("incoming.remote.settings"), b -> openConfig())
                 .bounds(x0 + 210, by, 106, 22).build());
+    }
+
+    /** The weapon is prepared before lift-off ({@link LaunchPreparation}): the ICBM. */
+    private boolean prepared() {
+        return loadout.weapon().spec().launch() == WeaponSpec.Launch.ICBM;
+    }
+
+    /** “Preparation 1:30, burst in 3:00” for slider step {@code step}. */
+    private Component prepLabel(int step) {
+        int prep = LaunchPreparation.seconds(loadout.nuke().withPreparation(PREP_STEPS[step]));
+        LocalPlayer p = Minecraft.getInstance().player;
+        int flight = IncomingConfig.SERVER.nukeFlightTime.get();
+        if (p != null && !p.hasPermissions(2)) flight = Math.max(flight, NuclearKeys.MIN_WARNING);
+        return Component.translatable(step == 0 ? "incoming.remote.prep.auto" : "incoming.remote.prep", Countdown.clock(prep), Countdown.clock(prep + flight / 20.0));
     }
 
     /** Fixed launchers linked to held remote ({@link LauncherLinks}): remote assigns them missions. */

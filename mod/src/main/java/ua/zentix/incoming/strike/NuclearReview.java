@@ -66,7 +66,7 @@ public final class NuclearReview {
         if (aim == null || (aim = ServerActions.ruled(p, aim)) == null) return;
         var c = IncomingConfig.SERVER;
         Entry e = new Entry(UUID.randomUUID(), order, aim, p.level().dimension(), now + EXPIRE_TICKS,
-                visibility(p), (float) c.effectsScale(), c.nukeMaxYield.get(), c.nukeFlightTime.get(), c.carrierNukes.get(),
+                visibility(p), (float) c.effectsScale(), c.nukeMaxYield.get(), timeToBurst(order), c.carrierNukes.get(),
                 c.nukeOpsOnly.get(), c.nukeSecondKeyWindow.get(), c.nukeSecondKeyDistance.get(), -1);
         state.entry = e;
         PacketDistributor.sendToPlayer(p, new S2C.NuclearReview(e.id, order, aim.point(), e.visibility, e.scale));
@@ -87,6 +87,11 @@ public final class NuclearReview {
         Component reason = ServerActions.nuclearRefusal(p, order.loadout());
         if (reason != null) ServerActions.refuse(p, reason);
         return reason == null;
+    }
+
+    /** Preparation and flight under the current settings, ticks. */
+    private static int timeToBurst(C2S.Fire order) {
+        return LaunchPreparation.ticks(order.loadout().nuke()) + IncomingConfig.SERVER.nukeFlightTime.get();
     }
 
     /** Current weather estimate, using the same clear/rain/thunder visibility anchors as the event. */
@@ -142,7 +147,7 @@ public final class NuclearReview {
             return false;
         }
         if (!p.level().dimension().equals(e.dimension) || now > e.expires
-                || e.cap != c.nukeMaxYield.get() || e.flight != c.nukeFlightTime.get() || e.carrier != c.carrierNukes.get()
+                || e.cap != c.nukeMaxYield.get() || e.flight != timeToBurst(e.order) || e.carrier != c.carrierNukes.get()
                 || e.opsOnly != c.nukeOpsOnly.get() || e.keyWindow != c.nukeSecondKeyWindow.get() || e.keyDistance != c.nukeSecondKeyDistance.get()
                 || e.scale != (float) c.effectsScale() || e.visibility != visibility(p)) {
             state.entry = null;
