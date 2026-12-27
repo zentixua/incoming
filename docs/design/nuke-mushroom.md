@@ -26,8 +26,11 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 - The cap is made of lobes with creases between them, as on film of Grable at 12 to 30 s: a ring that rises comes apart round itself (Widnall 1974). In cells of a fifth of its radius the air
   does not do it by itself, so the motion its law gives it is that of a lobed body (`force.csh` `lobe`, `MatterEngine.lobes`: from one radius of rise to two and a half), turned another way in
   each cloud. Smooth, it was one dome under even knobs, "cotton wool", whatever the light.
+  The lobes are of unequal strength (`UNEVEN`), so both sides are not alike, and push the smoke out where they stand and in at the creases (`BULGES`). The cells of a rising body that cross its edge
+  change size one after another along a slant (`MatterEngine.sweep`), or the whole outline jumped in one frame.
 - For the first second its gas and soil are given within the ball, which starts at the burst's height (`Mushroom.inside`, `Rise.high`): what stood out over it was a black ring round the fire.
-- A high burst's stem starts apart from the cloud, with clean air between them, and comes up to it later; from three ball radii up there is none.
+- A high burst's stem starts apart from the cloud, with clean air between them, and comes up to it later; from three ball radii up there is none. It is much slimmer than the ball
+  (`SLENDER`: finer cells of its own) and made of swellings of unequal size off its axis (`knobs`), as on film of Dog (21 kt at 432 m); an even column was a tower.
 - Finer cells are asked for a third of its radius round the cloud as well (`Mushroom.fine`, `ROOM`): the top rises 25 m in a step, and in the coarse cells above it was a flat slab over the cap till finer ones came.
 - `NuclearHaze` gives each burning place's soot and heat; columns, their merging and the smoke's top are the flow's. Fire
   whirls are turning air. `FireStorms` gives the fires to the engine as lamps, so their smoke glows from below.
