@@ -1,6 +1,6 @@
 // Bodies of gas so hot that it shines (MatterEngine.hot): middle and radius, 0: none and none after it; temperature where no air is mixed in yet, K, and its buoyancy there, m/s2; how far the skin has come apart, 0 to 1 (march.csh, TORN).
 // Among them LIGHT.w is not the light of the ground but the temperature of the matter, over HOTTEST: with the heat, not with the density, or the cells showed as steps where the matter ends.
 uniform vec4 HOT[4], CORE[4];
-const float HOTTEST = 4000.;
+const float HOTTEST = 5000.;
 // Share of a place that is in one of them.
 float inHot(int b, vec3 p) { return 1. - smoothstep(1.1, 1.4, distance(p, HOT[b].xyz) / HOT[b].w); }

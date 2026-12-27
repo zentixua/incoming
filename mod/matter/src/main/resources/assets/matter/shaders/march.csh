@@ -71,12 +71,12 @@ const float HELD = 8.;
 // presentation: clouds kilometres high (VAST: a program of its own, or every scene would pay its registers) have the light of a solid body of round knobs. A knob is lit by its slope: towards the sun where the sun
 // comes, towards the sky in the shade, a slope over NEAR_ of a cell and not from knob to knob: a place a knob away is another knob, and light and shade fell in patches, as on cotton wool.
 // Only the bottom of a crease is dark, from DEEP down. Slope and crease go by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and their light and shade were a fur on every knob. In turn: how fast a slope takes light, how much of the sun's and of the sky's it takes, sunlight and skylight that a crease loses.
-const float KNOB = 5., ROUND = 1., TURNED = .6, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
+const float KNOB = 5., ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 const float FULL = 3.;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over.
-const float SUNNY = .78, OPEN = .42, WITHIN = .7;
+const float SUNNY = .78, OPEN = .65, WITHIN = .7;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
 vec3 within(int b, bool walls, vec3 c, out bool apart) {
@@ -130,8 +130,15 @@ float met(float flame, float T, float light) {
 // shone longest, is so much cooler than the mean by its height, and what a crease lets out so much hotter: the crust breaks along the knobs, on film of Fizeau from the third second; BLINDS:
 // burning gas hides what is behind it so many times more than its smoke does, or the sky stood lilac in its thin places
 const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3.;
-vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 4000.))); }
+vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young: middle and radius; how it tints the light it scatters, and how young it is, 0: none and none after it
+#endif
+// How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
+// within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
+#ifdef VAST
+float great(float cell, vec3 p) { return smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, distance(p, SKIN[0].xyz) / max(SKIN[0].w, 1e-3)))); }
+#else
+float great(float cell, vec3 p) { return 0.; }
 #endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
@@ -194,7 +201,7 @@ void main() {
 #ifndef FRONT
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mix(t, te, j)) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
-        Octaves wa = spread(size_, foot(t), T < .35 ? size_ * .4 : 0., got);
+        Octaves wa = spread(great(size_, EYE + d * t), size_, foot(t), T < .35 ? size_ * .4 : 0., got);
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FLAMES
@@ -236,7 +243,7 @@ void main() {
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
-            float vast_ = GREAT(size_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
+            float vast_ = great(size_, EYE + d * t), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
@@ -263,7 +270,7 @@ void main() {
 #endif
                 vec3 x0 = EYE + d * s + c0.xyz;
 #ifdef VAST
-                float ripe = mix(.35, 1., smoothstep(YOUNG, GROWN, size_));     // presentation: a young cap's knobs are low, its skin still whole; by the light of grown ones it was a hide of two colours
+                float ripe = mix(.5, 1., smoothstep(YOUNG, GROWN, size_));     // presentation: a young cap's knobs are low, its skin still whole; by the light of grown ones it was a hide of two colours
                 float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
                 vec3 to = mix(SUN * cell * .18, normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * max(size_, 40.) * NEAR_, vast);
 #else

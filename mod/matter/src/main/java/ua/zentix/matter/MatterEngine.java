@@ -309,7 +309,7 @@ public final class MatterEngine {
     public float[] turns = {};
 
     /**
-     * {@link #lobes} of a body that is {@code body} at an age: it begins once it has risen by its own radius, and is done after two and a half, each stretch
+     * {@link #lobes} of a body that is {@code body} at an age: it begins once it has risen by half its radius, and is done after two, each stretch
      * of the way over the radius it had there: a great cloud widens as fast as it rises, and by its last radius alone it never came apart.
      */
     public static float lobes(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
@@ -320,7 +320,7 @@ public final class MatterEngine {
             if (from != null) radii += Math.max(to.y() - from.y(), 0) * 2 / (from.radius() + to.radius());
             from = to;
         }
-        double x = Math.clamp((radii - 1) / 1.5, 0., 1.); return (float) (x * x * (3 - 2 * x));
+        double x = Math.clamp((radii - .5) / 1.5, 0., 1.); return (float) (x * x * (3 - 2 * x));
     }
 
     /** {@code ROLL} of force.csh. */

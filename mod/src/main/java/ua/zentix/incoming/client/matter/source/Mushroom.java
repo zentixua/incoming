@@ -56,7 +56,7 @@ public final class Mushroom {
         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
         double soil = MushroomModel.soil(kt, hob, surface) * touches(kt, hob, surface); if (soil > 1e-3 && earth != Ground.WATER) all.add(soil(r, soil, earth)); if (nearGround(r) > 0 && earth != Ground.WATER) all.addAll(stem(r, earth));
         if (earth == Ground.WATER) all.addAll(water(r));
-        if (earth.nuclear() != null) all.addAll(bank(r, earth)); all.add(gas(r)); if (touches(kt, hob, surface) > 0) all.addAll(wake(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.addAll(drops(r, earth == Ground.WATER));
+        if (earth.nuclear() != null) all.addAll(bank(r, earth)); all.add(gas(r)); if (touches(kt, hob, surface) > 0) all.addAll(wake(r)); else all.add(round(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.addAll(drops(r, earth == Ground.WATER));
         return MatterSource.of(all);
     }
 
@@ -118,7 +118,7 @@ public final class Mushroom {
      * presentation: temperature of the cap's gas that no air is mixed into yet, K: it falls to EMBERS, slowly at first and then fast, by a bell of SOON of the roll-up, and what is left goes out from OUT of it on: by film of Fizeau (11 kt) white lumps
      * at 2 s, fire in cells between dark smoke at 5, only in the cracks at 7, embers at 9, none at 12; of Grable (15 kt at 160 m) a slit of it to 12 s. By the law's own core it was dark from the third second.
      */
-    private static final double GLOWS = 6100, EMBERS = 1000, SOON = .42, OUT = .65;
+    private static final double GLOWS = 6100, EMBERS = 1000, SOON = .47, OUT = .65;
     /** That gas has the buoyancy that a body so wide and so fast needs, so many times over: it is but a part of the cap (est., by the lab, 3 to 12 s of 15 kt). And how much hotter than the cap the bell is, K: it burns brightest and longest. */
     private static final double CORED = 2.5, SKIRT = 100;
     /** Colder than this nothing shines, K. */
@@ -127,7 +127,7 @@ public final class Mushroom {
     /** The gas of the cap and of the bell that shines at an age, s of the engine, for {@link ua.zentix.matter.Matter.Event#hot}; {@code pace}: seconds of the law in one of them. */
     public static float[] hot(double age, double kt, boolean surface, double scale, double pace, DoubleFunction<Shape> cap, DoubleFunction<Shape> bell) {
         double rolled = age * pace / MushroomModel.rollUpSeconds(kt, surface), kelvin = EMBERS * (1 - .5 * MushroomModel.smooth(OUT, OUT + .3, rolled)) + GLOWS * Math.exp(-rolled * rolled / SOON / SOON); if (age < 0 || kelvin <= SMOKE) return new float[0];
-        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.2, .5, rolled); float[] of = new float[b.radius() > 0 ? 14 : 7];
+        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.22, .52, rolled); float[] of = new float[b.radius() > 0 ? 14 : 7];
         body(c, kelvin, CORED * up * up / c.radius(), torn, of, 0); if (b.radius() > 0) body(b, kelvin + SKIRT, .35 * WARM * scale * pace * pace, MushroomModel.smooth(.3, .6, rolled), of, 7); return of;
     }
 
@@ -269,6 +269,19 @@ public final class Mushroom {
         return new Emitter(Amounts.matter(0, area, 0, 0), inside(r), NITROGEN, 0, 3);
     }
 
+    /**
+     * The air round a high ball that the flash turned to NO₂: with no ground under it there is no bell to take it, and the rising cap draws it in from all sides. By the ball's own gas alone its top was
+     * a clear film from the ninth second, where film of high bursts has a dome one does not see through.
+     */
+    private static Emitter round(Rise r) {
+        DoubleFunction<Shape> cap = r.cap(); double over = GATHERS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace; List<Emitter.Key> keys = new ArrayList<>();
+        for (int i = 0; i <= 40; i++) { double t = PARTS / r.pace + i / 40. * over; Shape at = cap.apply(t); keys.add(new Emitter.Key(t, i / 40., new Shape(at.kind(), at.x(), at.y(), at.z(), 0, 0, 0, .85 * at.radius(), 0, .85 * at.height()))); }
+        return new Emitter(Amounts.matter(0, shell(r), 0, 0), keys, NITROGEN, 0, 47);
+    }
+
+    /** NO₂ of the air that the flash and the wave heated round the ball, m² blue of the engine's. */
+    private static double shell(Rise r) { MushroomModel.Shape s = r.law(1); return SHELL * s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale; }
+
     /** Within the ball during its first second: what stood out over it was a black ring round the fire. */
     private static List<Emitter.Key> inside(Rise r) {
         DoubleFunction<Shape> cap = r.cap(); List<Emitter.Key> keys = new ArrayList<>();
@@ -303,7 +316,7 @@ public final class Mushroom {
     private static final double FIRST = .3;
 
     private static List<Emitter> wake(Rise r) {
-        MushroomModel.Shape s = r.law(1); double area = SHELL * s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale, over = GATHERS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
+        double area = shell(r), over = GATHERS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
         DoubleFunction<Shape> bell = bell(r.kt, r.hob, r.surface, r.pace, r.cap()); double from = PARTS / r.pace, till = from + BEGINS / r.pace; Shape then = bell.apply(till);
         List<Emitter.Key> first = new ArrayList<>(), keys = new ArrayList<>();
         for (int i = 0; i <= 12; i++) { double f = i / 12., t = from + f * (till - from); Shape at = bell.apply(t); first.add(new Emitter.Key(t, f, new Shape(at.kind(), at.x(), at.y() + NECK * at.height(), at.z(), 0, 0, 0, .8 * at.radius(), 0, (.8 + NECK) * at.height()))); }
@@ -318,13 +331,13 @@ public final class Mushroom {
     private static final double ROOM = .3;
 
     /**
-     * Where the cloud needs finer cells than the eye's distance asks for ({@link ua.zentix.matter.MatterEngine#thin}): x, z, foot, top, radius and widest cells, blocks, of the stem, as fine as when it was young, or it
+     * Where the cloud needs finer cells than the eye's distance asks for ({@link ua.zentix.matter.MatterEngine#thin}): x, z, foot, top, radius and widest cells, blocks, of the stem, no wider than those of a young thick one, or it
      * is a chain of lumps or a square tower, and of the cap while it is young, or it is half as wide again as its law.
      */
     public static float[] fine(double kt, double hob, boolean surface, double scale, Shape cap, Shape bell) {
         double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * Math.max(ball * scale, cap.radius()), low = bell.radius() > 0 ? bell.y() : cap.y() - cap.height(), under = bell.radius() > 0 ? Math.max(1, bell.y() - 1.1 * bell.height()) : low; float x = (float) cap.x(), z = (float) cap.z();
         DoubleUnaryOperator cell = cell(kt, hob, surface, scale); float widest = (float) (.95 * cell.applyAsDouble(cap.radius())); double by = ROOM * cap.radius(), of = ROOM * bell.radius();
-        return new float[]{.3f * x, .3f * z, -1, (float) under, (float) (3 * wide), (float) (.24 * Math.max(.1, slim(nearGround(hob, ball))) * ball * scale),
+        return new float[]{.3f * x, .3f * z, -1, (float) under, (float) (3 * wide), (float) (.1 * ball * scale),
                 x, z, (float) (low - by), (float) (cap.y() + cap.height() + by), (float) (cap.radius() + by), widest,
                 (float) bell.x(), (float) bell.z(), (float) (bell.y() - bell.height() - of), (float) (bell.y() + bell.height() + of), (float) (bell.radius() + of), widest};
     }
@@ -355,7 +368,7 @@ public final class Mushroom {
     public static double touches(double kt, double hob, boolean surface) { return 1 - Math.clamp((hob / MushroomModel.shape(1, kt, Math.max(0, hob), surface).capR() - 1) / .4, 0., 1.); }
 
     /** The stem climbs so much faster than the cap under which it stands, and its radius of the ball's under a ball that lies on the ground (est., by film of Dog and of Grable at 12 s). */
-    private static final double CLIMBS = 1.7, SLIM = .42;
+    private static final double CLIMBS = 1.7, SLIM = .36;
     /** How long the ground feeds it, of the cap's roll-up (est.). */
     private static final double FEEDS = 4;
 
@@ -367,8 +380,8 @@ public final class Mushroom {
      * (est., by film of Fizeau, 6 to 20 s: a dark core with paler strands beside it, wider at the ground, its edge never straight). SWAYS: a strand is now nearer and now farther out by this share, so that it rises uneven;
      * THICKENS: till then the stem widens with the cap, of its roll-up: .7 of the cap across at 14 s on that film, .4 at 28.
      */
-    private static final int STRANDS = 6; private static final double SWAYS = .35, THICKENS = .9;
-    private static final double HEART = .52, STRAND = .36, CLOSE = .6, PARTED = 1;
+    private static final int STRANDS = 6; private static final double SWAYS = .5, THICKENS = .9;
+    private static final double HEART = .52, STRAND = .36, CLOSE = .6, PARTED = .85;
 
     /**
      * Dust under a ball that passed over the ground, stirred up by its wave and drawn up after it: the stem. It grows from the ground into the wake, till it
