@@ -363,16 +363,38 @@ public final class Matter {
     /** An event will come within seconds: the engine's memory is made for it now, a piece a tick. In the burst's own frame the driver takes 15 to 100 ms for it. Said again every tick until it comes. */
     public void expect() { expects = true; expected = System.nanoTime(); }
 
+    /** The same of a great burst at ({@code x}, {@code z}): the ground round it is looked at beforehand too. */
+    public void expect(double x, double z) { expect(); comes = new double[] {x, z}; }
+
+    /** Where a great burst is expected. */
+    private double @Nullable [] comes;
+
+    /** The engine made ahead has the memory of its first steps too. */
+    private boolean ample = true;
+
     /** One piece more of an engine for the event to come. */
     private void ahead() {
         if (!MatterWarm.over() || !MatterWarm.anew()) return;
+        if (engine != null && ample) { look(); return; }
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         try {
+            if (engine != null) { ample = engine.stock() && pass.sight(); return; }
             if (room == 0 || bricks != asked()) room();
-            if (MatterEngine.stock(room, 1) && pass.stock(1)) { blocks = new GameBlocks(EXACT); engine = new MatterEngine(room, blocks); idle = true; past = false; begun.made(true); LOG.info("[matter] made ahead of an event: {} bricks", room); }
+            if (MatterEngine.stock(room, 1) && pass.stock(1)) { blocks = new GameBlocks(EXACT); engine = new MatterEngine(room, blocks); idle = true; past = false; ample = false; begun.made(true); LOG.info("[matter] made ahead of an event: {} bricks", room); }
         } catch (RuntimeException | OutOfMemoryError x) { LOG.warn("[matter] nothing is made ahead", x); barred = true; free("not made ahead"); MatterGl.freeMemory(); }        // the event itself tries again, and says what is wrong
         finally { keep.restore(); GL20C.glUseProgram(program); MatterCalls.mark("ahead"); MatterCalls.end(l -> LOG.info("[matter] ahead: {}", l)); }
     }
+
+    /** The ground of the burst to come, from the origin the engine will have then. */
+    private void look() {
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(); originX = origin(eye.x); originZ = origin(eye.z);
+        long until = System.nanoTime() + LOOKS; blocks.frame(world, originX, originZ, eye); blocks.await(comes[0] - originX, comes[1] - originZ, () -> System.nanoTime() > until);
+    }
+
+    /** What a tick gives to that, ns. */
+    private static final long LOOKS = 2_000_000;
+
+    private static int origin(double eye) { return (int) Math.floor(eye / 1024) * 1024; }
 
     /** The player wanted no matter at the last client tick. */
     private boolean off;
@@ -385,7 +407,8 @@ public final class Matter {
         if (off != was) { again(); free("the effects are switched " + (off ? "off" : "on")); }      // what hangs in the air is of both kinds: the events that are left give theirs anew, at the detail that is asked now
         boolean none = off && !any(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
         if (none) free("nothing is seen with the effects off");
-        expects &= System.nanoTime() - expected < 2_000_000_000L; if (expects && !barred && !none && level != null && !around.waits() && engine == null && events.isEmpty() && pass.ready() && !EXACT && around.live()) { world = level; ahead(); }
+        expects &= System.nanoTime() - expected < 2_000_000_000L; if (expects && !barred && !none && level != null && !around.waits() && (engine == null || !ample || idle && comes != null) && events.isEmpty() && pass.ready() && !EXACT && around.live()) { world = level; ahead(); }
+        comes = null;
         if (clean.over(any() || expects, engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
 
@@ -626,6 +649,12 @@ public final class Matter {
     double behind;
     /** Behind by more, s, the steps are twice as long. */
     private static final double LAG = .2;
+    /** The card's time for a frame, ms, over which steps that catch up would make slow frames slower still. */
+    private static final double HEAVY = 20;
+
+    /** Whether the time the matter is {@code late}, s, is let go. A short stall is caught up; but where frames of {@code pace} s are slow by the card's own doing, two steps in each to catch up make them
+     * longer, and the matter later. Only the air's motion is lost: what the events give goes by the clock. */
+    static boolean letGo(double late, double pace, double card) { return late > 1 || pace >= STEP && card > HEAVY && late > pace + 1.5 * LAG; }
     /** Length of the last step looked at, s. */
     private float taken = STEP;
 
@@ -680,7 +709,7 @@ public final class Matter {
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
             if (engine != null && bricks != asked()) { room(); engine.close(); engine = null; anew(); }
-            originX = (int) Math.floor(eye.x / 1024) * 1024; originZ = (int) Math.floor(eye.z / 1024) * 1024;
+            originX = origin(eye.x); originZ = origin(eye.z);
             if (engine == null && !EXACT && around.live() && !begun.afresh) {
                 // where frames are long the smoke would come late: the rest at once
                 long t = System.nanoTime(); if (t - stocked > 2_000_000_000 || bricks != asked()) { stocking = t; viewing = 0; } stocked = t;      // not since one given up, or the rehearsal's
@@ -707,7 +736,7 @@ public final class Matter {
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
         // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
         if (past && caught) past = false;
-        if (!past && now - start - engine.end() > 1 && !EXACT) start = now - engine.end() - STEP;
+        if (!past && !EXACT && letGo(now - start - engine.end(), pace, pass.cost().alone)) start = now - engine.end() - 2 * taken;      // as far as the picture went on without a new solution ({@link #show}), or it would jump back
         engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;

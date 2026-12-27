@@ -154,7 +154,7 @@ public final class MatterEngine {
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         p = MatterGl.volume(MatterGl.R32F, x, y, z, true); a = MatterGl.volume(GL11C.GL_RGBA8, x, y, z, false);
-        page = MatterGl.volume(GL30C.GL_R16UI, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, false);
+        bodies.make(); page = MatterGl.volume(GL30C.GL_R16UI, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, false);
         bricks = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * MatterGrid.WORDS * 4, GL15C.GL_DYNAMIC_DRAW);
         lists = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
         spare = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
@@ -172,7 +172,7 @@ public final class MatterEngine {
     static boolean stock(int slots, int most) {
         int x = 8 * PAD, y = 8 * PAD, z = (slots + 63) / 64 * PAD, f = MatterGl.RGBA16F; List<int[]> all = new ArrayList<>();
         for (int i = 0; i < 7; i++) all.add(new int[]{f, x, y, z});
-        all.add(new int[]{MatterGl.R32F, x, y, z}); all.add(new int[]{GL11C.GL_RGBA8, x, y, z});
+        all.add(new int[]{MatterGl.R32F, x, y, z}); for (int i = 0; i < 2; i++) all.add(new int[]{GL11C.GL_RGBA8, x, y, z});
         int k = MatterPicture.NODES; for (int i = 0; i < 14; i++) all.add(new int[]{f, 8 * k, 8 * k, (slots + 63) / 64 * k});
         all.add(new int[]{f, x, y, 2 * z}); for (int i = 0; i < 7; i++) all.add(new int[]{f, 8 * k, 8 * k, 2 * ((slots + 63) / 64) * k});
         MatterGl.forgetErrors(); boolean more = true;
@@ -591,7 +591,7 @@ public final class MatterEngine {
         if (from == 0 && !again && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
-            Release s = now.get(i); room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
+            Release s = now.get(i); if (cramped()) { cut = false; placed = 0; } else room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
             if (again) continue; given += s.amounts().soot(); dust += s.amounts().fine();
         }
         MatterCalls.mark("room");
@@ -602,8 +602,11 @@ public final class MatterEngine {
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
     }
 
+    /** The step asks for far more bricks than there are: {@link #fit} will ask for all of them again, so no more are asked for now. */
+    boolean cramped() { return grid.refused != lacked && grid.births - asked >= grid.slots / 4 && tight < 64; }
+
     /** Bricks for what the waves lift. */
-    private void front(float dt) { boolean all = waves.room(this, time, time + dt, blocks, this::enough); MatterCalls.mark("waves"); if (!all) later(() -> front(dt)); }
+    private void front(float dt) { if (cramped()) return; boolean all = waves.room(this, time, time + dt, blocks, this::enough); MatterCalls.mark("waves"); if (!all) later(() -> front(dt)); }
 
     /** Places refused, and bricks born, before this step asked for its own. */
     private int lacked, asked;
@@ -613,7 +616,7 @@ public final class MatterEngine {
      * ball had none, and stood as a square with what little it held. So where a step brings many and some find no place, they are asked for again in larger cells before anything of them is read.
      */
     private void fit(float dt, List<Release> now) {
-        if (grid.refused == lacked || grid.births - asked < grid.slots / 4 || tight >= 64) return;
+        if (!cramped()) return;
         List<Brick> l = new ArrayList<>(grid.fresh); l.sort(java.util.Comparator.comparingInt(b -> b.level)); for (Brick b : l) if (b.born > asked && !b.opened && grid.loose(b)) grid.drop(b);
         tight = Math.min(tight * 1.25f, 64); lacked = grid.refused; MatterCalls.mark("fit"); later(() -> fit(dt, now)); later(() -> front(dt)); later(() -> room(now, 0, true));
     }
@@ -994,10 +997,16 @@ public final class MatterEngine {
 
     private void send(int buffer, int[] data, int n) { if (n == 0) return; stream.room(4 * n).asIntBuffer().put(data, 0, n); stream.to(buffer, 0, 0, 4 * n); }
 
+    /** Answers on their way together, at most. */
+    private static final int ASKED = 5;
+
+    /** Makes one piece more of the memory its first steps will use; false: there are more to make. */
+    boolean stock() { return stream.stock(answer.capacity(), ASKED, MatterStream.READY); }
+
     /** Asks the GPU for the facts the allocator needs; the answer is taken when it is ready, never waited for. */
     private void measure(float next) {
         // the step after needs what the pass finds even when nobody waits for its answer
-        boolean ask = readings.size() <= 4; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, found);
+        boolean ask = readings.size() < ASKED; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, found);
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, found);
         MatterGl.Program stats = now(this.stats); stats.use(); stats.f("NEXT", next); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);

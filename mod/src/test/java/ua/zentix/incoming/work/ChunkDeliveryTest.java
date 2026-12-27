@@ -27,6 +27,19 @@ class ChunkDeliveryTest {
         assertEquals(2 * ChunkDelivery.PER_TICK, ChunkDelivery.LATE_PER_TICK, "late chunks: twice the budget, 14 ms of client time");
     }
 
+    /** Only what is well to the side or behind, and not near, waits for a look; yaw 0 looks along +z. */
+    @Test
+    void outOfSightIsBesideOrBehindAndFar() {
+        assertFalse(ChunkDelivery.unseen(0, 200, 0, 0), "ahead");
+        assertFalse(ChunkDelivery.unseen(170, 100, 0, 0), "60 degrees aside: at the edge of a wide view");
+        assertTrue(ChunkDelivery.unseen(200, 0, 0, 0), "square aside");
+        assertTrue(ChunkDelivery.unseen(0, -200, 0, 0), "behind");
+        assertFalse(ChunkDelivery.unseen(200, 0, -90, 0), "yaw -90 looks along +x");
+        assertFalse(ChunkDelivery.unseen(0, -40, 0, 0), "near");
+        assertFalse(ChunkDelivery.unseen(0, -200, 0, 60), "a steep look sees all round");
+        assertTrue(ChunkDelivery.UNSEEN_LIMIT + ChunkDelivery.READY_LIMIT < ChunkDelivery.HOLD_LIMIT, "it goes while its light broadcast is still held");
+    }
+
     /** The GameTest seam restores the threshold it replaced. */
     @Test
     void seamRestores() {

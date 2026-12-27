@@ -18,7 +18,7 @@
 # ends with "laptop_job <name>: memory ceiling … reached", instead of the kernel picking a victim on the whole laptop.
 # Ceilings from measured unit peaks (journal, 14 days to 20.11, RAM + swap): GameTest, sweeps, builds and GPU jobs at most
 # 9.5 + 1.5 GB (a 7 h GameTest run) and 8.8 + 4.2 GB (a GPU sandbox with a shader pack), so 10 GB + 4 GB swap;
-# --full (the whole pack: prod_client.py, look gate; ≈12 GB, runs alone) 20 GB + 4 GB; --soft its client's own
+# --full (a copy of a whole pack: prod_client.py; ≈12 GB, runs alone) 20 GB + 4 GB; --soft its client's own
 # (soft_gl.sh soft_mem_cap) without swap. INCOMING_JOB_MEM=<size> (INCOMING_JOB_SWAP) sets MemoryMax (MemorySwapMax) for one job.
 #
 # No job queue: one session works on visuals and GPU at a time, enforced by the GPU lease
@@ -36,8 +36,8 @@
 #   --light  same as no flag: immediate, no lease (GameTest, build, server need no GPU)
 #   --soft   vanilla client (tools/soft_gl.sh: shared GPU slot or CPU): immediate, no lease, idle CPU priority (CPUWeight=idle:
 #            Artem's game and every normal process go first), memory capped (soft_gl.sh soft_mem_cap) without swap; a CPU client keeps running while Artem plays
-#   --full   the whole pack (prod_client.py, look gate; with any mode but --soft): the larger memory ceiling; only with
-#            --acceptance (a final take: acceptance clip, page media, a measurement only the pack gives), refused (2) without
+#   --full   a copy of a whole pack (prod_client.py; with any mode but --soft): the larger memory ceiling; only with
+#            --acceptance (said on purpose: a fault reported from a pack, or filming with one), refused (2) without
 #            it; every such take is a `take <epoch> <task> <name>` row in the load log, and the job prints the task's count
 set -euo pipefail
 
@@ -169,11 +169,11 @@ case "${1:-}" in --gpu) mode=gpu; shift ;; --light) mode=light; shift ;; --soft)
 acceptance=; [ -n "$full" ] && [ "${1:-}" = --acceptance ] && { acceptance=1; shift; }
 [ $# -ge 3 ] && [ "$2" = "--" ] || { echo "usage: $0 [--gpu [--wait]|--light|--soft] [--full --acceptance] <name> -- <command …> | --status | --ceiling <mode>" >&2; exit 2; }
 name=$1; shift 2
-# A whole-pack take is a final take, never the look loop (look skill, "Iterate in the dev client"): it states so with
+# A whole pack is no test of the mod (AGENTS.md) and never the look loop (look skill, "Iterate in the dev client"): the job says it is meant with
 # --acceptance, and each one that starts is counted for its task in the load log (`take` rows)
 if [ -n "$full" ]; then
   if [ -z "$acceptance" ]; then
-    echo "laptop_job $name: a whole-pack job is a final take (an acceptance clip, page media, or a measurement only the pack gives: frame cost under his pack, a bug only the pack shows): add --acceptance. A look change iterates in the dev client in seconds (tools/dev_client.sh, client-scenario.md)" >&2
+    echo "laptop_job $name: a whole pack is for a fault reported from it or for filming; speed and looks are judged without it (AGENTS.md, The mod is tested by itself). For those add --acceptance. A look change iterates in the dev client in seconds (tools/dev_client.sh, client-scenario.md)" >&2
     exit 2
   fi
 fi

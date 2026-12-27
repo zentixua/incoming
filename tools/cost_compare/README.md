@@ -1,6 +1,7 @@
 # Comparing builds on the laptop's card
 
-Runs of `tools/parts_cost.sh` kept side by side, their tables, and the whole pack as players run it. Results: `$COST_OUT`, by default
+Runs of `tools/parts_cost.sh` kept side by side, their tables. The mod is measured without a modpack (AGENTS.md, "The mod
+is tested by itself"); the `pack_*` scripts only repeat a fault reported from a pack. Results: `$COST_OUT`, by default
 `mod/run/partscost-out/<run>` (ignored by git).
 
 | Script | What it gives | State |

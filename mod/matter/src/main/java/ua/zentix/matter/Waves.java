@@ -70,6 +70,12 @@ final class Waves {
         double ageAt(double time) { return age + (time - since) * rate; }
     }
 
+    /** A wide wave's map laid out for nobody: Java compiles the way of it before the first such event, whose frame it would take 10 ms ({@link MatterWarm#run}). */
+    static int rehearse(int seed) {
+        double[] r = new double[NODES], t = new double[NODES], some = new double[NODES]; for (int i = 0; i < NODES; i++) { r[i] = 60 * i + 1; t[i] = i * .2; some[i] = 1; }
+        Wave w = new Wave(new Front(r, t, some, some, List.of(Dust.EARTH), new double[][]{some}, new double[][]{some}, new double[][]{some}, some, 1), 0, 0, 0, 0, .6f, seed, 0, LARGE); w.over = true; return w.pieces.size();
+    }
+
     private final List<Wave> waves = new ArrayList<>();
     private final boolean[] taken = new boolean[MOST + FEW];
     private final int map, large, course;
@@ -221,27 +227,30 @@ final class Waves {
     /** Slower than this, m/s, a throw makes no lobes to see, and its dust gets the bricks of a layer. */
     private static final double THROWN = 8;
 
-    /** Pieces of this step that have their bricks: a frame's time was up, the rest comes in the next. */
-    private int roomed;
+    /** Pieces of this step that have their bricks, and cells of the one after them: a frame's time was up, the rest comes in the next. */
+    private int roomed, celled;
 
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time; false: {@code enough} ended it, and it is to be asked again. */
     boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
         waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) { taken[w.layer] = false; w.over = true; } return over; });
-        if (roomed == 0 && !read(until, ground, enough)) return false;
-        int n = 0, had = roomed;
+        if (roomed == 0 && celled == 0 && !read(until, ground, enough)) return false;
+        int n = 0; boolean one = false;
         for (Wave w : waves) for (Piece p : w.pieces) {
             if (p.from >= w.ageAt(until)) break;
             if (p.until < w.ageAt(from) || n++ < roomed) continue;
-            if (n - 1 > had && enough.getAsBoolean()) { roomed = n - 1; return false; }
-            for (int j = p.j; j < p.j + w.piece; j += 2) for (int i = p.i; i < p.i + w.piece; i += 2) {
-                int k = (j * w.side + i) * 4;
+            int first = n - 1 == roomed ? celled : 0, half = w.piece / 2;
+            for (int c = first; c < half * half; c++) {
+                int i = p.i + 2 * (c % half), j = p.j + 2 * (c / half), k = (j * w.side + i) * 4;
                 if (w.map[k + 1] + w.map[k + 2] < Front.SEEN) continue;
                 float dx = (i + .5f) * w.cell - w.outer, dz = (j + .5f) * w.cell - w.outer; double r = Math.hypot(dx, dz), a = at(w.law, w.law.arrival(), r); boolean thrown = at(w.law, w.law.up(), r) > THROWN;
                 if (a > w.ageAt(until) || a + (thrown ? 1 + LATE : 1) * at(w.law, w.law.duration(), r) < w.ageAt(from)) continue;
-                e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2], thrown);
+                // one patch may ask for many bricks, and each of them for the blocks where it is
+                if (one && enough.getAsBoolean()) { roomed = n - 1; celled = c; return false; }
+                one = true; e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2], thrown);
+                if (e.cramped()) { roomed = celled = 0; return true; }
             }
         }
-        roomed = 0; return true;
+        roomed = celled = 0; return true;
     }
 
     void use(MatterGl.Program q, double from, double until) {

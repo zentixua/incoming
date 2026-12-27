@@ -414,7 +414,7 @@ fi
 [ "$("$ROOT/tools/laptop_job.sh" --ceiling heavy)" = "10G 4G" ] && [ "$("$ROOT/tools/laptop_job.sh" --ceiling gpu)" = "10G 4G" ] \
   && [ "$("$ROOT/tools/laptop_job.sh" --ceiling full)" = "20G 4G" ] && [ "$(INCOMING_SOFT_HEAP=3g "$ROOT/tools/laptop_job.sh" --ceiling soft)" = "5120M 0" ] \
   && [ "$(INCOMING_JOB_MEM=2G "$ROOT/tools/laptop_job.sh" --ceiling heavy)" = "2G 4G" ] && ok "memory ceiling for every mode" || bad "ceilings: $("$ROOT/tools/laptop_job.sh" --ceiling heavy)"
-# A whole-pack job is a final take: refused (2) without --acceptance before any lease or service; with it, a `take` row of
+# A whole-pack job is said on purpose: refused (2) without --acceptance before any lease or service; with it, a `take` row of
 # its task goes to the load log (systemd may be absent here: only the guard and the row are checked)
 out=$(DELEGATE_LOAD_LOG=$tmp/takes.tsv DELEGATE_TASK=t1 "$ROOT/tools/laptop_job.sh" --full take1 -- true 2>&1); rc=$?
 [ $rc = 2 ] && [[ $out == *"add --acceptance"* ]] && [ ! -s "$tmp/takes.tsv" ] && ok "--full without --acceptance refused (2), no take counted" \
