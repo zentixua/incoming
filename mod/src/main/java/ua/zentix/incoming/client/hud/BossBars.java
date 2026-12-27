@@ -111,7 +111,7 @@ public final class BossBars {
                 Component ask = Component.translatable("incoming.nuke.key.ask", k.distance());
                 g.drawString(font, ask, cx - font.width(ask) / 2, y, Ui.WHITE);
             } else {
-                KeyHints.Hint turn = new KeyHints.Hint(Keys.SECOND_KEY.getTranslatedKeyMessage(), KeyHints.Mouse.NONE, Component.translatable("incoming.nuke.key.turn", k.who()));
+                KeyHints.Hint turn = new KeyHints.Hint(KeyHints.name(Keys.SECOND_KEY), KeyHints.Mouse.NONE, Component.translatable("incoming.nuke.key.turn", k.who()));
                 KeyHints.draw(g, font, turn, cx - KeyHints.width(font, turn) / 2, y);
             }
             e.setIncrement(e.getIncrement() + 16);

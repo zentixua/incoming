@@ -21,7 +21,7 @@ public final class KeyHints {
     public record Hint(@Nullable Component key, Mouse mouse, Component does) {
         public static Hint of(KeyMapping key, String does) {
             boolean left = key.getKey().getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE && key.getKey().getValue() == GLFW.GLFW_MOUSE_BUTTON_LEFT;
-            return left ? click(does) : new Hint(key.getTranslatedKeyMessage(), Mouse.NONE, Component.translatable(does));
+            return left ? click(does) : new Hint(name(key), Mouse.NONE, Component.translatable(does));
         }
 
         public static Hint click(String does) {
@@ -31,6 +31,16 @@ public final class KeyHints {
         public static Hint wheel(String with, String does) {
             return new Hint(Component.literal(with), Mouse.WHEEL, Component.translatable(does));
         }
+    }
+
+    /** What is printed on the key: the game's own name, but "Shift", not "Left Shift". */
+    public static Component name(KeyMapping key) {
+        return switch (key.getKey().getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM ? key.getKey().getValue() : 0) {
+            case GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT -> Component.literal("Shift");
+            case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL -> Component.literal("Ctrl");
+            case GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_RIGHT_ALT -> Component.literal("Alt");
+            default -> key.getTranslatedKeyMessage();
+        };
     }
 
     public static void draw(GuiGraphics g, Hint... hints) {

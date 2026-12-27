@@ -27,10 +27,11 @@ final class DiagSteps {
                 }
             }
             // presses one key mapping by its name (e.g. iris.keybind.toggleShaders: the shader pack off/on mid-run), as one click
-            case "key" -> {
-                net.minecraft.client.KeyMapping hit = null;
-                for (net.minecraft.client.KeyMapping k : Minecraft.getInstance().options.keyMappings) if (k.getName().equals(v)) hit = k;
-                if (hit == null) throw new IllegalArgumentException("diag: no key mapping " + v);
+            case "release" -> mapping(v).setDown(false);
+            // key: one click; hold: the same and the key stays down until release= (raised binoculars: hold=key.use)
+            case "key", "hold" -> {
+                net.minecraft.client.KeyMapping hit = mapping(v);
+                if (kv[0].strip().equals("hold")) hit.setDown(true);
                 try {
                     java.lang.reflect.Field clicks = net.minecraft.client.KeyMapping.class.getDeclaredField("clickCount");
                     clicks.setAccessible(true);
@@ -67,5 +68,10 @@ final class DiagSteps {
             default -> throw new IllegalArgumentException("diag: " + arg);
         }
         Incoming.LOG.info("SCENARIO diag {}", arg);
+    }
+
+    private static net.minecraft.client.KeyMapping mapping(String name) {
+        for (net.minecraft.client.KeyMapping k : Minecraft.getInstance().options.keyMappings) if (k.getName().equals(name)) return k;
+        throw new IllegalArgumentException("diag: no key mapping " + name);
     }
 }

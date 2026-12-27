@@ -75,8 +75,8 @@
     },
     {
       "file": "docs/guide/img/remote.png",
-      "title": "Designator console",
-      "description": "Shift+RMB with the designator: weapon, count, spread, target and fire."
+      "title": "The order",
+      "description": "Weapon, count, spread and target on one map."
     },
     {
       "file": "docs/guide/img/scope.png",

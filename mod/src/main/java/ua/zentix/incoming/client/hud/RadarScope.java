@@ -116,8 +116,9 @@ public final class RadarScope {
             double to = Mth.TWO_PI * (turn - 0.2 * i / steps), from = Mth.TWO_PI * (turn - 0.2 * (i + 1) / steps);
             int alpha = 0x70 * (steps - i) / steps << 24, c = alpha | 0xC8CACD;
             b.addVertex(m, cx, cy, 0).setColor(c);
-            b.addVertex(m, cx + (float) Math.sin(from) * RADIUS, cy - (float) Math.cos(from) * RADIUS, 0).setColor(c);
+            // counterclockwise on screen: the other way round the triangles are culled
             b.addVertex(m, cx + (float) Math.sin(to) * RADIUS, cy - (float) Math.cos(to) * RADIUS, 0).setColor(c);
+            b.addVertex(m, cx + (float) Math.sin(from) * RADIUS, cy - (float) Math.cos(from) * RADIUS, 0).setColor(c);
         }
         BufferUploader.drawWithShader(b.buildOrThrow());
         RenderSystem.disableBlend();

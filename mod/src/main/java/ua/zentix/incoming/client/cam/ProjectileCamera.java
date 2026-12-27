@@ -548,7 +548,7 @@ public final class ProjectileCamera {
     private static void keys(GuiGraphics g, boolean picture) {
         if (!FirstUseHints.offers(KEYS_HINT, KEYS_TIMES)) return;
         KeyHints.Hint next = KeyHints.Hint.of(Keys.CAMERA, "incoming.camera.key.next"),
-                leave = new KeyHints.Hint(Minecraft.getInstance().options.keyShift.getTranslatedKeyMessage(), KeyHints.Mouse.NONE, Component.translatable("incoming.camera.key.leave"));
+                leave = new KeyHints.Hint(KeyHints.name(Minecraft.getInstance().options.keyShift), KeyHints.Mouse.NONE, Component.translatable("incoming.camera.key.leave"));
         if (picture) KeyHints.draw(g, KeyHints.Hint.click("incoming.camera.key.target"), next, leave);
         else KeyHints.draw(g, next, leave);
     }
