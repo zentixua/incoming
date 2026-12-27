@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.base.api.BlackBody;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -23,9 +24,9 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.fx.layer.FxLights;
-import ua.zentix.incoming.client.fx.layer.FxViews;
+import ua.zentix.scene.view.FxViews;
 import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -38,7 +39,7 @@ import java.util.List;
 
 /**
  * Nuclear strike visuals in the world (DESIGN-nuke §6): amber sky and black rain use their own
- * pass; the fireball, mushroom and water column ({@link MushroomField}), dust wall and Wilson cloud ({@link BlastWall}) are
+ * pass; the fireball, mushroom and water column ({@link NukeBall}), dust wall and Wilson cloud ({@link BlastWall}) are
  * volumes in the effects layer pall pass; light around the ball uses particle lighting and glare with veiling light there ({@link #fireballs}).
  * <p>
  * The far clipping plane in 1.21.1 is 4 × render distance, while a 15 kt mushroom is 10 km tall. Everything
@@ -53,6 +54,7 @@ public final class NukeRenderer {
     private static final float[][] ICOSPHERE = Icosphere.build(3);
     /** Frame ball light ({@link BlackBody#light}), world-space cap center, glare parameters ({@link Sight#light}). */
     private static final double[] BALL = new double[4], CENTRE = new double[3], GLARE = new double[5];
+    private static final double[] PICTURE = new double[4];
 
     /** Analytic circular glow ({@code nuke_flare}): flash afterimage. */
     @Nullable
@@ -138,7 +140,7 @@ public final class NukeRenderer {
     // ---------------------------------------------------------------- fireball
 
     /**
-     * Light around the fireball and cap (DESIGN-nuke, step M2) — the mushroom volume draws their body ({@link MushroomField}): the ball
+     * Light around the fireball and cap (DESIGN-nuke, step M2) — the mushroom volume draws their body ({@link NukeBall}): the ball
      * lights frame particles and ribbons ({@link FxLights}: dust and smoke near the ball), and produces glare and veiling light in the eye
      * ({@link FarSprites#eyeLight}), with body visibility probes (occlusion by terrain and buildings, with Distant Horizons LOD,
      * pall and dust wall, other mushrooms' caps and stems). Brightness is a black body at the cap's
@@ -154,31 +156,31 @@ public final class NukeRenderer {
         if (all.isEmpty()) return;
         Vec3 cam = view.camera();
         for (ClientNuclear.Active a : all) {
-            MushroomModel.Shape s = MushroomField.shape(a, view.partial());
+            MushroomModel.Shape s = NukeBall.shape(a, view.partial());
             if (s == null) continue;
             Detonation d = a.d;
             FlashLight.source(s, d.yieldKt(), d.surface(), BALL);
             double adapt = NukeLight.bodyExposure(), exposure = NukeLight.exposure(), surface = BALL[3] * exposure;
-            if (surface < 1e-3) continue;
-            MushroomField.centre(a, s, CENTRE);
+            // the ball as it stands on the picture ({@link NukeBall#shown}), its glare is of it: on film of Grable a wide white halo stays round it to about 5 s; as it rolls up, more and more of its skin alone
+            BlackBody.light(NukeBall.shown(s, d.yieldKt(), d.surface()), PICTURE); double left = 1 - MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface());
+            for (int c = 0; c < 4; c++) PICTURE[c] = BALL[c] + (PICTURE[c] - BALL[c]) * left;
+            if (PICTURE[3] * exposure < 1e-3) continue;
+            NukeBall.centre(a, s, CENTRE);
             double dx = CENTRE[0] - cam.x, dy = CENTRE[1] - cam.y, dz = CENTRE[2] - cam.z, r = d.blocks(s.capR());
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // color: particle light is linear per unit brightness; glare and veiling light use screen color, with the brightest channel at 1
-            float lr = (float) (BALL[0] / BALL[3]), lg = (float) (BALL[1] / BALL[3]), lb = (float) (BALL[2] / BALL[3]);
-            double top = Math.max(BALL[0], Math.max(BALL[1], BALL[2]));
-            float cr = (float) Math.pow(BALL[0] / top, 1 / 2.2), cg = (float) Math.pow(BALL[1] / top, 1 / 2.2), cb = (float) Math.pow(BALL[2] / top, 1 / 2.2);
-            double air = MushroomField.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = surface * air;
-            // ball fire on screen (fraction of white), with fire exposure while the ball is a ball or still bright (rolled dim
-            // cap as before, NukeExposure.filmShare): glare and veiling light do not exceed it
-            double film = NukeExposure.filmShare(MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()), BALL[3] * air);
-            double shown = film * NukeExposure.capShown(BALL[0] * adapt * air, BALL[1] * adapt * air, BALL[2] * adapt * air, adapt)
-                    + (1 - film) * Math.min(1, Math.pow(seen, 1 / 2.2));
+            double bright = Math.max(BALL[3], 1e-12); float lr = (float) (BALL[0] / bright), lg = (float) (BALL[1] / bright), lb = (float) (BALL[2] / bright);
+            double top = Math.max(PICTURE[0], Math.max(PICTURE[1], PICTURE[2]));
+            float cr = (float) Math.pow(PICTURE[0] / top, 1 / 2.2), cg = (float) Math.pow(PICTURE[1] / top, 1 / 2.2), cb = (float) Math.pow(PICTURE[2] / top, 1 / 2.2);
+            double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = PICTURE[3] * exposure * air;
+            // ball fire on screen (fraction of white), with fire exposure: glare and veiling light do not exceed it
+            double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt);
             // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall
             double framed = BALL[3] * NukeLight.frameExposure();
-            lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
-            // glare follows how the frame sees the surface: with ball exposure set by it through the air (mushAt in fx_pall), and overexposure
-            double body = BALL[3] * adapt * air;
-            double exposed = (film * body * NukeExposure.gain(body, adapt) + (1 - film) * seen) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial()));
+            if (surface >= 1e-3) lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
+            // glare follows how the frame sees the surface: with ball exposure set by it through the air (fx_nuke_ball), and overexposure
+            double body = PICTURE[3] * adapt * air;
+            double exposed = body * NukeExposure.gain(body, adapt) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial())) + NukeExposure.halo(PICTURE[3]);
             // by day the pall composite draws the eye's veil (flashVeil, scaled by the Flash setting itself); this quad keeps
             // the glare and the night veil: the handoff follows the sky alone, so a lower setting never sums the two
             if (NukeLight.camera(a).seen() && seen > Sight.THRESHOLD)
@@ -251,6 +253,12 @@ public final class NukeRenderer {
 
     // ---------------------------------------------------------------- black rain
 
+    /**
+     * Strips nearer than the first distance, blocks, are not drawn; from the second they have their full strength: a drop is a texel wide, a 64th of a block, so beside the eye
+     * its streak was a grey bar across the frame.
+     */
+    private static final double RAIN_FROM = 1, RAIN_WHOLE = 4;
+
     /** Dark heavy drops around the player in the fallout plume: like vanilla rain, but separate and local. */
     private static void drawBlackRain(ClientLevel level, Vec3 cam, float partial) {
         drawBlackRain(level, cam, partial, NukeSky.blackRain());
@@ -267,7 +275,7 @@ public final class NukeRenderer {
             for (int z = cz - radius; z <= cz + radius; z++) {
                 double ddx = x + 0.5 - cam.x, ddz = z + 0.5 - cam.z;
                 double hd = Math.sqrt(ddx * ddx + ddz * ddz);
-                if (hd > radius) continue;
+                if (hd > radius || hd < RAIN_FROM) continue;
                 int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
                 float top = (float) Math.max(ground, cam.y + 12), bottom = (float) Math.max(ground, cam.y - 6);
                 if (top <= bottom) continue;
@@ -277,7 +285,7 @@ public final class NukeRenderer {
                 float nx = (float) (-ddz / Math.max(hd, 0.01)) * 0.5f, nz = (float) (ddx / Math.max(hd, 0.01)) * 0.5f;
                 float px = (float) ddx, pz = (float) ddz;
                 float v0 = -(time * 0.045f + off * 7), v1 = v0 + (top - bottom) / 8;
-                float a = (float) (0.55 * k * (1 - hd / (radius + 1)));
+                float a = (float) (0.55 * k * (1 - hd / (radius + 1)) * Mth.smoothstep(Mth.clamp((hd - RAIN_FROM) / (RAIN_WHOLE - RAIN_FROM), 0, 1)));
                 float y0 = (float) (bottom - cam.y), y1 = (float) (top - cam.y);
                 b.addVertex(px - nx, y1, pz - nz).setUv(0, v0).setColor(0.12f, 0.11f, 0.10f, a);
                 b.addVertex(px + nx, y1, pz + nz).setUv(1, v0).setColor(0.12f, 0.11f, 0.10f, a);

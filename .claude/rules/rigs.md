@@ -1,6 +1,7 @@
 ---
 paths:
   - "tools/laptop_job.sh"
+  - "tools/power_mode.sh"
   - "tools/gpu_lease.sh"
   - "tools/nested_kwin*"
   - "tools/soft_gl.sh"
@@ -71,6 +72,10 @@ Commands and catalogs: skill `client-runs`.
   its turn (`INCOMING_GPU_TURN`, 30 min) with a waiter queues its new takes and yields after `INCOMING_GPU_YIELD` (90 s)
   without work. At most `INCOMING_GPU_QUEUE_MAX` (2) other sessions wait; a newcomer beyond is refused (75): a driver
   retries a refused `--wait` job and watches the client job itself, never only its server.
+- Every measurement on the laptop is taken in the balanced power mode (the white light, Artem's rule): the quiet mode cuts
+  the card from 80 to 50 W silently, and numbers of two modes do not compare. `laptop_job.sh --gpu` sets it, says the mode and the card's
+  limit at start and end (write both beside the number) and puts Artem's own mode back; "do not count" in its output
+  voids the run. A runner past `laptop_job.sh` calls `tools/power_mode.sh begin|check|end` itself.
 - `laptop_job.sh --gpu` waits until Artem's game is closed; his game starting during the job (polled every second)
   stops it: "Artem's game started at T: job stopped", exit 75. `artem_playing` is java in his instance's folder or in
   the Prism group, never a command-line match.
@@ -90,7 +95,10 @@ Commands and catalogs: skill `client-runs`.
 - A lost GPU (the NVIDIA driver stops answering under load: `NV_ERR_RESET_REQUIRED` in the kernel log, `nvidia-smi`
   fails) recovers only by reboot, and further clients on it freeze the screen (the dGPU drives the panel). New GPU
   clients and each bench client check it (`gpu_lost` in `gpu_lease.sh`, `gpu_lost()` in `stand.py`) and stop with 69
-  (callers keep the code): tell the lead, never retry; Artem reboots.
+  (callers keep the code): tell the lead, no retry before Artem reboots; other work goes on.
+- A fault of the card (`NVRM: Xid` in the kernel log) during a `laptop_job.sh --gpu` job stops that job at once: "the card failed: …", exit 69. It is
+  no reason to stop the work or ask Artem (he knows this card fails): if `nvidia-smi` answers, let it cool and run again, noting the fault beside
+  the numbers; if the GPU is lost, tell him it needs a reboot and go on with what needs no card.
 
 ## Isolation
 - Test servers listen on loopback only (`server-ip=127.0.0.1`, free port from `tools/free_port.py`): scanners find a
@@ -109,6 +117,9 @@ Commands and catalogs: skill `client-runs`.
 - Stop background scripts by PID: `pkill -f <pattern>` also matches and kills your own shell.
 - Test clients never open host audio: `PIPEWIRE_REMOTE`/`PULSE_SERVER` point to nonexistent sockets (`nested_kwin.sh`
   and the `xvfb-run` path); OpenAL's "wave" driver writes scenario audio to a file. New launch scripts do the same.
+- Nor the microphone: Simple Voice Chat opens it through ALSA past both of these, even with `disabled=true`, and every
+  program of the laptop's owner loses it. `tools/headless_mods.py` leaves the mod out of the copy; any other start of the
+  whole pack on the laptop does the same.
 - Nested KWin only via `tools/nested_kwin.sh` (own `dbus-run-session` bus and `XDG_*_HOME`): on the shared bus it
   registers with the desktop's kglobalaccel and on exit disables all Artem's KWin shortcuts (Alt+Tab), and writes the
   shared kwinrc. Check `busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component isActive`

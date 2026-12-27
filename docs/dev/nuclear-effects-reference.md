@@ -22,16 +22,12 @@ pressure and is gone where the dust wall ends: a weak front still bends light a 
 beyond the wall, which only changes what you see, not what the wave does. Once the front has passed you, nothing of it
 is seen. Hot gas over the
 fireball, the mushroom cap and a burning town shimmers too. The wind right behind the front tears up what lies on the ground (dust and earth, smoke over a
-burning town, spray over water) as a churning wall. The dust doesn't fly out with the wave: the wind carries it only a
-few tens of metres, and after the wave the air flows back towards the burst more weakly and for longer, so the dust
-drifts back almost to where it was torn up, while the wave runs on and tears up more ahead, so the wall rolls
-over the land like a dust storm. The wall is the youngest dust of the pall: right at the front it hugs the ground, and
-behind it the dust grows thicker and taller. At 15 kt it is
-30–40 m tall 1 km from the burst and about 60 m tall 4 km out. After an air burst it stays dense out to about 4.5 km,
-thins out beyond and fades at about 8 km, where the wind is too weak to lift dust; after a ground burst it is dense out
-to about 3.5 km and fades at about 7 km. Inside the wall it is dark. Far away, and more so in rain, the wall fades into the haze, like the mushroom cloud.
-In its first seconds the fireball lights the top of the wall orange, even by day.
-The wave breaks buildings as it reaches them, and the wind behind the front carries what it tore off, each piece by its weight: leaves stream away at once, boards and glass shards are whipped along for metres, stone chunks drop near their wall, and dust from broken masonry trails downwind before it merges into the dust wall. The ground doesn't shake before the
+burning town, spray over water) as a churning wall. The dust does not fly out with the wave: each place gives its own dust when the front passes it, and
+from then on it moves with the air around it while the wave runs on and tears up more ahead. By the model the young layer
+at 15 kt is 30–40 m tall 1 km from the burst and about 60 m tall 4 km out. After an air burst it is dense out to about
+4.5 km, thins out beyond and fades at about 8 km, where the wind is too weak to lift dust; after a ground burst it is dense
+out to about 3.5 km and fades at about 7 km.
+The wave breaks buildings as it reaches them, and the wind behind the front carries what it tore off, each piece by its weight: leaves stream away at once, boards and glass shards are whipped along for metres, stone chunks drop near their wall, and dust from broken masonry trails downwind into the wave's dust. The ground doesn't shake before the
 wave. When it reaches you, the front hits you at once: your view jerks away from the burst in the same instant. Then
 the wind behind it keeps pushing you while you stand, and your view leans further and comes back over a few seconds. At 1 psi that is a few degrees, more from a bigger
 burst, whose wind blows longer. From about 0.8–1.4 psi the blow and the wind are stronger than anyone can stand against, sooner
@@ -73,21 +69,11 @@ A burning town lights the foot of the column orange from below, and the cap high
 so in rain, the cloud fades into the haze. Most haze lies in the lowest kilometre or two of air, so the cap high above
 stays clearer than the foot of the column at the same distance.
 
-Behind the wave the dust keeps rising as a pall: within seconds to 50–100 m, and over the next minute the ground
-heated by the flash lifts it higher. For a 15 kt air burst it tops out at about 230 m 1 km from the burst, 150 m at 1.4 km and lower
-toward the edge. From a rooftop near the blast you first see the wave cross the town, then the dust swallows you. At
-night the fireball first lights it as bright as day for several seconds, then the fires light it orange. The top of
-the dust wall is lit the same way, and the side of the wall away from the fireball stays dark. The young pall is
-torn into clumps, lighter on the side facing the light and darker in their folds; within a minute or two the rising
-air mixes it, and from above, from a hill or a plane, the old pall is one even blanket, like fog seen from a plane,
-with only gentle humps on its top. Inside it you see only a few metres, it is dark even at noon, and sounds are
-muffled. At 15 kt it stays dark about 20 minutes 1.4 km from the burst, as in Hiroshima; within half a kilometre of the
-burst it clears in minutes, drawn up into the column of the mushroom cloud, so the column is the same brown dust as
-the layer it stands in. At the foot of the column the inflowing wind lifts the layer: its top curves up into the
-column like a flared base, and its clumps drift in along the top and climb the column, slowly turning. Where the cap shades the column from a high sun, it shades the dust under it too. The dust also fills the valleys around the
-town. It does not get into the mine, cave or cellar you are in: the air there stays clear and sounds are
-not muffled by the dust; only near a shaft or an opening to the sky does some dust drift in, thinning over about 15
-blocks. Coarse grains fall out in minutes; the fine dust drifts downwind and hangs as a thinning haze for about an hour and a half, a little longer after an air burst. Where the
+Behind the wave the dust stays as a layer. Over ground the flash has heated, warm air lifts it higher over the next
+minute. From a rooftop near the blast you first see the wave cross the town, then the dust swallows you: it is dark in it
+and sounds are muffled. Where the cap shades the column from a high sun, the column's foot is in shade too. No dust is torn
+up inside a closed house, a mine or a cave; it drifts in only through openings.
+Coarse grains fall out in minutes; the fine dust drifts downwind and thins. Where the
 light of the fireball set the town on fire, a firestorm builds up over about twenty minutes, like the mass fire at Hiroshima. Columns of smoke rise over the
 burning blocks, lean downwind and merge higher up into a ceiling of smoke over the town. At night the fires light it
 orange-red from below, and the glow flickers; from a couple of kilometres away the town glows under its smoke, and the

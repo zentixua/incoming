@@ -30,7 +30,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearWarhead;
 import ua.zentix.incoming.nuclear.model.BlackRainModel;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModDataMaps;
 

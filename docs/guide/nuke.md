@@ -74,8 +74,9 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
 ## How to survive
 
 - **Get underground.** A thick mass of natural ground shelters a closed bunker or cave from the wave, and earth
-  stops light and attenuates radiation. An exposed natural ridge, overhang or wall up to three blocks thick can break
-  when air reaches both sides; narrow natural pillars can topple. A thin natural roof is not the same as deep cover.
+  stops light and attenuates radiation. A roof of one or two blocks over a room caves in close to the burst, whatever
+  it is made of; four blocks and more hold. An exposed natural ridge, overhang or wall up to three blocks thick can break
+  too, and narrow natural pillars can topple.
   A block of stone cuts the radiation of the burst about a hundredfold, a block of earth about thirtyfold. A trench
   or a wall stops what comes straight from the fireball, but not the part
   the air scatters down from the sky.
@@ -102,7 +103,7 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   basement, into a pit.
 - **The flash blinds.** It dazzles everyone who sees the fireball, and more weakly everyone under the open sky it lights
   up. The view goes white. As it clears, an afterimage of the fireball stays where you saw it: bright at first, then
-  orange, then violet, moving with your gaze. By day the view stays a little pale and washed out; it recovers over
+  orange, then violet, moving with your gaze; smoke and dust hide it. By day the view stays a little pale and washed out; it recovers over
   seconds or minutes. You can always see through it. The closer you are, the longer it lasts, and at night, when
   your eyes have got used to the dark, far longer: at 15 kt about 50 seconds at 3 km by day, several minutes at 10 km at
   night. If you were looking towards the fireball, its image burns a blind spot into your eyes for good, at 15 kt out to
@@ -141,7 +142,7 @@ suit of its own.
 The siren warns players near the target. The flash comes first. By day, for a second or two, the fireball outshines the
 sun: everything facing it is lit white, the ordinary daylight steps back behind it, and the air around it glows. A large
 burst shines for many seconds: your eyes adjust to it, so the land and dust it lights keep their colour and detail
-while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud. At night the fireball lights the land orange.
+while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud: a dark crust closes over it, while fire still glows under the cap and in a band round it, to about the tenth second at 15 kt. At night the fireball lights the land orange.
 Then the wave reaches the ground around it, breaking buildings and throwing up dust. The sound reaches you with the wave.
 Fires and thick dust can make the area hard to see through long after the strike. The air shimmers above the parts of
 the town that burn; over ground that does not burn it stays still. Torches, lanterns and other light
@@ -157,49 +158,34 @@ Green grass, leaves and flowers char, steam and smoke in the flash but do not ke
 only on dry fuel the light reaches: hay bales, dried kelp blocks, dead bushes, scaffolding,
 bookshelves and lecterns, wool, carpets, beds and banners, in the open or indoors
 behind glass. Wood does not catch from the flash. Where the climate is dry (desert, savanna, badlands), the grass is
-dry and burns as a field. The blast wave blows out some of these fires: none below 2 psi, half above 5 psi. A city
+dry and burns as a field. The blast wave blows out some of these fires: none below 2 psi, half above 5 psi. What still
+burns spreads by itself: a wool carpet behind a window sets the wooden house on fire, the house burns down in minutes and
+may light the one next to it, close by or downwind. Rooms on fire fill with smoke from the ceiling down, water puts the fire out. A city
 burns from the fires lit through its windows; open green country around it does not.
 The wave sweeps away any remaining wisps of smoke from flash-heated surfaces as it reaches them.
 
 With the default ground burst, the dust column joins the mushroom cap. With an explicitly selected air burst
-at the standard burst height, the column starts rising later, with a billowing upper edge, and stays below the
-faster-rising cap. The gap is expected; in the first seconds, dust near the ground can hide the short column entirely.
+at the standard burst height, the column is thinner and starts apart from the cloud, with clean air between them, and
+comes up to it later. Under a burst close to the ground a second, smaller brown cap hangs below the first.
 
 The cap stands kilometres above the haze, so it keeps the sun longer than the ground. As the sun sets, its light on the
 cloud turns golden, then red, and the edge of the earth's shadow climbs the stem and the cap; a large cap stays lit for a
 while after sunset on the ground.
 
-Up to four mushroom clouds are drawn at a time: the four that fill the most of your view, wherever they stand on the
-map. Clouds beside you or behind you never take the place of one in front of you. With more than four in view, the
-ones covering the least of the screen are not drawn; a cloud already drawn keeps its place against a slightly larger one,
-and by day a free place goes to a cloud whose shadow alone falls into view. The ground dust of up to 16 bursts is drawn
-at a time: with more bursts' dust on the map, the dust that reaches your view comes first, then the nearest of the rest.
+Several bursts share one air: their clouds lean with the same wind, meet and merge.
 
 A ground burst leaves a crater and radioactive fallout downwind. Over water the same wave tears up white spray instead of
-dust: lower, and gone within a few minutes. Dust torn up on the shore spreads out over the water as the air mixes it, so
-the haze clears from open water first and its edge along the shore is a soft fringe that widens with time: the dust
-reaches about a hundred blocks out over the water in two minutes and several hundred in twenty, and the fringe from thick
-haze to clear air is about two and a half times that wide. A burst on water also throws out a base surge, a ring of droplet
-fog rolling out from the falling water column.
-The wave tears the dust up from the ground exactly where it touches it: every spot raises its own dust, a little more or
-less, a little earlier or later than its neighbours, and that dust shoots up and stays where it was torn up while the
-wave runs on. Each spot's dust rises to about one and a half times the height of the layer and settles back to it within
-about a second, so a small, uneven crest runs just behind the wave. Bare earth, fields and forests
-throw up thick dust; rock, roads, roofs and snow give only the dust of broken buildings, so there the wall is lower and
-thinner and the dust left behind is lighter. The dust lies on the ground itself: it runs up over hills and down into
-valleys, and reaches all the way to the ground you see.
+dust. The dust rises where the wave passes, and only from ground under the open sky: none is torn up inside a closed
+house, but it blows in through doors and broken walls. Bare earth, sand, fields and forests throw up thick dust; roads,
+roofs and rubble give much less. The dust then moves with the air around it: it flows around hills and buildings, rises
+over ground the flash has heated, drifts with the wind, spreads, thins and settles. The dust of several bursts shares one
+air and adds up; at most eight waves lift dust at once.
 For the first seconds a thin white condensation shell stands over the wave: the air behind it expands and cools below its dew
 point (Minecraft air is humid enough for it in clear weather and in rain).
-The dust has the colour of the ground it comes from: grey-brown over grass, fields and forest, pale tan over sand, grey
-over roads, roofs and rock. Its coarse soil stays low and looks darker and earthier, the fine dust on the tops of the billows
-is paler, and patches of ground torn up side by side differ a little in tint. Right
-behind the wave it is clean dust; smoke darkens it only as the fires under it grow, over minutes, and only burning
-fires light it orange from below. The dust billows in lumps and eddies: the wave's wind throws it outward, the
-reverse wind stalls it and brings part of it back, then the air drawn in under the rising fireball lets the low dust creep
-toward ground zero. For tens of seconds the layer stays restless: swells rise and sag, tongues of dust lift, gusts shove
-patches aside; then it calms to the slow roll of a dust storm, swirling a little and drifting with the wind. The same dust
-thins over the following hours into a haze that drifts with the wind; where the dust of several nukes meets, it adds up.
-With **Effects quality** set to OFF, the dust wave is not drawn: none of this dust, mist or base surge. Spray drops near you and dust from breaking buildings remain.
+The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away
+downwind.
+With **Effects quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.
+All of them need a graphics card with OpenGL 4.3: without it (macOS has none) they are not drawn at any setting, nor is the dust of breaking buildings.
 Burns, radiation and falling debris can still hurt you after the flash, so stay under cover and watch your dose.
 
 ![A dust wave approaches beneath the mushroom cloud at dusk](../media/blast-wave-dusk-hq.jpg)
@@ -258,9 +244,9 @@ it.
 The host or an operator can end everything nuclear at once with `/incoming clear`. Besides aborting strikes in flight,
 it makes the world forget past nuclear blasts: for every player the mushroom cloud, the dust wave and the smoke, the
 firestorm and black rain disappear, and fallout stops irradiating. What the blast already did stays: ruins and
-scorched ground, blocks that are burning (ordinary fire, burning out as usual) and the dose players have taken
+scorched ground, blocks that are burning (they burn on by themselves) and the dose players have taken
 (`/incoming radiation clear` removes it). Everywhere the blast wave had already reached, the ruins are finished as
-without the clear, the fires they start included (ordinary fire): the server keeps applying them to saved chunks there,
+without the clear, the fires they start included: the server keeps applying them to saved chunks there,
 with nobody near and after a restart, a chunk loaded later still gets them, and an unfinished crater is dug to the end. Mobs,
 players and Create Aeronautics craft the wave had already reached still take its hit. Chunks, mobs, players and craft the wave had not
 reached yet stay as they were. The clear's message says how many blasts' ruins are still being finished, and

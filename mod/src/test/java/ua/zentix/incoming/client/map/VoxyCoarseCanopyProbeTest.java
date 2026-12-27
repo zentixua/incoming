@@ -6,6 +6,7 @@ import net.minecraft.world.level.material.MapColor;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.DustTop;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * forces leaves to opacity 15, the same as grass, dirt, stone and logs; {@code WorldVoxilizedSectionMipper.mipSection} child
  * order), then summarized by {@link VoxyColumns.Summary}. The dust ground ({@link TerrainSource.Column#ground}) of a coarse
  * column must stay within the voxel-midpoint error ({@code 2^L / 2}, plus 1.5 blocks for the cell mean over trunks) of the cell's mean dust ground the client chunks give
- * ({@code Terrain.dustTop} + 1) — the same error the column height already has.
+ * ({@code DustTop.top} + 1) — the same error the column height already has.
  */
 class VoxyCoarseCanopyProbeTest {
     private static final int AIR = 0, LEAF = 1, GRASS = 2, DIRT = 3, STONE = 4, LOG = 5;
@@ -73,7 +74,7 @@ class VoxyCoarseCanopyProbeTest {
         return b;
     }
 
-    /** Dust ground of one block column as the client chunks give it: Terrain.belowCanopy over the MOTION_BLOCKING top, + 1. */
+    /** Dust ground of one block column as the client chunks give it: DustTop.belowCanopy over the MOTION_BLOCKING top, + 1. */
     private static int dustGround(int[][][] b, int x, int z) {
         int top = HEIGHT - 1;
         while (top > BOTTOM && b[x][top][z] == AIR) top--;

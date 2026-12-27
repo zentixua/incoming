@@ -1,0 +1,61 @@
+package ua.zentix.matter;
+
+import org.junit.jupiter.api.Test;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Front;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class WavesTest {
+    /** A nuclear front asks for the short steps until it has passed the eye, not while the ground it warmed gives its heat for a minute more. */
+    @Test
+    void aFrontAsksForShortStepsUntilItHasPassedTheEye() {
+        double[] nothing = {0, 0, 0}, warm = {1, 1, 0};
+        Front law = new Front(new double[]{100, 1100, 8100}, new double[]{0, 2, 22}, new double[]{.5, 1, 2}, nothing, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
+        assertEquals(62, law.end(), 1e-9);
+        assertEquals(.5, law.passes(0), 1e-9); assertEquals(1.75, law.passes(600), 1e-9); assertEquals(13.5, law.passes(4600), 1e-9); assertEquals(24, law.passes(20_000), 1e-9);
+        assertTrue(Matter.early(5, true, law.passes(4600))); assertFalse(Matter.early(5, true, law.passes(600))); assertTrue(Matter.early(3, true, law.passes(600))); assertFalse(Matter.early(3, false, 0));
+    }
+
+    /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */
+    @Test
+    void aFrontThrowsAsFastAtAnyScaleAndInRain() {
+        double[] r = {0, 100}, none = {0, 0}, one = {1, 1}, fast = {50, 40}; double[][] row = {one};
+        Front throwing = new Front(r, none, one, one, List.of(Dust.SAND), row, row, row, none, 1).thrown(fast, fast), still = new Front(r, none, one, one, List.of(Dust.SAND), row, row, row, none, 1);
+        for (Front f : List.of(throwing, throwing.scaled(.1, at -> at), throwing.soaked())) { assertTrue(f.throwing()); assertEquals(50, f.ahead()[0]); assertEquals(40, f.up()[1]); }
+        assertFalse(still.throwing()); assertFalse(still.scaled(.1, at -> at).throwing());
+    }
+
+    /** More kinds of ground than the shader's table holds: the nearest one of the same behaviour stands in. */
+    @Test
+    void aFullTableOfGroundKindsTakesTheNearest() {
+        List<Dust> met = new ArrayList<>(); for (int i = 0; i < 15; i++) { assertEquals(i, Waves.place(met, Dust.SAND)); met.add(Dust.of("grey " + i, .07 * i, .07 * i, .07 * i)); }
+        met.add(Dust.WATER);
+        assertEquals(10, Waves.place(met, Dust.of("another grey", .71, .71, .71)));
+        assertEquals(15, Waves.place(met, new Dust("sea", .5f, .5f, true, false, 1)));
+    }
+
+    /** A house 10 m wide in a cell of 36 m of grass gives the dust of its own ground, wherever in the cell it stands. */
+    @Test
+    void aHouseGivesTheDustOfItsOwnGround() {
+        double[] r = {0, 100}, none = {0, 0}, one = {1, 1}, town = {9, 9}; double[][] nothing = {none, none};
+        Front law = new Front(r, none, one, one, List.of(Dust.SAND, Dust.EARTH), new double[][]{none, town}, nothing, nothing, none, 1);
+        for (float off : new float[]{0, 12}) {
+            Waves.Patch p = Waves.patch(new MatterBlocks() {
+                private boolean house(float x, float z) { return Math.abs(x - off) <= 5 && Math.abs(z) <= 5; }
+                @Override public float height(float x, float z) { return house(x, z) ? 74 : 64; }
+                @Override public Dust kind(float x, float z) { return house(x, z) ? Dust.EARTH : Dust.SAND; }
+                @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+                @Override public boolean fill(int level, int bx, int by, int bz, java.nio.ByteBuffer out) { return true; }
+                @Override public boolean full(int x, int y, int z) { return false; }
+            }, law, 0, 0, 36, 50);
+            assertEquals(9. * 100 / (36 * 36), p.fine(), .4, "house " + off + " m off"); assertEquals(64.8, p.height(), .5); assertEquals(Dust.EARTH, p.kind());
+        }
+        assertEquals(Dust.GREY, law.of(List.of(Dust.SAND, Dust.GREY)).scaled(.5, at -> at).dust(Dust.EARTH)); assertEquals(Dust.SNOW, law.dust(Dust.SNOW));
+    }
+}

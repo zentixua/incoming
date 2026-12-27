@@ -1,11 +1,12 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.base.api.sound.Outdoor;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.SonicBoom;
 import ua.zentix.incoming.strike.Hearing;
 

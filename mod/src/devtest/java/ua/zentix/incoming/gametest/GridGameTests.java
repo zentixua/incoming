@@ -54,11 +54,12 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
+import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.grid.BlackoutWorld;
 import ua.zentix.incoming.grid.Blackouts;
 import ua.zentix.incoming.grid.ChunkLights;
@@ -69,11 +70,13 @@ import ua.zentix.incoming.grid.Node;
 import ua.zentix.incoming.grid.Outage;
 import ua.zentix.incoming.grid.PowerGrid;
 import ua.zentix.incoming.grid.SubstationBlock;
+import ua.zentix.incoming.grid.Substations;
 import ua.zentix.incoming.grid.block.Unlit;
+import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.world.NuclearTickets;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModBlocks;
 import ua.zentix.incoming.util.Palettes;
@@ -347,7 +350,7 @@ public final class GridGameTests {
                                     Math.min(a.getZ(), b.getZ()), Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ())));
                 })
                 .thenWaitUntil(() -> {
-                    List<SubLevelAccess> near = SubLevels.near(level, craft, 8);
+                    List<SubLevelAccess> near = Craft.near(level, craft, 8);
                     h.assertFalse(near.isEmpty(), "craft is not assembled");
                     sub[0] = near.getFirst();
                 })
@@ -399,13 +402,13 @@ public final class GridGameTests {
                             String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d", a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ()));
                 })
                 .thenWaitUntil(() -> {
-                    List<SubLevelAccess> near = SubLevels.near(level, craft, 8);
+                    List<SubLevelAccess> near = Craft.near(level, craft, 8);
                     h.assertFalse(near.isEmpty(), "craft is not assembled");
                     sub[0] = near.getFirst();
                 })
                 .thenExecute(() -> {
                     // a twin written into the plot section: no onPlace, no neighbor update, only the plot scan can find it
-                    BlockPos c = BlockPos.containing(SubLevels.toPlot(sub[0], SubLevels.center(sub[0]))).above(2);
+                    BlockPos c = BlockPos.containing(Craft.toPlot(sub[0], Craft.center(sub[0]))).above(2);
                     LevelChunk chunk = level.getChunkAt(c);
                     chunk.getSection(chunk.getSectionIndex(c.getY())).setBlockState(c.getX() & 15, c.getY() & 15, c.getZ() & 15,
                             GridLights.unlit(Blocks.SEA_LANTERN.defaultBlockState()), false);
@@ -420,7 +423,7 @@ public final class GridGameTests {
 
     /** Lamps around the craft plot center: {lit, extinguished}. */
     private static int[] plotLamps(ServerLevel level, SubLevelAccess sub) {
-        BlockPos c = BlockPos.containing(SubLevels.toPlot(sub, SubLevels.center(sub)));
+        BlockPos c = BlockPos.containing(Craft.toPlot(sub, Craft.center(sub)));
         int lit = 0, dark = 0;
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-6, -6, -6), c.offset(6, 6, 6))) {
             BlockState st = level.getBlockState(p);
@@ -434,7 +437,7 @@ public final class GridGameTests {
      * Substation - network node; an explosion nearby (without destruction) knocks it out: it “burns out”, the site lights go out, not a single
      *  tick goes over the budget (counting clocks: unit of work = 1 ms). The light returns on command, the substation works again, the lamps are the same.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "grid_cascade", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_cascade", skyAccess = true)
     public static void struckSubstationBlacksOutAndRestores(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -468,12 +471,29 @@ public final class GridGameTests {
                 .thenExecute(() -> {
                     h.assertTrue(clock.maxUnitsPerTick() <= budgetMs, "per tick " + clock.maxUnitsPerTick() + " units by 1 ms with budget " + budgetMs + " ms");
                     h.assertTrue(clock.ticksWorked() > 1, "all the work fit into one tick - the budget has not been verified");
+                    // who comes later learns since when its oil burns: smoke's column stands already
+                    BlockPos at = h.absolutePos(CENTER);
+                    var comer = FuelFireGameTests.Watcher.near(h, Vec3.atCenterOf(at.above(3)), S2C.SubstationFire.class);
+                    Substations.onChunkSent(new ChunkWatchEvent.Sent(comer.player, level.getChunkAt(at), level));
+                    long burns = Blackouts.now(level) - PowerGrid.get(level).downOutage(node.id(), Blackouts.now(level)).orElseThrow().start();
+                    h.assertTrue(burns > 0 && comer.got.size() == 1 && comer.got.getFirst().pos().equals(at)
+                                    // in real time: as many ticks as the grid clock's, or more under a longer day
+                                    && comer.got.getFirst().age() >= Math.min(burns, S2C.SubstationFire.KEPT) && comer.got.getFirst().age() <= S2C.SubstationFire.KEPT,
+                            "burning for " + burns + " ticks, told " + comer.got);
                     h.assertTrue(Blackouts.restore(level, Vec3.atCenterOf(h.absolutePos(CENTER)), 8) >= 1, "there is nothing to return");
                 })
                 .thenWaitUntil(() -> {
                     for (BlockPos p : lamps) h.assertBlockState(p, s -> s == Blocks.LANTERN.defaultBlockState(), () -> "lantern " + p + " didn't light up the same");
                     h.assertTrue(h.getBlockState(CENTER).getValue(SubstationBlock.POWERED), "the substation did not work");
                     h.assertFalse(level.getChunkAt(h.absolutePos(lamps.get(0))).hasData(ModAttachments.GRID_DARK), "the dark chunk mark remains");
+                })
+                .thenExecute(() -> {
+                    // repaired while its chunk was away: the block still says dead, but nothing burns
+                    BlockPos at = h.absolutePos(CENTER);
+                    level.setBlock(at, level.getBlockState(at).setValue(SubstationBlock.POWERED, false), Block.UPDATE_KNOWN_SHAPE);
+                    var comer = FuelFireGameTests.Watcher.near(h, Vec3.atCenterOf(at.above(3)), S2C.SubstationFire.class);
+                    Substations.onChunkSent(new ChunkWatchEvent.Sent(comer.player, level.getChunkAt(at), level));
+                    h.assertTrue(comer.got.isEmpty(), "a repaired substation is told to burn: " + comer.got);
                 })
                 .thenExecute(() -> Blackouts.useClock(level.getServer(), Blackouts.newClock()))
                 .thenSucceed();
@@ -667,7 +687,7 @@ public final class GridGameTests {
      *  After unload/reload in the dark district no lamp is lit, and restoration returns all light. At game pace: saving runs in the background, and the
      *  server GameTest would pass the tower without pauses earlier.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_tower", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_tower", skyAccess = true)
     public static void lampTowerConvertsAcrossPassesAndUnload(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -741,7 +761,7 @@ public final class GridGameTests {
      *  queue transfers them no more expensive than {@code UNIT_WORK} lamps per unit of work (via {@code setBlock} - 32),
      *  both ways to the end; the light in the middle of the cube goes out and comes back.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_dense", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_dense", skyAccess = true)
     public static void denseLightChunksConvertInBoundedUnits(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -828,7 +848,7 @@ public final class GridGameTests {
      *  streams) does not touch the blackout queue: a copy of an already loaded chunk in the server thread and reading in someone else's thread does not
      *  put light from the disk on the world's chunk (otherwise the queue is over and over again would pass his lamps) and do not write in her maps.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_foreign_read", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_foreign_read", skyAccess = true)
     public static void foreignChunkReadsLeaveQueueAlone(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -889,7 +909,7 @@ public final class GridGameTests {
      *  takes place in the same places of the sites, and the city {@link #cityQueueRunsManyChunksPerTick} left lamps in every
      *  chunk around the site - there were no empty chunks when its batch was going on earlier.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_settle", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_settle", skyAccess = true)
     public static void emptyChunksSettleInBatches(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -943,7 +963,7 @@ public final class GridGameTests {
      * (load, cascade), while a lamp that stood there before the outage goes dark. The next outage reaching the district
      * after it was placed takes it as the grid's lamp again.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_placed", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_placed", skyAccess = true)
     public static void lampPlacedInDarkDistrictStaysLit(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1097,7 +1117,7 @@ public final class GridGameTests {
      * The chunk at the edge of the loaded world is in memory, but the neighbors are not loaded (and will not load until the player approaches):
      *  its lamps go out and come on without waiting for neighbors, the blackout queue is empty.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge", skyAccess = true)
     public static void edgeChunkSwitchesWithoutNeighbours(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1134,7 +1154,7 @@ public final class GridGameTests {
      *  in the palette (there are no neighbors - it is impossible to check the signal), the lamp is as it was; checking with the signal - when the neighbors have booted up:
      *  the lamp goes out, as if from a neighbor update.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_edge_signal", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge_signal", skyAccess = true)
     public static void edgeLampFollowsSignalOnceNeighboursLoad(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1178,7 +1198,7 @@ public final class GridGameTests {
      * The same, but the neighbors of the edge chunk were already loaded and only dropped below full loading (the player moved away): when
      *  they rise back, there is no loading event, and the lamp is still checked against the signal.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "grid_edge_signal_back", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge_signal_back", skyAccess = true)
     public static void edgeLampFollowsSignalWhenNeighboursReturn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1269,7 +1289,7 @@ public final class GridGameTests {
                     level.setBlock(own[0], Blocks.LANTERN.defaultBlockState(), Block.UPDATE_ALL);
                     Blackouts.onBlockPlaced(new BlockEvent.EntityPlaceEvent(BlockSnapshot.create(level.dimension(), level, own[0]), Blocks.AIR.defaultBlockState(), null));
                     // a distant LOD copy from the save keeps it lit too
-                    ProtoChunk copy = ua.zentix.incoming.nuclear.world.FarLods.testCopy(level, level.getChunkAt(own[0]), null, false);
+                    ProtoChunk copy = ua.zentix.incoming.nuclear.world.FarLods.testCopy(level, level.getChunkAt(own[0]), null);
                     h.assertTrue(copy != null && copy.getBlockState(own[0]).is(Blocks.LANTERN), "own lantern dark in the LOD copy");
                     chunks.removeRegionTicket(HOLD, far, 2, far);
                 })

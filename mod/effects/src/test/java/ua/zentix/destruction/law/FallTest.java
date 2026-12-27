@@ -1,0 +1,405 @@
+package ua.zentix.destruction.law;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashSet;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class FallTest {
+    static Removals box(Town t, int x0, int y0, int z0, int x1, int y1, int z1) {
+        Removals r = new Removals();
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) if (t.at(x, y, z).solid()) r.add(x, y, z, 0, 0, 0, false, false);
+        return r;
+    }
+
+    static Fall go(String name, Town t, Removals r) {
+        long at = System.nanoTime();
+        Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+        long built = System.nanoTime();
+        Fall fall = Fall.after(t, r, 48);
+        System.out.printf("%-34s of %5d blocks %4d gone, %5d fall, %5d lie; look %.0f ms, all %.0f ms%n", name, f.n, r.size, fall.fell.size(), fall.lies.size(),
+                (built - at) / 1e6, (System.nanoTime() - built) / 1e6);
+        Set<Long> taken = new HashSet<>();
+        for (int[] l : fall.lies) assertTrue(taken.add(Town.key(l[0], l[1], l[2])), "two in one place");
+        return fall;
+    }
+
+    @Test
+    void untouchedStands() {
+        for (Town t : new Town[]{Buildings.flats(), Buildings.tower(), Buildings.cottage(), Buildings.bridge()}) {
+            Frame f = Frame.around(t, new int[]{0}, new int[]{0}, new int[]{0}, 1, 48);
+            assertTrue(f.n > 100 && !f.step(.1) && f.loose.isEmpty());
+            // a scratch wakes the whole of it
+            Removals r = new Removals();
+            r.add(0, 3, 0, 0, 0, 0, false, false);
+            assertTrue(go("one block of it", t, r).fell.size() < 5);
+        }
+    }
+
+    /** Nodes let go until the frame is still, the load worked out in portions of {@code rounds}; {@code late}: also taken away between two portions. */
+    private static Set<Integer> letGo(Town t, Removals r, int rounds, Removals late, double push) {
+        Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+        for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+        Set<Integer> fell = new HashSet<>();
+        int k = 0;
+        for (; k < 200_000 && !f.quiet(); k++) {
+            if (rounds == 0) f.step(.05);
+            else f.step(.05, (long) rounds * f.n);
+            // in the middle of the first load, or before it when it comes whole
+            if (k == 0) {
+                for (int i = 0; i < late.size; i++) f.remove(late.x[i], late.y[i], late.z[i]);
+                if (push > 0) for (int i = 0; i < f.n; i++) if (f.y[i] == 6) f.press(i, push);
+            }
+            for (Frame.Loose l : f.loose) for (int i : l.nodes()) fell.add(i);
+            f.loose.clear();
+            fell.addAll(f.crushed);
+            f.crushed.clear();
+        }
+        assertTrue(k < 200_000, "still at last");
+        return fell;
+    }
+
+    @Test
+    void aLoadInPortionsIsTheSameLoad() {
+        Town t = Buildings.flats();
+        Removals hole = box(t, 0, 0, 0, 12, 3, 4), more = box(t, 0, 0, 5, 12, 3, 6), none = new Removals();
+        int whole = letGo(t, hole, 0, none, 0).size(), parts = letGo(t, hole, 8, none, 0).size();
+        assertTrue(whole > 100 && Math.abs(parts - whole) <= whole * .1, whole + " fall at once, " + parts + " in portions");
+        int both = letGo(t, hole, 0, more, 0).size(), between = letGo(t, hole, 8, more, 0).size();
+        assertTrue(Math.abs(between - both) <= both * .1, both + " fall with more gone, " + between + " when it went between two portions");
+        // a blow that comes while the load is worked out is felt
+        assertTrue(letGo(t, none(t), 8, none, 0).isEmpty() && !letGo(t, none(t), 8, none, 3000).isEmpty());
+    }
+
+    /** A server that stops in the middle of a load leaves nothing overloaded standing. */
+    @Test
+    void aFallEndedBetweenPortionsIsEnded() {
+        Town t = Buildings.flats();
+        Removals r = box(t, 0, 0, 0, 12, 3, 4);
+        Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+        for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+        f.step(.05, 8L * f.n);
+        assertTrue(!f.quiet() && f.loose.isEmpty());
+        int whole = go("ended at once", t, r).fell.size(), late = Fall.finish(t, f).fell.size();
+        assertTrue(f.quiet() && Math.abs(late - whole) <= whole * .1, whole + " fall, " + late + " of one ended between portions");
+    }
+
+    /** A building that something is taken from all the time gets its answer too. */
+    @Test
+    void aBuildingThatLosesBlocksAllTheTimeStillFalls() {
+        Town t = Buildings.flats();
+        Removals r = box(t, 0, 0, 0, 12, 3, 4), top = box(t, 0, 20, 0, 23, 24, 11);
+        Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+        for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+        int fell = 0;
+        for (int k = 0; k < 80; k++) {
+            f.remove(top.x[top.size - 1 - k], top.y[top.size - 1 - k], top.z[top.size - 1 - k]);
+            f.step(.05, 8L * f.n);
+            fell += f.loose.stream().mapToInt(l -> l.nodes().length).sum() + f.crushed.size();
+            f.loose.clear();
+            f.crushed.clear();
+        }
+        assertTrue(fell > 50, fell + " let go in four seconds");
+    }
+
+    /** A scratch: something to wake the building with. */
+    private static Removals none(Town t) {
+        return box(t, 0, 3, 0, 0, 3, 0);
+    }
+
+    @Test
+    void aHoleOverADoorHolds() {
+        Town t = Buildings.cottage();
+        assertTrue(go("cottage, wider door", t, box(t, 4, 0, 0, 6, 2, 0)).fell.size() < 6);
+    }
+
+    @Test
+    void aHoleInOneFlatStaysAHole() {
+        Town t = Buildings.flats();
+        assertTrue(go("flats, one window wall", t, box(t, 13, 16, 0, 17, 18, 0)).fell.size() < 130, "the wall above it at most, not the house");
+    }
+
+    @Test
+    void aWiderHoleTakesMore() {
+        Town t = Buildings.flats();
+        int before = 0;
+        for (int w = 1; w <= 9; w += 4) {
+            int fell = go("flats, first floor wall gone, " + w, t, box(t, 13, 0, 0, 12 + w, 2, 0)).fell.size();
+            assertTrue(fell >= before);
+            before = fell;
+        }
+        assertTrue(before > 100);
+    }
+
+    @Test
+    void theLostCornerOfABlockComesDown() {
+        Town t = Buildings.flats();
+        Fall f = go("flats, end of two lower storeys", t, box(t, 0, 0, 0, 11, 7, 11));
+        assertTrue(f.fell.size() > 700);
+        int other = 0;
+        for (int[] b : f.fell) if (b[0] > 30) other++;
+        assertEquals(0, other, "the far end was not touched");
+    }
+
+    @Test
+    void theTowerFallsOver() {
+        Town t = Buildings.tower();
+        Fall f = go("tower, foot cut on one side", t, box(t, 0, 1, 0, 6, 5, 3));
+        assertTrue(f.fell.size() > 700);
+        int far = 0;
+        for (int[] l : f.lies) if (l[2] < -8) far++;
+        assertTrue(far > 50, "lies toward the cut side: " + far);
+    }
+
+    /** Neither land that is not in memory nor a claim stops the count: the tower comes down over the edge of what is seen, and over the top. */
+    @Test
+    void aFallOverTheEdgeOfSightEnds() {
+        Town t = Buildings.tower();
+        Cells seen = (x, y, z) -> z < -4 || y > 60 ? Stuff.UNKNOWN : t.at(x, y, z);
+        Fall f = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(20), () -> Fall.after(seen, box(t, 0, 1, 0, 6, 5, 3), 48));
+        assertTrue(f.fell.size() > 300 && !f.lies.isEmpty());
+        for (int[] l : f.lies) assertTrue(l[2] >= -4 && l[1] <= 60, "lies where nobody sees");
+    }
+
+    @Test
+    void aBridgeLosesTheSpansOfItsPier() {
+        Town t = Buildings.bridge();
+        Fall f = go("bridge, one pier", t, box(t, 35, 0, 1, 36, 10, 5));
+        for (int[] b : f.fell) assertTrue(b[0] >= 18 && b[0] <= 53, "only the spans of the lost pier fall, not x " + b[0]);
+    }
+
+    @Test
+    void whatFloatedFloats() {
+        Town t = new Town().box(0, 20, 0, 8, 20, 8, Stuffs.MASONRY).box(0, 21, 0, 0, 24, 8, Stuffs.MASONRY);
+        assertTrue(go("floating island", t, box(t, 7, 20, 7, 8, 20, 8)).fell.size() < 5);
+    }
+
+    @Test
+    void aCutEdgeHolds() {
+        Town t = new Town().box(-200, 12, 0, 200, 12, 3, Stuffs.CONCRETE).box(0, 0, 0, 1, 11, 3, Stuffs.MASONRY);
+        Fall f = go("long deck, looked at in part", t, box(t, 0, 5, 0, 1, 6, 3));
+        for (int[] b : f.fell) assertTrue(Math.abs(b[0]) <= 48);
+    }
+
+    @Test
+    void groundIsGroundAndAStoneWallIsAWall() {
+        Town t = new Town().box(0, 0, 0, 10, 6, 0, Stuffs.ROCK);
+        t.ground = Stuffs.ROCK;
+        Frame.Ground g = new Frame.Ground(t);
+        assertTrue(g.is(5, -1, 5) && g.is(5, 0, 0) && !g.is(5, 3, 0));
+        assertTrue(go("wall of plain stone, undercut", t, box(t, 0, 0, 0, 10, 1, 0)).fell.size() > 40);
+    }
+
+    @Test
+    void sameEventSameEnd() {
+        Town t = Buildings.flats();
+        Removals r = box(t, 0, 0, 0, 5, 7, 11);
+        Fall one = Fall.after(t, r, 48), two = Fall.after(t, r, 48);
+        assertEquals(one.fell.size(), two.fell.size());
+        for (int i = 0; i < one.lies.size(); i++) org.junit.jupiter.api.Assertions.assertArrayEquals(one.lies.get(i), two.lies.get(i));
+    }
+
+    @Test
+    void scorchedPillarsGiveWay() {
+        Town t = new Town().box(0, 6, 0, 8, 6, 8, Stuffs.BOARDS);
+        for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) t.box(x, 0, z, x, 5, z, Stuffs.LOG);
+        for (double left : new double[]{.9, .7, .5, .3, .1}) {
+            Frame f = Frame.around(t, new int[]{0}, new int[]{6}, new int[]{0}, 1, 48);
+            for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) for (int y = 0; y < 6; y++) f.weaken(x, y, z, left);
+            int fell = Fall.finish(t, f).fell.size();
+            System.out.printf("four posts at %.1f of their strength: %d fall%n", left, fell);
+            if (left > .8) assertEquals(0, fell);
+            if (left < .2) assertTrue(fell > 40);
+        }
+    }
+
+    @Test
+    void hillsAndWoodsStayWhenACraterIsDug() {
+        Town t = Buildings.hills();
+        for (int[] at : new int[][]{{0, 0}, {14, 9}, {-20, 15}, {25, -25}, {8, -30}}) {
+            int top = Buildings.height(at[0], at[1]) + 1;
+            Removals r = Opening.contact(t, at[0] + .5, top, at[1] + .5, 0, -1, 0, 0, 450, 1, new Removals());
+            Fall f = go("hills, 450 kg at " + at[0] + " " + at[1], t, r);
+            int soil = 0;
+            for (int[] b : f.fell) if (t.at(b[0], b[1], b[2]).natural()) soil++;
+            assertTrue(soil < 40, "ground that fell in: " + soil);
+            for (int[] b : f.fell) if (t.at(b[0], b[1], b[2]) == Stuffs.LOG) assertTrue(Math.hypot(b[0] - at[0], b[2] - at[1]) < 10, "only trees by the hole");
+        }
+    }
+
+    @Test
+    void aFelledTreeFallsAlone() {
+        Town t = Buildings.hills();
+        int x = 0, z = 0, y = 0;
+        search:
+        for (x = 14; x < 30; x++) for (z = -8; z < 8; z++) if (t.at(x, y = Buildings.height(x, z) + 1, z) == Stuffs.LOG) break search;
+        Fall f = go("one trunk cut", t, box(t, x, y, z, x, y + 1, z));
+        assertTrue(f.fell.size() > 20 && f.fell.size() < 90, "one tree");
+    }
+
+    @Test
+    void aHouseOnASlopeLosesItsWallAndNotTheHill() {
+        Town t = new Town();
+        for (int x = -20; x < 30; x++) for (int z = -20; z < 30; z++) t.box(x, 0, z, x, Math.max(0, 6 + x / 3), z, Stuffs.SOIL);
+        t.box(0, 6, 0, 9, 13, 8, Stuff.AIR);
+        for (int x = 0; x < 10; x++) for (int z = 0; z < 9; z++) if (x == 0 || z == 0 || x == 9 || z == 8) t.box(x, Math.min(6, 7 + x / 3), z, x, 11, z, Stuffs.BRICK);
+        t.box(0, 12, 0, 9, 12, 8, Stuffs.CONCRETE);
+        Fall f = go("house in a slope, two walls", t, box(t, 0, 6, 0, 9, 10, 0));
+        for (int[] b : f.fell) assertTrue(!t.at(b[0], b[1], b[2]).natural() || b[1] > 5, "hill fell");
+    }
+
+    /** A brick house whose walls are gone but for {@code foot} blocks from each corner, its roof with a hole of {@code hole} blocks. */
+    private static int roofLeft(Stuff top, int wide, int foot, int hole) {
+        int e = wide - 1, from = (wide - hole) / 2;
+        Town t = new Town().box(0, 0, 0, e, 4, e, Stuffs.BRICK).box(1, 0, 1, e - 1, 4, e - 1, Stuff.AIR).box(0, 5, 0, e, 5, e, top);
+        Removals r = box(t, from, 5, from, from + hole - 1, 5, from + hole - 1);
+        for (int x = 0; x < wide; x++) for (int z = 0; z < wide; z++) for (int y = 0; y < 5; y++)
+            if (t.at(x, y, z).solid() && (Math.min(x, e - x) >= foot || Math.min(z, e - z) >= foot)) r.add(x, y, z, 0, 0, 0, false, false);
+        return go(top.name() + " roof " + wide + ", corners " + foot + ", hole " + hole, t, r).fell.size();
+    }
+
+    @Test
+    void aWideRoofDoesNotStandOnFourPosts() {
+        for (Stuff top : new Stuff[]{Stuffs.BOARDS, Stuffs.CONCRETE, Stuffs.MASONRY}) {
+            for (int hole : new int[]{0, 3, 5}) assertTrue(roofLeft(top, 9, 1, hole) >= 81 - 4 - hole * hole, "9 wide, hole " + hole);
+            assertEquals(0, roofLeft(top, 5, 1, 0), "a shed's roof is held by four posts");
+            assertEquals(0, roofLeft(top, 7, 2, 0), "corners of a wall hold a small roof");
+        }
+    }
+
+    /** Two storeys of brick, 14 x 10, floors of boards, a flat roof of boards over a rim of wall: how much falls when only {@code foot} blocks of wall to each side of the corners are left under {@code from}. */
+    private static int storeysLose(int foot, int from, Stuff on) {
+        Town t = new Town().box(0, 0, 0, 13, 8, 9, Stuffs.BRICK).box(1, 1, 1, 12, 3, 8, Stuff.AIR).box(1, 4, 1, 12, 4, 8, Stuffs.BOARDS).box(1, 5, 1, 12, 8, 8, Stuff.AIR).box(-1, 9, -1, 14, 9, 10, Stuffs.BOARDS).box(-1, 10, -1, 14, 10, 10, on);
+        Removals r = new Removals();
+        for (int x = 0; x < 14; x++) for (int z = 0; z < 10; z++) for (int y = 1; y < from; y++)
+            if (t.at(x, y, z).solid() && (Math.min(x, 13 - x) >= foot || Math.min(z, 9 - z) >= foot)) r.add(x, y, z, 0, 0, 0, false, false);
+        return go("two storeys, corners " + foot + ", walls gone under " + from + ", on it " + on.name(), t, r).fell.size();
+    }
+
+    /** Light boards are little load for a post, but they do not reach from one corner of a house to the next. */
+    @Test
+    void aRoofComesDownWithTheWallsOfItsHouse() {
+        for (int from = 6; from <= 9; from++) {
+            assertTrue(storeysLose(1, from, Stuff.AIR) > 200, "nothing but posts");
+            assertTrue(storeysLose(2, from, Stuff.AIR) > 100, "two blocks of wall at each corner");
+            if (from > 6) assertTrue(storeysLose(3, from, Stuff.AIR) > 100, "three");
+        }
+        // what lies on a roof does not carry it
+        for (Stuff on : new Stuff[]{Stuffs.TRIFLE, Stuffs.PLANT, Stuffs.LEAVES, Stuffs.FENCE}) assertTrue(storeysLose(2, 9, on) > 100, on.name());
+    }
+
+    /** A hothouse with a broken pane is a hothouse. */
+    @Test
+    void aGlassDomeLosesItsPaneAlone() {
+        Town t = new Town();
+        for (int x = -9; x <= 9; x++) for (int y = 0; y <= 9; y++) for (int z = -9; z <= 9; z++) if (Math.abs(Math.sqrt(x * x + y * y + z * z) - 8) < .6) t.set(x, y, z, Stuffs.GLASS);
+        for (int x = -9; x <= 9; x++) for (int y = 0; y <= 9; y++) for (int z = -9; z <= 9; z++) if (t.at(x, y, z) == Stuffs.GLASS) {
+            Frame f = Frame.around(t, new int[]{x}, new int[]{y}, new int[]{z}, 1, 48);
+            f.remove(x, y, z);
+            assertTrue(Fall.finish(t, f).fell.size() < 5, "without " + x + " " + y + " " + z);
+        }
+    }
+
+    /** What a cruise missile on the ground floor left of that roof in the game: a rim of one block, twelve long between two posts, six out from a third. */
+    @Test
+    void aRimOfARoofDoesNotStandOnItsPosts() {
+        Town t = new Town().box(0, 0, 0, 13, 8, 9, Stuffs.BRICK).box(1, 1, 1, 12, 8, 8, Stuff.AIR).box(-1, 9, -1, 14, 9, 10, Stuffs.BOARDS);
+        Removals r = new Removals();
+        for (int x = -1; x <= 14; x++) for (int z = -1; z <= 10; z++) {
+            boolean rim = z == -1 && (x == 0 || x == 1) || z == 0 && x <= 6 || z > 0 && z < 9 && x == 0 || z == 9 && x >= 0 || z == 10 && x >= 11 && x <= 13;
+            boolean post = x == 0 && (z == 0 || z == 9) || x == 13 && z == 9;
+            if (!rim) r.add(x, 9, z, 0, 0, 0, false, false);
+            if (!post) for (int y = 1; y < 9; y++) if (t.at(x, y, z).solid()) r.add(x, y, z, 0, 0, 0, false, false);
+        }
+        assertTrue(go("rim of a roof on three posts", t, r).fell.size() > 25);
+    }
+
+    /** Players build what no engineer would: a house beside its own foot, on a stalk. It stood, so a block mined off it does not fell it; half its foot does. */
+    @Test
+    void whatStoodAskewStands() {
+        Town t = new Town().box(0, 0, 0, 2, 5, 2, Stuffs.LOG).box(0, 6, 0, 13, 6, 6, Stuffs.BOARDS).box(1, 7, 0, 13, 12, 0, Stuffs.BOARDS).box(1, 7, 6, 13, 12, 6, Stuffs.BOARDS);
+        for (int[] b : new int[][]{{0, 3, 0}, {2, 1, 2}, {5, 9, 0}, {13, 6, 3}})
+            assertTrue(go("house beside its foot, one block", t, box(t, b[0], b[1], b[2], b[0], b[1], b[2])).fell.size() < 5);
+        assertTrue(go("house beside its foot, the foot", t, box(t, 1, 1, 0, 2, 3, 2)).fell.size() > 150);
+        Town pole = new Town().box(0, 0, 0, 0, 19, 0, Stuffs.LOG);
+        assertTrue(go("pole, its top", pole, box(pole, 0, 19, 0, 0, 19, 0)).fell.isEmpty());
+    }
+
+    /** A slab of plain stone on a stalk is a roof and not the ground. */
+    @Test
+    void aStoneRoofIsNotTheGround() {
+        Town t = new Town().box(3, 0, 3, 4, 6, 4, Stuffs.LOG).box(0, 7, 0, 7, 9, 7, Stuffs.ROCK);
+        assertTrue(go("stone roof on a stalk", t, box(t, 3, 2, 3, 4, 3, 4)).fell.size() > 150);
+    }
+
+    /** Leaves laid corner to corner go with their trunk. */
+    @Test
+    void leavesOverEdgesFollowTheTrunk() {
+        Town t = new Town().box(0, 0, 0, 0, 8, 0, Stuffs.LOG);
+        for (int k = 1; k <= 4; k++) t.box(k, 8 + k, 0, k, 8 + k, 0, Stuffs.LEAVES).box(-k, 8 + k, 0, -k, 8 + k, 0, Stuffs.LEAVES);
+        assertEquals(5 + 8, go("tree of corners", t, box(t, 0, 2, 0, 0, 3, 0)).fell.size(), "the trunk above the cut and all its leaves");
+    }
+
+    /** Skyblock: an island is its own ground, however thin and wide, and a big floor in the air does not come down for one block. */
+    @Test
+    void thinIslandsStay() {
+        for (Stuff of : new Stuff[]{Stuffs.SOIL, Stuffs.ROCK, Stuffs.MASONRY}) for (int wide : new int[]{17, 31}) {
+            Town t = new Town().box(0, 40, 0, wide - 1, 42, wide - 1, of);
+            t.ground = Stuff.AIR;
+            for (int k = 0; k < 6; k++) {
+                int x = k * 5 % wide, z = k * 7 % wide;
+                assertTrue(go(of.name() + " island " + wide, t, box(t, x, 42, z, x, 42, z)).fell.size() < 5);
+            }
+        }
+        Town home = new Town().box(0, 40, 0, 8, 42, 8, Stuffs.SOIL).box(2, 43, 2, 6, 46, 6, Stuffs.BOARDS).box(3, 43, 3, 5, 45, 5, Stuff.AIR);
+        home.ground = Stuff.AIR;
+        for (int[] b : go("house on an island, a crater beside it", home, box(home, 0, 41, 0, 1, 42, 1)).fell) assertTrue(!home.at(b[0], b[1], b[2]).natural(), "the island falls");
+        Town stone = new Town().box(0, 40, 0, 14, 42, 14, Stuffs.SOIL).box(6, 43, 6, 7, 48, 7, Stuffs.LOG).box(3, 49, 3, 10, 50, 10, Stuffs.ROCK);
+        stone.ground = Stuff.AIR;
+        assertTrue(go("stone roof on an island", stone, box(stone, 6, 44, 6, 7, 45, 7)).fell.size() > 120);
+    }
+
+    /** The crust over a cave or a cellar goes on into deep ground: a house over it loses what it would lose elsewhere. */
+    @Test
+    void groundOverACaveIsGround() {
+        int plain = go("flats, end", Buildings.flats(), box(Buildings.flats(), 0, 0, 0, 11, 7, 11)).fell.size();
+        for (int[] cave : new int[][]{{14, 20, 4}, {12, 21, 3}, {10, 25, 2}, {25, 32, 3}}) {
+            Town t = Buildings.flats().box(cave[0], -cave[2] - 6, -4, cave[1], -cave[2] - 1, 16, Stuff.AIR);
+            Fall f = go("flats over a cave " + cave[2] + " deep", t, box(t, 0, 0, 0, 11, 7, 11));
+            int soil = 0;
+            for (int[] b : f.fell) if (b[1] < 0) soil++;
+            assertTrue(soil == 0 && Math.abs(f.fell.size() - plain) < 50, "ground fell: " + soil);
+        }
+    }
+
+    /** Land full of caves is still ground, not a building of a hundred thousand blocks to be reckoned through. */
+    @Test
+    void cavesAreNotReckonedThrough() {
+        Town t = new Town();
+        for (int x = -48; x < 72; x += 12) for (int z = -48; z < 60; z += 12) for (int y = -40; y < -4; y += 9) t.box(x, y, z, x + 7, y + 4, z + 7, Stuff.AIR);
+        t.box(0, 0, 0, 8, 5, 8, Stuffs.BRICK).box(1, 0, 1, 7, 4, 7, Stuff.AIR);
+        for (int y : new int[]{0, -4}) {
+            Removals r = box(t, 0, y, 0, 1, y, 1);
+            Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+            go("house over caves, " + y, t, r);
+            assertTrue(f.n < 3000, "looks at " + f.n);
+        }
+    }
+
+    /** What stands on ground that sinks over a deep charge goes down with it, and the ground beside stays. */
+    @Test
+    void aHouseSinksWithItsGround() {
+        Town t = new Town().house(-2, -2, 5, 5, 4, Stuffs.BRICK, Stuffs.CONCRETE);
+        Removals r = Opening.contact(t, 8.5, 0, .5, 0, -1, 0, 14, 2400, 1, new Removals());
+        assertTrue(r.torn > 200);
+        assertEquals(0, go("house beside the hollow", t, r).fell.stream().filter(b -> b[1] >= 0).count());
+        r = Opening.contact(t.set(0, 0, 0, Stuffs.BRICK), .5, 1, .5, 0, -1, 0, 15, 2400, 1, new Removals());
+        Fall f = go("house over the hollow", t, r);
+        int house = 0, soil = 0;
+        for (int[] b : f.fell) if (b[1] >= 0) house++;
+        else soil++;
+        assertTrue(house > 60 && soil >= r.torn * .95, house + " of the house, " + soil + " of the ground, torn " + r.torn);
+    }
+}

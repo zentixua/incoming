@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.smoke;
 
+import ua.zentix.base.api.SiteAir;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.strike.WeaponType;
@@ -17,7 +18,7 @@ class ShownLightTest {
     @Test
     void sourceDoesNotFollowTheDayNightBodyBlend() {
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE, WeaponType.ROCKET, WeaponType.LOITER}) {
-            CloudModel m = new CloudModel(BlastSource.of(w, false), CloudModel.Air.STANDARD);
+            CloudModel m = new CloudModel(BlastSource.of(w, false), SiteAir.STANDARD);
             double[] bare = new double[4], shown = new double[4];
             boolean differentBody = false;
             for (double t = 0; t < m.fireSeconds; t += 0.05) {

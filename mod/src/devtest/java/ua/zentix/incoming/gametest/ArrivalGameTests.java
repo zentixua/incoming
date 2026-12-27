@@ -26,8 +26,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.compat.SubLevels;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.ArrivalTickets;
 import ua.zentix.incoming.strike.FlightTickets;
@@ -482,11 +482,11 @@ public final class ArrivalGameTests {
         h.startSequence()
                 .thenExecute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level).withSuppressedOutput(),
                         String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d", a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ())))
-                .thenWaitUntil(() -> h.assertFalse(SubLevels.near(level, centre, 8).isEmpty(), "craft not assembled"))
+                .thenWaitUntil(() -> h.assertFalse(Craft.near(level, centre, 8).isEmpty(), "craft not assembled"))
                 .thenExecute(() -> {
-                    SubLevelAccess sub = SubLevels.near(level, centre, 8).getFirst();
-                    BlockPos plot = BlockPos.containing(SubLevels.toPlot(sub, centre.add(0, 1, 0)));
-                    h.assertTrue(SubLevels.inPlotGrid(level, new ChunkPos(plot)), "craft point " + plot + " not in the plot grid");
+                    SubLevelAccess sub = Craft.near(level, centre, 8).getFirst();
+                    BlockPos plot = BlockPos.containing(Craft.toPlot(sub, centre.add(0, 1, 0)));
+                    h.assertTrue(Craft.inPlotGrid(level, new ChunkPos(plot)), "craft point " + plot + " not in the plot grid");
                     var lighting = ua.zentix.incoming.work.BlockLighting.get(level);
                     int lightLeases = lighting.heldChunks();
                     ua.zentix.incoming.work.BlockLighting.changed(level, plot);

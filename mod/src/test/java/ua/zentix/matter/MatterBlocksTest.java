@@ -1,0 +1,194 @@
+package ua.zentix.matter;
+
+import org.junit.jupiter.api.Test;
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Shape;
+
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** A burst in a room stays in it: its walls hold what would rise through them. */
+class MatterBlocksTest {
+    interface Full { boolean at(int x, int y, int z); }
+
+    /** Ground under y = 0 and what {@code full} adds. */
+    private static MatterBlocks blocks(Full full) {
+        return new MatterBlocks() {
+            @Override public float height(float x, float z) { return 0; }
+            @Override public Dust kind(float x, float z) { return Dust.EARTH; }
+            @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+            @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { return true; }
+            @Override public boolean full(int x, int y, int z) { return y < 0 || full.at(x, y, z); }
+        };
+    }
+
+    /** Air 9 × 9 × 4 blocks under a roof 8 m thick. */
+    private static boolean room(int x, int y, int z) {
+        return Math.abs(x) <= 6 && Math.abs(z) <= 6 && y < 12 && (Math.abs(x) > 4 || Math.abs(z) > 4 || y >= 4);
+    }
+
+    private static Release ball(double x, double y, double z) {
+        return Release.of(Emitter.steady(Amounts.matter(10, 0, 0, 0), 0, 1, Shape.ball(x, y, z, 3), Dust.EARTH, 0, 1), .5, 0, .5, 0, 1);
+    }
+
+    @Test
+    void aRisingBallStaysUnderTheRoof() {
+        Release r = ball(1, 20, 0).held(blocks(MatterBlocksTest::room), .5, 0, .5);
+        assertTrue(r.y() > 2 && r.y() < 4, "at " + r.y());
+        assertEquals(10, r.amounts().soot());
+    }
+
+    @Test
+    void inTheOpenNothingMoves() {
+        for (double[] p : new double[][] {{0, 20, 0}, {5, .1, 0}, {0, 0, 0}, {3, -.5, 0}}) {
+            Release r = ball(p[0], p[1], p[2]);
+            assertEquals(r, r.held(blocks((x, y, z) -> false), .5, 0, .5));
+        }
+    }
+
+    /** The point of impact may lie a little inside the block it hit. */
+    @Test
+    void aBurstInTheFaceOfItsGroundIsFree() {
+        Release r = ball(0, 20, 0);
+        assertEquals(r, r.held(blocks((x, y, z) -> false), .5, -.02, .5));
+    }
+
+    /** The wall above a hole, a beam or an eave does not roof a cloud: the street is beside it. */
+    @Test
+    void whatStandsAloneAboveHoldsNothing() {
+        Release r = ball(0, 20, 0);
+        assertEquals(r, r.held(blocks((x, y, z) -> z == 0 && y >= 3), .5, 1.5, .5), "a wall with a hole");
+        assertEquals(r, r.held(blocks((x, y, z) -> z == 0 && y == 3), .5, 0, .5), "a beam");
+        assertTrue(r.held(blocks((x, y, z) -> y == 5 && Math.abs(x) < 20 && Math.abs(z) < 20), .5, 0, .5).y() < 5, "a hall");
+    }
+
+    @Test
+    void doorsAndWindowsLeaveItABuilding() {
+        assertEquals(MatterBlocks.WAYS, blocks(MatterBlocksTest::room).walls(.5, 0, .5));
+        assertEquals(0, blocks((x, y, z) -> false).walls(.5, 0, .5));
+        int door = blocks((x, y, z) -> room(x, y, z) && !(x > 4 && y < 2 && Math.abs(z) < 2)).walls(.5, 0, .5);
+        assertTrue(door >= MatterBlocks.INSIDE && door < MatterBlocks.WAYS, "a door: " + door);
+        assertTrue(blocks((x, y, z) -> z == 0).walls(.5, 0, 1.5) < MatterBlocks.INSIDE, "a house front");
+        assertTrue(blocks((x, y, z) -> room(x, y, z) && y < 4).walls(.5, 0, .5) < MatterBlocks.INSIDE, "the roof is gone");
+    }
+
+    /** The place of impact may lie deep in a thin floor. */
+    @Test
+    void aBurstInTheFloorKnowsItsRoom() {
+        for (double y : new double[]{-.02, -.55, -1.2}) assertEquals(MatterBlocks.WAYS, blocks(MatterBlocksTest::room).walls(.5, y, .5), "at " + y);
+    }
+
+    private static double gas(List<Release> in) { double sum = 0; for (Release r : in) sum += r.amounts().gas(); return sum; }
+
+    /** Gas waits behind closed walls and leaves over a second once they break, also when the source gives nothing any more; nothing else is touched. */
+    @Test
+    void pentGasLeavesWithTheWalls() {
+        List<Release> shut = new ArrayList<>(List.of(ball(0, 1, 0).vented(3000)));
+        double pent = Release.indoors(shut, blocks(MatterBlocksTest::room), .5, 0, .5, 0, .05), out = 0, most = 0;
+        assertEquals(3000, pent); assertEquals(0, gas(shut)); assertEquals(10, shut.getFirst().amounts().soot()); assertTrue(shut.getFirst().roofed()); assertEquals(1, shut.size());
+        int steps = 0;
+        for (; pent > 0 && steps < 200; steps++) { List<Release> none = new ArrayList<>(); pent = Release.indoors(none, blocks((x, y, z) -> false), .5, 0, .5, pent, .05); double now = gas(none); out += now; most = Math.max(most, now); }
+        assertTrue(most <= 151, "at once: " + most); assertTrue(steps < 160, "it ends"); assertTrue(out > .75 * 3000 && out <= 3000, "out: " + out);      // it cools meanwhile
+    }
+
+    /** Through a door goes what a door lets through, the rest waits, and none is lost; a fire's gas does not notice. */
+    @Test
+    void aDoorLetsLittleGasOut() {
+        MatterBlocks house = blocks((x, y, z) -> room(x, y, z) && !(x > 4 && y < 2 && z == 0)); double pent = 0, out = 0;
+        assertEquals(2, house.opening(.5, 0, .5, 1e9));
+        for (int step = 1; step <= 4; step++) {
+            List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(700), ball(0, 1, 0).vented(300)));
+            pent = Release.indoors(in, house, .5, 0, .5, pent, .05); double now = gas(in);
+            assertTrue(now <= 2 * Release.VENT * .05 + 1e-3, "out: " + now); out += now; assertEquals(1000 * step, out + pent, 80 * step); assertEquals(10, in.getFirst().amounts().soot());
+        }
+        List<Release> fire = new ArrayList<>(List.of(ball(0, 1, 0).vented(1.5)));
+        assertEquals(0, Release.indoors(fire, house, .5, 0, .5, 0, .05)); assertEquals(1.5, fire.getFirst().amounts().gas());
+    }
+
+    /** What is walled but open to the sky, or has a wide mouth, holds nothing back; the field neither. */
+    @Test
+    void anOpeningCountsByItsSize() {
+        MatterBlocks yard = blocks((x, y, z) -> Math.max(Math.abs(x), Math.abs(z)) == 11 && y < 12), shaft = blocks((x, y, z) -> Math.max(Math.abs(x), Math.abs(z)) == 4 && y < 20);
+        assertTrue(yard.walls(.5, 0, .5) >= MatterBlocks.INSIDE); assertTrue(yard.opening(.5, 0, .5, 1e9) > 250, "a courtyard: " + yard.opening(.5, 0, .5, 1e9));
+        double up = shaft.opening(.5, 0, .5, 1e9); assertTrue(up > 25 && up < 64, "a shaft of 7 m: " + up);
+        assertEquals(0, blocks(MatterBlocksTest::room).opening(.5, 0, .5, 1e9));
+        for (MatterBlocks b : List.of(yard, blocks((x, y, z) -> false))) {
+            List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(900)));
+            assertEquals(0, Release.indoors(in, b, .5, 0, .5, 0, .05)); assertEquals(900, gas(in), 1e-3); assertEquals(1, in.size());
+        }
+    }
+
+    /** Most cells are settled by the lowest and highest column under them: the bytes are those of summing every column of every cell. */
+    @Test
+    void theEstimateIsTheSumOverItsColumns() {
+        java.util.Random r = new java.util.Random(4);
+        for (int round = 0; round < 40; round++) {
+            int l = r.nextInt(MatterGrid.LEVELS), rough = r.nextInt(30), by = r.nextInt(3) - 1, seed = r.nextInt(); float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l];
+            java.util.function.IntBinaryOperator top = (x, z) -> (int) (by * 16 * t + 5 + rough * Math.sin(x * .7 + seed) * Math.cos(z * .3));
+            ByteBuffer out = ByteBuffer.allocateDirect(18 * 18 * 18 * 4).order(java.nio.ByteOrder.nativeOrder()); GameBlocks.estimate(l, 1, by, -2, top, null, out);
+            int k = GameBlocks.Columns.samples(l);
+            for (int z = 0; z < 18; z++) for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++) {
+                float low = (by * 16 + y - 1) * t, ox = 0, oy = 0, oz = 0, w = 0;
+                for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) {
+                    int here = column(top, s, k, x, z, i, j); float f = share(low, t, here);
+                    w += f; if (here <= low - Math.min(t, 1) * .5f) oy++;
+                    if (i == 0) ox += Math.min(f, share(low, t, column(top, s, k, x, z, -1, j)));
+                    if (j == 0) oz += Math.min(f, share(low, t, column(top, s, k, x, z, i, -1)));
+                }
+                int at = ((z * 18 + y) * 18 + x) * 4; String where = "level " + l + " cell " + x + " " + y + " " + z;
+                assertEquals((byte) Math.round(ox / k * 255), out.get(at), where); assertEquals((byte) Math.round(oy / (k * k) * 255), out.get(at + 1), where);
+                assertEquals((byte) Math.round(oz / k * 255), out.get(at + 2), where); assertEquals(MatterBlocks.air(w / (k * k)), out.get(at + 3), where);
+            }
+        }
+    }
+
+    private static float share(float low, float t, int top) { return Math.clamp((low + t - top) / t, 0, 1); }
+
+    /** In a house a cell whose middle block lets gas through is open, to those beside it too; every other cell is as the surfaces alone say. */
+    @Test
+    void openBlocksUnderARoofOpenTheirCells() {
+        for (int l : new int[]{0, 1, 3}) {
+            float s = MatterGrid.ACROSS[l], t = MatterGrid.UP[l]; java.util.function.IntBinaryOperator top = (x, z) -> 40 + Math.floorMod(x * 7 + z * 13, 9);
+            GameBlocks.Open open = (x, y, z) -> Math.floorMod(x * 31 + y * 17 + z * 11, 5) < 2; int by = Math.floorDiv((int) (40 / t), 16);
+            ByteBuffer in = ByteBuffer.allocateDirect(18 * 18 * 18 * 4).order(java.nio.ByteOrder.nativeOrder()), out = ByteBuffer.allocateDirect(18 * 18 * 18 * 4).order(java.nio.ByteOrder.nativeOrder());
+            GameBlocks.estimate(l, 1, by, -2, top, open, in); GameBlocks.estimate(l, 1, by, -2, top, null, out); int ways = 0;
+            for (int z = 0; z < 18; z++) for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++) {
+                int i = ((z * 18 + y) * 18 + x) * 4; String at = l + ": " + x + " " + y + " " + z;
+                if (out.getInt(i) == -1 || !way(open, s, t, by, x, y, z)) { assertEquals(out.getInt(i), in.getInt(i), at); continue; }
+                ways++; assertEquals(MatterBlocks.air(1), in.get(i + 3), at);
+                assertEquals(way(open, s, t, by, x - 1, y, z) ? -1 : out.get(i), in.get(i), at); assertEquals(way(open, s, t, by, x, y - 1, z) ? -1 : out.get(i + 1), in.get(i + 1), at); assertEquals(way(open, s, t, by, x, y, z - 1) ? -1 : out.get(i + 2), in.get(i + 2), at);
+            }
+            assertTrue(ways > 500, l + ": " + ways);
+        }
+    }
+
+    /** The block in the middle of cell (x, y, z) of brick (1, by, -2) with its apron lets gas through. */
+    private static boolean way(GameBlocks.Open open, float s, float t, int by, int x, int y, int z) {
+        return open.at((int) Math.floor((16 - .5f + x) * s), (int) Math.floor((by * 16 - .5f + y) * t), (int) Math.floor((-32 - .5f + z) * s));
+    }
+
+    /** Surface of sample (i, j) of the column of cells (x, z) of brick (1, -2), as the estimate takes it. */
+    private static int column(java.util.function.IntBinaryOperator top, float s, int k, int x, int z, int i, int j) {
+        return top.applyAsInt((int) Math.floor((16 - 2 + ((x + 1) * k + i + .5f) / k) * s), (int) Math.floor((-32 - 2 + ((z + 1) * k + j + .5f) / k) * s));
+    }
+
+    /** Surfaces read eight a frame are those read at once, and a brick is ready only when all of them are. */
+    @Test
+    void surfacesReadInPiecesAreTheSame() {
+        for (int l = 0; l < MatterGrid.LEVELS; l++) {
+            java.util.function.IntBinaryOperator land = (x, z) -> 64 + Math.floorMod(x * 7 + z * 13, 23);
+            GameBlocks.Columns whole = new GameBlocks.Columns(l, 1, -2, land), parts = new GameBlocks.Columns(l, 1, -2, land);
+            org.junit.jupiter.api.Assertions.assertTrue(whole.go(() -> false)); int frames = 1; while (!parts.go(() -> true)) frames++;
+            org.junit.jupiter.api.Assertions.assertEquals((whole.n * whole.n + 7) / 8, frames); org.junit.jupiter.api.Assertions.assertArrayEquals(whole.h, parts.h);
+            org.junit.jupiter.api.Assertions.assertArrayEquals(whole.least, parts.least); org.junit.jupiter.api.Assertions.assertArrayEquals(whole.most, parts.most);
+            org.junit.jupiter.api.Assertions.assertEquals(whole.highest, parts.highest);
+        }
+    }
+}

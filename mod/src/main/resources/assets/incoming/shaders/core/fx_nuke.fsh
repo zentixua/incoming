@@ -1,0 +1,240 @@
+#version 150
+
+#moj_import <incoming:pall.glsl>
+#moj_import <incoming:nuke.glsl>
+#moj_import <incoming:scene.glsl>
+#moj_import <incoming:see.glsl>
+
+// Nuclear light on the frame (client/fx/layer/NukePass), ONE, SRC_ALPHA over it: fireballs and Wilson clouds (fx_nuke_ball), flames of a burning city on its
+// surfaces, the balls' light on the world and in the eye, and the frame's one exposure under the flash. Blending can only attenuate: while a ball
+// lights the world the pass takes a copy of the frame and writes the whole pixel.
+
+// balls and shells before the world: light, transmittance
+uniform sampler2D Sampler0;
+// world distance behind the pixel, of the nearest see-through surface in green (SceneDepth); light and transmittance of that surface
+uniform sampler2D Sampler1;
+uniform sampler2D FxGlass;
+uniform float FxSee;
+// fire maps of two storms (pall.glsl); the frame
+uniform sampler2D Sampler3;
+uniform sampler2D Sampler4;
+uniform sampler2D Sampler9;
+uniform mat4 InvViewProj;
+uniform vec3 PallForward;
+uniform mat4 NukeAt;
+uniform mat4 NukeLook;
+uniform mat4 NukeShell;
+uniform mat4 PallFire0;
+uniform mat4 PallFire1;
+// ground zeros of the storms from the eye
+uniform vec3 PallFireAt0;
+uniform vec3 PallFireAt1;
+// outdoor air near the eye (client/fx/layer/OpenAir)
+uniform sampler3D PallOpen;
+uniform vec4 PallOpenAt;
+uniform vec3 PallOpenWrap;
+// air haze and the frame's fog: extinction, fog start and end, shape
+uniform vec4 Haze;
+// the strongest balls and caps at the eye: place from it and radius; light on a white wall at the surface, the frame's exposure in it, and the air's extinction
+uniform mat4 PallBalls;
+uniform mat4 PallBallLight;
+// light of the open sky on a white block, on screen, and Minecraft's shade of the faces
+uniform vec3 PallOpenSky;
+uniform vec4 PallFaceShade;
+// The frame's one exposure under a nuclear flash (NukeLight): x, daylight multiplier (linear) for all the vanilla frame drew; y, share of the sky's
+// daylight for the eye's veil (0: no veil); z, strength of the amber sky dome (NukeSky), whose light is the ball's and keeps its own exposure
+uniform vec4 PallFlash;
+// direction to the brightest detonation
+uniform vec3 PallAmber;
+
+out vec4 fragColor;
+
+// Share of outdoor air at p from the eye; past the window, where the ray to it leaves it: the ray goes through air, so a long adit stays closed
+float nukeOpen(vec3 p) {
+    if (PallOpenAt.w < 0.5) return 1.0;
+    vec3 e = -PallOpenAt.xyz, t = vec3(1e9);
+    if (abs(p.x) > 1e-6) t.x = (step(0.0, p.x) * PALL_OPEN_SIZE.x - e.x) / p.x;
+    if (abs(p.y) > 1e-6) t.y = (step(0.0, p.y) * PALL_OPEN_SIZE.y - e.y) / p.y;
+    if (abs(p.z) > 1e-6) t.z = (step(0.0, p.z) * PALL_OPEN_SIZE.z - e.z) / p.z;
+    vec3 q = clamp(e + p * clamp(min(min(t.x, t.y), t.z), 0.0, 1.0), vec3(0.5), PALL_OPEN_SIZE - 0.5);
+    return texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).r;
+}
+
+// Fireball world light at eye-relative p, normal n, linear, on white wall (like PallSunLight): Lambertian sphere
+// (MushroomModel.light) emits L·R²/max(d², R²), direct face-cosine beam, air-scattered light from surrounding sky,
+// and reflection from illuminated ground (nukeBallFace). No terrain/building
+// shadows: ball lights behind hills/houses equally (only slopes facing away are dark). A screen-space shadow was tried and
+// left out: it came and went as the head turned (a caster off screen casts nothing).
+vec3 ballLight(vec3 p, vec3 n) {
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+        vec4 b = PallBalls[i];
+        if (b.w <= 0.0) continue;
+        vec3 l = b.xyz - p;
+        float d2 = dot(l, l), d = sqrt(d2);
+        vec3 v = l / max(d, 1e-3);
+        float face = nukeBallFace(dot(n, v), v.y, n.y, PallBallLight[i].w * d, PALL_LAND, 1.0, 0.0);
+        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * face);
+    }
+    return sum;
+}
+
+// Burning-city surface flame at eye-relative p, dist to it, pixel width there (blocks): where burning, noise patches (houses, yards) at map-cell
+// strength, flickering; a subpixel one takes the mean patch share (no distant shimmer). Absent closer than FLAME_NEAR (F[2].w), fades in to 1.5 times it:
+// nearer it looks like paint on blocks, where real vanilla fire burns. Also uniform fire glow on the surroundings (a burning city is orange at night).
+vec3 flames(sampler2D map, vec3 at, mat4 F, vec3 p, float dist, float pixel) {
+    if (F[0].x <= 0.0) return vec3(0.0);
+    float h = p.y - at.y;
+    // world distance includes clouds: they do not burn
+    if (h < -80.0 || h > 200.0 || p.y > F[3].w - 6.0) return vec3(0.0);
+    vec2 uv = fireUv(at, F, p.xz);
+    float r = textureLod(map, uv, 0.0).r, around = textureLod(map, uv, 2.5).r;
+    if (r + around <= 1e-3) return vec3(0.0);
+    vec2 rel = p.xz - at.xz;
+    float t = F[2].z;
+    float spots = smoothstep(0.52, 0.72, nukeNoise(vec3(rel.x / 9.0, p.y / 11.0, rel.y / 9.0)));
+    spots = mix(spots, 0.3, smoothstep(4.0, 16.0, pixel));
+    float flicker = 0.55 + 0.9 * nukeNoise(vec3(rel.x / 3.0, t * 3.2, rel.y / 3.0));
+    float near = smoothstep(F[2].w, 1.5 * F[2].w, dist);
+    float e = F[2].x * min(r, 1.5) * spots * flicker;
+    vec3 hot = mix(F[3].rgb, vec3(1.0, 0.72, 0.36), clamp(e - 0.6, 0.0, 0.5));
+    return near * (hot * e + F[3].rgb * (0.12 * F[1].w * around));
+}
+
+// World pixel at full in the fireball light added on normal n, display share kept under the pall shadow: per channel relit,
+// above white toward white (PALL_CROSS; far above it washed white, pallOverWhite), no brighter
+// than 1 with the same hue
+vec3 ballLitWorld(ivec2 full, vec3 n, float kept, vec3 added) {
+    vec3 world = texelFetch(Sampler9, full, 0).rgb, open = PallOpenSky * faceShade(PallFaceShade, n);
+    // a see-through surface in front of the lit world: its own light X stays, the world behind it W = (frame − X) / T is
+    // relit and seen through it (see.glsl)
+    vec4 glass = vec4(0.0, 0.0, 0.0, 1.0);
+    if (FxSee > 0.5 && seeBehind(pallScene(texelFetch(Sampler1, full, 0).r), pallScene(texelFetch(Sampler1, full, 0).g))) {
+        glass = texelFetch(FxGlass, full, 0);
+        world = clamp((world - glass.rgb) / max(glass.a, 1.0 / 255.0), 0.0, 1.0);
+    }
+    // the world's own (daylight) light at the frame's one exposure; the ball's added light already is (§4.1)
+    kept = pallDisplay(pallLinear(kept) * PallFlash.x);
+    vec3 lit = vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g),
+            relit(world.b, kept, open.b, added.b));
+    lit += vec3(PALL_CROSS * max(dot(lit, PALL_LUMA) - 1.0, 0.0));
+    lit = pallWashWhite(lit);
+    vec3 shown = vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b));
+    // the pane's own light at the frame's flash exposure too, as on the unlit path (where the whole destination takes it)
+    return glass.rgb * pallDisplay(PallFlash.x) + glass.a * (shown / max(max(max(shown.r, shown.g), shown.b), 1.0));
+}
+
+// The amber dome's light in this direction (NukeRenderer.drawSkyGlow, same colour and falloff toward the burst), screen
+// values: alpha × colour as it was blended over the sky
+vec3 flashAmber(vec3 dir) {
+    float toward = max(dot(dir, PallAmber), 0.0);
+    return vec3(1.0, 0.55, 0.22) * (PallFlash.z * (0.2 + 0.5 * toward * toward * toward));
+}
+
+// The eye's veiling glare from each ball (DESIGN fireball-light §4.3), linear on white: Stiles–Holladay L = 10·E/θ² (θ in
+// degrees) over a white wall E/π, i.e. 31.4·F/θ² with F the ball's light at the eye at the frame's exposure; steeper beyond
+// 30°. FLASH_VEIL scales it, FLASH_VEIL_PEAK keeps it under the ball's on-screen brightness (its pattern stays readable);
+// presentation, tuned to the reference films (DESIGN fireball-light §8: the ring at 2 ball radii 1.3–2 times the sky beside
+// it, Plumbbob Priscilla 1.4–1.75, and at most half the ball, Trinity 0.15–0.33).
+const float FLASH_VEIL = 0.35;
+const float FLASH_VEIL_PEAK = 0.3;
+vec3 flashVeil(vec3 dir, float behind) {
+    vec3 veil = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+        vec4 b = PallBalls[i];
+        if (b.w <= 0.0) continue;
+        float d2 = dot(b.xyz, b.xyz), d = sqrt(d2);
+        float theta = degrees(acos(clamp(dot(dir, b.xyz / d), -1.0, 1.0)));
+        float th = max(theta, degrees(atan(b.w / d)));
+        // in the eye, so over the Wilson shell and smoke too; never over the ball's own disc (as FxBloom: no glow on the
+        // glowing body), where only what the pall lets through behind it takes it
+        float disc = degrees(atan(b.w / d));
+        float k = FLASH_VEIL * 31.4 / (th * th) * min(1.0, 30.0 / th) * max(behind, smoothstep(disc * 1.02, disc * 1.25, theta));
+        veil += PallBallLight[i].rgb * (b.w * b.w / max(d2, b.w * b.w)) * k;
+    }
+    return min(veil, vec3(FLASH_VEIL_PEAK));
+}
+
+
+void main() {
+    ivec2 size = textureSize(Sampler1, 0), full = ivec2(gl_FragCoord.xy);
+    vec4 point = InvViewProj * vec4((vec2(full) + 0.5) / vec2(size) * 2.0 - 1.0, 1.0, 1.0);
+    vec3 dir = normalize(point.xyz / point.w);
+    vec2 behindPixel = texelFetch(Sampler1, clamp(full, ivec2(0), size - 1), 0).rg;
+    float depth = pallScene(behindPixel.r), across = max(dot(dir, PallForward), 1e-3);
+    // The first-person hand under Iris (pallHand) is left as vanilla draws it, after the layer; a ball still lights it as it lights the world
+    // around: a dark hand in a world the flash made bright looked cut out of another scene.
+    bool hand = pallHand(depth), balls = PallBalls[0].w > 0.0;
+    vec4 laid = texelFetch(Sampler0, full, 0);
+    if (hand) laid = vec4(0.0, 0.0, 0.0, 1.0);
+    float behind = laid.a, dist = depth / across;
+    if (!hand && (PallFire0[0].x > 0.0 || PallFire1[0].x > 0.0)) {
+        vec4 next = InvViewProj * vec4((vec2(full) + vec2(0.5, 1.5)) / vec2(size) * 2.0 - 1.0, 1.0, 1.0);
+        float pixel = length(normalize(next.xyz / next.w) - dir), far0 = dist, far1 = dist;
+        // no world behind the pixel (past the render distance and the LODs): a burning city is seen as lights on the ground's level
+        if (depth >= 1e8) {
+            far0 = -1.0;
+            far1 = -1.0;
+            if (dir.y < -1e-4) {
+                far0 = PallFireAt0.y / dir.y;
+                far1 = PallFireAt1.y / dir.y;
+            }
+        }
+        if (far0 > 0.0) laid.rgb += flames(Sampler3, PallFireAt0, PallFire0, dir * far0, far0, pixel * far0) * laid.a;
+        if (far1 > 0.0) laid.rgb += flames(Sampler4, PallFireAt1, PallFire1, dir * far1, far1, pixel * far1) * laid.a;
+    }
+    // a ball brightens the world: the whole pixel is written, the ball and shells over the lit world
+    vec3 ballLit = vec3(0.0);
+    bool whole = false;
+    if (balls && depth < 1e8 && laid.a > 0.005) {
+        vec3 p = dir * dist, n = sceneNormal(Sampler1, InvViewProj, PallForward, full, size, p);
+        // the light falls on the world's own surface; the haze and Minecraft's fog before it hide it as they hide the surface
+        float fd = length(p);
+        if (Haze.w > 0.5) fd = max(length(p.xz), abs(p.y));
+        float seen = exp(-Haze.x * length(p)) * (1.0 - smoothstep(Haze.y, Haze.z, fd));
+        // Iris compresses hand depth: sample skylight at the eye, independently of torch/held-item light.
+        vec3 air = p - 0.5 * dir;
+        if (hand) {
+            seen = 1.0;
+            air = vec3(0.0);
+        }
+        // OpenAir carries raw skylight separately from lamps; torches cannot admit ball light through rock
+        vec3 added = ballLight(p, n) * (seen * flashOpening(nukeOpen(air)));
+        if (dot(added, PALL_LUMA) > 1e-6) {
+            ballLit = ballLitWorld(full, n, 1.0, added);
+            whole = true;
+        }
+    }
+    if (hand) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        if (whole) fragColor = vec4(ballLit, 0.0);
+        return;
+    }
+    // a see-through surface before the world: a ball or shell behind it, and the flames, are seen through it (see.glsl)
+    if (FxSee > 0.5) {
+        float pane = pallScene(behindPixel.g);
+        if (seeBehind(depth, pane)) {
+            vec4 g = texelFetch(FxGlass, full, 0), front = vec4(0.0, 0.0, 0.0, 1.0);
+            if (nukeThrough(NukeAt, NukeLook, NukeShell, dir, pane / across, false) < 0.999) front = laid;
+            laid.rgb = vec3(seeMediumLight(laid.r, laid.a, front.r, front.a, g.r, g.a),
+                    seeMediumLight(laid.g, laid.a, front.g, front.a, g.g, g.a), seeMediumLight(laid.b, laid.a, front.b, front.a, g.b, g.a));
+        }
+    }
+    if (whole) laid = vec4(laid.rgb + laid.a * ballLit, 0.0);
+    else {
+        // the vanilla frame at the flash exposure; the amber dome over the sky is ball light, so only the sky under it dims
+        float shown = pallDisplay(PallFlash.x), held = laid.a;
+        laid.a *= shown;
+        if (depth >= 1e8 && PallFlash.z > 0.004) laid.rgb += held * (1.0 - shown) * flashAmber(dir);
+    }
+    if (PallFlash.y > 0.0 && balls) {
+        vec3 veil = flashVeil(dir, behind) * PallFlash.y;
+        if (dot(veil, PALL_LUMA) > 1e-4) {
+            vec3 now = laid.rgb + laid.a * texelFetch(Sampler9, full, 0).rgb;
+            laid = vec4(pallDisplay(pallLinear(now.r) + veil.r), pallDisplay(pallLinear(now.g) + veil.g), pallDisplay(pallLinear(now.b) + veil.b), 0.0);
+            // half a screen step of noise: the wide veil's 8-bit steps would show as rings over a dark frame
+            laid.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+        }
+    }
+    fragColor = laid;
+}

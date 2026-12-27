@@ -1,9 +1,10 @@
 ---
 paths:
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/SeeThrough.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/*.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/PlainScene.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/HalfPass.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/WaterDecal.java"
-  - "mod/src/main/resources/assets/incoming/shaders/core/fx_see*"
+  - "mod/effects/src/scene/resources/assets/zentix_effects/shaders/core/scene_*"
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_half*"
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_water*"
   - "mod/src/main/resources/assets/incoming/shaders/include/see.glsl"
@@ -15,35 +16,44 @@ paths:
 
 # Effects-layer passes: see-through blocks, half resolution, water decal
 
-The layer itself: `client-fx.md`.
+The layer itself: `client-fx.md`. The distance and the see-through surfaces (`scene.view`, shaders `scene_*`) are the scene library's, so smoke behind glass or before far terrain is right without Incoming too: the plain scene (`PlainScene`) and our
+layer call the same three stages; only the player's own view captures.
 
 ## See-through blocks (`SeeThrough`, `include/see.glsl`)
 - By `AFTER_LEVEL` translucent terrain (stained glass, ice, slime, honey, water, portal) has written depth: tested
   against it the layer loses everything behind a window. Cutout blocks (glass, panes, leaves, bars) write no depth in
   their holes.
 - Fast/Fancy and Sodium: at `AFTER_BLOCK_ENTITIES` copy opaque depth and colour and clear frame alpha; at
-  `AFTER_TRANSLUCENT_BLOCKS` `fx_see` writes X = after − T·before and T into `SeeThrough.glass` (RGBA8) only where
+  `AFTER_TRANSLUCENT_BLOCKS` `scene_see` writes X = after − T·before and T into `SeeThrough.glass` (RGBA8) only where
   coverage is partial; fully covered and uncovered pixels stay (0,0,0,0) and hide the layer as on main. Fabulous copies
-  main depth at `AFTER_TRANSLUCENT_BLOCKS` and runs `fx_see` on vanilla's translucent target: by `AFTER_LEVEL` the
+  main depth at `AFTER_TRANSLUCENT_BLOCKS` and runs `scene_see` on vanilla's translucent target: by `AFTER_LEVEL` the
   transparency chain has replaced main depth, so without the copy Fabulous loses the layer's occlusion. Shader packs and
   secondary views stay `NONE` (the layer is then hidden behind translucent blocks).
 - The copies cost +0.6–0.7 ms at 2560×1600 (100 strikes): run only while the layer drew last frame, something was drawn
-  between stages (`Drawn` query) and `fx_see` found a partial pixel recently (`SURFACES` query; else every fourth frame
+  between stages (`Drawn` query) and `scene_see` found a partial pixel recently (`SURFACES` query; else every fourth frame
   looks). Queries are read when available, never waited for: a window coming into view is seen
   through within four frames.
-- `fx_depth` writes RG32F (r: what hides the layer; g: nearest surface, see-through or not) and hardware depth `hard`;
-  `FxGlass` is unit 16. One surface per pixel: behind it a fragment is T·light + opacity·X; the pall splits its medium
-  at the surface (`mediumTo`); shimmer bends only air in front; flash light relights behind as W = (frame − X)/T
+- `scene_depth` writes RG32F (r: what hides the layer; g: nearest surface, see-through or not) and hardware depth `hard`;
+  `FxGlass` is unit 16. One surface per pixel: behind it a fragment is T·light + opacity·X; shimmer bends only air in front; flash light relights behind as W = (frame − X)/T
   (`seeRelit`); probes take T; the water decal and half upsampler key on g. Exactness: `SeeThroughGlslTest`.
-- The pall composite is at 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): readers
-  use g of a distance texture they already sample; lightmap is the mushroom table's row
-  (`MushroomField.LIGHTMAP_ROW`), dust's half read one array (`DwHalfRead`).
-- Known limits: smoke between two panes takes both tints; mushroom extinction at a pane uses its mean field; a vanilla
+- A program takes at most 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): readers use g of
+  a distance texture they already sample.
+- `OpenAir` (light of sky and lamps in blocks round the eye, 160×64×160): at most `OpenAir.FILL` section reads a frame,
+  unread is open (a fresh window cost 349 ms in one frame, `OpenAirTest`). A held section whose light layer the engine
+  replaced (`OpenAir.changed`) is reread nearest first; an engine handing a new layer each read (`OpenAir.engineCopies`)
+  latches to rotation, one INFO line. Passes of one picture share it (`OpenAir.picture`: the world's stage, not the frame's
+  event, which a replay's export lacks; per view).
+- Known limits: smoke between two panes takes both tints; a vanilla
   particle drawn in front of a pane takes its tint; relight behind a pane is inferred from the composited frame (exact
-  alone, 0.30 vs 0.22 under pall or rain); two coplanar panes mix over half a half-res pixel; an opaque
-  vanilla particle behind a pane hides the layer at the pane; past 256 m the pall split shares light by extinction; a
-  pane under dense pall keeps its unattenuated X; piston-moved glass is no surface; an effect's first frame tests world
+  alone, 0.30 vs 0.22 under dust or rain); two coplanar panes mix over half a half-res pixel; an opaque
+  vanilla particle behind a pane hides the layer at the pane; a pane under dense dust
+  keeps its unattenuated X; piston-moved glass is no surface; an effect's first frame tests world
   depth. Checks: `tools/see_through_check.sh` (sandbox `pane`), `tools/see_through_gl.py`.
+
+## Rain and snow (`LateWeather`)
+- The game draws them within ten blocks of the eye and before the layer, which then hid them: a cloud stood in the rain like a picture pasted over it. While the layer draws
+  (`SeeThrough.wanted`), the game's own call is held at its head (`LevelRendererMixin`) and made after the layer. Not under a shader pack, in Fabulous graphics (its last pass leaves
+  no depth of the world) or in a camera mod's view: there smoke still covers the drops. Smoke nearer than the drops does not hide them.
 
 ## Half resolution (`HalfPass`, GPU Gems 3 ch. 23)
 - Soft quads at least `HalfPass.WIDE` (24 px) across (smoke ribbons by width, veil cells, eye glare) draw into an
@@ -58,6 +68,8 @@ The layer itself: `client-fx.md`.
   (~30–40 µs each), whole-quad decisions and per-run draw calls all cost more. `HalfPassTest` composes random tiles.
 - Cut and rectangle textures upload through an unpack buffer with new storage (from client memory: 14–18 ms a frame,
   `HalfPassUploadTest`, layer line `uploads`).
+- The game's clouds past the fog have the sky's colour, but their depth cut holes into smoke behind them: `SceneDepth.clouds`, called before `update`,
+  makes such pixels sky (not under a shader pack).
 
 ## Water decal (`WaterDecal`, `fx_water`: a nuclear wave's dark ring)
 - Full-frame pass before the quads, no hardware depth: place from `SceneDepth` and inverse matrices (distance along
@@ -69,8 +81,10 @@ The layer itself: `client-fx.md`.
   8/9) to 0.037 at the draw edge.
 - Under a shader pack (`IrisApi.isShaderPackInUse` by reflection) waves move the top: band widened `PACK_DROP` down,
   `PACK_RISE` up, `PACK_STEP` between vertices, `PACK_JITTER` for TAA jitter (`WaterDecalGlslTest`); swaying foliage still leaves rare dots; the decal darkens
-  what the pack drew. Beyond 0.8 draw distance the surface is sea level (DH draws whole-block water): sea-level beaches
-  and gullies below it darken, lakes above do not.
+  what the pack drew. Beyond 0.8 draw distance the surface is sea level (DH draws whole-block water): lakes above it take no ring.
+- A pack's TAA jitter moves a height at 900 m by ±0.2 block, more than parts water from land: a plain at sea level blinked at
+  15 Hz. Past the draw distance, and wherever the shift exceeds `SURE`, a ring lies by known water: loaded chunks block by block
+  (`NearWater`), else, near sea level, its owner's coarse map (`WaterDecal.Waters`: `PallGround`); never by height alone.
 - Ripple and foam noise is per ring from its centre (world coordinates in float lose fractions, modulo tears); foam
   streaks along the wind in the ring's polar frame with the angle in 24 world-axis sectors (camera-relative angles drag
   the pattern as the camera circles). Ring profiles: own 64×4 RGBA8 texture.

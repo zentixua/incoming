@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.base.api.WorkClock;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.server.level.ServerLevel;
@@ -25,6 +26,11 @@ final class RuinContext {
     final Detonation d;
     /** Chunk fractures: also computed by background tasks ({@link RuinWorkers}), hence shared map. */
     private final java.util.concurrent.ConcurrentHashMap<Long, Blast> blasts = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Fractures background plans are solving now, by the same key ({@link Grid#shared}). */
+    private final java.util.concurrent.ConcurrentHashMap<Long, Solving> solving = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A fracture a thread is solving from the snapshots {@code stamp}; null result: not solved, ask again. */
+    private record Solving(RuinWindow.Stamp stamp, java.util.concurrent.CompletableFuture<Blast> result) {}
 
     /**
      * Key of the shared maps ({@link #blasts}, {@link #heights}): the chunk key mixed one to one. {@code Long.hashCode}
@@ -96,8 +102,7 @@ final class RuinContext {
         ChunkShot s = shots.getAndMoveToLast(key);
         if (s == null || !s.current(c, a)) {
             RuinPlan flash = flashed.get(key);
-            // flash layer present but plan forgotten (detonation ruins forgotten/restart): snapshot fire is air
-            putShot(key, s = ChunkShot.take(c, a, flash, flash == null && a == null && FlashScorch.marked(c, d.id())));
+            putShot(key, s = ChunkShot.take(c, a, flash));
         }
         return s;
     }
@@ -165,7 +170,6 @@ final class RuinContext {
      * computed here from blocks ({@link DiskShots.Read#primed}).
      */
     void putDisk(ServerLevel level, DiskShots.Read read) {
-        NuclearWorld.get(level).materials.disk(read.pos().toLong(), read.surfaceVotes());
         long key = read.pos().toLong();
         ChunkShot now = shots.getAndMoveToLast(key);
         // shadow heights only with snapshot: retained live snapshot already captured in-memory heights
@@ -173,8 +177,7 @@ final class RuinContext {
             DiskShots.Read primed = read.primed(Blast.SERVER);
             Applied a = applied.get(key);
             RuinPlan flash = flashed.get(key);
-            // flash layer present, plan forgotten: snapshot fire is air like in-memory chunk ({@link #shot})
-            putShot(key, ChunkShot.fromDisk(primed, a, flash, flash == null && a == null && FlashScorch.marks(primed.flashLayer(), d.id())));
+            putShot(key, ChunkShot.fromDisk(primed, a, flash));
             putHeights(key, primed.motion());
         }
     }
@@ -462,8 +465,66 @@ final class RuinContext {
             ChunkPos pos = new ChunkPos(centre.x + dx, centre.z + dz);
             ChunkShot[] w = window(dx, dz);
             Blast b = ctx.blasts.get(key(pos.toLong()));
-            if (b != null && b.stamp().same(RuinWindow.Stamp.of(w))) return b;
-            b = Blast.solve(new RuinWindow(pos, minY, maxY, w, view), ctx.d, blockDamage, treeFall);
+            RuinWindow.Stamp stamp = RuinWindow.Stamp.of(w);
+            if (b != null && b.stamp().same(stamp)) return b;
+            // the server thread never waits for a background one
+            return view == Blast.SERVER ? solve(pos, w) : shared(pos, w, stamp);
+        }
+
+        /**
+         * The window's fractures for a background plan: first those no other plan is solving, then the rest. Plans of
+         * neighbouring chunks run at once, and going the same way round each solved its neighbours' fractures again.
+         */
+        void solveBlasts() {
+            for (int pass = 0; pass < 2; pass++) {
+                for (int k = 0; k < 9; k++) {
+                    int dx = k % 3 - 1, dz = k / 3 - 1;
+                    if (at(dx, dz) == null || pass == 0 && ctx.solving.containsKey(key(ChunkPos.asLong(centre.x + dx, centre.z + dz)))) continue;
+                    RuinWorkers.checkStop();
+                    blast(dx, dz);
+                }
+            }
+        }
+
+        /**
+         * Solved here, or awaited when another plan solves it from the same snapshots. A fracture waits for nothing, so
+         * neither can this.
+         */
+        private Blast shared(ChunkPos pos, ChunkShot[] w, RuinWindow.Stamp stamp) {
+            Long key = key(pos.toLong());
+            Solving mine = new Solving(stamp, new java.util.concurrent.CompletableFuture<>());
+            Solving other = ctx.solving.putIfAbsent(key, mine);
+            if (other != null) {
+                if (!other.stamp.same(stamp)) return solve(pos, w);
+                try {
+                    Blast b = other.result.get();
+                    return b != null ? b : solve(pos, w);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new java.util.concurrent.CancellationException("ruins: stopping");
+                } catch (java.util.concurrent.ExecutionException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+            Blast b = null;
+            try {
+                // solved between the look into the cache and the claim
+                b = ctx.blasts.get(key);
+                if (b == null || !b.stamp().same(stamp)) {
+                    b = null;
+                    b = solve(pos, w);
+                }
+                return b;
+            } finally {
+                ctx.solving.remove(key, mine);
+                mine.result.complete(b);
+            }
+        }
+
+        private Blast solve(ChunkPos pos, ChunkShot[] w) {
+            long t0 = System.nanoTime();
+            Blast b = Blast.solve(new RuinWindow(pos, minY, maxY, w, view), ctx.d, blockDamage, treeFall);
+            RuinCost.fracture(System.nanoTime() - t0);
             ctx.blasts.put(key(pos.toLong()), b);
             return b;
         }
@@ -509,21 +570,13 @@ final class RuinContext {
     }
 
     /**
-     * Whether a write of detonation {@code d}'s ruins or flash layer (world or LOD copy) lights block fire:
-     * {@code nuclear.fires}, and {@link Detonation#blockFire} ({@code doFireTick} at detonation: with it off the city's
-     * fire would stand forever). The client follows the same flag (the firestorm then drawn from its model), so the world
-     * and the picture agree however the rule changes later. Plans always carry their fire; the write decides
-     * ({@code ScarQueue.budget} for the world).
-     */
-    static boolean blockFires(Detonation d) {
-        return IncomingConfig.SERVER.nukeFires.get() && d.blockFire();
-    }
-
-    /**
      * Plan snapshots (server thread): radius-{@link RuinPlanner#REACH} square fully loaded. Property table
      * published after snapshots, only table read by background plan ({@code view} for server thread).
      */
     Grid grid(ServerLevel level, ChunkPos centre, boolean background) {
+        // ruined once already: its next plan needs the chunk's present blocks, which the snapshot kept for the neighbors lacks
+        ChunkShot own = shots.get(centre.toLong());
+        if (own != null && own.outlived()) dropShot(centre.toLong());
         ChunkShot[] g = new ChunkShot[Grid.SIDE * Grid.SIDE];
         for (int dz = -Grid.R; dz <= Grid.R; dz++) {
             for (int dx = -Grid.R; dx <= Grid.R; dx++) g[(dz + Grid.R) * Grid.SIDE + dx + Grid.R] = shot(level, centre.x + dx, centre.z + dz);
@@ -591,8 +644,10 @@ final class RuinContext {
     static final int TASK_AGE_LIMIT = 600;
 
     private final Long2ObjectOpenHashMap<Task> tasks = new Long2ObjectOpenHashMap<>();
-    /** Chunks whose background plan failed, stalled or stale at replacement ({@link #planOnServer}): plan on server thread. */
+    /** Chunks whose background plan failed, stalled or stale at replacement twice ({@link #stale}): plan on server thread. */
     private final LongOpenHashSet failed = new LongOpenHashSet();
+    /** Chunks whose background plan was stale at replacement once ({@link #stale}). */
+    private final LongOpenHashSet staleOnce = new LongOpenHashSet();
     private int failures;
 
     /**
@@ -632,6 +687,7 @@ final class RuinContext {
         tasks.put(key, new Task(RuinWorkers.submit(() -> {
             RuinWorkers.checkStop();
             long t1 = System.nanoTime();
+            g.solveBlasts();
             Collapse c = Collapse.solve(g);
             long t2 = System.nanoTime();
             RuinWorkers.checkStop();
@@ -703,12 +759,12 @@ final class RuinContext {
     }
 
     /**
-     * Background plan stale at replacement, plan-position blocks changed during build (server thread): fresh
-     * plan from current chunk on server thread. New snapshot plan could stale again (redstone clock,
-     * Create mechanism), leaving chunk awaiting ruins indefinitely.
+     * Background plan stale at replacement, plan-position blocks changed during build (server thread): once more in the
+     * background (a dense city chunk takes tens of milliseconds, a whole tick on the server thread). Stale again
+     * (redstone clock, Create mechanism), it could go on so indefinitely: plan from current chunk on server thread.
      */
-    void planOnServer(long chunk) {
-        failed.add(chunk);
+    void stale(long chunk) {
+        if (!staleOnce.add(chunk)) failed.add(chunk);
     }
 
     /**
@@ -804,6 +860,14 @@ final class RuinContext {
         planned.add(pos.toLong());
         forget(pos, 1, this::plannedOrNever, k -> blasts.remove(key(k)));
         forget(pos, RuinPlanner.REACH, this::plannedOrNever, this::dropShot);
+    }
+
+    /** Before a chunk's ruins (server thread): its cached snapshot if valid, to stay so ({@link ChunkShot#ruinedBy}). */
+    @Nullable
+    ChunkShot validShot(LevelChunk chunk) {
+        long key = chunk.getPos().toLong();
+        ChunkShot s = shots.get(key);
+        return s != null && s.current(chunk, applied.get(key)) ? s : null;
     }
 
     /**

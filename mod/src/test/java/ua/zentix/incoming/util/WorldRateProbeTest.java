@@ -1,6 +1,7 @@
 package ua.zentix.incoming.util;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.WorldClock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

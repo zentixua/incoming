@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import ua.zentix.base.api.SiteAir;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.fx.BlastSource;
@@ -8,7 +9,7 @@ import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.util.Air;
+import ua.zentix.base.api.Air;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -21,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HazeTest {
     /** Pixel with field of view 70° vertically and 1080 lines, rad. */
     static final double PIXEL = Math.toRadians(70) / 1080;
-    private static final CloudModel DRONE = new CloudModel(BlastSource.of(WeaponType.DRONE, false), CloudModel.Air.STANDARD);
+    private static final CloudModel DRONE = new CloudModel(BlastSource.of(WeaponType.DRONE, false), SiteAir.STANDARD);
 
     static HeatPass.Frame frame(double pixel) {
         HeatPass.Frame f = new HeatPass.Frame();
@@ -50,7 +51,7 @@ class HazeTest {
      */
     @Test
     void fireBallAndJetShimmerOnScreen() {
-        FirePlume fire = new FirePlume(6, FirePlume.CALM, 3);
+        FirePlume fire = new FirePlume(6);
         Flame boost = booster();
         for (double d : new double[]{20, 50, 100}) {
             HeatPass.Frame f = frame(PIXEL);

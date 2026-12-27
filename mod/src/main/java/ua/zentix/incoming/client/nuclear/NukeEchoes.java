@@ -1,7 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
-import ua.zentix.incoming.client.sound.BlastEchoes;
-import ua.zentix.incoming.client.sound.TerrainEcho;
+import ua.zentix.scene.sound.BlastEchoes;
+import ua.zentix.scene.sound.TerrainEcho;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.registry.ModSounds;
 

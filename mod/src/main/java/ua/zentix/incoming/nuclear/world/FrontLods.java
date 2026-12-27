@@ -68,10 +68,10 @@ final class FrontLods {
          */
         boolean ruined, lights, ruins, lit, dark;
         long bytes;
+        /** How much of the skyline the ruins take away, blocks ({@link RuinPlan#lowered}). */
+        int lowered;
         /** Front arrival at chunk midpoint ({@link ScarQueue#due}); 0 before detonation. */
         long due;
-        /** The copy lights block fire ({@link #fires}); one built before the detonation that chose otherwise is dropped. */
-        boolean fires;
 
         Copy(int index) {
             this.index = index;
@@ -79,7 +79,7 @@ final class FrontLods {
     }
 
     /** Ready background copy: copy null if build failed (absent on disk, stale plan). */
-    private record Built(long chunk, int index, @Nullable ProtoChunk copy, boolean ruined, int[] lamps, long bytes) {}
+    private record Built(long chunk, int index, @Nullable ProtoChunk copy, boolean ruined, int[] lamps, long bytes, int lowered) {}
 
     private final int strike;
     /** Per-preparation clock; tests advance send cost without depending on CI scheduling pauses. */
@@ -174,6 +174,7 @@ final class FrontLods {
             c.lamps = b.lamps;
             c.ruined = b.ruined;
             c.bytes = b.bytes;
+            c.lowered = b.lowered;
             readyBytes += b.bytes;
             if (d != null) schedule.add(b.chunk, sendAt(b.chunk));
         }
@@ -191,17 +192,8 @@ final class FrontLods {
         }
     }
 
-    /**
-     * Whether copies light block fire: the detonation's choice ({@link RuinContext#blockFires}); before it, the rule now
-     * (a copy that turns out different is dropped at {@link #handOff}).
-     */
-    private boolean fires(ServerLevel level) {
-        return d != null ? RuinContext.blockFires(d) : IncomingConfig.SERVER.nukeFires.get() && ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level);
-    }
-
     /** Read new copies in queue order while capacity, reads and background pool available. */
     private void start(ServerLevel level, Long2ObjectOpenHashMap<RuinPlan> plans, long room, long now) {
-        boolean fires = fires(level);
         for (int started = 0; next < candidates.size() && started < PER_TICK && built.pending() < READS && bytes() + READ_BYTES <= room; ) {
             // after detonation use at most half pool: player-chunk ruins more important
             if (!RuinWorkers.admit(RuinWorkers.Priority.FAR) || d != null && RuinWorkers.inFlight() >= RuinWorkers.capacity() / 2) return;
@@ -214,24 +206,23 @@ final class FrontLods {
             if (plan == null || copies.containsKey(chunk) || FarLods.inWorld(level, chunk) || !FarLods.nearPlayer(level, chunk)
                     || d != null && ScarQueue.due(d, new ChunkPos(chunk)) - now <= DhUpdates.LEAD) continue;
             Copy c = new Copy(index);
-            c.fires = fires;
             if (d != null) c.due = ScarQueue.due(d, new ChunkPos(chunk));
             copies.put(chunk, c);
             started++;
             if (format == null) format = DiskShots.Format.of(level);
             DiskShots.Format f = format;
-            DiskShots.readSections(f, new ChunkPos(chunk)).thenApply(s -> build(f, s, plan, fires, index))
-                    .exceptionally(e -> new Built(chunk, index, null, false, NO_LAMPS, 0)).thenAccept(built.expect());
+            DiskShots.readSections(f, new ChunkPos(chunk)).thenApply(s -> build(f, s, plan, index))
+                    .exceptionally(e -> new Built(chunk, index, null, false, NO_LAMPS, 0, 0)).thenAccept(built.expect());
         }
     }
 
     /** Chunk copy with plan ruins and lit-lamp positions (background thread). */
-    private static Built build(DiskShots.Format f, DiskShots.Sections s, RuinPlan plan, boolean fires, int index) {
-        FarLods.Built b = FarLods.build(f, s, plan, fires, false, false);
-        if (b.copy() == null) return new Built(b.chunk(), index, null, false, NO_LAMPS, 0);
+    private static Built build(DiskShots.Format f, DiskShots.Sections s, RuinPlan plan, int index) {
+        FarLods.Built b = FarLods.build(f, s, plan, false, false);
+        if (b.copy() == null) return new Built(b.chunk(), index, null, false, NO_LAMPS, 0, 0);
         LevelChunkSection[] sections = b.copy().getSections();
         int[] lamps = ChunkLights.litLamps(sections);
-        return new Built(b.chunk(), index, b.copy(), b.ruined(), lamps, bytes(sections) + 4L * lamps.length);
+        return new Built(b.chunk(), index, b.copy(), b.ruined(), lamps, bytes(sections) + 4L * lamps.length, plan.lowered());
     }
 
     /** Copy memory, bytes: section palettes (estimated like {@code ChunkShot}) and chunk-copy object. */
@@ -249,19 +240,6 @@ final class FrontLods {
      */
     void handOff(ServerLevel level, Detonation d) {
         this.d = d;
-        // copies built while the rule said otherwise (doFireTick changed during flight): FarLods sends them after the wave
-        boolean fires = fires(level);
-        LongArrayList stale = new LongArrayList();
-        for (var e : copies.long2ObjectEntrySet()) {
-            Copy c = e.getValue();
-            if (c.fires != fires && (c.state == READY || c.state == BUILDING)) stale.add(e.getLongKey());
-        }
-        for (long chunk : stale) {
-            Copy c = copies.get(chunk);
-            drop(chunk, c);
-            giveBack(level, chunk, c);
-            abandoned++;
-        }
         int ready = 0, building = 0;
         for (int i = 0; i < next; i++) {
             long chunk = candidates.getLong(i);
@@ -289,11 +267,21 @@ final class FrontLods {
         return Math.max(d.gameTime(), due - DhUpdates.LEAD);
     }
 
+    /** How large a section's change looks to the nearest player: its tallest loss over the distance. A tower far off goes ahead of a garden wall, or it stands whole behind the wave for seconds. */
+    private double seen(ServerLevel level, LongArrayList section) {
+        double most = 0;
+        for (int i = 0; i < section.size(); i++) {
+            Copy c = copies.get(section.getLong(i));
+            if (c != null && c.lowered > 0) most = Math.max(most, c.lowered / Math.max(1, FarLods.nearest(level, section.getLong(i))));
+        }
+        return most;
+    }
+
     /** Send due sections whole to DH while DH window/tick time remain (first always if window available). */
     private void release(ServerLevel level, long now) {
         long until = sendTime.getAsLong() + SEND_NANOS;
         boolean first = true;
-        for (LongArrayList section; (section = schedule.head(now)) != null; first = false) {
+        for (LongArrayList section; (section = schedule.head(now, chunks -> seen(level, chunks))) != null; first = false) {
             if (!first && sendTime.getAsLong() >= until || section.size() > DhUpdates.heldRoom(level)) return;
             long[] chunks = section.toLongArray();
             schedule.pop();
@@ -329,7 +317,7 @@ final class FrontLods {
             counting = true;
         }
         // same chunk just sent via another DH path: DH would skip copy, retry next tick
-        if (!DhUpdates.sendHeld(level, c.chunk)) {
+        if (!DhUpdates.sendHeld(level, c.chunk, c.due)) {
             schedule.add(chunk, now + 1);
             return;
         }

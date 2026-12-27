@@ -25,7 +25,7 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   an empty map). Pre-1.18 or wrong-length maps are unknown terrain; `below_zero_retrogen` alone is fine. A failure is
   `UNKNOWN` for `RETRY_TICKS`, no WARN per tick; an I/O error is not an absent chunk. A disk read creates an empty region
   file, as vanilla does.
-- Sea level is `Terrain.sea(level)` (client: `S2C.SeaLevel`, resent for mid-session Flashback recordings); every height
+- Sea level is `Sea.of(level)` (base library; client: the server's word, resent for mid-session Flashback recordings); every height
   above sea starts there. `Air.SEA` only for level-free laws (`SeaLevelTest` counts its uses).
 - World wind changes on game ticks (`Wind.DAY`), not the world's day (not physical, guide `not-physical.md`): a sleep or
   `/time` jump would swing smoke, plumes and fallout at once (`WindTest.windStaysOnGameTicks`).
@@ -41,7 +41,7 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   holder).
 - `ArrivalTickets` load below any area centre, run only while the dimension has area requests, and drop once players'
   own tickets hold the place or after `LIFESPAN`. Respawn: ticket at the respawn destination (not the death dimension)
-  on death, leased by the dead player's tick; none for a bed on a Sable craft (`SubLevels.inPlotGrid`). A teleport of
+  on death, leased by the dead player's tick; none for a bed on a Sable craft (`Craft.inPlotGrid`). A teleport of
   ≥ `JUMP` chunks gets an arrival ticket, else vanilla's revived unload tasks spin `processUnloads` to its deadline.
 - Never change the block-entity ticking rule (Artem: the mod does not change the game or other mods globally). The
   one-pass ticker removal (`mixin/level/BlockEntityTickerRemovalMixin`, `work.md`) keeps the same ticks. Lithium

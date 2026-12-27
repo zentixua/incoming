@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "level.BlockEntityTickerRemovalMixin",
+    "level.AutosavePaceMixin",
     "net.PlayerChunkSenderMixin",
     "sable.SubLevelSplitGuardMixin"
   ],
@@ -12,7 +13,9 @@
     "defaultRequire": 0
   },
   "client": [
+    "client.ChunkMarksMixin",
     "client.ClientTimerMixin",
+    "client.LightSourcesMixin",
     "client.NeoServerTimeMixin",
     "client.ServerTimeMixin",
     "level.ClientBlockChangeMixin",

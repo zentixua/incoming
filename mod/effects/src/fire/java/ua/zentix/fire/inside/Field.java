@@ -1,0 +1,740 @@
+package ua.zentix.fire.inside;
+
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Comparator;
+import java.util.List;
+import java.util.PriorityQueue;
+import java.util.Set;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.ChunkWatchEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Unopened;
+import ua.zentix.base.api.Wind;
+import ua.zentix.base.api.WorkBudget;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.fire.law.Cell;
+import ua.zentix.fire.law.Fire;
+import ua.zentix.fire.law.Place;
+import ua.zentix.fire.law.Stuff;
+
+/** The fires of one world as one law: its blocks, its clock, who lit what, and what comes of it. Server thread. */
+public final class Field implements Place, Fire.Told {
+    /** Ticks between two steps; the longest step, s: a server that is behind burns slower, it never skips. */
+    private static final int EVERY = 10;
+    private static final double LONGEST = 1.2;
+    /** Heat on a surface that does what a touching flame does in a second, J/m² (game number: near the 30 kW/m² that light wood in seconds). */
+    private static final double TOUCH = 40e3;
+    /** The fires of nobody: read from a save that names a cause no more. */
+    private static final Cause NOBODY = new Cause(new UUID(0, 0), Base.id("fire"), null, null, WorldRules.ALL);
+
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
+    /** Lives with its world; what must outlive it is in {@link Burnt}. */
+    private static final Supplier<AttachmentType<Field>> FIELD = ATTACHMENTS.register("fires", () -> AttachmentType.builder(h -> new Field((ServerLevel) h)).build());
+
+    private final ServerLevel level;
+    private final Fire fire;
+    private final List<Cause> causes = new ArrayList<>(List.of(NOBODY));
+    private final Map<UUID, Integer> numbers = new HashMap<>();
+    /** One for a cause: a chunk that refused it refuses it to the end. */
+    private final Int2ObjectOpenHashMap<BlockWriter> writers = new Int2ObjectOpenHashMap<>();
+    /** Fuel that was poured and has not asked the claims yet. */
+    private final LongOpenHashSet poured = new LongOpenHashSet();
+    /** Protected places: they do not burn. */
+    private final LongOpenHashSet refused = new LongOpenHashSet();
+    /** What a piece in the air carries, by its cause and the place it left. */
+    private final Map<UUID, Long2ObjectLinkedOpenHashMap<Cell>> aloft = new HashMap<>();
+
+    // ---- written down in a step ----
+    private final Long2ObjectLinkedOpenHashMap<Cell> gone = new Long2ObjectLinkedOpenHashMap<>();
+    private final LongOpenHashSet looks = new LongOpenHashSet();
+    private final List<Cell> news = new ArrayList<>();
+    /** What was told of a block's strength and char, in tenths. */
+    private final Long2ObjectLinkedOpenHashMap<int[]> said = new Long2ObjectLinkedOpenHashMap<>();
+    private long last;
+    /** Asked for by {@link #out}. */
+    private boolean out;
+    /** Burnt through and not yet out of the world: a step goes on when all of it is. */
+    private final ArrayDeque<Cell> due = new ArrayDeque<>();
+    /** Blocks taken out in one unit of work. */
+    private static final int PORTION = 64;
+
+    // the chunk asked last: a law asks for neighbours
+    private @Nullable LevelChunk chunk;
+    private long chunkAt = Long.MAX_VALUE;
+    /** Chunks that can be changed: those round them are in memory too. Null: not now. Good for one unit of work. */
+    private final Long2ObjectOpenHashMap<LevelChunk> open = new Long2ObjectOpenHashMap<>();
+    private @Nullable LevelChunk opened;
+    private long openedAt = Long.MAX_VALUE;
+    private final BlockPos.MutableBlockPos spot = new BlockPos.MutableBlockPos();
+
+    private Field(ServerLevel level) {
+        this.level = level;
+        fire = new Fire(this, this, level.getSeed());
+        last = level.getGameTime();
+    }
+
+    public static Field of(ServerLevel level) {
+        return level.getData(FIELD);
+    }
+
+    static @Nullable Field there(ServerLevel level) {
+        return level.hasData(FIELD) ? level.getData(FIELD) : null;
+    }
+
+    public static void register(IEventBus bus) {
+        ATTACHMENTS.register(bus);
+        Stuffs.register();
+        WorkBudget.lane(Base.id("fire"), 100, .25, Field::work);
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
+            if (e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c && c.hasData(Burnt.TYPE)) of(l).loaded(c);
+        });
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
+            if (e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c && there(l) != null) of(l).unloaded(c);
+        });
+        NeoForge.EVENT_BUS.addListener((ChunkWatchEvent.Sent e) -> {
+            if (e.getChunk().hasData(Burnt.TYPE)) of(e.getLevel()).show(e);
+        });
+    }
+
+    // ---- what is asked and done ----
+
+    public void light(BlockPos at, Cause cause) {
+        if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
+        fresh();
+        fire.off = false;
+        if (ready(at.getX(), at.getZ()) != null) {
+            fire.light(at.getX(), at.getY(), at.getZ(), number(cause));
+            return;
+        }
+        // the law cannot look round it yet: it stands lit until it can
+        LevelChunk in = chunk(at.getX(), at.getZ());
+        Stuff s = in == null || fire.at(at.getX(), at.getY(), at.getZ()) != null ? Stuff.AIR : Stuffs.of(in.getBlockState(at));
+        if (!s.fuel()) return;
+        fire.put(new Cell.Saved(at.getX(), at.getY(), at.getZ(), s, s == Stuff.LEAVES || s == Stuff.GRASS, Cell.Stage.BURNS, 1, 1, 0, 0, 0, 1, number(cause)));
+        changed(fire.at(at.getX(), at.getY(), at.getZ()));
+        show();
+    }
+
+    public void gust(LevelChunk in, Predicate<BlockPos> stays) {
+        if (!in.hasData(Burnt.TYPE)) return;
+        fresh();
+        for (Cell c : List.copyOf(in.getData(Burnt.TYPE).cells.values())) {
+            BlockPos at = new BlockPos(c.x, c.y, c.z);
+            if (!c.stuff.fits(Stuffs.of(in.getBlockState(at)))) {
+                // one that burnt through is the law's no more, only on its way out of the world
+                if (fire.take(c.x, c.y, c.z) == null) forgotten(c);
+                gone.remove(at.asLong());
+            } else if (c.stage() == Cell.Stage.BURNS && !stays.test(at)) {
+                fire.out(c.x, c.y, c.z);
+            }
+        }
+        if (!fire.busy()) show();
+    }
+
+    public static boolean touched(LevelChunk in) {
+        return in.hasData(Burnt.TYPE);
+    }
+
+    public static boolean consumes(BlockState block) {
+        Stuff s = Stuffs.of(block);
+        return s.fuel() || s == Stuff.GLASS;
+    }
+
+    public void warm(BlockPos at, double seconds, Cause cause) {
+        if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
+        fresh();
+        fire.off = false;
+        Stuff s = at(at.getX(), at.getY(), at.getZ());
+        // the stone round a hearth is nothing to keep a cell for
+        if (s != null && s.fuel()) fire.warm(at.getX(), at.getY(), at.getZ(), seconds, number(cause));
+    }
+
+    /** Whether a flame has something left to burn there; so it is said too where it cannot be told now. */
+    public boolean fuel(BlockPos at) {
+        fresh();
+        Stuff s = at(at.getX(), at.getY(), at.getZ());
+        if (s == null) return true;
+        Cell c = fire.at(at.getX(), at.getY(), at.getZ());
+        return s.fuel() && (c == null || c.stage() != Cell.Stage.BURNT);
+    }
+
+    public void douse(BlockPos at, double radius, double water) {
+        fresh();
+        int r = Mth.ceil(radius);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-r, -r, -r), at.offset(r, r, r)))
+            if (p.distSqr(at) <= radius * radius && fire.at(p.getX(), p.getY(), p.getZ()) != null) fire.douse(p.getX(), p.getY(), p.getZ(), water);
+    }
+
+    /** A puff of wind, m round. */
+    void puff(BlockPos at, int radius) {
+        fresh();
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-radius, -radius, -radius), at.offset(radius, radius, radius)))
+            if (p.distSqr(at) <= radius * radius) fire.puff(p.getX(), p.getY(), p.getZ());
+        if (!fire.busy()) show();
+    }
+
+    /** All of it goes out with the next step, which also tells the players. */
+    public void out() {
+        out = true;
+    }
+
+    public boolean burns(BlockPos at) {
+        Cell c = fire.at(at.getX(), at.getY(), at.getZ());
+        return c != null && c.stage() == Cell.Stage.BURNS;
+    }
+
+    public double smoke(Vec3 at) {
+        return fire.smoke(at.x, at.y, at.z);
+    }
+
+    /** Whether anything burns or fills with smoke. */
+    boolean lives() {
+        return fire.lives();
+    }
+
+    public void heat(Heat heat, Cause cause) {
+        if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
+        fresh();
+        fire.off = false;
+        // a cause gets its number only with what it warms: most explosions reach nothing that burns, and a number is kept while the world runs
+        switch (heat) {
+            case Heat.Pulse p -> pulse(p, cause);
+            case Heat.Fall f -> fall(f, cause);
+        }
+    }
+
+    private void pulse(Heat.Pulse p, Cause cause) {
+        BlockPos at = BlockPos.containing(p.at());
+        int r = Mth.ceil(Math.min(p.reach(), 16));
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-r, -r, -r), at.offset(r, r, r))) {
+            Stuff s = at(q.getX(), q.getY(), q.getZ());
+            if (s == null || !s.fuel()) continue;
+            Vec3 middle = Vec3.atCenterOf(q);
+            double touch = p.on(middle.distanceTo(p.at())) / TOUCH;
+            if (touch < .2 || !sees(p.at(), middle, q)) continue;
+            // uneven, as splinters and grain are: some of what stands at the same distance catches, some chars
+            fire.warm(q.getX(), q.getY(), q.getZ(), touch * (.3 + 1.4 * RandomSource.create(q.asLong()).nextDouble()), number(cause));
+        }
+    }
+
+    /** Nothing that shuts between; {@code to} itself does not count. */
+    private boolean sees(Vec3 from, Vec3 to, BlockPos end) {
+        Vec3 way = to.subtract(from);
+        int n = Mth.ceil(way.length() * 2);
+        for (int i = 1; i < n; i++) {
+            int x = Mth.floor(from.x + way.x * i / n), y = Mth.floor(from.y + way.y * i / n), z = Mth.floor(from.z + way.z * i / n);
+            if (x == end.getX() && y == end.getY() && z == end.getZ()) return true;
+            Stuff s = at(x, y, z);
+            if (s == null || s == Stuff.STONE || s == Stuff.LOG || s == Stuff.BOARDS) return false;
+        }
+        return true;
+    }
+
+    /** Burning things land on what is highest under them. */
+    private void fall(Heat.Fall f, Cause cause) {
+        if (f.fuel() == Heat.Fuel.LIQUID) {
+            pool(f, cause);
+            return;
+        }
+        RandomSource random = RandomSource.create(BlockPos.containing(f.at()).asLong());
+        int n = Mth.clamp(Mth.ceil(f.kg() * (f.fuel() == Heat.Fuel.CHARGE ? 4 : 2)), 1, 64);
+        for (int i = 0; i < n; i++) {
+            double way = random.nextDouble() * Math.PI * 2, far = f.spread() * Math.sqrt(random.nextDouble());
+            int x = Mth.floor(f.at().x + Math.cos(way) * far), z = Mth.floor(f.at().z + Math.sin(way) * far), y = Mth.floor(f.at().y) + 1;
+            for (int k = 0; k < 5; k++, y--) {
+                Stuff s = at(x, y, z);
+                if (s == null || s == Stuff.WATER) break;
+                if (s == Stuff.AIR) continue;
+                fire.warm(x, y, z, f.fuel() == Heat.Fuel.EMBERS ? 6 : 20, number(cause));
+                break;
+            }
+        }
+    }
+
+    /** kg of a thin layer of fuel on the ground that burn on a square metre in a second: petrol, a fifth of a deep pool's (Babrauskas; Mealy 2011). */
+    private static final double LAYER = .011;
+
+    /** Fuel falls to what is under it, runs down and lies on as many places as it was strewn over: the fewer there are, the longer each burns. */
+    private void pool(Heat.Fall f, Cause cause) {
+        int x = Mth.floor(f.at().x), y = Mth.floor(f.at().y), z = Mth.floor(f.at().z);
+        // it may be told from inside the block that was hit
+        for (int k = 0; k < 2 && at(x, y, z) != Stuff.AIR; k++) y++;
+        // and it floats
+        for (int k = 0; k < 64 && at(x, y, z) == Stuff.WATER; k++) y++;
+        if (at(x, y, z) != Stuff.AIR) return;
+        y = lands(x, y, z);
+        if (y == Integer.MIN_VALUE) return;
+        int most = Mth.clamp((int) Math.round(Math.PI * f.spread() * f.spread()), 1, 256);
+        int x0 = x, z0 = z;
+        PriorityQueue<int[]> edge = new PriorityQueue<>(Comparator.<int[]>comparingInt(p -> p[1]).thenComparingInt(p -> (p[0] - x0) * (p[0] - x0) + (p[2] - z0) * (p[2] - z0)));
+        LongOpenHashSet seen = new LongOpenHashSet();
+        List<int[]> lies = new ArrayList<>();
+        edge.add(new int[]{x, y, z});
+        seen.add(BlockPos.asLong(x, y, z));
+        while (!edge.isEmpty() && lies.size() < most) {
+            int[] p = edge.poll();
+            lies.add(p);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int a = p[0] + d[0], c = p[2] + d[1], b = p[1];
+                // splashes reach a step up
+                if (at(a, b, c) != Stuff.AIR) b++;
+                if (at(a, b, c) != Stuff.AIR || (b = lands(a, b, c)) == Integer.MIN_VALUE || !seen.add(BlockPos.asLong(a, b, c))) continue;
+                edge.add(new int[]{a, b, c});
+            }
+        }
+        double seconds = f.kg() / (LAYER * lies.size());
+        for (int i = 0; i < lies.size(); i++) {
+            int[] p = lies.get(i);
+            poured.add(BlockPos.asLong(p[0], p[1], p[2]));
+            // the edge is thin and goes out first
+            fire.pour(p[0], p[1], p[2], seconds * (1.2 - .4 * (i + .5) / lies.size()), number(cause));
+        }
+    }
+
+    /** Height of the air over what is under a place; none within reach: the least int. */
+    private int lands(int x, int y, int z) {
+        for (int k = 0; k < 64; k++, y--) {
+            Stuff under = at(x, y - 1, z);
+            if (under == null) break;
+            if (under != Stuff.AIR) return y;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    public void moved(BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
+        var carried = aloft.get(cause.event());
+        if (to != null) {
+            Cell c = carried == null ? null : carried.remove(from.asLong());
+            if (c != null) {
+                fresh();
+                fire.lay(to.getX(), to.getY(), to.getZ(), c);
+            }
+        } else if (piece < 0) {
+            if (carried != null) carried.remove(from.asLong());
+        } else {
+            Cell c = fire.take(from.getX(), from.getY(), from.getZ());
+            if (c != null) {
+                aloft.computeIfAbsent(cause.event(), k -> new Long2ObjectLinkedOpenHashMap<>()).put(from.asLong(), c);
+                return;
+            }
+        }
+        if (carried != null && carried.isEmpty()) aloft.remove(cause.event());
+    }
+
+    private int number(Cause cause) {
+        return numbers.computeIfAbsent(cause.event(), k -> {
+            causes.add(cause);
+            return causes.size() - 1;
+        });
+    }
+
+    // ---- the law's world ----
+
+    @Override
+    public boolean spreads(int by) {
+        Cause cause = causes.get(by);
+        return Consequences.of(cause).spreads(cause);
+    }
+
+    /** Asked anew by everyone who comes from outside: a chunk may have gone since. */
+    private void fresh() {
+        chunkAt = openedAt = Long.MAX_VALUE;
+        open.clear();
+    }
+
+    /** Null where a change could not be written now: there the fire waits. */
+    private @Nullable LevelChunk ready(int x, int z) {
+        long at = ChunkPos.asLong(x >> 4, z >> 4);
+        if (at == openedAt) return opened;
+        openedAt = at;
+        if (open.containsKey(at)) return opened = open.get(at);
+        opened = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        for (int i = -1; i <= 1 && opened != null; i++) for (int k = -1; k <= 1; k++) if (level.getChunkSource().getChunkNow((x >> 4) + i, (z >> 4) + k) == null) opened = null;
+        open.put(at, opened);
+        return opened;
+    }
+
+    private @Nullable LevelChunk chunk(int x, int z) {
+        long at = ChunkPos.asLong(x >> 4, z >> 4);
+        if (at != chunkAt) {
+            chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+            chunkAt = at;
+        }
+        return chunk;
+    }
+
+    @Override
+    public @Nullable Stuff at(int x, int y, int z) {
+        LevelChunk c = ready(x, z);
+        if (c == null) return null;
+        Stuff s = Stuffs.of(c.getBlockState(spot.set(x, y, z)));
+        if (!s.fuel() && s != Stuff.GLASS) return s;
+        long key = BlockPos.asLong(x, y, z);
+        return !gone.isEmpty() && gone.containsKey(key) ? Stuff.AIR : !refused.isEmpty() && refused.contains(key) ? Stuff.STONE : s;
+    }
+
+    /** Rain and heat of the biome: a savanna is dry, a jungle wet (game numbers). */
+    @Override
+    public double damp(int x, int y, int z, double common) {
+        var climate = level.getBiome(spot.set(x, y, z)).value().getModifiedClimateSettings();
+        return Math.clamp(.1 + .8 * climate.downfall() - (climate.temperature() > 1.5 ? .2 : 0), 0, 1);
+    }
+
+    @Override
+    public boolean rains(int x, int y, int z) {
+        return level.getBiome(spot.set(x, y, z)).value().getPrecipitationAt(spot) == Biome.Precipitation.RAIN;
+    }
+
+    /** Stays among the chunk's cells until its block is out of the world: a save in between must not bring it back whole. */
+    @Override
+    public void gone(Cell c) {
+        long key = BlockPos.asLong(c.x, c.y, c.z);
+        gone.put(key, c);
+        LevelChunk in = chunk(c.x, c.z);
+        if (in != null) in.getData(Burnt.TYPE).cells.put(key, c);
+    }
+
+    /** Another block stands there than the one that burnt: it is new. */
+    void another(BlockPos at, BlockState now) {
+        Cell c = fire.at(at.getX(), at.getY(), at.getZ());
+        if (c == null || c.stuff.fits(Stuffs.of(now))) return;
+        fresh();
+        fire.take(at.getX(), at.getY(), at.getZ());
+        if (!fire.busy()) show();
+    }
+
+    @Override
+    public void changed(Cell c) {
+        LevelChunk in = chunk(c.x, c.z);
+        if (in == null) return;
+        long key = BlockPos.asLong(c.x, c.y, c.z);
+        Burnt b = in.getData(Burnt.TYPE);
+        b.causes = causes;
+        b.cells.put(key, c);
+        looks.add(key);
+        if (c.stage() == Cell.Stage.BURNS || c.stage() == Cell.Stage.BURNT) news.add(c);
+    }
+
+    @Override
+    public void forgotten(Cell c) {
+        long key = BlockPos.asLong(c.x, c.y, c.z);
+        said.remove(key);
+        LevelChunk in = chunk(c.x, c.z);
+        // one that goes with its chunk stays in the chunk's own list, to be saved with it
+        if (in == null || !in.hasData(Burnt.TYPE) || leaving) return;
+        if (in.getData(Burnt.TYPE).cells.remove(key) != null) looks.add(key);
+    }
+
+    // ---- chunks come and go ----
+    private boolean leaving;
+
+    private void loaded(LevelChunk c) {
+        Burnt b = c.getData(Burnt.TYPE);
+        Burnt.Read read = b.read;
+        if (read == null) return;
+        b.read = null;
+        b.causes = causes;
+        int[] by = read.causes().stream().mapToInt(x -> x == null ? 0 : number(x)).toArray();
+        chunk = c;
+        chunkAt = c.getPos().toLong();
+        for (Cell.Saved s : read.cells())
+            fire.put(new Cell.Saved(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()), s.stuff(), s.alive(), s.stage(), s.heat(), s.fuel(), s.charred(), s.soot(), s.wet(), s.ember(),
+                    s.by() < by.length ? by[s.by()] : 0));
+        for (Cell.Saved s : read.cells()) {
+            Cell cell = fire.at(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()));
+            if (cell != null) b.cells.put(BlockPos.asLong(cell.x, cell.y, cell.z), cell);
+        }
+        fresh();
+    }
+
+    private void unloaded(LevelChunk c) {
+        if (!c.hasData(Burnt.TYPE)) return;
+        leaving = true;
+        for (Cell x : new ArrayList<>(c.getData(Burnt.TYPE).cells.values())) {
+            if (fire.at(x.x, x.y, x.z) == x) fire.take(x.x, x.y, x.z);
+            // saved as burnt out: it goes when the chunk is back
+            else gone.remove(BlockPos.asLong(x.x, x.y, x.z));
+        }
+        leaving = false;
+        fresh();
+    }
+
+    // ---- the clock ----
+
+    private static boolean work(MinecraftServer server) {
+        for (ServerLevel l : server.getAllLevels()) {
+            Field f = there(l);
+            if (f != null && f.unit()) return true;
+        }
+        return false;
+    }
+
+    private boolean unit() {
+        fresh();
+        if (fire.busy()) {
+            if (fire.work()) finish();
+            return fire.busy() || !due.isEmpty();
+        }
+        if (!due.isEmpty()) {
+            through();
+            return !due.isEmpty();
+        }
+        long now = level.getGameTime();
+        if (now - last < EVERY && now >= last) return false;
+        double dt = Math.min(LONGEST, (now - last) / 20.);
+        last = now;
+        if (dt <= 0) return false;
+        if (fire.idle() && !out) {
+            // the next fire asks the claims anew
+            refused.clear();
+            writers.clear();
+            if (!toldFar.isEmpty()) far(List.of());
+            toldFar.clear();
+            return false;
+        }
+        fire.off = !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);
+        if (fire.off || out) fire.out();
+        out = false;
+        begin(dt);
+        return true;
+    }
+
+    private void begin(double dt) {
+        Wind wind = Wind.at(level).low();
+        fire.windX = wind.x() * wind.speed();
+        fire.windZ = wind.z() * wind.speed();
+        fire.rain = level.isRaining() && level.dimensionType().hasSkyLight();
+        fire.begin(dt);
+    }
+
+    /** What the step did goes into the world. */
+    private void finish() {
+        // a protected place that caught goes out at once and never burns again
+        Int2ObjectOpenHashMap<List<BlockPos>> ask = new Int2ObjectOpenHashMap<>();
+        for (Cell c : news) if (c.stage() == Cell.Stage.BURNS && c.stuff != Stuff.POOL && !said.containsKey(BlockPos.asLong(c.x, c.y, c.z))) ask.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(new BlockPos(c.x, c.y, c.z));
+        for (long k : poured.toLongArray()) {
+            BlockPos p = BlockPos.of(k);
+            Cell c = fire.at(p.getX(), p.getY(), p.getZ());
+            if (c == null || c.stuff != Stuff.POOL) poured.remove(k);
+            else ask.computeIfAbsent(c.by(), x -> new ArrayList<>()).add(p);
+        }
+        ask.int2ObjectEntrySet().forEach(e -> {
+            List<BlockPos> may = new ArrayList<>(e.getValue());
+            writer(e.getIntKey()).filter(may);
+            LongOpenHashSet good = new LongOpenHashSet();
+            may.forEach(p -> good.add(p.asLong()));
+            for (BlockPos p : e.getValue()) {
+                boolean yes = good.contains(p.asLong());
+                if (!yes && (chunk(p.getX(), p.getZ()) == null || !writer(e.getIntKey()).ready(p))) continue;
+                poured.remove(p.asLong());
+                if (yes) {
+                    caught(p, e.getIntKey());
+                    continue;
+                }
+                refused.add(p.asLong());
+                fire.take(p.getX(), p.getY(), p.getZ());
+            }
+        });
+        List<Cell> tell = List.copyOf(news);
+        news.clear();
+        tell.forEach(this::tell);
+        due.addAll(gone.values());
+        show();
+        long now = level.getGameTime();
+        if (now - lastFar >= FAR_EVERY || now < lastFar) {
+            lastFar = now;
+            far(gathered());
+        }
+    }
+
+    /** A block that answers fire itself, such as TNT, does not burn: it goes, and does what its author has ruled. */
+    private void caught(BlockPos p, int by) {
+        BlockState now = level.getBlockState(p);
+        if (!Stuffs.answers(now)) return;
+        fire.take(p.getX(), p.getY(), p.getZ());
+        // while it still stands, as the game does it
+        now.onCaughtFire(level, p, null, causes.get(by).player(level));
+        List<BlockPos> went = writer(by).set(new BlockWriter.Portion().add(p, now, now.getFluidState().createLegacyBlock()));
+        writer(by).wake(went);
+    }
+
+    private void tell(Cell c) {
+        if (fire.at(c.x, c.y, c.z) != c || c.stuff == Stuff.POOL) return;
+        int[] was = said.computeIfAbsent(BlockPos.asLong(c.x, c.y, c.z), k -> new int[]{10, 0});
+        int left = (int) Math.ceil(c.strength() * 10), charred = (int) (c.charred() * 10);
+        if (left == was[0] && charred == was[1]) return;
+        Cause cause = causes.get(c.by());
+        BlockPos p = new BlockPos(c.x, c.y, c.z);
+        if (left != was[0]) Consequences.of(cause).weakened(level, p, left / 10f, cause);
+        if (charred != was[1]) Consequences.of(cause).charred(level, p, charred / 10f, cause);
+        was[0] = left;
+        was[1] = charred;
+    }
+
+    /** Takes some of the blocks that burnt through out of the world; one whose chunk is not ready now waits for the next step. */
+    private void through() {
+        Int2ObjectOpenHashMap<List<Cell>> by = new Int2ObjectOpenHashMap<>();
+        for (int i = 0; i < PORTION && !due.isEmpty(); i++) {
+            Cell c = due.poll();
+            if (gone.get(BlockPos.asLong(c.x, c.y, c.z)) == c && ready(c.x, c.z) != null) by.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(c);
+        }
+        by.int2ObjectEntrySet().forEach(e -> {
+            Cause cause = causes.get(e.getIntKey());
+            BlockWriter writer = writer(e.getIntKey());
+            BlockWriter.Portion portion = new BlockWriter.Portion();
+            List<BlockPos> may = new ArrayList<>();
+            for (Cell c : e.getValue()) {
+                long key = BlockPos.asLong(c.x, c.y, c.z);
+                gone.remove(key);
+                LevelChunk in = ready(c.x, c.z);
+                if (in.getData(Burnt.TYPE).cells.remove(key, c)) looks.add(key);
+                BlockPos p = BlockPos.of(key);
+                if (Stuffs.of(in.getBlockState(p)) == c.stuff) may.add(p);
+            }
+            List<BlockPos> all = List.copyOf(may);
+            writer.filter(may);
+            var good = new LongOpenHashSet();
+            for (BlockPos p : may) {
+                good.add(p.asLong());
+                Consequences.of(cause).weakened(level, p, 0, cause);
+                BlockState now = level.getBlockState(p);
+                if (now.hasBlockEntity()) Unopened.falls(level, p);
+                portion.add(p, now, now.getFluidState().createLegacyBlock());
+            }
+            for (BlockPos p : all) if (!good.contains(p.asLong())) refused.add(p.asLong());
+            writer.wake(writer.set(portion));
+        });
+        show();
+    }
+
+    private BlockWriter writer(int by) {
+        return writers.computeIfAbsent(by, k -> BlockWriter.of(level, causes.get(k)));
+    }
+
+    // ---- to the clients ----
+
+    private void show() {
+        Map<Long, IntArrayList> by = new HashMap<>();
+        for (long k : looks) {
+            BlockPos p = BlockPos.of(k);
+            Cell c = fire.at(p.getX(), p.getY(), p.getZ());
+            IntArrayList l = by.computeIfAbsent(ChunkPos.asLong(p), x -> new IntArrayList());
+            l.add(Seen.Change.place(p.getX(), p.getY(), p.getZ()));
+            l.add(c == null ? 0 : c.looks());
+        }
+        looks.clear();
+        by.forEach((at, l) -> {
+            ChunkPos c = new ChunkPos(at);
+            LevelChunk in = level.getChunkSource().getChunkNow(c.x, c.z);
+            if (in == null) return;
+            in.setUnsaved(true);
+            PacketDistributor.sendToPlayersTrackingChunk(level, c, new Seen.Change(c, l));
+        });
+    }
+
+    private void show(ChunkWatchEvent.Sent e) {
+        IntArrayList l = new IntArrayList();
+        for (Cell c : e.getChunk().getData(Burnt.TYPE).cells.values()) {
+            if (c.looks() == 0 || !c.stuff.fits(Stuffs.of(e.getChunk().getBlockState(spot.set(c.x, c.y, c.z))))) continue;
+            l.add(Seen.Change.place(c.x, c.y, c.z));
+            l.add(c.looks());
+        }
+        if (!l.isEmpty()) PacketDistributor.sendToPlayer(e.getPlayer(), new Seen.Change(e.getPos(), l));
+    }
+
+    /** For the lab: what {@code seconds} would do, at once. */
+    public void hurry(double seconds) {
+        fresh();
+        for (double t = 0; t < seconds; t += EVERY / 20.) {
+            while (fire.busy() || !due.isEmpty()) unit();
+            begin(EVERY / 20.);
+        }
+    }
+
+    /** Ticks between two looks for {@link Seen.Far}; how far they are told, m; how many to one player. */
+    private static final int FAR_EVERY = 40, FAR = 1500, FAR_MOST = 48;
+    private final Set<UUID> toldFar = new HashSet<>();
+    private long lastFar;
+
+    /** Smoke of a fire is seen from much further than its blocks: players whose chunks do not reach it are told where it burns. */
+    private void far(List<double[]> all) {
+        for (ServerPlayer p : level.players()) {
+            List<Seen.Far> to = new ArrayList<>();
+            for (double[] a : all) {
+                double x = a[0] / a[3] + .5, y = a[1] / a[3] + .5, z = a[2] / a[3] + .5;
+                if (p.distanceToSqr(x, y, z) > (double) FAR * FAR || p.getChunkTrackingView().contains(new ChunkPos(Mth.floor(x) >> 4, Mth.floor(z) >> 4))) continue;
+                to.add(new Seen.Far((float) x, (float) y, (float) z, (float) a[3], (float) Math.sqrt(a[4] / Math.PI)));
+            }
+            to.sort(Comparator.comparingDouble(f -> p.distanceToSqr(f.x(), f.y(), f.z())));
+            // an empty list once: the last of them went out or came near
+            if (!to.isEmpty()) toldFar.add(p.getUUID());
+            else if (!toldFar.remove(p.getUUID())) continue;
+            PacketDistributor.sendToPlayer(p, new Seen.Fars(List.copyOf(to.subList(0, Math.min(FAR_MOST, to.size())))));
+        }
+    }
+
+    /** Burning blocks by cubes of 16: sums of place by flames, of flames, and their number. */
+    private List<double[]> gathered() {
+        Long2ObjectLinkedOpenHashMap<double[]> by = new Long2ObjectLinkedOpenHashMap<>();
+        for (Cell c : fire.burning()) {
+            double f = c.flames();
+            if (f <= 0) continue;
+            double[] s = by.computeIfAbsent(BlockPos.asLong(c.x >> 4, c.y >> 4, c.z >> 4), k -> new double[5]);
+            s[0] += c.x * f;
+            s[1] += c.y * f;
+            s[2] += c.z * f;
+            s[3] += f;
+            s[4]++;
+        }
+        return List.copyOf(by.values());
+    }
+
+    /** For tests: burning blocks. */
+    public int burning() {
+        int n = 0;
+        for (Cell c : fire.cells()) if (c.stage() == Cell.Stage.BURNS) n++;
+        return n;
+    }
+
+    /** For tests: burning blocks nearer than so many metres; those of others may burn elsewhere, or wait at the edge of what is in memory. */
+    public int burning(BlockPos at, int near) {
+        int n = 0;
+        for (Cell c : fire.cells()) if (c.stage() == Cell.Stage.BURNS && at.closerThan(new BlockPos(c.x, c.y, c.z), near)) n++;
+        return n;
+    }
+}

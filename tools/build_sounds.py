@@ -32,7 +32,7 @@ How each sound is built:
 - motor loops (Shahed, missile, B-2, falling bomb, wind, rain): a stationary recording segment looped seamlessly
   (tail crossfaded into the start); the client loops it indefinitely and controls volume, pitch and Doppler;
 - explosions (blasts section): originals in near, mid, far and low-hit perspectives; the client mixes by pressure
-  and air at the ear, pitch by charge (client/sound/BlastMix), terrain echoes (client/sound/BlastEchoes). No soft limiter:
+  and air at the ear, pitch by charge (blast/client/BlastMix), terrain echoes (scene/sound/BlastEchoes). No soft limiter:
   EBU R128 momentary loudness (master); a transparent peak limiter at most 6 dB deep; impact from the first file sample;
 - sounds that cannot be recorded (bunker-buster drilling, tinnitus, target lock): synthesis from synth_mod_sounds.py.
 Sounds are mono (Minecraft spatializes only mono).
@@ -40,6 +40,7 @@ Each section has its own random generator (from its name): editing one does not 
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -61,6 +62,18 @@ syn.SR = SR  # synthesis uses the same sample rate
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "mod", "src", "main", "resources", "assets", "incoming")
 OUT = os.path.join(ASSETS, "sounds")
+# explosions sound through the blast library (ua.zentix.blast.client.BlastSound): their recordings lie there, blast_near_1 as near_1.
+# Its sounds.json is written by hand: change it there when the number of variants changes.
+EXPLOSION = os.path.join(ROOT, "mod", "effects", "src", "blast", "resources", "assets", "zentix_effects", "sounds", "explosion")
+LIBRARY = {"blast.near", "blast.mid", "blast.far", "blast.sub"}
+
+
+def ogg(name):
+    """Where the recording lies."""
+    view = re.fullmatch(r"blast_((?:near|mid|far|sub)_\d+)", name)
+    return os.path.join(EXPLOSION, view[1] + ".ogg") if view else os.path.join(OUT, name + ".ogg")
+
+
 CACHE = os.path.join(ROOT, "tools", ".sound-cache")
 rng = np.random.default_rng(7)
 PREVIEWS = False  # --previews: originals unavailable, use previews instead
@@ -517,7 +530,7 @@ def friedlander(dur, positive, b=1.2):
 # ---------------------------------------------------------------- motor loops
 
 # In-game loudness reference, LUFS (maximum momentary): motor sound with Loudness.REF at the ear
-# (client/sound/Loudness: source power from sound spec and path, a quarter of the level decibels, ≈115 dBA).
+# (scene/sound/Loudness: source power from sound spec and path, a quarter of the level decibels, ≈115 dBA).
 ENGINE_LUFS = -19.0
 # Loudness of all motor loops and launch one-shots, LUFS (maximum momentary, like explosions): one shared value,
 # the in-game ceiling, near explosion perspective (NEAR_LUFS, 1 psi; Loudness.CEILING_LUFS). In-game volume follows
@@ -607,7 +620,7 @@ def write(name, x, event=None, subtitle=None, level=0.35):
     os.makedirs(OUT, exist_ok=True)
     channels = 1 if x.ndim == 1 else x.shape[1]
     # chunked: libsndfile crashes if given a long Vorbis file in one block
-    with sf.SoundFile(os.path.join(OUT, name + ".ogg"), "w", SR, channels, format="OGG", subtype="VORBIS",
+    with sf.SoundFile(ogg(name), "w", SR, channels, format="OGG", subtype="VORBIS",
                       compression_level=level) as fh:
         for i in range(0, len(x), 8192):
             fh.write(x[i:i + 8192])
@@ -621,7 +634,7 @@ SPECTRA = {"drone.engine", "loiter.engine", "loiter.dive", "missile.engine", "mi
            "loiter.launch", "booster.separate", "sam.engine", "sam.launch"}
 SPECTRA_GOT = {}
 # World one-shots and loops with volume from the source law (client/sound/Sources: spec sound power, ISO 9613 path,
-# client/sound/Loudness), rather than manual range: Spectra.java stores their spectrum and file loudness
+# scene/sound/Loudness), rather than manual range: Spectra.java stores their spectrum and file loudness
 # (maximum momentary, LUFS), used by the client to normalize to ENGINE_LUFS, the shared reference for all source sounds.
 # No file rebuild needed: --measure measures built files.
 SOURCES_AT = {"siren", "nuke.alarm", "nuke.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
@@ -953,7 +966,7 @@ def bomber():
 # ================================================================ explosions
 
 # Explosion perspective loudness, LUFS (maximum momentary, EBU R128; low hit uses unweighted dB): every variant
-# mastered exactly to it (level); client mixes perspectives by distance using the same numbers (client/sound/BlastMix).
+# mastered exactly to it (level); client mixes perspectives by distance using the same numbers (blast/client/BlastMix).
 NEAR_LUFS, MID_LUFS, FAR_LUFS, SUB_DB = -13.5, -13.5, -15.0, -10.0
 
 # Explosion recordings: (id, start, end, channel); three perspectives of the same explosion from each: near, mid
@@ -978,7 +991,6 @@ def blasts():
     """Explosion perspectives from lossless originals, without overloaded recordings. Client mixes by pressure and air
     at the ear (BlastMix): near hit and explosion body, plus low "chest hit"; farther, mid perspective with echoes
     from slopes and houses; far, a roll without highs. Explosion seed chooses the variant."""
-    PRELOAD.update(["blast.near", "blast.mid", "blast.far", "blast.sub"])
     near, mid, far = [], [], []
     for fid, a, b, ch in BLASTS:
         x = src(fid, orig=True) if ch is None else src(fid, orig=True, stereo=True)[:, ch]
@@ -1021,7 +1033,7 @@ def blasts():
     variants("debris.fall", "subtitles.incoming.debris", "debris_fall", deb)
 
 
-# Client crater-fire roar sums fire powers into four loops around the ear (client/sound/Quarters), but
+# Client crater-fire roar sums fire powers into four loops around the ear (scene/sound/Quarters), but
 # powers add only for incoherent sounds. One recording in two loops started on the same tick adds by
 # amplitude: a fire between them is 2 dB louder than the power sum (review R8, OpenAL loopback). Offsets of one recording fail:
 # game loop starts are arbitrary, and when their difference matches variant offsets, the sound is identical again. Hence four loops
@@ -1071,7 +1083,7 @@ def crackle(x):
 
 
 def fire():
-    """Crater-fire roar: four loops, one per quarter around the ear (client/sound/Quarters), non-overlapping segments
+    """Crater-fire roar: four loops, one per quarter around the ear (scene/sound/Quarters), non-overlapping segments
     of recording 483323 at native speed, each looped (tail crossfaded into start). Spectrum: 483304 (FIRE_EQ_LO…HI);
     correction smoothed over 1/12 octave, linear and circular, preserving crackling and the loop seam. Four passes:
     octave differences reach 14 dB, one pass cannot align octave edges. All four loops share one loudness (equal powers
@@ -1128,23 +1140,22 @@ def fire():
     variants("blast.fire", "subtitles.incoming.fire", "blast_fire", out, level=0.2)
 
 
-# Explosion-rumble loops (client/sound/Rumble) are at ceiling, like motor loops: client mix sets rumble loudness
-# (BlastSounds.RUMBLE_LUFS); file sets only timbre; one variant per ear quarter, with incoherent quarter noise.
+# Explosion-rumble loops (scene/sound/Rumble) are at ceiling, like motor loops: client mix sets rumble loudness
+# (Ear.RUMBLE_LUFS); file sets only timbre; one variant per ear quarter, with incoherent quarter noise.
 RUMBLE_LUFS = MOTOR_LUFS
 RUMBLE_VARIANTS = 4
 RUMBLE_SECONDS = 8.0
 
 
 def rumble():
-    """Explosion rumble without engine voices (client/sound/Rumble): a hundred-strike raid sounds as a sum in four loops
+    """Explosion rumble without engine voices (scene/sound/Rumble): a hundred-strike raid sounds as a sum in four loops
     around the ear rather than a hundred one-shots. Timbre: far-perspective tails (roll through a kilometer of air),
     no attacks; noise with their mean spectrum (Welch) and random phases gives a steady seamless loop, like motor
     noise_loop. Client members set the envelope each tick, not the file. No recordings: build from built blast_far files (--alone rumble)."""
     tails = []
-    with open(os.path.join(ASSETS, "sounds.json"), encoding="utf-8") as fh:
-        far = [f["name"].split(":")[1] for f in json.load(fh)["blast.far"]["sounds"]]
-    for name in far:
-        x, sr = sf.read(os.path.join(OUT, name + ".ogg"), dtype="float64")
+    for i in range(1, len(BLASTS) + 1):
+        name = f"blast_far_{i}"
+        x, sr = sf.read(ogg(name), dtype="float64")
         if sr != SR or x.ndim != 1:
             sys.exit(f"{name}: {sr} Hz, {x.ndim} ch., build requires {SR} Hz mono")
         # tail after the attack: from the end of the 400 ms window starting at the loudest point (attack and its momentary-loudness window)
@@ -1383,8 +1394,7 @@ def sonic():
 ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine", "booster.separate", "sam.engine", "sam.launch",
          "missile.engine",
          "missile.engine.rear", "missile.dive", "missile.engine.far", "missile.whistle", "bomber.engine",
-         "bomber.engine.far", "bomb.fall", "bomb.fall.far", "bomb.drill", "siren", "blast.near", "blast.sub",
-         "blast.far", "blast.mid", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
+         "bomber.engine.far", "bomb.fall", "bomb.fall.far", "bomb.drill", "siren", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
          "designator.lock", "silent", "nuke.alarm", "nuke.launch", "nuke.crack", "nuke.boom_far",
          "nuke.wind", "nuke.glass", "nuke.tinnitus", "nuke.rain", "nuke.crack_far", "nuke.fire",
          "nuke.fire_wind", "nuke.collapse", "geiger.click", "rocket.launch",
@@ -1396,9 +1406,9 @@ ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine",
 def write_json(old=None):
     """sounds.json from EVENTS; old is the previous sounds.json (--alone), supplying events from sections not built."""
     if old is None:
-        assert set(ORDER) == set(EVENTS), set(ORDER) ^ set(EVENTS)
+        assert set(ORDER) == set(EVENTS) - LIBRARY, set(ORDER) ^ (set(EVENTS) - LIBRARY)
     else:
-        assert set(ORDER) == set(EVENTS) | set(old), set(ORDER) ^ (set(EVENTS) | set(old))
+        assert set(ORDER) == (set(EVENTS) | set(old)) - LIBRARY, set(ORDER) ^ ((set(EVENTS) | set(old)) - LIBRARY)
     data = {}
     for ev in ORDER:
         if ev not in EVENTS:
@@ -1447,7 +1457,7 @@ def measure():
         data = json.load(fh)
     for ev in sorted(SOURCES_AT):
         for f in data[ev]["sounds"]:
-            x, sr = sf.read(os.path.join(OUT, f["name"].split(":")[1] + ".ogg"), dtype="float64")
+            x, sr = sf.read(ogg(f["name"].split(":")[1]), dtype="float64")
             if sr != SR:
                 sys.exit(f"{f['name']}: {sr} Hz, build requires {SR}")
             x = x if x.ndim == 1 else x.mean(axis=1)
@@ -1465,7 +1475,7 @@ def relevel():
     for ev in sorted(MOTOR):
         for f in data[ev]["sounds"]:
             name = f["name"].split(":")[1]
-            x, sr = sf.read(os.path.join(OUT, name + ".ogg"), dtype="float64")
+            x, sr = sf.read(ogg(name), dtype="float64")
             if sr != SR or x.ndim != 1:
                 sys.exit(f"{name}: {sr} Hz, {x.ndim} ch., build requires {SR} Hz mono")
             loop = ev not in {"launch.booster", "rocket.launch"}

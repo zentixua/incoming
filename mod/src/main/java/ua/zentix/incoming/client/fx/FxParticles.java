@@ -1,13 +1,11 @@
 package ua.zentix.incoming.client.fx;
 
 import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 /** Vanilla ground particles by material and points by terrain (custom effects particles — {@link ua.zentix.incoming.client.fx.particle.Fx}). */
@@ -20,10 +18,6 @@ final class FxParticles {
 
     static ParticleOptions fallingDust(GroundMaterial m) {
         return new BlockParticleOption(ParticleTypes.FALLING_DUST, m.particleBlock());
-    }
-
-    static ParticleOptions dust(GroundMaterial m, float scale) {
-        return new DustParticleOptions(new Vector3f(m.r, m.g, m.b), scale);
     }
 
     /** Surface point at distance r along yaw from the centre (client knows only the MOTION_BLOCKING heightmap). */

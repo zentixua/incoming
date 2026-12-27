@@ -43,6 +43,7 @@ final class ServerWatch {
     /** Targets registered by client thread: server consumes before projectile removal (Impacts is server-thread only). */
     private final List<Impacts.Target> declared = new ArrayList<>();
     private int ticks;
+    private long tickStart, worst;
 
     ServerWatch(Out out, Set<String> projectiles, Set<String> warheads) {
         this.out = out;
@@ -52,7 +53,8 @@ final class ServerWatch {
         NeoForge.EVENT_BUS.addListener(this::onLeave);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, ExplosionEvent.Start.class, this::onStart);
         NeoForge.EVENT_BUS.addListener(this::onDetonate);
-        NeoForge.EVENT_BUS.addListener(this::onTick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ServerTickEvent.Pre.class, e -> tickStart = System.nanoTime());
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::onTick);
     }
 
     /**
@@ -186,12 +188,16 @@ final class ServerWatch {
      * wall time (aligns events with machine load; client.py uses wall clock).
      */
     private void onTick(ServerTickEvent.Post e) {
+        long took = tickStart == 0 ? 0 : System.nanoTime() - tickStart;
+        worst = Math.max(worst, took);
+        if (took > 50_000_000L) out.event("tick", System.nanoTime(), "ms", took / 1e6);
         if (++ticks % 20 != 0) return;
         MinecraftServer s = e.getServer();
         ServerLevel level = s.overworld();
         int entities = 0;
         for (Entity ignored : level.getAllEntities()) entities++;
         out.event("srv", System.nanoTime(), "mspt", s.getAverageTickTimeNanos() / 1e6, "game_time", level.getGameTime(),
-                "projectiles", alive.size(), "entities", entities, "epoch_ms", System.currentTimeMillis());
+                "worst_ms", worst / 1e6, "projectiles", alive.size(), "entities", entities, "epoch_ms", System.currentTimeMillis());
+        worst = 0;
     }
 }

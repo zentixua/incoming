@@ -1,0 +1,55 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.147'
+}
+version = '0.0.1'
+group = 'ua.zentix.together'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories {
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' }
+    mavenCentral()
+}
+// the parts come from their own branches (fetch.sh); only what joins them is written here
+sourceSets.main {
+    java.srcDirs 'ext/mod/src/matter/java', 'ext/probe/collapse/src/main/java'
+    resources.srcDirs 'ext/mod/src/matter/resources'
+}
+def props = [scene: 'house', copies: '1', shots: '', end: '23', day: '10200']
+neoForge {
+    version = '21.1.264'
+    runs {
+        configureEach {
+            systemProperty 'probe.jolt', project.file('build/native/libjoltjni.so').path
+            props.each { k, v -> systemProperty "probe.$k", System.getenv("PROBE_${k.toUpperCase()}") ?: v }
+            jvmArgument '-Xmx5g'
+        }
+        client {
+            client()
+            gameDirectory = project.file(System.getenv('PROBE_DIR') ?: 'run/client')
+            systemProperty 'incoming.matter.exact', 'true'
+            programArguments.addAll '--width', System.getenv('PROBE_W') ?: '1280', '--height', System.getenv('PROBE_H') ?: '720'
+        }
+        server {
+            server()
+            gameDirectory = project.file(System.getenv('PROBE_DIR') ?: 'run/server')
+            programArgument '--nogui'
+        }
+    }
+    mods { together { sourceSet(sourceSets.main) } }
+}
+def jolt = '8.0.0'
+configurations { joltNative; joltClasses }
+def unpackJolt = tasks.register('unpackJolt', Copy) {
+    from({ configurations.joltNative.collect { zipTree(it) } }) { include '**/*.so' }
+    eachFile { path = name }
+    includeEmptyDirs = false
+    into 'build/native'
+}
+processResources { from({ configurations.joltClasses.collect { zipTree(it) } }) { include 'com/**' } }
+tasks.withType(JavaExec).configureEach { dependsOn unpackJolt }
+dependencies {
+    // the classes go into the mod itself: a native library binds to the class loader that loads it
+    compileOnly "com.github.stephengold:jolt-jni-Linux64:${jolt}"
+    joltClasses("com.github.stephengold:jolt-jni-Linux64:${jolt}") { transitive = false }
+    joltNative("com.github.stephengold:jolt-jni-Linux64:${jolt}:ReleaseSp") { transitive = false }
+}

@@ -10,7 +10,7 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
 `dh.md`; replay: `replay.md`; client nuke: `nuclear-client.md`.
 
 ## Pitfalls
-- Moving conventional effects (`Effects` timelines and `BlastTime` stamps, `SmokeGrid`, `FireSmoke`, `FxPool`,
+- Moving conventional effects (`Effects` timelines and `BlastTime` stamps, `SmokeClock`, `FireSmoke`, `FxPool`,
   `Fragments`, `CameraShake` jolt and lean, heat shimmer) run on the client level's tick, `ClientTicks.runs()` (decided
   in pre-tick as vanilla's `TickRateManager.tick` will): pause, `/tick freeze` and a Flashback pause stop them, `/tick
   step` moves them, `/tick rate` paces them (`ClientTicksTest`). Their frame readers use
@@ -78,3 +78,8 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   `FarView.adaptation`). Only explosions in view dazzle.
 - The nuclear renderer reads the live presentation clock at the frame fraction; replay reads Flashback's fractional
   position each frame (limits: `nuclear.md`, `replay.md`).
+- `mixin/client/ChunkMarksMixin` + `client/SectionMarks`: a held chunk sent again whole is drawn anew only where blocks or
+  light changed (and the neighbours a changed side touches); new biomes only where something has a biome colour. Vanilla
+  marks all of it with all neighbours four times over (a city at .6: 7 FPS in seconds 1-3). A chunk new to the client
+  goes the vanilla way. Block entities are new objects after a resend: their sections are always built. `LightSourcesMixin` looks for
+  the sky's reach in such a chunk from each column's highest block (by the blocks: a packet's heightmap is the server's live one in single player).

@@ -16,12 +16,15 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   front p99 ≤ 1 s, max ≤ 2 s; tick p95 ≤ 50 ms in the wave; preparation ≤ 60 s with progress shown; heap ≤ 8 GB at
   1 Mt; no save holds the world > 1 s. Late arrivals see ruins at once, never intact. One 1 Mt detonation at a time is
   guaranteed, salvos best-effort; the far zone settles on disk, only near-player state must be exact at the wave.
+- What the wave breaks is the destruction library's law (`Break`), what a block is made of its shared facts; the nuke
+  brings only the load (`nuclear/model/WaveLoad`). A wrong wall is fixed in the law, the load or the block's facts, never by a
+  pressure per block here. The law may read only what every neighbour's planner sees too (`Blast.SEEN`), or chunk seams appear.
 - Measure ruin cost on dense city chunks, never natural terrain; a map's pre-generated area is not the whole map.
 
 ## Scheduling (`NuclearWorld`, `ScarQueue`, `WorkClock`)
 - The detonation tick only snapshots (entities, loaded-chunk coordinates); everything else runs in the nuclear lane via
   `WorkClock` (a unit starts only if estimated to end by the deadline). Lane order lives only in `NuclearWorld.afterFront`.
-- Ruins reach `Detonation.ruinRadius` (~0.34 psi incident: the reflected wave still breaks glass) and are applied one
+- Ruins reach `Detonation.ruinRadius` (~0.34 psi incident, just under the weakest window) and are applied one
   tick before the front (`ScarQueue.EARLY`), player-visible chunks first (incl. requested, not yet
   sent). Visible chunks and prechecks may run `SEEN_BUSY_NANOS` past the lane deadline on a busy server
   (`WorkClock.canStartVisible`): a 2 ms lane otherwise leaves visible ruins seconds behind.
@@ -34,9 +37,10 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   (`RuinContext.takesTask`, ≤ `RuinWorkers.capacity` assembling per dimension); refused ones wait in `ScarQueue.poolWait`
   and take room earliest wave first (`releasePool`; independent retry timers break wave order). A window per waiting
   chunk or a jammed detonation starves every other one (`nuke_settle_windows`, `_jammed`, `detonationRunsBudgetedQueue`).
+  Visible ones: `poolWaitSeen` (3000 retries: half the lane).
 - Planless visible chunks get a background plan `PLAN_AHEAD` before the wave (after urgent flash layers, before
   craters, bounded by heap guard and view, not the preparation cap); the `LOOKAHEAD` precheck replans stale plans in
-  background; a plan stale at replacement is rebuilt on the server thread (`seenChunkPlannedLongBeforeWave`,
+  background, the first stale replacement too, the second on the server (`seenChunkPlannedLongBeforeWave`,
   `staleSeenPlanReplannedBeforeWave`, `staleBackgroundPlanRebuiltOnServer`).
 - The world's own changes must not stale plans (a visible city would replan at once): `RuinPlan.normal` ignores daylight
   detector power; `RuinPlan.unburnt` accepts flash fire and burned flammables only in layer-reached chunks no player
@@ -57,7 +61,12 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   coordinate hashes. Background plans use a 5×5 window (`requestWindow`); a neighbour absent on disk is solid mass like
   the world edge, else view-edge chunks reach players intact (`readyPlanSameWithoutNeighbours`,
   `windowWithoutNeighboursOnDisk`). Ruins wait for ready chunks within `RuinPlanner.REACH`.
-- `ChunkShot` snapshots stay valid while section fingerprints match (a darkened lamp is the same lamp).
+- `ChunkShot` snapshots stay valid while section fingerprints match (a darkened lamp is the same lamp). Ruins written into
+  their own chunk keep them too (`ChunkShot.ruinedBy`): a new number there makes every neighbour solve its fractures
+  again (`ruinsKeepNeighboursFractures`). Solvers read blocks from the flat window (`RuinWindow.spread`).
+- Speed of a dense city: benches `-PgametestOnly=nuke_city_lag` (chunks in view still whole behind the front) and
+  `nuke_city_cost` (ms a chunk of one thread; a faster solver keeps the digests). The log's "Ruin cost" has the plans
+  by overpressure and the fractures solved.
 - `RuinWorkers` code (`Blast`, `Collapse`, `RuinPlanner.finish`) never calls world or block code; block properties
   come from `Blast.Props`, filled by the server from palettes (`Blast.publish`). Guarded by
   `backgroundSolversCallNoWorld` (bytecode walk), `backgroundPlanMatchesServerPlan`, `diskPlanMatchesMemoryPlan`. A plan
@@ -78,10 +87,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - `Collapse` has no unbounded connectivity pass (chunk seams, one more traversal of cost): structures unsupported before
   the strike cascade only from broken blocks (`nothingHangsAfterTheWave`, `towerWithPoolFalls`); a window rescan per
   cascade instead of `reroute` costs +40–50 %.
-- Conventional strikes reuse `Collapse` through `StrikeSupport` (`warhead.md`): live snapshots with overlapping removals
-  put back (`RuinWindow.restoring`), `Collapse.solve(w, blasts)` without `Detonation`: no third round, no cascade of
-  pre-unsupported structures (one drone otherwise dropped a whole platform roof), no `land()`. Support-rule changes hit
-  both.
+- `Collapse` serves only the nuke; conventional strikes fall by the destruction library (`destruction.md`).
 - `CraterJob` never starts at a column's top ground-tagged block (terracotta floors, roof gardens). The crater plane is
   saved once after the survey; a crater dug before it keeps per-column ground. An unfinished crater keeps digging after
   `NuclearEvents.prune` (restored from `past`).
@@ -149,32 +155,34 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - `FlashFaces`: the layer belongs to the queue's detonation passed to `apply`, never `ctx.d` (prebuilt: ID −1, time 0).
   `RuinPlan.EMPTY` gets no scorch.
 - `ScorchedBiomes` keep `nuke_keeps_biome`, dry/cold climates and equal or worse own biomes; written like `/fillbiome`,
-  in the plan (`RuinPlan.biomes`, in `differs`), sent via `resendBiomesForChunks`, LODs via `applyToCopy`.
+  in the plan (`RuinPlan.biomes`, in `differs`), sent after the blocks (`send`), LODs via `applyToCopy`.
 
 ## Flash layer (`FlashScorch`)
 - Artem's decision: everything light does to the world happens with the flash; the wave only supplies pressure. One
   independent job per detonation (`NuclearWorld.scorches`); errors remove the job.
-- Visible units due within `URGENT_TICKS` run after seen ruins, before craters, earliest deadline first (deadline = tick
-  before the ruin tick: player-distance order would put ground zero last; `urgentWritesEarliestDeadlineFirst`,
-  `FlashScorchOrderTest`); unseen layers after unseen ruins.
+- Visible units run after seen ruins, before craters: those due within `URGENT_TICKS` first, earliest deadline first (deadline =
+  tick before the ruin tick: player-distance order would put ground zero last; `urgentWritesEarliestDeadlineFirst`,
+  `FlashScorchOrderTest`), then the rest of the view (`flashMarksTheWholeViewAtOnce`: else the ground burns in squares just before
+  the dust wall); unseen layers after unseen ruins.
   The layer has its own clock kinds: on a shared estimate it starved (`flashLayerBeatsABusyLane`, `nuke_flash_busy`); a
   kind refused by its own estimate halves per tick (`WorkClock.STARVED_DECAY`, `starvedKindRecovers`).
 - Per chunk the ruins' own 5×5 window (a 3×3 one disagreed with ruins: `flashScorchesBeforeTheWaveAndRuinsMatch`);
   writes (`applyFlash`) no earlier than ignition light at the chunk's nearest point (`Detonation.flashTicks`).
 - Fires only on dry fuel (`Kindling`); live turf, grass, leaves and wood never burn (`flashIgnitesOnlyDryFuel`). Rain
   is not in the plan (vanilla rain puts out lit exposed blocks); `doFireTick` false means no flash fire
-  (`Detonation.blockFire`). Wave-blown fires (`Blowout.keep(psi)`) in `RuinPlan.blown`.
+  (`Detonation.blockFire`). What the wave will blow out (`NukeFires.stays`, one roll by place) is marked `RuinPlan.BLOWN`: lit, not counted.
 - No layer for ruined chunks, chunks loaded after detonation, new chunks over `PLANS_CAP` or under heap pressure, and
   chunks near Sable craft without loaded neighbours, checked before work and before write (`waitsNeighbours`). Layers
   over `TASK_AGE_LIMIT` are abandoned; a layer applied where a plan exists evicts the snapshot.
-- Layer fire does not tick until ruins (keeps the pre-flash plan valid); ruins schedule it. Ruins use the pre-flash
-  world (`RuinPlan.unflash`: layer-plan heights ignore fire and would keep a burning roof); fingerprints compare the live
-  chunk. `apply` keeps layer fire only where ruins have own fire, so the post-wave world equals ruins alone
-  (`nuke_flash_scorch`, `nuke_flash_unflash`). Only fire the wave keeps counts. Debris excludes layer positions
-  (`ScarQueue.debris`); completing a 5×5 square forgets its layer (`RuinContext.applied`).
-- `FLASH_LAYER` mark (saved, cleared by ruins): ruins without a layer plan (idle, restart) read chunk fire as air,
-  memory and disk alike (`DiskShots.Read.flashLayer`, `RuinPlan.unfire`; `ruinsOverFlashWithoutShots`). A mark without
-  an active or past detonation starts fire ticks and clears (`FlashScorch.forgotten`, `burnOut`).
+- A plan holds every struck plant burnt; the write leaves those it lights (`RuinPlan.standing`) to the fire. So with no fire (the rule, the
+  cap, a late chunk, a copy for distant terrain) no green grass is left on scorched ground.
+- Fires (`NukeFires`): plans hold the places that catch, never fire blocks; writes light them through `Fires.light` after the blocks stand, and
+  `Fires.gust` drops the fire of what the ruins replaced and blows out what does not stay. What burnt away between flash and wave does not make a
+  plan stale (`RuinPlan.current`: `Fires.touched` and no block broken by a player). Only fire the wave keeps counts.
+- Ruins use the pre-flash world (`RuinPlan.unflash`); fingerprints compare the live chunk; the post-wave world equals ruins alone
+  (`nuke_flash_scorch`, `nuke_flash_unflash`). Debris excludes layer positions (`ScarQueue.debris`); completing a 5×5 square forgets its layer
+  (`RuinContext.applied`).
+- Tests that need fire turn `doFireTick` on (`Burning.allow`): the GameTest server has it off and the library then lights nothing.
 
 ## Settlement of the saved zone
 `RuinSettle` settles the whole ruin zone on disk after the wave, without players: `nuclear-settle.md`. Tests and the
@@ -189,11 +197,3 @@ sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins lat
   `LateExposure.work` unit. Detonations below `NuclearEvents.lateFrom` stay untouched. A late body reads the world as
   loaded (ruins may have replaced its shelter). `LateExposureGameTests`, `LateExposureOrderGameTests`; `MobFallout`:
   `fallout.md`.
-
-## Surface samples for dust (`MaterialSurveys`)
-- Refresh four surface columns per ready chunk and pin a copy-on-write snapshot at birth; ready observations supersede
-  disk votes; `DiskShots` extracts the same columns and feeds open surveys. A strike called off before burst forgets its
-  birth (`NuclearEvents.cancel`, `NuclearCancelledMaterialTest`); a survey whose strike is gone closes. Beyond the heavy
-  window one representative chunk per cell, reads by cell deadline; restarted surveys skip expired requests.
-- Surveys share the preparation read window and memory estimate and run in the nuclear `WorkClock`; reduction,
-  packing and packets on a worker.

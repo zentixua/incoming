@@ -1,6 +1,5 @@
 package ua.zentix.incoming.entity;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
@@ -147,15 +146,6 @@ public class LoiterEntity extends StrikeProjectile {
     }
 
     @Override
-    protected boolean launchTick(ServerLevel level) {
-        if (flightPhase() == FlightPhase.IGNITION && phaseAge() == 0) {
-            Vec3 back = flight.forward().scale(-1);
-            level.sendParticles(ParticleTypes.CLOUD, getX() + back.x * 2, getY() + back.y * 2, getZ() + back.z * 2, 14, 0.5, 0.3, 0.5, 0.05);
-        }
-        return super.launchTick(level);
-    }
-
-    @Override
     public int etaTicks() {
         if (tracker == null) return 0;
         Vec3 aim = tracker.point();
@@ -195,6 +185,13 @@ public class LoiterEntity extends StrikeProjectile {
         orbitTargetSpeed = 0;
         if (!strikeNow && flightPhase() == FlightPhase.LOITER) setPhase(FlightPhase.CRUISE);
         cruiseAlt = Math.max(cruiseAlt, tracker.point().y + AIR.cruiseHeight());
+    }
+
+    /** The dive goes on to a farther point: that is no miss of the old one. */
+    @Override
+    protected void flyOn(Vec3 point) {
+        super.flyOn(point);
+        closest = Double.MAX_VALUE;
     }
 
     @Override

@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.nuclear.model.Fragility;
 import ua.zentix.incoming.registry.ModTags;
+import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.util.List;
 
@@ -124,11 +125,15 @@ public final class ScorchedBiomes {
         return changed;
     }
 
-    /** Apply tiers to world chunk (server thread), send biome packet to viewers: true if anything changed. */
+    /** Apply tiers to world chunk (server thread): true if anything changed, then the viewers wait for {@link #send}. */
     static boolean write(ServerLevel level, LevelChunk chunk, Cells cells) {
         if (write(level.registryAccess().registryOrThrow(Registries.BIOME), chunk.getSections(), chunk.getMinSection(), cells) == 0) return false;
         chunk.setUnsaved(true);
-        level.getChunkSource().chunkMap.resendBiomesForChunks(List.of(chunk));
         return true;
+    }
+
+    /** The chunk's new biomes to its viewers, after its blocks are written: a chunk that goes to them whole takes them along. */
+    static void send(ServerLevel level, LevelChunk chunk) {
+        if (!ChunkDelivery.waiting(level, chunk)) level.getChunkSource().chunkMap.resendBiomesForChunks(List.of(chunk));
     }
 }

@@ -5,15 +5,15 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.sound.Spectra;
-import ua.zentix.incoming.sound.Spectrum;
+import ua.zentix.base.api.sound.Spectrum;
+import ua.zentix.incoming.util.SoundWeather;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Conventional strike destruction at the listener through the nuclear strike's mechanism ({@link Clatter}): glass a
- * charge's wave broke ({@code warhead.Shatter}), the material a collapse dropped ({@code warhead.StrikeCollapse}) and
+ * charge's wave broke and the material a collapse dropped (both only in recordings of older versions) and
  * debris pieces landing ({@code entity.DebrisEntity}). Each source's sound power is the clatter law ({@link Clatter#watts});
  * arrivals at the ear sum by power into quarters, so a missile's hundreds of windows or a salvo's collapses take a
  * bounded number of channels. Volume up to the conventional ceiling ({@link Sources#GLASS}).
@@ -63,7 +63,7 @@ public final class StrikeClatter {
         if (level == null) return;
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
         PLAYS.clear();
-        CLATTER.tick(ticks, ear.x, ear.y, ear.z, ua.zentix.incoming.util.Air.weather(level), PLAYS);
+        CLATTER.tick(ticks, ear.x, ear.y, ear.z, SoundWeather.of(level), PLAYS);
         for (Clatter.Play play : PLAYS) {
             Sources.Source s = SOURCES[play.kind()];
             float v = Clatter.volume(play, s.fileLufs(), s.law());

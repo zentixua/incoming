@@ -1,0 +1,63 @@
+# Matter lab
+
+`strike.py` and `house.py` run a prototype of the matter engine's solver and a simple renderer outside Minecraft (OpenGL 4.3 compute; Mesa llvmpipe on the CPU is
+enough), so a law or a source can be tried in a minute. The equations and their reasons: `docs/design/matter-engine.md`; sources: `docs/design/matter/sources.md`.
+
+```sh
+apt-get install -y libegl1 libegl-mesa0 && ln -sf libEGL.so.1 /usr/lib/x86_64-linux-gnu/libEGL.so \
+  && ln -sf libGL.so.1 /usr/lib/x86_64-linux-gnu/libGL.so                       # cloud container
+MATTER_LAB_OUT=/tmp uv run --with moderngl --with numpy --with pillow tools/matter_lab/strike.py   # 9 s of a missile strike, ~2 min
+MATTER_LAB_OUT=/tmp uv run --with moderngl --with numpy --with pillow tools/matter_lab/house.py    # open and closed house, pit
+```
+`lab.py`: `Sim(cells, cell size, wind, open_cells)`, `step(dt, sources, wave)`, `view(...)` (a frame), `stats()` (total matter,
+largest speed and divergence, height). `strike.py`: how a source is written. Shaders: `shaders/`.
+
+The engine itself, with the mod's own sources (`client/matter/source`) and its own shaders, runs in `run.sh` (devtest `StrikeLab`, `LabScenes`):
+```sh
+tools/matter_lab/run.sh strike /tmp/out weapon=missile ground=turf end=8   # grad, shahed, missile, buster on any Ground; sheet at 0.5 … 30 s
+tools/matter_lab/run.sh house /tmp/out weapon=shahed ground=sand end=4     # closed house, open house, pit, wall
+```
+A line every ten steps gives what the sources put in (soot, fine dust + the wave's, coarse + the wave's, heat) and what the engine
+holds. About half a minute of CPU for a second of a missile strike; keys: `angle` (cell seen from the eye, rad), `dist`, `up`, `fov`, `slots`, `wind`.
+
+## The engine itself
+`run.sh` runs the mod's engine and picture without the game: `mod/matter/src/lab` is the engine's own lab, built without Incoming (`MatterLab`, `LabExamples`), `StrikeLab` and `LabScenes` in `mod/src/strikeLab` add our strikes; `NOBUILD=1` skips Gradle.
+```sh
+tools/matter_lab/run.sh strike /tmp/m end=9                          # or house; saves strike-<seconds>.state and pictures
+tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
+                       # light also noon, evening, dark: the game's own light and display (judge colour by these)
+                       # house also room, pit, top, cell (a strike in a closed room: given against held); crop=30: field of view; eye=0:14:-70:0:12:0:70: eye, target, field of view; frames=8; on=1.5: go on first; save=<file>
+                       # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
+tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
+tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
+                       # move=pan degrees=120: a second; eye= as in view; truth=20: the last instant again, 20 frames of full rays
+tools/matter_lab/run.sh seam /tmp/s weapon=missile view=near from=.5 seconds=.3   # what the picture leaps by where two solutions hand over to the next two, beside what it moves in a frame (state=…; even=1: how even it goes between them)
+tools/matter_lab/run.sh fire /tmp/f fire=oil from=3 seconds=4          # a steady fire at 30 frames a second (fps=, step=.05 or several in turn; or weapon=missile view=near from=.4; state=…); then `uv run tools/matter_lab/jumps.py /tmp/f`: whether the pattern changes all at once
+tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel, on a solution's time and between two, samples (taken back, in holes, in clear air); define=A,B_.1
+tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
+tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made
+tools/matter_lab/run.sh corner /tmp/f                                # a far source beside a corner of the coarsest cells: its smoke stays with it
+tools/matter_lab/run.sh hills /tmp/f                                 # wind and fires over hills in coarse cells: no air is lost in cells that hold hardly any
+tools/matter_lab/run.sh mushroom /tmp/f storm=1 game=1 map=h.raw     # a detonation; storm=1 its fire storm, game=1 as the game has it: haze and fires, life size, steps of .05 s, 448 bricks, wind (judge by this one); the ground: relief= hills, town= houses, map= a square of shorts 16 m apart, read=1 as the game reads far land, origin= of the grid; dist= or eyes=x:y:z the eye; where=1 since= the fastest air beside ground and, by level and height, how broken the matter is, states=a:b saved at these seconds, state= goes on from one
+tools/matter_lab/run.sh draught /tmp/f where=1                       # a burning quarter in coarse cells: draughts between houses keep their speed; where=1 the fastest air beside walls by level
+tools/matter_lab/run.sh sides /tmp/f                                 # one push on the air over several levels: as fast where finer cells begin as where they end
+tools/matter_lab/run.sh even /tmp/f                                  # an even wind over flat ground stays even across all levels while bricks come and go (base= height of the ground, finest= far=)
+tools/matter_lab/run.sh mirror /tmp/f                                # a town in the wind and the same in a mirror: the air does the same (steps= town= push=; cell=l:x:y:z what a cell has at every step)
+tools/matter_lab/run.sh calm /tmp/f                                  # a great cloud at rest: its lumps smooth by the law of their cells, however short the steps (dt= end= angle=; log=1 by height)
+tools/matter_lab/run.sh sunny /tmp/f                                 # a cloud under a sun in the zenith from three sides: all of its upper half is lit (dust= angle= off=)
+tools/matter_lab/run.sh eaves /tmp/f                                 # fires under roofs while a great burst pushes the air from 900 m off: no air comes from nowhere (dt= end= off=)
+tools/matter_lab/run.sh surge /tmp/f                                 # a great burst's front runs over a wood at a camera 28 m high: speeds and height of its dust by the time since it came, pictures (shots= s from its coming, ahead= up= top= dust= dist= v= lasts=; check=1 only the speeds, as CI; film=<state> frames from there on, as the game draws them, seconds= fps=, count=1 samples and reads a ray too; crowd=1 whether a late first step finds bricks for all)
+tools/matter_lab/run.sh tunnel /tmp/f                                # blocks that arrive late: smoke still goes into a tunnel, none is lost
+tools/matter_lab/run.sh examples /tmp/e only=fog                      # campfire, chimney, fog, storm (all without `only`; a minute or two each): general sources alone, checked, with pictures
+tools/matter_lab/run.sh bodies /tmp/b only=slab                       # moving solids: piston (what gets past a slab in a shaft; speed= thick= finest= step= for one case), slab (falls, turns into blocks), fog (a van drives through), pile (a heap of bodies crushed into one another: the air must stay about as fast as they are), storeys (plates come down on one another), rest (a piece that all but stands makes no wind); fails by numbers, with pictures and cuts
+tools/matter_lab/run.sh rooms /tmp/r only=crater end=.2               # shut air and blocks that change: house (hot gas in a shut house, walls break at breaks= s, rubble fills cells; kg= bricks=), crater (gas over a hole that opens in the ground), falls (houses come down in big pieces through their own dust, few bricks; balance=1: by pass and brick; also in CI), apart (an old cloud 3 km away, then ten blasts along houses that break, few bricks; 9 min, only by name), and by name: thin (old smoke in the coarsest cells: what the reading says against the cells), born (bricks come and go among houses, blocks late= steps after them), far (the eye goes 3 km away and comes back, guess= height of the ground new bricks are told meanwhile; also in CI), street (a tower, charges, breaking blocks, smoking fires; charges= gap= bricks= end=): both print what each pass and brick made and lost every tell= steps or s; fails when the air runs away or matter is made; log=1
+tools/matter_lab/run.sh bodies /tmp/b only=price n=64                 # what so many bodies add: bricks, passes, the thread; its sum is the same on every run
+tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near march=now,PLAIN,A+B_.1 save=1
+                       # a GPU: the march alone with sets of switches the shader knows (`#ifdef A`, `B` as .1), in turn, twice; ms, how far
+                       # the picture is from the first set's, `save=1` the pictures. PLAIN, no detail, is always there: the detail's share
+tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near play=2 busy=4 | grep CALLS
+                       # the render thread's time by part of the pass, while the card also draws the picture 4 times more a frame, as under a
+                       # shader pack: a part that waits for the card grows with `busy`, the others do not (on a CPU renderer all of them are work). The lines PLAY `a frame` and `by pass` include the extra pictures
+                        # its line "step's part of the frame": how even the frames are that share a step
+tools/matter_lab/bench.sh /tmp/states /tmp/b                 # a GPU: what a frame of the game costs, near, inside, far, raid; the step by pass
+```

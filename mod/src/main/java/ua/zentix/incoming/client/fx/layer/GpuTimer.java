@@ -9,7 +9,7 @@ import java.util.Arrays;
 
 /**
  * GPU pass time: timestamps (glQueryCounter) before and after, in a ring of {@link #RING} pairs — read after
- * a few frames once ready, without waiting (as for the pall, {@code PallPass}: OpenGL has one shared GL_TIME_ELAPSED query, and
+ * a few frames once ready, without waiting (OpenGL has one shared GL_TIME_ELAPSED query, and
  * Minecraft holds it over the entire frame while F3 GPU load is displayed). One-second summary ({@link #second}).
  * Measures only while the layer probe is active ({@link LayerTimes#on}): no timestamps otherwise.
  */

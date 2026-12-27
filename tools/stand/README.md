@@ -122,10 +122,16 @@ does not run the paired scene acceptance gate or certify visible terrain publica
    `nuke2` the second burst from its detonation, 2 km from the camera), `dust` +2…+6 min (the dust around the
    camera), a frame at each end; only that frame and half a second after it go unmeasured, and the first burst's
    first 2 s (the scene's start after the camera move), while `nuke2`'s second detonation is judged inside `entry`. A second in which the
-   nuclear volume is not drawn (off, failed, turned off by the GPU watchdog) fails the target. Nothing waits for the
+   volume is not drawn (off, failed) fails the target. Nothing waits for the
    server (ruins take minutes), so these scenes come after all others. Each adds about 6 minutes per pack: a
    full-scene run no longer fits the 30 GPU minutes above, so pick scenes. World rule `nuclear.max_yield = 1000`
    (`server_config`). Judged by the performance target, not the pair gate.
+
+7. Strike clouds one by one: `far` (110 m: inside the simulation distance, so the strike needs no chunks of its own), `near` (14 m, the cloud fills the frame), `inside`, one strike each on its own ground (`M1`–`M3`),
+   window 0–8 s from the impact, and `raid` (300 at `M4`, outside and inside, 8 s each). For two versions of the smoke compared without
+   a pair's bracket: `run.sh <name> <jar> --packs none,photon --scenes far,near,inside,raid`, about 4 GPU minutes a pack.
+
+A machine without KWin (a cloud container) runs the plan under Xvfb on the CPU: a dry run of commands, frames and files, no measurement.
 
 ## Performance target (`target.json`, `target.py`, test `test_gate.py`)
 The pair gate below compares a candidate with `main`; a version as slow as the last one passes it. The performance
@@ -139,8 +145,8 @@ that set them. Each row names a pack (hardware tier), windows and limits:
   (shader compilation: scene `first`, its own pair gate) and the settle after each camera move; the bench measures no
   window there;
 - per-effect GPU: the Incoming effects layer (`incoming_ms`, stage `after_level+`: every handler of the AFTER_LEVEL
-  stage, where Incoming draws its effects and nuclear volume; Incoming's few draws at other stages are not in it) and the nuclear dust
-  volume (`pall_ms` mean, `pall_peak_ms` worst second, from `PallPass#describe`).
+  stage, where Incoming draws its effects and volume; Incoming's few draws at other stages are not in it) and the volume
+  engine's (`matter_ms` mean, `matter_peak_ms` worst second, from `MatterPass#describe`).
 
 Tiers: `photon` is Artem's machine (RTX 4060 laptop, 2560×1600, Photon, nuclear dust MEDIUM); `none` stands in for a
 graphics card about half an RTX 4060 at 1920×1080 without a shader pack: the same laptop without one at 2560×1600,
@@ -171,7 +177,8 @@ exits). Bench directories: `mod/run/stand/` in main repo copy, shared by git wor
 `A1/`, `B/`, `A2/` (second pair: `A1-2/`, `B-2/`, `A2-2/`, further by `--tries`; warm-up `warmup/`
 excluded from verdict). During work, use `--packs none --scenes 100` (~2–3 GPU min; triple with
 `--against`). `--tries 1`: one pair per pack, no repeat (acceptance: a regression the bench must catch
-does not deserve a second pair).
+does not deserve a second pair). Extra JVM arguments for a diagnostic run: `INCOMING_STAND_JVM="-D…"` before the command (other variables do not reach
+the laptop job).
 
 ```sh
 python3 tools/stand/stand.py pr <number> --post          # Visual PR: head CI jar paired with main (--against

@@ -149,7 +149,7 @@ final class VoxyTerrain implements TerrainSource {
      */
     static final class Engine {
         final Object engine, mapper;
-        final Map<Long, Section> cache = new ConcurrentHashMap<>();
+        final SectionGrid cache = new SectionGrid();
         /** Block information by Voxy ID ({@link VoxyColumns#info}); 0 if not yet inspected. */
         volatile int[] infos = new int[1024];
         final AtomicBoolean any = new AtomicBoolean();
@@ -438,7 +438,7 @@ final class VoxyTerrain implements TerrainSource {
         Engine e = engine;
         if (e == null) return null;
         for (int l = 0; l <= TerrainTiles.MAX_LEVEL; l++) {
-            Section s = e.cache.get(key(l, x >> (5 + l), z >> (5 + l)));
+            Section s = e.cache.at(l, x >> (5 + l), z >> (5 + l));
             if (s == null || !s.any) continue;
             int c = s.columns[index(l, x, z)];
             if (LssColumns.present(c)) return LssColumns.column(c);

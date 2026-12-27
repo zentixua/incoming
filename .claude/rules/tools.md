@@ -10,7 +10,7 @@ paths:
 # Tools, paths and CI
 
 Each script's header states its usage and options; here what to reach for and what is not in the header. Release
-steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU lease: `rigs.md`.
+steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: skill `client-runs`; rigs, laptop jobs, GPU lease: `rigs.md`.
 
 ## Paths
 - All game paths live only in `tools/paths.py`. Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/`
@@ -45,14 +45,9 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
   on an idle machine after a deliberate change, with the reason in the PR. CI "Компилятор AMD" runs on shader changes
   (and changes to these scripts, their tests and the budget): `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
   16 samplers per stage: macOS has exactly 16), `ribbon_noise_gl.py` (fixture written by `RibbonFixtureTest` with
-  `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `mushroom_stem_floor_gl.py`, `hero_front_gl.py`, `pall_resolve_gl.py`,
-  `hero_grid_gl.py`.
-- `dust_wall_gl.py`: run on dust wall shader changes; it runs `dust_wall_contract_gl.py` (cases `motion`, `edge`,
-  `skin`), `wall_layer_identity.py`, `pall_single_gl.py`, `dust_wall_split_probe.py` with the knot probes,
-  `pall_froxel_sum_gl.py`, `mushroom_stem_floor_gl.py` and `nuclear_volume_warmup_gl.py` staged. `dust_wall_ray_cost.py`
-  times the ray pass.
+  `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
-  `fx_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
+  `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `look_gate/run.sh <name> <tree> [scenes]`: picture-and-sound gate under Iris with the whole build, for a final check
   only; hearing always without deafening, sampled in the reference's order and in its game-time air; a run's validity is
   `check.py` on the log (CI `Шлагбаум`: `test_check.py`).
@@ -78,8 +73,8 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
 - Generators (never edit their output by hand): `gen_textures.py` (fixed seed; each group has its own random
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
   (`client-models.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway).
-- Rigs (`rigs.md`): `laptop_job.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
-  `stress.sh` (load bench), `mp_scenario.sh` (a server and two windowless clients), `stray_clients.sh`,
+- Rigs (`rigs.md`): `laptop_job.sh`, `power_mode.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
+  `stress.sh` (load bench), `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; works in the cloud), `stray_clients.sh`,
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`,
   `client_scenario.sh`, `prod_client.py`.
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.

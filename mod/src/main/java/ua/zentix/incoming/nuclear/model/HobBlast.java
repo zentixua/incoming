@@ -169,10 +169,10 @@ public final class HobBlast {
 
     /** Brode, PT: arrival, ms/kt^⅓; X, Y — ft/kt^⅓. */
     private static double tau(double x, double y) {
-        double r = Math.hypot(x, y) / 1000, r2 = r * r, r8 = Math.pow(r, 8);
+        double r = Math.hypot(x, y) / 1000, r2 = r * r, r4 = r2 * r2, r8 = r4 * r4;
         double u = (0.543 - 21.8 * r + 386 * r2 + 2383 * r2 * r) * r8
                 / (2.99e-14 - 1.91e-10 * r2 + 1.032e-6 * r2 * r2 - 4.43e-6 * r2 * r2 * r2 + (1.028 + 2.087 * r + 2.69 * r2) * r8);
-        double xm = 170 * y / (1 + 60 * Math.pow(y, 0.25)) + 2.89 * Math.pow(y / 100, 2.5);
+        double xm = y > 0 ? 170 * y / (1 + 60 * Math.pow(y, 0.25)) + 2.89 * Math.pow(y / 100, 2.5) : 0;
         if (x <= xm) return u;
         double w = (1.086 - 34.605 * r + 486.3 * r2 + 2383 * r2 * r) * r8
                 / (3.0137e-13 - 1.2128e-9 * r2 + 4.128e-6 * r2 * r2 - 1.116e-5 * r2 * r2 * r2 + (1.632 + 2.629 * r + 2.69 * r2) * r8);

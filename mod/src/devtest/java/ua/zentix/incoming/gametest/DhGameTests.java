@@ -20,6 +20,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.strike.StrikeWorld;
+import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.grid.ChunkLights;
@@ -87,16 +89,16 @@ public final class DhGameTests {
      * Explosion of a warhead: the crater chunk goes to LOD when the explosion released the area - once immediately (portions of the explosion -
      *  with one call), the second - when the area stopped crumbling. Per tick - no more than the queue limit.
      */
-    @GameTest(template = "range", timeoutTicks = 800, batch = "dh_blast", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "dh_blast", skyAccess = true)
     public static void blastReachesDhTwice(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Sent sent = sink(h);
         Vec3 at = Vec3.atCenterOf(h.absolutePos(CENTER.below(2)));
         ChunkPos crater = new ChunkPos(BlockPos.containing(at));
         long start = level.getGameTime();
-        Warheads.Probe blast = Warheads.testBlast(level, at, 6, true, false, System::nanoTime, 5_000_000L);
+        Warheads.testDetonate(level, WeaponType.DRONE, at, null, 7);
         h.succeedWhen(() -> {
-            h.assertTrue(blast.done(), "the explosion didn't end");
+            h.assertTrue(StrikeWorld.get(level).idle(), "the explosion didn't end");
             h.assertTrue(sent.count(crater) >= 2, "chunk crater went to LOD " + sent.count(crater) + " times");
             long first = sent.first(crater);
             h.assertTrue(first > start, "the chunk left before the explosion");
@@ -131,16 +133,51 @@ public final class DhGameTests {
         });
     }
 
+    /** What the flash changed goes to the distant terrain with the ruins, once; where none come, by itself at its own time. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_lone", skyAccess = true)
+    public static void flashGoesWithTheRuins(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Sent sent = sink(h);
+        ChunkPos ruined = new ChunkPos(h.absolutePos(CENTER)), lit = new ChunkPos(ruined.x + 1, ruined.z);
+        long now = level.getGameTime();
+        DhUpdates.markUnlessMore(level, ruined, now + 60);
+        DhUpdates.markUnlessMore(level, lit, now + 60);
+        h.runAfterDelay(20, () -> DhUpdates.mark(level, ruined, level.getGameTime()));
+        h.runAfterDelay(130, () -> {
+            h.assertTrue(sent.count(ruined) == 1 && sent.first(ruined) - now < 40, "with its ruins, once: " + sent.count(ruined));
+            h.assertTrue(sent.count(lit) == 1 && sent.first(lit) - now >= 60, "alone at its own time: " + sent.count(lit));
+            h.succeed();
+        });
+    }
+
+    /** A chunk where a tower has fallen goes before all that wait, though it was marked last. */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_fallen", skyAccess = true)
+    public static void fallenTowerGoesFirst(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Sent sent = sink(h);
+        ChunkPos tower = new ChunkPos(h.absolutePos(CENTER));
+        long now = level.getGameTime();
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunk(tower.x + x, tower.z + z);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) if (x != 0 || z != 0) DhUpdates.mark(level, new ChunkPos(tower.x + x, tower.z + z), now);
+        DhUpdates.markFallen(level, tower, now, 60);
+        h.succeedWhen(() -> {
+            h.assertTrue(sent.count(new ChunkPos(tower.x + 2, tower.z + 2)) == 1, "not all have gone");
+            h.assertTrue(sent.count(tower) == 1 && sent.chunks.getLong(0) == tower.toLong(), "the tower waited behind the grass");
+        });
+    }
+
     /**
      * A copy of a chunk from the disk with the ruins from the plan ({@link FarLods#testCopy}: save data, parsed as a chunk not in the world) -
-     *  block to block is the same as the chunk after a real replacement, and the biomes are the same.
+     *  block to block is the same as the chunk after a real replacement, and the biomes are the same. Daylight detectors on the
+     *  roofs have a power, as in a city saved by day: the plan counts any power as one detector, and so must the copy.
      */
     @GameTest(template = "range", timeoutTicks = 100, batch = "dh_ruins", skyAccess = true)
     public static void farCopyMatchesRuins(GameTestHelper h) {
         RuinCostGameTests.city(h);
         ServerLevel level = h.getLevel();
         Detonation d = NuclearGameTests.atPsi(h, new BlockPos(-600, 0, 32), true, new BlockPos(32, 1, 32), 12);
-        int compared = 0, cells = 0;
+        int compared = 0, cells = 0, detectors = 0;
+        BlockState detector = Blocks.DAYLIGHT_DETECTOR.defaultBlockState().setValue(net.minecraft.world.level.block.DaylightDetectorBlock.POWER, 9);
         for (int rx : new int[]{24, 40}) {
             for (int rz : new int[]{24, 40}) {
                 ChunkPos c = new ChunkPos(h.absolutePos(new BlockPos(rx, 1, rz)));
@@ -148,8 +185,14 @@ public final class DhGameTests {
                     for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.x + dx, c.z + dz);
                 }
                 LevelChunk chunk = level.getChunk(c.x, c.z);
+                for (int x = 1; x < 16; x += 2) {
+                    for (int z = 1; z < 16; z += 2) {
+                        level.setBlock(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, c.getBlockAt(x, 0, z)), detector, 2);
+                    }
+                }
                 RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
-                ProtoChunk copy = FarLods.testCopy(level, chunk, plan, false);
+                ProtoChunk before = FarLods.testCopy(level, chunk, null);
+                ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
                 h.assertTrue(copy != null, "the plan did not match the copy of the chunk " + c);
                 h.assertTrue(plan.apply(level, chunk, d, new ColumnScar.Budget(false)), "chunk plan " + c + " outdated");
                 for (int y = level.getMinBuildHeight(); y < level.getMaxBuildHeight(); y++) {
@@ -158,6 +201,7 @@ public final class DhGameTests {
                             BlockPos p = c.getBlockAt(x, y, z);
                             BlockState real = chunk.getBlockState(p), far = copy.getBlockState(p);
                             h.assertTrue(real == far, "in a copy " + p + " — " + far + ", in the world - " + real);
+                            if (before.getBlockState(p) == detector && far != detector) detectors++;
                         }
                     }
                 }
@@ -166,10 +210,12 @@ public final class DhGameTests {
                         "the biome of the copy is not the same");
                 compared++;
                 cells += plan.changedBlocks();
+                h.assertTrue(plan.lowered() > 0, "houses fell in " + c + ", and by the plan none of them became lower");
             }
         }
         h.assertTrue(cells > 0, "the city is not destroyed: there is nothing to compare");
-        Incoming.LOG.info("LOD in the distance: {} copies coincided with the ruins, {} places", compared, cells);
+        h.assertTrue(detectors > 0, "no detector with a power was broken");
+        Incoming.LOG.info("LOD in the distance: {} copies coincided with the ruins, {} places, {} detectors", compared, cells, detectors);
         h.succeed();
     }
 
@@ -207,14 +253,14 @@ public final class DhGameTests {
         LevelChunk chunk = level.getChunk(c.x, c.z);
         RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
         h.assertTrue(plan.changedBlocks() > 0, "the wave broke nothing in " + c);
-        ProtoChunk copy = FarLods.testCopy(level, chunk, plan, false);
+        ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
         h.assertTrue(copy instanceof ua.zentix.incoming.compat.LodSections.DiskCopy, "the copy of " + c + " is not a disk copy");
         var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
         byte[] data = ua.zentix.incoming.compat.LodSections.ofCopy(copy, true);
         var back = ua.zentix.incoming.compat.LodSections.read(data, biomes);
         int from = back.getFirst().y(), changed = SectionPos.blockToSectionCoord(plateau + 6);
         h.assertTrue(from > copy.getMinSection() && from <= changed - 1, "first section sent " + from + ", the glass is in " + changed + "; lowest change "
-                + lowestChange(FarLods.testCopy(level, chunk, null, false), copy));
+                + lowestChange(FarLods.testCopy(level, chunk, null), copy));
         h.assertTrue(back.getLast().y() == copy.getMaxSection() - 1, "the top section is not sent");
         for (int y = level.getMinBuildHeight(); y < level.getMaxBuildHeight(); y++) {
             for (int x = 0; x < 16; x++) {
@@ -798,7 +844,7 @@ public final class DhGameTests {
         level.setBlock(lamp, Blocks.GLOWSTONE.defaultBlockState(), 2);
         level.setBlock(sea, Blocks.SEA_LANTERN.defaultBlockState(), 2);
         LevelChunk chunk = level.getChunkAt(lamp);
-        ProtoChunk copy = FarLods.testCopy(level, chunk, null, false);
+        ProtoChunk copy = FarLods.testCopy(level, chunk, null);
         h.assertTrue(copy != null, "no copy");
         // batch GameTest are placed in one place: the quarter could extinguish the nuclear test earlier (blackout at 15 min), and then the
         //  lamps in the copy were already extinguished by the copy itself

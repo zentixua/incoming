@@ -10,6 +10,7 @@ import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.incoming.client.render.FarModels;
 import ua.zentix.incoming.client.render.ProjectilePose;
 import ua.zentix.incoming.client.render.WeaponModels;
+import ua.zentix.scene.light.Sight;
 
 import java.util.Arrays;
 
@@ -294,6 +295,7 @@ public final class FarSprites implements SmokeRibbons.Out {
      * @param half   half-size of the picture, blocks (whether the body grows — in its frames)
      * @param mix    mix of the fire frame with the next (one fragment, with multiplied alpha)
      * @param body   share of the body (visible above terrain, transition to particles, fading)
+     * @param left   share of the body not yet melted into its smoke (its soot is lit as it goes)
      * @param glare  share of glare and veil
      * @param shown  the body on screen in the picture (share of white): glare and veil are not brighter — a ball cooled
      * to soot does not dazzle
@@ -302,7 +304,7 @@ public final class FarSprites implements SmokeRibbons.Out {
      *               ({@code FxBloom}) takes the overexposure, not more than the white point
      */
     public void shaped(double dx, double dy, double dz, double radius, FxAtlas.Sprite sprite, double half, float mix, double seen, double t, double pixel,
-                       float r, float g, float b, double body, double glare, double shown, double hdr, double[] out) {
+                       float r, float g, float b, double body, double left, double glare, double shown, double hdr, double[] out) {
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         Sight.light(radius, seen, d, pixel, out);
         double shape = smoothstep(SHAPE_FROM, SHAPE_FULL, radius / Math.max(d * pixel, 1e-12));
@@ -311,13 +313,53 @@ public final class FarSprites implements SmokeRibbons.Out {
         // the fire frame glows (FxBloom: the halo follows the fire's shape, with the model's overexposure against the
         // frame)
         FxQuads.Part was = this.out.part(FxQuads.Part.FIRE);
-        this.out.fireballMix(mix);
+        this.out.fireballMix(mix, left);
         this.out.emission((float) Math.max(1, hdr));
         if (shape > 0 && billboard(dx, dy, dz, half, fireballRotation(), sprite, a, a, a, a, (float) (radius * BODY_SOFT), BALL_FRONT * radius)) counts[0]++;
         this.out.emission(0);
         this.out.fireballMix(-1);
         this.out.part(was);
         glare(dx, dy, dz, radius, out, seen, r, g, b, glare, shown);
+    }
+
+    /**
+     * A standing flame, as {@link #shaped}: larger than {@link #SHAPE_FULL} pixels, baked flame frames side by side over the width
+     * of its source; smaller than {@link #SHAPE_FROM}, a disc with the same light.
+     *
+     * @param dy     the flame's foot
+     * @param height of the visible flame, blocks; {@code across}: width of its source
+     * @param radius of a disc as large as the flame seen from the side
+     * @param body   share of the body, {@code shown}: the frames on screen, share of white; {@code frame}: place in the flame loop
+     */
+    public void flame(double dx, double dy, double dz, double height, double across, double radius, double seen, double t, double pixel,
+                      float r, float g, float b, double body, double shown, double frame, double[] out) {
+        double mid = dy + 0.5 * height, d = Math.sqrt(dx * dx + mid * mid + dz * dz);
+        Sight.light(radius, seen, d, pixel, out);
+        double shape = smoothstep(SHAPE_FROM, SHAPE_FULL, radius / Math.max(d * pixel, 1e-12));
+        if (body > 0 && shape < 1) core(dx, mid, dz, out, t, r, g, b, body * (1 - shape));
+        if (body > 0 && shape > 0) {
+            double half = height * FxAtlas.flameHalf(), level = Math.max(Math.sqrt(dx * dx + dz * dz), 1e-6);
+            int n = flames(height, across);
+            float a = (float) (t * body * shape);
+            FxQuads.Part was = this.out.part(FxQuads.Part.FIRE);
+            this.out.emission((float) Math.max(1, seen / Math.pow(shown, 2.2)));
+            for (int i = 0; i < n; i++) {
+                // side by side across the look, each at its own place in the loop
+                double side = across * ((i + 0.5) / n - 0.5), at = frame + i * 0.37 * FxAtlas.FLAME_FRAMES;
+                this.out.flameMix(FxAtlas.flameMix(at));
+                if (billboard(dx - dz / level * side, dy + FxAtlas.flameBase() * half, dz + dx / level * side, half, 0, FxAtlas.flame(at), a, a, a, a,
+                        (float) (radius * BODY_SOFT))) counts[0]++;
+            }
+            this.out.emission(0);
+            this.out.flameMix(-1);
+            this.out.part(was);
+        }
+        glare(dx, mid, dz, radius, out, seen, r, g, b, 1, shown);
+    }
+
+    /** Flames that stand side by side over a source {@code across} wide: a flame is about half as wide as high (est.), no more than four. */
+    static int flames(double height, double across) {
+        return Math.clamp(Math.round(2 * across / Math.max(height, 1e-6)), 1, 4);
     }
 
     /** A baked thermal has a top: a random rotation of the ball would point the flame sideways and down. */
@@ -328,7 +370,7 @@ public final class FarSprites implements SmokeRibbons.Out {
     /**
      * Glare and veil of a bright body ({@link #light}) without the body itself: the body is drawn by the volume (a nuke
      * fireball —
-     * in the pall pass, {@code fx_pall}); the light at the eye is here, with the body's visibility probe ({@link
+     * in the nuclear light pass, {@code fx_nuke_ball}); the light at the eye is here, with the body's visibility probe ({@link
      * SourceProbes}: world,
      * pall and dust wall, mushrooms in front of it).
      *

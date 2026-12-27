@@ -5,7 +5,7 @@ import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 
 /**
  * Whether a projectile is audible: current noise (craft sound spec {@link WeaponSpec.Airframe#noise}, actual

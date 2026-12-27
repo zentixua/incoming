@@ -1,0 +1,241 @@
+package ua.zentix.base.api;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
+import java.util.function.UnaryOperator;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.inside.Claims;
+import ua.zentix.base.inside.Pois;
+import ua.zentix.base.inside.Shots;
+
+/**
+ * The only way a part changes the world. It asks claim protection as an explosion of the event's cause, never touches a chunk that is not ready, and
+ * leaves alone a block that is no longer the one the law decided about. One writer for one event: a chunk that refused it once refuses it to the end.
+ * What {@link WorldRules} forbid is for the part to know. Server thread.
+ */
+public final class BlockWriter {
+    /** Clients see it, neighbours keep their shape and do not react: a law decided all of it. */
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    private static final List<BiConsumer<ServerLevel, List<BlockPos>>> WATCHERS = new CopyOnWriteArrayList<>();
+
+    /**
+     * For a mod that keeps something about blocks beside the game (pictures of far terrain, light at the edge of what is loaded): is told the places after
+     * each change (after {@link #wake}, those that may have reacted), in the same call, while their chunks are certainly in memory. At setup; the server's thread.
+     */
+    public static void watch(BiConsumer<ServerLevel, List<BlockPos>> told) {
+        WATCHERS.add(told);
+    }
+
+    private static List<BlockPos> tell(ServerLevel level, List<BlockPos> changed) {
+        if (!changed.isEmpty()) for (var w : WATCHERS) w.accept(level, Collections.unmodifiableList(changed));
+        return changed;
+    }
+
+    private final ServerLevel level;
+    private final Claims claims;
+
+    private BlockWriter(ServerLevel level, Cause cause) {
+        this.level = level;
+        claims = new Claims(level, cause);
+    }
+
+    public static BlockWriter of(ServerLevel level, Cause cause) {
+        return new BlockWriter(level, cause);
+    }
+
+    /** Whether the place may be changed. One question to every claim mod: ask for many at once with {@link #filter}. */
+    public boolean may(BlockPos at) {
+        List<BlockPos> one = new ArrayList<>(List.of(at));
+        filter(one);
+        return !one.isEmpty();
+    }
+
+    /**
+     * Whether everything a change here may touch is in memory: the chunk and those round it, which the neighbours' reactions read. A place that is not ready
+     * is refused by every call of the writer; this tells "come back later" from "protected".
+     */
+    public boolean ready(BlockPos at) {
+        return claims.ready(at);
+    }
+
+    /** Takes out of the list what may not be changed. */
+    public void filter(List<BlockPos> at) {
+        claims.filter(at);
+    }
+
+    /** Takes out of the list the bodies claims protect from such an event. */
+    public void spare(List<? extends Entity> bodies) {
+        claims.spare(bodies);
+    }
+
+    /** Changes that go into the world together, in the order added. */
+    public static final class Portion {
+        private final List<BlockPos> at = new ArrayList<>();
+        private final List<BlockState> was = new ArrayList<>(), to = new ArrayList<>();
+
+        public Portion add(BlockPos place, BlockState was, BlockState to) {
+            at.add(place.immutable());
+            this.was.add(was);
+            this.to.add(to);
+            return this;
+        }
+
+        public int size() {
+            return at.size();
+        }
+    }
+
+    /**
+     * Writes what may be written; a chest that goes spills where it stood. Neighbours do not react: {@link #wake} them when the event is over.
+     *
+     * @return the places changed, in order
+     */
+    public List<BlockPos> set(Portion portion) {
+        List<BlockPos> asked = new ArrayList<>(portion.at);
+        filter(asked);
+        List<BlockPos> done = new ArrayList<>(asked.size());
+        for (int i = 0, k = 0; i < portion.at.size() && k < asked.size(); i++) {
+            BlockPos p = portion.at.get(i);
+            if (!p.equals(asked.get(k))) continue;
+            k++;
+            BlockState was = level.getBlockState(p);
+            if (!was.is(portion.to.get(i).getBlock())) Pois.known(level, p, was);
+            if (was.is(portion.was.get(i).getBlock()) && level.setBlock(p, portion.to.get(i), FLAGS)) {
+                Shots.changed(level, p);
+                done.add(p);
+            }
+        }
+        return tell(level, done);
+    }
+
+    /**
+     * Removes blocks as an explosion does: the block's own reaction (TNT lights), drops by the explosion's rule, contents fall out. Protected places
+     * are left, and so is a place where another block stands than in the window the law decided by. The drops of one call are put together; with
+     * {@code KEEP} and {@code TRIGGER_BLOCK} explosions nothing goes.
+     *
+     * @return the places that changed
+     */
+    public List<BlockPos> exploded(BlockWindow decided, List<BlockPos> at, Explosion explosion) {
+        List<BlockPos> asked = new ArrayList<>(at);
+        filter(asked);
+        return tell(level, explode(decided, asked, explosion, p -> p));
+    }
+
+    /**
+     * As {@link #exploded}, for blocks of a craft, given where they lie in its frame. Protection is asked about the places they have in the world now; the
+     * drops fall there. Those who {@link #watch} the world's blocks are not told: these are not among them. A craft above or below the world's bounds stays whole. Sable sees each block go and makes of the rest what it will.
+     *
+     * @param craft {@link Craft#uniqueId}: a place that belongs to another craft by now, or to none, is left
+     */
+    public List<BlockPos> explodedOn(UUID craft, BlockWindow decided, List<BlockPos> at, Explosion explosion) {
+        return explode(decided, on(craft, at), explosion, this::there);
+    }
+
+    /** Which blocks of a craft may be broken, given where they lie in its frame: as {@link #explodedOn} asks. */
+    public List<BlockPos> on(UUID craft, List<BlockPos> at) {
+        Map<BlockPos, List<BlockPos>> by = new LinkedHashMap<>();
+        // no ready(): round a craft's plot there are no chunks, and Sable answers for them
+        for (BlockPos p : at) if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null && craft.equals(Craft.containingId(level, new ChunkPos(p)))) by.computeIfAbsent(there(p), k -> new ArrayList<>()).add(p);
+        List<BlockPos> asked = new ArrayList<>(by.keySet()), open = new ArrayList<>();
+        filter(asked);
+        for (BlockPos p : asked) open.addAll(by.get(p));
+        return open;
+    }
+
+    private static final int HEARD = 8;
+
+    /**
+     * Breaks these blocks of a craft without an explosion: contents and drops fall out as when a block loses its hold. Asks as {@link #on} does; a place where
+     * another block stands than in the window the law decided by is left. The drops of one call are put together.
+     */
+    public List<BlockPos> brokenOn(UUID craft, BlockWindow decided, List<BlockPos> at) {
+        List<BlockPos> done = new ArrayList<>();
+        List<Drop> drops = new ArrayList<>();
+        boolean falls = level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS);
+        for (BlockPos p : on(craft, at)) {
+            BlockState was = level.getBlockState(p);
+            if (was.isAir() || !was.is(decided.at(p.getX(), p.getY(), p.getZ()).getBlock())) continue;
+            Pois.knownAround(level, p, was);
+            List<ItemStack> out = falls ? Block.getDrops(was, level, p, level.getBlockEntity(p)) : List.of();
+            if (!level.setBlock(p, was.getFluidState().createLegacyBlock(), Block.UPDATE_ALL)) continue;
+            for (ItemStack s : out) drop(drops, s, there(p));
+            // the sound and bits of a few are enough for all of them
+            if (done.size() < HEARD) level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, p, Block.getId(was));
+            Shots.changedAround(level, p);
+            done.add(p);
+        }
+        for (Drop d : drops) Block.popResource(level, d.at, d.stack);
+        return done;
+    }
+
+    private BlockPos there(BlockPos plot) {
+        return BlockPos.containing(Craft.toWorld(level, Vec3.atCenterOf(plot)));
+    }
+
+    private List<BlockPos> explode(BlockWindow decided, List<BlockPos> asked, Explosion explosion, UnaryOperator<BlockPos> falls) {
+        List<BlockPos> done = new ArrayList<>(asked.size());
+        if (!explosion.interactsWithBlocks()) return done;
+        List<Drop> drops = new ArrayList<>();
+        for (BlockPos p : asked) {
+            BlockState was = level.getBlockState(p);
+            // the block, not its state: a fence lets go of a neighbour that went before it
+            if (was.isAir() || !was.is(decided.at(p.getX(), p.getY(), p.getZ()).getBlock())) continue;
+            Pois.knownAround(level, p, was);
+            was.onExplosionHit(level, p, explosion, (stack, place) -> drop(drops, stack, falls.apply(place)));
+            if (level.getBlockState(p) != was) {
+                Shots.changedAround(level, p);
+                done.add(p);
+            }
+        }
+        for (Drop d : drops) Block.popResource(level, d.at, d.stack);
+        return done;
+    }
+
+    /** Lets the neighbours of changed places react as the game does: sand falls, water flows, a torch drops, wire goes dark. */
+    public void wake(List<BlockPos> changed) {
+        List<BlockPos> touched = new ArrayList<>();
+        for (BlockPos p : changed) {
+            if (!ready(p)) continue;
+            touched.add(p);
+            for (Direction d : Direction.values()) touched.add(p.relative(d));
+            BlockState now = level.getBlockState(p);
+            Pois.knownAround(level, p, now);
+            now.updateNeighbourShapes(level, p, Block.UPDATE_ALL);
+            level.updateNeighborsAt(p, now.getBlock());
+            Shots.changedAround(level, p);
+        }
+        tell(level, touched);
+    }
+
+    private record Drop(ItemStack stack, BlockPos at) {}
+
+    /** As vanilla: stacks of up to 16. */
+    private static void drop(List<Drop> drops, ItemStack stack, BlockPos at) {
+        for (int i = 0; i < drops.size(); i++) {
+            Drop d = drops.get(i);
+            if (!ItemEntity.areMergable(d.stack, stack)) continue;
+            drops.set(i, new Drop(ItemEntity.merge(d.stack, stack, 16), d.at));
+            if (stack.isEmpty()) return;
+        }
+        drops.add(new Drop(stack, at.immutable()));
+    }
+}

@@ -39,11 +39,11 @@ what you see and hear.
 | Length | 3.5 m | 1.65 m | 5.56 m | 2.87 m | 6.2 m | 18.2 m |
 | Mass | 200 kg | 12 kg | 1.3 t (1.6 t with booster) | 66.6 kg | 13.6 t | 36 t |
 | Warhead, TNT | 50 kg | 3 kg | ≈150 kg | 6.4 kg | 2.4 t of explosive, underground | nuclear |
-| Breaks glass up to | ≈70 m | ≈29 m | ≈105 m | ≈37 m | — | — |
-| Breaks planks, doors, fences up to | ≈8.5 m | ≈1.3 m | ≈18 m | ≈2.2 m | — | — |
-| Breaks brick and stone walls up to | ≈5 m | ≈0.8 m | ≈10 m | ≈1.3 m | — | — |
-| Breaks concrete walls up to | ≈3.6 m | ≈0.6 m | ≈7.6 m | ≈0.9 m | — | — |
-| Crater in soil, across | ≈2.4 m | ≈0.9 m | ≈3.5 m | ≈1.2 m | — | — |
+| Breaks windows up to | ≈110 m | ≈25 m | ≈180 m | ≈40 m | — | — |
+| Brings down plank walls up to | ≈11 m | ≈3 m | ≈20 m | ≈5 m | — | — |
+| Brings down brick walls up to | ≈6 m | a hole | ≈9 m | a hole | — | — |
+| Brings down concrete walls up to | a hole | a hole | ≈3 m | a hole | — | — |
+| Crater in soil, across | ≈4.8 m | ≈1.9 m | ≈6.9 m | ≈2.4 m | — | — |
 | Fuel left at impact | ≈30 kg | none | ≈275 kg | none | none | — |
 | Real speed | 185 km/h | 110 km/h, ≈300 in a dive | ≈900 km/h | ≈690 m/s at burnout | ≈510 m/s at impact (calculated) | — |
 | Goes through stone | — | — | — | — | ≈4 m in the game, ≈8–9 m in real life | — |
@@ -54,20 +54,26 @@ what you see and hear.
 
 A blast is the warhead's charge in TNT, not a game explosion power. Everything follows from it:
 
-- **The shock wave** has the pressure and impulse of a real charge of that size on the ground (Kinney and Graham). A
-  block breaks when both are high enough for its material: glass and torches first, then leaves, planks and doors,
-  logs, brick and stone, then concrete. The radii match the British bomb-damage data (Jarrett): a wall block breaks
-  out to where Jarrett's houses were damaged beyond repair, so a Shahed brings down wooden walls within about 8.5 m,
-  brick within about 5 m and concrete within about 3.6 m. Concrete is reinforced concrete and takes twice the pressure
-  of brick, the strength ratio of the US Army demolition manual (FM 5-250). A small charge breaks much less than its
-  pressure alone suggests, because its wave is too short for a wall to give way. A wall that survives shields what is behind it; the wave does not go
-  round houses (an approximation).
+- **The shock wave** has the pressure and impulse of a real charge of that size on the ground. A wall is judged whole: by its
+  material, its thickness and how far it spans between what holds it. It breaks when the wave has pushed it so far that it can
+  no longer spring back, so a short wave of a small charge breaks much less than its pressure alone suggests. In the front of
+  a house about nine blocks wide and four high, one block thick:
+
+  | Falls out to about, m (for the most part / in places) | Lancet | Grad | Shahed | Cruise missile |
+  |---|---|---|---|---|
+  | Plank walls | 3 / 4 | 5 / 7 | 11 / 22 | 20 / 40 |
+  | Brick walls | hole at the hit | hole at the hit | 6 / 9 | 8 / 16 |
+  | Stone walls | hole at the hit | hole at the hit | 4 / 6 | 7 / 12 |
+  | Concrete walls | hole at the hit | hole at the hit | hole at the hit | 3 / 6 |
+
+  A wall with a wider span or no support gives way farther out, a thick one closer. The wave bends round houses and over
+  walls: behind a wall that holds it is much weaker close by and recovers farther on.
 - **Where it goes off.** A warhead's impact fuze fires about half a millisecond after the fuze itself meets something
   (an estimate: the fuze of the Grad rocket is faster than its shortest delay setting of 1–5 ms; the others' are not
   published). The Grad's fuze sits in its nose tip. The others' sit in the warhead behind the nose: the nose crushes
   against what it cannot break through and the warhead hits that, while what the nose does break through is only a hole
   the warhead passes. Meanwhile the body keeps moving, slowed by the material by Young's penetration law, the same law
-  as for the bomb. So a cruise missile's heavy nose breaks through a plank roof, a window or a thin concrete wall and
+  as for the bomb. So a cruise missile's heavy nose breaks through a plank roof, a window or a thin concrete wall met nearly head-on and
   the missile goes off inside, at the floor or the far wall; a Shahed goes off just under a plank roof and, after a
   window, at the floor or the far wall; a Grad goes off just past the boards it hit; the lighter, slower Lancet goes
   off in a plank roof; a brick or stone wall stops every body, which goes off in the wall. What the body went through
@@ -82,23 +88,22 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   concrete wall is too little for those walls, which stand while the windows, doors and plank roof go; through a plank
   roof about a third of its gases get in, enough for brick and wooden walls but not concrete. The gases can never push
   harder than their heat allows.
-- **Pieces of broken walls** fly out and land as blocks of their own material. The wave throws a wall it breaks by
-  the push it gives it (its reflected impulse over the wall's weight per square metre); a room's gases push a wall out
-  until it has moved its own thickness and the gases escape around it. Brick blown out by a Shahed's gases lands around the
-  house, up to about six blocks from its walls; a heavy roof the charge goes off in is driven down into the room and
-  lies there; planks are light and fly farther, those next to the charge up to a couple of hundred
-  blocks; brick walls the wave alone breaks fall near their foot. How much of a
-  broken wall lands as blocks depends on what a block of it stands for: about two blocks in five for brick and stone
-  walls, one in five for concrete, one in twenty for planks. Pieces are drawn in flight and the block appears where
-  they land; a piece that hits a mob or a player, or is driven into the ground behind it, leaves no block. A block that
-  lands as rubble drops no item. A block with something of its own (a chest or other storage, modded storage
-  included, a head, a bed) never lands as rubble: it breaks and drops as in any explosion. What the charge crushed in contact or the body went through
-  is shattered and leaves no block. Rubble lands only where claims let the strike change blocks; with
-  `world.debris_stay` off no rubble lands.
-- **The crater** follows the law for a charge on the ground: about 0.65·∛W metres across and a quarter of that deep,
+- **Pieces of broken walls** fly out as real bodies: they turn, strike the ground and each other, roll and come to rest in
+  a heap of blocks of their own material. The wave throws a wall it breaks by the push it gives it (its reflected impulse over
+  the wall's weight per square metre); a room's gases push a wall out until it has moved its own thickness and the
+  gases escape around it. How much of a broken wall flies as whole blocks depends on what a block of it stands for: about two
+  blocks in three for brick and stone walls, one in three for concrete, one in fifteen for planks. The rest goes to bits,
+  and the harder the wall is thrown, the more of it does, so a close wall is mostly dust and splinters while a
+  farther one lies in a heap at its foot. Light pieces are held back by the air. A piece that falls or flies into a mob or a
+  player hurts it. A block that lands as rubble drops no item, one that goes to bits sometimes does. A block with something of
+  its own (a chest or other storage, modded storage included, a head, a bed) never lands as rubble: it breaks and drops as in
+  any explosion. What the charge crushed in contact or the body went through is shattered and leaves no block. Rubble
+  lands only where claims let the strike change blocks; with `world.debris_stay` off no rubble lands.
+- **The crater** follows the law for a charge on the ground, 0.65·∛W metres across and a quarter of that deep, made twice as large (not
+  physical: by the law a block of TNT digs a single block of a metre), the same for every explosion of the game: about 1.3·∛W metres across. Only ground is dug so wide; what people build loses what the law takes. It is
   a little smaller in rock, a little larger in waterlogged ground under water; dry sand and the gravel of a rail bed dig
-  like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit two to three blocks across
-  and about a block deep at this charge.
+  like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit up to seven blocks across
+  and two deep at this charge. A bomb that goes off under the ground digs by the law alone.
 - **Paving on a solid backing** cannot bend like a free wall. It is excavated with its backing, using the crater
   law for its material. In cohesive stone and concrete, a fraction of a block is saved as surface damage and shown
   with pale fresh aggregate, small material chips and an uneven scorched edge, plus nearby cracks.
@@ -123,23 +128,23 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   bomb, which explodes deep in the ground, breaches into a bunker or cave up to about 8 m of rock away. The manual's
   rule is meant to be sure of a breach, so a real charge may break somewhat more. What the hole leaves without support
   falls (next point).
-- **Collapse.** What the blast leaves without support falls, by the same rule as nuclear ruins. A block stands while it
-  rests on something that reaches the ground, or is held from the side no farther than its span: about 6 blocks for
-  stone, brick and concrete, 4 for planks; glass and sand hold nothing up. Brick and stone-brick walls hold over a hole
-  only as an arch: over a hole the blast made, the bricks in a triangle above it fall and the wall above stands (a
-  3-wide hole loses one brick, an 8-wide one a triangle three rows high); concrete holds as a beam. Natural ground stays as it is, and so does
-  a build these spans could not hold even before the hit (a roof wider than about 12 blocks without columns, a floating
-  platform): it loses only what the blast broke. A Shahed that
-  flies into a flat blows the flat out, and the storeys above usually still span it; a missile in the same flat takes
-  out more wall than they can span, and the part of the building above comes down right after the blast, in its dust.
-  A hit on a roof corner blows out the room under it; the rooms beyond its inner walls stand. Overlapping hits can bring a roof down together by
-  cutting several points of its support. A fallen block lands at the foot as rubble of its own material, spread a
-  little around, by the same share as pieces of broken walls. You see those blocks fall, and dust rises over the parts that collapse.
+- **Collapse.** Every block of a building carries what stands on it and passes the load on to the ground, by the strength of
+  its material: concrete and metal hold the most, planks little, glass almost nothing. When a blast takes blocks out, their
+  load goes to the neighbours. What can bear it stands, what cannot gives way, and the load moves on, so a house may stand
+  for a moment, sag and come down storey by storey. There are no scripts for kinds of buildings: a wall over
+  a door-wide hole stands, a part left on a foot too narrow leans and topples, and a flat blown out by a
+  Shahed usually leaves the storeys above on the walls around it, while a missile in the same flat takes out enough of
+  them for the part above to come down. Hits add up: a second one meets a house the first has weakened. Only what the
+  blast touched can fall, and the state before the hit is the measure: a build that no real wall could hold (a wide roof without
+  columns, a floating platform) stands until it is hit and then loses what the blast broke and what
+  that held up. Natural ground stays as it is, except the ground over a hollow blown under it.
+  What falls, falls as whole parts: they break when they strike, knock out what they land on, and raise dust
+  where they strike. The heap that is left is rubble of the building's own blocks. The same laws bring down the houses in a nuclear wave.
   With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes, modded storage such as Create
   vaults or depots, and other blocks with something of their own (signs, banners, heads, beds) drop as when broken, even when empty, and never land as rubble.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as
   its item with the loot still inside: placed and opened, it fills with the loot it held. The world setting `world.collapse` turns collapse off.
-- **Fire** starts only from fuel and burning debris. The Shahed and the missile still carry fuel; three quarters of it
+- **Fire** starts from fuel, burning debris and the heat of the blast itself, which can light wool or leaves close by. The Shahed and the missile still carry fuel; three quarters of it
   burns as a fireball (≈16 m across for the Shahed, ≈34 m for the missile) for one to three seconds. That flash ignites
   thin, dry fuel it reaches: leaves, dry grass, hay, books, and with the missile now and then cloth and wool. The flash
   comes from the fireball you see, which rises and drifts with the wind: tree crowns above the impact catch fire, grass on
@@ -148,19 +153,26 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   tree crowns included, since rain runs down through the leaves; under a roof it stays dry and can. The flash leaves its fire only on what burns: sand, stone,
   earth, metal and rails never burn, and no flames from it are left standing on them. So a Shahed in a town leaves a
   few fires on dry plants near the impact, not a burning circle.
-- **Fuel in the crater**: the last quarter of the fuel stays in the crater and burns there as ordinary Minecraft fire on
-  real blocks: about 5 blocks for the Shahed for about 2.5 minutes, about 9 blocks for the missile for about a quarter of
+- **Fuel in the crater**: the last quarter of the fuel stays in the crater and burns there:
+  about 5 blocks for the Shahed for about 2.5 minutes, about 9 blocks for the missile for about a quarter of
   an hour. The fuel falls to the first solid surface under the impact (the bottom of the crater, the floor under a
   broken roof). The initial spill favors lower surfaces and can splash onto an adjacent one-block step; it does not
   pass through walls. Fuel drains down over edges and does not burn on water. On bare earth
-  or stone the flames stand on top of the block, as on netherrack. The fuel keeps them alight for its whole life, rain
+  or stone the flames stand on top of the block. The fuel keeps them alight for its whole life, rain
   included; a block placed on it or water poured over it puts that part out. If the block under the fuel burns or
   breaks away, the fuel drips down to the next surface, so fuel fire never hangs in the air. Planks, logs and anything
-  else that burns catch fire from it by the game's own rules. Near the end the flames go out from the edge inward, and
+  else that burns catch fire from it. Near the end the flames go out from the edge inward, and
   when the fuel is gone they die, unless something flammable beside them is still burning.
+- **A fire that a strike lit** starts small and grows: it climbs, passes to what stands beside it, and jumps to the next house
+  only close by or downwind. A wooden house burns whole in minutes; leaves, wool and thin boards are gone, logs stay as a
+  charred frame. Smoke gathers under the ceiling of a room and comes down: it chokes whoever has their eyes in it, so crouch
+  below it and get out; an open door or a hole in the wall lets it out. Water puts the fire out with a puff of steam and a
+  hiss, best while it is small. A wind charge blows out a small fire (the breeze's own reaches further); a wall on fire and
+  poured fuel burn on. Fire that a strike did not light (lightning, lava, flint and steel) stays the game's own, unless you
+  install the separate fires mod. That mod's server setting `fire_spreads` (on by default) keeps such ordinary fire from
+  spreading when off; it does not touch a strike's fire.
 - The Grad and the Lancet carry no fuel. A part soaked in fuel burns in flight and on the ground until that fuel is gone (a
-  Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. Fire
-  then spreads by the game's own rules. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
+  Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
   There are no scripted secondary explosions.
 - **People and mobs** are hurt by the same wave as in a nuclear strike: pressure on the lungs, being thrown into a
   wall, glass from a window. Close to a Shahed the wave kills; at 30 m in the open it does nothing, but fragments still
@@ -192,15 +204,16 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   estimates for most of these warheads; real ones also have nose and base plates and sometimes ready-made fragments.
 - **Aircraft** of Create Aeronautics lose the blocks that the same law breaks at their distance.
 
-A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. Contact breach, bomb penetration and cohesive excavation multiply the path inside the block's collision shape by `thickness` in `data/incoming/data_maps/block/penetration.json`; datapacks can replace it. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. A Grad can breach a one-block brick wall or plank roof; three brick layers represent 1.14 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock retain their old depths and craters; the air-wave thresholds and fragment stopping rule are unchanged.
+A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. Contact breach, bomb penetration and cohesive excavation multiply the path inside the block's collision shape by `thickness` in `data/incoming/data_maps/block/penetration.json`; datapacks can replace it. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. A Grad can breach a one-block brick wall or plank roof; four brick layers represent 1 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock count as solid.
 
 | Blocks | Metres of material per full-block path (est.) | Interpretation and source |
 |---|---:|---|
 | Planks, wooden slabs and stairs | 0.04 | Boarding: approximately two 19 mm boards; a half slab gives 20 mm. [USDA Wood Handbook, ch. 17](<https://research.fs.usda.gov/treesearch/37440>). |
 | Wooden doors and trapdoors | 0.20 | Their 3/16-block shape gives 37.5 mm, approximately a 38 mm timber section. [USDA, ch. 17](<https://research.fs.usda.gov/treesearch/37440>). |
 | Wooden fences and fence gates | 0.16 | A quarter-block post gives 40 mm; a 1/8-block rail gives 20 mm. [USDA, ch. 17](<https://research.fs.usda.gov/treesearch/37440>). |
-| Bricks, nether/red nether bricks, mud bricks, end-stone bricks, and their slabs/stairs/walls | 0.38 | Residential masonry; 380 mm is the chosen wall analogy, not a separate cavity model. [Wienerberger 380 mm wall](<https://www.wienerberger.ua/produkciya/porotherm-glinyana-cegla/katalog-blokiv-porotherm/porotherm-38-p_w.html>). |
-| Stone bricks, cobblestone, mossy variants, deepslate bricks/tiles, polished blackstone bricks, and their cracked or slab/stair/wall variants | 0.40 | Dressed or rubble stone masonry; chosen within the 350–450 mm range. [Nepal NBC 203, table 7.1(b)](<https://giwmscdnone.gov.np/media/pdf_upload/low-strength-masonry_mwykate.pdf>). |
+| Bricks, nether bricks (cracked and chiseled too), red nether bricks, mud bricks, and their slabs/stairs/walls | 0.25 | A house wall one brick thick; the same wall a blast wave breaks. |
+| Stone bricks, cobblestone, mossy variants, end-stone bricks, deepslate bricks, polished blackstone bricks, and their cracked or slab/stair/wall variants | 0.30 | Dressed or rubble stone masonry; the same wall a blast wave breaks. |
+| Deepslate tiles, and their cracked or slab/stair/wall variants | 0.40 | Stone masonry; chosen within the 350–450 mm range. [Nepal NBC 203, table 7.1(b)](<https://giwmscdnone.gov.np/media/pdf_upload/low-strength-masonry_mwykate.pdf>). |
 | All concrete colours | 0.20 | Reinforced concrete wall or floor element, rounded from 8 inches; it breaches as reinforced concrete (FM 5-250, table B-3). [HUD Residential Structural Design Guide, §4.3](<https://www.govinfo.gov/content/pkg/GOVPUB-HH14-PURL-gpo86806/pdf/GOVPUB-HH14-PURL-gpo86806.pdf>), typical walls 6/8/10 inches. |
 | Natural soil, rock and ores; terracotta; logs | 1.00 | Solid material, with the previous laws unchanged. |
 | Glass blocks and panes, other mods' included through the common `c:glass_blocks` and `c:glass_panes` tags | 0.008 | Double glazing of two 4 mm float panes (EN 572-2 nominal 4 mm); a pane's 2/16-block shape gives the same 8 mm. |
@@ -299,7 +312,8 @@ missile climbs until the path opens or it needs to commit to the dive. Its pop-u
 target, and it dives onto the target about 60° down. A steep obstacle right next to the target (for example, a
 building 40 blocks taller than the target and 20 blocks away) can take the hit. A missile given a new target closer
 than that dives less steeply, the closer the flatter. If a turn or a new target leaves the target too close to dive
-on, the missile flies on, turns around and comes back. A roof or wall can
+on, the missile flies on, turns around and comes back. The same can happen when
+your route points bring it to a target soon after launch: it first rises about 300 blocks and may arrive too high. A roof or wall can
 take the hit when the aim point is inside a closed building. Use the bomb to reach a target beneath a roof.
 
 ## Grad
@@ -350,10 +364,10 @@ it stops.
 cube root of the charge (all radii here are estimates with a wide range, U.S. Army TM 5-855-1):
 
 - Deeper than about 13 blocks the blast stays underground. It leaves a cavity about 3 blocks in radius, crushes rock to
-  cobblestone or gravel out to about 10 blocks (chests and other blocks without a material entry stay), and brings down parts of the roofs of tunnels and caves out to about 27 blocks.
-  Gas and dust shoot out of the hole the bomb made, and the ground shakes. If the charge is less than about 17 blocks
-  deep, the cavity roof caves in all the way up a second later and leaves a pit on the surface.
-- Shallower than about 13 blocks it blows a crater open: near the surface as wide as a surface blast would make, widest
+  cobblestone or gravel out to about 10 blocks (blocks with contents, such as chests, and wood stay), and brings down parts of the roofs of tunnels and caves out to about 27 blocks.
+  Gas and dust shoot out of the hole the bomb made, and the ground shakes. If the charge is less than about 19 blocks
+  deep in stone, or 27 in soil, the ground over the cavity caves in all the way up a second later and leaves a pit on the surface.
+- Shallower than about 13 blocks it blows a crater open: near the surface as wide as the law gives for a surface blast, without the doubling, widest
   (about one and a half times that) at around half that depth, and shrinking to nothing towards 13 blocks. The closer to the surface, the more of the charge goes into
   the air: blast wave, broken windows and the cloud above are those of a surface blast of that part of the charge.
 - Anything in a void next to the charge, a bunker room or a cave, takes the blast wave and the gas pressure like a
@@ -370,9 +384,11 @@ Everything about it is in [Nuclear strike](nuke.md).
 
 ## What a blast looks like
 
-Blast clouds outside your view or hidden by atmospheric haze keep their age and wind drift without rebuilding their smoke
-each frame. When you turn back, they resume at their current age. In a dense raid, nearby and large clouds get
-priority. Visible clouds stay on screen between updates; turning back does not replay their old off-screen position.
+The smoke, dust and haze of every strike are one body of matter in air that moves. A strike gives the air what it really gives:
+the heat of the charge and of the burning fuel, soot, the fine dust and the thrown soil of the crater, the push of the blast.
+Your graphics card then works out how that air moves, ten or twenty times a second, and the smoke goes where the air carries it. Nobody draws
+a cloud's cap, its column or the haze under it: they come out of the motion, so no two strikes look the same, and every player sees
+nearly the same cloud.
 
 A blast's clouds and smoke run in real time, at the pace of the game's ticks. A paused game, `/tick freeze` and a
 paused Flashback replay hold its clouds, crater smoke, ground shake and the shimmer of hot air where they are;
@@ -384,23 +400,17 @@ another dimension or respawns sees those still up at their age, carried as far a
 Flashback replay shows them after a jump forward or back. Leaving the world or restarting the server clears the clouds still in the air; the
 crater fires burn on.
 
-The size, rise, colour and light of every blast come from the charge and the fuel left in the tanks; the smoke and the
-fireball are drawn from simulations of real gas, baked in Blender, the same way up close and far away. A film curve
-keeps the bright fireball's folds and dark soot visible as it billows and cools. This changes how its light is shown,
-not its physical size, lifetime or heat. The sun lights
-the smoke from its side and shines through its thin edges, and a fireball lights the smoke around it. A thick cloud
-shades itself: by day the sun lights the clumps on its side, and the side away from it gets only the sky's light, so black
-smoke shows grey sunlit tops over a near-black core, while white smoke lets the light through and stays bright. When the fuel has
+The fireball's size, rise, colour and light come from the charge and the fuel left in the tanks; it is drawn from simulations of real
+gas, baked in Blender, the same way up close and far away. A film curve keeps its bright folds and dark soot visible as it billows
+and cools. This changes how its light is shown, not its physical size, lifetime or heat. When the fuel has
 burnt, the fireball does not switch off: it cools as it mixes with air, from yellow through orange and dark red into
 smoke. You see it as fire while its glow outshines the light on its smoke, so by day it turns into smoke sooner than at
-night: the bomb's ball is smoke by day 3 s after the blast and still glows at night. A growing cloud keeps its billowing
-clumps the whole time, near and far. The air mixes the cloud from the first second, so it widens and thins as it rises.
-The wind is stronger higher up: the top of the cloud runs ahead of its base, and the cloud leans and stretches downwind
-instead of drifting as one ball. Once the cloud stops rising, its smoke settles into soft, smooth masses: the crisp
-billows belong to the young rising cloud, while minutes-old smoke drifts as a few large blurred patches.
+night: the bomb's ball is smoke by day 3 s after the blast and still glows at night.
 
-Turning your head leaves the smoke clumps and ground dust anchored in the world. Their detail changes gradually as
-you approach, and distant clumps keep their own shapes instead of repeating the same outline across a raid.
+The hot smoke rises and draws the air beneath it in and up, with the dust lying there: that is the column under the cloud. The cloud
+takes in air as it climbs, so it widens, cools and thins, and stops where it is no warmer than the air around it. Wind grows
+over the first hundred metres above the ground and is steady above that, so the cloud leans and stretches downwind. The sun lights the smoke from its side and shines through its thin edges, a thick cloud
+shades itself, and a fireball or a burning crater lights the smoke around it.
 
 The light falling on the ground has an energy budget: 0.24% of the charge energy in visible light, and 30% of the
 burning fuel's energy across the whole spectrum, including the cooling glow. Both are estimates: the first extends
@@ -422,90 +432,65 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
 
 - **Shahed**: a short flash, then a ball of burning petrol about 16 blocks across that burns for about 1.3 seconds and
   glows for about another second as it cools. About a quarter of the petrol stays in the crater, soaked into the soil, and
-  burns for about 2.5 minutes as ordinary fire on about five blocks of the crater floor; at night it lights the ground
+  burns for about 2.5 minutes on about five blocks of the crater floor; at night it lights the ground
   around with an orange glow. Far away, where the fire blocks fade out, the fire is a glowing spot of the same colour
-  and brightness, with a glare at night. Its black smoke rises from the fire the whole time and leans downwind: in a stiff breeze it
-  trails low, in calm air it stands taller. The smoke of the ball, with the dust
-  torn up under it, rises a few hundred blocks as a grey-brown cloud on a column of dust from the ground.
+  and brightness, with a glare at night. Its black smoke rises from the fire the whole time and leans downwind. The smoke of the ball, with the dust
+  torn up under it, rises well over a hundred blocks as a grey-brown cloud on a column of dust from the ground.
 - **Cruise missile**: a bigger flash and a fuel ball about 34 blocks across that burns for about 2.7 seconds; the fuel left
   in the crater burns for about a quarter of an hour on about nine blocks. Its own charge gives little soot, so the smoke is mostly from the burning fuel,
-  with a lot of dust. The cloud is drawn grey-brown, as in footage of such strikes: the soot of the burning fuel is
-  drawn lighter than its own colour (a presentation choice, listed among the deviations).
+  with a lot of dust. The cloud is grey-brown, as in footage of such strikes: the soot that stays in it is a
+  tenth of what a pool of the same fuel would give (an estimate, listed among the deviations).
 - **Grad**: a flash and a small grey-brown puff, no fuel ball: mostly dust, a little darker from the charge's smoke (an
   open blast burns nearly all its carbon; measured detonations leave about 1.5 % of it as soot). A salvo leaves a
-  field of puffs that merge and drift downwind, over a carpet of dust from all the hits.
+  field of puffs that merge and drift downwind over the dust from all the hits.
 - **Lancet**: a small flash and a cloud a few tens of blocks high.
 
-The blast wind tears dust off every surface it reaches, ground, roof or hillside alike, the same way as the wave of a
-nuclear strike does. Bare dirt, sand, gravel and snow give it up easily: a low ring of light dust races out with the
-wave, a few tens of blocks for a Shahed, then thickens to several blocks, hangs for minutes and drifts with the wind near
-the ground. Grass holds most of the soil: where the wave tears the turf, only a small part of the soil between the tufts
-goes up, far less than off bare ground, so a meadow is left with a light beige haze you can see through. It drifts with
-the wind and, in a light wind, thins out over a minute or two after a cruise missile, a little sooner after a Shahed; a
-strong wind carries it off sooner. Stone, brick and planks
-carry only a thin film of settled dust. A leafy canopy is permeable: the surface beneath it supplies the forest
-dust. Water gives none: by a shore the dust lies mostly over the land. Dusty air is heavier
-than clean air, so the dust spreads out along the surface it came from and follows the ground up and down gentle
-slopes; where it drifts past an edge (a roof, a cliff) it sinks to the surface below: thick dust in seconds, thin dust
-slower. It climbs gentle slopes but not walls: in a street between houses it stays in the street, in wind or calm. Under the cloud a
-column of dust about as wide as the cloud joins it to the ground, a dark trail of the rising fireball. An interceptor bursting in the air leaves no crater and no dust, unless it
-bursts low over the ground. Of the fine dust a hit crushes, and tears up under its fireball, about a tenth
-rises in the hot cloud and a quarter in the column; the gas carries the rest, two thirds, out of the crater or the hole
-along the surfaces around as a low surge, as measured at explosive tests: within half a second it is tens of blocks
-across (about 30 for a Shahed) and about 15 blocks high for a Shahed, born at the level of the hit, and from there it
-settles, drifts and spills over edges like the layer above. Wherever it drifts it lies on the ground under it and thins
-upward from there: over lower ground past a terrace or a town's edge it comes down to that ground, and it fills the crater
-the hit dug to its bottom, following the crater as it changes: dug deeper, fallen in or flooded. Smoke and dust stay
-in the open air: they never stand inside walls or hills, and a cloud outside a house reaches only a few blocks into a
-room through its door or windows. Dust raised without a
-blast's heat, where a building comes down or a bunker bomb drives into the ground, is the same crushed soil and lies on the
-ground the same way: it does not rise into a cloud. Walls taller than a person turn the surge into the open
-ground, so at a crossroads it runs down the streets, and farther than in a field: the same gas has less room (an estimate). Below the roofs the wind in a street blows
-along it, and the walls hold the dust, so the haze drifts down the street instead of into the houses. Only a small share of crushed stone and concrete is fine
-enough to hang in the air, so a Shahed in a street leaves a grey haze you can see through: thick at a few seconds,
-faint by 10–20 s in a breeze, longer in calm air. The wave can also lift dust from the street below where it is still
-strong enough there.
+The blast wind tears dust off the ground it runs over, the same way as the wave of a nuclear strike does. Bare dirt, sand, gravel and
+snow give it up easily: a low ring of light dust races out with the wave, then thickens to several blocks and drifts off with the wind.
+Grass holds most of the soil: only where the wave tears the turf does a small part of the soil between the tufts go up, so a meadow is
+left with a light beige haze you can see through. From paving, roofs, stone, brick and planks the wave takes only the thin dust that has
+settled there, so in a town a low, light edge of dust runs along the street and over the roofs. Water gives none. A leafy canopy is permeable: the ground
+beneath it supplies the dust. The wave lifts dust only under open sky, so none rises inside a closed house.
+
+Of the dust the crater gives, a small part rises with the hot gas and the thrown soil, and most runs out of the crater along the ground
+as a low surge, as measured at explosive tests. Dusty air is heavier than clean air, so this dust spreads along the ground, runs
+downhill and spills over edges, and its coarse grains settle first.
+
+Blocks stop the smoke as they stop the air. In a street the dust runs along the street; under a roof the smoke spreads below the
+ceiling and leaves through doors, windows and the hole the blast made; a cloud outside a house comes in only through what is open. When walls break,
+the way through opens. Dust raised without a blast's heat, where a building comes down or a bunker bomb drives into the ground, stays low
+and drifts.
 
 What the blast looks like depends on what it hits, not on whether it is a roof, a road or a field: the server goes
 from the face the warhead struck straight into the block, square to that face, with the same breach rule it uses for
 damage, and tells every player what it found. So a roof the charge breaks through looks like one at any distance, and
 a slab the charge cannot break looks like a hit on solid ground.
 
-- **Soil, sand, gravel, snow or clay:** the crater throws a curtain of dark earth jets up and out at about 45°. Most of
-  it is slow: for a Shahed nine tenths is back on the ground within about 1.7 seconds, and at one second the curtain
-  stands about as high as the crater is wide. Sand gives a light, dense curtain, gravel a sparse one of lumps. The
-  curtain is drawn at any distance, not only as particles up close.
+- **Soil, sand, gravel, snow or clay:** the crater throws dark streams of earth up and out at about 45°. Most of
+  it is slow and is back on the ground within seconds, trailing dust. Sand gives light streams, soil dark ones.
 - **Stone, concrete, brick or planks on solid ground:** no cone of earth. The crater in rock is smaller, and what the
   charge crushes rises as dust of its own colour: light grey from stone and concrete, darker from deepslate, the colour
   of mortar from masonry, ochre sawdust from planks. Chips fly on short arcs; fragments strike sparks on stone.
 - **A slab over empty space** (a roof, a bridge deck, a floor) that the charge breaks through: pieces fly off the face
   that was hit, and the back of the slab is punched straight out of its far side into the space behind, at any angle
   of the hit (down under a roof, sideways through a wall): the blast pushes the plate square to its face. Dust of the
-  slab's material comes out of the hole. Rear-piece speeds use an estimate from the upper bound of the Gurney formula. Only the crater on the face that was hit sends its dust
-  out of the hole (about a third, an estimate from tests on concrete slabs); the dust of the back goes into the room
-  behind. Where the hot gas and that dust go inside a room is not modelled.
+  slab's material comes out of the hole. Rear-piece speeds use an estimate from the upper bound of the Gurney formula. The back's dust goes into
+  the room behind, and the hot gas follows it.
 - **Water:** the column of spray below.
 - **In the air** (an interceptor, a hit high above the ground): a ball of hot gas centred where it burst, with no
   crater, no earth and no column of dust under it.
 
-The masses of crushed material, the grain size that
-makes the curtain visible, the share thrown as clods and the split of slab pieces up and down are estimates; the
+The masses of crushed material, the size of the grains, the share thrown as clods and the split of slab pieces up and down are estimates; the
 sources give no measurements for these targets and charges.
 
 A blast on water throws up a white column of spray instead of dust. A surface hit gives about 78 blocks for the Shahed,
 113 for the missile and 39 for Grad, estimated from Swisdak's conventional-charge plume table with its safety margin
-reduced. These are the visible top and width of the spray, as in the table; the Shahed's column is about 47 blocks
-wide at its widest, as the spray falls back (about three quarters of that at the top). Charge depth changes the height and width. The column is a crown of jets of different heights, its sides bulging and receding as the spray breaks into clumps; it
-stays within the table's height and width. The
-Shahed's column reaches its top in under four seconds and is back in the water by about seven and a half; slower jets
-fall earlier, leaving foam and a low ring of water mist. The mist droplets are about 0.1 mm across and settle at
-0.3 m/s, and an ordinary wind over water cannot hold them up: the mist stays a thin layer on the water, drifts
-downwind and thins out: half of it settles in about 5 seconds for Grad and 10 for the Shahed. Only a gale lifts it higher. A wave ring spreads across the water at a
+reduced. Charge depth changes the height and width. The column is a crown of jets of different heights. The Shahed's column reaches
+its top in under four seconds and is back in the water by about seven and a half; its fall drives a low ring of fine spray out along
+the water, which drifts downwind and settles. A wave ring spreads across the water at a
 speed that depends on water depth. Clumps of water fly as drops of water, never as mud or stones from the bottom. Fuel that lands on water spreads too
-thin to keep burning, so no fire is left after the ball. The explosive's smoke raises no cloud from water: the spray takes
-the heat of its fireball, and the smoke goes up and falls with the spray, then stays in the low mist ring, greys it and
-settles to the water with it. A Shahed or a cruise missile burns its fuel in a fireball above the spray: the fireball
-takes the explosive's smoke in and rises with it in a cloud, as over land.
+thin to keep burning, so no fire is left after the ball. A Shahed or a cruise missile burns its fuel in a fireball above the spray, and
+its smoke rises as over land.
 
 The fireball lights the ground and walls around it, like the fireball of a nuclear strike: at night an orange glow
 spreads over the blocks around the crater and fades as the ball cools. The fuel burning in the crater lights its
@@ -519,8 +504,7 @@ is the true angle.
 
 Fire, the fireball, flashes and rocket flames glow on the screen: a soft halo of light scattered by the air around the
 flame, which follows its shape and fades with distance from it. It is the same whether you use a shader pack or not. It
-shows best at night against the dark; by day it is faint. Smoke in front of the fire, a blast cloud included, dims both the fire and its halo
-(while a nuclear cloud is in view, the cloud of an ordinary blast does not), and fire hidden behind a wall or a hill gives none. This changes how the light is shown, not how bright the
+shows best at night against the dark; by day it is faint. Smoke in front of the fire, a blast cloud included, dims both the fire and its halo, and fire hidden behind a wall or a hill gives none. This changes how the light is shown, not how bright the
 fire is or how much it lights around it. A lower effects quality makes the glow cheaper; OFF turns it off (Effects quality in the settings). The Glow setting sets it apart from the effects quality.
 
 The shock front itself is seen the way it is on film. The compressed air behind it bends light, so a thin ring of
@@ -550,33 +534,19 @@ moves, and you hear it rumble.
 In sufficiently humid air a white condensation shell appears briefly behind the pressure front, after the air expands
 and cools below its dew point. It evaporates as pressure recovers. Rain makes it much easier to see; dry air may give
 no shell. Its negative-phase history and outer extent are estimates. By day the cloud rises higher than at
-night, when cold air near the ground holds it down. A cloud stays visible for a time that grows with the charge, as in footage of real
-strikes: about 2 minutes for a Lancet or a Grad, 4.5 for a Shahed, 6.5 for a cruise missile, a little longer for a hit on stone or
-a building. It thins out where it drifts and is never cut off at once; the low dust goes a little sooner. A burst in
-the air that lifts no dust from the ground is gone within a minute. The 256
-largest clouds on screen keep their own shape to the end. Within about half a kilometre of you, the clouds beyond them are
-drawn as one haze drifting over the area: where clouds overlap their dust adds up, and each cloud still thins and ends on its
-own time. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
+night, when cold air near the ground holds it down. It thins out where it drifts and is never cut off at once. Sparks, clods of earth, the dust and sparks of fragment hits and, where fuel was left in the tank, burning
 pieces are particles. The sparks grow with the charge: a 3 kg Lancet throws a handful, a 150 kg cruise missile a shower;
 burning drops fly only where there was fuel. Flames are animated fire, rendered from a fire simulation. A burning piece in flight leaves a thin trail of grey-black wood smoke that rises with
-its own heat and drifts away, and its flame lights the smoke around it; a flying clod of loose earth leaves a thin trail of dust. The bomb's blast is drawn the same way: a
-breach gives the cloud of the part of the charge that went into the air, a deeper blast a smaller cloud from the mouth of
-the hole; the dust of the impact and of a caved-in pit stays low and drifts.
-Smoke and dust puffs right beside you stay soft and smooth, without square pixels at their edges. Inside a thick cloud,
+its own heat and drifts away, and its flame lights the smoke around it; a flying clod of loose earth leaves a thin trail of dust. The bunker bomb's blast follows the same rules: a
+breach gives the air the part of the charge that broke out, a deeper blast a jet of gas and dust from the mouth of
+the hole; the dust of the impact and of a caved-in pit stays low and drifts. Inside a thick cloud,
 nearby blocks stay visible and farther ones fade by the cloud's density.
 
-Fuel left in a crater keeps burning, and so does the oil of a substation the strike knocked out. Over them a column of
-black smoke rises, leans downwind and stretches out with it; a bigger fire sends it higher. Burning craters of a salvo
-and an oil fire next to them are one fire: they send up one tall column, not several weak ones. By day it climbs higher than on a calm night, when
-it stays low and drifts flat. Near or kilometres away, the column is one soft body of smoke, thickest along its middle,
-never a row of separate puffs; its billows drift along it with the wind. By day its
-underside sees only the ground's reflected light and stays darker than its top. At night the
-flames light the smoke from below. The smoke leaves the fire at the tips of its flames, so the flames stay in sight under
-the column rather than buried in their own soot. The column grows from the fire at the
-speed of the wind, and when the fire goes out the last of the smoke drifts away. Blocks the blast sets on fire burn as
-ordinary Minecraft fire and look like any other fire in your game: vanilla, or the way a fire mod you have installed
-draws it. Incoming draws no smoke over fire on blocks, whatever started it; a nuclear detonation's burning city is part
-of the detonation and has its own firestorm.
+Fuel left in a crater keeps burning, and so does the oil of a substation the strike knocked out. Black smoke rises over them for as
+long as they burn, leans downwind and stretches out with it; a bigger fire sends it higher, and the smoke of fires side by side joins.
+On a calm night it stays low and drifts flat. At night the flames light the smoke from below. When the fire goes out, the last of the
+smoke drifts away. Blocks the blast sets on fire burn with the same flames and smoke
+([how such a fire spreads](#what-a-blast-does)). Fire of any other origin looks as it does in your game without Incoming.
 
 In a big raid each blast is heard as its share of the din: the nearest one sounds about as loud as it would alone, a
 nearer hit stands out over farther ones, and the far ones lie under it while it can still be heard, then come back up
@@ -639,11 +609,10 @@ same up close and far away.
   the flame still burns.
 - **Launch cloud**: while a rocket's exhaust still hits the ground, its smoke stays at the launcher, together with the
   dust it blows up, and rises and drifts as one warm cloud. A Shahed leaves a short white puff at the rail, a cruise
-  missile's booster a bigger one. Grad rockets fired while the cloud still sits on the launcher feed it; once it rises
-  off, the next ones start a new one, so a full salvo sends up cloud after cloud and buries the launcher in smoke and
+  missile's booster a bigger one, and a full Grad salvo buries the launcher in smoke and
   dust that hang and drift downwind. Stone and concrete raise no dust. The ICBM leaves a large cloud at the pad. The
   jet blows the dust along the ground the way it points: from a slanted rail or tube (the Shahed, the Grad, the cruise
-  missile) the dust streams out ahead of the jet in a long tongue, from a jet straight down it spreads all around.
+  missile) it streams out behind the launcher, from a jet straight down it spreads all around.
 - **From behind**: looking along a trail or straight at a nozzle you see the round end of the smoke and the flame, not a
   flat strip.
 - **Your eyes adjust to fire**: next to a launch at night or a fireball, your eyes adjust to the fire's light. The flame

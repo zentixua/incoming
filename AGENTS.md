@@ -44,12 +44,22 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 - **Checks fit the change**, as in any normal team: `./gradlew build` and the touched area's GameTest for code; CI for
   docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
   review changed it), with before/after frames or WAV in the PR. Whole-pack takes and the scene bench are
-  for one final check of changes that can affect frame cost or the look under shader packs, and for defects seen only
-  on the GPU.
+  for changes that can affect frame cost and defects seen only on the GPU.
+- **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
+  seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
+  silently: Artem sees both.
+- **A look matched to a reference is compared from the whole to the part:** a map of every difference over the whole picture
+  in motion, a few groups of numbers (shape, colour and light, texture, motion), the cause where they part, the eye last.
+  Checking only what we had thought of, on single far frames, passed a fire that was a smooth film and vanished. The
+  measure finds differences, it does not set the bar: someone who has seen the real thing calls ours plausible. So the
+  main things are as in life (order, rough timing, proportions, colours, living motion), plain faults (flicker, vanishing,
+  film, cut edges, plastic) are never let through, every striking difference is cured, one seen only in numbers or on a
+  still is noted and left. A fresh checker who names nothing fake closes it.
 - **Never change look or behaviour nobody asked to change.**
 - **Bugs and play reports:** reproduce the reported symptom (or restate it exactly) before coding, fix the cause, add
   a regression test. A performance or look defect is measured before it is fixed (`deep-debug` skill). If a few
   attempts bring no measured progress, stop and find the root cause from the data instead of trying more knobs.
+  Cured means gone where it was seen: a lab whose conditions differ from the game's hides the fault.
 - **Review:** one round by a fresh session at high effort, reading the diff and surrounding code. Serious = player-visible
   wrong behaviour, crash, data loss, tick or frame budget breach; merge only with none open. Minor findings are fixed
   without another round.
@@ -61,7 +71,8 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   architecture at every depth, mapped in a design document and checked by an independent design review before code. A
   new required pack mod needs Artem's word.
 - **License** GPL-3.0-only. Any mod may be read or decompiled for reference; code is copied only under compatible
-  licenses (GPL-3.0, MIT, CC0).
+  licenses (GPL-3.0, MIT, CC0). No foreign GPL code goes into the libraries (`mod/matter`, `mod/effects`): other mods must
+  be able to call them, and their own licence is still to be chosen by Artem.
 - Never delete what your task did not create (worlds, saves, files, worktrees) without Artem's word.
 
 ## Writing
@@ -83,7 +94,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 
 ## Build and run
 Layout, every `tools/` script, CI and Prism paths: `.claude/rules/tools.md`. `mod/`: ModDevGradle 2, NeoForge
-21.1.264, Parchment, Java 21; `src/main` mod, `src/devtest` GameTest/scenarios/bench (not in the jar), `src/test` unit
+21.1.264, Parchment, Java 21; `src/main` mod, `matter/` and `effects/` the libraries (own Gradle projects, nested jars: `libraries.md`), `explosions/` and `fires/` the mods of the world's explosions and fires over them, `sandbox/` the live sandbox (knows no mod), `src/strikeLab` our strikes in the engine's lab, `src/devtest` GameTest/scenarios/bench (not in the jar), `src/test` unit
 tests, `run/` launch folders (ignored). Artem's playing instance (`tools/paths.py`, `MC_DIR`) supplies
 Create/Sable/Aeronautics for dev runs: never change it, only copies.
 ```sh
@@ -96,7 +107,7 @@ cd mod && ./gradlew runGameTestServer   # GameTest with Create 6.0.10, Sable 2.0
 cd mod && ./gradlew runScenarioSweep    # flight scenarios (-PscenarioSeeds=N, -PscenarioOnly=)
 cd mod && ./gradlew runScenarioRecord   # rerecord the trajectory baseline; explain shifts in the PR
 tools/dev_client.sh start <save>       # dev client for look work, in the cloud too (client-scenario.md)
-tools/sandbox.sh shot …                # frames/WAV at exact effect seconds against main
+tools/sandbox.sh start; … shot a 'lab together' --at 0.5,2   # the live sandbox: any scene, hot swap (skill sandbox)
 tools/client_scenario.sh nuke          # headless client: screenshots, audio.wav, logs under mod/run/scenario
 tools/stand/run.sh <name> ci:<branch> --packs none --scenes 100   # scene bench (laptop GPU)
 python3 tools/logscan.py [--since 18:30]   # after play: mod errors, strikes, detonations, Sable
@@ -112,7 +123,7 @@ tick budget.
 - Weapon-specific numbers belong in `WeaponSpec` (`WeaponType.spec()`). `WeaponType.id` is the enum ordinal sent to
   clients: append new weapons only; remote/binocular order is `WeaponType.menu()`.
 - `net/ClientHooks` is client-implemented: the server never loads client classes. All Sable interaction goes through
-  `compat/SubLevels`; mixins live in `mixin/<mod or area>/`.
+  the base library's `Craft`; mixins live in `mixin/<mod or area>/`.
 - All ground heights through `util/Terrain`, never `getBaseHeight`/`getSeaLevel` elsewhere.
 - Unsaved server state lives in non-persistent NeoForge world/player attachments, never statics (statics survive
   single-player world changes).
@@ -120,7 +131,7 @@ tick budget.
 - New `/incoming` commands or syntax also update Almighty's notes `data/incoming/almighty/notes/strikes.md`. Munition
   recipes use Create with a vanilla fallback via `neoforge:mod_loaded`.
 - Units: block = meter; speeds in blocks/tick (per weapon: `entity.md`; g = 0.0245 blocks/tick²; sound 17.15
-  blocks/tick). Shared world air: `util/Air`. Nuclear model in meters/seconds/kilotons, converted by `Detonation` with
+  blocks/tick). Shared world air: `ua.zentix.base.api.Air`. Nuclear model in meters/seconds/kilotons, converted by `Detonation` with
   `effects_scale`. World clock `WorldClock`: 1000 ticks = 1 hour of the day.
 - **Never read unloaded chunks from tick:** `getBlockState`, `clip`, vanilla `explode`, even
   `TicketController.forceChunk` load synchronously and stall the server for seconds; `hasChunk`/`isLoaded` include
@@ -162,17 +173,26 @@ like the best real footage, and the world remembers it.
   `CUSTOM`), performance, convenience (`settings.md`). Not done by design: damage sliders, a small "game-size" nuke
   default, smoke or fire shorter than its law.
 - **Time** (`docs/design/time.md`): what a strike puts into the air lives in real time; what stays on the ground (fires,
-  contamination, blackouts, injuries) runs real during the show, then at the world's rate (`util/WorldClock`).
+  contamination, blackouts, injuries) runs real during the show, then at the world's rate (`base/api/WorldClock`).
 - **Physics deviations** only by preset scale, Artem's decision or a presentation call; each marked "not physical" in
   code and in the guide's deviation list.
 
 ## Mod boundaries and compatibility
-- Change only our own: our weapons and mechanics (strikes and aftermath, blackout, mod wind, nuclear mob panic).
-  General fire, smoke over arbitrary fire, vanilla explosions and world sounds belong to vanilla and overhaul mods.
-  Block fire, strike-ignited included, is ordinary game fire; custom smoke and heat only at our sources (blast cloud,
-  crater fuel, substation oil, the nuke).
+- **A family of mods on shared libraries** (the split and its borders: `docs/design/modules.md`): volume,
+  explosions, destruction, fires and a common base; Incoming is the mod with the weapons and uses them.
+- **Each mod changes only what a player installs it for.** Incoming: its own weapons and mechanics (strikes and
+  aftermath, blackout, mod wind, nuclear mob panic). The explosions mod: every ordinary explosion of the game, other
+  mods' included, with a list of exceptions. The fires mod: all fire. A library changes nothing until it is called and
+  never looks for installed mods, so nobody's world changes by surprise.
+- **Fire lit by a strike** burns by the fires library, smoke and heat included. Fire of any other origin stays the game's
+  own unless the fires mod is installed.
+- **A sandbox of simple laws.** We write laws, never scenarios: a scenario comes out of the laws meeting each other, so a
+  case nobody planned is right too. A library has no weapon words and no special case for one effect: a case that needs one shows a
+  wrong law, and the law is fixed.
+- **Proven on strikes first:** a new part becomes good on strikes in Incoming before it ships as a mod of its own.
 - Compatibility through loader channels (NeoForge events, tags, data maps, configs, vanilla identity). Integrations are
-  optional `compat/` modules on public APIs, loaded only with that mod. Never adopt or disable other mods' mechanics.
+  optional `compat/` modules on public APIs, loaded only with that mod. Never disable other mods' mechanics; only the
+  explosions and fires mods take over what is theirs by name.
 - A conflicting mod: its settings or the pack's choice first; its bug goes to its author; a crash without API gets a
   narrow guard with its reason; a fundamental incompatibility is declared in `mods.toml`.
 
@@ -185,23 +205,23 @@ mod jar.
 ## `.claude/rules/` files
 - `tools.md` (paths, `tools/` scripts, CI); `rigs.md` (laptop jobs, GPU lease, isolation, multiplayer, full-pack
   client); `gametest.md` (GameTest, flight scenarios); `unit-tests.md`; `client-scenario.md` (client run pitfalls;
-  procedures in the `client-runs` skill, releases in the `release` skill); `trailer.md`.
+  the live sandbox in the `sandbox` skill, other client runs in `client-runs`, releases in the `release` skill); `trailer.md`.
 - `strike.md` (`strike/`, `target/`: orders, spec, launch, virtual flight, areas, hits, owner attribution);
   `progress.md` (advancements, statistics); `sides.md` (friend or foe, team mods); `entity.md` (`entity/`, `guidance/`:
   flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick budget, bulk damage); `warhead.md`
   (staged blast, glass, crater falls); `defense.md` (air defense); `launcher.md` (fixed launcher, redstone);
   `claims.md` (claim protection).
-- `nuclear.md` (nuke server side except ruins and fallout); `nuclear-client.md` (mushroom render, `client/nuclear/`);
+- `nuclear.md` (nuke server side except ruins and fallout); `nuclear-client.md` (fireball, mushroom, `client/nuclear/`);
   `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player chunk delivery); `nuclear-settle.md` (ruin
   settling); `grid.md` (blackout, lamps, chunk light).
+- `libraries.md` (the libraries' projects, jars and runs); `destruction.md` (what breaks, falls and lies: laws, running fall, pieces);
+  `blast.md` (explosions: laws, takeover of ordinary ones, look and sound); `fire.md` (fires: the law of burning blocks).
 - `settings.md` (settings kinds, map scale); `server-chunks.md` (chunks, tickets, world exit, entities, ground);
   `sable.md`; `dh.md` (Distant Horizons/LSS terrain, distant LODs); `voxy.md` (Voxy via Roxy).
 - `client.md` (client ticks, heightmaps, Iris, camera); `client-fx.md` (particles, effects layer, light); `client-views.md`
   (camera feeds); `client-fx-passes.md` (see-through, half resolution, water decal); `client-bloom.md`; `client-heat.md`;
-  `client-pall.md` (nuclear pall volume); `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
-  (fire smoke, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (cloud law, fireball);
-  `client-ground-dust.md` (ground dust, stem); `client-smoke.md` (smoke sources, preparation, time); `client-ribbons.md`
-  (ribbon planning, veil); `client-smoke-volume.md` (blast cloud volumes, screen grid, plume rows); `client-low-ground.md`
-  (low dust on the ground); `client-glsl.md` (our GLSL under Veil); `dust-wave.md` (nuclear dust); `client-models.md`
-  (OBJ); `client-sound.md` (sound laws, mix, channels, OpenAL); `client-sound-assets.md` (sound files, build_sounds.py);
+  `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
+  (fire, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (fireball law and frames); `client-smoke.md`
+  (thin smoke, launch jet, strikes the client did not see, time); `client-ribbons.md` (ribbon planning, veil); `matter.md` (matter engine: smoke, dust, haze; `mod/matter`, built without Incoming, which only uses it); `matter-blocks.md` (gas cells of blocks for the matter engine); `client-glsl.md` (our GLSL under Veil); `client-models.md`
+  (OBJ); `client-sound.md` (sound laws, OpenAL); `client-sound-blast.md` (sound of explosions: mix, voices, echo); `client-sound-assets.md` (sound files, build_sounds.py);
   `client-hearing.md` (deafness, ringing); `replay.md` (Flashback).

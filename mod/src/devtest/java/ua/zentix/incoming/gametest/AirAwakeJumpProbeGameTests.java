@@ -12,7 +12,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import java.util.Arrays;
 import java.util.HashMap;

@@ -27,15 +27,16 @@ import ua.zentix.incoming.client.fx.plume.FlameModel;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.nuclear.model.ShockOptics;
-import ua.zentix.incoming.util.Stability;
 
 import java.nio.FloatBuffer;
 import java.util.Arrays;
+import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.FxViews;
 
 /**
  * Conventional-weapon flash/fire light on world and air shimmer above fire/ball: full-frame pass after pall and
  * before layer quads ({@code fx_heat}: laws there), without a new mod: frame copy, world distance ({@link SceneDepth}).
- * Nuclear fireball world light is separate in the pall pass ({@code fx_pall_composite}); this pass handles conventional balls/fire.
+ * Nuclear fireball world light is separate in the nuclear light pass ({@code fx_nuke}); this pass handles conventional balls/fire.
  * Block fire belongs to the game: it emits block light; this mod draws no light/shimmer over it (only over own sources).
  * <p>
  * <b>Shimmer.</b> Air refractive index n − 1 = {@value #N0} at 288 K (Edlén 1966, 550 nm), proportional to density,
@@ -170,7 +171,7 @@ public final class HeatPass {
          * light (linear, for light threshold); pixel angle, rad.
          */
         public double exposure = 1, open = 1, pixel = 1e-3;
-        /** Frame time on the client level's tick, s ({@code SmokeGrid.seconds}): the shimmer's eddies advect on it. */
+        /** Frame time on the client level's tick, s ({@code SmokeClock.seconds}): the shimmer's eddies advect on it. */
         double seconds;
         /**
          * Frame fire light at eye (white-wall illuminance at eye, linear, noon white wall = 1, without
@@ -378,7 +379,7 @@ public final class HeatPass {
             int k = storm.m03() <= 0 ? 0 : storm.m13() <= 0 ? 1 : stormNear[0] >= stormNear[1] ? 0 : 1;
             if ((k == 0 ? storm.m03() : storm.m13()) > 0 && stormNear[k] <= near) return;
             stormNear[k] = near;
-            double top = reach(new FirePlume(peak * spacing * spacing, FirePlume.CALM, Stability.D));
+            double top = reach(new FirePlume(peak * spacing * spacing));
             storm.setColumn(k, column.set((float) x, (float) y, (float) z, (float) half));
             storm.setColumn(2 + k, column.set((float) cell, (float) spacing, (float) top, (float) gate));
             stormMap[k] = map;
@@ -764,6 +765,18 @@ public final class HeatPass {
         float shade = Math.min(Math.min(FACE_SHADE.x, FACE_SHADE.y), Math.min(FACE_SHADE.z, FACE_SHADE.w));
         double visible = HeatArea.visible(OPEN_SKY.x, OPEN_SKY.y, OPEN_SKY.z, Math.max(shade, 0.05f));
         return AREA.of(f, view, projection, f.adapted(), visible).count > 0;
+    }
+
+    /**
+     * A frame without light or shift takes the pass once, unseen ({@code FxLayer}): a ball without light over the middle of the screen,
+     * so every pixel is written back as read. False: no pass can run.
+     */
+    static boolean rehearse(Frame f) {
+        if (shader == null) return false;
+        f.lights.setColumn(0, new Vector4f(0, -4, 0, 0.01f));
+        f.lightColor.setColumn(0, new Vector4f(0, 0, 0, 0));
+        AREA.middle();
+        return true;
     }
 
     /** This frame's area (after {@link #needed}; checks). */

@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.compat.SubLevels;
+import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.entity.DebrisEntity;
 import ua.zentix.incoming.entity.WreckPart;
 import ua.zentix.incoming.nuclear.model.CraterModel;
@@ -161,7 +161,7 @@ public final class DebrisSpawner {
 
     /** The hit craft's own blocks at {@code at} as chips, at most {@code n}, thrown up to 0.4/0.7 blocks/tick (est.); nothing if its plot is not ready. */
     private static int craft(ServerLevel level, Vec3 at, int n, StrikeRules rules, @Nullable UUID owner, RandomSource r) {
-        List<BlockPos> cells = SubLevels.plotBlocksAt(level, at);
+        List<BlockPos> cells = Craft.plotBlocksAt(level, at);
         int out = 0;
         for (BlockPos cell : cells) {
             if (!Terrain.ready(level, cell)) continue;

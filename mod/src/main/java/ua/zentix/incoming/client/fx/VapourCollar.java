@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.fx;
 
-import ua.zentix.incoming.util.StandardAtmosphere;
+import ua.zentix.base.api.StandardAtmosphere;
 
 /**
  * Body vapour collar near sound speed — no Minecraft dependencies. Transonic flow above the body has a low-pressure zone:

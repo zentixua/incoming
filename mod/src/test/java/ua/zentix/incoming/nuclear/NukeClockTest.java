@@ -5,7 +5,7 @@ import net.minecraft.nbt.NbtOps;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.nuclear.model.FalloutModel;
 import ua.zentix.incoming.util.StrikeClock;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import java.util.function.IntUnaryOperator;
 

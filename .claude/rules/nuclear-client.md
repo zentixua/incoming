@@ -4,60 +4,61 @@ paths:
   - "mod/src/test/java/ua/zentix/incoming/client/nuclear/**"
 ---
 
-# Nuclear strike: client (`client/nuclear/`, mushroom render)
+# Nuclear strike: client (`client/nuclear/`, fireball, mushroom)
 
-Models, clocks M/S, packets and flash marks on the server: `nuclear.md`. Pall volume pass: `client-pall.md`; dust pass:
-`dust-wave.md`; shader import rules: `client-glsl.md`.
+Models, clocks M/S, packets and flash marks on the server: `nuclear.md`. Everything that is smoke, dust, steam or haze is
+drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`. Design: `docs/design/nuke-mushroom.md`.
 
-## Mushroom and fireball (design and the full list: `docs/design/nuke-mushroom.md`)
-- The mushroom is a volume in the pall pass (`fx_pall`); table `MushroomField`, shader `include/mushroom.glsl` + `mush*`
-  in `fx_pall.glsl`. Every shader law has a Java copy checked by `MushroomGlslTest` and `NukeExposureTest`
-  (`shaderBlocksAreWhatTheJavaCopyModels`, `silentShaderEditsFailTheCheck`): edit shader and copy together.
-- Fireball light stays in frame measure (real brightness, L·R²/d², beam through dust e^(−τ)); capping it to on-screen
-  sphere brightness kills night haze glow and day orange ground light. `mushBallCap` is only for the Wilson shell and
-  glare/veil. Matter cannot exceed screen white: overbrightness becomes pixel coverage; transmittance stays real.
-- Film curve (`NukeExposure`, presentation) only while the sphere is a sphere; hand over to `pallShown` by
-  `filmShare(roll, lit)`. Blend finished images, never emission.
-- Never sample the frame for the distant cap (it carries the sun and nearby blocks into it); airlight is vanilla's sky
-  without sun, moon and stars. Alpha is matter transmittance only.
-- Slots (`MUSHROOMS`) rank by the screen union of the parts' silhouettes (`MushroomField.screen`, `MushroomSlotsTest`),
-  never summed part areas, square boxes or a whole-shape box by angle.
-- The stem has no floor (world depth ends rays); never truncate the foot inflow band by density (a flat "cartridge case"
-  ledge appears); stem and inflow are one dust lit through `fx_pall_foot` (separate lighting makes a bluish bell).
-- Rays stop past 12 dust optical depths along the ray, never closer than half a billow tile; mushrooms ignore the
-  cutoff.
-- Churn (texel 12 w) is a function of detonation age, never accumulated. Far clip is `renderDistance × 4`. Volume noise
-  is prepared at world entry (`IncomingClient.login`): `/incoming nuke now` gives no warning.
+## Who draws what
+- `MatterGame.nuclear` gives each detonation once to the engine: `matter/source/Mushroom` (the cloud and a water burst's
+  column), `GroundWave.nuclear`, `NuclearHaze` (smoke of the fires, columns, whirls), `MatterGame.breach`; aged by
+  `ClientNuclear.age`. A detonation still shown that the server's list no longer has (`/incoming clear`): `MatterGame.again` makes the air
+  anew without it. Nothing else draws them; at OFF only the cloud is (`Matter.keep`, LOW detail). The engine turns itself off without OpenGL 4.3 or after a
+  stalled frame (`OurSurroundings.off` tells the player): there is no other drawing to fall back to.
+- The cloud is given causes, never a shape: the lift that a cloud of the measured size needs, its soil, NO₂ and drops
+  (`MushroomModel`, `CloudModel`). A wrong cap or stem is a wrong cause, or the engine's flow; check in the lab
+  (`strikeLab` `LabMushroom`, `LabStorm`) at life size before the game.
+- `fx/layer/NukePass` (before the engine and the layer's quads): `fx_nuke_ball` draws balls and Wilson clouds into a
+  picture of their own, which the engine and the quads take too; `fx_nuke` puts it on the frame with the storm's
+  surface flame, the balls' light on the world and the frame's exposure. `NukeBall` is their law, `nuke.glsl` its copy
+  (`NukeGlslTest`, `NukeExposureTest`): edit both.
 
-## Pall and dust layer
-- `PallField` (field), `NukePall` (camera), `NukeAsh`; `PallPass` renders. A haze point reads the newest smoke parcel
-  over it, travel from the zone's downwind edge (`DownwindFireZoneSmokeTest`); faded only below `GONE`
-  (`theBandHasNoCut`). Row a = parcels; fire light = row b × zone fire share (a third read breaks the AMD budget).
-  Terrain map band `MAP_DOWNWIND`; slot box `NukePall.AIR_DEPTH`. No time-of-day logic. A client detonation lives while
-  its pall shows.
-- Pall laws are copied in `shaders/include/pall.glsl` (`PallGlslTest`); `pallBallShare`/`pallBurn` copy
-  `CloudPuffs.ball`/`burn`. Edit both sides.
+## Fireball light
+- It stays in frame measure (real brightness, L·R²/d², beam through dust e^(−τ)); capping it to on-screen sphere
+  brightness kills night haze glow and day orange ground light. `nukeBallCap` is only for the Wilson shell and glare/veil.
+- Film curve (`NukeExposure`, presentation) for the ball's whole life, over its own exposure while it is hundreds of whites bright (`blinds`: blinding with a faint pattern to 4 s of 15 kt; `NukeBall.FIRE`: no cooler than that in the picture before it rolls up; the Wilson shell before it does not grey it), no handover to the frame's own exposure. Blend finished images, never emission. After it the fire goes on as ONE body in a column of its own (`NukeBall.fire`; `fireSeen` marches a distance field: crown, ring and the skirt of `Mushroom.burning`, merged, each with its own way of going out). Drawn as separate closed bodies, each with its bottom, edge and pattern, they read as a second ball under the first. The picture shows it hotter than its skin
+  (`NukeBall.SKIN`), the light on the world does not.
+- What stands where the cap is takes its place from `ClientNuclear.Active.cap`: a drift of its own set the fire beside its smoke.
+- Light on the world: blending only attenuates, so while a ball shines the pass copies the frame and writes whole
+  pixels. Block colour = pixel / open-sky light pixel / face shade (`PallFaceShade`, `NukeBall.relit`); scattered and
+  ground-reflected parts are `nukeBallFace` (without them a turned-away face stayed at daylight beside a 250-noon side).
+  No shadows from the ball (a 6° disc: decision). Shines while ground light ≥ `NukeBall.BALL_SEEN`. Under a shader pack
+  the block colour is approximate.
+- Light is linear, the frame holds screen values: convert with a pure power γ 2.2 (`pallDisplay`, `pallLinear`), never the
+  piecewise sRGB curve (the product of conversions must be the conversion of the product).
+- Airlight before the ball is vanilla's sky without sun, moon and stars; never sample the frame for it (it carries the
+  sun and nearby blocks). Far clip is `renderDistance × 4`.
+- Sun by height above sea level (`WaterDecal.SEA_LEVEL` for every detonation), air path `Sight.sunThroughAir`; a cloud
+  aloft keeps the sun after ground sunset (`SightTest.capAloftKeepsTheSunAfterGroundSunset`).
+
+## What the camera meets: `PallField`
+- `PallField` is not drawn. It holds the wave's laws (`DustModel`, `SmokeParcels`) for what the camera asks: `NukePall`
+  (visibility, `muffle`), `NukeAsh`. A client detonation lives while its pall or its cloud is there
+  (`PallField.visible`, `ClientNuclear.lifeTicks`).
 - Dust age below the positive phase is head, older is pall; handoff over half a phase (`BlastWall.handoff`,
   `PallField.pallShare`), depths sum to the layer (`PallFieldTest.headAndPallAreOneLayer`).
-- Colour is the soil's: `PallGround` a = sand (`FarTerrain.sand`), `PallField.sandShare` mixes `DUST`/`SAND` by mass.
-  Soot = fire zone × `FireStorm.growth` (`PallField.smoke`) in head and pall (a constant makes a black disk).
-- One blanket from above: patches mix over one eddy turnover (`PallField.mixed`) to `MIXED`; top × (1 ± `BUMPS`), bumps
-  never holes; trough light = layer-top light (`PallFieldTest.oldPallIsOneBlanket`).
 - Wind carries matter from the moment it is lofted (`PallField.share`, `drift`), not whole-pall travel since burst (that
   puts the edge 100–200 blocks ahead of the server front). `PallField.extent` grows with drift; the terrain map stays at
   `sourceExtent` (else camera cells coarsen to 500 m).
-- No dust over water: spray layer `PallField.spray` to `WaterModel.sprayHeight`; water bursts add base surge
-  (`PallField.surge`). These feed the camera (`sigma`, `mist`, sound, ash) and the dust pass; the pall volume draws only
-  fire-zone haze (`PallPass.ROWS`).
+- The camera's pall has no dust over water, the engine's wave is the shore's dust there, and spray after a burst over water (`GroundWave.AT_SEA`: a wave's kind of ground is all dust or all white, `Dust.white`): spray layer `PallField.spray` to `WaterModel.sprayHeight`; water bursts add base surge
+  (`PallField.surge`) at the camera; the engine draws the spray and the column, not the surge.
 - Matter follows its source (position − drift; `PallField.Water`): dust over water stays dust, spray ashore stays spray;
-  haze, glow, ash and paper use source water on the plume axis. No haze over open sea (`PallGround.hasLand`); over land
-  shaders skip the water map. Unknown water takes the nearest known (`PallGround.nearest`), never an average. The pall
-  slot is only for haze, Wilson shell, mushroom or storm (`NukePall.visible`).
+  haze, ash and paper use source water on the plume axis. Unknown water takes the nearest known (`PallGround.nearest`),
+  never an average.
 
-## Dust wall head and Wilson cloud
-- `BlastWall` holds camera laws (eye dust, sound, `sigma`/`tau`); the dust pass draws ground dust, the pall only the
-  Wilson shell. The front is invisible; ground wind (`groundWind`: Rankine–Hugoniot × √along-ground share) lofts soil or
-  spray. Fire light from below = `PallField.fireLight`.
+## Wave head at the camera and Wilson cloud
+- `BlastWall` holds the head's laws for the camera (sound, `sigma`/`tau`) and the drawn Wilson shell.
+  The front is invisible; ground wind (`groundWind`: Rankine–Hugoniot × √along-ground share) lofts soil or spray.
 - Head = youngest pall dust, a wedge from the front to local phase end (`tail` solves arrival + phase = t), ring on the
   actual epicentre (drift 0 at front). No ground dust inside the fireball (`underBall`, `FireballModel.groundRadius`);
   wedge, handoff (`HANDOFF_TO`) and spray stop at its edge. A wedge back younger than its phase (`backAge`) uses that
@@ -65,10 +66,9 @@ Models, clocks M/S, packets and flash marks on the server: `nuclear.md`. Pall vo
 - Across the wedge (`BlastWallTest.headTopIsTheBoundaryLayer`): `lifted` by impulse, top u^(5/6), density their ratio
   (`shape`); intermediate density linear (est.). Thinner than `GONE`: no head.
 - Wilson cloud: Gaussian shell when the negative phase condenses (`BlastWall.condenses`, `Air.surfaceHumidity`), not
-  biome downfall; ray traversal is an event like tornado (`pallWilson`), the camera pall uses the mean head.
-- Wind behind the front (`BlastWall.carriedShare`, `BlastPulse.friedlander`) is the Friedlander integral past the
-  positive phase: negative-phase wind reverses (G&D §3.05), total impulse zero. Shock shimmer thickness:
-  `ShockOptics.DECAY_SHARE` (presentation).
+  biome downfall; the ray crosses it as an event (`nukeShell`), twice at most.
+- Wind behind the front (`BlastPulse.friedlander`) is the Friedlander integral past the positive phase: negative-phase
+  wind reverses (G&D §3.05), total impulse zero. Shock shimmer thickness: `ShockOptics.DECAY_SHARE` (presentation).
 
 ## Fire
 - `FireStorm` (model, seeded by the detonation) and `FireStorms` (frame) derive ignition, blowout (`Blowout.keep`),
@@ -86,27 +86,26 @@ Models, clocks M/S, packets and flash marks on the server: `nuclear.md`. Pall vo
   unchanged; `FireStorm.trust` checks local fire only while young). The server spends the fire counter in player chunks
   first, so the model excludes local fires. Secondaries are scheduled from the seed at wave arrival; after seek a new
   `Active` skips past ones.
-- `FireWatch` samples every 8th block (the global palette's `maybeHas` always says yes; full counts cost ms a tick); its
-  static level reference resets when nothing burns and on world change.
+- `FireWatch` counts what the library of fires says burns (`Fires.seen`) near detonations, once a second; it resets on world change.
 
 ## Ground surveys
 - `PallGround` and `FireStorm` read the client's ground once, then only where `far/GroundChanges` logs a change or first
   knowledge (chunk arrival, `ClientBlockChangeMixin`, a LOD source's changed chunk or first data —
   `TerrainSource.known`, Voxy has no change events — a map tile's new terrain), after a remap, or in a `RETRY_TICKS`
-  trickle while unknown. All reads share `TICK_BUDGET` (`SurveyQueue.share`); exempt first passes or full rereads cost
+  trickle while unknown. One share a frame, not a tick, for a slow frame owes several (`ClientNuclear.surveys`; every tick of a
+  replay's export): below 20 FPS their tick counts are frames. All reads share `TICK_BUDGET` (`SurveyQueue.share`); exempt first passes or full rereads cost
   ~3 ms a tick with 11 detonations (`SurveyCostProbeTest`). A new terrain source must report changes and first data.
 
 ## Debris, water, flash marks
 - Debris is cosmetic: `S2C.NukeDebris` to chunk viewers on the ruin tick; `WaveEvents` admits each sample and dispatches
-  it in the drawn front's wind window. Pieces ride `BlastGust`. Masonry dust streaks (`BlastDust`) merge into the layer
-  as it outgrows them (`apart`), never expand (flat veil). The game wave is slower than real wind: cap wind at in-game
-  front speed (`BlastGustTest.piecesStayBehindTheFront`). Wind clock by detonation ID (`ClientNuclear.ticksOf`,
+  it in the drawn front's wind window. Pieces ride `BlastGust`. Masonry dust is matter of the engine (`Breach`). The
+  game wave is slower than real wind: cap wind at in-game front speed (`BlastGustTest.piecesStayBehindTheFront`). Wind clock by detonation ID (`ClientNuclear.ticksOf`,
   `BlastGust.TickClock`): entry and seek replace records while pieces fly.
 - Surface pieces only from turf, litter, leaves (`NukeDust.litter`); wood has no dust (masonry only); natural ground and
-  rock use pall dust. `NukeDust` draws only litter and pieces (particle billows would duplicate the volume dust); no
+  rock dust is the wave's. `NukeDust` draws only litter and pieces (particle billows would duplicate the volume dust); no
   screen veil. Replay seeks spawn no debris (`Replay.event`).
 - `MOTION_BLOCKING` top is a ceiling in the Nether; the End's void has no terrain.
-- Water: the skirt over water whitens; the head over water is lower spray. Spray starts `WaterModel.SPRAY_LAG` behind
+- Water: the skirt over water whitens. The camera's spray starts `WaterModel.SPRAY_LAG` behind
   the front: on the front it hides the dark ring, the main water cue. Water under the epicentre is re-evaluated for a
   while from `Active.age` (`NukeWater.settles`; packet arrival, else late joiners freeze before the chunk), then fixed;
   `BurstWater` survives seek. Surface block is `NukeWater.surfaceBlock` (`ceil − 1`), not `floor − 1` (shallow water
@@ -154,7 +153,3 @@ Models, clocks M/S, packets and flash marks on the server: `nuclear.md`. Pall vo
 - Vanilla sky flash (`setSkyFlashTime`; full-day light map too: only under ≥ 0.98 white fill) mixes by min(1, timer −
   partial tick): renewed to one tick each frame it is a 20 Hz sawtooth. `SKY_FLASH_TICKS`: fog colour reads the sky
   before the `ComputeFogColor` renewal (`NukeFlashSkyTest`).
-
-## Dust source material
-- `Active.sourceMaterial()`: class, commit status, origin wetness; an unwarned viewer uses the packet's frozen seed
-  (`frozenFallback()`) until its cell arrives; a source without a revision freezes the first local answer per cell.

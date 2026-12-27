@@ -105,6 +105,7 @@ public final class Incoming {
         // advancements and statistics (progress.Progress): no legacy ids to alias
         Progress.register(modBus);
 
+        ua.zentix.incoming.warhead.StrikeWiring.register();
         NeoForge.EVENT_BUS.addListener(IncomingCommand::register);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.SignalEdge::onLevelTick);
         NeoForge.EVENT_BUS.addListener(Progress::onReleased);
@@ -116,9 +117,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.Authority::onGatherNodes);
         NeoForge.EVENT_BUS.addListener(StrikeWorld::onLevelTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.warhead.SurfaceDamage::onLevelTick);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.warhead.FuelFires::onLevelTick);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.warhead.FuelFires::onChunkSent);
-        // After FuelFires: a crater fire that changed this tick is in the packet.
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.grid.Substations::onChunkSent);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.StrikeClouds::onLevelTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.warhead.SurfaceDamage::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.warhead.SurfaceDamage::onPlace);
@@ -132,17 +131,28 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.TerrainSurvey::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(StrikeWorld::onServerStopping);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> ua.zentix.incoming.nuclear.world.NuclearWorld.onServerStopping(e.getServer()));
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOW, ua.zentix.incoming.work.BlockLighting::onStopping);
+        // the libraries, loaded before us, have finished their charges and falls by now
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.work.BlockLighting::onStopping);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, StrikeWorld::areasOnStopping);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.BlockLighting::onLoad);
         // After the mod releases its tickets and work: finish generation started before exit (otherwise the unload loop hangs).
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.util.StopDrain::onServerStopping);
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ua.zentix.incoming.util.WorldClock::onServerTick);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.WorldClock::onServerTickPre);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.WorldClock::onCommand);
+        ua.zentix.incoming.nuclear.world.NukeFires.register();
+        // what the libraries change: light at the edge of what is loaded is saved, far terrain redraws
+        ua.zentix.base.api.BlockWriter.watch((level, places) -> {
+            var chunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+            for (var p : places) chunks.add(net.minecraft.world.level.ChunkPos.asLong(p));
+            long at = level.getGameTime() + ua.zentix.incoming.compat.DhUpdates.SETTLE;
+            chunks.forEach(c -> {
+                var chunk = new net.minecraft.world.level.ChunkPos(c);
+                ua.zentix.incoming.work.BlockLighting.changed(level, chunk);
+                ua.zentix.incoming.compat.DhUpdates.mark(level, chunk, at);
+            });
+        });
         // flight and the blast wave are never jumped: a jump counted during a front waits for it to cross
-        ua.zentix.incoming.util.WorldClock.holdJumpsWhile(ua.zentix.incoming.nuclear.NuclearStrikes::frontCrossing);
+        ua.zentix.base.api.WorldClock.holdJumpsWhile(ua.zentix.incoming.nuclear.NuclearStrikes::frontCrossing);
         // a held night seen by someone awake on waking: strikes born during the hold drop it
-        ua.zentix.incoming.util.WorldClock.onHeldSeen((level, held) -> ua.zentix.incoming.nuclear.NuclearEvents.get(level).heldSeen(level, held));
+        ua.zentix.base.api.WorldClock.onHeldSeen((level, held) -> ua.zentix.incoming.nuclear.NuclearEvents.get(level).heldSeen(level, held));
         NeoForge.EVENT_BUS.addListener(FlightStatus::onServerTick);
         // Last: order and round events queued by this tick's impacts and nuclear work go out in it.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.strike.Orders::onServerTick);
@@ -170,8 +180,8 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(OldNamespace::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(LegacyMigration::onServerStarted);
         NeoForge.EVENT_BUS.addListener(LegacyMigration::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.legacy.FlashFire::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(CraterFalls::onEntityJoin);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.StrikeRemovals::onEntityLeave);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.MobPanic::onJoin);
 
         NeoForge.EVENT_BUS.addListener(NuclearStrikes::onChunkLoad);
@@ -183,10 +193,6 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, true, net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent.class,
                 ua.zentix.incoming.nuclear.flash.FlashSync::onNeighborNotify);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.flash.FlashSync::onLevelTick);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.Terrain::onLogin);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.Terrain::onChangeDimension);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.Terrain::onRespawn);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.Terrain::onServerTick);
         NeoForge.EVENT_BUS.addListener(NuclearStrikes::onLogin);
         NeoForge.EVENT_BUS.addListener(NuclearStrikes::onChangeDimension);
         NeoForge.EVENT_BUS.addListener(NuclearStrikes::onRespawn);
@@ -197,27 +203,23 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(RadiationTicker::onHeal);
         NeoForge.EVENT_BUS.addListener(BlockResponse::onTagsUpdated);
 
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorkScheduler::onServerTickPre);
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorkScheduler::onLevelTickPre);
+        WorkScheduler.register();
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.ChunkDelivery::onLevelTickPre);
-        NeoForge.EVENT_BUS.addListener(WorkScheduler::onServerTick);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, WorkScheduler::onServerTickEnd);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ua.zentix.incoming.work.ChunkLoadPace::onTickStart);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.work.ChunkLoadPace::onTickEnd);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.ChunkLoadPace::onChunkData);
         NeoForge.EVENT_BUS.addListener(StallWatch::onTickPre);
-        NeoForge.EVENT_BUS.addListener(StallWatch::onTickPost);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, StallWatch::onTickPost);
         if (ua.zentix.incoming.nuclear.world.NukeDiag.ON) {
             // Run diagnostics (-Dincoming.nukeDiag=true): long-tick stacks; without the property, no listeners or thread.
             NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.NukeDiag::onTickPre);
-            NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.NukeDiag::onTickPost);
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.nuclear.world.NukeDiag::onTickPost);
         }
         NeoForge.EVENT_BUS.addListener(Blackouts::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(Blackouts::onChunkUnload);
         NeoForge.EVENT_BUS.addListener(Blackouts::onExplosion);
         // Last: other mods' handlers see and modify the explosion entity list before the mod takes it.
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ua.zentix.incoming.warhead.Warheads::onDetonateFirst);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.warhead.Warheads::onDetonate);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Blackouts::onBlockPlaced);
         // First: other save listeners see the tag with twins already removed.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ChunkSaves::onSave);

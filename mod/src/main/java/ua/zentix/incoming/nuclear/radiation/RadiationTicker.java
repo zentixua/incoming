@@ -33,7 +33,7 @@ import ua.zentix.incoming.nuclear.model.SmokeParcels;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModDamageTypes;
 import ua.zentix.incoming.registry.ModEffects;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import java.util.ArrayList;
 import java.util.List;

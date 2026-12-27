@@ -31,8 +31,8 @@ He also said the blast wave and flight cannot follow the day.
 
 Two things show the dust blanket, and neither is the clock:
 
-- The dust's age is real time (the pass's age is `DustSources.source`, `a.seconds(partial)`: ticks / (20 · scale),
-  outside the detonation clock), so the law alone would keep it. Fine dust from 15 kt lives 5673 s (1.6 h, `lifetimeEnd`).
+- The dust's age is real time (the drawing's age is `a.seconds(partial)`: ticks / (20 · scale),
+  outside the detonation clock), so the law alone would keep it. Fine dust from 15 kt lives 5673 s (1.6 h).
 - The inside-sight cap (`PallField.visible`, `:359`, a presentation deviation from #735: "inside old dust you see about
   200 m after one minute and about 700 m after five") is baked into the column's optical depth in the shared table that
   every ray reads (`lifetime`, `:262`). It therefore thins the whole column for every view, not only the view of a camera
@@ -53,7 +53,7 @@ Vertical optical depth τ of the column at 1564 m from 15 kt, and the share of l
 | 65 min | 0.16 (86 %) | 0.02 (98 %) | 0.16 (86 %) |
 
 The drawn column is the law's extinction over the drawn layer top through the transfer. For about five minutes that top is
-still joining the law's rising top (`PallField.LIFETIME_JOIN_S`, the young layer's accepted height), so at one minute the
+still joining the law's rising top (the young layer's accepted height), so at one minute the
 drawn column holds 57 % of the law's τ (13.8 of 24.2).
 
 Between 43 s and 63 s after the front the drawn column goes from 21 % to 55 % see-through (closer in, at 782 m, from 17 % to
@@ -67,7 +67,7 @@ column), separate from the time question. Change 1 in §9 fixes it; no time prin
 
 - **Real time** is the game's running time: game ticks on the server, unpaused client ticks on the client. Lag,
   `/tick rate` and `/tick freeze` slow or stop it with the rest of the world; single-player pause stops it.
-- **The world's day** is `J/util/WorldClock` (1000 clock ticks = one hour of the day, never slower than real, never
+- **The world's day** is `base/api/WorldClock` (1000 clock ticks = one hour of the day, never slower than real, never
   backward; sleep and `/time add` jump it forward). Its rate k relative to real time: vanilla 72 (an hour in 50 s), a
   2-hour day 12 (an hour in 5 min), a 24-hour day 1, a stopped day 1 (the real-time floor).
 - **The detonation clock** `J/nuclear/NukeClock` is the one place that combines them: real for the 20-minute show
@@ -81,7 +81,7 @@ game simulated".
 ## 3. Inventory
 
 Grouped by clock (real durations: vanilla day / 24-hour day / stopped day; 15 kt, game preset; conventional clouds
-with `CloudModel.Air(n 0.01, wind 3 or 8 m/s, shear 0.2, stability class 3, humidity 0.5)`; other air inputs move the
+with `SiteAir(n 0.01, wind 3 or 8 m/s, shear 0.2, stability class 3, humidity 0.5)`; other air inputs move the
 numbers by up to a quarter):
 
 **Real time (ticks), all days alike**
@@ -92,8 +92,7 @@ numbers by up to a quarter):
 | Flash, fireball, blast front, damage, ruins, mob panic, EMP arcs | seconds |
 | Mushroom cloud (`MushroomModel.lifeSeconds`) | 1 kt 22 min, 15 kt 27 min |
 | Nuclear dust blanket (`PallField`) | lifts by the law over 1.6 h, but drawn see-through after 1 min (§1.1) |
-| Conventional blast cloud (`CloudModel.life`, capped at 1 h) | wind 3 m/s: Shahed and missile 60 min (cap), Grad 24 min, Lancet 16 min; wind 8 m/s: Shahed 41 min, missile 60, Grad 9, Lancet 6 |
-| Conventional ground dust (`GroundDust.life`) | wind 3 m/s: 3–22 min; wind 8 m/s: 1–9 min |
+| Conventional blast cloud and ground dust (matter engine) | until the air has thinned them below sight: tens of seconds to minutes, by wind and charge |
 | Trails and contrails (`TrailModel`, capped at 1200 s "no longer than an in-game day") | ≤ 20 min |
 | Crater fuel fire (server) and its smoke | Shahed 2.5 min, missile 16 min |
 | Fires lit by blasts, flash fires | vanilla fire rules; with `doFireTick false` none is lit (rule 11) |
@@ -183,7 +182,7 @@ rate k (vanilla 72, a 2-hour day 12, a 24-hour day 1).
 ## 6. Stories, run through every principle
 
 Twelve stories, vanilla day unless stated; 15 kt surface burst; the mod's wind is 5–15 m/s at 1 km, about half that at
-10 m in neutral air (`J/util/Wind`). Each cell names what the player meets first that he would object to; "ok" means nothing. The chosen principle's stories
+10 m in neutral air (`base/api/Wind`). Each cell names what the player meets first that he would object to; "ok" means nothing. The chosen principle's stories
 are told minute by minute in §8.4.
 
 | Story | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 |
@@ -370,13 +369,13 @@ take it: it is the one decision left to Artem (§11).
 5. **The show is the strike's own phase, from its laws.**
    - A detonation's show lasts 20 min: Hiroshima's firestorm formed about 20 min after the burst.
    - A conventional strike's show lasts until its cloud has stopped rising (the cloud law's apex, π/N: 2–5 min) and its
-     own crater fuel has burnt out (`FuelFires`: Shahed 2.5 min, missile 16 min), so a crater fire's fade (its last
+     own crater fuel has burnt out (`FuelPool`: Shahed 2.5 min, missile 16 min), so a crater fire's fade (its last
      fifth, 192 s for a missile) is never compressed. The firestorm burns down on S by design: it lasts hours of world
      time.
    - After a show, S joins the world's rate by a new rate blend: dS/dt = 1 + (k − 1)·u, with u a smoothstep of r / 60 s
      (presentation), r the real seconds since the show's end and k the world's rate without jumps. It never overshoots
      k and never catches up the show. Today's join catches up instead and peaks at 120.8× real under a vanilla day.
-6. **The world's rate k** is the day's measured advance per real time, never below 1 (`util/WorldClock`).
+6. **The world's rate k** is the day's measured advance per real time, never below 1 (`base/api/WorldClock`).
    - When the day stops advancing (the `doDaylightCycle` gamerule, or a mod that holds the time), k keeps the last
      running rate, vanilla 72 if it never ran. Stopping the sun stops the light, not the world.
    - A mod that turns the vanilla cycle off but advances the time itself is measured as running.
@@ -485,15 +484,15 @@ replays. Frame-cost changes are benched where marked.
 
 | # | Change | Code areas | Formats | Player-visible effect |
 |---|---|---|---|---|
-| 1 | The inside-sight cap becomes a camera property (§1.1): it weighs each ray's segment inside the layer by the eye's depth below the local layer top; outside the dust every ray reads the law through the transfer. Not a time change; marked presentation. | `PallField.visible/lifetime`, `dustwall.glsl`, `DustSources`, `DustWallGlslTest`, `PallFieldTest`, `tools/dust_wall_gl.py`; guide `not-physical.md` | none | Every pack: from outside, the blanket stays dark through the show instead of 55 % see-through after a minute; inside, the view is unchanged (200 m → 700 m). Bench: no new work per ray. |
+| 1 | The inside-sight cap becomes a camera property (§1.1): it weighs each ray's segment inside the layer by the eye's depth below the local layer top; outside the dust every ray reads the law through the transfer. Not a time change; marked presentation. | `PallField.visible/lifetime`, the dust's drawing, `PallFieldTest`; guide `not-physical.md` | none | Every pack: from outside, the blanket stays dark through the show instead of 55 % see-through after a minute; inside, the view is unchanged (200 m → 700 m). Bench: no new work per ray. |
 | 2 | Clocks: M and S per strike, the new rate blend (rule 5), counted jumps (rule 7), the measured stopped-day rate (rule 6), the `/time set` rule, the saved counter and show-end anchors. | `WorldClock` (k without jumps, the counter, the stopped rate), `ClientClock`, `NukeClock`, `NukeClockTest` (no overshoot), `NuclearEvents.Anchor`/`endShows`, `ClientNuclear.clockTicksAt`, `S2C.NukeClock` | Clock packet with the counter to every client once a second; `ShowEnd` gains the show's real end; PROTOCOL bump. Save: counter and stopped rate in `WorldClock`, two `Anchor` fields. Old replays: a 20-min show, no jumps | Sleeping alone during a show wakes you to the aftermath at its world age; a night skip with friends awake changes nothing in front of them; a stopped sun no longer turns a 30-min aftermath into 12 real hours. |
-| 3 | The air reads M: dust, mushroom, clouds, ground dust, trails and smoke add counted jumps to their real age. | `DustSources.source`, `ClientNuclear` (mushroom, `CloudPuffs`), `client/fx/smoke` (`SmokeGrid`, `BlastTime`), `FireSmoke`, `TrailModel`; texts `nuclear.md`, `dust-wave.md` | uses change 2 | After a night everyone slept through, the sky is clear of the strike's dust and smoke; otherwise the air runs as today. |
+| 3 | The air reads M: dust, mushroom, clouds, ground dust, trails and smoke add counted jumps to their real age. | the dust's drawing, `ClientNuclear` (mushroom), `client/fx/smoke` (`SmokeClock`, `BlastTime`), `MatterGame`, `FireSmoke`, `TrailModel`; text `nuclear.md` | uses change 2 | After a night everyone slept through, the sky is clear of the strike's dust and smoke; otherwise the air runs as today. |
 | 4 | Handoffs (rule 4): the haze over and downwind of the fires becomes smoke parcels (emission per real second at the fire's current strength, motion on M), replacing today's plume capped at 2 fire zones; black rain is their rain-out while drawn; fallout and rain deposit arrive on M and age on the ground by arrival age plus S since landing (world-clock history per detonation). | `PallField` (`hazeEnvelope`, `plume`, `PLUME_MAX`), `pall.glsl`, `BlackRainModel`, `FalloutModel`, `RadiationTicker`, `NukeSky` | none (from anchors) | Rain only under drawn smoke, never kilometres ahead of it; fallout with its cloud at the visible wind. Bench under a 24-hour day (worst case: the band out to 22–36 km for 2 h) and a vanilla day. |
 | 5 | Shared states and outages (rule 8); the conventional show (rule 5) sets the hearing clock of a conventional blast. | `RadiationTicker`, `SicknessModel`, `BurnsEffect`/`BurnInjury`, `Deafness`/`HearingModel`, `grid/Outage`, `Blackouts`, `PowerGrid`, `S2C.Blast` (show end); `client-sound.md` | Save: a recovery clock per body and district, old times read as world clock. Packet: blast show end, PROTOCOL bump | During a show, hearing, burns, sickness and power no longer recover 72× fast. |
 | 6 | Bodies age while present; hearing kept across relog. | `RadiationTicker`, `SicknessModel`, `Deafness`, `HearingModel`, `BurnsEffect` | Save: body clock per player and mob. Packet: ear state, PROTOCOL bump | No fatal-stage login after a night offline; relogging no longer cures deafness. |
 | 7 | Client clocks follow the client level's tick and the replay position; heat shimmer leaves the wall clock. | `IncomingClient` smoke, trail and blast clocks, `HeatPass` | none | `/tick freeze` and Flashback pause stop conventional smoke; exported video shimmers at the right speed. |
 | 8 | Fallout follows its law to the end: after the trace's last arrival above the radiation model's own floor (out to ~270 km, ~11 h), a detonation keeps only a compact ground field (bounded cells, evaluated only near players) that decays by its law and is dropped when its strongest cell falls below that floor. That is years of world time at ground zero, as for a real surface burst; `/incoming clear` removes it. Crater progress kept until done. | `NuclearEvents`, `FORGET_AFTER_S`, `FalloutModel`, `RadiationTicker` | Save: the compact field, crater progress, the world-clock history (rule 4) | No one-step drop of the dosimeter at day 7; the ground near ground zero stays measurably hot, decaying. |
-| 9 | `doFireTick false` (rule 11). | `strike/StrikeRules`, `Craters`, `DebrisEntity`, `FuelFires`, `ScarQueue`, `FarLods`, `FrontLods`, `client/nuclear/NukeAfter` | Save and packet: `Detonation.blockFire` (`doFireTick` at detonation, defaults to lit), PROTOCOL bump | No permanent static flames on such servers; the firestorm is still drawn and heard. |
+| 9 | `doFireTick false` (rule 11). | `strike/StrikeRules`, `Craters`, `DebrisEntity`, `ScarQueue`, `FarLods`, `FrontLods`, `client/nuclear/NukeAfter` | Save and packet: `Detonation.blockFire` (`doFireTick` at detonation, defaults to lit), PROTOCOL bump | No permanent static flames on such servers; the firestorm is still drawn and heard. |
 | 10 | Conventional strikes recorded on the server and sent to late joiners and on a seek. | `strike/`, `S2C.Blast`, `IncomingClient` | Packet and record, PROTOCOL bump | A friend joining sees the clouds still up. |
 
 Guide (both languages, with the PRs that change behavior): `nuke.md` "Time" states the principle in its player form
@@ -507,7 +506,7 @@ AGENTS.md "Time" would read (replacing the current paragraph):
 > puts into the air (clouds, dust, mushroom, trails, smoke, rain and fallout in flight) lives its whole law in real
 > time and leaves by its own motion; no term of it is ever compressed. What stays in place (fires, contamination,
 > outages, injuries) runs real during the strike's show (20 min for a detonation; a conventional strike until its
-> cloud's apex and its fuel's burn-out), then at the world's rate (`util/WorldClock`: never slower than real, never
+> cloud's apex and its fuel's burn-out), then at the world's rate (`base/api/WorldClock`: never slower than real, never
 > backward; vanilla 72×, day-length mods 1×; a stopped day keeps its last rate), joined by a rate blend. Handoffs
 > carry the state: smoke at its fire's strength, rain and fallout with their carrier. A jump (sleep, `/time add`, a
 > night-skipping `/time set`) with no awake player in the dimension counts once on both and ends a show; with someone
@@ -533,22 +532,22 @@ replays, dimensions). Most player-visible first; the "Fix" column names the §9 
 | 1 | Any nuke, every pack | The dust blanket is drawn see-through from outside a minute after the front (§1.1) | 1 | every game |
 | 2 | Vanilla day, after a nuke | The dust hangs about an hour over the area; a night's sleep does not clear it | its law stays (§8.2); a night everyone sleeps through clears it (3) | every vanilla game |
 | 3 | `doFireTick false` | Ruin, flash, fuel-ball and debris fires (up to 20 000 per detonation) would never go out. Strikes read the gamerule where fire would be placed (`StrikeRules.fireBurnsOut`), nuclear writes follow the detonation's `Detonation.blockFire`: none is lit, and the crater fuel fire removes its own blocks | 9 | common on servers |
-| 4 | `/time set day` at night (the usual op skip) | `dayTime` moves backward and the world clock counts that tick as real (`util/WorldClock.java:106-125`, `ClientClock.java:30`): no night passes for the aftermath | 2 (rule 7: counted as a jump; with the op awake it moves doses, injuries and repairs) | common with ops |
+| 4 | `/time set day` at night (the usual op skip) | `dayTime` moves backward and the world clock counts that tick as real (`base/api/WorldClock.java:106-125`, `ClientClock.java:30`): no night passes for the aftermath | 2 (rule 7: counted as a jump; with the op awake it moves doses, injuries and repairs) | common with ops |
 | 5 | Vanilla day, during the nuke's show | Hearing, burns, sickness and power recover 72× fast while the show runs in real time (§3.1, 1) | 5 | every vanilla game |
 | 6 | Stopped sun (always-noon servers, creative) | Real time: a nuke's firestorm burns 12 real hours, fallout lasts 7 real days | 2 (rule 6) | common |
 | 7 | Dedicated server, player offline | Sickness advances offline (login at the fatal stage); burns are frozen offline; hearing is cured by relogging | 6 | common |
 | 8 | Flashback pause, `/tick freeze` | Conventional blast clouds, ground shake and crater smoke keep running (`client/IncomingClient.java:232,259,264,270`) while particles, trails and the nuke hold | 7 | common for filming |
 | 9 | Flashback export, pause, freeze | Heat shimmer runs on the wall clock (`client/fx/layer/HeatPass.java:644,733`) | 7 | creators |
-| 10 | A missile hit | The crater fuel fire burns 16 real minutes and stays loud ("burns forever") | the time principle keeps the law; whether `FuelFires`' 16 min is right is a separate law check | every game |
+| 10 | A missile hit | The crater fuel fire burns 16 real minutes and stays loud ("burns forever") | the time principle keeps the law; whether `FuelPool`'s 16 min is right is a separate law check | every game |
 | 11 | Sleep during a show | Fires, rain and fallout stay at the minute of the sleep while the sky jumped hours | 2 | common in single-player |
 | 12 | Late joiner after a conventional strike | The server keeps each strike's clouds and burning craters (`strike/StrikeClouds`) and sends them on join, dimension change and respawn; a Flashback seek rebuilds them at their motion age | 10 | common on servers |
 | 13 | Day-length mods that set `dayTime` themselves | Without detonations the server does not send its clock, so the client's hearing clock counts vanilla steps (`ClientClock.java:30`, `NuclearStrikes.java:355`) | 2 | depends on the mod |
 | 14 | Day 7 of a detonation | Fallout drops to zero in one step when the detonation is forgotten; unfinished crater progress is dropped | 8 | every long game |
 | 15 | `/tick freeze` | The world clock keeps counting real time on frozen ticks (`WorldClock.java:112-125`) | 2 (rule 9) | rare |
 | 16 | Day mods stepping more than one tick at a time | A step of +N every M ticks counts N plus the real floor already credited: a 24-hour day as +10 every 720 ticks runs 2× (`WorldClock.java:107-111`) | 2: subtract the real time credited since the last step | rare |
-| 17 | `/tick rate`, `/tick sprint`, Flashback speed | The client assumes 20 ticks per second (`ClientNuclear.java:213,266-270`, `client/sound/OwnSources.java:380`) | 7: the tick manager's tick length | rare |
-| 18 | Long days | Wind changes every 24 000 game ticks (`util/Wind.java:23-31`): 72 winds per world day under a 24-hour day | limit: the wind stays on game ticks, so a sleep never swings the live wind in one tick | low |
-| 19 | Other packs | Sea level fixed at 63 (`util/Air.java`, `WaterDecal.SEA_LEVEL`); `randomTickSpeed 0` disables lamp relight in Sable plots (`grid/block/Unlit.java:55`) | read the level's sea level | rare |
+| 17 | `/tick rate`, `/tick sprint`, Flashback speed | The client assumes 20 ticks per second (`ClientNuclear.java:213,266-270`, the library's `scene/sound/OwnSources`) | 7: the tick manager's tick length | rare |
+| 18 | Long days | Wind changes every 24 000 game ticks (`base/api/Wind.java`): 72 winds per world day under a 24-hour day | limit: the wind stays on game ticks, so a sleep never swings the live wind in one tick | low |
+| 19 | Other packs | Sea level fixed at 63 (`base/api/Air.java`, `WaterDecal.SEA_LEVEL`); `randomTickSpeed 0` disables lamp relight in Sable plots (`grid/block/Unlit.java:55`) | read the level's sea level | rare |
 | 20 | 24-hour day | `restore_spread_seconds` is world-clock time but its tooltip says seconds | fix the tooltip | common |
 
 Handled correctly (checked): single-player pause, sleep with any sleep share and gradual time-lapse sleep mods (every
@@ -603,7 +602,7 @@ Every mismatch of §10, by its fix or its reason:
 | 7 | Dedicated server, player offline | #783 |
 | 8 | Flashback pause, `/tick freeze` | #776 |
 | 9 | Shimmer on the wall clock | #776 |
-| 10 | The missile's crater fire burns 16 real minutes | Not a time defect: the principle keeps the law (its last fifth is never compressed, rule 5). Whether `FuelFires`' 16 min is right is a law check of its own, outside this note. |
+| 10 | The missile's crater fire burns 16 real minutes | Not a time defect: the principle keeps the law (its last fifth is never compressed, rule 5). Whether `FuelPool`'s 16 min is right is a law check of its own, outside this note. |
 | 11 | Sleep during a show | #778 (shows end, fires move on), #782 (air), #785 (fallout on the ground) |
 | 12 | Late joiner after a conventional strike | #786 |
 | 13 | Day mods setting `dayTime`: no clock without detonations | #778 (the clock packet reaches every player once a second) |

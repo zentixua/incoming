@@ -1,0 +1,73 @@
+package ua.zentix.matter;
+
+import java.util.Arrays;
+
+/** 16³ cells of one level and their place in the atlas. */
+final class Brick {
+    final int slot, level, x, y, z;
+    /** Tells a brick from an earlier one in the same slot when late readings arrive. */
+    final int born;
+    Brick parent;
+    int octant, kids;
+    final Brick[] child = new Brick[8], near = new Brick[27];
+    /** Steps in a row without matter, heat or a source. */
+    int idle;
+    /** Its matter, as last read, is enough for a shadow that can be seen. Never so before the first reading. */
+    boolean shades;
+    /** Steps in a row in which its matter had no detail over the parent. */
+    int smooth;
+    /**
+     * How far it is seen as its parent, in fourths of the samples ({@code march.csh}): lumps are drawn below the cell, so the same smoke had others in finer cells, and a brick that came
+     * or went changed them at once, metres wide. It begins and ends as its parent, but
+     * for one that a source makes in clear air.
+     */
+    int grain = 4;
+    /** Sides its matter comes near, as the last reading said: neighbours are wanted there. A bit each. */
+    int sides;
+    /** Matter of the brick beside it is about to enter, as the last reading said. */
+    boolean claimed;
+    /** It held no matter at the last reading. Never so before the first. */
+    boolean empty;
+    /** What its blocks let through was read; its cells while they wait to be sent. */
+    boolean opened;
+    java.nio.ByteBuffer cells;
+    /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
+    boolean walls;
+    /** Some air has a shut face over it, as in every room and under rubble: it may have no way out. Bare ground has none. */
+    boolean under;
+    /** A moving body is drawn into it ({@link Bodies}). */
+    boolean body;
+    /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
+    float clear = Float.POSITIVE_INFINITY;
+    /** Its blocks were read ({@link MatterGrid#read}) and leave no air in it, nor in a finer brick there: it need not be kept. */
+    boolean full;
+
+    Brick(int slot, int level, int x, int y, int z, int born) {
+        this.slot = slot; this.level = level; this.x = x; this.y = y; this.z = z; this.born = born;
+        near[13] = this;
+    }
+
+    /** Whether it is dropped after a reading: full of blocks, empty, or without detail over its parent for {@code patience} steps and no neighbour's matter about to enter. */
+    boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && parent != null; }
+
+    /**
+     * Clear air kept before matter that comes says more than the parent, whose wide cells spread that matter over it: seen as the parent it held a dark
+     * blurred scrap apart from the cloud. So it does not count as even; once nobody keeps it, it has the readings to turn to its parent before it goes.
+     */
+    void kept() { if (empty && claimed) smooth = Math.min(smooth, 0); }
+
+    /** {@link #grain} after a reading. */
+    int turned() { return Math.clamp(grain + (smooth > 0 ? 1 : -1), 0, 4); }
+
+    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0); }
+
+    void write(int[] out, int at, int bx, int by, int bz) {
+        Arrays.fill(out, at, at + MatterGrid.WORDS, 0);
+        out[at] = x; out[at + 1] = y; out[at + 2] = z; out[at + 3] = level;
+        out[at + 4] = bx; out[at + 5] = by; out[at + 6] = bz; out[at + 7] = flags();
+        out[at + 8] = parent == null ? -1 : parent.slot;
+        out[at + 9] = octant; out[at + 10] = kids; out[at + 11] = grain;
+        for (int i = 0; i < 8; i++) out[at + 12 + i] = child[i] == null ? -1 : child[i].slot;
+        for (int i = 0; i < 27; i++) out[at + 20 + i] = near[i] == null ? -1 : near[i].slot;
+    }
+}

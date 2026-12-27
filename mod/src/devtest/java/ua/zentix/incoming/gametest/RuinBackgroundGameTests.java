@@ -38,7 +38,7 @@ import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
 import ua.zentix.incoming.nuclear.world.RuinWorkers;
 import ua.zentix.incoming.nuclear.world.ScarQueue;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.io.IOException;
@@ -101,7 +101,7 @@ public final class RuinBackgroundGameTests {
      *  properties ({@code getBlock}, {@code getValue}, {@code hasProperty}, {@code getFluidState}, {@code setValue},
      * {@code isAir}): the rest is from the property table filled in the server stream. Traversal - according to the call graph from the roots of
      *  background tasks (plan: {@code Collapse.solve}, {@code Blast.solve}, {@code RuinPlanner.finish}, task lambdas
-     * {@code RuinContext}; the conventional strike's collapse solve {@code StrikeSupport.solve}; trace without ruins and flash layer: {@code RuinPlanner.scorch}, {@code RuinPlanner.flash}; parsing
+     * {@code RuinContext}; trace without ruins and flash layer: {@code RuinPlanner.scorch}, {@code RuinPlanner.flash}; parsing
      *  chunk from disk: {@code DiskShots.parse}) through all classes of the mod, with lambda bodies. Reading
      *  from a mutable static field of a mod and writing to a static field outside of {@code <clinit>} is also an error. The call via
      * {@code Blast.PropsView} is not bypassed: in the background it is a published table ({@code Blast.publish}), and its implementation of
@@ -112,7 +112,7 @@ public final class RuinBackgroundGameTests {
         String pkg = "ua/zentix/incoming/nuclear/world/";
         // roots: class, method, description (null - all overloads); DiskShots.parse(ServerLevel, ...) - for checks, in the server thread
         String[][] roots = {{"Collapse", "solve", null}, {"Blast", "solve", null}, {"RuinPlanner", "finish", null}, {"RuinPlanner", "scorch", null},
-                {"RuinPlanner", "flash", null}, {"StrikeSupport", "solve", null}, {"DiskShots", "parse", "(L" + pkg + "DiskShots$Format;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/nbt/CompoundTag;)L" + pkg + "DiskShots$Read;"}};
+                {"RuinPlanner", "flash", null}, {"DiskShots", "parse", "(L" + pkg + "DiskShots$Format;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/nbt/CompoundTag;)L" + pkg + "DiskShots$Read;"}};
         Set<String> forbiddenOwners = Set.of("net/minecraft/world/level/Level", "net/minecraft/server/level/ServerLevel",
                 "net/minecraft/world/level/chunk/LevelChunk", "net/minecraft/world/level/chunk/ChunkAccess",
                 "net/minecraft/world/level/chunk/LevelChunkSection", "net/minecraft/world/level/BlockGetter",
@@ -274,32 +274,31 @@ public final class RuinBackgroundGameTests {
         }
         h.assertTrue(cells > 0, "the city is not destroyed: there is nothing to compare");
         h.assertTrue(charred > 0, "there are no burning flashes in the city: there is nothing to compare");
-        // the flash layer is on, but the ruins of the explosion are not in memory (restart, the ruins are forgotten after idle time): the fire of the layer is on the roofs of
-        //  in the chunk and in its neighbors' windows, the mark of the layer is in the chunk and in its data on the disk; fire in the picture - air in both
-        //  ways, otherwise the roof with fire would raise the surface of the world by a block only in the picture from the disk
+        // the light has done its work, but the ruins of the explosion are not in memory (restart, the ruins are forgotten after idle time)
+        Burning.allow(h);
         List<LevelChunk> pad = padChunks(h);
-        int[] marked = flashOverCity(h, d, pad);
+        int lit = flashOverCity(h, d, pad);
         int layerCompared = 0, ruinFires = 0;
         try {
             for (int rx : new int[]{24, 40}) {
                 for (int rz : new int[]{24, 40}) {
                     ChunkPos c = new ChunkPos(h.absolutePos(new BlockPos(rx, 1, rz)));
                     LevelChunk chunk = level.getChunk(c.x, c.z);
-                    h.assertTrue(FlashScorch.marked(chunk, d.id()), "at the chunk " + c + " no flash layer mark: not the case");
                     RuinPlan memory = RuinPlanner.planFresh(level, d, chunk, true), disk = RuinPlanner.planFromDisk(level, d, chunk);
                     String diff = memory.differs(disk);
                     if (diff == null) diff = flashDiffers(memory, disk);
-                    h.assertTrue(diff == null, "chunk plan " + c + " with fire of the flash layer (mark, no layer plan) from the disk is not the same as from the chunk in memory:" + diff);
+                    h.assertTrue(diff == null, "chunk plan " + c + " over the light's work (no layer plan) from the disk is not the same as from the chunk in memory:" + diff);
                     layerCompared++;
                     ruinFires += memory.fireCount();
                 }
             }
         } finally {
-            unflashCity(level, d, pad);
+            NuclearWorld.get(level).forgetRuinsForTest(d.id());
+            for (LevelChunk c : pad) Burning.out(level, c);
         }
-        h.assertTrue(ruinFires > 0, "the ruins do not have a layer of their own fires on top of the fire: there is nothing to compare");
-        Incoming.LOG.info("Ruins from the disk: {} plans coincided, {} places, {} charred edges; on top of the flash layer at the mark - {} plans coincided "
-                + "({} chunks with mark, {} layer fires; ruins fires {})", compared, cells, charred, layerCompared, marked[0], marked[1], ruinFires);
+        h.assertTrue(ruinFires > 0, "the ruins light nothing over the light's work: there is nothing to compare");
+        Incoming.LOG.info("Ruins from the disk: {} plans coincided, {} places, {} charred edges; over the light's work - {} plans coincided "
+                + "(it lit {}; ruins fires {})", compared, cells, charred, layerCompared, lit, ruinFires);
         h.succeed();
     }
 
@@ -315,10 +314,11 @@ public final class RuinBackgroundGameTests {
 
     /**
      * A flash layer over the {@code RuinCostGameTests.city} block: hay on the roofs (dry fuel the flash lights; boards do not hold its fire), a layer in all
-     *  chunks of the site, then the ruins of the explosion are forgotten - the fire and the mark of the layer remain in the chunks. [0] - chunks with a mark,
-     * [1] - layer fires.
+     *  chunks of the site, then the ruins of the explosion are forgotten - what it lit burns on.
+     *
+     * @return blocks it set burning
      */
-    private static int[] flashOverCity(GameTestHelper h, Detonation d, List<LevelChunk> pad) {
+    private static int flashOverCity(GameTestHelper h, Detonation d, List<LevelChunk> pad) {
         ServerLevel level = h.getLevel();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (LevelChunk c : pad) {
@@ -334,40 +334,10 @@ public final class RuinBackgroundGameTests {
         FlashScorch flash = FlashScorch.forTest(d, keys, new ColumnScar.Budget(true));
         h.assertTrue(flash.finishForTest(level, d.gameTime() + 10_000), "the flash layer over the block did not end");
         NuclearWorld.get(level).forgetRuinsForTest(d.id());
-        int[] out = new int[2];
-        for (LevelChunk c : pad) {
-            if (FlashScorch.marked(c, d.id())) out[0]++;
-            out[1] += fires(c, null);
-        }
-        h.assertTrue(out[1] > 0, "the flash layer did not light the roofs: this was not the case");
+        int out = 0;
+        for (LevelChunk c : pad) out += Burning.in(level, c, h.absolutePos(BlockPos.ZERO).getY(), h.absolutePos(new BlockPos(0, 63, 0)).getY());
+        h.assertTrue(out > 0, "the flash layer did not light the roofs: this was not the case");
         return out;
-    }
-
-    /** The fire of the layer and the mark are gone (the boards remain: the batch has its own quarter), the ruins of the explosion are forgotten. */
-    private static void unflashCity(ServerLevel level, Detonation d, List<LevelChunk> pad) {
-        NuclearWorld.get(level).forgetRuinsForTest(d.id());
-        for (LevelChunk c : pad) {
-            fires(c, level);
-            c.removeData(ModAttachments.FLASH_LAYER);
-        }
-    }
-
-    /** Fire blocks in the chunk; with {@code level} - and extinguishes them (through the world, without updating neighbors). */
-    private static int fires(LevelChunk chunk, @org.jetbrains.annotations.Nullable ServerLevel level) {
-        var sections = chunk.getSections();
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        int n = 0;
-        for (int i = 0; i < sections.length; i++) {
-            if (sections[i].hasOnlyAir()) continue;
-            for (int k = 0; k < 4096; k++) {
-                if (!(sections[i].getBlockState(k & 15, k >> 8, (k >> 4) & 15).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock)) continue;
-                n++;
-                if (level == null) continue;
-                m.set(chunk.getPos().getMinBlockX() + (k & 15), chunk.getMinBuildHeight() + (i << 4) + (k >> 8), chunk.getPos().getMinBlockZ() + ((k >> 4) & 15));
-                level.setBlock(m, Blocks.AIR.defaultBlockState(), 2 | 16);
-            }
-        }
-        return n;
     }
 
     /**
@@ -698,7 +668,7 @@ public final class RuinBackgroundGameTests {
                     Incoming.LOG.info("Ruins at the edge: {} places, without neighbors and with neighbors - the same thing", plan[0].changedBlocks());
                 })
                 .thenExecute(() -> assembleCraft(h))
-                .thenWaitUntil(() -> h.assertFalse(!sable() || ua.zentix.incoming.compat.SubLevels.near(level, craftCentre(h), 8).isEmpty(), "craft going"))
+                .thenWaitUntil(() -> h.assertFalse(!sable() || ua.zentix.base.api.Craft.near(level, craftCentre(h), 8).isEmpty(), "craft going"))
                 .thenExecute(() -> craftChunkWaits(h, x, plan[0]))
                 .thenSucceed();
     }
@@ -975,7 +945,7 @@ public final class RuinBackgroundGameTests {
                 .thenExecute(() -> {
                     if (!foreign[0]) assembleCraft(h);
                 })
-                .thenWaitUntil(() -> h.assertFalse(sable() && !foreign[0] && ua.zentix.incoming.compat.SubLevels.near(level, craftCentre(h), 8).isEmpty(),
+                .thenWaitUntil(() -> h.assertFalse(sable() && !foreign[0] && ua.zentix.base.api.Craft.near(level, craftCentre(h), 8).isEmpty(),
                         "craft going"))
                 .thenExecute(() -> {
                     if (!sable() || foreign[0]) return;
@@ -1384,7 +1354,7 @@ public final class RuinBackgroundGameTests {
             keys.add(chunk.getPos().toLong());
         }
         long late = d.gameTime() + 100_000;
-        ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
+        ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
         clock.start(0);
         q.work(level, late, clock);
         List<Long> left = keys.stream().filter(k -> "in the ready queue".equals(q.diagState(k, late))).toList();
@@ -1429,7 +1399,7 @@ public final class RuinBackgroundGameTests {
         try {
             q.scanLoaded(d, plans);
             long seenWave = ScarQueue.due(d, seen.getPos()), last = Math.max(seenWave, ScarQueue.due(d, unseen.getPos()));
-            ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
+            ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
             // all the chunks are in the queue, the wave is still far away
             clock.start(10_000_000_000L);
             q.work(level, seenWave - 60, clock);
@@ -1483,7 +1453,7 @@ public final class RuinBackgroundGameTests {
         try {
             q.scanLoaded(d, new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>());
             long seenWave = ScarQueue.due(d, seen.getPos());
-            ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
+            ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
             clock.start(10_000_000_000L);
             q.work(level, seenWave - 100, clock);
             q.planAhead(level, seenWave - 100, clock);
@@ -1623,8 +1593,8 @@ public final class RuinBackgroundGameTests {
 
     /**
      * The background plan, which became outdated while it was being built (the player replaced the glass between snapshots and replacement), is not placed and is not
-     *  counted: the chunk receives the plan in the server thread on its own, as is, in the same queue. Previously, the replacement did not silently
-     * , and the chunk received the mark of ruins and remained intact.
+     *  counted: the chunk is planned once more in the background, and stale again, on the server thread. Previously, the
+     *  replacement did not silently, and the chunk received the mark of ruins and remained intact.
      */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_background", skyAccess = true)
     public static void staleBackgroundPlanRebuiltOnServer(GameTestHelper h) {
@@ -1641,7 +1611,7 @@ public final class RuinBackgroundGameTests {
         try {
             q.offer(chunk, d);
             long wave = ScarQueue.due(d, pos);
-            ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
+            ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
             clock.start(10_000_000_000L);
             q.work(level, wave - 1, clock);
             h.assertTrue("plan in the background".equals(q.diagState(pos.toLong(), wave)), "the plan is not sent to the background: " + q.diagState(pos.toLong(), wave));
@@ -1649,14 +1619,80 @@ public final class RuinBackgroundGameTests {
                     "the background is not ready in a minute");
             // the player replaced the glass while the plan was being built
             h.setBlock(glass, Blocks.WHITE_STAINED_GLASS);
-            for (long now = wave; now < wave + 10 && chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) != d.id(); now++) {
+            clock.start(10_000_000_000L);
+            q.work(level, wave, clock);
+            h.assertTrue("plan in the background".equals(q.diagState(pos.toLong(), wave)), "the stale plan is not built again in the background: " + q.diagState(pos.toLong(), wave));
+            h.assertTrue(ua.zentix.incoming.nuclear.world.RuinWorkers.awaitForTest(ua.zentix.incoming.nuclear.world.RuinWorkers.Priority.NEAR, 60_000),
+                    "the background is not ready in a minute");
+            // and once more: only the server thread cannot be overtaken
+            h.setBlock(glass, Blocks.RED_STAINED_GLASS);
+            for (long now = wave + 1; now < wave + 10 && chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) != d.id(); now++) {
                 clock.start(10_000_000_000L);
                 q.work(level, now, clock);
             }
             h.assertTrue(chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == d.id(), "no ruins: " + q.diagState(pos.toLong(), wave + 10));
-            h.assertBlockNotPresent(Blocks.WHITE_STAINED_GLASS, glass);
-            h.assertTrue(q.ruinStats()[2] == 1, "outdated plans " + q.ruinStats()[2] + " instead of one");
+            h.assertBlockNotPresent(Blocks.RED_STAINED_GLASS, glass);
+            h.assertTrue(q.ruinStats()[2] == 2, "outdated plans " + q.ruinStats()[2] + " instead of two");
         } finally {
+            q.clear(level);
+        }
+        h.succeed();
+    }
+
+    /**
+     * Chunks in view the full pool did not take wait for it in line and count as ruins in view still waiting (the zone behind
+     * the wave takes no squares meanwhile); as the pool frees, those the wave reached first go first, one a tick here.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_seen_pool_order", skyAccess = true)
+    public static void seenChunksTakeThePoolInWaveOrder(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Detonation d = NuclearGameTests.detonation(h, NuclearGameTests.CENTER, 0, 15, 0.025f);
+        ChunkPos mid = new ChunkPos(h.absolutePos(NuclearGameTests.CENTER));
+        int far = 4;
+        for (int dx = -RuinPlanner.REACH; dx <= far + RuinPlanner.REACH; dx++) {
+            for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(mid.x + dx, mid.z + dz);
+        }
+        var seen = ua.zentix.incoming.nuclear.world.RuinWorkers.Priority.SEEN;
+        var release = new java.util.concurrent.CountDownLatch(1);
+        ScarQueue q = new ScarQueue();
+        ScarQueue.seenForTest(c -> true);
+        try {
+            ua.zentix.incoming.nuclear.world.RuinWorkers.fillForTest(release, seen);
+            List<ChunkPos> line = new ArrayList<>();
+            for (int dx = far; dx >= 0; dx--) {
+                ChunkPos pos = new ChunkPos(mid.x + dx, mid.z);
+                line.add(pos);
+                q.offer(level.getChunk(pos.x, pos.z), d);
+            }
+            long now = ScarQueue.due(d, line.get(0)) + 1;
+            ua.zentix.base.api.WorkClock clock = ua.zentix.base.api.WorkClock.counting(1_000_000);
+            clock.start(10_000_000_000L);
+            q.workSeen(level, now, clock);
+            for (ChunkPos pos : line) {
+                h.assertTrue("waits for the ruin pool".equals(q.diagState(pos.toLong(), now)), "chunk " + pos + " does not wait for the pool: " + q.diagState(pos.toLong(), now));
+            }
+            h.assertTrue(q.seenWaiting(), "chunks in view wait for the pool, but do not count as waiting");
+            release.countDown();
+            h.assertTrue(ua.zentix.incoming.nuclear.world.RuinWorkers.awaitForTest(seen, 60_000), "the pool did not free in a minute");
+            clock = ua.zentix.base.api.WorkClock.counting(20_000_000);
+            boolean waited = false;
+            for (int tick = 1; tick <= 40 && q.size() > 0; tick++) {
+                clock.start(20_000_000L);
+                q.workSeen(level, now + tick, clock);
+                long taken = Long.MIN_VALUE, waits = Long.MAX_VALUE;
+                for (ChunkPos pos : line) {
+                    if ("waits for the ruin pool".equals(q.diagState(pos.toLong(), now + tick))) waits = Math.min(waits, ScarQueue.due(d, pos));
+                    else taken = Math.max(taken, ScarQueue.due(d, pos));
+                }
+                waited |= taken > Long.MIN_VALUE && waits < Long.MAX_VALUE;
+                h.assertTrue(taken <= waits, "a chunk of wave " + taken + " went to the pool before one of wave " + waits);
+                h.assertTrue(ua.zentix.incoming.nuclear.world.RuinWorkers.awaitForTest(seen, 60_000), "plans are not ready in a minute");
+            }
+            h.assertTrue(waited, "all went to the pool in one tick: the order was not checked");
+            h.assertTrue(q.size() == 0 && !q.seenWaiting(), "not all chunks are ruined: " + q.size());
+        } finally {
+            release.countDown();
+            ScarQueue.seenForTest(null);
             q.clear(level);
         }
         h.succeed();

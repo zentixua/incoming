@@ -42,6 +42,9 @@ paths:
   the leg; `flown` (the path as flown) gives time to impact and range, since counting straight legs announces a hairpin
   route at a fraction of its flight and cuts its range; a turn point inside the turn circle is passed on the turn; the
   reapproach follows the autopilot's own test and latch (`Route.Turning`, `RouteTest`, scenario `missile_rail.point.beside`).
+  The missile's time to impact and range are its own autopilot flown ahead (`MissileForecast`): geometry misjudges
+  whether it dives or loops near its launcher. A decision added to `MissileAutopilot` must be in its `save`, or the
+  forecast flies without it.
 - Operator route `strike/Waypoints` (limits checked by `ServerActions.routeProblem`); pop-up after points only for
   `Route.byOperator`. `Orbit`: circle from the loiter bank, capped by the ticking area and dive pitch, over the target's
   eased present speed (`Orbit.easeTargetSpeed`), never a latched maximum. `Mission` spends range by actual travel, so
@@ -60,13 +63,19 @@ paths:
   pulling the whole load in the pitch plane leaves the turn none.
 - Target inside the turn circle on the final leg: `Autopilot.Reapproach` latches fly-on, then turns back;
   also where an uncommitted dive from cruise cannot reach an aim ahead (`Autopilot.diveReaches`, via = aim,
-  `DiveOverOwnAimTest`); waypoints are
+  `DiveOverOwnAimTest`), and a missile whose pop-up has not begun and whose dive cannot reach the aim from its height
+  (off the launch climb, ~300 blocks up; scenario `missile_rail.point.waypoints`); waypoints are
   flown by. Inside means by more than `reachPad`: an aim dead ahead at roll-in distance lies on the circle, and a hair
-  of offset would cancel a dive for a tick (`DroneDiveTest`). Guards: `MissileBuildingGameTests`,
+  of offset would cancel a dive for a tick (`DroneDiveTest`). A retarget ends the dive
+  and decides the attack anew (`retarget` of both autopilots): flown on, the old dive met the ground on its way; a dive off a cancelled
+  one starts faster and with the nose still rising (`Attack.at`, `FlightController.pitchRate`, `droneRetargetedInItsDiveHits`). Guards: `MissileBuildingGameTests`,
   `AutopilotPropertiesTest` (random flights, every one hits).
 - Straight approach only while the nose can finish turning: no bypass of a target-adjacent wall steeper than the
   missile's arrival line (`MissileSightlineTest`), a tall building close to the target (Shahed) or a roof over the target
   (guide).
+- An aim that hangs in open air though the order did not (a round's own miss or scatter shifted it off a wall) is not where an impact fuze fires: the
+  round flies on to what stands within 64 blocks behind it (`StrikeProjectile.beyond`, `AirAimGameTests`). An order at a place in the air
+  (`at x y z`) bursts there: the place of the order goes along with the round (`StrikeService.Ordered`).
 - Pitch is capped at ±89°: the residual drift follows the heading, so a vertical dive cannot catch a target behind it.
   `Dive.steerOverhead` turns heading even overhead for the Lancet dive and a near-vertical Shahed/missile dive
   (`Autopilot.steer`), else misses of metres to tens of blocks (`loiterLosingTargetAtRealHeightStillDives`,
@@ -114,7 +123,8 @@ paths:
   `REST_RECHECK`. The craft check runs every tick: Sable pushes an entity only inside its own `move`, so a sleeping wreck
   would let an arriving hull pass through (`wreck_rest_craft`). Never loads a chunk. `wreck_rest`, scenario `wreck-rest`.
 - Client position via `ArrivalQueue`, played out on the server's clock (the n-th position received is server tick n): a
-  fixed lag behind, bounded prediction past the last position (longer through a stall), never backward; after a long
+  fixed lag behind, bounded prediction past the last position (longer through a stall), never backward; on the last
+  dive no lag (`diving`), or the body flies into its own fireball: the blast is shown as it comes; after a long
   quiet spell the rate restarts, a round that stood shows the newest position; big jumps are immediate
   (`ArrivalQueueTest`). Predict from the last received position and its step: predicting from own position drifts
   hundreds of blocks below 20 TPS. First-frame rotation comes from the spawn packet (`recreateFromPacket`), or the model

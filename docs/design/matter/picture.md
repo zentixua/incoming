@@ -1,0 +1,249 @@
+# How the matter is seen
+
+`MatterPicture` of the engine (`mod/matter`) and its shaders, `assets/matter/shaders/` (`coords`, `light`, `march`, `wide`, `resolve`, `shade`, `composite`). It reads the
+solver's state and never changes it. The engine: `docs/design/matter-engine.md`.
+
+```java
+engine.step(...);                                  // the picture's carried fields go with the step
+engine.picture.at(time);                           // each frame: the moment shown, between the last two solutions
+engine.picture.shine(sunX, sunY, sunZ, balls);     // when the later solution's time has come: the next one takes over; at the same time: when a light changed
+engine.picture.draw(view, behind, screen);         // each view; one Screen a view
+```
+`Screen.picture` is the light to add and the share of the frame kept, or the finished frame when `Behind.world` is given.
+`Screen.shadow` is the share of its daylight a world pixel keeps. `Screen.front()` with `front.glsl` gives anyone the matter's
+light and transmittance in front of a point (layer quads, probes, glass).
+
+## Detail below the cell
+- The cell holds e, its densest neighbourhood m. The share e / m is the chance that a normal threshold is passed
+  (`detail.glsl`). Octaves of billows that are drawn are the known part of the threshold; octaves hidden by the cell, the
+  pixel or calm are its unknown part and soften the edge. The mean stays e whatever is drawn, so nothing jumps where a level
+  or a range begins.
+- Billows are round lobes with creases (cell noise, squared distance), 4 octaves in one texture, tiled at 1024, 64 and 4 m:
+  the same billow in every level. In cells of 60 m and more they part by .6 of it (`HOLDS`): the band of half filled cells
+  round a cloud is wider there than its own billows, and the whole spread tore a mushroom's cap into scraps. There lumps of 128 m weigh most and none is larger than 256 (`KNOBBED`); in a cap still young, of cells under 35 m, those of 64 and 32 m (`KNOBS0`), or it stood in a few large patches.
+- A billow shades itself (`march.csh`). In cells up to 30 m by the matter that the detail adds or takes on the way to the sun. Clouds kilometres high (`VAST`; the
+  light's nodes over 30 m, from 10 m a crossfade) are solid bodies of round knobs on film, and have the light of such a body:
+  - A knob is lit by its slope (`KNOB`, `NEAR_`): towards the sun where the sun comes, towards the sky in the shade. Compared with a place a knob away, light and shade fell in patches, as on cotton wool.
+    It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob. A young cap has a third of that light (`ripe`): its skin is still whole, and by all of it the cap was a hide of two colours.
+  - Only the bottom of a crease is dark (`DEEP`, `CREASE`, `DIM`), to a limit: a wide hollow was a black crescent.
+  - A cell that nobody sees through is full, however much denser its neighbours are (`FULL`): by the share e / m alone gas beside a dense stem was cut away, a stem came out half as wide, and a second cap in pieces.
+  - Nothing of a cell is spread over its parent's (`WIDE`): beside a body full to its edge the parent's mean of it stood as a flat slab over the cap.
+  - The sky (`OPEN`), the ground and the light inside (`WITHIN`) give less: half of the brightness was the sky's, the same from all sides, and the cap was flat and pale.
+- The noise is read where the gas was when its phase began. A sheared lump is a hair within half a second (a ring's shear is 5-10
+  per second), so a lump follows its own gas only for a while: its way apart from the bulk's (the flow three levels coarser) fades with 0.25 s
+  (`coords.csh` `LATE`, presentation). An eddy moves it and does not draw it out. When this was done by beginning again every 0.4 s, the pattern sprang back each time.
+- The bulk shears too, only slower, and a coordinate that never began again would have to let the gas slide through the pattern. So two phases are renewed in
+  turn, each on a new piece of the noise, and there are two such pairs (Neyret 2003, his latencies chosen by place). The first lives 3.2 s (`LONG`) and is what is seen
+  wherever its lumps are whole. The second is renewed after 0.4 s in a burst or a jet, later in a calmer flow (`MatterPicture.life`), and stands in, sample by sample,
+  where the flow has drawn the first one's lumps out: `torn` in `coords.csh` measures that on the carried coordinates themselves, at every node and step.
+- Why by place: one life for the whole cloud, by its fastest gas, let a jet of 7 m/s inside a burning house change the face of the calm smoke over it every
+  0.2 to 0.3 s, a jerk 4 times a second. One long life for all draws out the caps of a burst.
+- The cloud never changes its face at once. Each lump, some 6 m wide (from cells of 2 m on, as many cells), turns from one phase to the other at a moment of its own that goes with the gas
+  (`moment` in `node.glsl`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
+  once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GOS`), not with the solutions, evenly in the time
+  that is shown (`Turns`): a new solution comes up to a step late, so a turn begins a step after what left began again; another pace comes by and by, so that a strike
+  does not turn the calm cloud beside it at once. `StrikeLab fire` and
+  `tools/matter_lab/jumps.py` measure it (`define=QUICK` shows the second pair everywhere): no frame may differ from the last by over 1.35 of the median round it.
+- All levels carry one pattern: a coarse node goes on from what the finest brick at its place carries (`coords.csh` `deep`). Each level for itself drifted apart, and
+  a brick that gave way to coarser cells changed its pattern, metres wide, within one frame.
+- Lumps are drawn below the cell, so the same smoke has larger ones in larger cells. A brick begins and ends with the lumps of its parent and moves to its own and back
+  over four steps (`Brick.grain`, in the size its nodes carry, so lumps do not end at a face). All else of it goes over the same way, sample by sample: as many fourths of the samples in it are taken from the
+  parent (matter, light, flow, the densest neighbourhood, the level broken matter is spread over). The share of a cell in its neighbourhood is less in a parent, whose neighbourhood is wider, and with the lumps alone gone
+  over, thin edges vanished in the frame in which a brick went. A brick with walls or a moving body keeps its own matter, for its parent's leaves out what is in a room, and only the level it is spread over goes with it. One that a source
+  makes in clear air has its own at once, and one whose slot is needed goes at once.
+- No brick is made finer than is asked for at its place, and one that stands goes only when a tenth less would be asked too (`MatterEngine.levelFor`). Else a
+  neighbour's claim made them again a step after they went, forty at a time. One that is asked for stays while matter beside is about to enter it (`Brick.leaves`).
+- Fire light on matter above a quarter of white is held back (`light.csh` `FIRELIT`) and shaded by the billows' folds: cut at white, a
+  cloud at night was one flat orange, brighter than its fire.
+- A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
+  of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
+- `w` of the way apart from the bulk's is how broken the matter is: made by shear and wherever a source or a wave gives matter (over a disc or a ring it fades, up to half its radius high and in its outer third: ended at one height, a burning town drew a straight line through its cloud),
+  carried by the gas, spent in `calm` seconds. The first pair's own `w` is the same, and over 1 how far that phase's lumps are drawn out (it is not carried on, or drawn-out haze would never
+  smooth); the second's is the share of its second phase. How it is made and spent goes by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
+  (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows, and a mushroom's stem in cells of 128 m. Old haze smooths in `calm` × cell^⅔ (1.5 minutes in cells of 16 m, 6 in 128 m), a young front is crisp. It is carried by the matter, not by
+  volume: clean air has no say, or outlines, where air and matter mix, would go smooth first.
+
+## Light
+Nodes two cells apart, 10³ a brick. The sun's depth, five sky directions, the sunlit ground below, and up to 64 balls of
+light are each traced through matter and block faces; a closed face shuts the way, so a room is lit through its door. A
+node inside a block answers for the air beside it. In dense matter a node near a face takes the light of the air before that
+face: it looks for it up to three cells of the picture's size out, the way the matter thins, cell by cell as far as no face or
+block shuts the way. A fire's and a lamp's light it takes at its own place, for they stand near. Not towards the eye: a face that stands aslant then has the light of a place still inside, and a
+cloud under a high sun is lit only where it faces the viewer, with straight edges (`run.sh sunny`). The air beside matter has
+its light too, for a face lies between nodes in the matter and nodes in the air. The march adds what a node cannot hold: the billow's own shade toward the
+sun and in its creases.
+
+**Lamps** (`light.csh` `lamps`). The game's block light near the eye (`Surroundings.Near`) says how bright the lamps leave a place and, by where it
+grows, which way they are; what the matter on that way takes is ours. It ends 54 to 72 blocks from the eye (18 to 24 up and down), inside
+the box the game gives, adds nothing where the open sky already lights as much, and is held
+back together with a fire's, whose burning blocks are lamps too. Where the game gives no box (a world without a sky: Nether, End) lamps light no matter. Soot of a closed room
+is still black: light goes centimetres into it.
+
+The sun's depth of every node is found each step. By great clouds (`TOP > 7`) it goes up to the coarsest level from cells of every size, or a cloud's shadow on dust a kilometre off ends in squares (3 % more reads). The sky and the ground, which change slowly, are read by a quarter of the nodes in turn
+(`TURN` in `light.csh`; at once where matter is new or the sun moved): 45 % fewer reads, at most 4 levels of 255 off at 0.5 s.
+
+The sky's light fades on its way down by colour, as the matter's albedo has it (diffusion: √((1 − a)(1 − 0.6a))): under dust it is warm, not blue. Dust of albedo 0.7 is the
+measure (0.42 of the depth, `light.csh`, in the matter's own share: walls shade all alike); paler matter, spray and snow, passes more on and stays
+white in the shade. Darker matter passes less on, on its way and in its folds: in clouds with `vast` parts, in cells under 10 to 30 m (`DARK`); ordinary soot keeps the measure's. The
+air before a dark underside gives light too, 3 % of the horizon's over 300 m, more than the matter there does. All the way to the horizon it is the
+horizon's colour; near, it is daylight scattered once, by what haze and clean air take of each colour: with the game's saturated horizon for it the
+middle of a raid's clouds was blue-black. Deep inside, a share of daylight is always left, dark and warm (`LAST`, presentation); none
+where no sky light reaches the eye, so smoke in a shut room stays dark.
+
+**Where the cells change size** the picture has no edge. Three things go over from one size to the next within a node of the border, on both sides:
+the light (coarse nodes take that of the finer ones in their place, the ring round the finer ones that of the coarser, `light.csh`); how far before
+a dense sample the light is looked for; and which waves the detail has. The last two go by a size of cells kept on the nodes. Each cell size alone
+finds its light a little otherwise, and a border seen along its plane stood as a straight edge in the smoke.
+
+**Colour of the light** (`scene/light/Daylight`). The light on open ground is the game's; `Daylight` parts it into the sun's beam and the sky by the
+mod's own air, along the beam's slant way: what clean air takes out of the beam comes back from the sky, half of it down, and four fifths of what haze takes.
+The eye is adapted to both alike: the game's ground is hardly darker by a low sun than at noon, so at 10° the beam is 2.0, 1.6 and 1.0 of the light on open ground and the sky 0.65, 0.72 and 0.83 (![low sun](low-sun.jpg) below, sun at 10° from the left; above, for comparison, a sky that makes up for all the beam loses). Overhead
+the sky gives 0.17, 0.20 and 0.27 of the light in red, green and blue, so the shade is 1.6 times bluer than red. The frame's own sky colour is 5.3
+times bluer and must not light matter: it is what the eye sees of the sky, saturated by the game, and made clouds violet.
+Nor is that sky even: the half with the sun is bright, the other dim. Matter in the shade of its own body looks at the dim half, so there the sky gives .6 of its mean by a sun at 5 to 12° (`AWAY` in `march.csh`,
+presentation; .6 to .8 on a wall under a clear sky, est.), .7 to .8 in rain and storm, and all of it by a sun over 37° and at night. On the face of a wave of dust with the sun behind it four fifths of all light came from that sky, alike
+from every side; darkest to lightest there is .10-.20 of linear light now, in the reference .09-.13.
+
+**Colour of the ground's dust** (`Dust.red`, `blue`). `BlastTarget.Matter` holds what a thick layer shows on the screen. Light meets many grains
+before it leaves, so the grains are paler than the light of the cloud they make: albedos are the shown values to the power 1.4, scaled to the brightest.
+
+Judged against photographs of charges and ammunition blown up on sand and soil (DVIDS, public US military photographs, not kept here):
+blue over red of the seen side 0.80 to 0.92, of the shade up to 0.90, soot-rich smoke over 1. A Shahed-136 after 1 s in the lab, noon and 10° sun:
+turf 0.93 and 0.90, sand 0.85 and 0.85, stone 1.05 and 0.98 (mostly soot, for stone gives a seventh of the soil's dust); by the old light and
+albedo turf had 1.10 and a missile's cloud 1.30 in its shade. The display curve keeps the hue. Turf, sand, stone from above, after 1 and 2 s, at noon, in the evening and by
+the moon: ![colours](colour-lab.jpg)
+
+In the game (CPU renderer), a Shahed-136 after 1 and 2 s on turf, sand and stone, at noon, with the sun at 10° and at night: blue over red of the
+cloud's middle after 2 s 0.91, 0.85, 1.05 at noon, 0.87, 0.84, 0.97 in the evening. Below, a closed room: from outside with pieces and ball passing
+the roof, then held in; from inside, the burning pieces fall and go out: ![game](colour-game.jpg)
+
+## Between two solutions
+- The picture shows the time between two solutions, not the time after one. By one alone it knows only that matter moves: that it thins, grows, mixes and is lit
+  otherwise came all at once, 20 times a second, and a near burst changed three times as much in that frame as in the others (`StrikeLab seam`). No better guess of the future cures that.
+- Each volume the march reads (`looks`, light, glow, flow, the two phases) has two halves in z, one a solution (`node.glsl` `halfAt`). When the time of the later one comes, it is the earlier of
+  the next pair: the same data, so nothing leaps by construction. The solution that waits for its turn is still in the solver's own volumes, there is no third copy.
+- A ray sees one of the two all its way, the later with a share that goes from 0 to 1 over the step (`MIX`), and the past averages them; in it matter goes on from the earlier with its velocity,
+  or back from the later. The front volume has no past: there each sample of a ray sees one of the two, each of its own, and an eighth is skipped only if both
+  hold nothing, so one ray gives the mean of both. The ground's shadow takes the mean too.
+- The place in the noise goes from the one solution's to the other's. Mixed as two pictures the lumps blur, 20 times a second. It is worked out once a frame at the nodes for the time shown (`place.csh`),
+  whichever of the two a ray sees; read by the march from the other solution too, after its own, it took a third of the march on an RTX 4060 (2.0 of 6.5 ms).
+  A phase that began again between the two is not seen on the way: it is the earlier one's until the later one's time. So is how far the turn of the soon renewed pair has got when it ends between them:
+  the later one tells of the next turn, and mixed in it made every lump that was left turn within a frame or two, a leap along the torn edges of a cloud.
+- One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`), in its ground too, towards which matter thins, and has its own light with the next solution.
+- So the solver runs ahead (`Pairs`): a step whose works the frames share is begun .05 s before the time shown reaches its beginning, and is done by then: three frames at 60. None begins over a
+  solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame.
+  Sources are laws of their age and are asked ahead. What bursts while the solver is ahead gives at once what it owes, and is seen from the next pair on: in smoke that stands (steps of .1 s) at
+  most .15 s after the flash and whole after .2 (computed). A solution that comes late leaves the last one going on with its velocity.
+- The frames of a step share its time on the card, not a list of shares: how the works compare depends on the card and the bricks, so the card stamps each work and `Costs` keeps its usual time
+  (`works=` in the log). The light of a solution comes in the last frame, after the works, and counts there. A work is not divided: a frame may have half a work more than its part.
+
+## March, past, composite
+- What light meets in a cell (soot, dust, water by their colours and weights) is summed once a step into one volume (`look.csh`); a sample reads it
+  in place of the matter's two.
+- One jittered ray for every fourth pixel of the half-resolution picture, another of the four each frame (`sparse`), from brick to brick by their links; eighths of a brick that hold nothing are
+  skipped (`walk.glsl`). Coarser levels begin at a dithered range.
+  After the light every eighth passes what it holds up to all above it (`raise.csh`): the ray comes down from the coarsest brick, and that one's own cells do not know of smoke in a room apart.
+- **Fronts.** A step of half a cell cuts lobes finer than itself at random depths; averaged over frames that looks like brush
+  strokes. So a step that turns out too opaque is taken back and repeated in short ones (down to .08 cell); every ray finds the
+  same surface. A faint sample may not stand for a long step either: the limit is an optical depth of .1 at the front, more
+  as less is seen. Deep in matter steps grow again.
+- The detail is a third of the march on a card. It is left out behind nine tenths of cover, and its own shade where a sample gives under 3 %:
+  a tenth of a brightness step of 255 near, two tenths in a raid. Measured dearer and not used: noise from coarser levels of the texture, one flat
+  loop of samples, the tilings read by index, a brick's record kept from sample to sample.
+- The past is found by the matter's own motion, so the distance a ray reports is never behind the eye: a step back from a dense front stops where the march
+  began, or a view from inside loses its past and shows dots. The motion is stored as an offset: a place in half floats is a fifth of a pixel
+  off, and a still picture gathered that way breaks into blocks.
+- The jitter pattern wanders from frame to frame: a pattern that stands leaves its columns as stripes in dense haze. The past is
+  judged by a window of 5 x 5 pixels: the four fresh neighbours alone cut it into scales. With one ray in four pixels that window holds 4, 6 or
+  9 rays by its place among them, so its bounds jump from pixel to pixel, and grain in dust that moves close to the eye was cut to them: a net of dots.
+  There (a pixel of the half picture under 3 to 8 cm) a soft window 13 pixels wide judges, but only where rays are grain: a ray differs from the next as much as from any.
+  Where neighbours agree there are folds, and the wide window blurred them (at 20 m 0.42 of the detail kept for 0.57; with this test 0.55). With
+  time held (.4 s on) and the eye still nothing gets it. The nearest matter among the rays beside finds the
+  past for them all: by its own ray a pixel whose ray slipped by a near lobe had none while its neighbour had one, and old and new picture stood as a net
+  when the head turned. What crosses the screen fast (from .01 to .04 rad a frame: 4 to 16 pixels of the half picture at 1080) has it without that test: no fold is seen there, and edges of lobes pass for them. There the past is also held close to the window: pasts of near and far lobes side by side are a net too. With no past at all the whole window gives the picture, or a lone bright ray is a dot.
+  Thin haze that flies past the eye before a far wall of dust calls the wide window too. A ray that ends in the far wall and one that goes on into the sky are not averaged then, nor is a past
+  judged by both (`apart.glsl`): the wall was smeared over the sky, the haze came late along its edge, and the true sky stood there as a bright broken line ([before, after](edge.jpg)). That haze is near is read from the
+  nearest matter of the group of rays: a ray itself tells the mean distance of all it crosses. Rays that stop at different things are joined only where the further one meets hardly more
+  matter (`alike.glsl`), or the sky shines round every chip in thick dust. The wide
+  window is counted once a ray, a quarter of the pixels, in a pass of its own (`wide.csh`) and only in tiles where matter is near; the join reads it at the four rays around a pixel. Memory
+  shared by a group of pixels, to read rays once for all of them, cost a card more than every read it saved: 1.4 ms a frame with no smoke in view (RTX 4060).
+- An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
+- New pixels start from their neighbours, not from noise.
+- The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface.
+- The game's layer quads stand among the matter: `fx.fsh` reads the front volume at their depth (`MatterPass.bindFront`,
+  `matter_front.glsl`), so a trail behind the cloud is hidden and one in it fades.
+  The volume is coarse, so it only gives the share of the matter that stands before the quad; shape and light are the
+  composite's own picture (`matterFrontSeen`). With the volume's light alone a fireball behind soot showed as a smooth disc in it.
+- The shadow is drawn in squares of 384 texels across the sun (`MatterPicture.shadow`, `shade.csh`): one round all the matter, and once that is
+  over 1.5 times as wide, squares round the eye of 96, 384 and 1536 m to a side before it, each fading into the next. With one alone, two strikes
+  3 km apart drew the shadow at the eye in cells of 16 m, a dark patch with straight edges. A frame draws only those in use: one for a lone cloud.
+- The shadow takes only light the surface has from the open sky (`Behind.open`, in the game `OpenAir`): nothing in a room, and
+  lamps keep theirs.
+
+## Pictures
+Strike at 1 s, 4 s in low sun, 2 s at night with a fire inside, 6 s: ![strike](m2-strike.jpg)
+House, 50 kg, 2 s, from 40 m and at the pit: ![house](m2-house.jpg)
+A Shahed's burst in the game at 1.2 s, day and night: ![game](m2-game.jpg)
+In the game's views (CPU renderer; Photon with its `SH_SKYLIGHT` off, which that renderer cannot compile): ![views](m3-views.jpg)
+
+## Cost
+Texture reads, counted by `check count=1` (strike of 150 kg, 210-300 bricks); the lumps' place in the other solution adds a tenth
+(calm cloud: 122 to 134 a pixel from the middle distance, 130 to 146 near):
+
+| view | a ray | a ray that meets matter | rays in matter |
+|---|---|---|---|
+| 25 m | 280-290 | 280-290 | all |
+| 90 m | 135-185 | 245 | 36-66 % |
+| 500 m | 13-24 | 225-245 | 4-8 % |
+| inside | 165-315 | 165-315 | all |
+
+At 2560 x 1600 a frame has 512 000 rays: about 150 million reads with matter over the whole screen, 70-95 million at 90 m. The light
+takes 130 reads a node (a node in lamp light up to 19 more steps: 7 of the box, 12 of the way; by count, not measured), 31 a cell, 27-39 million for 210-300 bricks, once a step. At 50-100 billion filtered reads of a half-float
+volume a second (est., RTX 4060 laptop) that is 1.5-3 ms and 0.7-1.9 ms a frame, and 0.3-0.8 ms a step; `run.sh strike … bench=1`
+measures it on a GPU.
+
+## Memory on the card
+`MatterGl` counts every texture and buffer it makes; the count is `held` in the log line `[matter] t=…`, and `run.sh bench` prints it
+without a view (`memory on the card`): measured at 320, 448 and 640 bricks.
+
+| Effects quality | Bricks | Cells | By the brick, 0.67 MB | Fixed | Together |
+|---|---|---|---|---|---|
+| LOW | 320 | 1.3 M | 213 MB | 59 MB | 272 MB |
+| MEDIUM | 448 | 1.8 M | 299 MB | 59 MB | 358 MB |
+| HIGH | 640 | 2.6 M | 427 MB | 59 MB | 486 MB |
+
+Moving solids add 23 KB a brick (7, 10, 15 MB) from the first body that meets matter until the engine closes. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
+854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
+(two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
+a solution what light meets in each cell (`look.csh`), 219 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
+
+The setting's count is the most. Before an engine is made the driver is asked how much of the card is free (NVIDIA and AMD tell), and it takes as many bricks as fit beside 300 MB
+kept for the game, 256 at least (`MatterMemory`; graphics without 2 GB of their own that say so count as not telling): a card that runs out moves textures to and fro and holds frames, larger cells do not. The log says `bricks of`.
+
+Nothing is made before the first strike. All of it goes when the air has been clean for 3 minutes (a salvo's rounds share one
+engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.
+
+## In the game's frame
+`MatterPass` has the engine (`Matter.draw`, `MatterDraw`) draw the picture in the effects layer, after the world and after a shader pack's passes, under the layer's quads.
+- **The world's state.** `GlKeep` reads every binding and switch the pass touches and puts it back; a sandbox run (`INCOMING_MATTER=exact`)
+  compares after each frame and logs `[matter] left changed` when anything differs.
+- **See-through blocks.** Matter behind glass, ice or water is seen through the pane's tint, matter before it lies over the pane: `SceneDepth.glass()`. The
+  front volume says only how the picture divides at the pane (`before` in `composite.csh`), so nothing changes where all matter is before it. Its rows are
+  16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
+  pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
+- **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). A slice of the front volume is a third of its distance deep, so read
+  at the ball's face it holds the gas behind the face too, square at its bricks. `beforeFace` reads it a slice and two before the face and carries it on. The volume has 37 slices, to 15.6 km:
+  past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
+- **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
+  blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
+- **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
+  sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
+- **Other views** (camera feeds) have their own `Screen` and past (`ViewState`) and never step the engine. Their time counts in the frame's cost.
+- **Another world, a seek of a replay, leaving:** `Matter.reset` or `leave`; nothing of the old world stays, its level included.
+- **A leap across the world:** the engine's origin stays while matter is in the air. Over 65 thousand blocks from it (`Matter.far`) floats are too coarse, so what was left behind is dropped and
+  what is near the eye begins anew at a new origin.
+- **Effects quality OFF** leaves only the sources given by `Matter.keep` (a detonation's cloud), at LOW: the switch, either way, frees the engine and gives what is
+  left anew at its age; other sources and bodies are refused, and without a kept cloud nothing is held.
+- **Off.** Without OpenGL 4.3, after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
+  and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which
+  the guide's FAQ describes. No older model takes its place.

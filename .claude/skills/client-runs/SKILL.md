@@ -1,17 +1,17 @@
 ---
 name: client-runs
-description: "Run a game client for checks: the dev client look loop (tools/dev_client.sh), the effects sandbox (tools/sandbox.sh), headless client scenarios (tools/client_scenario.sh), the full-pack client (tools/prod_client.py), laptop and GPU jobs. Commands, the scenario and sandbox catalogs, environments (laptop, cloud, netcup), measured timings."
+description: "Run a game client for checks: the dev client on a real map (tools/dev_client.sh), headless client scenarios (tools/client_scenario.sh), the full-pack client (tools/prod_client.py), laptop and GPU jobs. Commands, the scenario catalog, environments (laptop, cloud, netcup), measured timings."
 ---
 
 # Client runs
 
 Pitfalls of every client run: `.claude/rules/client-scenario.md`; laptop jobs, GPU lease, nested KWin, full-pack
-client: `.claude/rules/rigs.md`. Reference files here: `sandbox.md` (sandbox commands, `shot`, hot swap),
+client: `.claude/rules/rigs.md`. The live sandbox: skill `sandbox`. Reference file here:
 `scenarios.md` (client scenarios, `commands` steps, log lines).
 
 ## Which client
-- Look work: the dev client below (look skill, docs/dev-pipeline.md section 2).
-- Frames/WAV at exact effect seconds, before/after against `main` for the PR: the sandbox (`sandbox.md`).
+- Look work on a real map: the dev client below (look skill, docs/dev-pipeline.md section 2).
+- Any effect or part, frames, clips and sound at exact seconds: skill `sandbox`.
 - A scripted scene on a real generated world, `SCENARIO` log lines: `tools/client_scenario.sh <scenario> [shaders]
   [dh] [voxy] [lss] [vista] [gpu]` (`scenarios.md`). Run it bare: Gradle writes the launch script, then the client goes
   into its own `laptop_job.sh --soft` unit. Start a second Gradle run in the same tree (GameTest) only after the
@@ -29,9 +29,9 @@ ModDevGradle's `runClient` (the mod with Create, Sable and Aeronautics, no pack)
   Runtime (Gradle toolchain, foojay) with `-XX:+AllowEnhancedClassRedefinition` and JDWP on a free loopback port. The
   display is `vanilla_display` (below) in a `laptop_job.sh --soft` unit with a ceiling of heap + 6 GB. `start` confirms
   vanilla's experimental-datapack question of a pack-made map (`press`).
-- Inbox commands (`cmd`, `reload`, `shot`, `hud`, `press <button>`, `dw <key>=<value>`, `age`, `skip <s>`, `watch
+- Inbox commands (`cmd`, `reload`, `shot`, `hud`, `press <button>`, `diag <key>=<value>`, `age`, `skip <s>`, `watch
   on|off`): one-line files in `mod/run/client/dev/inbox` read by devtest `DevHands` (`incoming.dev.inbox`, set by
-  `-PhotSwap`). `reload` answers when the reload has finished; `dw` sets dust-wave diagnostics like the scenario's `dw:`
+  `-PhotSwap`). `reload` answers when the reload has finished; `diag` sets the volume's diagnostics like the scenario's `diag:`
   steps (`rung=N` pins the pall's rung); `age` gives the newest detonation's shown age, front radius and eye distance;
   `skip <s>` moves the server's game time to the newest detonation that old (the client rebuilds as on a seek); `watch
   on` logs one-frame dropouts as `DEV pop` (it stalls the GPU every frame). Every opened screen logs `DEV screen`.

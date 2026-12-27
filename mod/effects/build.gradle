@@ -1,0 +1,196 @@
+// The effects library (docs/design/modules.md): its parts are source sets in one jar, and the class path of each set is the
+// border between them. A part that needs more than its line here crosses a border: ask the border's owner first.
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev'
+}
+apply from: rootProject.file('gradle/library.gradle')
+evaluationDependsOn(':matter')
+evaluationDependsOn(':sandbox')
+
+def matter = project(':matter').sourceSets
+def sandbox = project(':sandbox').sourceSets
+def parts = [
+    base: [],                               // facts, cause, writer, budget, clocks, air: Minecraft and NeoForge only
+    scene: ['base'],                        // its client half: the one Matter, light, ear, shake
+    destruction: ['base', 'scene'],         // scene and matter: client halves only
+    fire: ['base', 'scene'],
+    blast: ['base', 'scene', 'destruction'],
+]
+parts.each { part, uses ->
+    def set = sourceSets.create(part)
+    neoForge.addModdingDependenciesTo(set)
+    uses.each {
+        set.compileClasspath += sourceSets[it].output
+        set.runtimeClasspath += sourceSets[it].output
+    }
+    if (part != 'base') {
+        set.compileClasspath += matter.main.output
+        set.runtimeClasspath += matter.main.output
+    }
+}
+def all = files(parts.keySet().collect { sourceSets[it].output })
+sourceSets {
+    // main has no code: the mod's metadata, and every part in the jar
+    main { runtimeClasspath += all + matter.main.output }
+    // examples and GameTests of the parts, without Incoming; not in the jar
+    lab {
+        compileClasspath += all + matter.main.output + sandbox.main.output
+        runtimeClasspath += sourceSets.main.output + all + matter.main.output + sandbox.main.output
+    }
+    test {
+        compileClasspath += all + matter.main.output
+        runtimeClasspath += all + matter.main.output
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.lab)
+
+// Sable's craft (MIT): without Sable its built-in stub answers "no craft"
+def companion = "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}"
+dependencies {
+    (['lab', 'test'] + parts.keySet()).each { add("${it}CompileOnly", "$companion:$sable_companion_version") }
+    ['lab', 'test'].each { add("${it}RuntimeOnly", "$companion:$sable_companion_version") }
+    // to push a craft (Craft.Body): the companion has no call for it
+    baseCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
+    // Distant Horizons: the depth of its terrain (scene/view/DhDepthApi), if it is there
+    sceneCompileOnly "maven.modrinth:distanthorizonsapi:${dh_api_version}"
+    // a range, not an exact version: Sable carries the same companion with its own range, and FML picks one version
+    // suitable for all — exactly [1.6.0] would not let in a game with Sable that brings 1.6.1
+    jarJar(companion) {
+        version { strictly "[${sable_companion_version},2.0)"; prefer sable_companion_version }
+    }
+}
+tasks.named('jar', Jar) { from(all) }
+
+// Destruction's rigid bodies: Jolt (MIT) goes into the jar as data, its classes too, and is loaded apart (run/Physics.java)
+def jolt = '8.0.0'
+def machines = [linux64: 'Linux64', linuxarm64: 'Linux_ARM64', windows64: 'Windows64', mac64: 'MacOSX64', macarm64: 'MacOSX_ARM64']
+configurations {
+    joltClasses { transitive = false }
+    machines.keySet().each { create("jolt_$it") { transitive = false } }
+}
+def joltData = tasks.register('joltData', Sync) {
+    from(configurations.joltClasses) {
+        into 'META-INF/jolt'
+        rename { 'classes.zip' }
+    }
+    machines.keySet().each { name ->
+        from({ configurations["jolt_$name"].collect { zipTree(it) } }) {
+            include '**/*.so', '**/*.dll', '**/*.dylib'
+            eachFile { path = "META-INF/jolt/$name/${it.name}" }
+        }
+    }
+    includeEmptyDirs = false
+    into layout.buildDirectory.dir('generated/jolt')
+}
+sourceSets.destruction.resources.srcDir joltData
+dependencies {
+    def group = 'com.github.stephengold'
+    joltClasses "$group:jolt-jni-Linux64:$jolt"
+    destructionCompileOnly("$group:jolt-jni-Linux64:$jolt") { transitive = false }
+    machines.each { name, artifact -> add("jolt_$name", "$group:jolt-jni-$artifact:$jolt:ReleaseSp") }
+}
+test {
+    systemProperty 'jolt', layout.buildDirectory.dir('jolt').get().asFile.path
+    maxHeapSize = '2g'
+}
+
+neoForge {
+    accessTransformers.from file('src/base/resources/META-INF/accesstransformer.cfg')
+    mods {
+        zentix_matter { sourceSet(matter.main) }
+        zentix_sandbox { sourceSet(sandbox.main) }
+        zentix_effects { (['main', 'lab'] + parts.keySet()).each { sourceSet(sourceSets[it]) } }
+    }
+    // Names of their own: `gradlew runGameTestServer` runs in every project that has it
+    runs {
+        // a dedicated server with the libraries alone: a server class that touches the client stops it at start
+        partsTest {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.lab
+            gameDirectory = project.file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'zentix_effects'
+            systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
+        }
+        // cost of falls in the game loop: lab/Bench.java
+        partsServer {
+            server()
+            sourceSet = sourceSets.lab
+            gameDirectory = project.file('run/server')
+            systemProperty 'lab.bench', System.getenv('LAB_BENCH') ?: '0'
+            systemProperty 'lab.hits', System.getenv('LAB_HITS') ?: '0'
+            systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
+            systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
+            systemProperty 'lab.build', System.getenv('LAB_BUILD') ?: ''
+            programArgument '--nogui'
+        }
+        partsClient {
+            client()
+            sourceSet = sourceSets.lab
+            gameDirectory = project.file(System.getenv('LAB_DIR') ?: 'run/client')
+            // a clip of a scene of the lab (lab/Film.java): LAB_FILM=flats xvfb-run ./gradlew runPartsClient
+            systemProperty 'lab.film', System.getenv('LAB_FILM') ?: ''
+            // the scene `build`: a building of a folder of structure files (lab/Builds.java)
+            systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
+            systemProperty 'lab.build', System.getenv('LAB_BUILD') ?: ''
+            // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
+            ['scene', 'shots', 'day', 'hurry', 'pace'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            // tools/parts_cost.sh: scenes one after another in real time, for the frame bench (tools/stand) to measure
+            if (System.getenv('LAB_COST')) {
+                systemProperty 'zentix.lab.cost', System.getenv('LAB_COST')
+                systemProperty 'stand.observe', 'true'
+                systemProperty 'matter.calls', 'true'
+                jvmArguments.addAll((System.getenv('LAB_JVM') ?: '-Xmx6g').split(' ').toList())
+            }
+            // on the CPU the engine would fall behind the game's clock and skip: every step is made, however long it takes
+            if (System.getenv('LIBGL_ALWAYS_SOFTWARE')) systemProperty 'matter.exact', 'true'
+            if (System.getenv('LAB_SOUND')) systemProperty 'zentix.lab.sound', 'true'
+            if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
+            if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM') || System.getenv('LAB_COST')) {
+                def size = (System.getenv('LAB_SIZE') ?: '1280x720').split('x')
+                programArguments.addAll '--width', size[0], '--height', size[1]
+            }
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+            // as on a machine the physics library does not know: falls end at once
+            systemProperty 'zentix.physics.off', System.getenv('LAB_NO_PHYSICS') ?: 'false'
+        }
+    }
+}
+// -PmcModsDir=<folder>, as in mod/build.gradle: GameTests with Sable's craft; without it they pass over them
+tasks.register('partsTestMods', Sync) {
+    if (project.findProperty('mcModsDir')) from(rootProject.file(project.findProperty('mcModsDir'))) { include 'sable-neoforge-*.jar' }
+    into 'run/gametest/mods'
+}
+tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }
+// a new world each time, as in mod/build.gradle
+tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
+// the bench builds near the bottom of the world: in an ordinary one that is inside rock, where a charge never reaches the house
+if (System.getenv('LAB_BENCH')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
+    doFirst {
+        project.delete(project.file('run/server/world'))
+        project.file('run/server').mkdirs()
+        project.file('run/server/server.properties').text = 'level-type=minecraft\\:flat\ngenerate-structures=false\nspawn-monsters=false\nspawn-animals=false\nmax-tick-time=-1\n'
+    }
+}
+
+// Pictures of the fire (CC0, tools/bake_fx), the rumble and the credits of all recordings (tools/build_sounds.py) have one home, Incoming's assets.
+tasks.named('processSceneResources') {
+    from(rootProject.file('src/main/resources/assets/incoming/sounds')) {
+        include 'blast_rumble_*.ogg'
+        rename 'blast_(.*)', '$1'
+        into 'assets/zentix_effects/sounds'
+    }
+}
+tasks.named('processBlastResources') {
+    def assets = rootProject.file('src/main/resources/assets/incoming')
+    from("$assets/textures/fx/particle") {
+        include 'fireball_*.png', 'fireballv_*.png'
+        into 'assets/zentix_effects/textures/fireball'
+    }
+    from("$assets/sounds") {
+        include 'credits.txt'
+        into 'assets/zentix_effects/sounds/explosion'
+    }
+}

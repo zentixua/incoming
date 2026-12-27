@@ -12,6 +12,7 @@ import ua.zentix.incoming.client.fx.layer.SourceProbes;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.scene.light.Sight;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;

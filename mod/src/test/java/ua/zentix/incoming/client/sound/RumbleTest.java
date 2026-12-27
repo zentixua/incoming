@@ -4,6 +4,15 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Random;
+import ua.zentix.scene.sound.Ear;
+import ua.zentix.scene.sound.BlastVoices;
+import ua.zentix.scene.sound.Envelope;
+import ua.zentix.scene.sound.Envelopes;
+import ua.zentix.scene.sound.Loudness;
+import ua.zentix.scene.sound.Mix;
+import ua.zentix.scene.sound.PowerMix;
+import ua.zentix.scene.sound.Quarters;
+import ua.zentix.scene.sound.Rumble;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -145,20 +154,20 @@ class RumbleTest {
 
         Mix mix = new Mix();
         Rumble r = new Rumble();
-        double p = v * v * Envelope.meanSquare(BlastSounds.RUMBLE_LUFS) / Mix.CEILING;
+        double p = v * v * Envelope.meanSquare(Ear.RUMBLE_LUFS) / Mix.CEILING;
         r.add(blast(mix, p, 300), Math.PI / 4, 1, 1, 1, 0, 0);
         mix.at(1);
         r.tick(1);
-        float total = Rumble.volume(r.potentialTotal(), BlastSounds.RUMBLE_LUFS);
+        float total = Rumble.volume(r.potentialTotal(), Ear.RUMBLE_LUFS);
         assertEquals(v, total, 1e-4, "the whole penis can be heard");
-        assertTrue(Rumble.volume(r.potential(0), BlastSounds.RUMBLE_LUFS) < VoiceBudget.AUDIBLE, "half in the loop is quieter than the threshold");
+        assertTrue(Rumble.volume(r.potential(0), Ear.RUMBLE_LUFS) < VoiceBudget.AUDIBLE, "half in the loop is quieter than the threshold");
         assertTrue(r.plays(0, total) && r.plays(1, total) && !r.plays(2, total) && !r.plays(3, total), "hum between two loops - in both");
         for (int t = 0; t < 40; t++) assertTrue(r.keep(0, total) && r.keep(1, total), "tick " + t + ": hinges hold with some audible hum");
         // can you hear a hum - not from the volume of the loop file (review R11): the same hum in the file on 8,1 dB quieter - the same solution
         Rumble faint = new Rumble();
         faint.add(blast(new Mix(), p * 0.1, 300), Math.PI / 4, 1, 1, 1, 0, 0);
         faint.tick(1);
-        for (double file : new double[]{BlastSounds.RUMBLE_LUFS, BlastSounds.RUMBLE_LUFS - 8.1}) {
+        for (double file : new double[]{Ear.RUMBLE_LUFS, Ear.RUMBLE_LUFS - 8.1}) {
             float t = Rumble.volume(faint.potentialTotal(), file);
             assertTrue(faint.plays(0, t) && faint.plays(1, t), "file " + file + " LUFS: loop volume " + t + " - the same hum, plays");
         }
@@ -203,7 +212,7 @@ class RumbleTest {
      */
     @Test
     void firesAddUpByPowerIntoQuarters() {
-        Loudness.Law law = Loudness.Law.STRIKE;
+        Loudness.Law law = Loudness.Law.QUARTER;
         Quarters f = new Quarters();
         f.add(0, Loudness.REF - 10, 1, 1);
         f.add(0, Loudness.REF - 10, 1, 0.5);
@@ -232,7 +241,7 @@ class RumbleTest {
 
     /** Quarter {@code q}'s gain relative to {@link Loudness#ENGINE_LUFS} (a file at the reference). */
     private static float v(Quarters f, int q) {
-        return f.volume(q, Loudness.Law.STRIKE, Loudness.ENGINE_LUFS);
+        return f.volume(q, Loudness.Law.QUARTER, Loudness.ENGINE_LUFS);
     }
 
     /**
@@ -254,7 +263,7 @@ class RumbleTest {
         net.minecraft.resources.ResourceLocation event = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("incoming", "blast.far");
         Envelopes.Prepared before = Envelopes.INSTANCE.prepared();
         try {
-            Envelopes.INSTANCE.prepared(new Envelopes.Prepared(java.util.Map.of("blast.far", max), energy));
+            Envelopes.INSTANCE.prepared(new Envelopes.Prepared(java.util.Map.of(event, max), energy));
             net.minecraft.resources.ResourceLocation variant = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("incoming", "blast_far_" + (shortest + 1));
             float[] got = Envelopes.energy(variant, event);
             assertTrue(java.util.Arrays.equals(Envelope.energy(far[shortest], rate), got), "energy of the sounding version");

@@ -43,7 +43,7 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 | Dive | PN in the vertical plane, N = 3 (N = 2 over an obstacle); where its own arc would pass vertical, the arc that turns vertical over the aim; gain capped within N lags of travel; inside one lag the command holds (blind range); dive envelope held in both planes until the nose is level and the acceleration fits the next one | `FlightController.arcPitch`, `flown` |
 | Impact-angle dive (missile) | arrival angle ι declared; the fillet a = v²/r, r = (h·sin ι − y·cos ι)/(1 − cos(ι − θ)), onto the line through the aim at ι, then PN on the line | `Airframe.impactAngle`, `FlightController.lineDive`, `arrivalLine` |
 | Waypoints | fly-by at R·tan(Δψ/2) + roll-in distance | `Route.lead`: fillet of the turn from where the craft comes in (a corner over 90° as 90°) bounded by the adjacent legs plus `Envelope.onset` |
-| Path length | Dubins CS (turn, then the tangent) per leg, fillets at the corners, the reapproach | `Route.flown`: time to impact, range |
+| Path length | Dubins CS (turn, then the tangent) per leg, fillets at the corners, the reapproach; the missile: its own autopilot flown ahead | `Route.flown`, `MissileForecast`: time to impact, range |
 | Lag and limit | first-order τ on each acceleration, changing by at most j a tick (`Envelope.respond`); ‖a‖ ≤ n·g; distances counted one response on take its mean delay `Envelope.delay` | pitch plane first (terrain and dive), the turn gets √(a² − a_n²) |
 | Push limit | bank-to-turn cruise: lift ≥ 0.5·g·cos γ (est.), so a_n ≤ 0.5·g·cos γ nose-down; the dive's commanded pushover takes the whole load (skid-to-turn) | `Envelope.push`, `FlightController.steerPitch` (terrain hold, pop-up) |
 | Roll and turn | bank-to-turn: φ → atan(a_lat / (g·cos γ − a_n)) within ±90° (BTT-90), φ̇ ≤ p; the path turns with (g·cos γ − a_n)·tan φ, within the load left; skid-to-turn (Lancet, every dive): φ → 0 at p, a_lat directly | `FlightController.rollFor`, `build/turn`; `turnBank` (the turn flown as a level bank, for `Envelope.onset`); bank saved, synced as `DATA_ROLL`, lerped on the client |
@@ -116,11 +116,17 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   side; a target inside it on the final leg latches a fly-on (`Reapproach`) until it is `turnReach` = hypot(onset, R)
   + R away, then the craft turns back. A latch, not a per-tick test: at the circle's edge a per-tick test flips and
   the craft orbits at 2R. Waypoints are flown by, never re-approached. Within the reattack range (the dive radius at
-  cruise speed) a dive from cruise (the Shahed; the missile's pop-up plans its own reach, `Autopilot.divesFromCruise`)
+  cruise speed) a dive from cruise (the Shahed)
   takes the target only where it reaches it (`Autopilot.diveReaches`): turning the path to
   vertical takes R·(1 − sin γ) of horizontal range at the dive load, and a nearer target below that arc is overflown
   (a Shahed routed through its own aim starts its final leg with the aim nearly below and would come down 25–28 blocks
   past it), so before the dive commits the craft flies on and comes back as for a target inside the circle.
+  A pop-up (the missile) asks the same at any range before it begins, on the arc at dive speed (`Attack.diveRadius`), and
+  its turn circle counts at any range until then (`Attack.swing`): leaving its launcher at the climb angle and pushing by
+  half a g, it rises some 300 blocks before it comes down to cruise height, so it rolls out over a near target too high
+  for its dive, and a dive begun there passes 40-60 blocks over it. It descends as it flies past and comes back at cruise
+  height. The pop-up's pull leaves the last degrees of the turn the load they ask for, down to `Autopilot.PULL_SHARE`: a
+  pull from a steep descent lasts until the dive, which takes the whole load again.
 - **Dive commit.** A short approach dives when PN with N = 3 would need the whole dive load (`withinTurn`); a blocked
   line waits until the N = 2 arc, counted one lag of travel on, needs it (`lastChance`), or, for a covered aim, until
   overflight. No loop over a covered target. That arc ends turned 2ε from the path; where it would pass the 89° pitch
@@ -165,13 +171,19 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   lead, and the craft would fly over the point with the target inside its turn circle and loop.
 - **Path as flown.** Time to impact and range count the path the law flies (`Route.flown`): a turn circle then the
   tangent to each point, the fillet at each corner, a turn point inside the turn circle passed on the turn, and for a
-  Shahed or missile the reapproach by the autopilot's own test (`Route.Turning`: inside the circle by more than the
-  reach pad, beyond the reattack range, or already extending; out to `turnReach`, then the turn back). A missile
+  Shahed the reapproach by the autopilot's own test (`Route.Turning`: inside the circle by more than the
+  reach pad, beyond the reattack range, or already extending; out to `turnReach`, then the turn back). A craft
   launched away from its target or routed through a hairpin flies up to several times its straight legs, and counting
   the legs would announce it at a fraction of its flight time and give it too little range. Within the reattack range
   the target counts straight once the dive is committed or where it reaches it (path angle and height above the
   target, `Route.Turning`), as the autopilot does not loop there, so the estimate does not jump near impact; otherwise
   it counts the fly-out and the turn back.
+- **The missile's forecast.** Whether a missile near its target dives or flies past hangs on its height, speed and turn on
+  arrival, and a loop doubles a short flight; geometry with a height profile called it wrong on 3 % of random routes from a
+  launcher. So its time to impact and range come from its own launch law and autopilot flown ahead on copies, over level
+  ground at the aim (`MissileForecast`: within 20 ticks on random routes; an airburst ends it on the first pass), again after each twentieth of the flight,
+  about twenty simulated ticks per tick at any range. `Route.lineStart` keeps the geometry with the
+  latched extension for the approach strip.
 - **Route plan.** A turn sharper than 90° onto the final leg ends R·(tan(Δψ/2) − 1) further along it, so the entry
   point moves out by that much, at most to half the route length (`Route.plan` with a radius).
 

@@ -1,0 +1,74 @@
+package ua.zentix.matter;
+
+import org.junit.jupiter.api.Test;
+import org.lwjgl.opengl.GL30;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MatterCostTest {
+    @Test
+    void aSlowCardGetsLargerCellsUntilItKeepsUpAndNeverSwings() {
+        double c = 1, before = 0; int turns = 0;
+        for (int i = 0; i < 200; i++) {
+            double n = MatterCost.next(c, 28 / (c * c), 28 / (c * c), 16, 7);          // cost falls with the square of the cell
+            if ((n - c) * before < 0) turns++;
+            if (n != c) before = n - c;
+            c = n;
+        }
+        assertTrue(28 / (c * c) <= 7.01, "keeps up: " + c); assertTrue(turns <= 1, "settles");
+        assertEquals(1, MatterCost.next(1, 1, 1, 16, 7)); assertEquals(MatterCost.MOST, MatterCost.next(4, 900, 900, 900, 7));
+    }
+
+    /** A house's smoke over the budget by its picture, which larger cells do not make cheaper: they come back from a burst's first seconds. A raid's steps still get theirs. */
+    @Test
+    void thePictureDoesNotCoarsenTheCells() {
+        double c = MatterCost.MOST; for (int i = 0; i < 60; i++) { double step = 1.3 + .9 / c; c = MatterCost.next(c, 7.2 + step, step, 9, 7); }
+        assertTrue(c < 1.5, "" + c);
+        c = 1; for (int i = 0; i < 60; i++) { double step = 9 + 6 / c; c = MatterCost.next(c, 11 + step, step, 25, 7); }
+        assertEquals(MatterCost.MOST, c);
+    }
+
+    /** A house's smoke whose steps take a fifth of the card keeps about the same cells at 30 frames a second as at 120, though a frame then holds four times as much of a step. */
+    @Test
+    void cellsDoNotGoByTheFrameRate() {
+        for (double fps : new double[]{30, 60, 120}) {
+            double c = 1; for (int i = 0; i < 100; i++) { double step = 216 / fps / Math.sqrt(c);      // 7.2 ms a frame at 30, measured
+                c = MatterCost.next(c, 5.5 + step, step, 1000 / fps, 7); }
+            assertTrue(c < 1.05, fps + " frames a second: " + c);
+        }
+    }
+
+    /** A card so slow that the smoke itself makes the frames long: the steps get no more of a frame than one and a half budgets, and no more for the frames growing. */
+    @Test
+    void theSmokesOwnFramesDoNotLoosenTheRule() {
+        double c = 1, step = 0; for (int i = 0; i < 200; i++) { step = 24 / c; c = MatterCost.next(c, 5 + step, step, 25 + step, 12); }
+        assertTrue(step <= 18.01, "steps " + step + " ms of a frame, cells " + c);
+    }
+
+    /** The card's waiting for the thread is no cost of a step; a step ten times as dear as usual is seen at once. */
+    @Test
+    void onlyWaitingIsTakenOff() { assertEquals(5.5, MatterCost.steps(7.2, 5.5, 4)); assertEquals(26, MatterCost.steps(30, 3, 4)); assertEquals(4, MatterCost.steps(4, 5, 3)); assertEquals(9, MatterCost.steps(9, Double.NaN, 3)); }
+
+    /** Seconds a driver takes to compile are no stall of the card; a stall is, whatever the thread did. */
+    @Test
+    void compilingIsNoStall() {
+        assertEquals(20, MatterCost.card(3020, 3000)); assertEquals(1190, MatterCost.card(1200, 10)); assertEquals(0, MatterCost.card(5, 9));
+    }
+
+    /** A camera on a missile keeps its past; an eye put elsewhere has none that fits. */
+    @Test
+    void aFlyingCameraIsNoJump() {
+        assertFalse(MatterDraw.jumped(12, 1 / 60.));                 // a missile's camera, a frame at 60 a second
+        assertFalse(MatterDraw.jumped(240, .5));
+        assertTrue(MatterDraw.jumped(17, 1 / 60.)); assertTrue(MatterDraw.jumped(1500, 1));
+    }
+
+    /** The memory written in docs/design/matter/picture.md is counted by these sizes. */
+    @Test
+    void theBytesOfATexelAreCounted() {
+        assertEquals(8, MatterGl.texel(GL30.GL_RGBA16F)); assertEquals(16, MatterGl.texel(GL30.GL_RGBA32F));
+        assertEquals(4, MatterGl.texel(GL30.GL_R32F)); assertEquals(2, MatterGl.texel(GL30.GL_R16UI));
+    }
+}

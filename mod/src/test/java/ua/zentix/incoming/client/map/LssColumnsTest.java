@@ -9,6 +9,7 @@ import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.DustTop;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -90,7 +91,7 @@ class LssColumnsTest {
     }
 
     /**
-     * Under a canopy the column knows the ground the dust lies on, as the client chunks give it (Terrain.dustTop): beside the
+     * Under a canopy the column knows the ground the dust lies on, as the client chunks give it (DustTop.top): beside the
      * trunk the grass under the crown, through the trunk the log's top; without leaves on top no canopy. LOD tiles without it
      * stood the nuclear dust on a jungle's crowns past the loaded chunks and cut its blanket along their square.
      */

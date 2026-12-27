@@ -6,7 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.FrustumIntersection;
 import org.joml.Vector4f;
 import ua.zentix.incoming.client.far.FarView;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 
 /**
  * Per-frame particle inputs: camera, frustum (camera-relative coordinates), air haze, render boundary and fog
@@ -60,6 +60,12 @@ public final class FxFrame {
         float start, end;
         FogShape shape = FogShape.SPHERE;
         final float[] color = new float[4];
+
+        /**
+         * Start and end, blocks, and 1 for a cylinder where this fog hides the near world: water, lava, the Nether, blindness, nuclear ash; end 0
+         * where it only closes the edge of the drawn world, {@code world} blocks away: what stands beyond that edge is seen all the same.
+         */
+        float[] thick(double world) { return end > start && start < .5 * world ? new float[]{start, end, shape == FogShape.CYLINDER ? 1 : 0} : new float[3]; }
 
         /**
          * Air haze and this fog for effects drawn onto the world (water decal, pall and mushroom shadow; shader {@code Haze}):

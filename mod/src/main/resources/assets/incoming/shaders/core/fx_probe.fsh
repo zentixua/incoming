@@ -2,56 +2,37 @@
 
 // Source share visible in frame (client/fx/layer/SourceProbes): world distance behind pixel (SceneDepth,
 // including Distant Horizons LOD) at screen source center and around its upper half-circle, versus
-// front-half distance. Outside frame: 1, caller rays decide visibility there. World depth misses nuclear pall,
-// dust-wall and mushroom volumes (fireball behind dust, another cap/stem); their transmittance to source is handled
-// here too, inside/outside frame (pall_front.glsl, as for layer quads; layer no longer clips glare/veil by them).
+// front-half distance. Outside frame: 1, caller rays decide visibility there. World depth misses volumes: a
+// Wilson shell or another fireball in front of the source is taken here inside and outside the frame (nuke.glsl, as for layer quads), the
+// matter engine's clouds inside it (matter_front.glsl).
 #moj_import <incoming:pall.glsl>
-#moj_import <incoming:mushroom.glsl>
-#moj_import <incoming:pall_front.glsl>
+#moj_import <incoming:nuke.glsl>
 #moj_import <incoming:see.glsl>
+#moj_import <incoming:matter_front.glsl>
 
 uniform sampler2D Sampler0;
 // see-through surfaces in front of the world (see.glsl): their own light and transmittance (SceneDepth.bindSee: own texture
 // unit), their distance in the world distance texture (g); FxSee 1 — present this frame
 uniform sampler2D FxGlass;
 uniform float FxSee;
+// the matter engine in front of points (MatterPass.bindFront), and its share of the frame (0: none)
+uniform sampler3D MatterFront;
+uniform float MatterFrontOn;
 
 // eye view and frame projection
 uniform mat4 SourceView;
 uniform mat4 SourceProj;
 // pixel angle, rad
 uniform float Pixel;
+// fireballs and Wilson clouds of the frame (nuke.glsl)
+uniform mat4 NukeAt;
+uniform mat4 NukeLook;
+uniform mat4 NukeShell;
 
 in vec3 center;
 in float radius;
 
 out vec4 fragColor;
-
-// Mushroom transmittance from eye to source centered at center, radius radius, without noise (like mushTransmit). A mushroom
-// whose cap center is this source (fireball/cap emit from it) does not occlude itself: its cap counts only to source front
-// with edge-billow extent; stem/skirt/water column between eye and cap count to center
-float probeMush(sampler2D data, vec3 center, float radius) {
-    float len = length(center), through = 1.0;
-    vec3 dir = center / len;
-    for (int k = 0; k < MUSHROOMS; k++) {
-        if (!mushOn(data, k)) continue;
-        Mush m = mushLoad(data, k);
-        vec3 c = mushLocal(m, center) - vec3(0.0, m.capY, 0.0);
-        float capEnd = len;
-        if (dot(c, c) < 0.25 * m.capR * m.capR) capEnd = len - radius - MUSH_CAP_REACH * mushCapUnit(m);
-        vec2 span = mushSpan(m, dir);
-        span.y = min(span.y, len);
-        if (span.y <= span.x) continue;
-        float ds = (span.y - span.x) / 8.0, tau = 0.0;
-        for (int i = 0; i < 8; i++) {
-            float t = span.x + (float(i) + 0.5) * ds;
-            vec4 s = mushMean(m, mushLocal(m, dir * t));
-            tau += (step(t, capEnd) * s.x + s.y + s.z + s.w) * ds;
-        }
-        through *= exp(-tau);
-    }
-    return through;
-}
 
 // probe-circle radius share (like block rays, FarBlasts.RING); center/sides/top: ground below source itself hides
 // disk bottom
@@ -85,11 +66,14 @@ void main() {
             n += 1;
         }
         if (n > 0) seen = sum / float(n);
+        // the engine's dust up to the source front, at the source's place on the screen (off it — at the nearest edge)
+        if (MatterFrontOn > 0.0) {
+            vec2 uv = clamp(at / size, vec2(0.0), vec2(1.0));
+            seen *= mix(1.0, matterFront(MatterFront, uv, max(length(center) - radius, 0.0)).a, MatterFrontOn);
+        }
     }
-    // pall and strike smoke to source front, mushrooms to center excluding own cap (no pall/mushrooms in frame:
-    // PallAmbient.w = 0)
+    // other balls and shells up to the source; its own ball hides nothing of it
     float len = length(center);
-    if (PallAmbient.w > 0.5 && len > radius) seen *= pallThrough(Sampler0, center / len, len - radius) * probeMush(Sampler11, center, radius)
-            * heroFrontThrough(center / len * (len - radius));
+    if (len > radius) seen *= nukeThrough(NukeAt, NukeLook, NukeShell, center / len, len, true);
     fragColor = vec4(seen, 0.0, 0.0, 1.0);
 }

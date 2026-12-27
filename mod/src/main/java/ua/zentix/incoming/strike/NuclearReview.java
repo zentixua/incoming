@@ -13,7 +13,7 @@ import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.registry.ModAttachments;
-import ua.zentix.incoming.util.Visibility;
+import ua.zentix.base.api.Visibility;
 
 import java.util.UUID;
 

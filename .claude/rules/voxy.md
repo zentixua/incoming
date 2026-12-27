@@ -4,8 +4,8 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/client/LssVoxyWatch.java"
   - "mod/src/main/java/ua/zentix/incoming/compat/LodSections.java"
   - "mod/src/main/java/ua/zentix/incoming/compat/CopyLight.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/render/LodDepth.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/render/VoxyDepth.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/LodDepth.java"
+  - "mod/effects/src/scene/java/ua/zentix/scene/view/VoxyDepth.java"
   - "mod/src/main/java/ua/zentix/incoming/compat/Voxy*.java"
   - "mod/src/main/java/ua/zentix/incoming/client/map/Voxy*.java"
   - "mod/src/test/java/me/cortex/voxy/**"
@@ -21,14 +21,14 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   mixins; a missing class/field logs once and disables that feature. Check against the 0.2.16 jar (GitHub is 0.2.20 and
   differs). Tests use fake same-name classes (`src/test/java/me/cortex/voxy`) with only what we read.
 
-## Depth (`client/render/VoxyDepth` behind `LodDepth`)
+## Depth (`scene/view/VoxyDepth` behind `LodDepth`)
 - Texture `pipeline.fb.getDepthTex()`, projection `getViewport().projection` (near 8–16, far 48 km, forward, NDC −1..1);
   `frameId` says whether it rendered this frame. Under a shader pack Voxy uses the same projection (`vxProj`).
 - Where Minecraft rendered, Voxy writes the near plane (a "world here" marker, not a LOD at 16 blocks, or all smoke past
-  16 blocks hides: `LodDepth.View.world`, `fx_depth` `LodWorld`); with a pack it restores the clear value later. Without
+  16 blocks hides: `LodDepth.View.world`, `scene_depth` `LodWorld`); with a pack it restores the clear value later. Without
   a pack (or `renderToVanillaDepth`) Voxy copies LODs into vanilla depth, far ones clamped one 24-bit step below 1: such
   a pixel is a LOD, distance from Voxy depth (`pinsWorldDepth`, `PINNED`; else `excludeLodsFromVanillaDepth`). Read
-  nearest-texel (mixing on a hill edge invents a distance). Off: `-Dincoming.lodDepth.voxy=false`. Readout: log "Voxy
+  nearest-texel (mixing on a hill edge invents a distance). Off: `-Dzentix.lodDepth.voxy=false`. Readout: log "Voxy
   depth for the effects layer", `SCENARIO … depth:`; `tools/client_scenario.sh <scenario> voxy`.
 
 ## Terrain (`client/map/VoxyTerrain`)
@@ -52,6 +52,10 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
 - We supply light (null = black LODs): loaded chunks from the light engine (missing sky layer above terrain = 15),
   copies from `compat/CopyLight` over their own blocks (disk light keeps a dark district lit); copy engine light layers
   (`getData` fills a uniform one).
+- A nuclear wave changes a city's chunks by the thousand, and every core goes to them unless held back. Copies are built on two threads (`VoxyLods.BUILDERS`; their low priority counts
+  on Windows only, Java ignores it on Linux). A player gets `CHUNKS_A_TICK`, up to `CHUNKS_AT_MOST` while their game leaves cores idle, `CHUNKS_AT_LEAST` while it holds them all (`C2S.LodBatchReceived.load`), by squares (`TILE`): Voxy meshes each
+  again on all cores. First where the most has fallen to the player's eye (`RuinPlan.lowered` over distance: loaded chunks by `DhUpdates.markFallen`, copies by `DiskCopy.lowered`), then the nearest. The flash's marks go with the ruins
+  (`RuinPlan.applyFlash`, `far`), not before them.
 - Send empty sections too (air erases a fallen tower). A disk copy (`LodSections.DiskCopy`, only from `FarLods.build`,
   which fingerprints disk first) starts one section below its lowest changed section plus all sky-lit ones beneath
   (`LodSections.from`); copies equal to disk and loaded chunks go whole. Limits, unseen from above ground: a chunk Voxy
@@ -59,7 +63,8 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   before `RuinSettle` keep the first ruins below the second cut.
 - Bytes last queued for a player are not re-queued (`Viewer.offer`, ≤ `C2S.VoxyStale.REMEMBERED`); any other write into
   their Voxy forgets them (`VoxyLods.onChunkSent`, `C2S.VoxyStale`). Wire deflated (`incoming:voxy_chunk_z`); sizes
-  count raw section bytes. Queue ≤ 48 MiB, a fresh copy replaces a waiting one. `VoxyLods.room` gates `DhUpdates`,
+  count raw section bytes. Queue ≤ 48 MiB (what does not fit is lost, so `room` closes at `ASKED_BYTES`, for fallen
+  chunks and the front's held copies at `FALLEN_BYTES`), a fresh copy replaces a waiting one. `VoxyLods.room` gates `DhUpdates`,
   `FarLods`, `FrontLods` even with DH. Heavy-zone copies need `VoxyLods.send(…, notBefore)`: Voxy ingests at once, DH
   waits `LEAD`.
 

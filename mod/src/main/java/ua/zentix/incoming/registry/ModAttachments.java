@@ -15,7 +15,7 @@ import ua.zentix.incoming.nuclear.radiation.RadiationDose;
 import ua.zentix.incoming.nuclear.radiation.RetinaScars;
 import ua.zentix.incoming.nuclear.world.FarLods;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
-import ua.zentix.incoming.nuclear.world.WorkClock;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.strike.ArrivalTickets;
 import ua.zentix.incoming.strike.CameraLink;
 import ua.zentix.incoming.strike.PickHints;
@@ -62,7 +62,7 @@ public final class ModAttachments {
      */
     public static final Supplier<AttachmentType<ua.zentix.incoming.util.RecoveryClock>> BODY_CLOCK = REGISTER.register("body_clock",
             () -> AttachmentType.builder((net.neoforged.neoforge.attachment.IAttachmentHolder holder) -> new ua.zentix.incoming.util.RecoveryClock(
-                    holder instanceof net.minecraft.world.entity.Entity e ? ua.zentix.incoming.util.WorldClock.now(e.level()) : 0))
+                    holder instanceof net.minecraft.world.entity.Entity e ? ua.zentix.base.api.WorldClock.now(e.level()) : 0))
                     .serialize(ua.zentix.incoming.util.RecoveryClock.CODEC).build());
 
     /**
@@ -102,16 +102,13 @@ public final class ModAttachments {
             REGISTER.register("surface_displays", () -> AttachmentType.builder(ua.zentix.incoming.warhead.SurfaceDamage.Displays::new).build());
 
     /**
-     * Chunk: detonation number whose flash layer ignited fire here before ruins were applied ({@code FlashScorch}): layer fire
-     * does not tick; ruins built without the layer plan (after restart) extinguish or manage it. Saved with the chunk.
-     */
-    /**
      * Chunk: a player broke a block in it this session ({@link ua.zentix.incoming.nuclear.world.RuinPlan#onBreak}): a
      * removed flammable block there is not taken for burned out. Not saved: ready plans live in memory only.
      */
     public static final Supplier<AttachmentType<Boolean>> PLAYER_BROKE = REGISTER.register("player_broke",
             () -> AttachmentType.builder(() -> false).build());
 
+    /** Chunk of a world of 3.15.2 and earlier: number of the detonation whose flash lit fire there; only read ({@link ua.zentix.incoming.legacy.FlashFire}). */
     public static final Supplier<AttachmentType<Integer>> FLASH_LAYER = REGISTER.register("flash_layer",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
 
@@ -151,10 +148,6 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<WorkClock>> IMPACT_CLOCK = REGISTER.register("impact_clock",
             () -> AttachmentType.builder(WorkScheduler::newImpactClock).build());
 
-    /** Overworld: measured tick reserve and the two IMPACT windows; discarded on world exit. */
-    public static final Supplier<AttachmentType<ua.zentix.incoming.work.ImpactTiming>> IMPACT_TIMING = REGISTER.register("impact_timing",
-            () -> AttachmentType.builder(() -> new ua.zentix.incoming.work.ImpactTiming()).build());
-
     /** Overworld: pace of the mod's background chunk loads ({@link ua.zentix.incoming.work.ChunkLoadPace}); not saved. */
     public static final Supplier<AttachmentType<ua.zentix.incoming.work.ChunkLoadPace>> CHUNK_LOAD_PACE = REGISTER.register("chunk_load_pace",
             () -> AttachmentType.builder(() -> new ua.zentix.incoming.work.ChunkLoadPace()).build());
@@ -175,9 +168,6 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<ua.zentix.incoming.compat.VoxyLods>> VOXY_LODS = REGISTER.register("voxy_lods",
             () -> AttachmentType.builder(ua.zentix.incoming.compat.VoxyLods::new).build());
 
-    public static final Supplier<AttachmentType<ua.zentix.incoming.nuclear.material.MaterialDelivery>> MATERIAL_DELIVERY =
-            REGISTER.register("material_delivery", () -> AttachmentType.builder(ua.zentix.incoming.nuclear.material.MaterialDelivery::new).build());
-
     /** World: terrain survey without chunk loading — disk heightmaps and background generator terrain ({@link ua.zentix.incoming.util.TerrainSurvey}); not saved. */
     public static final Supplier<AttachmentType<ua.zentix.incoming.util.TerrainSurvey>> TERRAIN_SURVEY = REGISTER.register("terrain_survey",
             () -> AttachmentType.builder(ua.zentix.incoming.util.TerrainSurvey::new).build());
@@ -185,14 +175,6 @@ public final class ModAttachments {
     /** World: ordinary explosion crater falls ({@link CraterFalls}); not saved. */
     public static final Supplier<AttachmentType<CraterFalls>> CRATER_FALLS = REGISTER.register("crater_falls",
             () -> AttachmentType.builder(CraterFalls::new).build());
-
-    /**
-     * World: strike fuel burning on blocks ({@link ua.zentix.incoming.warhead.FuelFires}); saved — cell fires remain
-     * in chunks, and fuel must finish burning on schedule after restart too.
-     */
-    public static final Supplier<AttachmentType<ua.zentix.incoming.warhead.FuelFires>> FUEL_FIRES = REGISTER.register("fuel_fires",
-            () -> AttachmentType.builder(ua.zentix.incoming.warhead.FuelFires::new)
-                    .serialize(ua.zentix.incoming.warhead.FuelFires.CODEC, f -> !f.isEmpty()).build());
 
     /**
      * Conventional strike clouds still in the air ({@code strike/StrikeClouds}): resent to late joiners and replay seeks;

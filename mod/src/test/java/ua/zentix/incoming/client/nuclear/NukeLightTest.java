@@ -1,7 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.far.Sight;
+import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.nuclear.model.FlashLight;
 
 import static org.junit.jupiter.api.Assertions.*;

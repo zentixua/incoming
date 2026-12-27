@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The first-person hand under Iris is told from the world by its distance at the layer ({@code pall.glsl}: {@code PALL_HAND}):
  * Iris draws the hand into world depth with the depth range × 0.125 ({@code HandRenderer.DEPTH}), and the layer turns that
- * depth into a distance with the world projection ({@code fx_depth}). The pall leaves those pixels alone, as vanilla does.
+ * depth into a distance with the world projection ({@code scene_depth}). The pall leaves those pixels alone, as vanilla does.
  */
 class PallHandTest {
     /** Vanilla near plane ({@code GameRenderer.getProjectionMatrix}). */
@@ -30,7 +30,7 @@ class PallHandTest {
         return Float.parseFloat(m.group(1));
     }
 
-    /** Distance along the view axis the layer reads for view-space point p drawn with projection {@code draw} (fx_depth: along). */
+    /** Distance along the view axis the layer reads for view-space point p drawn with projection {@code draw} (scene_depth: along). */
     private static float layerDistance(Matrix4f world, Matrix4f draw, Vector4f p) {
         Vector4f clip = draw.transform(new Vector4f(p));
         float ndcX = clip.x / clip.w, ndcY = clip.y / clip.w, ndcZ = clip.z / clip.w;

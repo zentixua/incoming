@@ -6,11 +6,10 @@ Scenarios and what each captures are also listed in the script header; classes i
 ## Log lines
 Scenarios log `SCENARIO …` lines: sounds, fps, flash; `far` (distant visuals and the last distant roll; only once
 distant blasts exist); `nuke-sound` (nuclear echo, rays, reflection delay/level, tracks, start anchor `by sound|tick`;
-burning city, own OpenAL sources with obstruction, per-tick `FireWatch` cost); `nuke-layer` every half second while a
+burning city, own OpenAL sources with obstruction, `FireWatch` cost); `nuke-layer` every half second while a
 detonation is live (layer GPU by pass, smoke fill, near dust). Every shot with a detonation also logs `SCENARIO shot …
 nuke:` (`NukePall.describe`) and `… wall:` (devtest `WallProbe`: model time, dust edge − shock radius, wedge/top, fire
-zone and flame, frame sky/exposure, camera biome, and the head colour `NukePall.dustLight` gives on the camera line with
-its soot share, sand share and fire term).
+zone and flame, frame sky/exposure, camera biome).
 
 ## `commands`
 `incoming.commands` (env `INCOMING_COMMANDS`), semicolon-separated steps (`ScenarioCommands`/`CommandPlan`; logs
@@ -35,8 +34,7 @@ its soot share, sand share and fire term).
   left: replay …`; a filming take sets `automaticallyStart` and `quicksave` in the copy's Flashback config);
 - `render:off|on` (a hidden window: client ticks run, `Minecraft.noRender` skips the renderer); `stall:N` (the client
   thread blocks N ticks, as a window whose buffer swaps are held; vanilla then catches up at most 10 ticks a frame); the
-  12 frames after either log `SCENARIO after gap frame` (render time, volume rebuilds and their time, the matter rows'
-  sources);
+  12 frames after either log `SCENARIO after gap frame` (render time);
 - `spark …` profiles the server, `sparkc …` the client.
 - Aimed hits for before/after frames: devtest `/incomingtest hit <weapon> <from> <to>` (a guided flight picks its own
   approach and may miss a small house). A player's strike replayed from the server log: the same order form (a map spot
@@ -53,8 +51,8 @@ its soot share, sand share and fire term).
 `INCOMING_SIZE=640x360` (window; like the host laptop: 640×360 window, 1280×720 output), `INCOMING_EXPORT=2560x1440`
 (game frame larger than the window, like Flashback video export: the window reports the output size via reflection on
 `Window.framebufferWidth/Height`, `Minecraft.resizeDisplay` applies it; checks every frame-size consumer: pall,
-`SceneDepth`, layer `ScreenSize`), `INCOMING_CITY=N@tick` (`FireCity`: a detailed city for client-fire measurements, the
-surface section plus N − 1 below per client chunk, global palette, client-only), `INCOMING_PALL` (quality),
+`SceneDepth`, layer `ScreenSize`), 
+`INCOMING_PALL` (quality),
 `INCOMING_SHADERS=1 INCOMING_DH=1` (Iris without a shaderpack plus DH, like the host laptop: `-PmcModsDir` with the
 `fetch_runtime_mods.py` mods plus Sodium/Iris/DH jars of the pack's versions, sha512 from open-skies-friends
 `pack/mods/*.pw.toml`; do not write `iris.properties`). Cloud shaderpack setup: Sodium/Iris (Modrinth) into mods, the
@@ -81,8 +79,7 @@ pack into `run/scenario/shaderpacks`, `iris.properties` with `enableShaders=true
   Shahed into a 15×7×15 wood house 60 blocks away, house chunks `forceload`ed; fewer than 8 ignited blocks after 3 s
   and the scenario places indoor fire, `SCENARIO smoke fire placed…`; `smoke_fire_far_*` from ~200 blocks;
   `INCOMING_SMOKE_FIRE=day`). `SCENARIO smoke` includes `FireSmoke.describe` sources, once a second grid sources,
-  pall-pass GPU time and `arrival` (`FarBlasts.buildDescribe`: client ms per blast by part, worst frame, worker build,
-  adoption wait). `INCOMING_DUST_INLINE=1` builds arriving ground dust on the client thread (A/B).
+  pall-pass GPU time.
 - `wreck-rest` (`WreckRest`): 60 weapon parts (`INCOMING_WRECKS`) dropped on a stone pad, then 60 s of time inside
   `DebrisEntity.tick` per thread, `SCENARIO wreckrest … server_ms_s client_ms_s` once a second and in total, with lying
   and resting counts; runs on a build without wreck sleep too (reflection).

@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.Exhaust;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
@@ -22,14 +23,14 @@ import ua.zentix.incoming.entity.StrikeProjectile;
  * (glare, veil, and core from render-distance edge) belongs to {@code client.far.FarFlightView}.
  */
 public class StrikeProjectileRenderer<T extends StrikeProjectile> extends EntityRenderer<T> {
-    private final WeaponModels.Look look;
+    private final ClientWeaponSpec.ClientAirframe airframe;
     /** Frame pose: renderer draws entities one by one on the render thread. */
     private final ProjectilePose state = new ProjectilePose();
     private final WeaponModels.Buffers parts = new WeaponModels.Buffers();
 
-    public StrikeProjectileRenderer(EntityRendererProvider.Context ctx, WeaponModels.Look look) {
+    public StrikeProjectileRenderer(EntityRendererProvider.Context ctx, ClientWeaponSpec.ClientAirframe airframe) {
         super(ctx);
-        this.look = look;
+        this.airframe = airframe;
         this.shadowRadius = 0;
     }
 
@@ -39,7 +40,10 @@ public class StrikeProjectileRenderer<T extends StrikeProjectile> extends Entity
         Quaternionf rotation = state.set(entity, partialTick).rotation(new Quaternionf());
         pose.pushPose();
         pose.mulPose(rotation);
-        look.render(state, pose, parts.into(buffers, packedLight));
+        // Simplified parts where nobody can tell them, as in the distance: a raid's forty bodies were a third of the render thread, each vertex written
+        // anew every frame, under a shader pack a second time for its shadow.
+        state.coarse = FarModels.coarse(airframe.far().size(), entityRenderDispatcher.camera, state);
+        airframe.model().render(state, pose, parts.into(buffers, packedLight));
         Exhaust.Plume plume = Exhaust.plume(entity, partialTick);
         if (plume != null) {
             // From 0.8 render distance the same plume's distant light replaces the jet (FarFlightView): by the edge, where

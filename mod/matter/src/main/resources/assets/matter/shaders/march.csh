@@ -1,0 +1,351 @@
+#include common
+#include page
+#include node
+// The matter as the eye sees it. Default: half the frame's resolution, one jittered ray a pixel. FRONT: a small frustum volume
+// with light and share of the scene seen in front of each depth (front.glsl), for whatever else is drawn among the matter.
+#ifdef FRONT
+layout(local_size_x = 4, local_size_y = 4) in;
+layout(rgba16f, binding = 0) uniform writeonly image3D O;
+#else
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba16f, binding = 0) uniform writeonly image2D O;       // light in front of the scene, share of the scene seen
+layout(rgba16f, binding = 1) uniform writeonly image2D OD;      // distance the matter is seen at, of the scene; how far it moved since last frame (0..1; an offset, a place in half floats is a fifth of a pixel off)
+#endif
+layout(binding = 0) uniform sampler2D DIST;                     // depth of the world behind the pixel (reach.glsl)
+layout(binding = 1) uniform sampler3D A;                        // openness of the low faces; w: air, an even byte: apart from the parent's
+layout(binding = 2) uniform sampler3D S;                        // look.csh: scattered back by colour, extinction
+layout(binding = 3) uniform sampler3D LIGHT;
+layout(binding = 8) uniform sampler3D GLOW;
+layout(binding = 9) uniform sampler3D FLOW;
+uniform vec3 EYE, SUN, SUNC, SKYC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
+uniform vec4 PIX;                                               // size, angle of a pixel, frame number
+uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
+#include rays
+uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
+// The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time); how far the detail's turn
+// went on since; the half of the volumes each has. MIX.x: the share of the second; MIX.y: phases of the detail that began again between them, a bit each.
+uniform vec2 AGES, MIX; uniform vec4 GOS; uniform ivec2 HALVES;
+uniform vec3 BOX0, BOX1;                                        // all the matter
+uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
+#ifdef NIGHT
+uniform float FIRE;                                             // their light at the eye, share of white
+#endif
+uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
+#ifdef FLAMES
+layout(rgba16f, binding = 3) uniform readonly image2D FLAMEAT;  // flames in the frame, two layers: distance, cover; the game knows no texture unit past the eleventh
+layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // the ray when it met the flame: share of the scene seen, light; the flame's distance; 1, or 0 for no flame. The further layer in the right half
+#endif
+uniform vec3 NODES;                                             // a place in the nodes' volumes is (node + c / 2) of these (node.glsl)
+uniform vec4 NEARC;                                             // light of the air before the matter; how much it is night, 0..1 (MatterPicture.near)
+uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
+#ifdef COUNT
+layout(std430, binding = 7) buffer Count { uint cnt[12]; };
+uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
+#define READ(n) reads += uint(n)
+#define TICK(n) n += 1u
+#else
+#define READ(n)
+#define TICK(n)
+#endif
+#include walk
+#include reach
+#define TILE
+#include tile
+#include detail
+const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
+const float LONG = .35, SHORT = .08;     // steps in cells
+#ifndef THIN
+#define THIN .004
+#endif
+// Where the densest cell of an eighth is under that depth its steps are longer, up to 12 cells (5 by the 2.5 of a step in thin matter): none passes over more than .01 of depth. Thin
+// dust lies far round every cloud, and rays through it and nothing else took half of all samples. The longest step of the eighth says it all: one value more in the loop, or
+// that depth kept from walk(), takes 96 registers to 112.
+const float LEAST = .001;               // cover and light that no display shows
+const vec3 LAST = vec3(.030, .024, .017);  // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye
+const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
+// presentation: light of the sky away from a low sun, share of the mean one: .6 to .8 on a wall under a clear sky (est.), less here, for the depth of a wave of dust at sunset
+const float AWAY = .4;
+// Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
+// of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
+const float HELD = 8.;
+// presentation: clouds kilometres high (VAST: a program of its own, or every scene would pay its registers) have the light of a solid body of round knobs. A knob is lit by its slope: towards the sun where the sun
+// comes, towards the sky in the shade, a slope over NEAR_ of a cell and not from knob to knob: a place a knob away is another knob, and light and shade fell in patches, as on cotton wool.
+// Only the bottom of a crease is dark, from DEEP down. Slope and crease go by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and their light and shade were a fur on every knob. In turn: how fast a slope takes light, how much of the sun's and of the sky's it takes, sunlight and skylight that a crease loses.
+const float KNOB = 5., ROUND = 1., TURNED = .6, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
+// FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
+const float FULL = 3.;
+// And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
+// as the sun, and a cap was pale all over.
+const float SUNNY = .78, OPEN = .42, WITHIN = .7;
+// A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
+// not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
+vec3 within(int b, bool walls, vec3 c, out bool apart) {
+    apart = false; if (!walls) return c;
+    ivec3 n = clamp(ivec3(floor(c)), ivec3(-1), ivec3(16)); vec3 f = c - vec3(n); vec4 o = texelFetch(A, tex(b, n), 0); READ(1);
+    apart = (int(o.w * 255. + .5) & 1) == 0; if (o.w <= 0.) return c;
+    for (int a = 0; a < 3; a++) {
+        ivec3 e = ivec3(0); e[a] = 1;
+        if (f[a] < .5) { if (o[a] <= 0. && n[a] > -1) { READ(1); if (texelFetch(A, tex(b, n - e), 0).w > 0.) c[a] = float(n[a]) + .5; } }
+        else if (n[a] < 16) { vec4 q = texelFetch(A, tex(b, n + e), 0); READ(1); if (q[a] <= 0. && q.w > 0.) c[a] = float(n[a]) + .5; }
+    }
+    return c;
+}
+// Where a sample's brick lies is read for each sample, and again where it is needed again: kept, it costs a card more in registers than the reads do.
+// high: the half of the volumes the ray sees.
+vec3 cellsOf(int b, vec3 x) { return x / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.; }          // a place in the brick's cells
+vec3 nodeOf(int b, int high) { return vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1.; }
+vec4 cellAt(int b, vec3 c, int high, out bool apart) { bool w = walled(b); return textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + within(b, w, c, apart)) / SZ, high), 0.); }
+// The sky's light on matter that a fire lights too. The blue of a night is what the eye makes of light too weak for colour: beside a fire it sees the
+// flame's own hue, and what the sky adds is faint and grey; so it is wherever the eye looks, once the fire's light reaches it. Added as it is, the
+// blue turned every cloud lit by a fire pink and violet. By day nothing changes, and the program of the day has none of it.
+#ifdef NIGHT
+vec3 beside(vec3 sky, vec3 fire, float night) {
+    float s = dot(sky, vec3(.2126, .7152, .0722)), k = night * max(smoothstep(.2, 1.5, max(fire.r, max(fire.g, fire.b)) / max(s, 1e-5)), smoothstep(.01, .3, FIRE));
+    return mix(sky, vec3(.3 * s), k);       // presentation: .3
+}
+#endif
+float acrossOf(vec3 d, int l) { d = abs(d) / CELL[l]; return 1. / max(d.x, max(d.y, d.z)); }
+float foot(float t) { return max(t * PIX.z, .002) * 1.2; }        // of the detail's finest lumps on their way in the eighth that begins at t, m
+float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
+// The pixel of this ray, and its place in the frame. Asked for again at the end: what a ray keeps through its loop costs registers all the way.
+ivec2 pixel() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+#ifndef FRONT
+    if (HALF.x == 1) q.x = q.x * 2 + ((q.y + HALF.y) & 1); else if (HALF.x == 2) q = q * 2 + turnOf();
+#endif
+    return q + AREA.xy;
+}
+vec2 placeOf(ivec2 q) { return (vec2(q) + .5 + JIT.xy) / PIX.xy; }
+#ifdef FLAMES
+vec4 flames() { ivec2 full = textureSize(DIST, 0); return imageLoad(FLAMEAT, clamp(ivec2(placeOf(pixel()) * vec2(full)), ivec2(0), full - 1)); }
+// Keeps the ray as it is at the flame, and tells of the next; -1: none
+float met(float flame, float T, float light) {
+    vec4 f = flames(); bool far_ = flame == f.z; imageStore(OF, pixel() + ivec2(far_ ? imageSize(OF).x / 2 : 0, 0), vec4(T, light, flame, 1)); return !far_ && f.w > .004 ? f.z : -1.;
+}
+#endif
+#if defined(VAST) && !defined(FRONT)
+uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young: middle and radius; how it tints the light it scatters, and how young it is, 0: none and none after it
+#endif
+void main() {
+    float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
+    {
+    ivec2 q = pixel(); if (any(greaterThanEqual(q, AREA.zw))) return;
+    vec2 uv = placeOf(q); uint met_ = tileOf(ivec2(uv * vec2(HALVED)));
+#ifdef FRONT
+    if ((met_ & (MAY | MAY_WAS)) == 0u) return;       // nothing now and nothing left of the last frame's
+#endif
+    vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); d = normalize(r.xyz / r.w);
+    d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
+#ifdef FRONT
+    end = 15600.; j = .5;
+#else
+    ivec2 full = textureSize(DIST, 0); end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), REACH);
+    vec2 grid = gridOf(q);      // even among this frame's rays
+    j = fract(52.9829189 * fract(dot(grid + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
+#endif
+    float ct = dot(d, SUN); vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
+    phases = packed_(ph);
+    vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); if ((met_ & MAY) == 0u) stop = 0.;
+    // a ray sees one of the two solutions all its way, the second with its share: the past averages them, and once its time has come every ray sees the second.
+    // Here is no noise and no past in front of other things: there each sample of a ray sees one of them, each of its own, and so the ray their mean
+#ifdef FRONT
+    two = MIX.x >= 1.;
+#else
+#ifdef SAME
+    two = MIX.x >= .5;
+#else
+    two = later(q, PIX.w, MIX.x);
+#endif
+#endif
+    }
+    float carry = j, fine = .5, first = t;     // never back behind the eye
+#ifdef FLAMES
+    float flame; { vec4 f = flames(); flame = f.y > .004 ? f.x : f.w > .004 ? f.z : -1.; imageStore(OF, pixel(), vec4(0)); imageStore(OF, pixel() + ivec2(imageSize(OF).x / 2, 0), vec4(0)); }
+#endif
+#ifdef FRONT
+    ivec2 q = pixel(); int slice = 0;
+#endif
+    // Of the solution seen; by name, for read by index they cost a card more, and asked for each time
+#define high (two ? HALVES.y : HALVES.x)
+#define age (two ? AGES.y : AGES.x)
+#define go (two ? GOS.y : GOS.x)
+#define night NEARC.w
+#define SEEN (int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8)
+    int b = -1, i = 0, nn = 0;
+    for (int n = 0; n < 260 && t < stop && T > .025; n++) {
+        nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, TOP);
+#ifdef FRONT
+        if (MIX.x > 0. && MIX.x < 1.) { seenOr = SEEN; } else { seenAt = high * SEEN; }
+#else
+        seenAt = high * SEEN;
+#endif
+        bool any_ = walk(p, L, 2e-5, b, l, lo, size);
+        float te = min(ahead((lo + step(0., d) * size - EYE) / d, t), stop);
+        if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
+        // cells of the coarse levels are flat: across, how far a ray goes in one of them
+        float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
+#ifndef FRONT
+        // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
+        float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mix(t, te, j)) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
+        Octaves wa = spread(size_, foot(t), T < .35 ? size_ * .4 : 0., got);
+#endif
+        for (; s < te && T > .025 && i < 400; s += st) {
+#ifdef FLAMES
+            if (flame > 0. && s >= flame) flame = met(flame, T, C.r + C.g + C.b);     // kept to the end it would cost the loop registers
+#endif
+#ifdef FRONT
+            for (; slice < 37 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
+#endif
+            i += 1;
+#ifdef FRONT
+            two = fract(float(i) * .61803) < MIX.x || MIX.x >= 1.;
+#endif
+            // no compiler knows that these stay the same from sample to sample: it would read them once a brick and keep a dozen numbers through the loop, a block of registers more (NIL is 0)
+            int h = b + int(NIL) * i;
+            // a brick that begins or ends is seen as its parent, by as many samples as fourths of the way: its matter, light and densest neighbourhood at once, or thin edges leapt when it went.
+            // Not beside walls, where the coarse cell leaves out a room's matter: there only the level it is spread over goes with it
+            bool as_ = fract(j + float(i) * .41421) < .25 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
+            vec3 lc = (nodeOf(h, high) + cellsOf(h, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            vec3 gone = abs(fl.xyz * age) / CELL[br[h].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
+            float cell = CELL[br[h].org.w].x; bool empty_ = fl.w * cell < 1e-5 && room > 1.;
+#ifdef FRONT
+            // the way on is for both solutions: a burst that only the other has is not to be stepped over
+            if (empty_ && seenOr > 0) { empty_ = textureLod(FLOW, vec3(lc.xy, lc.z + .5 - float(high)), 0.).w * cell < 1e-5; READ(1); }
+#endif
+            if (empty_) { TICK(clear); s += max(room * acrossOf(d, l), most) - st; continue; }
+            bool apart, far_; vec4 a; {
+                vec3 x = EYE + d * s - fl.xyz * age, c = cellsOf(h, x);
+                if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
+                    if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
+                    lc = (nodeOf(h, high) + c * .5) * NODES;
+                }
+                a = cellAt(h, c, high, apart); READ(1);
+            }
+            vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
+#ifndef FRONT
+            li.x += 1e-5 * size_;                               // nothing to the eye: used here, size_ lets the compiler do with 96 registers and not 112 (registers.py)
+#endif
+            // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
+            bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
+            float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
+#ifdef VAST
+            float vast_ = smoothstep(10., 30., size_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
+#endif
+            if (g > .02 && !apart) { int up_ = br[h].par;
+                if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
+                if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
+            float e = a.w;
+#ifdef VAST
+            fl.w = mix(fl.w, max(e, min(fl.w, FULL / size_)), vast_);
+#endif
+            if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
+            wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
+#ifndef FRONT
+#ifdef PLAIN
+            k = 0.;
+#endif
+            if (T < .1) k = 0.;                                 // behind nine tenths of cover nobody sees it
+            if (k > .02) {
+                // where the flow has drawn its lumps out the pair that is renewed soon stands in
+#ifndef NOSHORT
+#ifdef QUICK
+                c0.w = 2.;                                      // checks: that pair everywhere
+#endif
+                if (c0.w > 1. && fract(j + float(i) * .75488) < c0.w - 1.) {
+                    vec4 c1 = textureLod(Q0, now_, 0.); READ(1); if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w)) { c1 = textureLod(Q1, now_, 0.); READ(1); } c0.xyz = c1.xyz; }
+#endif
+                vec3 x0 = EYE + d * s + c0.xyz;
+#ifdef VAST
+                float ripe = mix(.35, 1., smoothstep(YOUNG, GROWN, size_));     // presentation: a young cap's knobs are low, its skin still whole; by the light of grown ones it was a hide of two colours
+                float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
+                vec3 to = mix(SUN * cell * .18, normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * max(size_, 40.) * NEAR_, vast);
+#else
+                const float vast = 0.; vec3 to = SUN * cell * .18;
+#endif
+                float nz = billow(x0, wa, size_, foot(t)), e0 = broken(e, fl.w, nz, got, k);
+                if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
+#ifdef VAST
+                nz = mix(nz, knobs, vast);
+#endif
+                // a front inside the step: back, and on in short steps, so that every ray finds the same surface
+                if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { TICK(backs); s -= st; st = max(st * .35, cell * SHORT); 
+                    s = max(s, first - (1. - j) * st);
+                    continue; }
+                // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
+                float more = 0.;
+#ifdef NOFOLD
+                if (false)
+#else
+                if (T * e0 * st > .03)
+#endif
+                { float n1 = billow(x0 + to, wa, size_, foot(t)); more = (broken(e, fl.w, n1, got, k) - e) * min(cell * 1.6, HELD / fl.w);
+#ifdef VAST
+                  slope = KNOB * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
+#endif
+                  more *= FOLD / (FOLD + abs(more)); }
+                float pit = max(-nz
+#ifdef VAST
+                    - DEEP * vast
+#endif
+                    , 0.) * k * min(fl.w * cell, 1.5);
+#ifdef VAST
+                pit *= mix(1., ripe, vast); pit /= 1. + 4. * pit * vast;    // and no darker however wide the hollow: a lump of 256 m missing was a black crescent on the sunny side
+#endif
+                li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; float take = 1.;
+#ifdef VAST
+                // what little light dark dust passes on does not fill its folds: its share of the sky's light there is less, as on the way through it (`pale`, light.csh)
+                { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
+#endif
+                fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
+            }
+#endif
+            vec3 al = a.rgb / a.w;
+#if defined(VAST) && !defined(FRONT)
+            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1.1, 1.4, distance(EYE + d * s, SKIN[b].xyz) / max(SKIN[b].w, 1e-3))));
+#endif
+            vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
+            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
+            vec4 ph = whole(phases);
+            for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
+            vec3 ms = al / (1.25 - .25 * al);
+            // the sky's light comes down from grain to grain, and at each the matter keeps its share of every colour: under dust little blue is left.
+            // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does (light.csh)
+            vec3 fade = sqrt((1.001 - al) * (1. - .6 * al)), sky = SKYC * pow(vec3(max(li.y, 1e-3)), 3. * fade / (fade.r + fade.g + fade.b));
+            // a low sun leaves the half of the sky behind it bright and the other dim, and matter in the shade of its own body looks at the dim one. By an even sky it was lit from every side alike: flat, and four fifths of all its light
+            sky *= 1. - (1. - AWAY) * clamp(1.2 - 2. * SUN.y, 0., 1.) * smoothstep(0., .05, SUN.y) * SUNC.g / (SUNC.g + SKYC.g + 1e-4) * (1. - exp(-li.x));
+            vec3 up = vec3(.20, .19, .14);
+#ifdef VAST
+            up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
+#endif
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + LAST * AIRC.w)); vec3 plain = ms;
+#ifdef NIGHT
+            if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
+                plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
+#endif
+#ifdef VAST
+            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); gl *= mix(1., WITHIN, vast_);
+#endif
+            sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
+            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
+            float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
+            md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
+        }
+        carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
+    }
+#ifdef FLAMES
+    for (int k = 0; k < 2 && flame > 0.; k++) flame = met(flame, T, C.r + C.g + C.b);
+#endif
+    float mw = 1. - T; if (T < .025 * 1.4) { C /= 1. - T; T = 0.; }
+#ifdef FRONT
+    for (; slice < 37; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
+#else
+    if (any(isnan(C)) || any(isinf(C))) { C = vec3(0); T = 1.; mw = 0.; }
+    // the motion is that of the gas at the mean depth: summed over the ray it kept three values through the loop
+    float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { mv = textureLod(FLOW, (nodeOf(b, high) + cellsOf(b, EYE + d * at) * .5) * NODES, 0.).xyz; } }
+    vec4 was = PREV * vec4(d * at - mv * JIT.z, 1.); vec2 pu = vec2(-9.); if (was.w > 0.) pu = was.xy / was.w * .5 + .5 - placeOf(pixel());
+    ivec2 q = pixel(); if (max(mw, max(C.r, max(C.g, C.b))) > LEAST && (tileOf(q) & MET) == 0u) atomicOr(tile[tileAt(q)], MET); imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
+#endif
+#ifdef COUNT
+    atomicAdd(cnt[2], 1u); atomicAdd(cnt[6], uint(i)); atomicAdd(cnt[7], uint(nn)); atomicAdd(cnt[3], reads); atomicAdd(cnt[8], backs); atomicAdd(cnt[9], bare); atomicAdd(cnt[10], clear); if (mw > 0.) { atomicAdd(cnt[4], 1u); atomicAdd(cnt[5], reads); }
+#endif
+}

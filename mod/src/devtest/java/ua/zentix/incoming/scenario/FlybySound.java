@@ -575,7 +575,7 @@ final class FlybySound {
         //  marching) the howl is not heard
         ua.zentix.incoming.sound.Noise noise = WeaponSpec.ROCKET.airframe().noise();
         double range = ua.zentix.incoming.strike.Hearing.range(noise, ua.zentix.incoming.entity.FlightPhase.CRUISE, 100,
-                WeaponSpec.ROCKET.airframe().cruiseSpeed() * 1.5, false, 200, ua.zentix.incoming.sound.Propagation.Weather.NIGHT);
+                WeaponSpec.ROCKET.airframe().cruiseSpeed() * 1.5, false, 200, ua.zentix.base.api.sound.Propagation.Weather.NIGHT);
         double farthest = samples.stream().filter(s -> s.layer.equals("rocket_air") && s.vol >= HEARD).mapToDouble(Sample::d).max().orElse(0);
         check("howl_within_range", farthest <= range ? "PASS" : "FAIL", "howl can be heard from " + f0(farthest) + " blocks, audibility - up to " + f0(range));
     }

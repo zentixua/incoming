@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Effects sandbox: a client with only the mod (optionally Iris with the host shader pack, DH) in a flat world, without a window
+# Live sandbox: a client with any set of mods (by default Incoming; optionally Iris with the host shader pack, DH) in a flat world, without a window
 # (tools/nested_kwin.sh --virtual), runs until stopped; commands play effects in seconds, code changes through
-# hot swap, resources through reload, without a new client. Scenario: Sandbox (mod/src/devtest); commands:
-# SandboxCommand; client directory: mod/run/sandbox; frames and audio: mod/run/sandbox/fx/out/<name>/.
+# hot swap, resources through reload, without a new client. The sandbox itself knows no mod (mod/sandbox: Sandbox, its words Words);
+# what a mod plays in it is a SandboxPart of the mod's development code (Incoming's: IncomingPart, SandboxCommand; the parts': LabPart). Client directory: mod/run/sandbox; frames and audio: mod/run/sandbox/fx/out/<name>/.
 #
-#   tools/sandbox.sh start [shaders|sodium] [dh] [gpu] [--wait] [--size 1280x720]   background client (laptop job
+#   tools/sandbox.sh start [--mods incoming] [--jars …] [shaders|sodium] [dh] [gpu] [--wait] [--size 1280x720]   background client (laptop job
 #                                          sandbox-<tree>), returns when the world is ready.
 #                                          Default (no shaders, no dh): vanilla, on a shared GPU slot when one is free
 #                                          (tools/gpu_lease.sh: up to 3 vanilla clients, none while the lease is held or
@@ -18,6 +18,13 @@
 #                                          queue in arrival order, refused when the queue is full); no Iris and Sodium
 #                                          (shaders), DH (dh): exit 2; Artem is playing: exit 75; runs until stop or
 #                                          Artem's game starts, renewing the lease; other sessions' jobs without GPU do not stop it
+#                                          INCOMING_CPU_ONLY=1 shaders: the pack on the CPU where there is no GPU (cloud);
+#                                          INCOMING_SHADERPACK=<file in the instance's shaderpacks>: this pack, not the host's;
+#                                          --exact: a screen larger than the window, for `film`;
+#                                          --mods a,b: which mods of mod/settings.gradle run (incoming, …; none: only the
+#                                          libraries with their scenes, which are always there);
+#                                          --jars 'create-*.jar,…': mods of others from the instance's folder, by pattern;
+#                                          INCOMING_SANDBOX_START=<s>: how long the world may take to come (300)
 #   tools/sandbox.sh fx '<command>' …      /fx commands in sequence (blast drone, cam 60 10 90 8, time night, clear, …),
 #                                          each waits for its result
 #   tools/sandbox.sh swap                  build changes (Gradle), hot swap classes, reload resources
@@ -31,6 +38,8 @@
 #                                          Each shot sets its own time: --time, default day (noon).
 #                                          The nuke near the camera: shot wall 'nuke 15 near' --cam '60 15 0 5' --at -0.5,0.1,1 —
 #                                          houses from the debris scene; time starts when the front reaches them (client-runs skill)
+#   tools/sandbox.sh clip <name> '<effect>' <seconds> [--fps 30] [--cam …] [--time …]   <name>.mp4 with sound, at true speed however slow
+#                                          the machine is
 #   tools/sandbox.sh restart [start options] stop and start again (after a change that hot swap cannot apply)
 #   tools/sandbox.sh check                 start check (CI): the vanilla client on a CPU display (the client in its own
 #                                          laptop job where a systemd user manager exists), its world and one frame, then stop; code 1 with the
@@ -107,6 +116,7 @@ mods_check() {
   local dir=$1 need=() miss=() p
   [ -n "${INCOMING_SHADERS:-}" ] && need+=('sodium-neoforge-*.jar' 'iris-neoforge-*.jar')
   [ -n "${INCOMING_DH:-}" ] && need+=('DistantHorizons-*.jar')
+  local jars; IFS=, read -ra jars <<<"${INCOMING_SANDBOX_JARS:-}"; need+=("${jars[@]}")
   for p in "${need[@]}"; do compgen -G "$dir/$p" >/dev/null || miss+=("$p"); done
   [ ${#miss[@]} -eq 0 ] && return 0
   echo "missing mode mods ($(IFS=' '; echo "${miss[*]}")) in $dir: Gradle takes them from $(python3 "$ROOT/tools/paths.py" MODS 2>/dev/null || echo 'the instance mods directory') (MC_DIR or -PmcModsDir) — place them there or run without shaders/dh" >&2
@@ -124,11 +134,11 @@ swap() {
   mark_active
   stamp=$(mktemp -p "$RUN" .swap.XXXX)
   n0=$(hotswap_n); n0=${n0:-0}
-  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 ./gradlew compileJava compileDevtestJava processResources processDevtestResources -q --console=plain) || { rm -f "$stamp"; return 2; }
+  (cd "$ROOT/mod" && INCOMING_SANDBOX=1 INCOMING_SANDBOX_MODS=$(cat "$FX/mods" 2>/dev/null) ./gradlew sandboxClasses -q --console=plain) || { rm -f "$stamp"; return 2; }
   mark_active
   done_ms=$(date +%s%3N)
-  classes=$(find "$ROOT/mod/build/classes/java/main" "$ROOT/mod/build/classes/java/devtest" -name '*.class' -newer "$stamp" | wc -l)
-  res=$(find "$ROOT/mod/build/resources/main" "$ROOT/mod/build/resources/devtest" -type f -newer "$stamp" 2>/dev/null | wc -l)
+  classes=$(find "$ROOT"/mod/{.,*}/build/classes/java -name '*.class' -newer "$stamp" 2>/dev/null | wc -l)
+  res=$(find "$ROOT"/mod/{.,*}/build/resources -type f -newer "$stamp" 2>/dev/null | wc -l)
   rm -f "$stamp"
   if [ "$classes" -gt 0 ]; then
     # The agent caught up with the build: a scan started after Gradle finishes has no pending swaps (HotswapAgent, *.idle)
@@ -136,7 +146,7 @@ swap() {
       sleep 0.1; w=$((w + 1)); [ $w -gt 300 ] && { echo "hot swap agent did not catch up with the build within 30 s" >&2; return 3; }
       running || { echo "sandbox is not running" >&2; return 1; }
     done
-    # All swaps from this build: Gradle writes main and devtest in two tasks; either of the two swaps may fail
+    # All swaps from this build: Gradle writes each source set in a task of its own; any of the swaps may fail
     local mine; mine=$(awk -v n="$n0" '$1 > n' "$FX/hotswap")
     echo "$mine" | cut -c1-300 | sed 's/^/swap: /'
     grep -q '^[0-9]* fail' <<< "$mine" && { echo "hot swap failed — tools/sandbox.sh restart" >&2; return 3; }
@@ -222,6 +232,8 @@ OPT
 fresh_fx() {
   mkdir -p "$RUN/logs" "$FX"
   rm -f "$FX/ready" "$FX/stopped" "$FX/active"
+  # the mods of this client: `swap` builds the same
+  echo "${INCOMING_SANDBOX_MODS:-incoming}" > "$FX/mods"
   # renderer of this client for `shot` (a CPU take records sound separately); a vanilla client writes its own at launch
   rm -f "$FX/renderer"
 }
@@ -246,7 +258,7 @@ CONF
     printf 'enableShaders=false\ndisableUpdateMessage=true\n' > "$RUN/config/iris.properties"
   elif [ -n "${INCOMING_SHADERS:-}" ]; then
     local MC; MC="$(python3 "$ROOT/tools/paths.py" MC)"
-    pack="$(sed -n 's/^shaderPack=//p' "$MC/config/iris.properties" 2>/dev/null)"
+    pack="${INCOMING_SHADERPACK:-$(sed -n 's/^shaderPack=//p' "$MC/config/iris.properties" 2>/dev/null)}"
     # Without the shader pack the sandbox would silently run without it: frames "under Iris" would lack the pack
     [ -n "$pack" ] && [ -e "$MC/shaderpacks/$pack" ] \
       || { echo "shaders: no instance shader pack ($MC: iris.properties \"$pack\") — tools/paths.py or MC_DIR" >&2; return 2; }
@@ -263,7 +275,7 @@ CONF
 }
 
 start() {
-  local size=1280x720 opts=() wait= fresh= gpu= sodium=
+  local size=1280x720 opts=() wait= fresh= gpu= sodium= exact=
   while [ $# -gt 0 ]; do
     case "$1" in
       --wait) wait=--wait ;;
@@ -273,14 +285,20 @@ start() {
       gpu) gpu=1 ;;
       soft) ;;
       --size) size=$2; shift ;;
+      --exact) exact=1 ;;
+      --mods) export INCOMING_SANDBOX_MODS=$2; shift ;;
+      --jars) export INCOMING_SANDBOX_JARS=$2; shift ;;
       *) echo "unknown parameter: $1" >&2; exit 2 ;;
     esac
     shift
   done
   running && { echo "sandbox is already running ($UNIT)"; exit 0; }
+  # no GPU at all: the matter engine would fall seconds behind the frame, a picture of nothing a player sees
+  [ -e /dev/dri ] || export INCOMING_MATTER=${INCOMING_MATTER:-exact}
   # Vanilla rendering on a shared GPU slot, else the CPU (decided at client launch: tools/soft_gl.sh vanilla_display), unless
   # the frame needs the GPU to itself (shader pack, DH, a frame-time sample: exclusive lease)
-  if [ -n "$gpu" ] || [ -n "${INCOMING_SHADERS:-}" ] || [ -n "${INCOMING_DH:-}" ]; then unset INCOMING_SANDBOX_VANILLA
+  # (INCOMING_CPU_ONLY=1, a machine without a GPU: a shader pack's picture on the CPU too, seconds a frame)
+  if [ -z "${INCOMING_CPU_ONLY:-}" ] && { [ -n "$gpu" ] || [ -n "${INCOMING_SHADERS:-}" ] || [ -n "${INCOMING_DH:-}" ]; }; then unset INCOMING_SANDBOX_VANILLA
   else export INCOMING_SANDBOX_VANILLA=1; fi
   # JetBrains Runtime, if installed (tools/sandbox.sh jbr): hot swap also accepts new fields and methods
   if [ -z "${INCOMING_SANDBOX_JAVA:-}" ] && jbr_java >/dev/null; then export INCOMING_SANDBOX_JAVA="$(jbr_java)"; fi
@@ -319,6 +337,8 @@ start() {
   prepare "$size" "$sodium" || exit $?
   local build; build=$(since "$t0")
   local w=${size%x*} h=${size#*x}
+  # a window with a title bar does not fit a screen of its own size and shrinks
+  [ -n "$exact" ] && w=$((w + 64)) h=$((h + 160))
   local jobmode=--light; [ -n "${INCOMING_SANDBOX_VANILLA:-}" ] && jobmode=--soft
   # without a user manager the job leads its own process group, so `stop` ends the client and its display together
   local own=(); no_user_manager && own=(setsid)
@@ -331,13 +351,13 @@ start() {
   until [ -f "$FX/ready" ]; do
     sleep 0.2; waited=$((waited + 1))
     # The client is alive but stuck before the world (another screen, shader pack): do not wait forever; last screen is in SANDBOX screen
-    if [ -f "$FX/stopped" ] || ! kill -0 $job 2>/dev/null || [ $waited -gt 1500 ]; then
+    if [ -f "$FX/stopped" ] || ! kill -0 $job 2>/dev/null || [ $waited -gt $((${INCOMING_SANDBOX_START:-300} * 5)) ]; then
       echo "client did not start within $((waited / 5)) s:" >&2
       grep 'SANDBOX screen' "$RUN/logs/latest.log" 2>/dev/null | tail -n 1 >&2
       tail -n 20 "$RUN/logs/latest.log" "$RUN/logs/job.log" "$RUN/logs/client.out" >&2
-      [ $waited -gt 1500 ] && stop >&2
+      [ $waited -gt $((${INCOMING_SANDBOX_START:-300} * 5)) ] && stop >&2
       # The job failed to start or stopped: release the lease just acquired
-      if [ -n "$fresh" ] && { [ $waited -gt 1500 ] || ! kill -0 $job 2>/dev/null; }; then lease_release "$INCOMING_GPU_OWNER"; fi
+      if [ -n "$fresh" ] && { [ $waited -gt $((${INCOMING_SANDBOX_START:-300} * 5)) ] || ! kill -0 $job 2>/dev/null; }; then lease_release "$INCOMING_GPU_OWNER"; fi
       exit 1
     fi
   done
@@ -510,6 +530,29 @@ shot() {
   echo "from command to last frame and audio: $(since "$t0") s"
 }
 
+# A clip with sound: `shot` with a frame every 1/fps s, joined.
+clip() {
+  local name=$1 effect=$2 seconds=$3 fps=30 at rest=()
+  shift 3
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --fps) fps=$2; shift 2 ;;
+      --at) echo "clip: its frames are its own (--fps)" >&2; exit 2 ;;
+      *) rest+=("$1"); shift ;;
+    esac
+  done
+  at=$(awk -v s="$seconds" -v f="$fps" 'BEGIN { if (s <= 0 || f <= 0 || s > 120) exit 1; n = int(s * f + .5); for (i = 0; i < n; i++) printf "%s%.4f", i ? "," : "", i / f }') \
+    || { echo "clip: 0-120 s" >&2; exit 2; }
+  shot "$name" "$effect" --at "$at" --wav "$seconds" "${rest[@]}" | grep -v '^frame: '
+  [ "${PIPESTATUS[0]}" = 0 ] || exit 1
+  local out="$FX/out/$name" sound=()
+  [ -f "$out/$name.wav" ] && sound=(-i "$out/$name.wav" -c:a aac -b:a 160k -shortest)
+  # the frames by their order: a name holds its second to a hundredth only
+  (cd "$out" && ls -v ./*.png | sed "s/.*/file '&'\nduration $(awk -v f="$fps" 'BEGIN { print 1 / f }')/" > frames.txt &&
+    ffmpeg -y -nostdin -loglevel error -f concat -safe 0 -i frames.txt "${sound[@]}" -r "$fps" -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -movflags +faststart "$name.mp4") || exit 1
+  echo "clip: $out/$name.mp4"
+}
+
 # Start check (CI "Песочница"): the client `start` runs in vanilla mode, prepared the same way, on a CPU display
 # (soft_gl.sh: nested KWin or xvfb-run), until its world is ready and a `blast drone` frame is on disk; then stopped.
 # As with `start`, Gradle prepares outside any ceiling and the client alone goes into a `tools/laptop_job.sh --soft` job
@@ -523,6 +566,9 @@ check() {
   running && { echo "sandbox is running ($UNIT): tools/sandbox.sh stop first" >&2; return 75; }
   unset INCOMING_SHADERS INCOMING_DH
   export INCOMING_SANDBOX_VANILLA=1 INCOMING_CPU_ONLY=1
+  # one frame on the CPU: the game waits for each step of the matter engine, which works with few cells; left to run, a second of a strike
+  # takes over 20 min
+  export INCOMING_MATTER=exact INCOMING_MATTER_BRICKS=${INCOMING_MATTER_BRICKS:-128}
   soft_gl_env
   t0=$(date +%s.%N)
   fresh_fx
@@ -559,10 +605,21 @@ check() {
     sleep 1; waited=$((waited + 1))
   done
   echo "check: client ready in $(cat "$FX/ready") s (JVM → world); $(grep -m1 '^renderer:' "$RUN/logs/client.out")"
-  ( shot check 'blast drone' --at 1 --wav 0 --no-swap ) || { echo "sandbox check: no frame" >&2; tail -n 30 "$RUN/logs/latest.log" >&2; return 1; }
+  ( FX_LIMIT=${FX_LIMIT:-300}; shot check 'blast drone' --at 1 --wav 0 --no-swap ) || { echo "sandbox check: no frame" >&2; check_stacks >&2; tail -n 30 "$RUN/logs/latest.log" >&2; return 1; }
   png=$(compgen -G "$FX/out/check/*.png" | head -n 1)
   [ -n "$png" ] && [ -s "$png" ] || { echo "sandbox check: frame file missing in $FX/out/check" >&2; return 1; }
   echo "sandbox check: started and took a frame ($png), $(since "$t0") s"
+}
+
+# where the render thread of a client that gives no frame is, three times: a hang stays in one place, a slow one moves
+check_stacks() {
+  local i p
+  for i in 1 2 3; do
+    for p in $(jvms_under "$CHECK_PID"); do
+      echo "render thread, look $i:"; "${JAVA_HOME:+$JAVA_HOME/bin/}jstack" "$p" 2>/dev/null | awk '/^"Render thread"/ { on = 1 } on && /^$/ { exit } on' | head -n 25
+    done
+    sleep 10
+  done
 }
 
 # end of check: the client JVM first (its JFR dump), then its display; a laptop job stops its unit on TERM
@@ -589,6 +646,7 @@ case "$cmd" in
   fx) for c in "$@"; do fx "$c" || exit 1; done ;;
   swap) swap ;;
   shot) [ $# -ge 2 ] || { echo "shot <name> '<effect>' [--at …] [--wav …] [--cam …]" >&2; exit 2; }; shot "$@" ;;
+  clip) [ $# -ge 3 ] || { echo "clip <name> '<effect>' <seconds> [--fps 30] [--cam …] [--time …]" >&2; exit 2; }; clip "$@" ;;
   _run) run_client "$@" ;;
   *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2 ;;
 esac

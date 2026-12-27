@@ -30,7 +30,7 @@ import ua.zentix.incoming.nuclear.model.Fragility;
 import ua.zentix.incoming.nuclear.radiation.BurnsEffect;
 import ua.zentix.incoming.nuclear.radiation.FlashBurns;
 import ua.zentix.incoming.registry.ModEffects;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import java.util.Locale;
 import java.util.UUID;

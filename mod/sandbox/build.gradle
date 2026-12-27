@@ -1,0 +1,8 @@
+// The live sandbox (tools/sandbox.sh, .claude/skills/sandbox): a development mod that knows no other mod and is in nobody's jar. What a mod can play in it
+// is in that mod's development code (SandboxPart).
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev'
+}
+apply from: rootProject.file('gradle/library.gradle')
+neoForge.mods { zentix_sandbox { sourceSet(sourceSets.main) } }

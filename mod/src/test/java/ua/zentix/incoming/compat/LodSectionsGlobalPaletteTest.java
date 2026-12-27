@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (the same fingerprint for ruin plans) skips the global palette for this reason.
  */
 class LodSectionsGlobalPaletteTest {
-    private static Registry<Biome> biomes;
+    static Registry<Biome> biomes;
 
     @BeforeAll
     static void bootstrap() {

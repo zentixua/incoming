@@ -1,24 +1,27 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.matter.MatterGame;
+import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Mushroom;
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.incoming.client.far.Sightline;
 import ua.zentix.incoming.client.fx.CameraShake;
 import ua.zentix.incoming.client.replay.Replay;
-import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.nuclear.NukeClock;
 import ua.zentix.incoming.util.StrikeClock;
-import ua.zentix.incoming.nuclear.material.DustMaterial;
-import ua.zentix.incoming.nuclear.material.MaterialInbox;
 import ua.zentix.incoming.nuclear.radiation.RetinaScars;
 
 import java.util.ArrayList;
@@ -29,7 +32,6 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.DoubleSupplier;
 
 /**
@@ -45,11 +47,9 @@ public final class ClientNuclear {
     public static final class Active {
         public final Detonation d;
         public final boolean live;
-        /** Fireball/fire light on dust and water under epicenter ({@link CloudPuffs}). */
-        public final CloudPuffs puffs;
-        /** The blast wave: its shock front and the Wilson cloud ({@link BlastWall}; the dust it lofts is the dust wave's, {@link DustSources}). */
+        /** The blast wave: its shock front and the Wilson cloud ({@link BlastWall}; the dust it lofts is the matter engine's, {@link MatterGame#nuclear}). */
         public final BlastWall wall;
-        /** Water under burst ({@link NukeWater#resolve}): the column in the mushroom volume; the base surge is the dust wave's. */
+        /** Water under burst ({@link NukeWater#resolve}): the column in the mushroom volume; the base surge is the matter engine's. */
         final BurstWater water;
         /**
          * Post-wave pall ({@link NukePall}): dust on the motion age ({@link #motionTicksAt}), fire haze on the strike clock
@@ -64,42 +64,6 @@ public final class ClientNuclear {
         /** Diagnostics: this detonation's terrain map ({@link PallGround#writeDiag}). */
         public void writeGroundDiag(String prefix) throws java.io.IOException {
             ground.writeDiag(prefix);
-            if (tiles != null) tiles.writeDiag(prefix, "revision " + revision + ", seed " + seed + ", map "
-                    + (source == null ? "none" : String.valueOf(source.committedMap() != null)));
-        }
-        private SourceMaterial source;
-        /** The dust wave's material tiles ({@link #materialTiles}): kept across a replay seek's copy, filled once. */
-        private DustMaterialTiles tiles;
-        private UUID revision;
-        private int seed = -1;
-
-        /** The ground material the dust wave draws for this detonation ({@link DustMaterialTiles}). */
-        public DustMaterialTiles materialTiles() {
-            if (tiles == null) {
-                tiles = new DustMaterialTiles(d, sourceMaterial());
-                pall.materials(tiles);
-            }
-            return tiles;
-        }
-
-        /** Stable server revision, or the first local answer at each legacy world cell. */
-        public SourceMaterial sourceMaterial() {
-            if (source == null) source = new SourceMaterial(d, revision == null ? null : inbox(revision), seed, (x, z) -> {
-                ClientLevel level = Minecraft.getInstance().level;
-                if (level != null) {
-                    double wet = FarTerrain.water(level).at(x, z);
-                    if (Double.isFinite(wet)) {
-                        if (wet >= 0.5) return DustMaterial.WATER;
-                        if (FarTerrain.hard(level).at(x, z) >= 0.5) return DustMaterial.HARD;
-                        if (FarTerrain.sand(level).at(x, z) >= 0.5) return DustMaterial.SAND;
-                        return DustMaterial.SOIL;
-                    }
-                }
-                if (ground.water(x, z) >= 0.5) return DustMaterial.WATER;
-                if (ground.hard(x, z) >= 0.5) return DustMaterial.HARD;
-                return ground.sand(x, z) >= 0.5 ? DustMaterial.SAND : DustMaterial.SOIL;
-            });
-            return source;
         }
 
         /** Own client ticks since packet arrival (since replay seek afterward). */
@@ -127,9 +91,6 @@ public final class ClientNuclear {
         /** Same detonation after replay seek: past, without flash/sound, age from this recording position's clock. */
         Active(Active a, long clientNow) {
             this(a.d, false, clientNow, a);
-            revision = a.revision;
-            seed = a.seed;
-            source = a.source;
         }
 
         private Active(Detonation d, boolean live, long clientNow, @Nullable Active known) {
@@ -144,12 +105,9 @@ public final class ClientNuclear {
             } else {
                 this.clock = new AgeClock(start, live);
             }
-            this.puffs = known == null ? new CloudPuffs(d) : known.puffs;
             this.wall = known == null ? new BlastWall(d) : known.wall;
             this.water = known == null ? new BurstWater() : known.water;
             this.pall = known == null ? new PallField(d) : known.pall;
-            if (known != null) this.tiles = known.tiles;
-            this.pall.prepareWave();
             this.pall.clock(this::clockTicksAt);
             this.pall.parcels(this::parcelClock);
             this.pall.motion(this::motionTicksAt);
@@ -158,6 +116,9 @@ public final class ClientNuclear {
             this.ground = known == null ? new PallGround(d, pall) : known.ground;
             this.sounds = new NukeSounds.Schedule(this);
         }
+
+        /** Water lies under the burst, as far as this client can tell. */
+        public boolean overWater() { return water.under() > .5; }
 
         /** Own client ticks since packet arrival (since replay seek afterward). */
         long age() {
@@ -209,7 +170,7 @@ public final class ClientNuclear {
          */
         public double clockTicksAt(double realTicks) {
             double within = Math.min(1, realTicks - ticks(0));
-            double rate = ClientClock.rateClock() + within * ClientClock.pace() * ua.zentix.incoming.util.WorldClock.REAL_RATE;
+            double rate = ClientClock.rateClock() + within * ClientClock.pace() * ua.zentix.base.api.WorldClock.REAL_RATE;
             return strikeClock(realTicks).strike(realTicks, rate, ClientClock.counted()) * 20;
         }
 
@@ -231,7 +192,7 @@ public final class ClientNuclear {
         public ua.zentix.incoming.nuclear.model.SmokeParcels.Clock parcelClock(double realTicks) {
             StrikeClock c = strikeClock(realTicks);
             double within = Math.min(1, realTicks - ticks(0));
-            double rate = ClientClock.rateClock() + within * ClientClock.pace() * ua.zentix.incoming.util.WorldClock.REAL_RATE;
+            double rate = ClientClock.rateClock() + within * ClientClock.pace() * ua.zentix.base.api.WorldClock.REAL_RATE;
             double jumps = ClientClock.counted(), m = c.motion(realTicks, jumps);
             return new ua.zentix.incoming.nuclear.model.SmokeParcels.Clock() {
                 @Override
@@ -246,9 +207,25 @@ public final class ClientNuclear {
             };
         }
 
+        /** The motion age M last shown, ticks: does not move the clock on, so it can be asked before the first frame. */
+        public long aged() {
+            return Math.round(motionTicksAt(clock.shown()));
+        }
+
         /** The motion age M now ({@link #motionTicksAt} of the shown age), ticks. */
         public double airTicks(float partialTick) {
             return motionTicksAt(ticks(partialTick));
+        }
+
+        private @org.jetbrains.annotations.Nullable java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> cap;
+
+        /** Where its cap is at an age, s of ours, blocks from the burst's place on the ground: the engine's cloud, its ball of fire and their light go by this one way. */
+        public java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> cap() {
+            if (cap == null) {
+                var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low();
+                cap = ua.zentix.incoming.client.matter.source.Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wind.x() * wind.speed(), wind.z() * wind.speed());
+            }
+            return cap;
         }
 
         /** The motion age M now in model seconds (world scale applied, as {@link #seconds}). */
@@ -459,20 +436,6 @@ public final class ClientNuclear {
     @Nullable
     private static S2C.Radiation radiation;
 
-    // Packets may precede the burst or NukeSync in a Flashback snapshot.
-    private static final Map<UUID, MaterialInbox> MATERIALS = new LinkedHashMap<>();
-    private static MaterialInbox inbox(UUID id) {
-        return MATERIALS.computeIfAbsent(id, unused -> new MaterialInbox());
-    }
-    public static void materialSources(S2C.NukeMaterialSources p) {
-        var active = new java.util.HashSet<>(p.sources());
-        MATERIALS.keySet().retainAll(active);
-    }
-    public static void material(S2C.NukeMaterial p) {
-        if (p.tombstone()) MATERIALS.remove(p.id());
-        else inbox(p.id()).receive(p);
-    }
-
     private ClientNuclear() {}
 
     // ---------------------------------------------------------------- packets
@@ -514,9 +477,8 @@ public final class ClientNuclear {
         // previous display of same detonation (from seek): remove its burning-city loops
         if (known != null) known.sounds.stop();
         Active a = new Active(d, live, level.getGameTime());
-        a.revision = p.material().orElse(null);
-        a.seed = p.ground();
         DETONATIONS.put(d.id(), a);
+        MatterGame.nuclear(a);
         if (live) {
             NukeLight.detonation(level);
             NukeFlash.detonation(a);
@@ -526,6 +488,30 @@ public final class ClientNuclear {
                 return current != null && d.equals(current.d) ? current.motionTicksAt(current.clock.at(partial)) : Double.POSITIVE_INFINITY;
             }, p.blackout());
         }
+    }
+
+    /** Whether detonation {@code id} still lives here. */
+    public static boolean knows(int id) {
+        return DETONATIONS.containsKey(id);
+    }
+
+    /** How high above the ground the clouds here had mixed the air {@code ago} s before this frame, blocks ({@link Mushroom#stirred}). */
+    public static double stirred(double ago) {
+        double most = 0;
+        for (Active a : DETONATIONS.values()) { Detonation d = a.d; most = Math.max(most, Mushroom.stirred(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), age(d.id()) - ago)); }
+        return most;
+    }
+
+    /** Motion age M of detonation {@code id} as this frame shows it, s: what it put into the air is as old; NaN: unknown here. */
+    public static double age(int id) {
+        Active a = DETONATIONS.get(id);
+        return a == null ? Double.NaN : a.airTicks(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)) / 20;
+    }
+
+    /** Strike clock S of detonation {@code id}, s, when its motion age was {@code m} s; NaN: unknown here. */
+    public static double strikeAt(int id, double m) {
+        Active a = DETONATIONS.get(id);
+        return a == null ? Double.NaN : a.parcelClock(a.ticks(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false))).strikeAt(m);
     }
 
     /**
@@ -580,27 +566,24 @@ public final class ClientNuclear {
         WARNINGS.clear();
         ClientLevel level = Minecraft.getInstance().level;
         long now = level == null ? 0 : level.getGameTime();
+        if (shownAndGone(old.keySet(), p.detonations())) MatterGame.again();
         for (Detonation d : p.detonations()) {
             // same detonation (respawn, replay position after it): as after seek, dust/pall/storm
             // retain history (cannot repeat the young storm's comparison with fire later)
             Active known = old.get(d.id());
             Active a = known != null && known.d.equals(d) ? new Active(known, now) : new Active(d, false, now);
-            UUID revision = p.materials().get(d.id());
-            if (!java.util.Objects.equals(a.revision, revision)) {
-                a.revision = revision;
-                a.seed = -1;
-                a.source = null;
-                a.tiles = null;
-            }
             DETONATIONS.put(d.id(), a);
+            MatterGame.nuclear(a);
         }
-        // A live sync supersedes the dimension, including recalled sources. Recording snapshots can deliver
-        // their batches before the matching detonation and retain them until the seek finishes.
-        if (!ua.zentix.incoming.client.replay.Replay.active()) MATERIALS.keySet().retainAll(p.materials().values());
         for (S2C.NukeWarning w : p.warnings()) WARNINGS.put(w.strikeId(), w);
         NukeDust.reset();
         NukePall.reset();
         NukeLight.reset();
+    }
+
+    /** Whether the world has forgotten a detonation the client still {@code shows} ({@code /incoming clear}): its smoke must go too. */
+    static boolean shownAndGone(java.util.Collection<Integer> shows, List<Detonation> known) {
+        return shows.stream().anyMatch(id -> known.stream().noneMatch(d -> d.id() == id));
     }
 
     /** A discontinuous marker invalidates the old playback epoch before any queued event can cross its front. */
@@ -611,6 +594,9 @@ public final class ClientNuclear {
             a.sounds.clearClatter();
         }
     }
+
+    /** Gives the matter engine every detonation there is: after a seek, or when the player turns smoke and dust on again. */
+    public static void toMatter() { for (Active a : DETONATIONS.values()) MatterGame.nuclear(a); }
 
     /**
      * A seek reconstructs each past show at its recording age and removes future shows.
@@ -626,6 +612,7 @@ public final class ClientNuclear {
         DETONATIONS.values().removeIf(a -> a.clock.replayPosition != null
                 ? a.clock.birth.getAsDouble() > Replay.packetPosition() : a.d.gameTime() > now + TIME_SYNC_TICKS);
         DETONATIONS.replaceAll((id, a) -> new Active(a, now));
+        toMatter();
         WARNINGS.values().removeIf(w -> w.launchTime() > now + TIME_SYNC_TICKS);
         CLOCK.reset();
         APPROACHES.reset();
@@ -704,27 +691,35 @@ public final class ClientNuclear {
         }
     }
 
+    /** Rounds of {@link #warm}, at most: with fewer the code of a burst is not compiled yet, and it takes three times as long. */
+    private static final int WARM = 40;
+    /** No round begins later than this, ns: chunks wait for the same workers. */
+    private static final long WARM_NANOS = 1_500_000_000L;
+
     /**
-     * Warm what detonation builds on the frame thread at packet arrival ({@link Active}: dust wall/pall, dust-layer
-     * laws {@code DustModel}, front-arrival tables): class loading and hotspot compilation for surface
-     * and airbursts. Otherwise first detonation per launch costs three times the frame time. Call in background once per launch
-     * ({@code IncomingClient.login}).
+     * Warm what detonation builds on the frame thread at packet arrival ({@link Active}: dust wall, pall and its ground; the mushroom and the
+     * wave's haze, {@link MatterGame#nuclear}): class loading, tables and compilation, for surface and airbursts. Call in background once
+     * per launch ({@code IncomingClient.login}).
      */
     public static void warm() {
-        for (boolean surface : new boolean[]{true, false}) {
-            Detonation d = new Detonation(-1, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
+        long from = System.nanoTime();
+        for (int i = 0; i < 2 || i < WARM && System.nanoTime() - from < WARM_NANOS; i++) {
+            boolean surface = i % 2 == 0;
+            // each round another one: a detonation's own tables are kept
+            Detonation d = new Detonation(-1 - i, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
             new BlastWall(d, false);
-            new PallField(d);
+            PallGround.warm(d, new PallField(d));
+            NuclearHaze.wave(d, false);
+            Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
+            Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);
         }
     }
 
     public static void reset() {
         playbackEpoch++;
         held = false;
-        MATERIALS.clear();
         stopAll();
         DETONATIONS.clear();
-        DustGround.reset();
         ANCHORS.clear();
         WARNINGS.clear();
         radiation = null;
@@ -771,14 +766,16 @@ public final class ClientNuclear {
      * together in even shares, the youngest first (what one leaves goes to the older); known maps read nothing.
      */
     static void survey(List<Active> all, Vec3 eye, @Nullable Sightline.Heights heights, @Nullable FarTerrain.Water water,
-                       @Nullable FarTerrain.Water hard, @Nullable FarTerrain.Water sand) {
+                       @Nullable FarTerrain.Water hard) {
         if (all.size() > 1) all.sort(Comparator.comparingDouble(a -> a.ticks(0)));
         int left = PallGround.TICK_BUDGET;
+        long began = System.nanoTime();
         for (int i = 0, n = all.size(); i < n; i++) {
             Active a = all.get(i);
             double wall = a.wall.reach(a.seconds(0));
             double seen = Math.hypot(eye.x - a.d.burst().x, eye.z - a.d.burst().z);
-            left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, sand, SurveyQueue.share(left, i, n, PallGround.PER_TICK));
+            left -= a.ground.survey(a.ticks(0), wall, seen, heights, water, hard, SurveyQueue.share(left, i, n, PallGround.PER_TICK),
+                    (PallGround.TICK_NANOS - (System.nanoTime() - began)) / (n - i));
         }
     }
 
@@ -806,10 +803,29 @@ public final class ClientNuclear {
 
     private static long ticks;
 
+    /** This tick is the first of its frame. */
+    private static boolean fresh;
+    private static long frame;
+
+    /**
+     * Surveys of the ground read a share a tick for what is drawn seconds later. A slow frame owes up to several ticks at once, and with a share in each the slowest
+     * frames read the most: one share a frame. A replay's export ticks and draws outside the game's own frames, whose time stands still then: a share in every tick.
+     */
+    static boolean surveys() {
+        return fresh;
+    }
+
+    /** @param drawn time of the frame this tick belongs to, {@code last}: that of the tick before */
+    static boolean fresh(boolean exporting, long drawn, long last) {
+        return exporting || drawn != last;
+    }
+
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
+        fresh = fresh(ua.zentix.incoming.compat.FlashbackReplay.exporting(), mc.getFrameTimeNs(), frame);
+        frame = mc.getFrameTimeNs();
         long now = level.getGameTime();
         CLOCK.tick(now);
         ClientClock.tick(level, mc.isPaused());
@@ -818,10 +834,7 @@ public final class ClientNuclear {
         GroundChanges.tick();
         Sightline.Heights heights = ground(level);
         // column-top water for pall map (its matter); absent under ceiling (Nether), like terrain
-        FarTerrain.Water water = heights == null ? null : FarTerrain.water(level), hard = heights == null ? null : FarTerrain.hard(level),
-                sand = heights == null ? null : FarTerrain.sand(level);
-        // the dust's eye-centred ground (its floor over the drawn chunks and the near kilometres)
-        if (!DETONATIONS.isEmpty()) DustGround.tick(level, eye, mc.options.getEffectiveRenderDistance());
+        FarTerrain.Water water = heights == null ? null : FarTerrain.water(level), hard = heights == null ? null : FarTerrain.hard(level);
         held = holds(level.tickRateManager().runsNormally(), ua.zentix.incoming.client.replay.Replay.active());
         for (Iterator<Active> it = DETONATIONS.values().iterator(); it.hasNext(); ) {
             Active a = it.next();
@@ -834,7 +847,6 @@ public final class ClientNuclear {
             NukeWater.resolve(a, level);
             double wall = a.wall.reach(a.seconds(0));
             if (a.pall.visible(a.ticks(0)) || wall > 0) {
-                if (now % 20 == 0) a.ground.learnAround();
                 SURVEYS.add(a);
             }
             // firestorm tornadoes follow terrain beneath them
@@ -847,13 +859,10 @@ public final class ClientNuclear {
             }
             if (a.airTicks(0) > lifeTicks(a.d) && a.airTicks(0) / 20 > a.d.blackRainEndSeconds() && !a.pall.visible(a.ticks(0))) {
                 a.sounds.stop();
-                if (a.revision != null && !ua.zentix.incoming.client.replay.Replay.active())
-                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(new ua.zentix.incoming.net.C2S.MaterialRetired(a.revision));
-                MATERIALS.remove(a.revision);
                 it.remove();
             }
         }
-        survey(SURVEYS, eye, heights, water, hard, sand);
+        if (surveys()) survey(SURVEYS, eye, heights, water, hard);
         SURVEYS.clear();
         // warning lives until detonation (or cancel; server resends all), capped at location-wait deadline
         WARNINGS.values().removeIf(w -> now > w.detonateTime() + NuclearStrikes.GIVE_UP_TICKS + 100);
@@ -862,9 +871,7 @@ public final class ClientNuclear {
         NukeLight.tick();
         NukeFlash.tick();
         Deafness.tick(level);
-        NukeDust.tick();
-        NukePall.tick(level, eye);
-        SoundFilters.loops();
+        NukePall.tick(level, eye, heights);
         Geiger.tick();
         // after every clock moved: a reader keeping a value for the tick reads it again from here on
         ticks++;
@@ -876,7 +883,7 @@ public final class ClientNuclear {
      * rate for counter).
      */
     private static double lifeTicks(Detonation d) {
-        return Math.max(CloudPuffs.lifeSeconds(d) * 20 * d.scale(), d.arrivalTicks(d.blocks(20_000)) + 200);
+        return Math.max(MushroomModel.lifeSeconds(d.yieldKt()) * 20 * d.scale(), d.arrivalTicks(d.blocks(20_000)) + 200);
     }
 
     // ---------------------------------------------------------------- rendering and sound

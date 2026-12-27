@@ -1,11 +1,12 @@
 package ua.zentix.incoming.client.sound;
 
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.scene.sound.Loudness;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.sound.Noise;
-import ua.zentix.incoming.sound.Propagation;
+import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
 import ua.zentix.incoming.strike.Article;
 
@@ -64,7 +65,7 @@ public final class InterceptorSound {
         double factor = Loudness.fade(Propagation.margin(bands, e.weather()));
         // Minecraft pitch limit is 0.5…2 (SoundEngine)
         double pitch = Math.max(0.5, Math.min(2, e.doppler()));
-        return EngineSound.Tone.of(level, 1, factor, Loudness.Law.STRIKE, pitch, Emission.highs(lw, Spectra.SAM_ENGINE, path));
+        return EngineSound.Tone.of(level, 1, factor, Loudness.Law.QUARTER, pitch, Emission.highs(lw, Spectra.SAM_ENGINE, path));
     }
 
     /**

@@ -56,7 +56,7 @@ paths:
   `getViewDistance`; the block is opaque, so light is sampled above it.
 - On a Create Aeronautics craft the block sits in Sable's plot. Rack heading and rails are in plot frame; `position()`,
   `yaw()`, `rails(yaw)`, `LaunchOrigin.at(level)` and every sector ray are world values through the pose
-  (`SubLevels.carrying`, `toWorld`); Sable's `clip` hits the craft's own blocks too. Never use the block position as a
+  (`Craft.carrying`, `toWorld`); Sable's `clip` hits the craft's own blocks too. Never use the block position as a
   world place. An unloaded craft has no world place (`located()`): orders refuse, salvo waits. A craft launcher's salvo
   holds no `LaunchPlaces` area. Rounds ride the rail (`entity.md`). `CraftLauncherGameTests`.
 - Non-Sable Create contraptions carry the block as data: the launcher does nothing while moving (stated in the guide).

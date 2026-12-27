@@ -46,8 +46,8 @@ class DhCallbacksTest {
             verify(server, never()).execute(any(Runnable.class));
             DhUpdates.testSink(first, (l, c) -> {});
             DhUpdates.testSink(second, (l, c) -> {});
-            DhUpdates.sendHeld(first, chunk);
-            DhUpdates.sendHeld(second, chunk);
+            DhUpdates.sendHeld(first, chunk, 0);
+            DhUpdates.sendHeld(second, chunk, 0);
             DhUpdates.testSink(first, null);
             DhUpdates.saved(second, 0, 0);
             verify(server).execute(any(Runnable.class));

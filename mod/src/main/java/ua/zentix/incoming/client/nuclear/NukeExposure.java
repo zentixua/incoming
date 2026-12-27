@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.scene.light.Sight;
+
 /**
  * Nuclear fireball exposure and frame exposure during the flash — presentation, not physics: ball brightness (black body at its temperature),
  * size, time, light pulse and energy belong to the models ({@code FireballModel}, {@code MushroomModel}); this only controls
@@ -11,20 +13,18 @@ package ua.zentix.incoming.client.nuclear;
  * exposure for its entire burn; a nuclear core dims by ~4 000 times over 0.5–10 s, so one exposure would produce a white disk
  * at the start or a black one at the end. Thus the camera is set for fire and follows it partially ({@link #gain}): the visible
  * ball surface (cap-edge temperature) of brightness L (noon white walls, without eye adaptation) lies on the curve K·L^β
- * ({@link #KEY}, {@link #FOLLOW}): for 15 kt ~1.4 at the second maximum, ~1 at 0.5 s, ~0.8 at 1 s, ~0.55 at
- * 3 s, ~0.4 at 5 s — hotter is brighter and whiter; cooling makes it more orange and darker, while the surface temperature variation
- * (ball pattern, billow tongues) remains visible; identical by day and night: the camera is set for fire, not the sky. Dimmer
- * glow remains in frame units with eye adaptation to the sky, as before; smooth between them (x = E·(1 + (E/(K·L^β))²)^−½,
- * E = L × eye adaptation). Reference is the surface, not the inner core: as the cap rolls into a ring (from ~3 s for 15 kt),
- * its outside cools by mixing with air, the frame returns to scene exposure, and the hot interior between billows glows
- * as before (the cap's red glow lasts longer at night). Same curve as a conventional ball: per-channel ACES
+ * ({@link #KEY}, {@link #FOLLOW}): blinding while it is hundreds of whites bright ({@link #blinds}, 15 kt to ~4 s), then yellow
+ * and orange as it rolls up under its crust. The exposure is never handed over: a handover while the ball
+ * faded made it brighter again for a moment. The surface temperature variation (ball pattern, billow tongues) remains visible; identical by day and
+ * night: the camera is set for fire, not the sky (x = E·(1 + (E/(K·L^β))²)^−½, E = L × eye adaptation). Reference is the surface, not the inner core: as the cap
+ * rolls into a ring (from ~3.4 s for 15 kt) its outside cools by mixing with air, and the hot interior between billows is the cloud's to show. Same curve as a conventional ball: per-channel ACES
  * (Narkowicz 2016 approximation, CC0), with channel coupling above white ({@link #WHITE}). K and β were tuned from sandbox frames,
  * not derived.
  *
  * <p><b>Ball light around it</b> (stem, dust, pall, world, particles) remains the model black body in frame units: haze and
  * dust wall in its light stay at full strength at night, as before. The on-screen ball brightness cap ({@link #cap}, as for a conventional ball:
  * {@code FxAtlas.fireLightAt}) applies only to what wraps around it and would otherwise merge with it into a single white disk: Wilson-cloud
- * shell ({@code wilsonLight} in {@code fx_pall}) and glare with veiling light ({@code NukeRenderer.fireballs}).
+ * shell ({@code wilsonLight} in {@code fx_nuke_ball}) and glare with veiling light ({@code NukeRenderer.fireballs}).
  *
  * <p><b>Frame during the flash</b> ({@link #overexposure}): the camera is set for what it saw before the flash and catches up with local
  * flash light using constant {@link #ADAPT_S} (in log brightness, like auto-exposure). Frame overexposure relative to the
@@ -36,18 +36,15 @@ package ua.zentix.incoming.client.nuclear;
  */
 public final class NukeExposure {
     /** A ball surface as bright as one noon white wall maps to K on the curve (camera set for fire). */
-    public static final double KEY = 0.233;
+    public static final double KEY = 1.0;
     /** How much curve input for a bright ball follows its brightness (in log space): 0 — constant ball brightness; 1 — relative to a white wall. */
-    public static final double FOLLOW = 0.15;
+    public static final double FOLLOW = 0.05;
     /** Overexposure above white: channel-coupling share, as for a conventional ball ({@code pack.py}: white). */
     public static final double WHITE = 0.35;
+    /** presentation ({@link #blinds}): surface brightness at which half of the overexposure is there, noon white walls; the most of it. */
+    public static final double BLINDS = 100, OVER = 4;
     /** Time constant for frame exposure catching up with the flash, s (presentation: camera auto-exposure). */
     public static final double ADAPT_S = 0.2;
-    /**
-     * Ring fractions ({@code MushroomModel.rollUp}) over which glow moves from the film curve to the previous path ({@link #filmShare};
-     * ~5 to ~7 s for 15 kt, ~2.5 to ~3.7 s for 1 kt).
-     */
-    public static final double ROLL_FROM = 0.15, ROLL_TO = 0.45;
 
     private NukeExposure() {}
 
@@ -61,37 +58,24 @@ public final class NukeExposure {
     }
 
     /**
-     * Share of mushroom glow on the film curve at ring fraction {@code roll} ({@code mushFilmShare}): all of it while the ball is a ball;
-     * rolled cap follows the previous path, with the pall (overexposure into pixel coverage in one hue, {@link #pixel}): the per-channel
-     * curve whitened its orange interior at night and changed it through haze (review #441); the mushroom at 7–10 s stays as before.
+     * presentation: how many times over its own exposure the ball stands on the picture while its surface is {@code l} noon white walls bright: blinding and all but without spots
+     * while it is hundreds of them and more (15 kt to about 4 s), as on film of Grable, and by its own exposure, with its pattern, from some tens down (15 kt from 6 s). At one exposure from
+     * the first moment the ball was a spotted grey disk, duller than its glare round it. What stands round the ball keeps {@link #gain}.
      */
-    public static double filmShare(double roll) {
-        double u = Math.max(0, Math.min(1, (roll - ROLL_FROM) / (ROLL_TO - ROLL_FROM)));
-        return 1 - u * u * (3 - 2 * u);
+    public static double blinds(double l) {
+        double x = l / BLINDS;
+        return 1 + OVER * x * x / (1 + x * x);
     }
 
-    /**
-     * Visible-surface luminance through the air (white wall at noon = 1, without eye adaptation) between which the camera
-     * hands the cap from fire exposure to the previous path ({@link #filmShare(double, double)}): at 1 white the two
-     * exposures nearly agree by day ({@link #gain} ≈ 0.4), so the handoff cannot make the day frame brighter; at night
-     * the eye-adapted old path stays far brighter, as for 15 kt, and the handoff is no worse than there. Upper end chosen
-     * so that 0.1–15 kt keep the ring-share handoff exactly ({@code NukeExposureTest}); presentation.
-     */
-    public static final double LIT_FROM = 1, LIT_TO = 25;
+    /** The glow round a ball that {@link #blinds} at its most, in whites. */
+    private static final double GLOW = .3;
 
     /**
-     * Film-curve share for a cap whose visible surface has luminance {@code lit} through the air (white wall at noon = 1,
-     * without eye adaptation; {@code mushFilmShareLit}): the ring share ({@link #filmShare(double)}), but the camera stays
-     * exposed for fire while the surface is still brighter than {@link #LIT_FROM}–{@link #LIT_TO} whites. Rollup is
-     * buoyancy time (∝ √R ∝ Y^0.2) and cooling is pulse time (∝ Y^0.44): up to 15 kt the ball has dimmed below 25 whites
-     * before rollup, but a 250 kt cap at rollup is still ~100 whites and 1 Mt ~500, and the handoff back to sky exposure
-     * re-blew the frame: glare from 18° to 40° around the ball 9–13 s after a 250 kt burst at 2.2 km, while the ball
-     * only cooled.
+     * presentation: how bright the ball is to its glare while it {@link #blinds}, in whites, over what its exposure says: the light a blinding ball spreads in the lens and the air is a modest glow round it
+     * (the wide white halo on film of Grable is mostly the film's own). By its exposure alone the ball had none by day from 2 s.
      */
-    public static double filmShare(double roll, double lit) {
-        double from = Math.log(LIT_FROM) / Math.log(2), to = Math.log(LIT_TO) / Math.log(2);
-        double u = Math.max(0, Math.min(1, (Math.log(Math.max(lit, 1e-9)) / Math.log(2) - from) / (to - from)));
-        return Math.max(filmShare(roll), u * u * (3 - 2 * u));
+    public static double halo(double l) {
+        return (blinds(l) - 1) / OVER * GLOW / Sight.SCATTER;
     }
 
     /** Per-channel film curve (ACES, Narkowicz 2016 approximation): input is exposed light, output linear 0..1. */
@@ -117,7 +101,7 @@ public final class NukeExposure {
     }
 
     /**
-     * On-screen ball and its light cap on what wraps around it ({@code mushBallCap} in {@code mushroom.glsl}): the ball
+     * On-screen ball and its light cap on what wraps around it ({@code nukeBallCap} in {@code nuke.glsl}): the ball
      * surface with light {@code rgb} (eye adaptation {@code adapt}) at exposure set by that surface — linear, per channel, into
      * {@code out}.
      */
@@ -133,73 +117,7 @@ public final class NukeExposure {
     }
 
     /**
-     * On-screen pall pixel — copy of the end of {@code main} in {@code fx_pall}: {@code light} is scattered light (linear, sum
-     * along the ray with attenuation); {@code heat} is raw mushroom glow; {@code emitted} is the same at ball exposure (with the same
-     * attenuation); {@code film} is the film-curve share ({@link #filmShare}); {@code cover} is the matter's pixel coverage,
-     * 1 − transmittance − haze; {@code haze} is the share air haze shows in the matter's place ({@link #airStep}), as airlight on
-     * screen ({@code airLight}: vanilla's sky without the sun along the pixel, {@link #airLight}); {@code out} receives screen color premultiplied by
-     * coverage (rgb). Previous path — glow with light ({@link #shown}); curve — glow at film-curve exposure over light, in linear
-     * space; between them — blend the finished images.
-     */
-    static void pixel(double[] light, double[] heat, double[] emitted, double film, double cover, double haze, double[] airLight,
-            double[] out) {
-        double[] sum = new double[3];
-        for (int c = 0; c < 3; c++) sum[c] = light[c] + heat[c];
-        shown(sum, cover, out);
-        for (int c = 0; c < 3; c++) out[c] += haze * airLight[c];
-        if (film <= 0) return;
-        double[] base = new double[3], f = new double[3];
-        shown(light, cover, base);
-        screen(emitted[0], emitted[1], emitted[2], 1, f);
-        for (int c = 0; c < 3; c++) {
-            double curve = Math.min(PallLight.display(PallLight.linear(base[c] + haze * airLight[c]) + f[c]), 1);
-            out[c] += (curve - out[c]) * film;
-        }
-    }
-
-    /** {@link #pixel} without air haze. */
-    static void pixel(double[] light, double[] heat, double[] emitted, double film, double cover, double[] out) {
-        pixel(light, heat, emitted, film, cover, 0, new double[3], out);
-    }
-
-    /**
-     * Airlight along view direction (x, y, z; y up, unit length) — copy of {@code pallAirLight} in {@code fx_pall}: the sky vanilla
-     * draws there without its sun, moon and stars, from the frame's sky colour {@code sky} and fog colour {@code fog} (on screen)
-     * and render distance {@code renderDistance} (sky fog end, blocks). Vanilla's sky disc 16 above the eye (radius 512) fogged
-     * by its interpolated cylinder distance, smoothstep 0 → render distance; past the rim and below the horizon, the fog colour.
-     * Depends on the pixel's own direction only: no sun, nothing drawn beside the pixel.
-     */
-    static double[] airLight(double x, double y, double z, double[] sky, double[] fog, double renderDistance) {
-        double across = Math.hypot(x, z);
-        if (y <= 0 || across * 16 >= 512 * y) return fog.clone();
-        double d = 16 + (512 - 16) * (16 * across / y) / 512;
-        double t = d < renderDistance ? smoothstep(0, renderDistance, d) : 1;
-        double[] out = new double[3];
-        for (int c = 0; c < 3; c++) out[c] = sky[c] + (fog[c] - sky[c]) * t;
-        return out;
-    }
-
-    private static double smoothstep(double a, double b, double v) {
-        double t = Math.min(Math.max((v - a) / (b - a), 0), 1);
-        return t * t * (3 - 2 * t);
-    }
-
-    /**
-     * One matter step of the {@code fx_pall} ray in air haze — copy of the mushroom accumulation: matter of transmittance
-     * {@code tr} and light {@code perDepth} per unit depth (rgb), seen through air transmitting {@code air} of its light.
-     * {@code ray} is {transmittance, haze}: the haze takes 1 − air of the matter's opacity (shown as airlight, {@link #pixel}),
-     * the matter's light the rest; the matter's opacity stays whole. The previous law let the haze's share through to what lies
-     * behind (the sun quad behind a 15 kt cap at 240 s, release 3.13.0 check, cap optical depth 11–130).
-     */
-    static void airStep(double[] light, double[] ray, double[] perDepth, double tr, double air) {
-        double transmit = ray[0];
-        for (int c = 0; c < 3; c++) light[c] += transmit * air * perDepth[c] * (1 - tr);
-        ray[1] += transmit * (1 - air) * (1 - tr);
-        ray[0] = transmit * tr;
-    }
-
-    /**
-     * Previous path ({@code pallShown} in {@code fx_pall}): light as matter (light / cover), above-white light goes into pixel coverage in the
+     * Matter on screen ({@code pallShown} in {@code pall.glsl}): light as matter (light / cover), above-white light goes into pixel coverage in the
      * same hue, toward white by {@code CROSS}, screen, shoulder above 0.6 in the brightest channel; × pixel coverage.
      */
     static void shown(double[] light, double cover, double[] out) {

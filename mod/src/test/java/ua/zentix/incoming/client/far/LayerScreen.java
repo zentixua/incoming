@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import ua.zentix.scene.light.Sight;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.view.FxViews;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 

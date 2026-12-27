@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.far;
 
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+import ua.zentix.scene.light.WorldLight;
 
 import java.util.Locale;
 
@@ -9,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Light of the open sky on smoke ({@link FarView#sky}): brightness - light maps Minecraft, hue - clouds Minecraft.
+ * Light of the open sky on smoke ({@link WorldLight#open}): brightness - light maps Minecraft, hue - clouds Minecraft.
  * Map and clouds - vanilla formulas 1.21.1 ({@code LightTexture.updateLightTexture} at the sky 15, block 0, gamma by
  *  by default 0,5; {@code ClientLevel.getCloudColor}, {@code getSkyDarken}, {@code DimensionType.timeOfDay}) without rain.
  */
@@ -59,7 +60,7 @@ class FarViewSkyTest {
 
     private static Vector3f open(long time) {
         Vector3f c = cloud(time);
-        return FarView.open(lightmap(time), c.x, c.y, c.z, new Vector3f());
+        return WorldLight.open(lightmap(time), c.x, c.y, c.z, new Vector3f());
     }
 
     private static double luma(Vector3f c) {

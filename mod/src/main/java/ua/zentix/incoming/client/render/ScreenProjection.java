@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.render;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -23,7 +24,7 @@ public final class ScreenProjection {
 
     public static void capture(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
-        if (ua.zentix.incoming.client.fx.layer.FxViews.secondary(e.getCamera())) return;
+        if (ua.zentix.scene.view.FxViews.secondary(e.getCamera())) return;
         PROJ.set(e.getProjectionMatrix());
         VIEW.set(e.getModelViewMatrix());
         VIEW_PROJ.set(PROJ).mul(VIEW);
@@ -31,6 +32,11 @@ public final class ScreenProjection {
         projScaleX = e.getProjectionMatrix().m00();
         camera = e.getCamera().getPosition();
         valid = true;
+    }
+
+    /** Angle of one pixel in the middle of the main view, zoom included; 0 before its first frame. */
+    static double pixel() {
+        return valid ? 2 / (projScale * (double) Math.max(1, Minecraft.getInstance().getMainRenderTarget().height)) : 0;
     }
 
     /**

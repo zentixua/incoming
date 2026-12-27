@@ -1,0 +1,66 @@
+---
+paths:
+  - "mod/effects/src/fire/**"
+  - "mod/effects/src/test/java/ua/zentix/fire/**"
+---
+
+# Fires (`mod/effects/src/fire`, package `ua.zentix.fire`)
+
+Borders and calls: `docs/design/modules.md`. Agreed with Artem (23.12.2026): a house burns down whole in minutes and starts small enough to be put out; a neighbour
+catches only close by or downwind; a dry wood burns wide, a wet one hardly; indoor smoke suffocates from the ceiling down, so one crouches under it; logs stay
+as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTest` hold these; a change of a number that breaks one is a change of the agreement.
+
+- `law/` knows no Minecraft: `Place` answers what stands where (null: chunk not ready, the fire waits there), `Fire` steps, `Gone` hears what burnt through. It is never
+  told that it burns a house, a tree or after which weapon. Times are game numbers (`Stuff`), heat is in shares of a touching flame.
+- The outcome must not depend on the step (0.1 to 1.2 s give the same house) nor on hash order: cells are kept in a linked map, chance comes from place and seed.
+- Smoke in rooms is two layers per room (`Rooms`), not a simulation: air at the edge of a roof is out of doors, else the smoke of a house gathers under its eaves
+  and never fills the room. The client's volume shows the smoke; both must agree on the height of the layer.
+  Harm asks for the smoke at a point (`Fires.smoke`): the eyes of one who stands and of one who crouches are in the same block, and the edge of the layer hangs between them.
+- A step is cut into parts (`begin`, then `work` until true) for `WorkBudget`; how it is cut never shows. Only cells something happens to are looked at (`active`): a cold ruin
+  is free. What a flame reaches is found every 3 s and kept as cells, so a town of 38 000 burning blocks costs about 9 ms a tick and a wood of 12 000 about 1 (est., measured beside
+  another load). Never add a scan of the world to every step.
+- One lit block must light the next before it is burnt out: a flame with none beside it uses its fuel slowly (`ALONE`). Stronger heat sideways cures it too, but doubles the
+  first minute, which has to stay small.
+- Flames go up; the way down is what falls (`fall`): a block that burnt through drops burning on the first block under it. Without it a fire on a roof or on top of a heap in a wind
+  takes only the row it was lit at.
+- Flames go round wood but not through stone or a whole pane (`walled`). Water stops a block with the fuel it has left: it keeps its strength and burns again when dry.
+- A puff (`Fire.puff`, a wind charge) ends flames below .6 of full strength and leaves the rest and poured fuel: a fire just lit can be blown out, a wall on fire cannot.
+- Whether a fire lights others is asked once for each `by` (`Told.spreads`, `Consequences.spreads`): one that may not burns where it was lit and dies.
+- Every cell carries `by`, the caller's number for who is behind it, from block to block. `Cell.Saved` is all a save needs. A block that is no longer what the cell says drops its cell.
+- A hall over 6000 places of air counts as open: no smoke layer anywhere in it.
+- `glow` carries fire over a gap; blocks lose warmth all the time, which is what makes a distance safe. Raise `GLOW` and whole villages burn.
+- A trunk is told from a post by leaves over it (`grows`): only what grows burns by the dampness of the place.
+
+## The world's half (`Fires`, `inside/`) and the client's (`client/`)
+- `Fires.warm` is a flame that is not ours touching a block; a block of the game that answers fire itself (`onCaughtFire`: TNT) is told, not burnt.
+- A cause is numbered only with what it warms: numbers are kept while the world runs, and every explosion is a cause.
+- `Fires` is all others may call. One `Field` a level, in a non-persistent attachment, steps every 10 ticks on the lane `fire` of `WorkBudget`; a place whose chunk is not ready
+  waits. The save is `Burnt`, an attachment of the chunk: three ints a cell and the causes once.
+- `light` where the chunks round a place are not in memory stands lit in the save and starts when they are. A caller that writes whole sections past the world tells it with
+  `gust`: cells whose block is another now go, and what its wind denies goes out. `touched` says a chunk's blocks may have burnt away; `seen` is what a client sees burn.
+- A chest nobody has opened falls out with its loot unrolled (`base.api.Unopened`) before it is taken away: the game would roll it, and that may search the world for a structure.
+- Burnt blocks stay the blocks they are: no blocks of ours, so any mod's wood burns and removing the mod leaves whole blocks. `Seen` is what a client knows, one number a place
+  (`Looks`), sent when it changes and with the chunk; it drops a mark when another block stands there.
+- Smoke uses up air like water does (`Harm`), so the bubbles warn before it hurts; only then the damage type `zentix_effects:smoke`.
+- `Charred` wraps every block model and draws char and embers as a second skin at the same depth. It reads `Seen` on the threads that build sections: that map is replaced, never changed.
+- `Flames` keeps burning blocks in boxes of flowing gas (`Flow`): a block stays in its box while it burns, or its flame would start anew. Cells are 1/6 m near, coarser far, 5 million in all. A box grows with room to
+  spare, one new volume a frame; a volume given up is deleted some frames later (`Flow.sweep`), because deleting one the card still works on stops the frame.
+  Only tiles of eight cells that fire reaches (`Flames.reach`) are solved and looked through, so an empty corner of a box costs memory only; a tile fire has left is cleared.
+  The picture goes by a finer map (`look.glsl`: four cells, and eight): rays leap what holds no flame. Its margin is how far gas goes between two steps, so a longer `STEP` or a higher limit of speed needs a wider one.
+  What stands round a cell is asked once a step (`div.glsl`) and kept for the steps of the pressure, which are the greater part of the price.
+  Drivers make a program ready at its first use: `Flames.warm` uses each once on the way into a world, and a new one belongs there too.
+  Steps are 1/30 s; between two the picture carries the solved gas on by its own speed (`since` in draw.fsh), or the flame stands still in every second frame of 60.
+  It draws before glass, water, clouds and particles and writes depth where it covers a quarter, or they would draw over it. Smoke would end at that depth, and its shadow darken it like a wall in the sun, so smoke is given the world behind the flames (`SceneDepth.bare`), the flames are kept apart as well (`OwnLight`) and the engine lays them
+  among the smoke as two see-through layers (`Matter.Shine`): each ray tells how much smoke it met before either (`FLAMES` in march.csh). With one layer the thin rim of a near flame stood where the far one behind the smoke does, and vanished in a hard edge. The coarse front volume cannot: smoke a metre before a flame and a metre behind are one to it, and fire shone through smoke in patches.
+  A camera feed has flames too: its own `OwnLight`, drawn into its own framebuffer (`FxViews.surface`). The gas is one for all who look, its cells as fine as the nearest eye of the
+  last 2 s needs (`Flames.eyes`): by the eye that asks, a feed far off made the player's flames anew in every frame.
+- What water ends looks wet (`Looks.wet`), so the client gives steam and a hiss only there (`Seen.quenched`): a flame that burns out leaves none.
+- `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
+  On blocks a source shines from each side its flames are on, in the air there and with its whole strength (the game takes the strongest light, not the sum): a lamp in the middle of a wall
+  lights neither the room nor the yard. In smoke it is one light, for smoke takes 64 in all. The game's light loses one a block,
+  and a lamp stands halfway up its wall: grass at the foot of a tall house on fire is dimmer than beside glowstone. That is the game's limit, not a fault of the lamps.
+- Fuel that was poured (`Heat.Fall` LIQUID) is `Stuff.POOL`: its place is air, so ask `Stuff.fits`, never compare the block with the cell's stuff. It runs down from where it lands, a step
+  up at most; how long it burns follows from kg and places. Rain and splashes do not put it out, a block, slab or water in its place does.
+  `Stuff.HOLDS` is what gas passes but fuel lies on (slabs, stairs, lava).
+- A fire beyond a player's chunks is told to them as a short list (`Seen.Far`), so its smoke, and only that, stands on the horizon; within their chunks they see the blocks themselves.
+- `doFireTick` off: nothing is lit and what burns goes out; char stays.

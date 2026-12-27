@@ -10,10 +10,9 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.registry.ModAttachments;
-import ua.zentix.incoming.util.Air;
-import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.util.WorldClock;
-import ua.zentix.incoming.warhead.FuelFires;
+import ua.zentix.base.api.Air;
+import ua.zentix.base.api.WorldClock;
+import ua.zentix.base.api.DustTop;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -26,8 +25,7 @@ import java.util.UUID;
  * Conventional strikes still in the air, per world (rule 10 of the time note: the server defines the state, so a late
  * joiner and a replay seek see what everyone sees). Every event that leaves a client cloud (explosion, bomb entry,
  * vent, collapse dust, air-defence burst) is sent through {@link #send}: the live packet goes out as before and the
- * event is kept with its time, the world air and the ground under it before the crater. Crater fuel fires come from
- * {@link FuelFires}, which keeps and saves them.
+ * event is kept with its time, the world air and the ground under it before the crater.
  * <p>
  * A player receives {@link S2C.StrikeClouds} with everything within each event's packet reach: on login, dimension
  * change and respawn, and after new events, at most once per {@link #SYNC_TICKS} (a Grad salvo sends a few, not one per
@@ -36,7 +34,7 @@ import java.util.UUID;
  * <p>
  * A record leaves when its law's visible life is over by its motion age M ({@link #LIFE_S}: the longest cloud, so a
  * counted jump, an hour or more, clears all), and the oldest leave first beyond {@link #CAP}. The records live in a
- * non-persistent world attachment: a restart drops the clouds still in the air (the crater fires are saved and resent).
+ * non-persistent world attachment: a restart drops the clouds still in the air.
  */
 public final class StrikeClouds {
     /**
@@ -91,14 +89,9 @@ public final class StrikeClouds {
         all.dirty = true;
     }
 
-    /** A crater fire changed ({@link FuelFires}): the next packet carries it. */
-    public static void changed(ServerLevel level) {
-        get(level).dirty = true;
-    }
-
     /**
      * Ground under an explosion point as the client finds it ({@code FarBlasts.overSurface}): the highest first air over
-     * the point and four half-block neighbours, with the client's canopy rule ({@link Terrain#dustTop}); ready chunks
+     * the point and four half-block neighbours, with the client's canopy rule ({@link DustTop#top}); ready chunks
      * only, NaN if none.
      */
     public static float surface(ServerLevel level, Vec3 pos) {
@@ -107,7 +100,7 @@ public final class StrikeClouds {
             int x = (int) Math.floor(pos.x + 0.5 * d[0]), z = (int) Math.floor(pos.z + 0.5 * d[1]);
             LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
             if (chunk == null) continue;
-            double h = Terrain.dustTop(chunk, x, z) + 1;
+            double h = DustTop.top(chunk, x, z) + 1;
             if (!(h <= ground)) ground = h;
         }
         return (float) ground;
@@ -136,19 +129,13 @@ public final class StrikeClouds {
         while (!held.isEmpty() && motion(held.peekFirst().cloud(), now, counted) >= LIFE_S) held.pollFirst();
     }
 
-    /** {@code p}'s packet: every kept cloud and burning crater whose packet reach covers it. */
+    /** {@code p}'s packet: every kept cloud whose packet reach covers it. */
     static S2C.StrikeClouds packet(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
         StrikeClouds all = get(level);
         all.prune(level.getGameTime(), WorldClock.counted(level));
         List<S2C.StrikeClouds.Cloud> out = new ArrayList<>();
         for (Held h : all.held) if (p.distanceToSqr(h.at) < h.reach * h.reach) out.add(h.cloud);
-        for (FuelFires.Burning b : FuelFires.burning(level)) {
-            if (p.distanceToSqr(b.at()) < b.reach() * b.reach()) {
-                out.add(new S2C.StrikeClouds.Cloud(S2C.StrikeClouds.FUEL, b.state().blastTick(), 0, Air.CALM, Float.NaN, b.state()));
-            }
-        }
-        // a crater fire takes no air from the packet (its smoke follows the air now): a fixed one keeps the list unchanged
         // the newest stay when a player has more than a packet holds (the client keeps as many)
         if (out.size() > S2C.StrikeClouds.MAX) out = out.subList(out.size() - S2C.StrikeClouds.MAX, out.size());
         return new S2C.StrikeClouds(List.copyOf(out));

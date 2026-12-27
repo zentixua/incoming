@@ -11,7 +11,7 @@ import ua.zentix.incoming.grid.Districts;
 import ua.zentix.incoming.grid.Outage;
 import ua.zentix.incoming.grid.PowerGrid;
 import ua.zentix.incoming.util.StrikeClock;
-import ua.zentix.incoming.util.WorldClock;
+import ua.zentix.base.api.WorldClock;
 
 import java.util.Locale;
 

@@ -1,0 +1,16 @@
+import java.nio.file.*; import java.util.*; import jdk.jfr.consumer.*;
+/** LongFrames <run> <table.txt>: render-thread samples inside frames over 50 ms, split into busy (thread over 30 ms) and waiting ones, per scene */
+class LongFrames { public static void main(String[] a) throws Exception {
+  String[] h = null; List<long[]> fr = new ArrayList<>(); List<String> sc = new ArrayList<>(); String cur = ""; boolean on = false; String run = Path.of(a[0]).getFileName().toString();
+  for (String l : Files.readAllLines(Path.of(a[1]))) { if (l.startsWith("## ")) { on = l.startsWith("## " + run + " "); if (on) h = l.split(" "); continue; } if (!on) continue;
+    if (!l.startsWith(" ")) { cur = l.substring(0, 8).trim(); continue; }
+    for (String f : l.replace(">50ms:", "").trim().split(" ")) { if (f.isBlank()) continue; String[] p = f.split("@"), q = p[0].split(":")[1].split("/"); long s = Long.parseLong(p[1]); fr.add(new long[]{s, s + Long.parseLong(q[0]) * 1000000L, Long.parseLong(q[2])}); sc.add(cur); } }
+  long off = Long.parseLong(h[3]) * 1000000L - Long.parseLong(h[5]); Map<String,Map<String,Integer>> m = new TreeMap<>(); Map<String,Integer> n = new TreeMap<>(), c = new TreeMap<>(); Map<String,Set<Integer>> hit = new HashMap<>();
+  for (int i = 0; i < fr.size(); i++) c.merge(sc.get(i) + (fr.get(i)[2] > 30 ? " busy" : " waiting"), 1, Integer::sum);
+  try (RecordingFile f = new RecordingFile(Path.of(a[0], "recording.jfr"))) { while (f.hasMoreEvents()) { var e = f.readEvent(); String ty = e.getEventType().getName(); if (!ty.endsWith("MethodSample") && !ty.endsWith("ExecutionSample") || e.getThread("sampledThread") == null || e.getThread("sampledThread").getJavaThreadId() != 1 || e.getStackTrace() == null) continue;
+    var i = e.getStartTime(); long t = i.getEpochSecond() * 1000000000L + i.getNano() - off;
+    for (int k = 0; k < fr.size(); k++) if (t >= fr.get(k)[0] && t < fr.get(k)[1]) { String key = sc.get(k) + (fr.get(k)[2] > 30 ? " busy" : " waiting"); String first = "", what = ""; int d = 0;
+      for (var x : e.getStackTrace().getFrames()) { String s = x.getMethod().getType().getName(); String nm = s.substring(s.lastIndexOf('.') + 1) + "." + x.getMethod().getName(); if (first.isEmpty()) first = nm; if (nm.contains("SwapBuffers")) { what = nm; break; } if (s.startsWith("ua.zentix") && !nm.contains("lambda") && d < 3) { what += (d++ > 0 ? " < " : "") + nm; } }
+      if (what.isEmpty()) what = "game: " + first; if (ty.contains("Native") && !what.contains("Swap")) what = "[native " + first + "] " + what;
+      n.merge(key, 1, Integer::sum); m.computeIfAbsent(key, z -> new HashMap<>()).merge(what, 1, Integer::sum); hit.computeIfAbsent(key + what, z -> new HashSet<>()).add(k); } } }
+  System.out.println("#### " + run); for (var k : c.keySet()) { int N = n.getOrDefault(k, 0); System.out.println("  " + k + ": " + c.get(k) + " frames, " + N + " samples"); m.getOrDefault(k, Map.of()).entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(k.contains("raid") ? 11 : 5).forEach(x -> System.out.printf(Locale.ROOT, "    %4.0f%% %3d in %d frames  %s%n", 100. * x.getValue() / N, x.getValue(), hit.get(k + x.getKey()).size(), x.getKey())); } } }

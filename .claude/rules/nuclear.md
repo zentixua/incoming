@@ -26,13 +26,12 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 - `Detonation.STREAM_CODEC` is frozen (3.1.0): new fields go in `CODEC` (`optionalFieldOf`) and at the end of each
   detonation packet (`NukeDetonation`, `NukeSync`). `Detonation.dayTime` is unread, kept for formats.
 - Settings at burst ride the packet (absent = yes): `Detonation.fires` (`nuclear.fires`, `fires_per_detonation` > 0) off
-  = no fire zone, haze, storm or roar. `Detonation.blockFire` (`doFireTick` at burst, saved `block_fire`) is the one
-  source for server and client: off, the counter ignites nothing (`ScarQueue.budget`); LOD copies take
-  `RuinContext.blockFires(d)` (front copies built under another rule drop at `FrontLods.handOff` and follow `FarLods`);
-  `NukeAfter.realFire` still draws the model storm. Plans carry fire, writes decide. GameTests
+  = no fire zone, haze, storm or roar. `Detonation.blockFire` (`doFireTick` at burst, saved `block_fire`; the rule switched off later puts live fires out and the smoke near the player ends) is the one
+  source for server and client: off, the counter ignites nothing (`ScarQueue.budget`);
+  `NukeAfter.realFire` still draws the model storm. Plans carry what catches, writes decide; LOD copies show no fire. GameTests
   `nuke_flash_firetick_off`/`_on`, `DetonationBlockFireTest`, `NukeAfterBlockFireTest`.
 - Black rain is the smoke parcels' rain-out (`BlackRainModel`, onset on clock M; `BlackRainDepositSeamTest`; falls only
-  under the drawn haze, `blackRainFallsOnlyUnderTheDrawnHaze`); needs fires and `Detonation.rain` (old saves read on,
+  under the drawn haze, `blackRainFallsOnlyUnderTheHaze`); needs fires and `Detonation.rain` (old saves read on,
   gated by the live rule).
 - Client scenarios seed wind from the detonation ID (`NuclearWarhead.SCENARIO`), not `level.random`. Backdated test
   bursts use `NuclearEvents.add(d, level)`.
@@ -41,13 +40,13 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 ## Mushroom, fireball and dust laws (shared with the client render)
 - Rise `CloudModel`: one law for sphere and cloud, top S + (E − S)(1 − e^(−t/τ)), fitted to Wasp 1 kt, Grable 15 kt and
   Glasstone–Dolan table 2.12 for 1 Mt (Nevada heights AGL); ring top and centre never descend (`MushroomModelTest`).
-- The fireball is the mushroom's shape from frame one: cap = sphere (`FireballModel.radius`, `centreHeight`), the ring
-  grows by `rollUp` (numbers move, no image swap). Temperature: Stefan–Boltzmann from luminosity until the second
+- The fireball is the cloud's shape from frame one: cap = sphere (`FireballModel.radius`, `centreHeight`), the ring grows
+  by `rollUp`; the drawn ball fades as it rolls up and cools (`NukeBall.bright`), the engine's cloud is there under it. Temperature: Stefan–Boltzmann from luminosity until the second
   maximum, then cooling (`FireballModel.temperature`). Surface clumps appear at breakaway (`breakawaySeconds`, Brode
   1963), absent before the luminosity minimum (smooth shock, G&D 2.117–2.119).
-- Lifetime `MushroomModel.lifeSeconds` (also `CloudPuffs`, `BlastWall`): (R²/(g·ε))^⅓ (Richardson–Obukhov, ε (est.)),
+- Lifetime `MushroomModel.lifeSeconds` (also `BlastWall`): (R²/(g·ε))^⅓ (Richardson–Obukhov, ε (est.)),
   grows with yield; a fixed count of stabilization times makes 1 kt outlast 15 kt.
-- Water bursts add a hollow column with spray crown to the same volume (`WaterModel.column`); dry bursts compute none.
+- A water burst throws a column as high and wide as `WaterModel` says (`columnHeight`, `columnRadius`, `wetBurst`).
 - Dust and the wall head are one layer (`DustModel`, DESIGN-nuke §6), not fitted curves: wave lofting during the local
   positive phase (`HobBlast` pressure, phase, along-ground share; Gaj and Small 1991 rough-plate u*) plus collapse
   debris (0.6–6 psi).
@@ -56,12 +55,10 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   (`normalPath`, cos α = √`alongGround`); regular reflection's trace outruns the front, so use the slant-range
   increment, stem path in the Mach region. Then heated ground lifts it (`RISE_S`, `TOP_MAX`), bins settle, fines dilute
   over `FINE_S`.
-- `DustModelTest` (15 kt/592 m) holds the observed tops and darkness times (Rosenblatt; Fujii in Hersey); the pall slot
-  is held as long as the pall is visible. `(est.)` in `DustModel` is the Hiroshima fit (debris load with `FINE_S`,
+- `DustModelTest` (15 kt/592 m) holds the observed tops and darkness times (Rosenblatt; Fujii in Hersey); `(est.)` in `DustModel` is the Hiroshima fit (debris load with `FINE_S`,
   `STEM_*`, `RISE_S`, `TOP_MAX`, `TOP_C`, heating share, lapse rate, entrainment, `lifted` as dynamic-pressure impulse).
-- Stem dust `StemDust` comes only from wave dust (from `stemFrom`, ∛(Y/15) scaled for airbursts); airburst stems may
-  never reach the cap (NRC 1985 p. 22).
-- Haze is fire smoke parcels (`SmokeParcels`, laws in javadoc), the same in Java, `pall.glsl` and `startSeconds`.
+- Stem dust is only the wave's dust, drawn in by the rising cloud; airburst stems may never reach the cap (NRC 1985 p. 22).
+- Haze is fire smoke parcels (`SmokeParcels`, laws in javadoc), for the camera and the engine (`NuclearHaze`).
 - `FlashLight.temperature` is the escaping brightness temperature: never use it for energy or injury (DESIGN-nuke §6).
 - `FlashPyrolysis` bounds pyrolysis volatiles by bed load and moisture (no opaque billow at the crosshair).
 - `ReentryGlow`: Allen–Eggers speed, drag power × luminous efficacy (`ReentryGlowTest`); the wake fades by real quench
@@ -105,7 +102,7 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   `NuclearEvents.motion`/`seconds`, past values `motionAt`/`secondsAt` from `util/StrikeHistory`; client
   `Active.motionTicksAt`/`clockTicksAt`. The show ends at `NukeClock.SHOW_S` or the first counted jump
   (`NuclearEvents.endShows`); blend end is an anchor (`rampRate`): a later k never moves the past.
-- World clocks (`util/WorldClock` javadoc): `now` (every jump: doses, grid), `rateClock`, `pace` (k ≥ 1), per dimension
+- World clocks (`base/api/WorldClock` javadoc): `now` (every jump: doses, grid), `rateClock`, `pace` (k ≥ 1), per dimension
   `counted` (nobody awake; held during a front, `NuclearStrikes.frontCrossing`, then counted only if still nobody awake,
   else unseen, `AirAwakeJumpProbeGameTests`; strikes born then take it, dropped if seen, `heldSeen`) and `unseen`. Awake
   is noted at `ServerTickEvent.Pre` (vanilla wakes sleepers in the skip). Fixed-time dimensions count no jumps. `/time
@@ -130,14 +127,3 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   ruins there are written (`ScarQueue.ruinsPendingAround`), at most `GIVE_UP_TICKS`: front LOD copies skip its loaded
   chunks, and a chunk released at the burst could unload first and get ruins and its LOD after the wave (GameTests
   `dh_front`, `nuke_ground_ruins`).
-
-## Dust source material (`nuclear/material/`)
-- Server cells: 64 blocks out to optical depth 1 at 1 s, 256 out to 0.05 (presentation keeps its own thresholds). A cell
-  closes 200 ticks before the front reaches its nearest ground point; surveys continue after the detonation.
-- Class by column plurality (ties: water, sand, soil, hard); unread cells take a 1/d² vote of the 8 nearest closed
-  centres (`MaterialMap.Nearest`). Ground-zero wetness: origin block, surveyed ground, soil.
-- `NuclearEvents` keeps the UUID across the detonation (open: birth samples, observations, frontier tick; finished:
-  packed cells); a malformed entry is isolated; a worker failure publishes the uniform seed.
-- Checkpoints stand alone; four cells per byte, byte runs when smaller; 64 KB per framed packet (an incompressible
-  330,870-cell airburst needs 82,718 B). Cold delivery nearest first, in parts rate-limited per viewer
-  (`MaterialDelivery`).

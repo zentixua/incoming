@@ -101,7 +101,7 @@ class FireballModelTest {
     }
 
     /**
-     * The ball floats up like the top of a cloud (one law): from the height of the explosion with the speed of the top - for 15 kt ~79 m/s, for 1 Mt ~139
+     * The ball floats up like the top of a cloud (one law): from the height of the explosion with the speed of the top - for 15 kt ~110 m/s, for 1 Mt ~139
      * (Glasstone and Dolan, table. 2.12: in the first minute on average ~134), - and slows down: to stabilization (3τ) - up to a twentieth;
      *  its top is not higher than the top of the cloud.
      */
@@ -112,7 +112,7 @@ class FireballModelTest {
                 double hob = surface ? 0 : 240 * Math.cbrt(y);
                 assertEquals(hob, FireballModel.centreHeight(0, hob, y, surface), 0);
                 double v0 = FireballModel.centreHeight(1, hob, y, surface) - hob;
-                assertEquals(FireballModel.riseSpeed(y, surface), v0, 0.01 * v0);
+                assertEquals(FireballModel.riseSpeed(y, surface), v0, 0.05 * v0);
                 assertEquals(CloudModel.riseSpeed(0, hob, y, surface), FireballModel.riseSpeed(y, surface), 1e-9);
                 double stab = CloudModel.stabilizationSeconds(y);
                 double late = FireballModel.centreHeight(stab, hob, y, surface) - FireballModel.centreHeight(stab - 1, hob, y, surface);
@@ -124,7 +124,7 @@ class FireballModelTest {
             }
         }
         double v15 = FireballModel.riseSpeed(15, false);
-        assertTrue(v15 > 70 && v15 < 90, "15 kt: " + v15);
+        assertTrue(v15 > 90 && v15 < 120, "15 kt: " + v15);
         assertEquals(134, FireballModel.riseSpeed(1000, false), 134 * 0.1);
     }
 

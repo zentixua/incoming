@@ -1,78 +1,65 @@
-# Nuclear mushroom and fireball render
+# Nuclear cloud and fireball
 
-Design notes behind the client mushroom render (`client/nuclear/MushroomField`, `NukeRenderer`, `NukeExposure`,
-`shaders/include/mushroom.glsl`, `mush*` in `fx_pall.glsl`). The working rules are in `.claude/rules/nuclear-client.md`;
-the laws (rise, fireball, lifetime, stem dust) are in `nuclear/model/` and `.claude/rules/nuclear.md`.
+What draws a nuclear burst and why it is made so. The working rules are in `.claude/rules/nuclear-client.md`; the laws (rise,
+fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the engine is `matter-engine.md`.
 
-## Look and light
-- The mushroom is a volume in the pall pass (`fx_pall`); laws `MushroomModel`, `BlackBody`, `CloudModel` (`nuclear.md`).
-  Table `MushroomField`; shader `include/mushroom.glsl` + `mush*` in `fx_pall.glsl`; Java law copies checked by
-  `MushroomGlslTest`. Billows: noise channel B domes; stem: R-channel patches. Water column: smooth-minimum union.
-- The jet hollow (`MUSH_HOLLOW_*`) is subtracted by smooth maximum, only removing matter
-  (`MushroomGlslTest.capRollKeepsRimAndBounds`). Edge mixing `MushroomModel.edgeShare`.
-- Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.bin`, `tools/bake_fx`: Mantaflow hot-gas bubble);
-  it follows the rise in fireball radii (`surfaceRise`, one pattern for all yields) and gives way to billows `SKIN`
-  during rollup. The bake uses a 1 m sphere: Mantaflow buoyancy is per cell, a 200 m one does not rise.
-- Fireball light on its surroundings is a Lambertian sphere at black-body brightness (`MushroomModel.light`, L·R²/d²) on
-  stem, skirt, column, particles (`FxLights`), world (`MushroomField.balls`), glare (`NukeRenderer.fireballs`), amber
-  sky (`NukeSky.amber`; glare uses weather at burst, `Detonation.visibility`, `ThermalModel.transmittance`), dust, pall
-  and Wilson cloud (`CloudPuffs.pallLight`). It stays in frame measure (real brightness, beam through dust e^(−τ));
-  capping it to on-screen sphere brightness kills the night haze glow and the day orange ground light.
-- Matter cannot exceed screen white: at pall ray end overbrightness becomes pixel coverage (cover·L) added over what is
-  behind; transmittance stays real. Otherwise a sphere in distant haze is a pale patch in the day sky.
-- Emission (`mushAt` → `emitted`) gets fireball exposure and a film curve (presentation; `NukeExposure` ↔
-  `mushBallGain`, `mushFilm*`, constants and fit in `NukeExposure` javadoc): exposed for the visible surface (cap-edge
-  temperature, not core), only while the sphere is a sphere. The ring share (`filmShare`) hands over to the `pallShown`
-  path only once the surface through air is dimmer than a few noon whites (`filmShare(roll, lit)`: above ~50 kt rollup
-  precedes cooling; `NukeExposureTest.bigCapsDoNotBlowTheFrameAgainAtRollup`). Blend finished images, never emission.
-- Shader and its Java copy (`NukeExposure.pixel`) are edited together: `shaderBlocksAreWhatTheJavaCopyModels` compares
-  whole `fx_pall` blocks, `silentShaderEditsFailTheCheck`, `rolledCapIsComposedAsBeforeThroughHaze`,
-  `fireballKeepsItsPatternFromOneToFiveSeconds`.
-- `mushBallCap` (≤ on-screen sphere, then L·R²/d²) only for the Wilson shell (else a white disk at 0.5–1 s) and
-  glare/veil (`NukeExposure.capShown`). Droplet phase near the sphere averages its disc (`hgDisc`): a point peak makes
-  the shell outshine the sphere.
-- Flash frame `NukeFlash.overexposed` (DESIGN-nuke §6); eye veil from the pulse maximum. Volume noise is prepared at
-  world entry (`IncomingClient.login`), because `/incoming nuke now` gives no warning. Day world shadow:
-  `fx_mush_shadow`.
+## The cloud
+- Cap, ring, stem, the dust drawn into it, the smoke of the fires and a water column are matter in the engine's solved air,
+  at life size: cells grow to 512 m (`docs/design/matter/`), so a cap of some kilometres is some thirty cells across, wherever it is seen
+  from (`Mushroom.cell`: a tenth of its radius, so the young cap is round too; with twice as many cells the grown one falls apart). Nothing
+  tells the cloud its shape: wind, a hill, a neighbouring burst or the fires' smoke meet it in the same air.
+- `matter/source/Mushroom` gives the causes; their sizes are measured on film of Grable (15 kt at 160 m, 7 to 30 s) and Dog (21 kt at 432 m):
+  - **Lift.** The engine's air has one density and one stability; real air thins with height and the cloud's own water warms
+    it, so the ball's heat alone would carry it two to three times lower. The missing lift comes from the balance of a rising
+    ball (Turner 1973) that must climb as the measured clouds did (`CloudModel`); it is given in the
+    cloud's own ring.
+  - **Air for thin air.** A real cloud widens as the air thins; in the engine that share comes in as air.
+  - **NO₂** of the ball, brown in and through the light; **drops** of the air taken in, which whiten the outside in 1–2 min
+    (`MushroomModel.capDrops`, DESIGN-nuke §1.3), born in the cap's middle once it has risen (DESIGN-nuke §1.3), over land three quarters of them soot, soil and gas, grey brown (`CAP`, `FOUL`, presentation); **soil** by its share of a surface burst's, and the
+    **stem's** dust under a ball that passed over the ground: a column that grows from the ground after the cap, 1.7 times as fast (`CLIMBS`), a sixth of the cap wide (`SLIM`), up to the foot of the bell, whose brown its dust would bleach,
+    thinner under a higher burst. Given at the ground alone, it came up as separate puffs in coarse cells;
+    the **bell** under the cap, a second, smaller one of the same motion (`bell`): NO₂ of the air round a ball that the ground threw back; none from 1.4 ball radii up (`touches`). Its gas is given up to the cap (`NECK`): on film the neck between them is .8 of the bell across;
+    the **bank** of hot dust heaps round the foot (`bank`), where the wave's own dust is an even sheet.
+  - **Light** of the core that the cap rolls round (`Mushroom.shine`): the folds shut it in by some twenty seconds at 15 kt (`OPENS`), or it lights the second cap like another blast. Its colour is of matter no cooler than 2100 K (`ORANGE`, presentation): as cool as the law has it, the slit was dull pink by day where film of Grable has it bright orange, at 12 and 18 s and not at 30.
+  - **Water** when the burst is on or low over water: `WaterModel`'s height and width by the law of every water blast
+    (`WaterBlast.thrown`).
+- The cap is made of lobes with creases between them, as on film of Grable at 12 to 30 s: a ring that rises comes apart round itself (Widnall 1974). In cells of a fifth of its radius the air
+  does not do it by itself, so the motion its law gives it is that of a lobed body (`force.csh` `lobe`, `MatterEngine.lobes`: from one radius of rise to two and a half), turned another way in
+  each cloud. Smooth, it was one dome under even knobs, "cotton wool", whatever the light.
+- For the first second its gas and soil are given within the ball, which starts at the burst's height (`Mushroom.inside`, `Rise.high`): what stood out over it was a black ring round the fire.
+- A high burst's stem starts apart from the cloud, with clean air between them, and comes up to it later; from three ball radii up there is none.
+- Finer cells are asked for a third of its radius round the cloud as well (`Mushroom.fine`, `ROOM`): the top rises 25 m in a step, and in the coarse cells above it was a flat slab over the cap till finer ones came.
+- `NuclearHaze` gives each burning place's soot and heat; columns, their merging and the smoke's top are the flow's. Fire
+  whirls are turning air. `FireStorms` gives the fires to the engine as lamps, so their smoke glows from below.
+- Life size and time are judged without the game first: `strikeLab` (`LabMushroom`, `LabStorm`).
 
-## Render details
-- Far clip is `renderDistance × 4`: sphere and sky beyond are compressed (`NukeRenderer`).
-- Slots (`MUSHROOMS`) go by screen share: `MushroomField.body` bounds each part by an octagonal prism around the drifted
-  axis over its own heights, `screen` measures the union of the parts' near-cut silhouettes through the layer's
-  eye-relative view-projection (bob, zoom) row by row, retention `KEEP` (`HELD` per view); shadow-only ones fill what is
-  left (`describe` lists slots in `SCENARIO shot … nuke:`). Summed part areas overcount and misrank; square boxes let a
-  diagonal corner enter the view 90° off axis; a whole-shape box ranked by angle starves the centre mushroom
-  (`MushroomSlotsTest`).
-- The table epicentre is (x, z, ground y) like the pall slot: shaders read `t0.xzy`.
-- The stem has no floor (a floor clears ground below the horizon): world depth ends rays; outdoor air only
-  (`pallOpenHere`). Light/shadow paths end 5 % of height under ground zero, `mushTauOf` adds the stem below
-  (`MushroomStemFloorTest`, `tools/mushroom_stem_floor_gl.py`).
-- Sun depth from the mean field flattens the cap: the nearest 0.75 tile uses real billows (`mushSunTau`). Eye depth for
-  skylight is ray-traversed (`gTauEye`). Empty steps need frame jitter.
-- Fire under the mushroom comes from `FireStorm.meanFlame`, not the haze table (that has no water: orange over sea).
-- Distant mushroom: Koschmieder (`pallAir`), L = T·L_cap + (1 − T)·airlight, cap opacity whole. Airlight
-  (`pallAirLight`) is vanilla's sky along the pixel without sun, moon and stars (`getSkyColor`, `FxLayer.fogColor`).
-  Never sample the frame: it carries the sun and nearby blocks into the cap. Alpha is matter transmittance only
-  (`hazeNeverShowsWhatLiesBehindTheCap`, `opaqueCapNeverShowsTheSunNorItsNeighbours`). Haze thins with altitude, rain
-  and storm do not (the cap is invisible in a thunderstorm).
-- Cap matter: droplets and NO₂, no colour clock (`capDrops`/`capNo2`, DESIGN-nuke §1.3); soil adds gray `CAP_DUSTY` only
-  if the sphere touched land; delta-Eddington. Outside ochre, transmitted reddish brown, reflected never reddish brown
-  (`MushroomFieldTest`). Trough walls use hemispheric-mean closure (`mushWallR`, Toon et al. 1989): Eddington R∞ < 0 at
-  ω' < 1/(4 − 3g'). Steam mixes by extinction-weighted ω' (`STEAM_SHARE`), never screen blending.
-- Stem and skirt are local dust (`NukePall.DUST`; stem table built in background). Ground under them is the layer top
-  (`MushroomField.groundUnder`, e^(−2kτ)), not bare ground; sun on pall under the cap passes its shadow map
-  (`pallSunAt`). A gray stem by day is cap shadow. Stem jets rise with `MushroomModel.stemRise`; storm smoke top under
-  the mushroom is `PallField.hazeTop`, storm columns rise to it in pall too (`FireStorms.slot`).
-- Stem foot inflow (`MushroomField.foot` ↔ `mushFoot*`, `MushroomGlslTest.footMatchesJava`): corner flow ψ = x·z; band
-  top/√(1 + (h/top)²), layer + inflow = σ/(1 + (h/top)²) (no step at carpet top), tapering into the wall by `footMerge`;
-  inflow share `DustModel.stemShare` is band width, not density; no carpet dust above the inflow front; stem and inflow
-  are one dust (`mushDense`). Never truncate the band by density: a flat-topped "cartridge case" ledge appears. Inflow
-  light is shared with the carpet via prepass `fx_pall_foot` (raw HDR), constants via `mushLoad`; separate stem lighting
-  makes a bluish bell. `FootColumn` subtracts dust above the band edge so hills are not shadowed (`FootColumnTest`).
-  Flow map `carpetFlow`: two half-cycle offset segments (Vlachos 2010), displacement ≤ ⅓ tile. `StemFootTest` (no steps
-  or voids; unchanged above merge) holds the slope bounds. Planar corner and height decay (est.).
-- Rays stop past 12 dust optical depths along the ray (`pallClip`, `PallEyeTau`), never closer than half a billow tile
-  (the eye may sit in a gap); an eye-local 12/σ cutoff hides the mushroom under thin dust. Mushrooms ignore the cutoff;
-  pall OFF never cuts.
-- Texel 12: `frame` writes churn to w, `fire` writes rgb keeping w. Churn is a function of detonation age, never
-  accumulated (seek and late entry match).
+## The fireball
+- `NukeBall` (law) and `fx/layer/NukePass` (`fx_nuke_ball`, `fx_nuke`): the ball before it has rolled up, then only its light.
+  The cloud is in the engine from the first second and shows as the ball dims (`NukeBall.bright`).
+- Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.bin`, `tools/bake_fx`: Mantaflow hot-gas bubble); it
+  follows the rise in ball radii (`surfaceRise`, one pattern for all yields). The bake uses a 1 m sphere: Mantaflow buoyancy
+  is per cell, a 200 m one does not rise.
+- Its light is a Lambertian sphere at black-body brightness (`MushroomModel.light`, L·R²/d²) on the world (`NukeBall.balls`),
+  the engine's matter, particles (`FxLights`), glare (`NukeRenderer.fireballs`), amber sky (`NukeSky.amber`; glare uses the
+  weather at the burst) and the Wilson cloud. It stays in frame measure; capping it to the on-screen ball's brightness kills
+  the night haze glow and the day orange ground light.
+- The ball gets fireball exposure and a film curve (presentation; `NukeExposure` ↔ `nukeBallGain`, `nukeFilm*`): exposed for
+  the visible surface. 15 kt is white to ~2 s, then yellow and orange. No handover to the frame's own exposure: the curve ends in it, where the ball is dimmer
+  than white, and a handover made the fading ball brighter for a moment. Blend finished images, never emission.
+- The ball burns to 8–9 s of 15 kt, as on film of Grable (presentation). It is shown between its skin's temperature and its core's (`NukeBall.SKIN`): the fire shows between the
+  knobs. The crust grows down from the top, the bottom glows last (`ballPattern`, `nukeBallLeft`), and as the ball gives way, gas too cold to shine is left to the cloud. The light on
+  the world stays the skin's (`FlashLight.source`).
+- Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin is dark rust brown while the cap is a
+  ball, as on film of Grable, pale once it has rolled up (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): 15 kt all brown to 6 s, half at 9 s, pale from 12 s.
+- Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
+  haze is a pale patch in the day sky.
+- `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil
+  (`NukeExposure.capShown`). Droplet phase near the ball averages its disc (`hgDisc`): a point peak makes the shell outshine
+  the ball.
+- Flash frame: `NukeFlash.overexposed` (DESIGN-nuke §6); eye veil from the pulse maximum.
+
+## Air and distance
+- Far clip is `renderDistance × 4`: ball and sky beyond are compressed (`NukeRenderer`).
+- Distant ball: Koschmieder, L = T·L_ball + (1 − T)·airlight, airlight being vanilla's sky along the pixel without sun, moon
+  and stars (`getSkyColor`, `FxLayer.fogColor`). Never sample the frame for it: it carries the sun and nearby blocks. Haze
+  thins with altitude, rain and storm do not (the cap is invisible in a thunderstorm).

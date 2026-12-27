@@ -26,62 +26,6 @@ import java.util.function.IntBinaryOperator;
 public final class Terrain {
     private Terrain() {}
 
-    /** Vanilla Overworld sea level (water through 62, first air above 63): level-free laws and a client before the server's word. */
-    public static final int VANILLA_SEA = 63;
-    /** Client level the server's sea level belongs to ({@link #seaFromServer}); weak, so a closed world is not retained. */
-    private static java.lang.ref.WeakReference<Level> seaOf = new java.lang.ref.WeakReference<>(null);
-    private static volatile int seaFromServer = VANILLA_SEA;
-
-    /**
-     * The world's sea level, first air above still sea water: the server reads its generator (flat worlds −63, a
-     * pack's noise settings their {@code sea_level}), a client what the server sent for its current level
-     * ({@code S2C.SeaLevel}, {@link #VANILLA_SEA} until it arrives). Not {@code Level.getSeaLevel}: always 63 in 1.21.1.
-     * Every height the mod measures above sea level in a world starts here ({@code SeaLevelTest}).
-     */
-    public static int sea(Level level) {
-        if (level instanceof ServerLevel server) return server.getChunkSource().getGenerator().getSeaLevel();
-        return seaOf.get() == level ? seaFromServer : VANILLA_SEA;
-    }
-
-    /** Client: the server's sea level for {@code level} (packet handler, client thread). */
-    public static void seaFromServer(Level level, int y) {
-        seaFromServer = y;
-        seaOf = new java.lang.ref.WeakReference<>(level);
-    }
-
-    /**
-     * Ticks between repeats of {@code S2C.SeaLevel} to every player: a Flashback recording started mid-session holds the
-     * value within this time, whatever its snapshot keeps (5 bytes per player each 30 s).
-     */
-    public static final int SEA_RESEND = 600;
-
-    /**
-     * Tells a player the sea level of the level they are in: login, dimension change, respawn and every
-     * {@link #SEA_RESEND} ticks. Not from a Flashback replay server: its viewers get the recorded value, and the replay
-     * server's own level is not the recorded world.
-     */
-    public static void sendSea(net.minecraft.server.level.ServerPlayer player) {
-        if (ua.zentix.incoming.compat.FlashbackReplay.isReplay(player.server)) return;
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new ua.zentix.incoming.net.S2C.SeaLevel(sea(player.serverLevel())));
-    }
-
-    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) {
-        if (e.getServer().getTickCount() % SEA_RESEND != 0) return;
-        for (net.minecraft.server.level.ServerPlayer p : e.getServer().getPlayerList().getPlayers()) sendSea(p);
-    }
-
-    public static void onLogin(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) sendSea(p);
-    }
-
-    public static void onChangeDimension(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) sendSea(p);
-    }
-
-    public static void onRespawn(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) sendSea(p);
-    }
-
     /**
      * Chunk loaded and ready: server uses {@code getChunkNow}, not {@code hasChunk}/{@code isLoaded}
      * (also true for still-loading chunks, whose reads wait for loading).
@@ -197,36 +141,6 @@ public final class Terrain {
             return chunk == null ? level.getMinBuildHeight() : chunk.getHeight(type, x & 15, z & 15) + 1;
         }
         return level.getHeight(type, x, z);
-    }
-
-    /**
-     * Top block of a column that dust lies on and blasts stand over, in a chunk already in hand: the
-     * {@code MOTION_BLOCKING} top, but under a canopy the first solid below the leaves (permeable foliage does not
-     * stand in for the forest floor). The client's blast clouds and the server's record of them read the same column.
-     */
-    public static int dustTop(LevelChunk chunk, int x, int z) {
-        int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
-        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, top, z);
-        return belowCanopy(top, chunk.getMinBuildHeight(), canopy(chunk.getBlockState(p)), y -> {
-            var s = chunk.getBlockState(p.setY(y));
-            return !Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(s);
-        });
-    }
-
-    /**
-     * A canopy block over the ground where dust lies: leaves ({@code minecraft:leaves}, or a leaves block a mod left
-     * untagged). One rule for the client chunks and every LOD source's columns.
-     */
-    public static boolean canopy(net.minecraft.world.level.block.state.BlockState state) {
-        return state.is(net.minecraft.tags.BlockTags.LEAVES) || state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock;
-    }
-
-    /** Pure column operation: a full solid is a surface regardless of what it was built for. */
-    public static int belowCanopy(int top, int bottom, boolean leaves, java.util.function.IntPredicate permeable) {
-        if (!leaves) return top;
-        int y = top;
-        while (y > bottom && permeable.test(y)) y--;
-        return y;
     }
 
     /** Surface-height source, precise to coarse; {@link #estimate} takes the first allowed one. */

@@ -59,4 +59,16 @@ class ClientLodBatchesTest {
         assertFalse(VoxyIngest.backlogged(VoxyIngest.INGEST_HALT_SECTIONS));
         assertTrue(VoxyIngest.backlogged(VoxyIngest.INGEST_HALT_SECTIONS + 1), "behind even by LSS's measure");
     }
+
+    /** The load is of the time since the last measure alone, and none is told where that is too short or holds the quiet before. */
+    @Test
+    void theLoadIsOfTheLastHalfSecond() {
+        ClientLodBatches client = new ClientLodBatches();
+        long s = 1_000_000_000L;
+        assertEquals(-1, client.load(10 * s, 5 * s, 4), "nothing to measure from");
+        assertEquals(-1, client.load(10 * s + s / 10, 5 * s + s / 5, 4), "too soon");
+        assertEquals(75, client.load(11 * s, 8 * s, 4));
+        assertEquals(-1, client.load(60 * s, 20 * s, 4), "a quiet minute");
+        assertEquals(100, client.load(61 * s, 24 * s, 4));
+    }
 }

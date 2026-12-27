@@ -1,0 +1,68 @@
+#include common
+#include cells
+#include vel
+#include body
+// Buoyancy, weight of dust, vorticity confinement, pull of the world wind, the mixing of its lowest air and the change of its eddies; the sources' push follows (push.csh).
+layout(rgba16f, binding = 0) uniform image3D O;
+layout(binding = 2) uniform sampler3D S;
+layout(binding = 3) uniform sampler3D W;
+layout(binding = 4) uniform sampler3D S2;
+uniform float LOAD;     // weight of thrown grains over the air's, by their extinction, m
+uniform float MIXES;    // STIRRED from now on
+uniform vec4 ROLL[8];   // round clouds that rise (MatterEngine.whole), two each: middle and radius; how fast it widens, rises and grows in half its height, m/s, and that half height in w. Radius 0: no more
+uniform vec4 PARTS, TURNS;      // how far each of them has come apart into lobes, 0 to 1, and which way they stand, radians
+uniform float ROLLS;    // how much of its own law's motion such a cloud takes on in the time it rises by its radius
+uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
+vec3 h = vec3(0);
+vec4 wF(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(W, tex(b, n), 0); return texelFetch(W, tex(bi, clamp(q, -1, 16)), 0); }
+vec3 conf(ivec3 q) {
+    vec3 g = vec3(wF(q + ivec3(1, 0, 0)).w - wF(q - ivec3(1, 0, 0)).w, wF(q + ivec3(0, 1, 0)).w - wF(q - ivec3(0, 1, 0)).w, wF(q + ivec3(0, 0, 1)).w - wF(q - ivec3(0, 0, 1)).w);
+    return FORCE.x * h.x * cross(g / (length(g) + 1e-4), wF(q).xyz);
+}
+// Air in and round a cloud that rises as one ring: Hill's vortex inside, what flows round a ball outside. xyz: m/s beside the air it is in, w: its share.
+const float EGG = .18;                      // a rising round cloud is narrower above its middle by this share of its radius and wider under it (est., by film)
+// A ring that rises comes apart into lobes with creases between them (Widnall 1974); in cells this large the air does not do it by itself, and the cap was a smooth dome under even knobs.
+const int LOBES = 16; const float LOBED = .28;       // over the ball, one of them its crown; and how far they stand out and the creases go in, of its radius (est., by the outline of film of Grable at 18 s)
+float lobe(vec3 n, float turn) {
+    float best = -1.;
+    for (int k = 0; k < LOBES; k++) {
+        float l = float(k), y = clamp(1. - 2. * l / float(LOBES - 1) + (k > 0 ? .06 * sin(5.1 * l + turn) : 0.), -1., 1.), a = 2.39996 * l + .5 * sin(7.3 * l + turn) + turn;      // even over the ball, then a little uneven
+        best = max(best, dot(n.xz, sqrt(1. - y * y) * vec2(cos(a), sin(a))) + n.y * y - .025 * (1. + sin(3.7 * l + turn)));
+    }
+    return clamp(1. - (1. - best) * 10., -1., 1.);
+}
+vec4 roll(vec3 x, int i) {
+    vec4 at = ROLL[i], to = ROLL[i + 1]; if (to.y <= 0.) return vec4(0); vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q); if (PARTS[i / 2] > 0. && r > .01 && r < 4. * (1. + LOBED) * (1. + LOBED)) { q /= 1. + LOBED * PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); r = dot(q, q); } if (r >= 4.) return vec4(0); vec3 v;
+    if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
+    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); }
+    v.xz *= at.w / to.w * egg;
+    // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
+    v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * (1. - smoothstep(2., 4., r)));
+}
+void main() {
+    cell(); if (none() || covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = whole(bi, t, texelFetch(A, t, 0)); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
+    vec4 s = texelFetch(S, t, 0), s2 = texelFetch(S2, t, 0); u.w = 0.; float m = clamp((s.x + s.y + s.z + s2.x + s2.y) * h.x * 40., 0., 1.);
+    for (int a = 0; a < 3; a++) {
+        if (only >= 0 && a != only) continue;
+        if (a4[a] <= 0.) { u[a] = 0.; continue; }
+        ivec3 e = ivec3(0); e[a] = 1; vec3 x = vec3(c) + .5; x[a] -= .5; x = pos(bi, x);
+        if (FORCE.x > 0.) u[a] += DT * .5 * (f[a] + conf(c - e)[a]);
+        if (a == 1) {
+            // air full of grains falls as they do: the more they outweigh it, the closer to free fall
+            vec4 s1 = texelFetch(S, t - e, 0); float load = LOAD * .5 * (s2.y + texelFetch(S2, t - e, 0).y);
+            u.y += DT * (.5 * (s.w + s1.w - FORCE.y * (s.y + s.z + s1.y + s1.z)) - 9.81 * load / (1. + load));
+        }
+        vec3 turn, air = mean(x, h, MIXES), w = air + gust(x, h.x, turn);
+        // the air that is mixed has the new wind now, not as slowly as air returns to it
+        u[a] += air[a] - mean(x, h)[a] + turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
+        // inside one of them the air is that one's alone: a smaller cloud that follows under a large one held its middle back, and the top sank in
+        for (int i = 0; i < 8 && ROLL[i].w > 0.; i += 2) {
+            vec4 to = roll(x, i); if (to.w <= 0.) continue;
+            for (int j = 0; j < 8 && ROLL[j].w > 0.; j += 2) if (j != i && ROLL[j + 1].y > 0.) { vec3 q = (x - ROLL[j].xyz) / vec3(ROLL[j].w, ROLL[j + 1].w, ROLL[j].w), o = (x - ROLL[i].xyz) / vec3(ROLL[i].w, ROLL[i + 1].w, ROLL[i].w); if (dot(o, o) > dot(q, q)) to.w *= smoothstep(1., 2., dot(q, q)); }
+            u[a] += (air[a] + to[a] - u[a]) * to.w;
+        }
+        u[a] = clamp(u[a], -400., 400.);
+    }
+    if (only >= 0) { vec4 o = imageLoad(O, t); o[only] = u[only]; u = o; }
+    imageStore(O, t, unrounded(u, t));
+}

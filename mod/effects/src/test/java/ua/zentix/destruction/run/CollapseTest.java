@@ -1,0 +1,602 @@
+package ua.zentix.destruction.run;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import ua.zentix.destruction.law.Buildings;
+import ua.zentix.destruction.law.Opening;
+import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Stuffs;
+import ua.zentix.destruction.law.Town;
+
+class CollapseTest {
+    @BeforeAll
+    static void physics() {
+        Physics.load(Path.of(System.getProperty("jolt")));
+    }
+
+    static int box(Collapse c, int x0, int y0, int z0, int x1, int y1, int z1) {
+        int n = 0;
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) if (c.remove(x, y, z, 0, 1, -3, false)) n++;
+        return n;
+    }
+
+    /** What the lists of changes add up to. */
+    static final class World {
+        final Set<Long> gone = new HashSet<>(), lies = new HashSet<>();
+        int most, bits;
+
+        void take(Collapse c) {
+            for (int b : c.left) if (!lies.remove(Town.key(c.cellX(b) - c.x0, c.cellY(b) - c.y0, c.cellZ(b) - c.z0))) gone.add(Town.key(c.cellX(b) - c.x0, c.cellY(b) - c.y0, c.cellZ(b) - c.z0));
+            for (Collapse.Rest r : c.rests) assertTrue(lies.add(Town.key(r.x() - c.x0, r.y() - c.y0, r.z() - c.z0)), "two blocks in one cell");
+            most = Math.max(most, c.pieces.size());
+            bits += c.crumbs.size();
+            c.taken();
+        }
+    }
+
+    static World run(String name, Collapse c) {
+        World w = new World();
+        w.take(c);
+        int k = 0;
+        long worst = 0, at = System.nanoTime();
+        for (; k < 60 * 60 && c.active(); k++) {
+            long t = System.nanoTime();
+            c.step();
+            worst = Math.max(worst, System.nanoTime() - t);
+            w.take(c);
+        }
+        double all = (System.nanoTime() - at) / 1e6;
+        System.out.printf("%-26s %.1f s long, %4d gone, %4d lie, %4d bits, %4d pieces at most; %.0f ms (frame %.0f, physics %.0f, pieces %.0f), worst step %.1f ms%n", name, k / 60.0, w.gone.size(),
+                w.lies.size(), w.bits, w.most, all, c.nsFrame / 1e6, c.nsPhysics / 1e6, c.nsPieces / 1e6, worst / 1e6);
+        assertFalse(c.active(), "still running after a minute");
+        return w;
+    }
+
+    @Test
+    void theEndOfABlockComesDown() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, 0, 0, 0, 5, 7, 11);
+        c.close();
+        World w = run("flats, two lower storeys", c);
+        assertTrue(w.gone.size() > 1200 && w.lies.size() > 150);
+        for (long k : w.gone) assertTrue((k >> 40) - 4096 < 24, "the far end stands");
+        c.free();
+    }
+
+    /** A slab nine wide on one post, over flat ground. */
+    private static Collapse slab() {
+        return new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || x == -1 && z == 4 && y <= 16 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+    }
+
+    /** A hollow box, five wide. */
+    private static Hull craft(Stuff of) {
+        return new Hull((x, y, z) -> x > 100 && x < 104 && y > 0 && y < 4 && z > 0 && z < 4 ? Stuff.AIR : of, 100, 0, 0, 5, 5, 5, 1);
+    }
+
+    @Test
+    void aCraftUnderASlabIsCrushed() {
+        int boards = crushed(Stuffs.BOARDS), metal = crushed(Stuffs.METAL);
+        System.out.println("craft under a slab: broken of 98: boards " + boards + ", metal " + metal);
+        assertTrue(boards > 60 && metal < boards * 3 / 4, boards + " boards, " + metal + " metal");
+    }
+
+    private static int crushed(Stuff of) {
+        Collapse c = slab();
+        c.open();
+        box(c, -1, 0, 4, -1, 13, 4);
+        c.close();
+        Hull h = craft(of);
+        Vector3f given = new Vector3f(), where = new Vector3f();
+        int broken = 0, first = -1;
+        for (int t = 0; t < 1200 && c.active(); t++) {
+            h.place(2, 0, 2, new Quaternionf(), 0, 0, 0);
+            c.hulls(java.util.List.of(h));
+            for (int i = 0; i < 3; i++) c.step();
+            if (h.given(given, where) && first < 0) {
+                first = t;
+                assertTrue(given.y < 0, "pushed " + given);
+            }
+            broken += h.broken.size() / 3;
+            for (Collapse.Rest r : c.rests) assertFalse(h.full(r.x() + .5f, r.y() + .5f, r.z() + .5f), "rubble in the craft");
+            c.taken();
+        }
+        assertTrue(first > 20, "met at tick " + first);
+        c.free();
+        return broken;
+    }
+
+    @Test
+    void aCraftIsStillThereAfterAPauseAndTheGroundIsNoBlow() {
+        Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 20 && z == 0 || x == 6 && y == 8 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+        Hull h = craft(Stuffs.BOARDS);
+        Vector3f given = new Vector3f(), where = new Vector3f(), all = new Vector3f();
+        for (int t = 0; t < 200; t++) {
+            if (t == 0 || t == 150) {
+                c.open();
+                if (t == 0) c.remove(6, 8, 0, 0, 0, 0, false);
+                else c.remove(0, 20, 0, 12, 0, 0, false);
+                c.close();
+            }
+            boolean pause = t > 100 && t < 150;
+            // it comes down on the ground at 3 m/s all the time: its owner stops it, not the pieces
+            h.place(4, t < 150 ? 0 : 16, -2, new Quaternionf(), 0, t < 150 ? -3 : 0, 0);
+            c.hulls(pause ? java.util.List.of() : java.util.List.of(h));
+            for (int i = 0; i < 3; i++) c.step();
+            boolean touched = h.given(given, where);
+            if (t < 150 && touched) assertTrue(given.y < .1, "a brick on its deck lifts it by " + given.y);
+            if (t >= 150 && touched) all.add(given);
+            c.taken();
+        }
+        assertTrue(all.x > .15 && all.x < .6 && Math.abs(all.y) < .3, "" + all);
+        c.free();
+    }
+
+    /** A craft under way takes a block along on its deck, and one that cannot get on drags it: the block comes to rest on it all the same. */
+    @Test
+    void aBlockOnACraftUnderWayComesToRest() {
+        for (boolean held : new boolean[]{false, true}) for (float speed : new float[]{.3f, 1, 2, 3, 6}) for (float up : new float[]{0, .5f}) for (int in = 0; in < 2; in++) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 20 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+            Hull h = craft(Stuffs.METAL);
+            c.open();
+            c.remove(0, 20, 0, 0, 0, 0, false);
+            c.close();
+            int t = 0;
+            for (; t < 1200 && (t < 2 || c.active()); t++) {
+                float way = held ? 0 : speed * t / 20;
+                h.place(-2 + way, (in == 1 ? 17.5f : 14.5f) + (held ? 0 : up * way), -2, new Quaternionf(), speed, up * speed, 0);
+                c.hulls(java.util.List.of(h));
+                for (int i = 0; i < 3; i++) c.step();
+                c.taken();
+            }
+            assertTrue(t < 200, "a block on a craft, held " + held + ", " + speed + " m/s, up " + up + ", inside " + in + ": " + t + " ticks, " + c.waits());
+            c.free();
+        }
+    }
+
+    /** A craft that pushes in vain says it is under way: a block that lies on the ground beside it is at rest all the same. */
+    @Test
+    void aBlockBesideACraftThatIsHeldBackComesToRest() {
+        for (float speed : new float[]{1, 3, 6}) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 3 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+            Hull h = craft(Stuffs.METAL);
+            c.open();
+            c.remove(0, 3, 0, 0, 0, 0, false);
+            c.close();
+            int t = 0;
+            for (; t < 1200 && (t < 2 || c.active()); t++) {
+                h.place(1.1f, 0, -2, new Quaternionf(), speed, 0, 0);
+                c.hulls(java.util.List.of(h));
+                for (int i = 0; i < 3; i++) c.step();
+                c.taken();
+            }
+            assertTrue(t < 200, "beside a craft held back at " + speed + " m/s: " + t + " ticks, " + c.waits());
+            c.free();
+        }
+    }
+
+    @Test
+    void aBlockThatHitsACraftInTheAirGivesItItsSpeed() {
+        Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 20 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        c.remove(0, 20, 0, 12, 0, 0, false);
+        c.close();
+        Hull h = craft(Stuffs.BOARDS);
+        Vector3f given = new Vector3f(), where = new Vector3f(), all = new Vector3f();
+        for (int t = 0; t < 40; t++) {
+            h.place(4, 16, -2, new Quaternionf(), 0, 0, 0);
+            c.hulls(java.util.List.of(h));
+            for (int i = 0; i < 3; i++) c.step();
+            if (h.given(given, where)) all.add(given);
+            c.taken();
+        }
+        // the block weighs 1, the box of boards 98 times .35
+        System.out.println("a block at 12 m/s gave a craft " + all);
+        assertTrue(all.x > .15 && all.x < .6, "" + all);
+        c.free();
+    }
+
+    @Test
+    void aBlockBlownOutDoesNotFlyFar() {
+        for (Stuff of : new Stuff[]{Stuffs.BOARDS, Stuffs.BRICK}) for (int v : new int[]{15, 25, 35, 45, 60}) {
+            StringBuilder s = new StringBuilder();
+            double most = 0;
+            for (int up = 0; up <= 45; up += 15) for (int seed = 1; seed < (of == Stuffs.BOARDS ? 60 : 6); seed++) {
+                Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 2 && z == 0 ? of : Stuff.AIR, 0, 0, 0, 200, 3000, seed);
+                c.open();
+                c.remove(0, 2, 0, (float) (v * Math.cos(Math.toRadians(up))), (float) (v * Math.sin(Math.toRadians(up))), 0, false);
+                c.close();
+                String end = "none";
+                for (int t = 0; t < 2000 && c.active(); t++) {
+                    c.step();
+                    for (Collapse.Rest r : c.rests) {
+                        end = "" + r.x();
+                        most = Math.max(most, r.x());
+                    }
+                    for (Collapse.Crumb r : c.crumbs) end = "bits at " + Math.round(r.x());
+                    c.taken();
+                }
+                if (!end.equals("bits at 1")) s.append(" ").append(end);
+                c.free();
+            }
+            assertTrue(most < 75, of.name() + " at " + v + " m/s lies " + most + " m away");
+            System.out.println("one block of " + of.name() + " at " + v + " m/s, 0 to 45 degrees up, lies" + s);
+        }
+    }
+
+    /** A brick block that skips over the grass and stays whole draws no trail of dust; the same block that goes to bits gives all it has. */
+    @Test
+    void aBlockThatStaysWholeMakesLittleDust() {
+        for (boolean crushed : new boolean[]{false, true}) {
+            float took = 0, broke = 0;
+            for (int seed = 1; seed < 8; seed++) {
+                Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 2 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 200, 3000, seed);
+                c.open();
+                c.remove(0, 2, 0, 15, 2, 0, crushed);
+                c.close();
+                for (int t = 0; t < 2000 && (c.active() || t == 0); t++) {
+                    c.step();
+                    boolean bits = !c.crumbs.isEmpty() && !crushed;
+                    // without what tore it out
+                    for (Collapse.Blow b : c.blows) if (!bits && b.joules() > 0) {
+                        took += b.joules();
+                        broke += b.broke();
+                    }
+                    c.taken();
+                }
+                c.free();
+            }
+            assertTrue(took > 10_000, "took " + took);
+            assertTrue(crushed ? broke >= took : broke < .15 * took, broke + " of " + took);
+        }
+    }
+
+    /** A wall that a blast tears out gives dust where it stood, more the harder it is hit, but no more than crushed concrete leaves: at rest only what goes to bits gives any. */
+    @Test
+    void aBlockTornOutGivesDustWhereItStood() {
+        float[] sum = new float[4];
+        float[] speed = {0, 10, 30, 60};
+        for (int i = 0; i < speed.length; i++) for (int seed = 1; seed < 20; seed++) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 2 && z == 0 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 200, 3000, seed);
+            c.open();
+            c.remove(0, 2, 0, speed[i], 0, 0, false);
+            for (Collapse.Blow b : c.blows) {
+                assertEquals(0, b.joules(), "heard as the blast itself");
+                assertEquals(2.5, b.y(), .01);
+                sum[i] += b.broke() / 19 / (float) Stuffs.BRICK.mass();
+            }
+            c.free();
+        }
+        System.out.println("a brick block torn out at 0, 10, 30, 60 m/s: J/kg that broke it " + Arrays.toString(sum));
+        assertTrue(sum[0] < 20 && sum[1] > sum[0] && sum[1] < 25 && sum[2] > 100 && sum[3] >= sum[2] && sum[3] <= 240.1, Arrays.toString(sum));
+    }
+
+    @Test
+    void theTowerFallsOver() {
+        Collapse c = new Collapse(Buildings.tower(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, 0, 1, 0, 6, 5, 3);
+        c.close();
+        World w = run("tower, foot cut", c);
+        int far = 0;
+        for (long k : w.lies) if ((k & 0xFFFFF) - 4096 < -10) far++;
+        assertTrue(far > 60, "falls toward the cut: " + far);
+        c.free();
+    }
+
+    @Test
+    void nothingFallsWhileOpenAndAnUnclosedEventClosesItself() {
+        Collapse c = new Collapse(Buildings.cottage(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int y = 0; y < 2; y++) box(c, -1, y, -1, 11, y, 9);
+        int out = c.left.size();
+        for (int i = 0; i < 50; i++) c.step();
+        assertEquals(out, c.left.size());
+        World w = run("cottage, left open", c);
+        assertTrue(c.late && w.gone.size() > 250);
+        c.free();
+    }
+
+    @Test
+    void aSecondEventJoins() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, 0, 0, 0, 5, 7, 11);
+        c.close();
+        World w = new World();
+        for (int i = 0; i < 60; i++) {
+            c.step();
+            w.take(c);
+        }
+        c.open();
+        assertTrue(box(c, 30, 0, 0, 36, 3, 11) > 50);
+        c.close();
+        World v = run("flats, the other end later", c);
+        int right = 0;
+        for (long k : v.gone) if ((k >> 40) - 4096 > 29) right++;
+        assertTrue(right > 1000, "second end: " + right);
+        c.free();
+    }
+
+    @Test
+    void aStopGivesTheEnd() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, 0, 0, 0, 5, 7, 11);
+        c.close();
+        World w = new World();
+        for (int i = 0; i < 90; i++) {
+            c.step();
+            w.take(c);
+        }
+        assertFalse(c.pieces.isEmpty());
+        c.finish();
+        w.take(c);
+        assertFalse(c.active());
+        assertTrue(w.lies.size() > 100);
+        c.free();
+    }
+
+    @Test
+    void aFarPlaceIsTheSame() {
+        Town t = Buildings.tower();
+        int far = 20_000_000;
+        Collapse c = new Collapse((x, y, z) -> t.at(x - far, y, z + far), far, 0, -far, 48, 3000, 1);
+        c.open();
+        box(c, far, 1, -far, far + 6, 5, -far + 3);
+        c.close();
+        assertTrue(run("tower, 20 million away", c).lies.size() > 100);
+        c.free();
+    }
+
+    @Test
+    void fireTakesThePosts() {
+        Town t = new Town().box(0, 6, 0, 8, 6, 8, Stuffs.BOARDS);
+        for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) t.box(x, 0, z, x, 5, z, Stuffs.LOG);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        for (float left : new float[]{.8f, .2f}) {
+            for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) for (int y = 0; y < 6; y++) c.weakened(x, y, z, left);
+            World w = run("posts at " + left, c);
+            assertEquals(left < .5f, w.gone.size() > 60);
+        }
+        c.free();
+    }
+
+    @Test
+    void aHeapIsLeftOfAHouse() {
+        for (double kg : new double[]{20, 50, 150}) {
+            Town t = new Town().house(0, 0, 8, 8, 4, Stuffs.BRICK, Stuffs.BRICK);
+            Removals r = Opening.contact(t, 4, 5, 4, 0, -1, 0, 0, kg, 1, new Removals());
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            int dust = 0;
+            for (int i = 0; i < r.size; i++) {
+                c.remove(r.x[i], r.y[i], r.z[i], r.vx[i], r.vy[i], r.vz[i], r.crushed[i]);
+                if (r.crushed[i]) dust++;
+            }
+            c.close();
+            World w = run("house, %.0f kg on the roof".formatted(kg), c);
+            int in = 0;
+            for (long k : w.lies) {
+                long x = (k >> 40) - 4096, z = (k & 0xFFFFF) - 4096;
+                if (x >= 0 && x < 8 && z >= 0 && z < 8) in++;
+            }
+            System.out.printf("house, %.0f kg: %d broken out (%d to dust), %d lie inside, %d outside%n", kg, r.size, dust, in, w.lies.size() - in);
+            if (kg == 150) assertTrue(w.lies.size() >= r.size / 3, "nothing is left of a broken house");
+            c.free();
+        }
+    }
+
+    /** A charge deep in the ground: near the surface a crater, deeper the ground sinks in with the house on it, deeper still nothing is seen. */
+    @Test
+    void aDeepChargeLetsTheGroundSink() {
+        double was = -60;
+        for (double deep : new double[]{8, 12, 16, 24, 45}) {
+            Town t = new Town().house(-5, -5, 11, 11, 5, Stuffs.BRICK, Stuffs.CONCRETE);
+            t.set(0, 5, 0, Stuff.AIR);
+            Removals r = Opening.contact(t, .5, 0, .5, 0, -1, 0, deep, 2400, 1, new Removals());
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int i = 0; i < r.size; i++) c.remove(r.x[i], r.y[i], r.z[i], r.vx[i], r.vy[i], r.vz[i], r.crushed[i]);
+            for (int i = 0; i < r.torn; i++) c.loosen(r.loosened[3 * i], r.loosened[3 * i + 1], r.loosened[3 * i + 2]);
+            c.close();
+            run("2400 kg, %.0f m deep".formatted(deep), c);
+            StringBuilder across = new StringBuilder();
+            double middle = 0;
+            for (int x = -16; x <= 16; x++) {
+                int y = 20;
+                while (y > -60 && !c.at(x, y, 0).solid()) y--;
+                across.append(y + 1).append(' ');
+            }
+            // under the ceiling
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+                int y = 3;
+                while (y > -60 && !c.at(x, y, z).solid()) y--;
+                middle += (y + 1) / 49.;
+            }
+            System.out.printf("deep %.0f: %d taken, %d torn, sunk by %.2f; %s%n", deep, r.size, r.torn, -middle, across);
+            assertTrue(middle >= was && (deep > 30 ? middle == 0 : middle < -.3), "surface at " + middle);
+            // the first is a crater, open to the sky
+            if (deep > 8) was = middle;
+            c.free();
+        }
+    }
+
+    /** The second charge in the same place, while the first fall still runs, finds the ground that has settled, and sinks it again. */
+    @Test
+    void aSecondDeepChargeSinksTheGroundAgain() {
+        Town t = new Town();
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        int[] low = new int[2];
+        for (int k = 0; k < 2; k++) {
+            int top = 5;
+            while (!c.at(0, top - 1, 0).solid()) top--;
+            Removals r = Opening.contact(c::at, .5, top, .5, 0, -1, 0, 16, 2400, 1, new Removals());
+            c.open();
+            for (int i = 0; i < r.size; i++) c.remove(r.x[i], r.y[i], r.z[i], r.vx[i], r.vy[i], r.vz[i], r.crushed[i]);
+            for (int i = 0; i < r.torn; i++) c.loosen(r.loosened[3 * i], r.loosened[3 * i + 1], r.loosened[3 * i + 2]);
+            c.close();
+            run("deep charge " + (k + 1), c);
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+                int y = 5;
+                while (y > -60 && !c.at(x, y, z).solid()) y--;
+                low[k] += -1 - y;
+            }
+            System.out.printf("deep charge %d: %d taken, %d torn, 49 columns sunk by %d in all%n", k + 1, r.size, r.torn, low[k]);
+        }
+        assertTrue(low[0] > 49, "the ground stands: " + low[0]);
+        assertTrue(low[1] > 1.4 * low[0], "the second charge did nothing: " + low[1]);
+        c.free();
+    }
+
+    /** What others build while a fall runs is there for the next event, and what they dig away holds nothing. */
+    @Test
+    void theWorldGoesOnWhileAFallRuns() {
+        Town t = new Town().house(0, 0, 9, 9, 5, Stuffs.BRICK, Stuffs.CONCRETE);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        c.remove(0, 0, 0, 0, 0, 0, false);
+        c.close();
+        run("one block of a house", c);
+        // the world as the fall left it, and a post with a slab beside the house
+        Town now = new Town();
+        for (int x = -4; x < 30; x++) for (int z = -4; z < 14; z++) for (int y = 0; y < 8; y++) now.set(x, y, z, c.at(x, y, z));
+        now.box(16, 0, 4, 16, 3, 4, Stuffs.BRICK).box(14, 4, 2, 18, 4, 6, Stuffs.CONCRETE);
+        now.set(0, 0, 0, Stuffs.BRICK);
+        c.refresh(now, (x, y, z, b) -> false);
+        assertTrue(c.at(0, 0, 0).solid() && c.at(16, 2, 4).solid(), "what was built is not seen");
+        c.open();
+        for (int y = 0; y < 4; y++) assertTrue(c.remove(16, y, 4, 0, 0, 0, true), "the post is not there");
+        c.close();
+        run("a slab on a post, built meanwhile", c);
+        assertTrue(!c.at(14, 4, 2).solid() && !c.at(18, 4, 6).solid(), "the slab hangs");
+        c.free();
+    }
+
+    /** A running fall as the game drives it: three steps a tick, the look a job after the event, the world written at once. */
+    private static final class Game {
+        final Collapse c;
+        final java.util.Map<Long, Integer> lies = new java.util.HashMap<>();
+
+        Game(Town t) {
+            c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        }
+
+        void tick(Runnable orders) {
+            boolean due = c.due();
+            orders.run();
+            c.wait = !due && c.due();
+            for (int i = 0; i < 3; i++) c.step();
+            for (int b : c.left) {
+                long k = Town.key(c.cellX(b), c.cellY(b), c.cellZ(b));
+                assertTrue(lies.containsKey(k) ? lies.remove(k) == b : out.add(k), "a block left its place twice");
+            }
+            for (Collapse.Rest r : c.rests) lies.put(Town.key(r.x(), r.y(), r.z()), r.block());
+            c.taken();
+        }
+
+        private final java.util.Set<Long> out = new java.util.HashSet<>();
+
+        /** What the world shows: every third block lies as a slab. */
+        Town shows() {
+            Town now = new Town();
+            for (int x = -40; x < 60; x++) for (int z = -40; z < 50; z++) for (int y = 0; y < 40; y++) {
+                Stuff s = c.at(x, y, z);
+                Integer b = lies.get(Town.key(x, y, z));
+                if (s.solid()) now.set(x, y, z, b != null && b % 3 == 0 ? Stuff.of(ua.zentix.base.api.Material.CONCRETE, .5) : s);
+            }
+            return now;
+        }
+
+        void refresh() {
+            c.refresh(shows(), (x, y, z, b) -> b >= 0 && lies.containsKey(Town.key(x, y, z)));
+        }
+    }
+
+    /** Shells hit a house that is giving way already: no block leaves its place twice, though the look at each comes a job late. */
+    @Test
+    void inASalvoEveryBlockFallsOnce() {
+        for (int every : new int[]{7, 13}) for (int seed = 0; seed < 4; seed++) {
+            Game g = new Game(Buildings.flats());
+            var rnd = new java.util.Random(seed);
+            for (int t = 0; t < 120; t++) {
+                int x = rnd.nextInt(30), y = rnd.nextInt(12), z = rnd.nextInt(9);
+                boolean hit = t % every == 0;
+                g.tick(() -> {
+                    if (!hit) return;
+                    g.c.open();
+                    box(g.c, x, y, z, x + 3, y + 3, z + 3);
+                    g.c.close();
+                });
+            }
+            g.c.free();
+        }
+    }
+
+    /** A new look at the world while the floor under a heap gives way does not leave the heap in the air. */
+    @Test
+    void rubbleFallsOnAfterANewLookAtTheWorld() {
+        for (int late = 0; late < 5; late++) {
+            Town t = new Town().box(0, 8, 0, 8, 8, 8, Stuffs.CONCRETE).box(2, 12, 2, 6, 13, 6, Stuffs.CONCRETE).box(4, 9, 4, 4, 11, 4, Stuffs.CONCRETE);
+            for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) t.box(x, 0, z, x, 7, z, Stuffs.CONCRETE);
+            Game g = new Game(t);
+            g.tick(() -> {
+                g.c.open();
+                box(g.c, 4, 9, 4, 4, 11, 4);
+                g.c.close();
+            });
+            for (int i = 0; i < 100; i++) g.tick(() -> {});
+            g.tick(() -> {
+                g.c.open();
+                for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) box(g.c, x, 0, z, x, 3, z);
+                g.c.close();
+            });
+            for (int i = 0; i < 300; i++) {
+                int at = i, when = late;
+                g.tick(() -> {
+                    if (at == when) g.refresh();
+                });
+            }
+            int up = 0;
+            for (long k : g.lies.keySet()) {
+                int x = (int) (k >> 40) - 4096, y = (int) (k >> 20 & 0xFFFFF) - 4096, z = (int) (k & 0xFFFFF) - 4096;
+                if (y > 0 && !g.c.at(x, y - 1, z).solid() && !g.c.at(x + 1, y, z).solid() && !g.c.at(x - 1, y, z).solid() && !g.c.at(x, y, z + 1).solid() && !g.c.at(x, y, z - 1).solid()) up++;
+            }
+            System.out.println("a new look " + late + " ticks after the posts went: " + g.lies.size() + " lie, " + up + " in the air");
+            assertTrue(!g.c.active() && g.lies.size() > 20 && up == 0, up + " hang");
+            g.c.free();
+        }
+    }
+
+    /** What stands in the cell is known to the fall and to the world alike: rubble over a fence would be nowhere, and the fence would stay in the air when its own floor goes. */
+    @Test
+    void rubbleCrushesGrassAndLeavesAFence() {
+        Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || x == -1 && z == 4 && y <= 16 ? Stuffs.BRICK
+                : y > 0 || x == -1 && z == 4 ? Stuff.AIR : (x + z & 1) == 0 ? Stuffs.FENCE : Stuffs.PLANT, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        box(c, -1, 1, 4, -1, 13, 4);
+        c.close();
+        World w = run("a slab on fences and grass", c);
+        int crushed = 0;
+        for (int x = -40; x < 50; x++) for (int z = -40; z < 50; z++) {
+            if (x == -1 && z == 4) continue;
+            boolean lies = w.lies.contains(Town.key(x, 0, z));
+            // a fence goes only by a blow or a weight it does not bear
+            assertTrue(!lies || w.gone.contains(Town.key(x, 0, z)), "rubble in one cell with what stands at " + x + ", " + z);
+            if (lies && (x + z & 1) != 0) crushed++;
+        }
+        assertTrue(crushed > 5, crushed + " on grass");
+        c.free();
+    }
+}

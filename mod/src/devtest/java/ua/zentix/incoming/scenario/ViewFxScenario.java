@@ -16,6 +16,9 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.net.ClientHooks;
@@ -25,7 +28,6 @@ import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -33,12 +35,16 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import ua.zentix.sandbox.Sandbox;
+import ua.zentix.scene.view.SceneDepth;
 
 /** Real Vista TV fixtures in a disposable flat world; reflection keeps Vista optional, even in devtest. */
 final class ViewFxScenario {
     private final boolean vista = ModList.get().isLoaded("vista");
     private final int count = Math.clamp(Integer.getInteger("incoming.viewfx.feeds", 1), 1, 4);
     private final int raid = Math.clamp(Integer.getInteger("incoming.viewfx.strikes", 1), 1, 100);
+    /** A fire in sight of the player and of the feed in place of the nuke and the raid. */
+    private final boolean fire = Boolean.getBoolean("incoming.viewfx.fire");
     private final List<Object> feeds = new ArrayList<>();
     private final Path out = Minecraft.getInstance().gameDirectory.toPath().resolve("viewfx");
     private Camera primaryCamera;
@@ -53,10 +59,12 @@ final class ViewFxScenario {
     private float feedYaw, feedPitch;
 
     ViewFxScenario() {
-        new Sandbox();
+        Sandbox.open();
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, this::fog);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, this::before);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::after);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderLevelStageEvent e) -> bound(e, false));
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (RenderLevelStageEvent e) -> bound(e, true));
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::frame);
         try { Files.createDirectories(out); } catch (Exception ex) { throw new IllegalStateException(ex); }
@@ -83,8 +91,16 @@ final class ViewFxScenario {
         }
         if (vista && tick > 100 && tick < 520 && feeds.size() < count) connect();
         if (tick == 120) unsupportedTargets();
-        if (tick == 180) nuke(false);
-        if (tick == 360) {
+        if (fire && tick == 80) commands("fill 5 65 -5 6 67 -1 minecraft:oak_log");
+        if (fire && tick == 110) {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                for (int y = 65; y < 68; y++) for (int z = -5; z < 0; z++)
+                    Fires.light(server.overworld(), new BlockPos(6, y, z), Cause.of(Incoming.id("viewfx"), null, null, WorldRules.ALL));
+            });
+        }
+        if (!fire && tick == 180) nuke(false);
+        if (!fire && tick == 360) {
             ClientNuclear.reset();
             nuke(true);
             for (int i = 0; i < raid; i++) {
@@ -126,7 +142,7 @@ final class ViewFxScenario {
     }
 
     private void abortedScope() {
-        try { Class.forName("ua.zentix.incoming.client.fx.layer.FxViews"); }
+        try { Class.forName("ua.zentix.scene.view.FxViews"); }
         catch (ClassNotFoundException baseline) { return; }
         int oldDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
@@ -139,10 +155,10 @@ final class ViewFxScenario {
             Camera camera = new Camera();
             first.bindWrite(true);
             viewCall("begin", camera);
-            Object scope = field("ua.zentix.incoming.client.fx.layer.FxViews", null, "scope");
+            Object scope = field("ua.zentix.scene.view.FxViews", null, "scope");
             next.bindWrite(true);
             viewCall("begin", camera);
-            boolean same = scope == field("ua.zentix.incoming.client.fx.layer.FxViews", null, "scope");
+            boolean same = scope == field("ua.zentix.scene.view.FxViews", null, "scope");
             viewCall("resumePrimary");
             boolean restored = before.equals(snapshot());
             if (!same || !restored) failures++;
@@ -157,7 +173,7 @@ final class ViewFxScenario {
     }
 
     private void unsupportedTargets() {
-        try { Class.forName("ua.zentix.incoming.client.fx.layer.FxViews"); }
+        try { Class.forName("ua.zentix.scene.view.FxViews"); }
         catch (ClassNotFoundException baseline) { return; }
         int oldDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
@@ -187,7 +203,7 @@ final class ViewFxScenario {
     /** Also run the ordinary-view fixture against a pre-fix jar for the screenshot comparison. */
     private static Object viewCall(String name, Object... args) {
         try {
-            Class<?> type = Class.forName("ua.zentix.incoming.client.fx.layer.FxViews");
+            Class<?> type = Class.forName("ua.zentix.scene.view.FxViews");
             return type.getMethod(name, args.length == 0 ? new Class<?>[0] : new Class<?>[]{Camera.class}).invoke(null, args);
         } catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
     }
@@ -212,32 +228,15 @@ final class ViewFxScenario {
     private void connect() {
         Minecraft mc = Minecraft.getInstance();
         int i = feeds.size(), x = i * 3;
-        Object vf = mc.level.getBlockEntity(new BlockPos(10 + x, 66, -3));
-        Object tv = mc.level.getBlockEntity(new BlockPos(x, 66, -3));
-        if (vf == null || tv == null) return;
-        try {
-            Class<?> sourceClass = Class.forName("net.mehvahdjukaar.vista.client.video_source.LiveFeedVideoSource");
-            Object source = sourceClass.getConstructor(vf.getClass()).newInstance(vf);
-            Field field = tv.getClass().getDeclaredField("videoSource");
-            field.setAccessible(true);
-            field.set(tv, source);
-            tv.getClass().getMethod("setHasEnergy", boolean.class).invoke(tv, true);
-            Class<?> size = Class.forName("net.mehvahdjukaar.moonlight.api.util.math.Vec2i");
-            Class<?> manager = Class.forName("net.mehvahdjukaar.vista.client.textures.perspective.LiveFeedTexturesManager");
-            Object id = vf.getClass().getMethod("getBroadcastUUID").invoke(vf);
-            feeds.add(manager.getMethod("createHandle", java.util.UUID.class, size)
-                    .invoke(null, id, size.getConstructor(int.class, int.class).newInstance(12, 12)));
-            connected = feeds.size();
-        } catch (ReflectiveOperationException ex) { throw new IllegalStateException("Vista fixture API changed", ex); }
+        Object feed = VistaFeeds.connect(mc.level, new BlockPos(10 + x, 66, -3), new BlockPos(x, 66, -3));
+        if (feed == null) return;
+        feeds.add(feed);
+        connected = feeds.size();
     }
 
     private void frame(RenderFrameEvent.Post event) {
         if (tick >= 640 || Minecraft.getInstance().level == null) return;
-        for (Object feed : feeds) try {
-            Method get = Arrays.stream(feed.getClass().getMethods()).filter(m -> m.getName().equals("getTexture")
-                    && m.getParameterCount() == 3).findFirst().orElseThrow();
-            get.invoke(feed, null, true, false);
-        } catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
+        feeds.forEach(VistaFeeds::draw);
         if (primaryTarget == null) return;
         if (tick == 260) shot(primaryTarget, "tv-fireball");
         if (tick == 480) shot(primaryTarget, "tv-mushroom-smoke");
@@ -250,19 +249,17 @@ final class ViewFxScenario {
         if (primaryCamera == null || event.getCamera() == primaryCamera) return;
         // NukeLight's HIGHEST listener is registered first: its scope already holds the suspended outer state.
         String layer = "ua.zentix.incoming.client.fx.layer.";
-        Object scope = field(layer + "FxViews", null, "scope");
+        Object scope = field("ua.zentix.scene.view.FxViews", null, "scope");
         if (scope == null) return;
-        Object entry = field(layer + "FxViews$Scope", scope, "entry");
+        Object entry = field("ua.zentix.scene.view.FxViews$Scope", scope, "entry");
         if (entry == null) return;
-        Object saved = field(layer + "SecondaryViews$Entry", entry, "value");
-        Object light = field(layer + "FxViews$Saved", saved, "light");
-        Object depth = field(layer + "FxViews$Saved", saved, "depth");
-        Object pall = field(layer + "FxViews$Saved", saved, "pall");
-        Object fx = field(layer + "FxViews$Saved", saved, "layer");
+        Object saved = field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "value");
+        Object light = field(layer + "LayerView", saved, "light");
+        Object depth = field(layer + "LayerView", saved, "depth");
+        Object fx = field(layer + "LayerView", saved, "layer");
         String nuke = "ua.zentix.incoming.client.nuclear.NukeLight$ViewState";
         outer = List.of(field(nuke, light, "prepared"), field(nuke, light, "exposure"),
-                field(nuke, light, "bodyExposure"), field(layer + "SceneDepth$ViewState", depth, "current"),
-                new org.joml.Matrix4f((org.joml.Matrix4f) field(layer + "PallPass$ViewState", pall, "PREVIOUS")),
+                field(nuke, light, "bodyExposure"), field("ua.zentix.scene.view.SceneDepth$ViewState", depth, "current"),
                 field(layer + "FxLayer$ViewState", fx, "FOG"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field("ua.zentix.incoming.client.render.ScreenProjection", null, "VIEW_PROJ")));
     }
@@ -279,23 +276,22 @@ final class ViewFxScenario {
         String nuclear = "ua.zentix.incoming.client.nuclear.NukeLight";
         String layer = "ua.zentix.incoming.client.fx.layer.";
         return List.of(field(nuclear, null, "prepared"), field(nuclear, null, "exposure"),
-                field(nuclear, null, "bodyExposure"), field(layer + "SceneDepth", null, "current"),
-                new org.joml.Matrix4f((org.joml.Matrix4f) field(layer + "PallPass", null, "PREVIOUS")),
+                field(nuclear, null, "bodyExposure"), field("ua.zentix.scene.view.SceneDepth", null, "current"),
                 field(layer + "FxLayer", null, "FOG"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field("ua.zentix.incoming.client.render.ScreenProjection", null, "VIEW_PROJ")));
     }
 
     /** Measure the established smoke/LOW history at 2–7 s after the raid, excluding cold allocations. */
     private void resetMetrics() {
-        try { Class.forName("ua.zentix.incoming.client.fx.layer.FxViews"); }
+        try { Class.forName("ua.zentix.scene.view.FxViews"); }
         catch (ClassNotFoundException baseline) { return; }
         String layer = "ua.zentix.incoming.client.fx.layer.";
-        Object cache = field(layer + "FxViews", null, "views");
+        Object cache = field("ua.zentix.scene.view.FxViews", null, "views");
         if (cache == null) return;
-        List<?> entries = (List<?>) field(layer + "SecondaryViews", cache, "entries");
+        List<?> entries = (List<?>) field("ua.zentix.scene.view.SecondaryViews", cache, "entries");
         for (Object entry : entries) {
-            Object saved = field(layer + "SecondaryViews$Entry", entry, "value");
-            Object timing = field(layer + "FxViews$Saved", saved, "timing");
+            Object saved = field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "value");
+            Object timing = field(layer + "LayerView", saved, "timing");
             Arrays.fill((double[]) field(layer + "LayerTimes$ViewState", timing, "SUM"), 0);
             try {
                 Field frames = timing.getClass().getDeclaredField("frames");
@@ -306,25 +302,79 @@ final class ViewFxScenario {
     }
 
     private void metrics() {
-        try { Class.forName("ua.zentix.incoming.client.fx.layer.FxViews"); }
+        try { Class.forName("ua.zentix.scene.view.FxViews"); }
         catch (ClassNotFoundException baseline) { return; }
         String layer = "ua.zentix.incoming.client.fx.layer.";
-        Object cache = field(layer + "FxViews", null, "views");
+        Object cache = field("ua.zentix.scene.view.FxViews", null, "views");
         if (cache == null) return;
         Incoming.LOG.info("VIEWFX metrics tick={} primaryFrames={} secondaryFrames={} windowFrames={} windowCpuMs={}",
                 tick, primaryFrames, secondaryFrames, measuredFrames, measuredFrames == 0 ? 0 : measuredNanos / 1e6 / measuredFrames);
-        List<?> entries = (List<?>) field(layer + "SecondaryViews", cache, "entries");
+        List<?> entries = (List<?>) field("ua.zentix.scene.view.SecondaryViews", cache, "entries");
         for (Object entry : entries) {
-            Object saved = field(layer + "SecondaryViews$Entry", entry, "value");
-            Object timing = field(layer + "FxViews$Saved", saved, "timing");
+            Object saved = field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "value");
+            Object timing = field(layer + "LayerView", saved, "timing");
             double[] mean = ((double[]) field(layer + "LayerTimes$ViewState", timing, "SUM")).clone();
             int samples = (int) field(layer + "LayerTimes$ViewState", timing, "frames");
             if (samples > 0) for (int i = 0; i < mean.length; i++) mean[i] /= samples;
             Incoming.LOG.info("VIEWFX GPU target={} meanMs={} samples={}",
-                    field(layer + "SecondaryViews$Entry", entry, "key"), Arrays.toString(mean),
+                    field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "key"), Arrays.toString(mean),
                     samples);
         }
     }
+
+    private int blocksDraw, blocksRead;
+
+    /** Flames are painted in the middle of the world: what is drawn after them must land where the rest did. */
+    private void bound(RenderLevelStageEvent event, boolean after) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && after && fire && tick > 250 && !ownDone && !secondary(event)) {
+            ownDone = true;
+            own(event);
+        }
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || !secondary(event)) return;
+        int d = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), r = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        if (after && (d != blocksDraw || r != blocksRead)) {
+            failures++;
+            if (failures < 6) Incoming.LOG.error("VIEWFX framebuffer after blocks: {}/{} was {}/{}, main {}", d, r, blocksDraw, blocksRead, Minecraft.getInstance().getMainRenderTarget().frameBufferId);
+        }
+        blocksDraw = d;
+        blocksRead = r;
+    }
+
+    /** The player's view of the fire once more, as a camera mod draws it that leaves the main target alone: into a framebuffer of its own. */
+    private void own(RenderLevelStageEvent seen) {
+        Minecraft mc = Minecraft.getInstance();
+        RenderTarget main = mc.getMainRenderTarget(), its = new com.mojang.blaze3d.pipeline.TextureTarget(200, 120, true, Minecraft.ON_OSX);
+        try {
+            its.setClearColor(0, 0, 0, 0);
+            its.clear(Minecraft.ON_OSX);
+            int[] before = pixels(main);
+            Camera camera = new Camera();
+            camera.setup(mc.level, mc.player, false, false, 1);
+            its.bindWrite(true);
+            viewCall("begin", camera);
+            ua.zentix.scene.Scene.painted(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES, seen.getLevelRenderer(), null,
+                    seen.getModelViewMatrix(), seen.getProjectionMatrix(), seen.getRenderTick(), seen.getPartialTick(), camera, seen.getFrustum()));
+            boolean bound = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) == its.frameBufferId;
+            viewCall("outerFrame");
+            long lit = Arrays.stream(pixels(its)).filter(p -> (p & 0xffffff) != 0).count();
+            boolean same = Arrays.equals(before, pixels(main));
+            if (lit < 50 || !same || !bound) failures++;
+            Incoming.LOG.info("VIEWFX own framebuffer: flame pixels {}, main untouched {}, still bound {}", lit, same, bound);
+        } finally {
+            its.destroyBuffers();
+            main.bindWrite(true);
+        }
+    }
+
+    private static int[] pixels(RenderTarget t) {
+        int[] all = new int[t.width * t.height];
+        t.bindRead();
+        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, all);
+        t.unbindRead();
+        return all;
+    }
+
+    private boolean ownDone;
 
     private void before(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;

@@ -20,13 +20,6 @@ import java.util.UUID;
 public final class C2S {
     private C2S() {}
 
-    /** This viewer has retired the source. Only its own transfer and recording cache can be released. */
-    public record MaterialRetired(UUID id) implements CustomPacketPayload {
-        public static final Type<MaterialRetired> TYPE = new Type<>(Incoming.id("material_retired"));
-        public static final StreamCodec<ByteBuf, MaterialRetired> CODEC = UUIDUtil.STREAM_CODEC.map(MaterialRetired::new, MaterialRetired::id);
-        @Override public Type<MaterialRetired> type() { return TYPE; }
-    }
-
     static final StreamCodec<ByteBuf, InteractionHand> HAND = ByteBufCodecs.BOOL.map(b -> b ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, h -> h == InteractionHand.OFF_HAND);
 
     /**
@@ -264,10 +257,14 @@ public final class C2S {
         }
     }
 
-    /** Voxy LOD batches up to this mark have arrived and Voxy has room for more (cumulative). */
-    public record LodBatchReceived(int id) implements CustomPacketPayload {
+    /**
+     * Voxy LOD batches up to this mark have arrived and Voxy has room for more (cumulative). {@code load}: percent of its cores the player's game has used since the last such number, -1:
+     * none yet. The server's pace follows it.
+     */
+    public record LodBatchReceived(int id, int load) implements CustomPacketPayload {
         public static final Type<LodBatchReceived> TYPE = new Type<>(Incoming.id("lod_batch_received"));
-        public static final StreamCodec<ByteBuf, LodBatchReceived> CODEC = ByteBufCodecs.VAR_INT.map(LodBatchReceived::new, LodBatchReceived::id);
+        public static final StreamCodec<ByteBuf, LodBatchReceived> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, LodBatchReceived::id,
+                ByteBufCodecs.BYTE.map(Byte::intValue, Integer::byteValue), LodBatchReceived::load, LodBatchReceived::new);
         @Override
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }

@@ -1,0 +1,733 @@
+package ua.zentix.destruction.game;
+
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.Tags;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import ua.zentix.base.api.BlockWindow;
+import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Craft;
+import ua.zentix.base.api.Running;
+import ua.zentix.base.api.Unopened;
+import ua.zentix.base.api.WorkBudget;
+import ua.zentix.destruction.DestructionMod;
+import ua.zentix.destruction.law.Fall;
+import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.run.Collapse;
+import ua.zentix.destruction.run.Hull;
+import ua.zentix.destruction.run.Physics;
+import ua.zentix.destruction.run.Piece;
+import ua.zentix.destruction.run.Track;
+
+/**
+ * One running fall in the world. The laws run off the server thread, a tick of theirs at a time; between two of them the server thread
+ * reads what changed and writes it to the world, as much as fits in the tick. When the laws need longer than a tick the fall goes slower
+ * and the game does not.
+ */
+public final class Wreck {
+    /** How far a building is looked at, how far its place is copied, and from where players are told of it, blocks. */
+    static final int REACH = 48, SEEN = 96, TOLD = 256;
+    private static final int PIECES = 3000, STEPS = 3;
+    /** Ticks an event that has come to rest waits for another one in the same place. */
+    private static final int LINGERS = 40;
+    /** Ticks: 3 min, longer than the tallest house takes. */
+    private static final int LONGEST = 3600;
+    /** Ticks a shot of the world serves the next events: a salvo comes every tick. */
+    private static final int FRESH = 5;
+    /** Share of the blocks ground to bits that leave an item, unless the event says another: ore always does. */
+    public static final float DROPS = .25f;
+    private static final byte[] NOTHING = {0};
+    private static final BlockState AIR = Blocks.AIR.defaultBlockState();
+
+    /**
+     * A change of the world, in the order the laws found it. {@code block}: its number in the event; {@code is}: what it looks like in the world
+     * now, or as it will lie.
+     */
+    private record Change(Kind kind, int block, long at, BlockState is, @Nullable Vec3 bits) {}
+
+    private enum Kind { LEAVES, LIES, BITS }
+
+    final int id;
+    final ServerLevel level;
+    final BlockPos centre;
+    final Cause cause;
+    /** Where its events were. */
+    final Set<BlockPos> places = new HashSet<>();
+    private final Consequences to;
+    private final BlockWriter writer;
+    private final Crafts crafts = new Crafts();
+    /** Blocks of craft that gave way, still to be taken out. */
+    private final java.util.ArrayDeque<Crafts.Blow> aboard = new java.util.ArrayDeque<>();
+    /** How far from its place an event's first blocks fly out, for craft beside it, blocks. */
+    private static final double STARTS = 16;
+    private final Running.Event<FallPackets.Whole> shown;
+    /**
+     * An event broke something here: the chunks round it stay in memory until it is over. A fall that heat or water began goes on where the
+     * world is loaded anyway: a fire that brought new chunks into memory would burn on into them, and so on without end.
+     */
+    public boolean stays;
+    /** The world round it. Others change it while this fall runs, so an event that comes later has a new one taken. */
+    private Seen shot;
+    private int shotAt;
+    /** An event came; one of its blocks is not what the shot shows. */
+    private boolean old, wrong;
+    /** Cells this fall has changed, or is about to. */
+    private final LongOpenHashSet mine = new LongOpenHashSet();
+    /** Null: no physics on this machine, falls end at once by {@link Fall}. */
+    @Nullable private final Collapse run;
+    @Nullable private final Track track;
+    /** What each block of the event looks like, by its number. */
+    private BlockState[] looks = new BlockState[256];
+    private int known;
+    private volatile int early;
+    /** Without physics: bits of one look. */
+    private final List<Change> crumbs = new ArrayList<>();
+    private List<Runnable> orders = new ArrayList<>();
+    private CompletableFuture<byte[]> job;
+    /** What the last job had to tell went out already, for a player who came up while it ran. */
+    private boolean ahead;
+    private final ArrayDeque<Change> changes = new ArrayDeque<>();
+    /** Numbers of blocks the world did not give up, or that are items by now: somebody mined it, a claim closed. They neither lie down nor leave anything. */
+    private final IntOpenHashSet lost = new IntOpenHashSet();
+    private final List<BlockPos> edge = new ArrayList<>();
+    private final Map<Object, ItemEntity> items = new Object2ObjectLinkedOpenHashMap<>();
+    /** Blocks in the air by their numbers, and the cell each left ({@link Aloft}). */
+    private final Int2LongOpenHashMap aloft = new Int2LongOpenHashMap();
+    /** Of all its events the largest share: they are one fall. */
+    private float drops;
+    private int idle, opens;
+    private boolean broken;
+    // without physics: what is knocked out, what the last look found, the window it looked at
+    private Removals still = new Removals(), took;
+    private Fall found;
+    private Seen seen;
+    private int numbers, opened;
+    /** Tick of its last event, weakening by fire or water too. */
+    private int told;
+    /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
+    long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
+    int late, ticks, moved, most;
+
+    Wreck(int id, ServerLevel level, BlockPos centre, Cause cause) {
+        this.id = id;
+        this.level = level;
+        this.centre = centre;
+        this.cause = cause;
+        places.add(centre);
+        to = Consequences.of(cause);
+        writer = BlockWriter.of(level, cause);
+        shot = new Seen(level, centre, SEEN, writer);
+        if (Physics.ready()) {
+            run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, id * 31L + centre.asLong());
+            run.falls = cause.may().falls();
+            track = new Track(run, b -> Block.getId(look(b)));
+        } else {
+            run = null;
+            track = null;
+        }
+        shown = Running.start(level, FallPackets.FALL, cause, Vec3.atCenterOf(centre), TOLD, new FallPackets.Whole(centre, track == null ? NOTHING : track.whole()));
+        if (track != null) shown.newcomers(this::whole);
+    }
+
+    /** Everything in the air as the players who follow the fall have it; null while the laws are at work on it: the tick does not wait for them. */
+    private FallPackets.@Nullable Whole whole() {
+        if (job != null && !job.isDone()) return null;
+        if (job != null && !ahead) {
+            byte[] news = result();
+            if (news == null) return new FallPackets.Whole(centre, NOTHING);
+            shown.send(new FallPackets.Tick(shown.id(), news));
+            ahead = true;
+        }
+        return new FallPackets.Whole(centre, track.whole());
+    }
+
+    /** What the job found; null: it failed, and this fall is over. */
+    private byte @Nullable [] result() {
+        try {
+            return job.join();
+        } catch (CompletionException e) {
+            if (!broken) DestructionMod.LOG.error("Destruction: the fall at {} ends early", centre.toShortString(), e.getCause());
+            broken = true;
+            return null;
+        }
+    }
+
+    /**
+     * Whether an event of {@code c} at the place belongs to this fall. Two falls in one house would each let the same blocks go, so they are one
+     * whoever began it, unless claims there answer the two causes differently.
+     */
+    boolean takes(ServerLevel l, BlockPos p, Cause c) {
+        if (broken || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
+        return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
+    }
+
+    /** Whether one of its events was within this many blocks of a place. */
+    boolean near(ServerLevel l, BlockPos at, int within) {
+        if (l != level) return false;
+        for (BlockPos p : places) if (p.closerThan(at, within)) return true;
+        return false;
+    }
+
+    // ---- calls, server thread ----
+
+    public void open(float items) {
+        drops = Math.max(drops, items);
+        opens++;
+        opened = told = ticks;
+        idle = 0;
+        old = true;
+        if (run != null) orders.add(run::open);
+    }
+
+    public void close() {
+        opens = Math.max(0, opens - 1);
+        if (run != null) orders.add(run::close);
+    }
+
+    public void remove(int x, int y, int z, float vx, float vy, float vz, boolean crushed) {
+        doubt(x, y, z);
+        if (run != null) orders.add(() -> run.remove(x, y, z, vx, vy, vz, crushed));
+        else still.add(x, y, z, vx, vy, vz, crushed, false);
+    }
+
+    /** Those of the places that may be changed. */
+    public List<BlockPos> allowed(Collection<BlockPos> at) {
+        List<BlockPos> all = new ArrayList<>(at);
+        if (!all.isEmpty()) writer.filter(all);
+        return all;
+    }
+
+    public void loosen(int x, int y, int z) {
+        if (run != null) orders.add(() -> run.loosen(x, y, z));
+        else still.loosen(x, y, z);
+    }
+
+    public void weakened(int x, int y, int z, float share) {
+        drops = Math.max(drops, DROPS);
+        told = ticks;
+        idle = 0;
+        doubt(x, y, z);
+        if (run != null) orders.add(() -> run.weakened(x, y, z, share));
+        else if (share <= 0) still.add(x, y, z, 0, 0, 0, true, false);
+    }
+
+    /** It has gone on this long after the last event told to it, longer than anything takes to fall, and neither the laws nor the writing are behind. */
+    boolean endless() {
+        return ticks - told > LONGEST && job == null && changes.isEmpty();
+    }
+
+    /** What it still waits for, for the log. */
+    String waits() {
+        return "events " + orders.size() + ", craft " + aboard.size() + ", blocks to write " + changes.size() + ", to wake " + edge.size() + ", open " + opens
+                + ", laws at work " + (job != null && !job.isDone()) + (job != null && !job.isDone() || run == null ? "" : ", " + run.waits());
+    }
+
+    // ---- a tick, server thread ----
+
+    /** Takes up what the laws found out since the last tick. False: over. */
+    boolean collect() {
+        long t = System.nanoTime();
+        ticks++;
+        if (job != null && !job.isDone()) {
+            late++;
+            return true;
+        }
+        if (job != null) {
+            byte[] news = result();
+            job = null;
+            if (broken) {
+                abandon();
+                return false;
+            }
+            if (run != null) take(news);
+            else ends();
+        }
+        if (run == null && opens > 0 && ticks - opened > 20) {
+            opens = 0;
+            unclosed();
+        }
+        if (ticks % 20 == 0) items.clear();
+        boolean busy = !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
+        idle = busy ? 0 : idle + 1;
+        count(t);
+        return idle <= LINGERS;
+    }
+
+    /** After a failure: what is in the air goes to bits, the rest is written, nothing is left half done. */
+    private void abandon() {
+        if (run != null) for (Piece p : run.pieces) for (int i = 0; i < p.block.length && p.block[i] < known; i++) {
+            Vector3f c = p.centre(i, new Vector3f());
+            bits(p.block[i], look(p.block[i]), new Vec3(run.x0 + c.x, run.y0 + c.y, run.z0 + c.z));
+        }
+        while (write()) {}
+    }
+
+    private void unclosed() {
+        DestructionMod.LOG.warn("Destruction: an event at {} was never closed by its caller; closed after a second", centre.toShortString());
+    }
+
+    private void count(long since) {
+        long t = System.nanoTime() - since;
+        nsServer += t;
+        worstServer = Math.max(worstServer, t);
+    }
+
+    /** Sets the laws to work on the next tick of the fall; after the players have been told of this one. */
+    void order() {
+        if (job != null || idle > 0) return;
+        if (run == null) {
+            // the next look is at the place as the last one left it
+            if (opens > 0 || still.size == 0 || !changes.isEmpty() || !edge.isEmpty()) return;
+            Removals r = still;
+            still = new Removals();
+            Seen at = look();
+            job = WorkBudget.background(() -> {
+                look(at, r);
+                return NOTHING;
+            });
+            return;
+        }
+        refresh();
+        List<Hull> hulls = List.of();
+        if (!run.pieces.isEmpty()) hulls = crafts.near(level, run, room());
+        // blocks knocked out now fly at once, and one may start right beside a craft
+        else if (!orders.isEmpty()) hulls = crafts.near(level, run, begins());
+        else crafts.none();
+        List<Hull> near = hulls;
+        List<Runnable> now = orders;
+        orders = new ArrayList<>();
+        ahead = false;
+        job = WorkBudget.background(() -> {
+            long t = System.nanoTime();
+            boolean due = run.due();
+            for (Runnable r : now) r.run();
+            run.hulls(near);
+            // blocks knocked out leave the world before the long look at what stood on them
+            run.wait = !due && run.due();
+            for (int i = 0; i < STEPS; i++) run.step();
+            if (run.wait) early += run.left.size();
+            for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
+            byte[] news = track.tick(STEPS * Collapse.DT);
+            nsLaws += t = System.nanoTime() - t;
+            longest = Math.max(longest, t);
+            nsFrame = run.nsFrame;
+            nsPhysics = run.nsPhysics;
+            return news;
+        });
+    }
+
+    /** Round every place an event of this fall was at. */
+    private AABB begins() {
+        AABB all = new AABB(centre);
+        for (BlockPos p : places) all = all.minmax(new AABB(p));
+        return all.inflate(STARTS);
+    }
+
+    /** A block of an event that is not as the shot shows it, and not by this fall: the shot is out of date. */
+    private void doubt(int x, int y, int z) {
+        if (!wrong && !mine.contains(BlockPos.asLong(x, y, z)) && !shot.current(level, x, y, z)) wrong = true;
+    }
+
+    /** Before an event is worked in: a new look at the world, if others may have changed it. No job runs now. */
+    private void refresh() {
+        boolean now = wrong || old && ticks - shotAt >= FRESH;
+        old = false;
+        if (!now) return;
+        // others changed the place in this very tick, after somebody's copy of it
+        if (wrong) BlockWindow.stale(level);
+        wrong = false;
+        shotAt = ticks;
+        Seen after = shot = new Seen(level, centre, SEEN, writer);
+        LongOpenHashSet owed = new LongOpenHashSet();
+        for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
+        orders.addFirst(() -> run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock())));
+    }
+
+    private Seen look() {
+        if (seen == null && ticks < FRESH && !wrong) return seen = shot;
+        if (wrong) BlockWindow.stale(level);
+        wrong = false;
+        return seen = shot = new Seen(level, centre, SEEN, writer);
+    }
+
+    private void look(Seen at, Removals r) {
+        took = r;
+        found = cause.may().falls() ? Fall.after(at, r, REACH) : null;
+    }
+
+    private void look(int block, BlockState s) {
+        if (block >= looks.length) looks = java.util.Arrays.copyOf(looks, Math.max(block + 1, looks.length * 2));
+        looks[block] = s;
+    }
+
+    private BlockState look(int block) {
+        return looks[block];
+    }
+
+    /** Reads what the laws changed, tells the players, queues the world's part of it. */
+    private void take(byte[] news) {
+        if (run.late) {
+            run.late = false;
+            opens = 0;
+            unclosed();
+        }
+        most = Math.max(most, run.pieces.size());
+        if (!ahead) shown.send(new FallPackets.Tick(shown.id(), news));
+        ahead = false;
+        bytes += news.length;
+        blows();
+        aboard();
+        carried();
+        for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.cellX(b), run.cellY(b), run.cellZ(b)), look(b), null));
+        for (Collapse.Rest r : run.rests) {
+            BlockState s = look(r.block()), lies = Materials.lies(s, r.turn(), r.block());
+            look(r.block(), lies);
+            lies(r.block(), r.x(), r.y(), r.z(), s, lies);
+        }
+        for (Collapse.Crumb c : run.crumbs) bits(c.block(), look(c.block()), new Vec3(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
+        run.taken();
+    }
+
+    private void lies(int block, int x, int y, int z, BlockState was, BlockState lies) {
+        if (cause.may().rubbleStays()) moves(new Change(Kind.LIES, block, BlockPos.asLong(x, y, z), lies, null));
+        else bits(block, was, new Vec3(x + .5, y + .5, z + .5));
+    }
+
+    private void moves(Change c) {
+        mine.add(c.at);
+        changes.add(c);
+    }
+
+    private void bits(int block, BlockState s, Vec3 at) {
+        changes.add(new Change(Kind.BITS, block, 0, s, at));
+    }
+
+    /** Tells whoever follows this mod's events which block went where: fire goes along. */
+    private void carried() {
+        if (to == Consequences.NONE) return;
+        Int2IntOpenHashMap by = new Int2IntOpenHashMap();
+        for (Piece p : run.born) if (p.parent == 0) for (int b : p.block) by.put(b, p.id);
+        for (int b : run.left) if (by.containsKey(b)) to.moved(level, from(b), null, by.get(b), cause);
+        for (Collapse.Crumb c : run.crumbs) to.moved(level, from(c.block()), null, -1, cause);
+        for (Collapse.Rest r : run.rests) to.moved(level, from(r.block()), new BlockPos(r.x(), r.y(), r.z()), 0, cause);
+    }
+
+    private BlockPos from(int block) {
+        return new BlockPos(run.fromX[block], run.fromY[block], run.fromZ[block]);
+    }
+
+    /** The end of a fall without motion. */
+    private void ends() {
+        Map<Long, Integer> by = new HashMap<>();
+        Set<Long> stays = new HashSet<>();
+        if (found != null) for (int[] c : found.lies) stays.add(BlockPos.asLong(c[3], c[4], c[5]));
+        // what an event throws has no way to fly here: it goes to bits, and leaves items as such
+        for (int i = 0; i < took.size; i++) if (!by.containsKey(BlockPos.asLong(took.x[i], took.y[i], took.z[i]))) gone(took.x[i], took.y[i], took.z[i], true, by);
+        if (found != null) {
+            for (int[] c : found.fell) gone(c[0], c[1], c[2], !stays.contains(BlockPos.asLong(c[0], c[1], c[2])), by);
+            for (int[] c : found.lies) {
+                Integer n = by.get(BlockPos.asLong(c[3], c[4], c[5]));
+                BlockState s = seen.state(c[3], c[4], c[5]);
+                if (n == null) continue;
+                lies(n, c[0], c[1], c[2], s, Materials.lies(s, new Quaternionf(), n));
+                to.moved(level, new BlockPos(c[3], c[4], c[5]), new BlockPos(c[0], c[1], c[2]), 0, cause);
+            }
+        }
+        changes.addAll(crumbs);
+        crumbs.clear();
+    }
+
+    private void gone(int x, int y, int z, boolean bits, Map<Long, Integer> by) {
+        BlockState s = seen.state(x, y, z);
+        if (s.isAir()) return;
+        long at = BlockPos.asLong(x, y, z);
+        by.put(at, ++numbers);
+        moves(new Change(Kind.LEAVES, numbers, at, s, null));
+        if (!bits) return;
+        // after all have left, or each would wait for the write of its own
+        crumbs.add(new Change(Kind.BITS, numbers, 0, s, new Vec3(x + .5, y + .5, z + .5)));
+        to.moved(level, new BlockPos(x, y, z), null, -1, cause);
+    }
+
+    // ---- the world ----
+
+    /** Writes a few changes; false: nothing waits. */
+    boolean write() {
+        if (!aboard.isEmpty()) {
+            long t = System.nanoTime();
+            Crafts.Blow b = aboard.peek();
+            int n = Math.min(32, b.broken().size());
+            List<BlockPos> some = b.broken().subList(0, n);
+            writer.brokenOn(b.id(), b.seen(), some);
+            some.clear();
+            if (b.broken().isEmpty()) aboard.poll();
+            count(t);
+            return true;
+        }
+        if (changes.isEmpty()) {
+            if (edge.isEmpty()) return false;
+            // what stood by a block that is gone hears of it once all are gone: torches drop, water and sand run
+            int n = Math.min(64, edge.size());
+            List<BlockPos> some = edge.subList(edge.size() - n, edge.size());
+            writer.wake(some);
+            some.clear();
+            return !edge.isEmpty();
+        }
+        long t = System.nanoTime();
+        var portion = new BlockWriter.Portion();
+        List<Change> in = new ArrayList<>();
+        IntOpenHashSet blocks = new IntOpenHashSet();
+        LongOpenHashSet cells = new LongOpenHashSet();
+        for (int i = 0; i < 64 && !changes.isEmpty(); i++) {
+            Change c = changes.peek();
+            // what became of the block or the cell a moment ago is known only when the portion is written
+            if (blocks.contains(c.block) || c.kind != Kind.BITS && cells.contains(c.at)) break;
+            changes.poll();
+            if (lost.contains(c.block)) continue;
+            if (c.kind == Kind.BITS) {
+                landed(c.block);
+                drop(c.is, c.bits);
+                continue;
+            }
+            BlockPos p = BlockPos.of(c.at);
+            // the ticket holds the chunks of a running fall; one that is gone all the same keeps what it had
+            boolean ready = writer.ready(p);
+            BlockState there = ready ? level.getBlockState(p) : AIR;
+            if (c.kind == Kind.LEAVES) {
+                // somebody changed the place since: it is theirs now
+                if (!ready || there.getBlock() != c.is.getBlock()) {
+                    lost.add(c.block);
+                    continue;
+                }
+                if (there.hasBlockEntity()) spill(there, p);
+                portion.add(p, there, there.getFluidState().createLegacyBlock());
+            } else if (ready && there.canBeReplaced() && lifted(p, c.is)) portion.add(p, there, c.is);
+            else {
+                refused(c);
+                continue;
+            }
+            in.add(c);
+            blocks.add(c.block);
+            cells.add(c.at);
+        }
+        if (portion.size() > 0) {
+            List<BlockPos> done = writer.set(portion);
+            moved += done.size();
+            edge.addAll(done);
+            LongOpenHashSet went = new LongOpenHashSet();
+            for (BlockPos p : done) went.add(p.asLong());
+            for (Change c : in) if (went.contains(c.at)) {
+                landed(c.block);
+                // where nothing stays as rubble, nothing is owed
+                if (c.kind != Kind.LEAVES || !cause.may().rubbleStays() || c.is.hasBlockEntity()) continue;
+                aloft.put(c.block, c.at);
+                Aloft.leaves(level, DestructionMod.falls().run, id, c.block, BlockPos.of(c.at), c.is);
+            }
+            if (done.size() < in.size()) {
+                for (BlockPos p : done) cells.remove(p.asLong());
+                for (Change c : in) if (cells.contains(c.at)) refused(c);
+            }
+        }
+        count(t);
+        return !changes.isEmpty() || !edge.isEmpty();
+    }
+
+    /** Whoever is where rubble comes to rest gets on top of it. False: there is no room over it or a craft is here, so nothing may lie here. */
+    private boolean lifted(BlockPos p, BlockState lies) {
+        var shape = lies.getCollisionShape(level, p);
+        if (shape.isEmpty()) return true;
+        // a craft may have come here since the laws saw it
+        for (BlockPos b : Craft.plotBlocksAt(level, Vec3.atCenterOf(p))) if (!level.getBlockState(b).isAir()) return false;
+        AABB full = shape.bounds().move(p);
+        List<Entity> in = new ArrayList<>();
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, full, v -> v.isAlive() && !v.isSpectator())) {
+            Entity body = e.getRootVehicle();
+            // a seat on a craft is where the craft keeps its blocks, not where one sees it
+            if (Craft.isInPlot(level, body.position())) return false;
+            double up = full.maxY - body.getY();
+            if (up <= 0 || in.contains(body)) continue;
+            if (!level.noCollision(body, body.getBoundingBox().move(0, up, 0))) return false;
+            in.add(body);
+        }
+        for (Entity body : in) body.teleportRelative(0, full.maxY - body.getY(), 0);
+        return true;
+    }
+
+    /** The world does not take the change: a block that stays where it was is no rubble, rubble without a place is an item. */
+    private void refused(Change c) {
+        if (c.kind == Kind.LIES) drop(c.is, Vec3.atCenterOf(BlockPos.of(c.at)));
+        landed(c.block);
+        lost.add(c.block);
+    }
+
+    private void landed(int block) {
+        if (aloft.containsKey(block)) Aloft.lies(level, id, block, aloft.remove(block));
+    }
+
+    /** For tests: how many blocks were told to the world before the long look at what stood on them began. */
+    int early() {
+        return early;
+    }
+
+    /** For tests: the fall is gone, and nothing it owed is written. */
+    void crash() {
+        if (job != null) result();
+        if (run != null) run.free();
+        shown.end();
+    }
+
+    /**
+     * A thing with something inside falls out as an item with what it keeps; the rest of its contents spill as it goes. Loot nobody has opened yet stays
+     * in the item ({@link Unopened}).
+     */
+    private void spill(BlockState s, BlockPos p) {
+        if (!writer.may(p)) return;
+        if (Unopened.falls(level, p) || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
+        Block.dropResources(s, level, p, level.getBlockEntity(p), cause.player(level), ItemStack.EMPTY);
+    }
+
+    /** Bits of a block: some leave an item, those of one place in one heap. */
+    private void drop(BlockState s, Vec3 at) {
+        if (s.isAir() || s.hasBlockEntity() || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
+        if (!s.is(Tags.Blocks.ORES) && level.random.nextFloat() >= drops) return;
+        LootParams.Builder b = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, at).withParameter(LootContextParams.TOOL, ItemStack.EMPTY);
+        for (ItemStack i : s.getDrops(b)) {
+            record Heap(net.minecraft.world.item.Item item, int x, int y, int z) {}
+            Heap k = new Heap(i.getItem(), (int) at.x >> 3, (int) at.y >> 3, (int) at.z >> 3);
+            ItemEntity e = items.get(k);
+            if (e != null && e.isAlive() && ItemStack.isSameItemSameComponents(e.getItem(), i) && e.getItem().getCount() + i.getCount() <= i.getMaxStackSize()) {
+                ItemStack more = e.getItem().copy();
+                more.grow(i.getCount());
+                e.setItem(more);
+                continue;
+            }
+            e = new ItemEntity(level, at.x, at.y, at.z, i);
+            e.setDefaultPickUpDelay();
+            level.addFreshEntity(e);
+            items.put(k, e);
+        }
+    }
+
+    /** Where the pieces are now. */
+    private AABB room() {
+        float x0 = 1e9f, y0 = 1e9f, z0 = 1e9f, x1 = -1e9f, y1 = -1e9f, z1 = -1e9f;
+        for (Piece p : run.pieces) {
+            x0 = Math.min(x0, p.at.x - p.radius);
+            y0 = Math.min(y0, p.at.y - p.radius);
+            z0 = Math.min(z0, p.at.z - p.radius);
+            x1 = Math.max(x1, p.at.x + p.radius);
+            y1 = Math.max(y1, p.at.y + p.radius);
+            z1 = Math.max(z1, p.at.z + p.radius);
+        }
+        return new AABB(x0, y0, z0, x1, y1, z1).move(run.x0, run.y0, run.z0);
+    }
+
+    /** What the pieces did to craft: these are pushed, and lose the blocks that did not bear it; Sable makes of the rest what it will. */
+    private void aboard() {
+        for (Crafts.Blow b : crafts.blows()) {
+            if (b.speed().lengthSqr() > 1e-6) Craft.push(b.sub(), b.at(), b.speed());
+            if (!b.broken().isEmpty()) aboard.add(b);
+        }
+    }
+
+    /** Pieces hit whoever is in their way: by speed and weight. Game numbers. */
+    private void blows() {
+        if (run.pieces.isEmpty()) return;
+        AABB box = room().inflate(1);
+        Vector3f c = new Vector3f();
+        DamageSource harms = cause.damage(level, DamageTypes.FALLING_BLOCK);
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, v -> v.isAlive() && !v.isSpectator())) {
+            AABB b = e.getBoundingBox().move(-run.x0, -run.y0, -run.z0).inflate(.45);
+            Vec3 m = b.getCenter();
+            for (Piece p : run.pieces) {
+                float far = p.radius + 2.5f, speed = p.speed.length();
+                if (speed < 4 || p.at.distanceSquared((float) m.x, (float) m.y, (float) m.z) > far * far) continue;
+                boolean hit = false;
+                for (int k = 0; k < p.size() && !hit; k++) {
+                    p.centre(k, c);
+                    hit = b.contains(c.x, c.y, c.z);
+                }
+                if (!hit) continue;
+                float harm = Math.min(40, (speed - 3) * Math.min(3, .8f + (float) Math.sqrt(p.mass) * .3f));
+                if (e.hurt(harms, harm))
+                    e.push(p.speed.x * .02, Math.max(0, p.speed.y) * .02, p.speed.z * .02);
+                break;
+            }
+        }
+    }
+
+    // ---- the end ----
+
+    /** The server stops or the world closes: what is in the air comes down now. */
+    void finish() {
+        if (job != null) {
+            byte[] news = result();
+            job = null;
+            if (broken) {
+                abandon();
+                free();
+                return;
+            }
+            if (run != null) take(news);
+            else ends();
+        }
+        if (run != null) {
+            refresh();
+            for (Runnable r : orders) r.run();
+            orders.clear();
+            run.wait = false;
+            run.finish();
+            for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
+            // these moved once more in the same breath: their first cell is where they stood
+            for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.fromX[b], run.fromY[b], run.fromZ[b]), look(b), null));
+            run.left.clear();
+            take(NOTHING);
+        } else if (still.size > 0) {
+            while (write()) {}
+            look(look(), still);
+            ends();
+        }
+        while (write()) {}
+        free();
+    }
+
+    void free() {
+        for (int b : aloft.keySet().toIntArray()) landed(b);
+        if (run != null) run.free();
+        shown.end();
+    }
+}

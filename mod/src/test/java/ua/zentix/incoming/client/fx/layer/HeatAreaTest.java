@@ -182,7 +182,7 @@ class HeatAreaTest {
         assertFalse(f.hotAny(), "a firestorm takes no hot-gas column");
         assertTrue(f.stormAny());
         double top = f.storm.getColumn(2, new Vector4f()).z;
-        ua.zentix.incoming.client.fx.smoke.FirePlume p = new ua.zentix.incoming.client.fx.smoke.FirePlume(32 * 32, 1, 3);
+        ua.zentix.incoming.client.fx.smoke.FirePlume p = new ua.zentix.incoming.client.fx.smoke.FirePlume(32 * 32);
         assertEquals(HeatPass.COOL, p.excess(top), 0.01, "the layer ends where the strongest plume cools to the cutoff");
         HeatArea a = new HeatArea().of(f, VIEW, PROJECTION, 1, 1e-4);
         assertEquals(1, a.count);

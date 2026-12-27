@@ -1,0 +1,1 @@
+{ "required": true, "minVersion": "0.8", "package": "ua.zentix.together.mixin", "compatibilityLevel": "JAVA_21", "client": ["BlockHeard"], "injectors": { "defaultRequire": 1 } }

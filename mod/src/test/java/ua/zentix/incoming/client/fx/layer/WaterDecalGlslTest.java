@@ -115,6 +115,29 @@ class WaterDecalGlslTest {
         for (double h = -0.075; h <= -0.025; h += 0.005) assertEquals(1, band(h, true, NEAR_TOL, 0), 0, "Complementary " + h);
     }
 
+    /**
+     * Photon 1.4 shifts its frame by up to {@code 1 / width} in NDC, another way each frame: still water stays water through all of them at any distance, where the band alone
+     * loses it in some frames. Land is told apart there by what is known of the water ({@link WaterDecal.Waters}), not by height.
+     */
+    @Test
+    void waterStaysWaterThroughTheFramesShift() throws IOException {
+        GlslFunction top = GlslFunction.parse(Files.readString(FSH).replaceAll("//[^\n]*", ""), "fromTop");
+        boolean lost = false;
+        for (double d = 20; d <= 2000; d += 20)
+            for (int n = 0; n < 64; n++) {
+                double turn = 1.7548776662 * n + .5, h = ((turn - Math.floor(turn)) * 2 - 1) * 0.5 * 9 / 16 * PIXEL * d, in = h + 8.0 / 9;
+                h = in - Math.floor(in) - 8.0 / 9;
+                double shaken = WaterDecal.PACK_SHIFT * PIXEL * d;
+                boolean band = band(h, true, NEAR_TOL, WaterDecal.PACK_JITTER * PIXEL * d) > .5;
+                if (shaken <= WaterDecal.SURE) assertTrue(band, "water at " + d + " m, frame " + n);
+                else {
+                    lost |= !band;
+                    assertTrue(top.call(Map.of("h", h)) < shaken + NEAR_TOL + WaterDecal.PACK_DROP, "water at " + d + " m, frame " + n);
+                }
+            }
+        assertTrue(lost, "the band alone would do");
+    }
+
     @Test
     void neighbouringTopsAreNotWater() throws IOException {
         // without a pack: the still-water top only; a chest or 7 snow layers (14/16) and a farmland or path (15/16) are not water

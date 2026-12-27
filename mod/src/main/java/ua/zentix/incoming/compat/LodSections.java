@@ -58,11 +58,14 @@ public final class LodSections {
      */
     public static final class DiskCopy extends ProtoChunk {
         private final long[] disk;
+        /** By how many blocks its top has fallen where it fell most. */
+        final int lowered;
 
-        public DiskCopy(ChunkPos pos, LevelChunkSection[] sections, long[] disk, LevelHeightAccessor height, Registry<Biome> biomes) {
+        public DiskCopy(ChunkPos pos, LevelChunkSection[] sections, long[] disk, LevelHeightAccessor height, Registry<Biome> biomes, int lowered) {
             super(pos, UpgradeData.EMPTY, sections, new ProtoChunkTicks<>(), new ProtoChunkTicks<>(), height, biomes, null);
             if (disk.length != sections.length) throw new IllegalArgumentException(disk.length + " prints for " + sections.length + " sections");
             this.disk = disk;
+            this.lowered = lowered;
         }
     }
 

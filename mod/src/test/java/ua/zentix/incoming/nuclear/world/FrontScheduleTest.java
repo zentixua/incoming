@@ -41,15 +41,15 @@ class FrontScheduleTest {
         s.add(chunk(1, 2), 10);
         s.add(chunk(6, 1), 20);
         assertEquals(4, s.size());
-        assertNull(s.head(9));
-        LongArrayList first = s.head(10);
+        assertNull(s.head(9, c -> 0));
+        LongArrayList first = s.head(10, c -> 0);
         assertEquals(2, first.size());
         assertTrue(java.util.Arrays.equals(new long[] {chunk(0, 0), chunk(1, 2)}, sorted(first)));
         s.pop();
-        assertNull(s.head(19));
-        assertEquals(2, s.head(25).size());
+        assertNull(s.head(19, c -> 0));
+        assertEquals(2, s.head(25, c -> 0).size());
         s.pop();
-        assertNull(s.head(Long.MAX_VALUE));
+        assertNull(s.head(Long.MAX_VALUE, c -> 0));
         assertEquals(0, s.size());
     }
 
@@ -60,11 +60,42 @@ class FrontScheduleTest {
         s.add(chunk(8, 0), 5);
         s.add(chunk(0, 8), 5);
         s.add(chunk(-8, 0), 5);
-        assertEquals(chunk(8, 0), s.head(5).getLong(0));
+        assertEquals(chunk(8, 0), s.head(5, c -> 0).getLong(0));
         s.pop();
-        assertEquals(chunk(0, 8), s.head(5).getLong(0));
+        assertEquals(chunk(0, 8), s.head(5, c -> 0).getLong(0));
         s.pop();
-        assertEquals(chunk(-8, 0), s.head(5).getLong(0));
+        assertEquals(chunk(-8, 0), s.head(5, c -> 0).getLong(0));
+    }
+
+    /** Of the sections the wave has reached, the one that changes most to the eye goes first, whatever came before it; one it has not reached waits. */
+    @Test
+    void ofArrivedSectionsTheMostSeenGoesFirst() {
+        FrontSchedule s = new FrontSchedule();
+        long yard = chunk(0, 0), tower = chunk(8, 0), house = chunk(16, 0), ahead = chunk(24, 0);
+        s.add(yard, 1);
+        s.add(house, 2);
+        s.add(tower, 3);
+        s.add(ahead, 9);
+        java.util.function.ToDoubleFunction<LongArrayList> seen = c -> c.contains(tower) ? 5 : c.contains(house) ? 1 : c.contains(ahead) ? 9 : 0;
+        assertEquals(yard, s.head(1, seen).getLong(0));
+        for (long next : new long[] {tower, house, yard}) {
+            assertEquals(next, s.head(3, seen).getLong(0));
+            s.pop();
+        }
+        assertNull(s.head(3, seen));
+        assertEquals(1, s.size());
+        // a chunk that joins its waiting section late, the tower of a yard's square, brings the section forward
+        long wall = chunk(-8, 0), corner = chunk(9, 1);
+        s.add(corner, 4);
+        s.add(wall, 5);
+        java.util.function.ToDoubleFunction<LongArrayList> late = c -> c.contains(tower) ? 5 : c.contains(wall) ? 1 : 0;
+        assertEquals(wall, s.head(5, late).getLong(0));
+        s.add(tower, 5);
+        assertEquals(2, s.head(5, late).size());
+        s.pop();
+        assertEquals(wall, s.head(5, late).getLong(0));
+        s.pop();
+        assertEquals(ahead, s.head(9, seen).getLong(0));
     }
 
     /** The copy, collected after giving its section, leaves immediately - in a new pack with the same (past) date. */
@@ -73,9 +104,10 @@ class FrontScheduleTest {
         FrontSchedule s = new FrontSchedule();
         s.add(chunk(0, 0), 10);
         s.add(chunk(9, 9), 30);
+        assertEquals(1, s.head(10, c -> 0).size());
         s.pop();
         s.add(chunk(1, 1), 10);
-        LongArrayList head = s.head(12);
+        LongArrayList head = s.head(12, c -> 0);
         assertEquals(1, head.size());
         assertEquals(chunk(1, 1), head.getLong(0));
     }
@@ -89,10 +121,10 @@ class FrontScheduleTest {
         s.add(chunk(8, 8), 12);
         assertTrue(s.remove(chunk(1, 0)));
         assertFalse(s.remove(chunk(1, 0)));
-        assertEquals(1, s.head(10).size());
+        assertEquals(1, s.head(10, c -> 0).size());
         assertTrue(s.remove(chunk(0, 0)));
-        assertNull(s.head(11));
-        assertEquals(chunk(8, 8), s.head(12).getLong(0));
+        assertNull(s.head(11, c -> 0));
+        assertEquals(chunk(8, 8), s.head(12, c -> 0).getLong(0));
         assertEquals(1, s.size());
     }
 }

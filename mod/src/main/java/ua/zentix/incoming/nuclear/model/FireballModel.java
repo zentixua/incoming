@@ -172,7 +172,7 @@ public final class FireballModel {
 
     /**
      * Fireball rise speed immediately after burst, m/s: same as cloud top ({@link CloudModel#riseSpeed}), 1 kt
-     * ~25, 15 kt ~79, 1 Mt ~139, at 10 s 130 (Glasstone and Dolan: 1 Mt fireball at 10 s is 76–107, §2.05; top
+     * ~25, 15 kt ~110, 1 Mt ~139, at 10 s 130 (Glasstone and Dolan: 1 Mt fireball at 10 s is 76–107, §2.05; top
      * averages ~134 over the first minute, §2.12).
      */
     public static double riseSpeed(double yieldKt, boolean surface) {

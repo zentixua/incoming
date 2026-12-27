@@ -41,8 +41,6 @@ import ua.zentix.incoming.client.fx.Fragments;
 import ua.zentix.incoming.client.fx.GridEffects;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxLayer;
-import ua.zentix.incoming.client.fx.layer.PallPass;
-import ua.zentix.incoming.client.fx.layer.VolumeReload;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxPool;
 import ua.zentix.incoming.client.hud.Alerts;
@@ -61,7 +59,6 @@ import ua.zentix.incoming.client.nuclear.NukeHud;
 import ua.zentix.incoming.client.nuclear.NukeRenderer;
 import ua.zentix.incoming.client.nuclear.NukeSky;
 import ua.zentix.incoming.client.render.DebrisRenderer;
-import ua.zentix.incoming.client.render.LodDepth;
 import ua.zentix.incoming.client.render.FarModels;
 import ua.zentix.incoming.client.render.FixedLauncherRenderer;
 import ua.zentix.incoming.client.render.InterceptorRenderer;
@@ -76,8 +73,7 @@ import ua.zentix.incoming.client.screen.MapScreen;
 import ua.zentix.incoming.client.screen.RemoteScreen;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.ClientSounds;
-import ua.zentix.incoming.client.sound.OwnSources;
-import ua.zentix.incoming.client.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.sound.StrikeClatter;
 import ua.zentix.incoming.entity.DebrisEntity;
 import ua.zentix.incoming.entity.SpentBoosterEntity;
@@ -103,7 +99,8 @@ public final class IncomingClient {
         modBus.addListener(WeaponModels::baked);
         modBus.addListener(IncomingClient::keys);
         modBus.addListener(IncomingClient::layers);
-        modBus.addListener(SoundFilters::onEngineLoad);
+        modBus.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> ClientSounds.engineLoaded());
+        ClientSounds.init();
         modBus.addListener(Fx::registerProviders);
         modBus.addListener(FxLayer::registerShaders);
         modBus.addListener(FarModels::registerShaders);
@@ -111,11 +108,11 @@ public final class IncomingClient {
         modBus.addListener(IncomingClient::reloadListeners);
         modBus.addListener(IncomingClient::blockColors);
         TerrainTiles.init(modBus);
-        LodDepth.init();
         // Voxy (via Roxy) and its classes are available at client setup; LOD Server Support overwrites chunks the mod
         // sent to Voxy: detect this and request them again
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {
             VoxyIngest.init();
+            e.enqueueWork(ua.zentix.incoming.client.matter.MatterGame::share);
             if (VoxyIngest.available() && net.neoforged.fml.ModList.get().isLoaded("lss")) LssVoxyWatch.subscribe();
         });
 
@@ -148,10 +145,6 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ua.zentix.incoming.client.nuclear.NukeLight::frame);
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
-        NeoForge.EVENT_BUS.addListener(SoundFilters::onSound);
-        NeoForge.EVENT_BUS.addListener(SoundFilters::onStream);
-        NeoForge.EVENT_BUS.addListener(OwnSources::frame);
-        NeoForge.EVENT_BUS.addListener(OwnSources::onSource);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);
@@ -164,13 +157,13 @@ public final class IncomingClient {
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers e) {
         // model from the client spec: the same one draws the distant projectile (FarModels)
-        e.registerEntityRenderer(ModEntities.DRONE.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.DRONE.airframe().model()));
-        e.registerEntityRenderer(ModEntities.CRUISE_MISSILE.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.MISSILE.airframe().model()));
-        e.registerEntityRenderer(ModEntities.ROCKET.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.ROCKET.airframe().model()));
-        e.registerEntityRenderer(ModEntities.LOITER.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.LOITER.airframe().model()));
-        e.registerEntityRenderer(ModEntities.BOMBER.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.BUNKER.airframe().model()));
-        e.registerEntityRenderer(ModEntities.BUNKER_BUSTER.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.BUNKER.airframe(true).model()));
-        e.registerEntityRenderer(ModEntities.ICBM.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.NUKE.airframe().model()));
+        e.registerEntityRenderer(ModEntities.DRONE.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.DRONE.airframe()));
+        e.registerEntityRenderer(ModEntities.CRUISE_MISSILE.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.MISSILE.airframe()));
+        e.registerEntityRenderer(ModEntities.ROCKET.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.ROCKET.airframe()));
+        e.registerEntityRenderer(ModEntities.LOITER.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.LOITER.airframe()));
+        e.registerEntityRenderer(ModEntities.BOMBER.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.BUNKER.airframe()));
+        e.registerEntityRenderer(ModEntities.BUNKER_BUSTER.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.BUNKER.airframe(true)));
+        e.registerEntityRenderer(ModEntities.ICBM.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.NUKE.airframe()));
         e.registerEntityRenderer(ModEntities.DEBRIS.get(), DebrisRenderer::new);
         e.registerEntityRenderer(ModEntities.WRECK.get(), DebrisRenderer::new);
         e.registerEntityRenderer(ModEntities.SURFACE_DAMAGE.get(), ua.zentix.incoming.client.render.SurfaceDamageRenderer::new);
@@ -189,14 +182,12 @@ public final class IncomingClient {
         e.register((state, level, pos, tint) -> UNLIT_TINT, ModBlocks.UNLIT.stream().map(p -> p.unlit().get()).toArray(Block[]::new));
     }
 
-    /** Effects-layer atlas and explosion recording envelopes reload on every resource reload. */
+    /** The effects-layer atlas reloads on every resource reload. */
     private static void reloadListeners(RegisterClientReloadListenersEvent e) {
         e.registerReloadListener(FxAtlas.INSTANCE);
         e.registerReloadListener(ua.zentix.incoming.client.nuclear.NukeBallSurface.INSTANCE);
-        e.registerReloadListener(ua.zentix.incoming.client.sound.Envelopes.INSTANCE);
         e.registerReloadListener(Concussion.RELOAD);
         e.registerReloadListener(NukeFlash.RELOAD);
-        e.registerReloadListener(VolumeReload.LISTENER);
     }
 
     private static void keys(RegisterKeyMappingsEvent e) {
@@ -239,8 +230,8 @@ public final class IncomingClient {
     }
 
     private static void tick(ClientTickEvent.Post e) {
-        ua.zentix.incoming.client.fx.layer.FxViews.resumePrimary();
         Minecraft mc = Minecraft.getInstance();
+        ua.zentix.incoming.client.matter.MatterGame.tick(mc.level);
         if (mc.level == null) return;
         while (Keys.MENU.consumeClick()) mc.setScreen(new RemoteScreen());
         while (Keys.MAP.consumeClick()) mc.setScreen(new MapScreen(new RemoteScreen()));
@@ -265,7 +256,10 @@ public final class IncomingClient {
         // the conventional strike's moving picture (smoke, crater fire, particles, blast timelines, ground shake) stands
         // still while the level does not run
         boolean runs = ClientTicks.runs();
-        if (runs) ua.zentix.incoming.client.fx.smoke.SmokeGrid.tick();
+        if (runs) {
+            ua.zentix.incoming.client.fx.smoke.SmokeClock.tick();
+            ua.zentix.incoming.client.fx.smoke.ThinSmoke.tick();
+        }
         // local-chunk fire in the nuke's burning city supplies its roar; smoke from crater fuel and substation oil
         Vec3 fireEye = mc.gameRenderer.getMainCamera().getPosition();
         ua.zentix.incoming.client.fx.FireWatch.tick(mc.level, (int) Math.floor(fireEye.x) >> 4, (int) Math.floor(fireEye.z) >> 4,
@@ -291,11 +285,12 @@ public final class IncomingClient {
      * recording position; nuclear detonations retain their age ({@link ClientNuclear#rewound}).
      */
     private static void rewound() {
-        ua.zentix.incoming.client.fx.layer.FxViews.clear();
+        ua.zentix.scene.view.FxViews.clear();
         ClientSounds.reset();
         FlightTracks.reset();
         FarRenderer.reset();
-        ua.zentix.incoming.client.fx.smoke.SmokeGrid.reset();
+        ua.zentix.incoming.client.fx.smoke.ThinSmoke.reset();
+        ua.zentix.incoming.client.matter.MatterGame.reset();
         ua.zentix.incoming.client.fx.FireSmoke.reset();
         FxPool.INSTANCE.clear();
         Effects.clear();
@@ -326,15 +321,15 @@ public final class IncomingClient {
      * Request the background volume noise at world entry as well as resource load (~one second on one core, once per game launch):
      * the fireball is the mushroom volume from the first instant; without launch warning ({@code /incoming nuke now}),
      * it would otherwise have no body for its first second. Also once per launch, warm what detonation builds on the frame
-     * thread ({@link ClientNuclear#warm}: dust wall and pall).
+     * thread ({@link ClientNuclear#warm}: dust wall, pall and its ground, mushroom, haze) and what an ordinary strike does.
      */
     private static void login(ClientPlayerNetworkEvent.LoggingIn e) {
-        ua.zentix.incoming.client.fx.layer.FxViews.anchor();
-        PallPass.prepare();
         VoxyIngest.login();
         if (!nukeWarmed) {
             nukeWarmed = true;
             net.minecraft.Util.backgroundExecutor().execute(ClientNuclear::warm);
+            net.minecraft.Util.backgroundExecutor().execute(ua.zentix.incoming.client.matter.MatterGame::warm);
+            net.minecraft.Util.backgroundExecutor().execute(StrikeWarm::run);
         }
     }
 
@@ -347,14 +342,15 @@ public final class IncomingClient {
 
     /** Everything the client holds about the world: sounds, tracks, effects, the nuke, map; world exit (and devtest effects sandbox). */
     public static void resetSession() {
-        ua.zentix.incoming.client.fx.layer.FxViews.clear();
+        ua.zentix.scene.view.FxViews.clear();
         ClientStall.reset();
         VoxyIngest.reset();
         ua.zentix.incoming.client.fx.BlastTime.reset();
         ClientSounds.reset();
         FlightTracks.logout();
         FarRenderer.reset();
-        ua.zentix.incoming.client.fx.smoke.SmokeGrid.reset();
+        ua.zentix.incoming.client.fx.smoke.ThinSmoke.reset();
+        ua.zentix.incoming.client.matter.MatterGame.reset();
         ua.zentix.incoming.client.fx.FireSmoke.reset();
         ClientStrikeClouds.reset();
         FxPool.INSTANCE.clear();
@@ -557,16 +553,6 @@ public final class IncomingClient {
         }
 
         @Override
-        public void nukeMaterialSources(S2C.NukeMaterialSources p) {
-            ua.zentix.incoming.client.nuclear.ClientNuclear.materialSources(p);
-        }
-
-        @Override
-        public void nukeMaterial(S2C.NukeMaterial p) {
-            ClientNuclear.material(p);
-        }
-
-        @Override
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
         }
@@ -621,6 +607,15 @@ public final class IncomingClient {
         public void gridFailure(S2C.GridFailure p) {
             Replay.event("grid", live -> {
                 if (live) GridEffects.failure(p);
+            });
+        }
+
+        /** A state, but a recording's snapshot keeps only the last substation's: the others' oil starts anew near the camera. */
+        @Override
+        public void substationFire(S2C.SubstationFire p) {
+            Replay.event("substation", live -> {
+                var level = Minecraft.getInstance().level;
+                if (level != null) ua.zentix.incoming.client.fx.FireSmoke.substation(level, p.pos(), p.age() / 20.0);
             });
         }
 
