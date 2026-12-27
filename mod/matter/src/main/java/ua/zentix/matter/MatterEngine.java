@@ -266,10 +266,11 @@ public final class MatterEngine {
     /**
      * How coarse the cells are kept next: {@code free}, {@code leaving}: shares of the bricks. Those that are to leave count as free, half of
      * them while they are still there (their matter needs bricks of the coarser level): what was asked a second ago and is not done yet is not asked again.
+     * It grows by what is short, for all that is in sight pays: grown by a twelfth a step at once, it left a fourth of the bricks unused for good.
      */
     static float tight(float tight, float free, float leaving, int used, int few) {
         float soon = free + .5f * leaving;
-        if (soon < .2f) return Math.min(tight * (free < .12f ? 1.12f : 1.04f), 64);
+        if (soon < .2f) return Math.min(tight * (free < .05f ? 1.12f : 1 + .3f * (.2f - soon)), 64);
         if (tight > 1) return free > .26f ? Math.max(tight * (1 - .1f * (free - .26f)), 1) : tight;
         if (used < few) return Math.max(tight * .97f, .4f);
         return used > 1.75f * few ? Math.min(tight * 1.03f, 1) : tight;
@@ -1096,7 +1097,8 @@ public final class MatterEngine {
         for (Brick b : now) b.claimed = false;
         for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null && levelFor(q) <= q.level) q.claimed = true; }
         for (Brick b : now) b.kept();
-        empty.addAll(finer); empty.addAll(even); empty.removeIf(b -> b.claimed); grid.spare(empty);
+        finer.addAll(even); finer.sort(java.util.Comparator.comparingInt(b -> -b.grain));     // those already seen as their parents first
+        empty.addAll(finer); empty.removeIf(b -> b.claimed); grid.spare(empty);
         int patience = grid.freeSlots() < grid.slots / 5 ? 4 : 20;      // readings without detail of its own after which a brick goes
         for (Brick b : now) {
             if (grid.at[b.slot] != b) continue;       // gave way to one before it
@@ -1123,7 +1125,7 @@ public final class MatterEngine {
     private void grains(Brick[] of) {
         for (Brick b : of) {
             if (b == null || grid.at[b.slot] != b) continue;
-            int grain = b.turned(); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
+            int grain = b.turned(grid.freeSlots() < grid.slots / 20); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
         }
     }
 }

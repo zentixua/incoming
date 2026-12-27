@@ -35,10 +35,10 @@ class BrickFlagsTest {
     @Test
     void clearAirBeforeMatterIsSeenAsItself() {
         Brick b = new Brick(0, 6, 1, 1, 0, 1); b.parent = new Brick(1, 7, 0, 0, 0, 0); b.empty = b.claimed = true;
-        for (int i = 0; i < 40; i++) { b.smooth++; b.kept(); assertFalse(b.leaves(4), "kept before a neighbour's matter"); b.grain = b.turned(); }
+        for (int i = 0; i < 40; i++) { b.smooth++; b.kept(); assertFalse(b.leaves(4), "kept before a neighbour's matter"); b.grain = b.turned(false); }
         assertEquals(0, b.grain);
         b.claimed = false; int gone = 0;
-        while (true) { b.idle++; b.smooth++; b.kept(); if (b.leaves(4)) break; b.grain = b.turned(); gone++; }
+        while (true) { b.idle++; b.smooth++; b.kept(); if (b.leaves(4)) break; b.grain = b.turned(false); gone++; }
         assertEquals(4, b.grain, "goes as its parent, after " + gone);
         b.empty = false; b.claimed = true; b.smooth = 1; b.kept();
         assertEquals(1, b.smooth, "even matter says no more than the parent");
