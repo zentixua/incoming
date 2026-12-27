@@ -529,6 +529,8 @@ public final class MatterEngine {
     /** Bricks of a burst to come: none were asked for, they are being made, all are there. */
     enum Foreseen { NONE, BEGUN, DONE }
     private Foreseen foreseen = Foreseen.NONE;
+    /** All of those bricks have their slots. */
+    private boolean fitted;
     private final List<Waves.Wave> ahead = new ArrayList<>();
 
     Foreseen foreseen() { return foreseen; }
@@ -539,9 +541,9 @@ public final class MatterEngine {
      */
     void foresee(java.util.function.Supplier<List<Release>> of, List<ua.zentix.matter.source.Front> fronts, float x, float z, long seed, float span, long slice) {
         if (foreseen == Foreseen.NONE) {
-            foreseen = Foreseen.BEGUN; vast = true; deepen(); List<Release> all = of.get();
+            foreseen = Foreseen.BEGUN; fitted = false; vast = true; deepen(); List<Release> all = of.get();
             prepare(() -> { grid.pass(); lacked = grid.refused; asked = grid.births; for (var f : fronts) ahead.add((Waves.Wave) wave(f, x, z, 0, seed)); });
-            prepare(() -> room(all, 0, true)); prepare(() -> front(span)); prepare(() -> fit(span, all)); prepare(this::opening);
+            prepare(() -> room(all, 0, true)); prepare(() -> front(span)); prepare(() -> fit(span, all)); prepare(() -> { fitted = true; opening(); });
             // the first readings find them without matter: they stay until it should have come
             prepare(() -> { for (Brick b : grid.at) if (b != null) b.idle = Math.min(b.idle, -10); waves.drop(ahead); ahead.clear(); foreseen = Foreseen.DONE; });
         }
@@ -549,12 +551,12 @@ public final class MatterEngine {
     }
 
     /**
-     * The burst comes, and its steps take over the bricks there are; {@code all}: it is not that one, or it does not come, and they go. They go too where their cells were still being fitted to the slots:
+     * The burst comes, and its steps take over the bricks there are; {@code all}: it is not that one, or it does not come, and they go. They go too while their cells are still being fitted to the slots:
      * the step would count only what it asks for itself, never find itself {@link #cramped}, and leave the rest of the burst without bricks.
      */
     void unforesee(boolean all) {
         if (foreseen == Foreseen.NONE && !(all && empty)) return;
-        all |= foreseen == Foreseen.BEGUN && (tight > 1 || cramped());
+        all |= foreseen == Foreseen.BEGUN && !fitted;
         works.drop(); waves.drop(ahead); ahead.clear(); placed = 0; cut = false; counted = -1; foreseen = Foreseen.NONE; empty = true;
         if (all) { empty = false; tight = 1; for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
     }
