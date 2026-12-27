@@ -51,15 +51,17 @@ void main() {
         float lies = (1. - smoothstep(.2, .55, at)) * step(0., s) * step(s, .4), thrust = lies * smoothstep(0., .05, s) * (1. - smoothstep(.18, .4, s));
         // the front itself sets the air going and whirling, all at once; from then on it is held to it
         float starts = smoothstep(0., .25, then) - smoothstep(0., .25, s), deep = 1. - smoothstep(1.2, 1.8, at); vec3 e = vec3(0);
-        // the whirls go on while its wind drives them, from .5 of its time on at a tenth: kept for good they mixed the hollows full, and the dust was an even wool a second later
-        if (deep > 0. && (starts > 0. || held > 0.)) { e = deep * mix(1., .1, smoothstep(.25, .5, s)) * STIRS * min(th.x, WILD) * eddies(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), th.z, h.x); e.y = min(e.y, abs(e.y) * (1. - crest)); }
+        // its wind drives the whirls to half of its time; then only the wind along its way is still held, and they turn on and die by the air's own law. Kept driven they mixed the hollows full, and
+        // the dust was an even wool a second later; held down to a tenth they left it standing: it crept at half the speed for seconds
+        float free = smoothstep(.25, .5, s);
+        if (deep > 0. && (starts > 0. || held > 0.)) { e = deep * mix(1., .1, free) * STIRS * min(th.x, WILD) * eddies(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), th.z, h.x); e.y = min(e.y, abs(e.y) * (1. - crest)); }
         vec3 kick = e * starts + vec3(dir.x, 0, dir.y) * force * max(wind - blows(even.x), 0.);
         for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += kick[a];
         vec2 to = dir * max(th.x * thrust, force * wind) + e.xz * held; float hold = min(DT * max(HOLDS * lies, KEEPS * held) / cs.y, 1.);
-        for (int a = 0; a < 3; a += 2) if (open[a] > 0. && (only < 0 || a == only)) u[a] += (to[a >> 1] - u[a]) * hold;
+        for (int a = 0; a < 3; a += 2) if (open[a] > 0. && (only < 0 || a == only)) u[a] += (to[a >> 1] - u[a]) * hold * mix(1., dir[a >> 1] * dir[a >> 1], free);
         // the air is pressed at the front and widens behind it: this much goes in and comes out where the wind changes, or the pressure would take the wind for a fault and undo it
         if (only < 0) u.w += force * (blows(even.y - EDGE) - blows(even.y + EDGE)) / (2. * EDGE) * max(course(k, r + 8.).x - cs.x, 0.) / (8. * cs.y);
-        if (open.y > 0. && (only < 0 || only == 1)) u.y += (e.y - u.y) * min(DT * KEEPS * held * deep / cs.y, 1.) * smoothstep(.1, .3, s);
+        if (open.y > 0. && (only < 0 || only == 1)) u.y += (e.y - u.y) * min(DT * KEEPS * held * deep / cs.y, 1.) * smoothstep(.1, .3, s) * (1. - free);
         if (only < 0 && y < low && s > 0. && s < .45) {
             u.w += roomy(t, open) * SWELLS * th.y / low * smoothstep(0., .1, s) * (1. - smoothstep(.25, .45, s)) * tongues(q, th.z, s);
         }
