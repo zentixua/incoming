@@ -74,19 +74,14 @@
       "description": "A ballistic missile in flight."
     },
     {
-      "file": "docs/guide/img/remote.png",
-      "title": "The order",
-      "description": "Weapon, count, spread and target on one map."
-    },
-    {
       "file": "docs/guide/img/scope.png",
       "title": "Binocular targeting",
       "description": "Aim at anything you can see."
     },
     {
       "file": "docs/guide/img/map.png",
-      "title": "Targeting map",
-      "description": "Choose a target on the city map."
+      "title": "The map",
+      "description": "Weapon, count, target and route on one map."
     }
   ],
   "discord_url": null

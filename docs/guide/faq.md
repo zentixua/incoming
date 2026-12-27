@@ -44,8 +44,8 @@ a player nearby; it does not shoot down its own side's projectiles, ICBMs or Gra
 
 **The camera says "Nothing in flight".** The camera shows only your own projectiles that are already launched.
 
-**A strike hit your own base.** A blast hurts everyone: check the target on the map before launching. "Around me"
-strikes where you stand.
+**A strike hit your own base.** A blast hurts everyone: check the target on the map before launching. A target
+set on yourself is the place where you stand.
 
 **How do I get rid of the smoke?** After a nuclear blast the host or an operator runs `/incoming clear`
 ([what it ends](nuke.md#ending-the-aftermath)). The smoke of an ordinary strike comes from fuel burning in the crater
