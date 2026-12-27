@@ -187,8 +187,6 @@
  "spread_ground": 0.6,
  "stop_drain": 1.5,
  "stop_drain_areas": 1.0,
- "stress_teleport": 0.5,
- "stress_verdict": 0.6,
  "tickets_area": 0.5,
  "tickets_background": 47.6,
  "tickets_shared": 3.1,

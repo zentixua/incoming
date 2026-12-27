@@ -63,8 +63,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 
 /**
- * The life cycle of projectiles and chunks is what the load stand ({@code tools/stress.sh}) checks in a game with friends:
- *  the sight beam does not load chunks on the server, tickets are released whenever a projectile leaves the world (and when unloading
+ * The life cycle of projectiles and chunks: the sight beam does not load chunks on the server, tickets are released whenever a projectile leaves the world (and when unloading
  *  together with a chunk), when the server is stopped, projectiles go flying outside the world, and not freeze in chunk files.
  */
 @GameTestHolder(Incoming.MOD_ID)

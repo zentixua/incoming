@@ -20,7 +20,7 @@ import java.util.Optional;
 final class SyncLoadWatch {
     private static final String MOD = "ua.zentix.incoming.";
     /** Check code: it loads chunks of sites immediately, this is not a violation. */
-    private static final List<String> RIGS = List.of(MOD + "gametest.", MOD + "stress.", MOD + "scenario.", MOD + "rig.");
+    private static final List<String> RIGS = List.of(MOD + "gametest.", MOD + "scenario.", MOD + "rig.");
     private static final String CHUNK_CACHE = ServerChunkCache.class.getName();
     private static final String EVENT_LOOP = BlockableEventLoop.class.getName();
 

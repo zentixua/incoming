@@ -12,8 +12,9 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
 2. Write `docs/releases/<version>.md`: English, then the same in Russian under `## Русский` (the preflight requires
    it); no HTML comments, one line per paragraph, the compatibility line first.
    Remove the line "version in development" from the top of README, the guide's README and their Russian versions.
-3. A release whose changes can affect frame cost: `tools/stand/stand.py release ci:<SHA> --post` on that commit's CI
-   jar, its branch up to date with `main` (status `Цель производительности`, `target.json`/`target.py`).
+3. The finished jar in an ordinary game, once: CI's jar beside Sodium, then with Iris and Photon, the city under a nuke among the
+   strikes; FPS of a change that could have cost some comes from `tools/dev_client.sh probe` (skill `client-runs`).
+   A release with a large diff first gets one audit of the whole diff since the last one, by a fresh session.
    Every release: the sets of AGENTS.md, "The mod is tested by itself", once more; no modpack.
 4. Merge into `main` and run the `build` workflow manually on `main` with `release=true`. After all checks it releases
    `v<version>` with the jar (friends take it from there), and `publish` uploads the same jar to Modrinth and
@@ -35,4 +36,4 @@ and packs follow as in steps 4 and 5; step 6 and the README line do not apply.
   any pre-release label: a release is plain X.Y.Z).
 - CI step `Version label` (`release_checks.py version-label`) fails while a released `X.Y.Z` labels changed mod sources.
 - Create, Sable and Aeronautics are pinned in the pack: a new version of them is a PR in open-skies-friends together
-  with the pins here (`gradle.properties`, `tools/fetch_runtime_mods.py`).
+  with the pins here (`gradle.properties`, `otherMods` in `build.gradle`).

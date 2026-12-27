@@ -8,7 +8,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 
-/** A Vista television tied to a viewfinder without the player's hands (the mod is there only with {@code INCOMING_VISTA}). */
+/** A Vista television tied to a viewfinder without the player's hands (the mod is there only with {@code INCOMING_BESIDE=vista,moonlight}). */
 final class VistaFeeds {
     private VistaFeeds() {}
 

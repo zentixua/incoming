@@ -1,4 +1,4 @@
-# The scene bench salvo "100" (tools/stand/plan.py, scenes.json): delay s, launch x z, aim x z (via the aim). Eye 800 95 0 looking at 1000 80 0.
+# A salvo of 100 Shaheds: delay s, launch x z, aim x z (via the aim). Eye 800 95 0 looking at 1000 80 0.
 0.0 717.2 282.8 992 2.8
 0.0 770.6 327.7 1006.9 -13
 0.0 831 362.5 1004.7 18.4

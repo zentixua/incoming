@@ -1,6 +1,6 @@
 # Build, unit tests and GameTest (server with Create, Sable, Aeronautics from Modrinth); jar in run artifacts.
 # Check changed areas: tools-only (tools/, except GameTest mods) and text-only (docs/, *.md) edits
-# skip mod build/GameTest (tools/replayscan replay analysis and tools/stand scene bench have their own build and
+# skip mod build/GameTest (tools/replayscan replay analysis has its own build and
 # unit tests); store pages and their scripts run only the store checks; changes to mod,
 # GameTest mods or CI run full checks. Jar build, unit tests (two machines, parallel JVMs) and GameTest shards on six machines
 # run side by side (devtest GameTestShards). Combined result: “Итог”.
@@ -36,8 +36,7 @@ on:
 
 # Push cancels previous build on same branch; manual release has its own group, unaffected by main push.
 # Main pushes have separate groups too: next push (often tools/docs only, no mod build) would cancel previous
-# build, leaving mod-changing main commit without a jar (scene bench base is latest main jar: on 25.10 this
-# canceled builds #466, #468 and #469, making bench compare against main without them).
+# build, leaving mod-changing main commit without a jar.
 concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && format('release-{0}', github.run_id) || github.ref == 'refs/heads/main' && format('main-{0}', github.sha) || format('build-{0}', github.ref) }}
   cancel-in-progress: true
@@ -65,7 +64,6 @@ jobs:
       sandbox: ${{ steps.diff.outputs.sandbox }}
       replayscan: ${{ steps.diff.outputs.replayscan }}
       media: ${{ steps.diff.outputs.media }}
-      stand: ${{ steps.diff.outputs.stand }}
       amd: ${{ steps.diff.outputs.amd }}
     steps:
       - uses: actions/checkout@v5
@@ -87,46 +85,44 @@ jobs:
             *) base= ;;
           esac
           if [ -z "$base" ]; then
-            mod=true; rig=true; sandbox=true; replayscan=true; media=true; stand=true; store=true; amd=true
+            mod=true; rig=true; sandbox=true; replayscan=true; media=true; store=true; amd=true
             echo "Full checks ($GITHUB_EVENT_NAME)" >> "$GITHUB_STEP_SUMMARY"
           else
-            mod=false; rig=false; sandbox=false; replayscan=false; media=false; stand=false; store=false; amd=false
+            mod=false; rig=false; sandbox=false; replayscan=false; media=false; store=false; amd=false
             # --no-renames: moving out of mod/ is also deletion within mod/.
             files=$(git diff --name-only --no-renames "$base" HEAD)
             while IFS= read -r f; do
               case "$f" in
                 '') ;;
-                mod/gradlew|mod/gradle/*) mod=true; replayscan=true; stand=true ;;
+                mod/gradlew|mod/gradle/*) mod=true; replayscan=true ;;
                 tools/check_libraries.py) mod=true ;;
                 tools/release_checks.py|tools/prepare_publish.py|tools/test_release_checks.py|tools/ci_reuse.py|tools/test_ci_reuse.py) mod=true; rig=true ;;
                 # Shaders also go through AMD's compiler (tools/amd_shader_check.py).
                 mod/src/main/resources/assets/incoming/shaders/*|mod/effects/src/scene/resources/assets/zentix_effects/shaders/*) mod=true; amd=true ;;
                 tools/amd_shader_check.py|tools/test_amd_shader_check.py|tools/fixtures/amd_shader_budget.json|tools/heat_shimmer_gl.py|tools/shader_samplers_gl.py|tools/see_through_gl.py|tools/ribbon_noise_gl.py|tools/fixtures/ribbon_noise.tsv|tools/matter_front_gl.py) amd=true ;;
-                mod/*|tools/fetch_runtime_mods.py|tools/paths.py|tools/clean_install.py|tools/portablemc_run.py) mod=true ;;
+                mod/*|tools/paths.py|tools/clean_install.py|tools/portablemc_run.py) mod=true ;;
                 # The sandbox's own start (job Песочница) also follows its scripts (sandbox.sh sources the other two).
-                tools/sandbox.sh|tools/soft_gl.sh|tools/gpu_lease.sh) rig=true; sandbox=true ;;
+                tools/sandbox.sh|tools/hotswap.sh|tools/soft_gl.sh|tools/gpu_lease.sh) rig=true; sandbox=true ;;
                 tools/clip_check.py|tools/test_clip_check.py|tools/x11_record.py|tools/headless_mods.py|tools/test_headless_mods.py) rig=true ;;
-                tools/rig_procs.sh|tools/test_rig_procs.sh|tools/test_gpu_lease.sh|tools/laptop_job.sh|tools/power_mode.sh|tools/test_power_mode.sh|tools/dev_client.sh|tools/test_sandbox.sh|tools/stray_clients.sh|tools/test_stray_clients.sh|tools/nested_kwin.sh|tools/stress.sh|tools/mp_scenario.sh|tools/client_scenario.sh|tools/probes/*) rig=true ;;
+                tools/rig_procs.sh|tools/test_rig_procs.sh|tools/test_gpu_lease.sh|tools/laptop_job.sh|tools/power_mode.sh|tools/test_power_mode.sh|tools/dev_client.sh|tools/test_sandbox.sh|tools/stray_clients.sh|tools/test_stray_clients.sh|tools/nested_kwin.sh|tools/mp_scenario.sh|tools/client_scenario.sh|tools/probes/*) rig=true ;;
                 tools/replayscan/*) replayscan=true ;;
                 tools/media/*) media=true ;;
                 tools/prod_client.py|tools/test_prod_client_idle.py) rig=true ;;
-                tools/stand/*) stand=true ;;
                 # Store publishing (publish.yml) and the pages and gallery it uploads (guide images too): test_store*.py only.
                 .github/scripts/*|.github/workflows/publish.yml|.github/workflows/store-listing.yml|docs/store/*|docs/media/*|docs/guide/*|README.md|README.ru.md) store=true ;;
-                .github/*) mod=true; rig=true; sandbox=true; replayscan=true; media=true; stand=true; store=true; amd=true ;;
+                .github/*) mod=true; rig=true; sandbox=true; replayscan=true; media=true; store=true; amd=true ;;
                 tools/*|docs/*|*.md|.claude/*|.claude-plugin/*|.gitignore) ;;
                 *) mod=true ;;
               esac
             done <<< "$files"
             [ "$mod" = true ] && sandbox=true
-            { echo "Mod (build, unit tests, GameTest): $mod; rig shutdown: $rig; sandbox start: $sandbox; replay analysis: $replayscan; page media: $media; scene bench: $stand; store pages: $store; AMD compiler: $amd"; echo; echo '```'; echo "$files"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            { echo "Mod (build, unit tests, GameTest): $mod; rig shutdown: $rig; sandbox start: $sandbox; replay analysis: $replayscan; page media: $media; store pages: $store; AMD compiler: $amd"; echo; echo '```'; echo "$files"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "mod=$mod" >> "$GITHUB_OUTPUT"
           echo "rig=$rig" >> "$GITHUB_OUTPUT"
           echo "sandbox=$sandbox" >> "$GITHUB_OUTPUT"
           echo "replayscan=$replayscan" >> "$GITHUB_OUTPUT"
           echo "media=$media" >> "$GITHUB_OUTPUT"
-          echo "stand=$stand" >> "$GITHUB_OUTPUT"
           echo "store=$store" >> "$GITHUB_OUTPUT"
           echo "amd=$amd" >> "$GITHUB_OUTPUT"
       # Main push or release: the same tree may already have passed every mod check.
@@ -172,20 +168,20 @@ jobs:
       # evict each other from repository cache.
       - uses: gradle/actions/setup-gradle@v5
 
-      # Prepare GameTest launch (server classpath, assets) here too: setup-gradle removes untouched task files from cache.
+      # Prepare GameTest launch (server classpath, assets, the mods beside) here too: setup-gradle removes untouched task files from cache.
       # Unit tests run in their own job beside this one, so the clean installation starts as soon as the jar exists.
       # Between releases main is X.Y.Z-dev: a released plain version must not label changed sources
       - name: Version label
         run: python3 ../tools/release_checks.py version-label
       - name: Build
-        run: ./gradlew assemble prepareGameTestServerRun --console=plain
+        run: ./gradlew assemble prepareGameTestServerRun copyRuntimeMods_gametest --console=plain
 
       - uses: actions/upload-artifact@v6
         with:
           name: incoming-jar
           path: mod/build/libs/*.jar
           if-no-files-found: error
-      # Apart from Incoming's: a release and the scene bench take whatever incoming-jar holds
+      # Apart from Incoming's: a release takes whatever incoming-jar holds
       - uses: actions/upload-artifact@v6
         with:
           name: world-mods-jars
@@ -260,7 +256,7 @@ jobs:
           if-no-files-found: ignore
 
   # Same tree already passed every mod check in a successful run: its jar becomes this run's incoming-jar
-  # (scene bench `ci:main`, release), without building and testing the same files again.
+  # (release), without building and testing the same files again.
   reuse:
     name: Сборка из проверенного прогона
     needs: changes
@@ -499,12 +495,6 @@ jobs:
         with:
           cache-read-only: true
 
-      - name: GameTest mods
-        uses: actions/cache@v5
-        with:
-          path: mod/run/ci-mods
-          key: runtime-mods-${{ hashFiles('tools/fetch_runtime_mods.py') }}
-      - run: python3 ../tools/fetch_runtime_mods.py run/ci-mods
 
       - name: GameTest
         env:
@@ -513,7 +503,7 @@ jobs:
           SHARD: ${{ matrix.part }}/${{ strategy.job-total }}
         run: |
           if [ -z "$ONLY" ]; then
-            ./gradlew runGameTestServer -PmcModsDir=run/ci-mods -PgametestShard=$SHARD --console=plain
+            ./gradlew runGameTestServer -PgametestShard=$SHARD --console=plain
             grep -E 'All [0-9]+ required tests passed' run/gametest/logs/latest.log
             exit
           fi
@@ -521,7 +511,7 @@ jobs:
           # regex matching no batches also fails (“All 0 required tests passed” does not count).
           passed=0
           for i in $(seq "$REPEAT"); do
-            if ./gradlew runGameTestServer -PmcModsDir=run/ci-mods "-PgametestOnly=$ONLY" --console=plain --quiet \
+            if ./gradlew runGameTestServer "-PgametestOnly=$ONLY" --console=plain --quiet \
                 && grep -qE 'All [1-9][0-9]* required tests passed' run/gametest/logs/latest.log; then
               passed=$((passed + 1))
             else
@@ -535,7 +525,7 @@ jobs:
       - name: Beside the mods of the world's explosions and fires
         if: matrix.part == 1 && inputs.gametest_only == ''
         run: |
-          ./gradlew runGameTestServer -PworldMods -PmcModsDir=run/ci-mods '-PgametestOnly=world_mods_.*' --console=plain
+          ./gradlew runGameTestServer -PworldMods '-PgametestOnly=world_mods_.*' --console=plain
           grep -E 'All [1-9][0-9]* required tests passed' run/gametest/logs/latest.log
 
       - name: Failure logs
@@ -578,15 +568,10 @@ jobs:
         run: |
           ./gradlew :explosions:runExplosionsTest :fires:runFiresTest --console=plain
           for mod in explosions fires; do grep -E 'All [1-9][0-9]* required tests passed' $mod/run/gametest/logs/latest.log; done
-      - uses: actions/cache@v5
-        with:
-          path: mod/run/ci-mods
-          key: runtime-mods-${{ hashFiles('tools/fetch_runtime_mods.py') }}
       - name: Libraries with craft
         working-directory: mod
         run: |
-          python3 ../tools/fetch_runtime_mods.py run/ci-mods
-          ./gradlew runPartsTest -PmcModsDir=run/ci-mods --console=plain
+          ./gradlew runPartsTest -PwithSable --console=plain
           grep -E 'All [1-9][0-9]* required tests passed' effects/run/gametest/logs/latest.log
       - name: Failure logs
         if: failure()
@@ -664,29 +649,6 @@ jobs:
       - name: Page-media content regressions
         run: python3 -m unittest discover -s tools/media -p 'test_*.py' -v
 
-  # Scene bench (tools/stand): harness-mod build/unit tests, parsing, planning and gate (test_gate.py), no game;
-  # bench itself captured on laptop (stand.py pr), verdict is “Стенд сцен” commit status, not this job.
-  stand:
-    name: "Стенд: сборка и шлагбаум"
-    needs: changes
-    if: needs.changes.outputs.stand == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
-      # Only mod build writes Gradle cache (same NeoForge and Minecraft).
-      - uses: gradle/actions/setup-gradle@v5
-        with:
-          cache-read-only: true
-      - name: Harness build and unit tests
-        run: mod/gradlew -p tools/stand build --console=plain
-      - name: Parsing, planning and look gate
-        run: python3 -m unittest discover -s tools/stand -p 'test_*.py' -v
-
   # Every shader program through AMD's offline OpenGL compiler (glc from RGA, no GPU): code size, compiler memory and spills
   # against tools/fixtures/amd_shader_budget.json. AMD's Windows driver runs this compiler inside the game; a program
   # past its budget freezes AMD machines on its first use (#656). The heat pass also runs on Mesa llvmpipe: a still
@@ -747,15 +709,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true
-      - name: GameTest mods
-        uses: actions/cache@v5
-        with:
-          path: mod/run/ci-mods
-          key: runtime-mods-${{ hashFiles('tools/fetch_runtime_mods.py') }}
-      - run: python3 ../tools/fetch_runtime_mods.py run/ci-mods
       - name: LSS store and nuclear settlement integration
         run: |
-          ./gradlew runGameTestServer -PmcModsDir=run/ci-mods -PwithLss -PlssTestVersion=${{ matrix.version }} '-PgametestOnly=lss_.*' --console=plain
+          ./gradlew runGameTestServer -PwithLss -PlssTestVersion=${{ matrix.version }} '-PgametestOnly=lss_.*' --console=plain
           grep -E 'All [1-9][0-9]* required tests passed' run/gametest/logs/latest.log
       - name: LSS integration logs
         if: always()
@@ -768,7 +724,7 @@ jobs:
   # One status per commit: everything required passed; unnecessary checks skipped.
   ci:
     name: Итог
-    needs: [changes, knowledge, build, unit, gametest, libraries, lss_gametest, clean_install, sandbox, reuse, store, rig, replayscan, media, stand, amd_shaders]
+    needs: [changes, knowledge, build, unit, gametest, libraries, lss_gametest, clean_install, sandbox, reuse, store, rig, replayscan, media, amd_shaders]
     # Runs after failed/skipped/canceled jobs too: skipped jobs count as success, so “Итог” skipped
     # in a canceled run would be green without build/GameTest — instead it runs and fails in canceled runs.
     if: always()
@@ -777,11 +733,11 @@ jobs:
     steps:
       - name: Required checks passed
         run: |
-          echo 'changes: ${{ needs.changes.result }}; knowledge: ${{ needs.knowledge.result }}; build: ${{ needs.build.result }}; unit tests: ${{ needs.unit.result }}; GameTest: ${{ needs.gametest.result }}; libraries alone: ${{ needs.libraries.result }}; LSS integration: ${{ needs.lss_gametest.result }}; clean install: ${{ needs.clean_install.result }}; sandbox start: ${{ needs.sandbox.result }}; reused checked run: ${{ needs.reuse.result }}; store pages: ${{ needs.store.result }}; rig shutdown: ${{ needs.rig.result }}; replay analysis: ${{ needs.replayscan.result }}; page media: ${{ needs.media.result }}; scene bench: ${{ needs.stand.result }}; AMD compiler: ${{ needs.amd_shaders.result }}'
+          echo 'changes: ${{ needs.changes.result }}; knowledge: ${{ needs.knowledge.result }}; build: ${{ needs.build.result }}; unit tests: ${{ needs.unit.result }}; GameTest: ${{ needs.gametest.result }}; libraries alone: ${{ needs.libraries.result }}; LSS integration: ${{ needs.lss_gametest.result }}; clean install: ${{ needs.clean_install.result }}; sandbox start: ${{ needs.sandbox.result }}; reused checked run: ${{ needs.reuse.result }}; store pages: ${{ needs.store.result }}; rig shutdown: ${{ needs.rig.result }}; replay analysis: ${{ needs.replayscan.result }}; page media: ${{ needs.media.result }}; AMD compiler: ${{ needs.amd_shaders.result }}'
           [ '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}' = false ]
           # Release: every check ran here, except mod checks reused from the run that passed them on this very tree.
           if [ '${{ github.event_name == 'workflow_dispatch' && inputs.release }}' = true ]; then
-            for result in '${{ needs.knowledge.result }}' '${{ needs.store.result }}' '${{ needs.rig.result }}' '${{ needs.replayscan.result }}' '${{ needs.media.result }}' '${{ needs.stand.result }}' '${{ needs.amd_shaders.result }}'; do
+            for result in '${{ needs.knowledge.result }}' '${{ needs.store.result }}' '${{ needs.rig.result }}' '${{ needs.replayscan.result }}' '${{ needs.media.result }}' '${{ needs.amd_shaders.result }}'; do
               [ "$result" != skipped ]
             done
             [ '${{ needs.reuse.result }}' = success ] || \

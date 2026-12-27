@@ -47,10 +47,9 @@ These are specific integration targets and upstream dependency requirements, not
 Java 21 is required.
 
 ```sh
-python3 tools/fetch_runtime_mods.py                # Create, Sable and Create Aeronautics for GameTest
 cd mod
 ./gradlew build                                    # build and unit tests, jar in build/libs
-./gradlew runGameTestServer -PmcModsDir=run/ci-mods
+./gradlew runGameTestServer                        # with Create, Sable and Aeronautics, downloaded by Gradle
 ```
 
 ## Map cache identity

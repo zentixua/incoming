@@ -82,7 +82,7 @@ def check_jar(path, version=None):
         names = jar.namelist()
         bad = [name for name in names if name.endswith((".java", ".wav", ".flac", ".mp4", ".vdb", ".blend",
                                                        ".ttf", ".otf", ".log", ".py", ".sh"))
-               or re.search(r"ua/zentix/incoming/(gametest|scenario|rig|stress)/", name)]
+               or re.search(r"ua/zentix/incoming/(gametest|scenario|rig)/", name)]
         if bad:
             raise ValueError(f"Development or source files in production jar: {bad}")
         for name in ("LICENSE", "META-INF/LICENSE-FastNoiseLite.txt", "META-INF/ASSET-NOTICES.txt", "META-INF/CONTENTS.txt",

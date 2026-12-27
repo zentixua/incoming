@@ -80,19 +80,12 @@ What differs from the design below, and why.
   horse stay; penned cow searches paths less often.
 - GameTest (`mod/src/devtest/.../NuclearGameTests`): tree toppling/block thresholds, shadow, crater profile, budgeted
   chunk queue/chunk mark, basement shielding, strike save/cancel, ICBM launch.
-- Headless client: `tools/client_scenario.sh nuke` — ICBM launch, warhead entry, flash, sphere, front, mushroom, black
-  rain; `tools/client_scenario.sh pall` — post-wave pall from hill, inside, above, twilight/night (`SCENARIO pall`);
-  `tools/client_scenario.sh pall-front` — night from 400 m/120 m above ground, front arrival to one minute
-  (`INCOMING_EXPORT=2560x1440`: game frame larger than window, like Flashback export).
 - Unit tests: `PallFieldTest` (the camera's dust, spray, surge, haze and ash), `PallGroundTest` (terrain and water under
   them), `NukeGlslTest`, `PallGlslTest` (shader and Java laws match), `MushroomModelTest`, body lean `BodySwayTest`,
   `CameraShakeTest`; `ShaderSourceTest` guards Veil (Sable) shader rebuilds, every program `uniform` declared in JSON.
-  Headless `tools/client_scenario.sh nuke-water` (sea burst, shore viewer), `nuke-lake` (land burst beyond a pond).
   The cloud, the column and the storm alone, at life size and without a game: `strikeLab` (`LabMushroom`, `LabStorm`).
 - Firestorm `FireStormTest` (ignition-law sources inside zone, ragged edge, ignition not before wave, growth/decay/burn-out,
-  map/seek update, no water/ice fires, rare short tornadoes at strongest cells); headless
-  `tools/client_scenario.sh firestorm` (night, `INCOMING_FIRESTORM=day` for day): 15 kt airburst, frames from 2 km/800 m
-  and inside near tornado at ~1/5/15 minutes.
+  map/seek update, no water/ice fires, rare short tornadoes at strongest cells).
 
 ## 0. Main decisions
 

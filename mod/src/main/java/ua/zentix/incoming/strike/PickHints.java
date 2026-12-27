@@ -120,7 +120,7 @@ public final class PickHints {
         return StrikeWorld.get(level).areas().count(TYPE, who);
     }
 
-    /** Map hint ticket (tests and scene bench count hint areas). */
+    /** Map hint ticket (tests count hint areas). */
     public static boolean isPickTicket(TicketType<?> type) {
         return type == TYPE;
     }

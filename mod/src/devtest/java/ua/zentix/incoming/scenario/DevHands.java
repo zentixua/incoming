@@ -1,16 +1,24 @@
 package ua.zentix.incoming.scenario;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.scene.view.FxViews;
 
@@ -30,12 +38,16 @@ import ua.zentix.scene.view.SceneDepth;
  * Xwayland window inside a nested KWin {@code --virtual}), so the keys come as files: each {@code <id>.cmd} in the folder of
  * {@code incoming.dev.inbox} holds one line, its answer goes to {@code <id>.done} ("ok …" or "error …"):
  * <ul>
- *   <li>{@code cmd <command>} — a chat command, as typed after "/";</li>
+ *   <li>{@code cmd <command>} — a chat command, as typed after "/", answered with what the game said ("error" for a refused one);</li>
  *   <li>{@code reload} — F3+T: resources and the mod's shaders, answered when the reload has finished;</li>
  *   <li>{@code shot <name>} — F2: the frame to {@code screenshots/<name>.png}, answered once the file is written;</li>
  *   <li>{@code hud on|off} — F1;</li>
  *   <li>{@code press <button text>} — a click on that button of the open screen (a one-time world warning); answered
- *       "ok none" once the player is in the world without such a screen.</li>
+ *       "ok none" once the player is in the world without such a screen;</li>
+ *   <li>{@code ready} — answered once the player stands in the world with every section in view built, HUD hidden;</li>
+ *   <li>{@code leave}, {@code open <save>} — save and quit to the title, and a world from there (answered as {@code ready});</li>
+ *   <li>{@code fps now|flash <seconds> <warm s> <command>} — the command, then frames by second ({@link DevTake});</li>
+ *   <li>{@code film now|flash <seconds> <fps> <ticks/s> <command>} — the same as frames of a clip in {@code film/}.</li>
  * </ul>
  * Off unless the property is set (the {@code client} run sets it with {@code -PhotSwap}).
  */
@@ -47,6 +59,16 @@ public final class DevHands {
     /** {@code skip}: answer once the client has rebuilt the detonations at their new age (id, due tick, answer). */
     private final List<Object[]> skips = new ArrayList<>();
     private long tick;
+    /** {@code ready}, {@code open}: who waits for the world, since when, and for how many ticks nothing was left to build. */
+    private @Nullable String readyId;
+    private long readySince;
+    private int settled;
+    /** What the game said in the chat since the last {@code cmd}, and the {@code cmd} that waits for it: a refused command is an error. */
+    private final List<String> said = new ArrayList<>();
+    private @Nullable String cmdId;
+    private long cmdDue;
+    /** The running {@code fps} or {@code film}. */
+    private volatile @Nullable DevTake take;
 
     public DevHands() {
         String dir = System.getProperty("incoming.dev.inbox");
@@ -60,6 +82,15 @@ public final class DevHands {
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::opened);
         NeoForge.EVENT_BUS.addListener(this::frame);
+        NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
+            if (e.isOverlay()) return;
+            boolean refused = TextColor.fromLegacyFormat(ChatFormatting.RED).equals(e.getMessage().getStyle().getColor());
+            said.add((refused ? "refused: " : "") + e.getMessage().getString());
+            DevTake t = take;
+            if (refused && t != null) t.refuse(e.getMessage().getString());
+        });
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> serverTick(true));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> serverTick(false));
         Incoming.LOG.info("DEV hands: commands from {}", inbox);
     }
 
@@ -76,9 +107,56 @@ public final class DevHands {
     private long frames;
     private final java.nio.ByteBuffer px = org.lwjgl.BufferUtils.createByteBuffer(4);
 
+    private void serverTick(boolean start) {
+        DevTake t = take;
+        if (t != null) t.serverTick(start);
+    }
+
+    /** A world is ready when the player is in it, no screen is over it and for two seconds no section in view waited to be built. */
+    private void ready(Minecraft mc) {
+        if (readyId == null) return;
+        // vanilla's warning for a world with experimental settings
+        if (mc.screen != null) press(mc, "I know what I'm doing!");
+        boolean now = mc.player != null && mc.level != null && mc.screen == null && mc.getOverlay() == null
+                && mc.level.getChunkSource().hasChunk(mc.player.chunkPosition().x, mc.player.chunkPosition().z)
+                && mc.levelRenderer.hasRenderedAllSections();
+        settled = now ? settled + 1 : 0;
+        String result = settled >= 40 ? String.format(Locale.ROOT, "ok in the world, %.1f s", (System.nanoTime() - readySince) / 1e9)
+                : System.nanoTime() - readySince > 900_000_000_000L ? "error no world within 900 s" : null;
+        if (result == null) return;
+        mc.options.hideGui = true;
+        // the hands may command any world they open, one made without cheats too
+        var server = mc.getSingleplayerServer();
+        if (server != null) server.execute(() -> {
+            server.getPlayerList().setAllowCommandsForAllPlayers(true);
+            server.getPlayerList().getPlayers().forEach(server.getPlayerList()::sendPlayerPermissionLevel);
+        });
+        done(readyId, result);
+        readyId = null;
+    }
+
+    private void awaitWorld(String id) {
+        if (readyId != null) throw new IllegalStateException("already waiting for a world");
+        readyId = id;
+        readySince = System.nanoTime();
+        settled = 0;
+    }
+
     private void frame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) {
-        if (!watch) return;
         Minecraft mc = Minecraft.getInstance();
+        DevTake t0 = take;
+        if (t0 != null) {
+            boolean over;
+            try {
+                over = t0.frame(mc);
+            } catch (RuntimeException ex) {
+                Incoming.LOG.error("DEV take failed", ex);
+                t0.fail(ex);
+                over = true;
+            }
+            if (over) take = null;
+        }
+        if (!watch) return;
         var t = mc.getMainRenderTarget();
         frames++;
         int read = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
@@ -131,6 +209,14 @@ public final class DevHands {
             ua.zentix.incoming.client.nuclear.ClientNuclear.rewound();
             done((String) k[0], (String) k[2]);
         }
+        ready(mc);
+        if (cmdId != null && (tick >= cmdDue || !said.isEmpty())) {
+            String all = String.join(" | ", said);
+            done(cmdId, (all.contains("refused: ") ? "error " : "ok ") + all);
+            cmdId = null;
+        }
+        // one command at a time: the next waits for the answer of this one
+        if (cmdId != null) return;
         if (inbox == null || tick % 4 != 0) return;
         List<Path> files;
         try (Stream<Path> list = Files.list(inbox)) {
@@ -162,8 +248,10 @@ public final class DevHands {
         switch (verb) {
             case "cmd" -> {
                 if (mc.player == null) throw new IllegalStateException("not in a world");
+                said.clear();
                 mc.player.connection.sendCommand(arg.startsWith("/") ? arg.substring(1) : arg);
-                done(id, "ok");
+                cmdId = id;
+                cmdDue = tick + 10;
             }
             // the console as the sandbox's `ui` shows it, on this world's own ground: places are from the player
             case "ui" -> {
@@ -182,6 +270,38 @@ public final class DevHands {
             case "hud" -> {
                 mc.options.hideGui = arg.equals("off");
                 done(id, "ok");
+            }
+            case "ready" -> awaitWorld(id);
+            case "leave" -> {
+                // PauseScreen.onDisconnect in single player: disconnect waits until the server has saved and stopped
+                if (mc.level != null) {
+                    mc.level.disconnect();
+                    mc.disconnect(new GenericMessageScreen(Component.translatable("menu.savingLevel")));
+                    mc.setScreen(new TitleScreen());
+                }
+                done(id, "ok");
+            }
+            case "open" -> {
+                if (mc.level != null) throw new IllegalStateException("leave the world first");
+                awaitWorld(id);
+                mc.createWorldOpenFlows().openWorld(arg, () -> {
+                    if (id.equals(readyId)) readyId = null;
+                    done(id, "error world " + arg + " did not open");
+                });
+            }
+            case "cap" -> {
+                DevTake.cap(DevTake.IDLE_FPS);
+                done(id, "ok");
+            }
+            case "fps", "film" -> {
+                if (mc.player == null) throw new IllegalStateException("not in a world");
+                if (take != null) throw new IllegalStateException("a try is running");
+                boolean film = verb.equals("film");
+                String[] a = arg.split(" ", film ? 5 : 4);
+                if (a.length < (film ? 5 : 4)) throw new IllegalArgumentException("fps now|flash <s> <warm s> <command>, film now|flash <s> <fps> <ticks/s> <command>");
+                Path dir = mc.gameDirectory.toPath();
+                take = film ? new DevTake(a[0], Double.parseDouble(a[1]), 0, Integer.parseInt(a[2]), Float.parseFloat(a[3]), a[4], dir.resolve("film"), res -> done(id, res))
+                        : new DevTake(a[0], Double.parseDouble(a[1]), Double.parseDouble(a[2]), 0, 0, a[3], dir.resolve("fps/" + id + ".csv"), res -> done(id, res));
             }
             case "press" -> presses.add(new Object[] {id, arg, tick});
             case "light" -> done(id, "ok " + ua.zentix.incoming.client.nuclear.NukeLight.describe() + "; view secondary " + FxViews.secondary()
@@ -239,7 +359,7 @@ public final class DevHands {
                 DiagSteps.apply(arg);
                 done(id, "ok");
             }
-            default -> throw new IllegalArgumentException("unknown: " + line + " (cmd, reload, shot, hud, press, diag, age, skip, watch, smoke, describe)");
+            default -> throw new IllegalArgumentException("unknown: " + line + " (cmd, reload, shot, hud, press, ready, leave, open, fps, film, diag, age, skip, watch, smoke, describe)");
         }
     }
 

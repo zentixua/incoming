@@ -35,5 +35,5 @@ place there.
 - Keep initializer sentinels: bloom texture/FBO arrays start at -1, never zero (the default framebuffer).
 - The GPU watch is per session, not per view (`client-fx.md`).
 - Fixture: `tools/client_scenario.sh viewfx vista` (`INCOMING_VIEWFX_FEEDS=4` four TVs, `INCOMING_VIEWFX_STRIKES=100`
-  raid cost; without `vista` the ordinary renderer). Vista/Moonlight are scenario-only runtime mods: no production
+  raid cost; without `vista` the ordinary renderer). Vista/Moonlight are development-only mods: no production
   dependency or camera-mod mixin. Without Incoming, or in a second: the sandbox's `snap <name> <distance> …` draws the moment by another camera.
