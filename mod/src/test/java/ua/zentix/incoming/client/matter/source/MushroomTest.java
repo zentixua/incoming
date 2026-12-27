@@ -128,6 +128,19 @@ class MushroomTest {
         assertTrue(ground < .8 * air, ground + " of " + air); assertTrue(ground > .1 * air, ground + " of " + air);
     }
 
+    /** One does not see through the stem, but does through a cell at its edge: with a hundred times the dust it was a pillar with the steps of the cells for sides. */
+    @Test
+    void theStemHasTheDustThatHidesItAndNoMore() {
+        for (double kt : new double[]{.1, 1, 15, 100, 1000}) for (double scale : new double[]{.1, 1}) {
+            double dust = 0, wide = 0, high = 0;
+            for (var e : Mushroom.of(kt, 0, true, scale, 1 / scale, 0, 0, Ground.SOIL).emitters()) {
+                Shape at = e.keys().getLast().shape(); if (at.kind() != Shape.Kind.COLUMN) continue;
+                dust += e.total().fine(); wide = Math.max(wide, at.radius() + Math.hypot(at.x(), at.z())); high = Math.max(high, at.ay());
+            }
+            double depth = dust / (2 * wide * high); assertTrue(depth > 20 && depth < 2000, kt + " kt, map " + scale + ": " + depth);
+        }
+    }
+
     /** Lift of the cloud given by {@code age}, without the hot dust's. */
     private static double lifted(double kt, double hob, double age) {
         double sum = 0;
