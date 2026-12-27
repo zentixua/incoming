@@ -32,6 +32,12 @@ const float EDGE = .02;
 float carried(float s) { float x = min(s / BLOWS, 1.); return BLOWS * (exp(-FADES * x) * (FADES * x - FADES + 1.) + FADES - 1.) / (FADES * FADES); }
 // How open the four sides of a cell are, and so how freely the air there swells aside as over open ground: beside walls it had only slits to leave by and shot out of a yard at 420 m/s, of 240 in the open
 float roomy(ivec3 t, vec4 open) { float f = dot(vec4(open.xz, texelFetch(A, t + ivec3(1, 0, 0), 0).x, texelFetch(A, t + ivec3(0, 0, 1), 0).z), vec4(.25)); f *= f; return f * f; }
+// The other level part of the speed at this face, before this step's causes: of the four faces round it, those this level itself carries
+float beside(int a) {
+    int o = 2 - a; vec2 all_ = vec2(0);
+    for (int n = 0; n < 4; n++) { int b = bi; ivec3 f = c; f[a] -= n & 1; f[o] += n >> 1; if (find(b, f) && !finer(b, f)) all_ += vec2(texelFetch(U, tex(b, f), 0)[o], 1); }
+    return all_.x / max(all_.y, 1.);
+}
 const float STOPS = 12., STANDS = 2.;
 void main() {
     cell(); if (none() || covered()) return; ivec3 t = tex(bi, c); vec4 open = texelFetch(A, t, 0), u; vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5); bool any_ = false; float sky = -1.; if (open.w <= 0.) return;
@@ -58,7 +64,11 @@ void main() {
         vec3 kick = e * starts + vec3(dir.x, 0, dir.y) * force * max(wind - blows(even.x), 0.);
         for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += kick[a];
         vec2 to = dir * max(th.x * thrust, force * wind) + e.xz * held; float hold = min(DT * max(HOLDS * lies, KEEPS * held) / cs.y, 1.);
-        for (int a = 0; a < 3; a += 2) if (open[a] > 0. && (only < 0 || a == only)) u[a] += (to[a >> 1] - u[a]) * hold * mix(1., dir[a >> 1] * dir[a >> 1], free);
+        for (int a = 0; a < 3; a += 2) if (open[a] > 0. && (only < 0 || a == only)) {
+            int i = a >> 1, o = 1 - i; float lacks = to[i] - u[a], along = lacks * dir[i];
+            if (free > 0. && hold > 0.) along += (to[o] - beside(a)) * dir[o];
+            u[a] += mix(lacks, along * dir[i], free) * hold;
+        }
         // the air is pressed at the front and widens behind it: this much goes in and comes out where the wind changes, or the pressure would take the wind for a fault and undo it
         if (only < 0) u.w += force * (blows(even.y - EDGE) - blows(even.y + EDGE)) / (2. * EDGE) * max(course(k, r + 8.).x - cs.x, 0.) / (8. * cs.y);
         if (open.y > 0. && (only < 0 || only == 1)) u.y += (e.y - u.y) * min(DT * KEEPS * held * deep / cs.y, 1.) * smoothstep(.1, .3, s) * (1. - free);
