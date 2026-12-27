@@ -25,6 +25,8 @@ Pitfalls: `.claude/rules/client-scenario.md`.
 - `INCOMING_CPU_ONLY=1` also takes `shaders` and `dh` on the CPU (a look at the picture, never at its cost; 0.5-2 s a frame);
   `INCOMING_SANDBOX_START=<s>` is the limit of a start (300). A cloud container has no instance: `MC_DIR=<dir>` with `mods`,
   `shaderpacks` and `config/iris.properties` (`shaderPack=…`).
+  Photon 1.4 does not link on llvmpipe (32 KB of shared memory), and Iris then goes on without a pack, said only in the log: in a copy of the pack halve the samples of
+  `program/d4a_generate_sky_sh.csh` (256 to 128 in three places, and drop its first `PARALLEL_REDUCTION_ITER`).
 - `tools/sandbox.sh check` (CI "Песочница"): the same vanilla client on a CPU display in its own shell, waits for the
   world (`INCOMING_SANDBOX_CHECK_LIMIT`, 900 s), takes one `blast drone` frame and stops; refused while this tree's
   sandbox runs. Laptop warm: build 5 s, world 69 s, done in 84 s (CI: 68, 105, 196 s). That it catches a holder calling
