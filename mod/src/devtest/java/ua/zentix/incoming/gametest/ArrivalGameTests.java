@@ -291,7 +291,7 @@ public final class ArrivalGameTests {
      * {@code DISTANCE − 2}, limited by view distance. Player tickets are installed manually without a player here:
      * mock players fail on Create packets.
      */
-    @GameTest(template = "range", batch = "arrival_players")
+    @GameTest(template = "range", batch = "arrival_players", manualOnly = true)
     public static void arrivalReleasedWhenPlayersHoldPlace(GameTestHelper h) {
         holdWork(h);
         ServerLevel level = h.getLevel();
@@ -408,7 +408,7 @@ public final class ArrivalGameTests {
      * to the new object, respawn moves it to the spawn site, logout removes it; logout while dead and a revived player
      * tick remove it too. No respawn point means no ticket: vanilla {@code START} holds the world spawn.
      */
-    @GameTest(template = "range", batch = "arrival_respawn_events")
+    @GameTest(template = "range", batch = "arrival_respawn_events", manualOnly = true)
     public static void respawnEventsMoveTicket(GameTestHelper h) {
         holdWork(h);
         ServerLevel level = h.getLevel();
@@ -462,7 +462,7 @@ public final class ArrivalGameTests {
      * Bed on a Sable craft: respawn point lies in the plot grid (Sable respawns at its own world point); no ticket
      * there. Otherwise a level-26 ticket would enter the plot grid, bypassing Sable's guard ({@code addRegionTicket}).
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "arrival_respawn_craft", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "arrival_respawn_craft", skyAccess = true, manualOnly = true)
     public static void respawnOnCraftNoTicket(GameTestHelper h) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();

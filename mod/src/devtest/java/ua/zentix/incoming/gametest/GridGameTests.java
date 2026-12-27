@@ -227,7 +227,7 @@ public final class GridGameTests {
      * A red stone lamp and a copper lamp, for which the signal disappeared or appeared in the dark, after the return of light
      *  behaves as if a neighbor were updating: the first goes out, the second switches.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "grid_signal", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "grid_signal", skyAccess = true, manualOnly = true)
     public static void restoredLampsFollowSignalChangedInTheDark(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -259,7 +259,7 @@ public final class GridGameTests {
      * An extinguished lamp gives the same loot as a lamp (the double does not have its own table): the same items with a pickaxe and a
      *  pickaxe with silk touch, and if broken in the world, it drops.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "grid_loot", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "grid_loot", skyAccess = true, manualOnly = true)
     public static void brokenTwinDropsTheLampsLoot(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos at = h.absolutePos(CENTER);
@@ -291,7 +291,7 @@ public final class GridGameTests {
      * The double is not from blackout in the bright quarter again a lamp: placed in the world (piston, craft) - immediately, but in the chunk
      *  from the disk (saved with the double) - still in the palette, before the chunk becomes part of the world.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "grid_stray", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "grid_stray", skyAccess = true, manualOnly = true)
     public static void strayTwinRelightsInLitDistrict(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -314,7 +314,7 @@ public final class GridGameTests {
      *  does not see it, and saves it Sable with its codec, past {@code ChunkDataEvent.Save}. The craft has its own
      * power: doubles in the plot again lamps - in the same tick as the assembly (neighbor update), before any save.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_sable", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_sable", skyAccess = true, manualOnly = true)
     public static void twinsCarriedIntoSableShipRelight(GameTestHelper h) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();
@@ -374,7 +374,7 @@ public final class GridGameTests {
      * (no placement, no neighbor update) relights by the plot scan ({@code BlackoutWorld.relightPlots}) with
      * {@code randomTickSpeed 0}, a common server setting.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_sable_ticks", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 600, batch = "grid_sable_ticks", skyAccess = true, manualOnly = true)
     public static void plotTwinRelightsWithoutRandomTicks(GameTestHelper h) {
         for (ua.zentix.incoming.registry.ModBlocks.UnlitPair p : ua.zentix.incoming.registry.ModBlocks.UNLIT) {
             for (BlockState st : p.unlit().get().getStateDefinition().getPossibleStates())
@@ -848,7 +848,7 @@ public final class GridGameTests {
      *  streams) does not touch the blackout queue: a copy of an already loaded chunk in the server thread and reading in someone else's thread does not
      *  put light from the disk on the world's chunk (otherwise the queue is over and over again would pass his lamps) and do not write in her maps.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_foreign_read", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_foreign_read", skyAccess = true, manualOnly = true)
     public static void foreignChunkReadsLeaveQueueAlone(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -909,7 +909,7 @@ public final class GridGameTests {
      *  takes place in the same places of the sites, and the city {@link #cityQueueRunsManyChunksPerTick} left lamps in every
      *  chunk around the site - there were no empty chunks when its batch was going on earlier.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_settle", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_settle", skyAccess = true, manualOnly = true)
     public static void emptyChunksSettleInBatches(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -963,7 +963,7 @@ public final class GridGameTests {
      * (load, cascade), while a lamp that stood there before the outage goes dark. The next outage reaching the district
      * after it was placed takes it as the grid's lamp again.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_placed", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_placed", skyAccess = true, manualOnly = true)
     public static void lampPlacedInDarkDistrictStaysLit(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1001,7 +1001,7 @@ public final class GridGameTests {
      * A surface burst destroys the grid around it: power there never comes back by itself (lamps dark, a substation there
      * stays dead even once supply around it is rerouted), until a command restores it.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "grid_nuke_destroyed", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "grid_nuke_destroyed", skyAccess = true, manualOnly = true)
     public static void nukeDestroyedZoneStaysDark(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1117,7 +1117,7 @@ public final class GridGameTests {
      * The chunk at the edge of the loaded world is in memory, but the neighbors are not loaded (and will not load until the player approaches):
      *  its lamps go out and come on without waiting for neighbors, the blackout queue is empty.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge", skyAccess = true, manualOnly = true)
     public static void edgeChunkSwitchesWithoutNeighbours(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1154,7 +1154,7 @@ public final class GridGameTests {
      *  in the palette (there are no neighbors - it is impossible to check the signal), the lamp is as it was; checking with the signal - when the neighbors have booted up:
      *  the lamp goes out, as if from a neighbor update.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge_signal", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge_signal", skyAccess = true, manualOnly = true)
     public static void edgeLampFollowsSignalOnceNeighboursLoad(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1198,7 +1198,7 @@ public final class GridGameTests {
      * The same, but the neighbors of the edge chunk were already loaded and only dropped below full loading (the player moved away): when
      *  they rise back, there is no loading event, and the lamp is still checked against the signal.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge_signal_back", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_edge_signal_back", skyAccess = true, manualOnly = true)
     public static void edgeLampFollowsSignalWhenNeighboursReturn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1393,7 +1393,7 @@ public final class GridGameTests {
      *  would go to the disk with duplicates. Sections: all of a double (one value), a full linear palette (16 states)
      *  and a global one (more 256 states) with and without a double - searching for lamps by it counts blocks ({@link Palettes#contains}).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "grid_save_tags", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "grid_save_tags", skyAccess = true, manualOnly = true)
     public static void saveLeavesFullPaletteSectionsAlone(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1449,7 +1449,7 @@ public final class GridGameTests {
      *  thing in a detailed city) on {@code maybeHas} always answers “yes”, and without counting, each loading and saving of such a chunk would go through all the blocks of the section and put it in the blackout queue; small palettes (linear up to 16
      *  states, hash table up to 256) remember departed states.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "grid_palette", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "grid_palette", skyAccess = true, manualOnly = true)
     public static void lampSearchIsExactForEveryPalette(GameTestHelper h) {
         BlockState twin = GridLights.unlit(Blocks.SEA_LANTERN.defaultBlockState());
         PalettedContainer<BlockState> global = globalWithoutLamps();
@@ -1603,7 +1603,7 @@ public final class GridGameTests {
      * small, hash and global (over 256 states) palettes all decode to the lamps, block for block; a lamp beside its own twin
      * state cannot be renamed without listing one state twice: the fast path declines and leaves the tag as it was.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "grid_save_palette", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "grid_save_palette", skyAccess = true, manualOnly = true)
     public static void savedTwinsRestoreByPaletteRename(GameTestHelper h) {
         var codec = PalettedContainer.codecRW(net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY, BlockState.CODEC,
                 PalettedContainer.Strategy.SECTION_STATES, Blocks.AIR.defaultBlockState());

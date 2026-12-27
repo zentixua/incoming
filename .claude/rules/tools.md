@@ -67,9 +67,9 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
 ## CI (`.github/workflows/build.yml`)
 - **CI is that of any mod, and stays so (Artem, 27.12.2026):** one machine, one Gradle command (build, unit tests, GameTest), a few minutes. Useful
   checks added one at a time make every change wait for all of them, so nothing is added: no job, no script of ours, no check of a look. A check of
-  one part is run by hand by whoever changes that part, and its area rule names it. When CI becomes slow, the slow tests are cured or marked `manualOnly`.
+  one part is run by hand by whoever changes that part, and its area rule names it. When CI becomes slow, the slow tests are cured or marked `manualOnly` (unit tests: `@Tag("manual")`).
 - The one required check is the job `Итог`. The jar is the artifact `incoming-jar`.
-- `release.yml`, by hand (skill `release`): the same build and tests, then the GitHub release.
+- `release.yml`, by hand (skill `release`): the same build and tests and the libraries' own GameTests, then the GitHub release.
 - `publish.yml`: Modrinth and CurseForge; runs by itself after a release; manual `draft` (hidden Modrinth draft),
   `submit`, `release` (re-send). PR template `.github/PULL_REQUEST_TEMPLATE.md`.
 - `store-listing.yml` (daily): the latest release must be public on CurseForge within 48 h; an upload only enters

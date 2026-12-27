@@ -1,6 +1,7 @@
 package ua.zentix.blast.law;
 
 import ua.zentix.base.api.SiteAir;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.BlackBody;
 
@@ -44,6 +45,7 @@ class RadiationTest {
                 / Radiation.totalExitance(Fireball.FUEL_BALL_K), 1e-6);
     }
 
+    @Tag("manual")
     @Test
     void emittedHighExplosiveLightFitsOneBudgetForEveryCharge() {
         assertTrue(Radiation.VISIBLE_SHARE > 0 && Radiation.VISIBLE_SHARE <= 0.01);

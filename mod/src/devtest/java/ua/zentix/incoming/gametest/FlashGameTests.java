@@ -168,7 +168,7 @@ public final class FlashGameTests {
      * Silhouette: an armor rack (a human frame) one and a half blocks in front of the log wall towards the ball - on the wall behind it there are edges
      *  with shadow, there are cells in full shadow and they lie on the continuation of the ray from the ball through the body; the edges of the wall to the side - without shadow.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_flash_shadow", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_flash_shadow", skyAccess = true, manualOnly = true)
     public static void silhouetteBehindBody(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         logWall(h, 4, 5);

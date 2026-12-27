@@ -289,7 +289,7 @@ public final class MunitionGameTests {
      *  carries its nuclear warhead (salvos of several projectiles do not have one); It’s not the nuclear shutdown that doesn’t remove it, but the nuclear shutdown, while the space
      *  is loading, returns both the missile and the warhead - both are paid for in items.
      */
-    @GameTest(template = "range", batch = "munitions_place", skyAccess = true)
+    @GameTest(template = "range", batch = "munitions_place", skyAccess = true, manualOnly = true)
     public static void nuclearMissileWaitingForPlaceRefundsWarhead(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean carrier = IncomingConfig.SERVER.carrierNukes.get();
@@ -320,7 +320,7 @@ public final class MunitionGameTests {
     }
 
     /** A pending pad-launched ICBM remains nuclear for both ordinary abort and the refund path. */
-    @GameTest(template = "range", batch = "munitions_icbm_place", skyAccess = true)
+    @GameTest(template = "range", batch = "munitions_icbm_place", skyAccess = true, manualOnly = true)
     public static void icbmWaitingForPlaceRequiresNuclearAbort(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Listener p = new Listener(level, "icbm_place", 2);

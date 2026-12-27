@@ -153,7 +153,7 @@ public final class ThrownRubbleGameTests {
     }
 
     /** With {@code world.debris_stay} off, no thrown piece is placed. */
-    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit_debris_off", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "house_hit_debris_off", skyAccess = true, manualOnly = true)
     public static void noRubbleWithDebrisOff(GameTestHelper h) {
         var setting = IncomingConfig.SERVER.debrisStay;
         boolean original = setting.get();

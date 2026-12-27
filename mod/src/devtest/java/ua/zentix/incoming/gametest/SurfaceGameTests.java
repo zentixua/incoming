@@ -655,7 +655,7 @@ public final class SurfaceGameTests {
         craterCell(h, WeaponType.DRONE, Surface.ROOF);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone_nearby", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone_nearby", skyAccess = true, manualOnly = true)
     public static void droneNearby(GameTestHelper h) {
         nearby(h, WeaponType.DRONE);
     }
@@ -735,7 +735,7 @@ public final class SurfaceGameTests {
         craterCell(h, WeaponType.MISSILE, Surface.ROOF);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile_nearby", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile_nearby", skyAccess = true, manualOnly = true)
     public static void missileNearby(GameTestHelper h) {
         nearby(h, WeaponType.MISSILE);
     }
@@ -775,7 +775,7 @@ public final class SurfaceGameTests {
         craterCell(h, WeaponType.ROCKET, Surface.ROOF);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket_nearby", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket_nearby", skyAccess = true, manualOnly = true)
     public static void rocketNearby(GameTestHelper h) {
         nearby(h, WeaponType.ROCKET);
     }

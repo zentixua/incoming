@@ -189,7 +189,7 @@ public final class WorkGameTests {
      * at most the total allowance plus one work unit; work spans multiple ticks; final result matches vanilla:
      * every block chosen by any explosion ({@code ExplosionEvent.Detonate}) is removed (or burning).
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_budget", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_budget", skyAccess = true, manualOnly = true)
     public static void impactsStayWithinBudget(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         buildTown(h);
@@ -303,7 +303,7 @@ public final class WorkGameTests {
      * Stop while a blast front is partly applied: the drain completes the started front (never released midway, since
      * impact work is not saved), every block its rays selected is removed.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_stop_front", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_stop_front", skyAccess = true, manualOnly = true)
     public static void stopCompletesAStartedFront(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -521,7 +521,7 @@ public final class WorkGameTests {
      * Vanilla logs the error only when the section already has POI data: on chunk load it scans a section without
      * data and registers everything; removal from a section without data is silent.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_poi_blast", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_poi_blast", skyAccess = true, manualOnly = true)
     public static void poiInBlastStaysConsistent(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos c = CENTER.above(2);
@@ -592,7 +592,7 @@ public final class WorkGameTests {
      * a salvo of 30 left thousands of them, two thirds of the server thread while ticking.
      * Eight walls of planks 8×15 with a ton of TNT among them; removed blocks are counted across the whole blast box, platform floor included.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_drop_decay", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_drop_decay", skyAccess = true, manualOnly = true)
     public static void blastDropsDecay(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         GameRules.BooleanValue rule = level.getGameRules().getRule(GameRules.RULE_TNT_EXPLOSION_DROP_DECAY);

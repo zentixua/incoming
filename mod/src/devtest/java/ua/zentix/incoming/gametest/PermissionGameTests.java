@@ -340,7 +340,7 @@ public final class PermissionGameTests {
     }
 
     /** {@code incoming.launcher.link} denied: linking and missions for linked launchers refuse; others link as before. */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "permission_link", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "permission_link", skyAccess = true, manualOnly = true)
     public static void linkNodeRefusesLinking(GameTestHelper h) {
         switches(h);
         IncomingConfig.SERVER.designatorForEveryone.set(true);
@@ -371,7 +371,7 @@ public final class PermissionGameTests {
      * owner (here a Grad deny, or a designator grant beyond the switches) is never asked, and its offline lookup is never
      * used. An ownerless launcher asks nothing.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "permission_offline", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "permission_offline", skyAccess = true, manualOnly = true)
     public static void offlineOwnerFollowsDefaults(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         switches(h);

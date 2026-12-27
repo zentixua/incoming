@@ -142,7 +142,7 @@ public final class RuleGameTests {
      * salvo made after the change carries the new ones. (A scheduled ICBM's save: {@code StrikeRulesTest}; a real one here
      * would start nuclear ruin preparation that later batches' nuclear tests share.)
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_capture", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_capture", skyAccess = true, manualOnly = true)
     public static void ordersKeepTheirRules(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         keepRules(h);
@@ -295,7 +295,7 @@ public final class RuleGameTests {
      * Control for the arena: rounds made with every rule on keep them after the config switches everything off: the
      * same arena loses blocks and its substation.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_arena_control", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_arena_control", skyAccess = true, manualOnly = true)
     public static void roundsMadeUnderRulesOnStillDamage(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         keepRules(h);

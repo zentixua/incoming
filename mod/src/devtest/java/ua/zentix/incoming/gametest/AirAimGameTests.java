@@ -43,7 +43,7 @@ public final class AirAimGameTests {
         hitsTheWall(h, drone);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 500, batch = "air_aim_missile", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 500, batch = "air_aim_missile", skyAccess = true, manualOnly = true)
     public static void missileFliesOnToTheWallBehindItsPoint(GameTestHelper h) {
         CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(h.getLevel());
         Vec3 aim = aim(h);
@@ -52,7 +52,7 @@ public final class AirAimGameTests {
         hitsTheWall(h, missile);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "air_aim_rocket", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "air_aim_rocket", skyAccess = true, manualOnly = true)
     public static void rocketFliesOnToTheWallBehindItsPoint(GameTestHelper h) {
         RocketEntity rocket = ModEntities.ROCKET.get().create(h.getLevel());
         Vec3 aim = aim(h);
@@ -68,7 +68,7 @@ public final class AirAimGameTests {
         });
     }
 
-    @GameTest(template = "runway", timeoutTicks = 500, batch = "air_aim_sky", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 500, batch = "air_aim_sky", skyAccess = true, manualOnly = true)
     public static void aPointInTheOpenSkyIsStillWhereItEnds(GameTestHelper h) {
         DroneEntity drone = ModEntities.DRONE.get().create(h.getLevel());
         Vec3 aim = aim(h).add(0, 150, 0);
@@ -96,7 +96,7 @@ public final class AirAimGameTests {
     }
 
     /** What it flies on to stands farther off than a dive that missed is allowed to pass its point. */
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "air_aim_loiter", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "air_aim_loiter", skyAccess = true, manualOnly = true)
     public static void theLancetDivesOnPastItsPoint(GameTestHelper h) {
         LoiterEntity lancet = ModEntities.LOITER.get().create(h.getLevel());
         Vec3 aim = h.absoluteVec(new Vec3(16.5, 4 + 40, 100));

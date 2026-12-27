@@ -133,7 +133,7 @@ public final class BlastGameTests {
         craterTest(h, Blocks.GRAVEL, CraterModel.Soil.DRY);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_crater_sand", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_crater_sand", skyAccess = true, manualOnly = true)
     public static void craterInDrySandIsDryGround(GameTestHelper h) {
         craterTest(h, Blocks.SAND, CraterModel.Soil.DRY);
     }
@@ -312,7 +312,7 @@ public final class BlastGameTests {
      *  reaches the foliage near the ground in 23 m, where the impulse is 6 cal/cm² (half of the foliage). Previously, it came from a larger impulse and
      *  ended in the air under a canopy at 9 cal/cm², not reaching the ground beyond the edge of the ball (review #467).
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_roof", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_roof", skyAccess = true, manualOnly = true)
     public static void missileFireReachesTheGroundUnderAWideRoof(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         onlyIgnition(h);
@@ -343,7 +343,7 @@ public final class BlastGameTests {
      *  nearby, and the bypass does not go above it and above the ceiling of the columns - to the foliage near the ground in 6 m. Previously, the ceiling cut off the detonation point
      *  from the ground: bypass ended on one cell (review #467).
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_air", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_air", skyAccess = true, manualOnly = true)
     public static void missileAirburstLightsTheGroundBelow(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         onlyIgnition(h);
@@ -374,7 +374,7 @@ public final class BlastGameTests {
         fireTest(h, WeaponType.MISSILE);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_rocket", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_rocket", skyAccess = true, manualOnly = true)
     public static void rocketWithoutFuelLightsOnlyThinFuelBesideIt(GameTestHelper h) {
         fireTest(h, WeaponType.ROCKET);
     }

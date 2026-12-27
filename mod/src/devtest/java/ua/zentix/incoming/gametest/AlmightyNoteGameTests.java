@@ -41,7 +41,7 @@ public final class AlmightyNoteGameTests {
      * admitted round has not ended (released, flying, or its blast still worked out), returns 0 only once every round
      * has posted its one {@link StrikeRoundEvent.Ended}, impacts but for a rocket its salvo mate brought down, and stays 0.
      */
-    @GameTest(template = "runway", timeoutTicks = 2400, batch = "almighty_raid", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2400, batch = "almighty_raid", skyAccess = true, manualOnly = true)
     public static void raidWaveIsOverWhenStatusTagReturnsZero(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "gmraid1";

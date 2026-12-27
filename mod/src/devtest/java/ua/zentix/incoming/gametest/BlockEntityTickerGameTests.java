@@ -86,7 +86,7 @@ public final class BlockEntityTickerGameTests {
      * rebinds to a new block entity at that position before the next loop, stays listed and ticks, as in vanilla: the
      * one-pass removal drops only what the loop itself found removed (review probe, round 1).
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "be_ticker_rebind")
+    @GameTest(template = "range", timeoutTicks = 60, batch = "be_ticker_rebind", manualOnly = true)
     public static void reboundWrapperKeepsTicking(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos furnace = h.absolutePos(new BlockPos(3, 2, 3));

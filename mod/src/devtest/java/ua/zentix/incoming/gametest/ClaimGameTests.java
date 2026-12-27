@@ -206,7 +206,7 @@ public final class ClaimGameTests {
      * carries no entities and zero radius, and a position in a chunk not in memory is refused without any handler seeing it
      * and without loading the chunk.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "claim_query", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "claim_query", skyAccess = true, manualOnly = true)
     public static void claimQueryIsNoExplosion(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos substation = new BlockPos(32, 12, 32);
@@ -303,7 +303,7 @@ public final class ClaimGameTests {
      * A stored denial (taken for a LOD copy before a restart, saved with the world) answers without asking and survives a
      * save and load of the record.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "claim_nuke_change", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "claim_nuke_change", skyAccess = true, manualOnly = true)
     public static void claimChangeBetweenFlashAndWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Handler handler = Handler.install(h, new LongOpenHashSet());

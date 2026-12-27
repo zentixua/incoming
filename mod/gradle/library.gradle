@@ -43,8 +43,8 @@ dependencies {
 }
 neoForge.addModdingDependenciesTo(sourceSets.test)
 test {
-    // the groups of mod/build.gradle: a library has no slow tests, CI's second machine runs them all
-    useJUnitPlatform { if (project.findProperty('testGroup') == 'slow') includeTags 'slow' }
+    // long tests, by hand: -PallTests
+    useJUnitPlatform { if (!project.hasProperty('allTests')) excludeTags 'manual' }
 }
 
 def metadata = tasks.register('generateModMetadata', ProcessResources) {

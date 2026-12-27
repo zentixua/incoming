@@ -109,7 +109,7 @@ public final class DisplayLinkGameTests {
      * mission: not ready, exactly where a redstone signal would be refused (stock short). Reading changes nothing; a
      * label goes before the value.
      */
-    @GameTest(template = "runway", timeoutTicks = 200, batch = "display_link_launcher", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 200, batch = "display_link_launcher", skyAccess = true, manualOnly = true)
     public static void launcherBoardsShowStockAndReadiness(GameTestHelper h) {
         if (!ModList.get().isLoaded("create")) {
             h.succeed();

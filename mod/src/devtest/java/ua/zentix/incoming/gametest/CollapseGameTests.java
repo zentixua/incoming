@@ -430,12 +430,12 @@ public final class CollapseGameTests {
      * blocks beyond the platform, where the next batches' platforms are placed, so it runs only when selected alone by name
      * ({@code -PgametestOnly=collapse_salvo} or {@code collapse_salvo_off}) and otherwise passes at once.
      */
-    @GameTest(template = "range", batch = "collapse_salvo", timeoutTicks = 6000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse_salvo", timeoutTicks = 6000, skyAccess = true, manualOnly = true)
     public static void salvoCollapseStaysInBudget(GameTestHelper h) {
         salvo(h, true);
     }
 
-    @GameTest(template = "range", batch = "collapse_salvo_off", timeoutTicks = 6000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse_salvo_off", timeoutTicks = 6000, skyAccess = true, manualOnly = true)
     public static void salvoWithoutCollapse(GameTestHelper h) {
         salvo(h, false);
     }

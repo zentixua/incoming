@@ -58,7 +58,7 @@ public final class WreckKeepGameTests {
      * One law for removal: a blast never clears a kept part, whether its owner is online or not; a player's hand does, except inside a
      * claim that refuses that player (review #855 round 2).
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "wreck_remove", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "wreck_remove", skyAccess = true, manualOnly = true)
     public static void onlyAPlayersHandClearsAWreckOutsideClaims(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos floor = h.absolutePos(new BlockPos(8, 15, 16));
@@ -95,7 +95,7 @@ public final class WreckKeepGameTests {
      * The area cap must not let kept wrecks silence later blasts: with 64 kept parts lying within ~8 m, a Tomahawk hitting the same spot
      * still throws its clods and a Shahed shot down low over it still falls as its two parts.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "wreck_cap", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "wreck_cap", skyAccess = true, manualOnly = true)
     public static void keptWrecksDoNotSilenceLaterBlasts(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos spot = h.absolutePos(new BlockPos(16, 15, 16));
@@ -126,7 +126,7 @@ public final class WreckKeepGameTests {
      * tick three into the wreck's recheck period, so the fall comes from the support watch, not from the periodic full pass
      * (report cpu-raid-3150, finding 7).
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "wreck_rest", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "wreck_rest", skyAccess = true, manualOnly = true)
     public static void restingWreckFallsWhenItsSupportBreaks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos[] supports = {h.absolutePos(new BlockPos(10, 15, 16)), h.absolutePos(new BlockPos(16, 15, 16)), h.absolutePos(new BlockPos(22, 15, 16))};
@@ -185,7 +185,7 @@ public final class WreckKeepGameTests {
      * tick its bounds stayed within reach before and after the wreck's tick, the wreck is awake. Without Sable: nothing to
      * check.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "wreck_rest_craft", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "wreck_rest_craft", skyAccess = true, manualOnly = true)
     public static void craftArrivingWakesSleepingWreck(GameTestHelper h) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();

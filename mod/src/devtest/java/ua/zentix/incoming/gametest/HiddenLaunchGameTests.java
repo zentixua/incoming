@@ -108,7 +108,7 @@ public final class HiddenLaunchGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "hidden_warning_off", skyAccess = true)
+    @GameTest(template = "runway", batch = "hidden_warning_off", skyAccess = true, manualOnly = true)
     public static void disabledNetworkHidesWarningsButKeepsOwnerData(GameTestHelper h) { warnings(h, false); }
 
     @GameTest(template = "runway", batch = "hidden_warning_on", skyAccess = true)

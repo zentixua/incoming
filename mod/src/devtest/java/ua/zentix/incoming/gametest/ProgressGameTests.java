@@ -176,7 +176,7 @@ public final class ProgressGameTests {
      * A SAM whose owner is online shoots down an ownerless Shahed-136 carrying a round: the owner gets Clear Skies and one
      * interception.
      */
-    @GameTest(template = "runway", timeoutTicks = 600, batch = "progress_sam", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "progress_sam", skyAccess = true, manualOnly = true)
     public static void samInterceptionCreditsItsOnlineOwner(GameTestHelper h) {
         Credited crew = Credited.online(h, "progress_sam_crew", 0, new BlockPos(19, 4, 100));
         SamGameTests.air(h, 1, 1);
@@ -200,7 +200,7 @@ public final class ProgressGameTests {
      * A player's weapon downs an ownerless cruise missile carrying a round: Clear Skies and one interception. Their own missile
      * downed the same way (and a teammate's would be, by the SAM radar's rule) counts nothing.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "progress_shot_down", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "progress_shot_down", skyAccess = true, manualOnly = true)
     public static void shotDownByPlayerCountsOnlyHostileRounds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Credited gunner = Credited.online(h, "progress_gunner", 0, RANGE_CENTER);
@@ -243,7 +243,7 @@ public final class ProgressGameTests {
      * retargeted from its camera, keeps the mark through off-world flight (a copy loaded from its save) and gives nothing when
      * it ends without an impact.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "progress_camera", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "progress_camera", skyAccess = true, manualOnly = true)
     public static void cameraGuidedImpactCreditsItsOwner(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Credited pilot = Credited.online(h, "progress_pilot", 0, RANGE_CENTER.offset(-10, 0, -10));
@@ -319,7 +319,7 @@ public final class ProgressGameTests {
      * throughout do not. Between 4 and 5 psi: hit, not granted. All within the damage reach count one detonation witnessed,
      * a player beyond it none.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "progress_nuke", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "progress_nuke", skyAccess = true, manualOnly = true)
     public static void survivorOfTheWaveOnly(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean fires = IncomingConfig.SERVER.nukeFires.get(), damage = IncomingConfig.SERVER.nukeBlockDamage.get();
@@ -411,7 +411,7 @@ public final class ProgressGameTests {
     // ---------------------------------------------------------------- grid
 
     /** A substation outage restored: the player inside its area gets Lights Back On, the one outside does not. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "progress_grid", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "progress_grid", skyAccess = true, manualOnly = true)
     public static void restoreCreditsPlayersInTheArea(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         PowerGrid grid = PowerGrid.get(level);

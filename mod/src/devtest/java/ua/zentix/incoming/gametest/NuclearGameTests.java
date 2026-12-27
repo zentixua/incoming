@@ -463,7 +463,7 @@ public final class NuclearGameTests {
      * Thin pillars of 30 blocks (terracotta, copper, chain through two glasses - facade of windows with lintels) at the epicenter 15 kt
      *  and where near the ground 5–10 and 2.5–4.5 psi (1 block ≈ 67 m): the glass is broken, the lintels do not hang above them - only the bottom and rubble of the pillar remain, not a single block above the void (not a chain of dots in the sky above the ruins).
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_columns", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_columns", skyAccess = true, manualOnly = true)
     public static void thinColumnsFall(GameTestHelper h) {
         Detonation d = detonation(h, CENTER, Yield.optimalBurstHeight(15) * 0.015, 15, 0.015f);
         BlockPos mid = null, far = null;
@@ -551,7 +551,7 @@ public final class NuclearGameTests {
      * A blank wall (terracotta without windows or ceilings) is exactly on the border of the chunks, a house with ceilings is in the next chunk:
      *  the wall is part of the building and collapses with it, and does not stand at its full height (in a strip along the border of the chunks).
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_chunk_wall", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_chunk_wall", skyAccess = true, manualOnly = true)
     public static void blankWallOnChunkLineFalls(GameTestHelper h) {
         BlockPos c = chunkCorner(h);
         int height = 60;
@@ -591,7 +591,7 @@ public final class NuclearGameTests {
      * burst, because the houses are about 25 blocks from it, 2 km at the scale 0.012: under an air burst their feet would
      * meet far more than their tops.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_window", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_window", skyAccess = true, manualOnly = true)
     public static void wallAboveWindowStandsOnlyWithPiers(GameTestHelper h) {
         Detonation d = detonation(h, CENTER, 0, 15, 0.012f);
         BlockPos far = null;
@@ -831,7 +831,7 @@ public final class NuclearGameTests {
     /**
      * The facade of slabs, steps and glass panels (pillars 5×30) where near the ground 5–10 psi: collapses, nothing hangs.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_facade", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_facade", skyAccess = true, manualOnly = true)
     public static void slabStairPaneFacadeFalls(GameTestHelper h) {
         Detonation d = detonation(h, CENTER, Yield.optimalBurstHeight(15) * 0.02, 15, 0.02f);
         BlockPos mid = null;
@@ -867,7 +867,7 @@ public final class NuclearGameTests {
      * Tower 5×5×60 on the river bank (the bed of the 3 block near its wall, stone bottom) at the epicenter: the tower is collapsing, the bottom and bank
      *  are intact, after 60 tick there is no water anywhere above the void (walls of water no: water has flowed into the hole or glass).
      */
-    @GameTest(template = "range", timeoutTicks = 160, batch = "nuke_shore", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 160, batch = "nuke_shore", skyAccess = true, manualOnly = true)
     public static void shoreTowerFallsWithoutWaterWalls(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos t = CENTER.offset(-2, 0, -2);
@@ -953,7 +953,7 @@ public final class NuclearGameTests {
      * than such things stand by the law of a bare column, stood so before the wave: with glass broken right beside them they
      * stand on, and the roof keeps its pillars.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_slender", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_slender", skyAccess = true, manualOnly = true)
     public static void whatStoodSlenderStandsOnWhereOnlyWindowsBreak(GameTestHelper h) {
         BlockPos mast = CENTER.offset(8, 0, -6), hall = CENTER.offset(8, 0, 4);
         List<BlockPos> stands = new java.util.ArrayList<>(), glass = new java.util.ArrayList<>();
@@ -1020,7 +1020,7 @@ public final class NuclearGameTests {
      *  ({@code RuinPlan.sameBlocks}) and looks for the top of these columns again. Without this, the column height map would lie on the ground.
      * A lamp turned off by blackout directly in the section (a double instead of a lamp) does not change the blocks for the plan.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_edit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_edit", skyAccess = true, manualOnly = true)
     public static void blockPlacedAfterPlanKeepsHeights(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos house = CENTER.east(12);
@@ -1068,7 +1068,7 @@ public final class NuclearGameTests {
      * after them there is no stub in the deferred data of the chunk, and saving it does not raise it above the air (otherwise -
      * «Tried to load a DUMMY block entity ... found air" in places in the zone behind the wave).
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_ruins_dummy", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_ruins_dummy", skyAccess = true, manualOnly = true)
     public static void dummyStubGoesWithBlockEntityInRuins(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         List<BlockPos> chests = new java.util.ArrayList<>();
@@ -1102,7 +1102,7 @@ public final class NuclearGameTests {
      * without it (like WorldEdit-built map structures): no PoiSection "never registered" errors; POI data after ruins
      * matches the blocks.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_ruins_poi", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_ruins_poi", skyAccess = true, manualOnly = true)
     public static void poiInRuinsStayConsistent(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos row = CENTER.east(8);
@@ -1255,7 +1255,7 @@ public final class NuclearGameTests {
      * the wave breaks them, they land with their contents as a low heap at their base (Debris#repose), not as a
      * one-block tower of chests (Zearth 250 kt, 07.11.2026, 1.3 km).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_chest_heap", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_chest_heap", skyAccess = true, manualOnly = true)
     public static void stackedChestsLandAsAHeap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Detonation d = detonation(h, CENTER, 0, 15, 0.025f);
@@ -1288,7 +1288,7 @@ public final class NuclearGameTests {
      * A stone-brick hut on four acacia-log stilts at ~6 psi (Zearth 250 kt, 2.2 km, 07.11.2026): logs that are not a tree
      * trunk are timber like planks, the stilts break and the hut falls; nothing stays at its old height.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_stilts", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_stilts", skyAccess = true, manualOnly = true)
     public static void houseOnLogStiltsFalls(GameTestHelper h) {
         Detonation d = detonation(h, CENTER, 0, 15, 0.025f);
         BlockPos base = eastAt(h, d, 5.5, 7, 3);
@@ -1308,7 +1308,7 @@ public final class NuclearGameTests {
      * through logs. A cut stilt or beam carried only logs, which once started no support pass, and the floor above it
      * floated (the support pass starts from any broken log that is not a felled trunk, Collapse#run).
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_ruins_stilt_row", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_ruins_stilt_row", skyAccess = true, manualOnly = true)
     public static void timberDoesNotHang(GameTestHelper h) {
         Detonation d = detonation(h, CENTER, 0, 15, 0.025f);
         java.util.List<BlockPos> huts = new java.util.ArrayList<>();
@@ -1402,7 +1402,7 @@ public final class NuclearGameTests {
     }
 
     /** A mass of rock in the air (a natural overhang, too far from its support by the ruins' reach) stands when the house on it falls. */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_rock_mass", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_rock_mass", skyAccess = true, manualOnly = true)
     public static void groundMassStandsInTheAir(GameTestHelper h) {
         int floor = CENTER.getY(), low = floor + 30, thick = 6;
         Detonation d = atPsi(h, new BlockPos(-60, floor, 32), false, new BlockPos(32, floor + 3, 32), 6);
@@ -1467,7 +1467,7 @@ public final class NuclearGameTests {
      * 26-block trunk (over the old 24-block limit) with a crown (mega jungle or spruce) at 6.5–9 psi (every deciduous
      * tree is down from ~6.1 psi) falls whole like a small tree: no log stands above the stump height.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_trunks", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_trunks", skyAccess = true, manualOnly = true)
     public static void trunksFallOnlyWhole(GameTestHelper h) {
         Detonation d = detonation(h, CENTER, 0, 15, 0.015f);
         BlockPos small = eastAt(h, d, 2.9, 3.4, 0), tall = null;
@@ -1519,7 +1519,7 @@ public final class NuclearGameTests {
     }
 
     /** The plan, in places where something was changed after it, is not set: the ruins are built anew according to the chunk as is. */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true, manualOnly = true)
     public static void stalePlanIsRebuilt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos glass = CENTER.west(8);
@@ -1541,7 +1541,7 @@ public final class NuclearGameTests {
      * A plank a player removed after the plan makes it stale, before the flash reached the chunk and after it; a plank
      * that burned out after the flash still matches the plan (flash fires, {@code RuinPlan.unburnt}).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true, manualOnly = true)
     public static void minedPlankMakesPlanStaleBeforeTheFlash(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // a plank whose own rubble does not land back on its cell (RuinPlanner.leavesRubble): there the
@@ -1586,7 +1586,7 @@ public final class NuclearGameTests {
      * blackout extinguishes the lamps directly in the section's palette - this does not make the plan obsolete, and the extinguished lamp after the ruins does not
      *  light up again (the plan writes only its places to the section).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true, manualOnly = true)
     public static void blackoutKeepsPlanAndLampsDark(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos glass = CENTER.west(8), lamp = glass.north(), lantern = glass.south();
@@ -1710,7 +1710,7 @@ public final class NuclearGameTests {
      * (07.11, r4), every chunk in view of a bot 460 m out got its ruins 105–116 ticks after the wave. Counting clock:
      * each unit 1 ms, so the crater (256 columns or more) holds the lane for dozens of ticks on any machine.
      */
-    @GameTest(template = "range", timeoutTicks = 900, batch = "nuke_prep_crater", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 900, batch = "nuke_prep_crater", skyAccess = true, manualOnly = true)
     public static void seenRuinsKeepUpWithCrater(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos glass = CENTER.west(16);
@@ -1829,7 +1829,7 @@ public final class NuclearGameTests {
      *  generation does not unfold at all (the researcher’s map in it looks for a structure in the server thread).
      *  Containers outside the fireball stay in the rubble with their contents or loot table.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_block_entities", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_block_entities", skyAccess = true, manualOnly = true)
     public static void scarLeavesNoOrphanBlockEntities(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos chest = CENTER.east(4), packedChest = CENTER.east(6), bell = CENTER.south(4), sign = CENTER.south(6);
@@ -1909,7 +1909,7 @@ public final class NuclearGameTests {
      * ball (15 kt at a scale giving it a radius of one block) hangs 4.5 blocks up; the wall, 6 high at 8 blocks, hides
      * all of it from 12 blocks.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_shadow", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_shadow", skyAccess = true, manualOnly = true)
     public static void wallCastsThermalShadow(GameTestHelper h) {
         for (int y = 0; y < 6; y++) {
             for (int z = -3; z <= 3; z++) h.setBlock(CENTER.offset(8, y, z), Blocks.STONE);
@@ -1995,7 +1995,7 @@ public final class NuclearGameTests {
      *  butt. The glass is in a chunk, all of whose neighbors are inside the platform (x and z from 16 to 47 for any alignment according to
      *  chunks): the GameTest platform loads immediately, and the chunks beyond its edge are generated in the background, and a queue would be waiting for them.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_pipeline", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_pipeline", skyAccess = true, manualOnly = true)
     public static void detonationRunsBudgetedQueue(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos glass = CENTER.west(16);
@@ -2061,7 +2061,7 @@ public final class NuclearGameTests {
      * (r4 run3, 07.11): 916 loaded of 25 931 planned; the scan walked the plans first, 64 a unit under a busy lane, and
      * chunks in view entered the queue only at +70 ticks. Counting clock, 3 units a tick.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_scan_seen", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_scan_seen", skyAccess = true, manualOnly = true)
     public static void seenChunkEnqueuedPastDiskPlans(GameTestHelper h) {
         seenChunkEnqueued(h, false);
     }
@@ -2070,7 +2070,7 @@ public final class NuclearGameTests {
      * The same behind an earlier detonation's scan whose unseen chunks wait for the lane (a crater digging, only the
      * visible pass runs): the visible pass enqueues the later detonation's chunks in view, not just the head scan's.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_scan_seen2", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_scan_seen2", skyAccess = true, manualOnly = true)
     public static void seenChunkEnqueuedBehindEarlierScan(GameTestHelper h) {
         seenChunkEnqueued(h, true);
     }
@@ -2130,7 +2130,7 @@ public final class NuclearGameTests {
      * The clock is always started until the first recorded unit, and without checking the deadline for inspections, the entire
      *  queue would be inspected in a tick. Chunks in line - square 9×9 around the site, more budget.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_waits_budget", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_waits_budget", skyAccess = true, manualOnly = true)
     public static void waitingRuinsStayInBudget(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos mid = new ChunkPos(h.absolutePos(CENTER));
@@ -2173,7 +2173,7 @@ public final class NuclearGameTests {
      *  tick does not exceed the budget (counting clocks, as in {@link #detonationRunsBudgetedQueue}). 31 cal/cm² on an open
      *  place - 3 degree burn on the entire side to the ball: burn shock.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_pulse", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_pulse", skyAccess = true, manualOnly = true)
     public static void lightPulseRunsUnderBudget(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         List<Cow> cows = new java.util.ArrayList<>();
@@ -2209,7 +2209,7 @@ public final class NuclearGameTests {
      *  between 22 and 40 blocks; the cow in the 10 blocks has already been passed by him and does not beat a second time, the wave
      *  scares the cow in the 26 blocks (such a short wave cannot hurt her at ~1 psi - G&D, ch. 12).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_restart_front", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_restart_front", skyAccess = true, manualOnly = true)
     public static void frontAfterRestartSkipsEntitiesInside(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Cow inside = h.spawn(EntityType.COW, CENTER.east(10));
@@ -2233,13 +2233,13 @@ public final class NuclearGameTests {
      *  point closest to the epicenter breaks the craft boards and does not touch the entity (their wave hits itself, due to pressure) -
      *  the object on the ground nearby is intact; a vanilla explosion would destroy it.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_aircraft", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_aircraft", skyAccess = true, manualOnly = true)
     public static void blastBreaksAircraftNotEntities(GameTestHelper h) {
         aircraftBlast(h, true);
     }
 
     /** Without {@code block_damage}, an explosion on a craft does not break anything: neither the craft nor the glass next to it. */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_aircraft_no_blocks", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_aircraft_no_blocks", skyAccess = true, manualOnly = true)
     public static void aircraftBlastKeepsBlocksWithoutBlockDamage(GameTestHelper h) {
         aircraftBlast(h, false);
     }
@@ -2599,7 +2599,7 @@ public final class NuclearGameTests {
      * Radiation of the first minute: under three blocks of stone is weakened by more than 100 times; behind the wall from the low explosion there remains a
      *  air-scattered part that comes from the sky (the trench does not save the whole thing).
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_shielding", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_shielding", skyAccess = true, manualOnly = true)
     public static void basementShieldsPromptRadiation(GameTestHelper h) {
         BlockPos cellar = CENTER.east(5);
         for (int i = 1; i <= 3; i++) h.setBlock(cellar.above(i), Blocks.STONE);
@@ -2845,7 +2845,7 @@ public final class NuclearGameTests {
      * A normal shutdown (who does not have the right to nuclear weapons) does not cancel nuclear strikes: the ICBM and its timer, the missile with a nuclear
      *  warhead on the launcher and outside the world remain, conventional missiles are removed. Nuclear shutdown removes everything.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_clear", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_clear", skyAccess = true, manualOnly = true)
     public static void conventionalClearKeepsNuclearStrikes(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 launcher = Vec3.atBottomCenterOf(h.absolutePos(CENTER.west(28)));
@@ -2924,7 +2924,7 @@ public final class NuclearGameTests {
      *  hides the ball, there is a wind (a wave blows through the foliage). The memorized window and wall - until the body left them before the front arrived
      *  (window - 2 block, wall - half a block).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_blast_bodies", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_blast_bodies", skyAccess = true, manualOnly = true)
     public static void blastHitsBodiesByPhysics(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos open = CENTER.north(12), walled = CENTER.north(4), booth = CENTER.south(4), hut = CENTER.south(14), rubble = CENTER.west(10);

@@ -19,7 +19,7 @@ public final class DhAttachmentGameTests {
     private DhAttachmentGameTests() {}
 
     /** A DH callback from another thread acknowledges only its world's attachment. */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_attachments", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_attachments", skyAccess = true, manualOnly = true)
     public static void acknowledgementsStayWithTheirWorld(GameTestHelper h) {
         var level = h.getLevel();
         var other = level.getServer().getLevel(Level.NETHER);

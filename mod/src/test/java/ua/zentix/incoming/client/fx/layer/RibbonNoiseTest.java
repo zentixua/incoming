@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -63,6 +64,7 @@ class RibbonNoiseTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void depthAcrossTheStripIsTheLawsMatter() {
         // ∫τ dy across the strip, averaged along it and over its ages (the noise boils), against the tube's E/σ = √(2π)·τ₀ (in σ

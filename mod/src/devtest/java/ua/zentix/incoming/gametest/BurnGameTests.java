@@ -55,7 +55,7 @@ public final class BurnGameTests {
      *  from health without them. A new burn, weaker than the previous one, heals on its own time: the old one is over - the limit of the new one. Shock in the
      *  end of life kills and under fire resistance with the resistance of V.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_burns", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_burns", skyAccess = true, manualOnly = true)
     public static void burnsByDegreeClothesAndShock(GameTestHelper h) {
         Detonation d = NuclearGameTests.detonation(h, new BlockPos(32, 12, 32), 0, YIELD, 1f, false);
         double third = BurnInjury.median(3, YIELD) * Math.exp(BurnInjury.BETA * Fragility.TAIL) * 1.01;

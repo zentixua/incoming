@@ -159,7 +159,7 @@ public final class NuclearKeyGameTests {
      * launch through 90 s. A normal shutdown (not by an operator) does not remove it and does not remove anything nuclear; nuclear release
      * (operator, host) removes and returns the missile and warhead. Not an operator - not “one of us” for a nuclear shutdown.
      */
-    @GameTest(template = "range", batch = "nuclear_keys_carrier", skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_keys_carrier", skyAccess = true, manualOnly = true)
     public static void carrierWaitsOutAlarmAndOnlyNuclearClearStopsIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);

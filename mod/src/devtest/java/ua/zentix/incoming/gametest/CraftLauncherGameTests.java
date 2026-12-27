@@ -160,7 +160,7 @@ public final class CraftLauncherGameTests {
      * gives at most 0.06. The body's velocity is the cause read, not the pose's steps: Sable moves the pose on its own physics
      * steps (under teleports here 0 or 1 block per tick for a steady 0.5).
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "craft_launcher_speed", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 300, batch = "craft_launcher_speed", skyAccess = true, manualOnly = true)
     public static void carriesRailSpeed(GameTestHelper h) {
         if (!sable()) {
             h.succeed();
@@ -215,7 +215,7 @@ public final class CraftLauncherGameTests {
      * heading on its mount in the plot, mapped by the craft's pose (review 1, finding 2: through a world heading and back
      * they were 0.18 blocks and 5.4° off).
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "craft_launcher_tilt", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 300, batch = "craft_launcher_tilt", skyAccess = true, manualOnly = true)
     public static void tiltedRailsAreTheDrawnRack(GameTestHelper h) {
         if (!sable()) {
             h.succeed();
@@ -256,7 +256,7 @@ public final class CraftLauncherGameTests {
      * A Shahed rides a turned rack while it raises again (about 50 ticks) on a craft moving 2 blocks/tick: about 100 blocks
      * (review 1, finding 1: it left armed on its own rail, the gate 96 blocks behind).
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "craft_launcher_arm", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "craft_launcher_arm", skyAccess = true, manualOnly = true)
     public static void armingCountsFromRelease(GameTestHelper h) {
         if (!sable()) {
             h.succeed();
@@ -306,7 +306,7 @@ public final class CraftLauncherGameTests {
      * deck refuses a Shahed with "sector blocked" (stock kept, nothing launched); with the wall removed from the craft the
      * same signal launches.
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "craft_launcher_hull", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 300, batch = "craft_launcher_hull", skyAccess = true, manualOnly = true)
     public static void ownHullBlocksSector(GameTestHelper h) {
         if (!sable()) {
             h.succeed();
@@ -345,7 +345,7 @@ public final class CraftLauncherGameTests {
      * World blocks around the craft block its launch sector in the world frame: a stone wall around the deck (outside the
      * craft, built after assembly) refuses a Shahed with "sector blocked"; without the wall it launches.
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "craft_launcher_world", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 300, batch = "craft_launcher_world", skyAccess = true, manualOnly = true)
     public static void worldBlocksSector(GameTestHelper h) {
         if (!sable()) {
             h.succeed();

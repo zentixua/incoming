@@ -11,8 +11,9 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 
 ## Running
 - S2C and C2S payloads may not share an id (loading fails); `PayloadIdsTest` checks uniqueness.
-- `runGameTestServer`, as in CI, takes the quick tests of every area, about two minutes. A test that takes over a second, or looks at one part in depth, is
-  marked `manualOnly = true` (`GameTestSelection`): whoever changes that part runs its batches with `-PgametestOnly`, which takes the marked ones too.
+- `runGameTestServer`, as in CI, takes only what a player would notice at once if it broke, a few quick tests per area, about a minute and a half. A new test is
+  marked `manualOnly = true` (`GameTestSelection`) unless it is one of those: whoever changes a part runs its batches with `-PgametestOnly`, which takes the marked
+  ones too.
   `-PgametestOnly='.*'`: all, about 20 minutes. Flights: `runScenarioSweep` (`-PscenarioSeeds=1`: each scenario once).
 - Subset: `-PgametestOnly='<batch regex>'` (`GameTestSelection`). Nuclear ground
   traces: batch `nuke_scorch`.

@@ -26,7 +26,7 @@ public final class GridShowGameTests {
     /** The conventional show of the test outage, game ticks. */
     private static final int SHOW = 200;
 
-    @GameTest(template = "range", timeoutTicks = SHOW + (int) StrikeClock.RAMP_TICKS + 200, batch = "grid_show_hold", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = SHOW + (int) StrikeClock.RAMP_TICKS + 200, batch = "grid_show_hold", skyAccess = true, manualOnly = true)
     public static void repairsHoldThroughTheShow(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         PowerGrid grid = PowerGrid.get(level);

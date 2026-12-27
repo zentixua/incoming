@@ -228,7 +228,7 @@ public final class RedstoneGameTests {
      * Shahed is removed, the chunk loads again: the dust stays powered by the saved alarm until the next sweep, which drops
      * the signal and the dust together.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "redstone_sam_disk", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "redstone_sam_disk", skyAccess = true, manualOnly = true)
     public static void samSignalSurvivesChunkReload(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         SamGameTests.air(h, 1, 600);
@@ -372,7 +372,7 @@ public final class RedstoneGameTests {
      * keeps its saved working state and powered dust; loaded again, the sync takes it down and the dust with it, never
      * apart. A command restore then brings both back on that tick.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "redstone_substation_disk", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "redstone_substation_disk", skyAccess = true, manualOnly = true)
     public static void substationSignalAfterChangeWhileUnloaded(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         GridGameTests.quiet(level);

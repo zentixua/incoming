@@ -123,7 +123,7 @@ public final class EdgeGuardGameTests {
      * The log of a fallen trunk in the second block from an unready neighbor is not placed: to replace the block Sable reads neighbors
      *  places, for solid ones - and their neighbors, and would load the neighbor directly in the call. The log is placed in the middle of the chunk.
      */
-    @GameTest(template = "range", batch = "edge_guard_log")
+    @GameTest(template = "range", batch = "edge_guard_log", manualOnly = true)
     public static void fallenLogNextToUnreadyChunkLoadsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos c = fresh(h, 65, -45);

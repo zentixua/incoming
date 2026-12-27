@@ -29,7 +29,7 @@ public final class ImpactScheduleGameTests {
     private ImpactScheduleGameTests() {}
 
     /** A controlled-clock scenario with an actual profiler observer and hasTime, not counting clocks. */
-    @GameTest(template = "pad", batch = "work_impact_schedule")
+    @GameTest(template = "pad", batch = "work_impact_schedule", manualOnly = true)
     public static void backgroundCannotTakeReadyImpactWindow(GameTestHelper h) {
         for (int mandatory : new int[]{40, 43, 47}) {
             long[] now = {0};
@@ -74,7 +74,7 @@ public final class ImpactScheduleGameTests {
     }
 
     /** Real server events and ChunkMap profiler sections: no manually pushed section names or fake clock. */
-    @GameTest(template = "pad", timeoutTicks = 40, batch = "work_impact_profiler")
+    @GameTest(template = "pad", timeoutTicks = 40, batch = "work_impact_profiler", manualOnly = true)
     public static void observerSeesVanillaChunkUnloadOnConsecutiveTicks(GameTestHelper h) {
         var server = h.getLevel().getServer();
         WorkClock previous = WorkScheduler.impactClock(server);
@@ -103,7 +103,7 @@ public final class ImpactScheduleGameTests {
     }
 
     /** Server events continue while the GameTest/world is frozen; they thaw it without wall-clock sleeps. */
-    @GameTest(template = "pad", timeoutTicks = 3000, batch = "work_impact_modes")
+    @GameTest(template = "pad", timeoutTicks = 3000, batch = "work_impact_modes", manualOnly = true)
     public static void freezeSprintAndMultipleWorldsShareBudget(GameTestHelper h) {
         var server = h.getLevel().getServer();
         var rates = server.tickRateManager();
@@ -163,7 +163,7 @@ public final class ImpactScheduleGameTests {
     }
 
     /** Vanilla's saving of changed chunks: once the strike's part of the tick has begun, one a tick; all of them in the end. */
-    @GameTest(template = "pad", timeoutTicks = 200, batch = "work_impact_autosave")
+    @GameTest(template = "pad", timeoutTicks = 200, batch = "work_impact_autosave", manualOnly = true)
     public static void autosaveLeavesTheTickToAStrike(GameTestHelper h) throws ReflectiveOperationException {
         ServerLevel level = h.getLevel();
         var map = level.getChunkSource().chunkMap;

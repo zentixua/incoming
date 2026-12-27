@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.client.sounds.JOrbisAudioStream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelope;
@@ -73,6 +74,7 @@ class SoundAssetsTest {
      *  loops with volumes {@link Quarters} against the same power in one loop. The average volume of the loops is the same and is equal to
      * , according to which the client leads them to the law ({@code Spectra.BLAST_FIRE_LUFS}): the powers of the quarters are equal.
      */
+    @Tag("manual")
     @Test
     void craterFireLoopsAreIncoherent() throws IOException {
         List<String> files = files("blast.fire");

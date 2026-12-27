@@ -95,7 +95,7 @@ public final class ThicknessGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_excavation", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_excavation", skyAccess = true, manualOnly = true)
     public static void excavationConsumesLayersAndStoresFractionOfRemainingBlock(GameTestHelper h) {
         var level = h.getLevel();
         for (int i = 0; i < 4; i++) {
@@ -123,7 +123,7 @@ public final class ThicknessGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_bomb", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_bomb", skyAccess = true, manualOnly = true)
     public static void bombSensorCountsMaterialWhileTravelCountsWorldDistance(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos top = h.absolutePos(new BlockPos(32, 30, 32));

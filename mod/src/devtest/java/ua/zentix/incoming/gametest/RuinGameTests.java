@@ -111,7 +111,7 @@ public final class RuinGameTests {
      * Glass backed by a mass breaks like any window (6 psi and more here), and the mass stays: flush in a floor (only its top is open), in a niche of a
      * heap (top and one side open), flush in the face of a wall 6 blocks thick. The wave has neither a room nor a way behind such glass.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_glass_on_mass", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_glass_on_mass", skyAccess = true, manualOnly = true)
     public static void glassOnMassBreaks(GameTestHelper h) {
         BlockPos floor = CENTER.offset(-12, -1, 10), niche = CENTER.offset(0, 1, 10), wall = CENTER.offset(12, 1, 10);
         Block mass = Blocks.GRAY_CONCRETE;
@@ -330,7 +330,7 @@ public final class RuinGameTests {
      *  (scale ~0.02) - in 12 blocks above it, and the bottom of the near wall of the box would be under 5 psi (reflected 12 - the masonry
      *  breaks, the slab loses support), and in a real house 2 km from the air 15 kt the altitude pressure is almost the same.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_floor_hole", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_floor_hole", skyAccess = true, manualOnly = true)
     public static void floorWithHoleHasNoSlits(GameTestHelper h) {
         BlockPos masonry = new BlockPos(40, 12, 4), wide = new BlockPos(40, 12, 16), stone = new BlockPos(40, 12, 34);
         Detonation d = atPsi(h, new BlockPos(8, 12, 24), false, wide.offset(7, 5, 7), 1.1);
@@ -411,7 +411,7 @@ public final class RuinGameTests {
      *  did not break it and did not take away the support. Near the canopy, a wave breaks the glass: the collapse is considered, and the canopy passes
      *  its check, and is not skipped.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_sand", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_sand", skyAccess = true, manualOnly = true)
     public static void sandOverhangStays(GameTestHelper h) {
         BlockPos cliff = new BlockPos(46, 12, 28);
         for (BlockPos p : BlockPos.betweenClosed(cliff, cliff.offset(4, 3, 4))) h.setBlock(p, Blocks.SANDSTONE);
@@ -433,7 +433,7 @@ public final class RuinGameTests {
      *  it bursts (pressure on the face, there is nothing solid behind the fragile glass). Glass, surrounded on all sides by water, is
      *  whole: there is nothing to apply pressure to.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_aquarium", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_aquarium", skyAccess = true, manualOnly = true)
     public static void glassBackedByWaterBreaks(GameTestHelper h) {
         BlockPos front = new BlockPos(44, 12, 28); // glass on x = 44, water - 45...47, back wall - 48
         for (int dz = -1; dz <= 5; dz++) {
@@ -486,7 +486,7 @@ public final class RuinGameTests {
     }
 
     /** An obsidian shaft on a floor of planks goes down with the house: no wave breaks it, but nothing holds it in the air. */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed_falls", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed_falls", skyAccess = true, manualOnly = true)
     public static void obsidianFallsWithItsHouse(GameTestHelper h) {
         BlockPos at = new BlockPos(44, 12, 30);
         h.setBlock(at.below(), Blocks.STONE);
@@ -509,7 +509,7 @@ public final class RuinGameTests {
      *  glass does not break in water: the water behind it does not give a drop) with ~3 psi - water under each tick. The chunk plan sets tick no more than the limit per second, the rest - in
      *  the next seconds; at least one chunk has more than the limit.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fluid_ticks", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fluid_ticks", skyAccess = true, manualOnly = true)
     public static void fluidTicksStayUnderLimit(GameTestHelper h) {
         BlockPos a = new BlockPos(16, 12, 16);
         for (int dx = -1; dx <= 32; dx++) {

@@ -51,7 +51,7 @@ public final class ReadoutGameTests {
      * everyone. Placed by command (no owner): owner and mission go to operators only. A Shahed's owner: to the owner's side
      * and operators, nothing to the stranger.
      */
-    @GameTest(template = "runway", timeoutTicks = 100, batch = "readout_rights", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 100, batch = "readout_rights", skyAccess = true, manualOnly = true)
     public static void ownerAndMissionOnlyForSideAndOperators(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         SamGameTests.Listener owner = SamGameTests.listener(h, "readout_owner", PAD.east(2));
@@ -110,7 +110,7 @@ public final class ReadoutGameTests {
      * A placed substation reads "working"; knocked out, "repairs start in N h" with N the grid's own restoration time on
      * the world clock; restored by command, "working" again. A block the grid has no node for reads nothing.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "readout_grid", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "readout_grid", skyAccess = true, manualOnly = true)
     public static void substationFollowsTheGrid(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         GridGameTests.quiet(level);

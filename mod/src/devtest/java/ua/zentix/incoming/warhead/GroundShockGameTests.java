@@ -66,7 +66,7 @@ public final class GroundShockGameTests {
         return new Listener(player, quakes);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "ground_shock_entry", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "ground_shock_entry", skyAccess = true, manualOnly = true)
     public static void entrySendsFullKineticEnergyAndContactMaterial(GameTestHelper h) {
         BlockPos block = new BlockPos(32, 4, 32);
         h.setBlock(block, Blocks.STONE);

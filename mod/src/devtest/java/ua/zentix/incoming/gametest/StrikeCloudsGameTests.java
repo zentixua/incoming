@@ -49,7 +49,7 @@ public final class StrikeCloudsGameTests {
      * block 7 × 7 m and 6 m high in a grass field reads the roof (hard, its top) at 3 m and the grass (under sod, 6 m lower) from
      * 6 m out to the site's edge, in every direction. The client's dust drains over the roof's edges by them where it has no chunk of its own.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "strike_clouds_around", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "strike_clouds_around", skyAccess = true, manualOnly = true)
     public static void aBlastCarriesTheColumnsAroundIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         for (int dx = -3; dx <= 3; dx++)
@@ -144,7 +144,7 @@ public final class StrikeCloudsGameTests {
     }
 
     /** A strike past its law's life, or a counted hour later, is no longer kept or sent. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "strike_clouds_prune", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "strike_clouds_prune", skyAccess = true, manualOnly = true)
     public static void aPrunedStrikeIsNotSent(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER)), other = at.add(4, 0, 0);
@@ -178,7 +178,7 @@ public final class StrikeCloudsGameTests {
      * A Grad salvo's hits come tick after tick: a watcher gets the list at most once a second, the last one whole, not one
      * packet per rocket.
      */
-    @GameTest(template = "range", timeoutTicks = 80, batch = "strike_clouds_pace", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 80, batch = "strike_clouds_pace", skyAccess = true, manualOnly = true)
     public static void aSalvoSendsAFewLists(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER));

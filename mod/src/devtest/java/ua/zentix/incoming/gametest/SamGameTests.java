@@ -219,7 +219,7 @@ public final class SamGameTests {
      *  Shahed high above her does; the one behind the wall is visible to the radar on top of it (it's the wall that obscures it, not the range).
      * The wall is removed after checking.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "sam_terrain", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "sam_terrain", skyAccess = true, manualOnly = true)
     public static void hillHidesLowTarget(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         UUID owner = UUID.randomUUID();
@@ -343,7 +343,7 @@ public final class SamGameTests {
      * , nor the rocket flight, nor the gap in the chunks was loaded or a ticket was issued. The streak starts in 96 blocks from SAM: tickets
      *  sites (level 31) give holders to chunks up to ~13 chunks around, but only the closest two are loaded.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "sam_far", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "sam_far", skyAccess = true, manualOnly = true)
     public static void loadsNoChunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         air(h, 4, 0);

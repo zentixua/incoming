@@ -113,7 +113,7 @@ public final class DhGameTests {
      * Marking one chunk in a row: one call, repeat - no earlier than 40 tick after it (DH still holds the chunk in the
      *  queue and would skip the repeat silently).
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_pace", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_pace", skyAccess = true, manualOnly = true)
     public static void marksCoalesceAndResendLater(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Sent sent = sink(h);
@@ -134,7 +134,7 @@ public final class DhGameTests {
     }
 
     /** What the flash changed goes to the distant terrain with the ruins, once; where none come, by itself at its own time. */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_lone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_lone", skyAccess = true, manualOnly = true)
     public static void flashGoesWithTheRuins(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Sent sent = sink(h);
@@ -151,7 +151,7 @@ public final class DhGameTests {
     }
 
     /** A chunk where a tower has fallen goes before all that wait, though it was marked last. */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_fallen", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_fallen", skyAccess = true, manualOnly = true)
     public static void fallenTowerGoesFirst(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Sent sent = sink(h);
@@ -228,7 +228,7 @@ public final class DhGameTests {
      * air over the world's floor and cover the framework's start button outside the template, which the wave legitimately
      * knocks off in section -4. Logs the bytes raw and on the wire against the whole copy.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_ruins_voxy", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_ruins_voxy", skyAccess = true, manualOnly = true)
     public static void farCopyForVoxyLeavesOutOnlyUntouchedSections(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos target = new BlockPos(CENTER.getX(), 1, CENTER.getZ());
@@ -306,7 +306,7 @@ public final class DhGameTests {
      *  (on a scale of ~1,76 km: ~9 cal/cm² with air transmission according to Glasstone). The server moves at the pace of the game: chunks read the
      *  I/O stream.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "dh_scorch", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "dh_scorch", skyAccess = true, manualOnly = true)
     public static void farScorchReachesDh(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
@@ -465,7 +465,7 @@ public final class DhGameTests {
      * The {@code nuclear.far_zone} setting is disabled: a chunk that is not on the disk remains ungenerated. Server
      *  runs at the pace of the game: the chunk header is read by the I/O stream, according to wall time.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_far_zone_off", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_far_zone_off", skyAccess = true, manualOnly = true)
     public static void farZoneOffGeneratesNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
@@ -539,7 +539,7 @@ public final class DhGameTests {
      *  further: three squares with two in the generation - the third is taken when the first ones are released. Deadline - 0 tick: for tick square
      *  from 25 chunks are not generated from scratch.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_far_zone_slow", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "dh_far_zone_slow", skyAccess = true, manualOnly = true)
     public static void farZoneStalledTileReleased(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
@@ -612,7 +612,7 @@ public final class DhGameTests {
      *  read” ({@link FarLods#VISITS} views, 8 reads per tick). All requests for ruins end until the light has passed and
      * halves. The server runs at the pace of the game: the headers are read by the I/O stream.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "dh_far_order", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "dh_far_order", skyAccess = true, manualOnly = true)
     public static void farRuinsGoAheadOfBlackout(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
@@ -642,7 +642,7 @@ public final class DhGameTests {
      * There are a lot of marks, and almost all of them have not arrived: no more than 256 is visible per tick, the rest are in a circle, and the
      *  mark that has arrived behind them goes to DH in a few ticks, and does not wait until those in front come.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_scan", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_scan", skyAccess = true, manualOnly = true)
     public static void marksScanBoundedPerTick(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Sent sent = sink(h);
@@ -837,7 +837,7 @@ public final class DhGameTests {
     }
 
     /** An extinguished quarter in a copy: each lamp is its double without light, the rest is untouched. */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_lamps", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_lamps", skyAccess = true, manualOnly = true)
     public static void farCopyDarkensLamps(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos lamp = h.absolutePos(CENTER.above(2)), sea = h.absolutePos(CENTER.above(3));

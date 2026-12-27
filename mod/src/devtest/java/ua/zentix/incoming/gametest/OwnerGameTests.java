@@ -116,7 +116,7 @@ public final class OwnerGameTests {
      * A nuclear burst whose owner is online in the Nether: the light (pulse job) and the wave (front) name the owner in
      * every injury they give cows around it, leave no revenge mark, and every cow they kill credits the owner.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_nuke", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_nuke", skyAccess = true, manualOnly = true)
     public static void nuclearPulseAndWaveCreditOwnerInAnotherLevel(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_nuke");
@@ -188,7 +188,7 @@ public final class OwnerGameTests {
      * and a later unowned flash does not replace it. When the shock kills, the owner, now online in the Nether, is named by
      * {@code player_burn_shock} and credited with the kill.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "owner_burn_shock", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "owner_burn_shock", skyAccess = true, manualOnly = true)
     public static void burnShockCreditsTheFlashOwner(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         UUID id = UUID.randomUUID();
@@ -222,7 +222,7 @@ public final class OwnerGameTests {
      * The damage rules (PvP, a team without friendly fire) decide a burn at its flash: a shock from the flash of an owner
      * who was offline then still kills a teammate after the owner logs in, as it kills a body burned by an unowned flash.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "owner_shock_team", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "owner_shock_team", skyAccess = true, manualOnly = true)
     public static void shockFromAnOfflineTeammatesFlashStillKills(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Detonation d = NuclearGameTests.detonation(h, CENTER, 0, 15, 1f, false);
@@ -299,7 +299,7 @@ public final class OwnerGameTests {
      * flying Shahed-136 read back from its save keeps the owner and the round; its wreck debris carries the owner. A burst
      * of theirs names no attacker, and when they log in afterwards they have no kill credited.
      */
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "owner_offline", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "owner_offline", skyAccess = true, manualOnly = true)
     public static void offlineOwnerKeepsAttributionWithoutCredit(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         UUID offline = UUID.randomUUID();

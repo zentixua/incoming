@@ -55,7 +55,7 @@ public final class GridSaveGameTests {
         throw new AssertionError("section lost");
     }
 
-    @GameTest(template = "range", batch = "grid_save_collision", timeoutTicks = 60)
+    @GameTest(template = "range", batch = "grid_save_collision", timeoutTicks = 60, manualOnly = true)
     public static void canonicalDuplicateRebuildPreservesEveryCell(GameTestHelper h) {
         var level = h.getLevel();
         var pos = new net.minecraft.world.level.ChunkPos(h.absolutePos(new BlockPos(7, 9, 7)));
@@ -206,7 +206,7 @@ public final class GridSaveGameTests {
      * A lamp beside its twin state in vanilla's own tag goes the full way (rebuilt from the live section): every cell
      * decodes to the lamp or its original state at eight packing widths, and the live section is untouched.
      */
-    @GameTest(template = "range", batch = "grid_save_collision", timeoutTicks = 60)
+    @GameTest(template = "range", batch = "grid_save_collision", timeoutTicks = 60, manualOnly = true)
     public static void collisionRebuildAcrossPackingWidths(GameTestHelper h) {
         var level = h.getLevel();
         var pos = new net.minecraft.world.level.ChunkPos(h.absolutePos(new BlockPos(7, 9, 7)));

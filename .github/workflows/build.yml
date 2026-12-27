@@ -26,9 +26,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
-      - name: Build, unit tests, GameTest of the mod and of its libraries
+      - name: Build, unit tests, GameTest
         working-directory: mod
-        run: ./gradlew build runGameTestServer runPartsTest runExplosionsTest runFiresTest --console=plain
+        run: ./gradlew build runGameTestServer --console=plain
       - uses: actions/upload-artifact@v6
         with:
           name: incoming-jar

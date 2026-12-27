@@ -28,7 +28,7 @@ import java.util.function.Consumer;
 public final class OrderShotDownGameTests {
     private OrderShotDownGameTests() {}
 
-    @GameTest(template = "range", batch = "order_probe_shot_down_leave", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_shot_down_leave", skyAccess = true, manualOnly = true)
     public static void armedCarrierStillEndsWhenEntityLeaveListenerThrows(GameTestHelper h) {
         var level = h.getLevel();
         var missile = ModEntities.CRUISE_MISSILE.get().create(level);

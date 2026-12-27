@@ -185,7 +185,7 @@ public final class OrderEventGameTests {
      * A fixed-launcher shot admitted and then failing at release (launch sector walled in): Request and Accepted (paid per
      * release), no Released, one Ended(FAILED) unreleased and refunded; the munition stays in the magazine.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "order_launcher", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "order_launcher", skyAccess = true, manualOnly = true)
     public static void launcherShotFailingAfterAdmissionEndsItsRound(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos pad = new BlockPos(16, 4, 8);
@@ -276,7 +276,7 @@ public final class OrderEventGameTests {
      * A B-2 from the console: the round passes from the bomber to its bomb at release (the departing B-2 carries none) and
      * ends once, as the bomb's impact, under the round id Released gave.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "order_bomber", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "order_bomber", skyAccess = true, manualOnly = true)
     public static void bomberHandsItsRoundToTheBomb(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String who = "order_bomber";

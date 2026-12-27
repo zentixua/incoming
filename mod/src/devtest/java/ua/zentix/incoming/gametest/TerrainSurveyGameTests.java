@@ -211,7 +211,7 @@ public final class TerrainSurveyGameTests {
     }
 
     /** A fresh measurement sees block changes even within the same tick; cached heights never outlive the band. */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "survey_reuse", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "survey_reuse", skyAccess = true, manualOnly = true)
     public static void reliefBandSeesChangedChunk(GameTestHelper h) {
         BlockPos p = h.absolutePos(CENTER).above(50);
         ServerLevel level = h.getLevel();
@@ -253,7 +253,7 @@ public final class TerrainSurveyGameTests {
      * tick (the survey waits for neither disk nor generator), queries take little time, no chunk loads then or later,
      * and all answers arrive in subsequent ticks.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "survey_no_wait", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "survey_no_wait", skyAccess = true, manualOnly = true)
     public static void surveyNeverWaitsInTick(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos base = new ChunkPos(Site.NO_WAIT.at(h));

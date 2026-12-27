@@ -150,7 +150,7 @@ public final class AutomationGameTests {
      * watcher on the second, which does not track it, hears nothing. Once the Shahed is gone, the first hears nothing more
      * and its alarm is off.
      */
-    @GameTest(template = "runway", timeoutTicks = 600, batch = "automation_alert", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "automation_alert", skyAccess = true, manualOnly = true)
     public static void alertOnlyWhileItsSamTracks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         SamGameTests.air(h, 1, 1);

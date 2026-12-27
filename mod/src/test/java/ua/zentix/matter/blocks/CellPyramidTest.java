@@ -1,5 +1,6 @@
 package ua.zentix.matter.blocks;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -188,6 +189,7 @@ class CellPyramidTest {
     }
 
     /** The coarsest cells: a hall 400 wide with one block of wall, floor and roof. */
+    @Tag("manual")
     @Test
     void aHallIsClosedToTheCoarsestCells() {
         for (int shift : new int[]{0, 5, 31, 63}) {
@@ -225,6 +227,7 @@ class CellPyramidTest {
      * Any blocks at all: all cells gas can reach one from another through open faces hold air of one and the same body of
      * blocks, so no cell is entered through one body and left through another. Noise of stone, slabs, leaves of doors and panes.
      */
+    @Tag("manual")
     @Test
     void everyOpenFaceIsAWayBetweenBlocks() {
         SplittableRandom r = new SplittableRandom(11);
@@ -301,6 +304,7 @@ class CellPyramidTest {
     }
 
     /** A house with a door leaf: shut it is sealed, open gas comes in; its room counts as no air of a cell that also holds street. */
+    @Tag("manual")
     @Test
     void houseThroughItsDoor() {
         for (int shift = 0; shift < 4; shift++) {
