@@ -333,6 +333,9 @@ public final class Mushroom {
      * into cells four times as large and was a flat slab over it, until the law's edge was there a third of a second later. */
     private static final double ROOM = .3;
 
+    /** A stem no wider than this share of the ball has cells by its own width: of the ball's its knobs would be steps. */
+    private static final double SLENDER = .2;
+
     /**
      * Where the cloud needs finer cells than the eye's distance asks for ({@link ua.zentix.matter.MatterEngine#thin}): x, z, foot, top, radius and widest cells, blocks, of the stem, no wider than those of a young thick one, or it
      * is a chain of lumps or a square tower, and of the cap while it is young, or it is half as wide again as its law.
@@ -340,7 +343,8 @@ public final class Mushroom {
     public static float[] fine(double kt, double hob, boolean surface, double scale, Shape cap, Shape bell) {
         double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * Math.max(ball * scale, cap.radius()), low = bell.radius() > 0 ? bell.y() : cap.y() - cap.height(), under = bell.radius() > 0 ? Math.max(1, bell.y() - 1.1 * bell.height()) : low; float x = (float) cap.x(), z = (float) cap.z();
         DoubleUnaryOperator cell = cell(kt, hob, surface, scale); float widest = (float) (.95 * cell.applyAsDouble(cap.radius())); double by = ROOM * cap.radius(), of = ROOM * bell.radius();
-        return new float[]{.3f * x, .3f * z, -1, (float) under, (float) (3 * wide), (float) (.1 * ball * scale),
+        boolean slender = wide < SLENDER * ball * scale;
+        return new float[]{.3f * x, .3f * z, -1, (float) under, (float) ((slender ? 2.2 : 3) * wide), (float) (slender ? .3 * wide : .1 * ball * scale),
                 x, z, (float) (low - by), (float) (cap.y() + cap.height() + by), (float) (cap.radius() + by), widest,
                 (float) bell.x(), (float) bell.z(), (float) (bell.y() - bell.height() - of), (float) (bell.y() + bell.height() + of), (float) (bell.radius() + of), widest};
     }
@@ -402,12 +406,35 @@ public final class Mushroom {
             List<Emitter.Key> keys = new ArrayList<>();
             for (int i = 0; i <= n; i++) {
                 Shape c = cap.apply(until * i / n), b = bell.apply(until * i / n); double wide = slim(near) * Math.min(c.radius(), grown), top = late * Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, b.radius() > 0 ? b.y() - .7 * b.height() : c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
-                double sway = out * (1 + SWAYS * Math.sin(1.7 * i + 2.4 * j)), x = sway * wide * Math.cos(turn), z = sway * wide * Math.sin(turn), foot = PARTED, in = CLOSE - PARTED;
-                keys.add(new Emitter.Key(until * i / n, (double) i / n, Shape.column(foot * x, 0, foot * z, lean * c.x() + in * x, top, lean * c.z() + in * z, thick * wide)));
+                double narrow = 1 - WAIST * (1 - near), sway = narrow * out * (1 + SWAYS * Math.sin(1.7 * i + 2.4 * j)), x = sway * wide * Math.cos(turn), z = sway * wide * Math.sin(turn), foot = PARTED, in = CLOSE - PARTED;
+                keys.add(new Emitter.Key(until * i / n, (double) i / n, Shape.column(foot * x, 0, foot * z, lean * c.x() + in * x, top, lean * c.z() + in * z, narrow * thick * wide)));
             }
             strands.add(new Emitter(all.times((core ? HEART * HEART : STRAND * STRAND) / whole), keys, earth.dust, .2, 6 + 70 * j));
         }
+        if (near < 1) knobs(strands, r, all, slim(near), 1 - near, cap, bell, earth);
         return strands;
+    }
+
+    /**
+     * Of a ball high over the ground the stem is slim, and is no column with an even side but one knob upon another, each somewhat to its side and of its own width, with waists between them (est., by film of Dog: a knob
+     * is .9 to 1.7 of the stem's radius, and stands off its axis by up to .9 of it). KNOB: from one to the next, of the stem's radius; SWELLS_IN: a knob comes out of the stem's head in so long, s;
+     * WAIST: what is left between them of the stem's own column.
+     */
+    private static final double KNOB = 1.5, SWELLS_IN = 2.2, WAIST = .5;
+
+    /** Knobs of the slim stem, {@code much} of 1 as it stands apart from the cloud: each comes when the head of the stem gets to its height. */
+    private static void knobs(List<Emitter> to, Rise r, Amounts all, double slim, double much, DoubleFunction<Shape> cap, DoubleFunction<Shape> bell, Ground earth) {
+        java.util.Random random = new java.util.Random(47); double from = r.hob * r.scale, end = MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace, step = end / 200, next = 0; int n = 0;
+        Shape grown = cap.apply(end); double tall = grown.y() - .5 * grown.height();
+        for (double t = step; t < end; t += step) {
+            Shape c = cap.apply(t), b = bell.apply(t); double wide = slim * c.radius(), head = Math.min(CLIMBS * (c.y() - from), b.radius() > 0 ? b.y() - .7 * b.height() : c.y() - .5 * c.height());
+            while (head > next + wide && next < tall) {
+                double turn = 2.4 * n + random.nextDouble(), of = wide * (.9 + .8 * random.nextDouble()), out = wide * (.3 + .6 * random.nextDouble()), y = next + .4 * of, lean = y / Math.max(c.y(), 1), x = lean * c.x() + out * Math.cos(turn), z = lean * c.z() + out * Math.sin(turn);
+                List<Emitter.Key> keys = new ArrayList<>();
+                for (int i = 0; i <= 5; i++) { double part = i / 5.; keys.add(new Emitter.Key(t + part * SWELLS_IN / r.pace, part, Shape.ball(x, y + .5 * of * part, z, of * (.4 + .6 * part)))); }
+                to.add(new Emitter(all.times(much * 4 / 3. * of * of * of / (wide * wide * tall)), keys, earth.dust, .4, 700 + n)); next += KNOB * wide; n++;
+            }
+        }
     }
 
     /** Heaps of the bank of dust round the foot, and how far out they stand, of the ball's radius (est., by film of Grable: twice the cap's width at 12 s, 230 m high). */
