@@ -94,6 +94,8 @@ public final class RuinsAhead {
 
     /** The renderer whose sections are built ahead; a new one starts from nothing. */
     public static void builder(Builder b) {
+        // it draws every section anew by itself
+        MARKED.clear();
         clear("new renderer");
         builder = b;
     }
@@ -107,6 +109,10 @@ public final class RuinsAhead {
 
     public static void clear(String why) {
         if (!TWINS.isEmpty()) report(why);
+        // a redraw put off for a shown section is still owed to the world it was put off in
+        if (world != null && world == Minecraft.getInstance().level) {
+            for (long s : MARKED) Minecraft.getInstance().levelRenderer.setSectionDirty(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
+        }
         GOT.clear();
         TWINS.clear();
         WAITING.clear();

@@ -562,6 +562,8 @@ public final class IncomingClient {
         @Override
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
+            // the whole state anew (join, an operator's clear): what was made ready belongs to the state before it
+            RuinsAhead.clear("new state");
         }
 
         @Override
