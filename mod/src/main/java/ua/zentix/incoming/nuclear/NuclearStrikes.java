@@ -176,7 +176,7 @@ public final class NuclearStrikes {
         long now = level.getGameTime();
         NuclearEvents.ScheduledStrike s = new NuclearEvents.ScheduledStrike(events.nextId(), target, yieldKt, airBurst, now + prepTicks,
                 now + prepTicks + flightTicks, launchPos, Optional.ofNullable(owner), surface).withRound(round)
-                .withPreparation(prepTicks > 0 ? new NuclearEvents.Preparation(missile, false, false) : null);
+                .withPreparation(prepTicks > 0 ? new NuclearEvents.Preparation(missile, false, Optional.empty()) : null);
         events.schedule(s);
         // The saved strike is the round; the ICBM entity, if any, only shows it. A prepared one is released at lift-off.
         if (round != null && prepTicks <= 0) Orders.released(level, round, WeaponType.NUKE, owner, launchPos, target);
@@ -200,19 +200,21 @@ public final class NuclearStrikes {
 
     /** Pad signal: a horn each second for this long before lift-off, ticks. */
     private static final int PAD_HORN = 200;
+    /** A missile the world refused, whose paying owner is offline: the next try after this long, ticks. */
+    private static final int RETRY = 200;
 
     /**
      * The launch just ordered ({@code round}, or without one {@code owner}'s latest) is still being prepared: note who pays
-     * and whether lift-off is announced.
+     * and where lift-off is announced from ({@code detected}; null: it is not).
      *
      * @return ticks until its lift-off; 0 — it has lifted off
      */
-    public static int preparing(ServerLevel level, @Nullable RoundRef round, @Nullable UUID owner, boolean paid, boolean keyed) {
+    public static int preparing(ServerLevel level, @Nullable RoundRef round, @Nullable UUID owner, boolean paid, @Nullable Vec3 detected) {
         NuclearEvents events = NuclearEvents.get(level);
         for (NuclearEvents.ScheduledStrike s : events.scheduled().reversed()) {
             if (round != null ? !s.round().map(round::equals).orElse(false) : !s.owner().equals(Optional.ofNullable(owner))) continue;
             if (s.preparation().isEmpty()) return 0;
-            events.replace(s, s.withPreparation(new NuclearEvents.Preparation(s.preparation().get().missile(), paid, keyed)));
+            events.replace(s, s.withPreparation(new NuclearEvents.Preparation(s.preparation().get().missile(), paid, Optional.ofNullable(detected))));
             return (int) Math.max(1, s.launchTime() - level.getGameTime());
         }
         return 0;
@@ -272,8 +274,18 @@ public final class NuclearStrikes {
             Terrain.Surface ground = Terrain.estimate(level, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(s.launchPos().x),
                     Mth.floor(s.launchPos().z), Terrain.Allowed.ORDER);
             Vec3 pad = ground.known() ? new Vec3(s.launchPos().x, ground.y(), s.launchPos().z) : s.launchPos();
-            IcbmEntity icbm = raise(level, from, pad, s.target(), s.owner().orElse(null), (int) (s.detonateTime() - s.launchTime()));
+            IcbmEntity icbm = null;
+            try {
+                icbm = raise(level, from, pad, s.target(), s.owner().orElse(null), (int) (s.detonateTime() - s.launchTime()));
+            } catch (RuntimeException e) {
+                // as for a launch at once (ServerActions.launch): another mod's join handler may throw, and here nobody above catches it
+                Incoming.LOG.error("ICBM #{}: lift-off failed with an exception", s.id(), e);
+            }
             if (icbm == null) {
+                if (prep.paid() && owner == null) {
+                    NuclearEvents.get(level).replace(s, s.delayed(level.getGameTime() - s.launchTime() + RETRY));
+                    return null;
+                }
                 if (owner != null) ua.zentix.incoming.strike.ServerActions.refuse(owner, net.minecraft.network.chat.Component.translatable("incoming.launch_failed"));
                 cancel(level, s::equals, online, StrikeRoundEvent.Outcome.FAILED, "nuclear launch failed");
                 return null;
@@ -284,7 +296,7 @@ public final class NuclearStrikes {
         s.round().ifPresent(r -> Orders.released(level, r, WeaponType.NUKE, s.owner().orElse(null), s.launchPos(), s.target()));
         Incoming.LOG.info("ICBM #{} lifts off, detonation in {} s", s.id(), (flying.detonateTime() - level.getGameTime()) / 20);
         warn(level, flying);
-        if (prep.keyed()) ua.zentix.incoming.strike.NuclearKeys.liftedOff(level, prep.missile() || owner == null ? s.launchPos() : owner.position(), s.target(), online);
+        prep.detected().ifPresent(at -> ua.zentix.incoming.strike.NuclearKeys.liftedOff(level, prep.missile() ? s.launchPos() : at, s.target(), online));
         return flying;
     }
 

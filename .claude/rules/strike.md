@@ -133,7 +133,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 - Nuclear permission (Artem): `nuclear.ops_only` = operators and the world host (`NuclearKeys.trusted`: single-player or
   LAN host, cheats on or off). Review and launch share `ServerActions.nuclearRefusal` (`NuclearRefusalTest`).
 - ICBM preparation (`LaunchPreparation`, not physical): the order puts the strike into `NuclearEvents.scheduled` at once
-  with `launchTime = now + prep`, so `NuclearPrep` plans ruins from the order; `ScheduledStrike.preparation` is present
+  with `launchTime = now + prep`, so `NuclearPrep` plans ruins from the order (`MAX_LEAD` before the burst at most); `ScheduledStrike.preparation` is present
   until `NuclearStrikes.liftOff` (missile, `Orders.released`, notices to others). Until then only the owner is warned, the
   owner's recall cancels it with a refund (`standDown`), and it counts as an active strike. The payer moves to the strike
   after the launch call (`NuclearStrikes.preparing`). `IncomingConfig` flight time never includes it. `LaunchPreparationGameTests`.

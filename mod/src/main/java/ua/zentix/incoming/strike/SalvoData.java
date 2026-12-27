@@ -448,7 +448,7 @@ public final class SalvoData extends SavedData {
             StrikeService.Result r = StrikeService.launch(level, weapon, shot, point, shotYaw, owner, remaining == total, nuke, via, from, lane, round,
                     new StrikeService.Ordered(lastCenter, hangs));
             // The salvo is done with a prepared ICBM: from here the strike itself carries the payment.
-            if (r.ok() && weapon.spec().launch() == WeaponSpec.Launch.ICBM) ua.zentix.incoming.nuclear.NuclearStrikes.preparing(level, round, owner, paid, false);
+            if (r.ok() && weapon.spec().launch() == WeaponSpec.Launch.ICBM) ua.zentix.incoming.nuclear.NuclearStrikes.preparing(level, round, owner, paid, null);
             return r;
         }
 

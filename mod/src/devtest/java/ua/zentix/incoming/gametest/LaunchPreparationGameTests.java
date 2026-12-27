@@ -108,6 +108,30 @@ public final class LaunchPreparationGameTests {
         });
     }
 
+    /** Another mod's handler throws as the missile joins the world: the server goes on, and the paid missile keeps waiting for its absent owner. */
+    @GameTest(template = "runway", batch = "launch_preparation_refused", skyAccess = true, timeoutTicks = 100)
+    public static void refusedMissileWaitsForAbsentOwner(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        setUp(h);
+        order(h, at(h, "prep_refused", LAUNCHER), 1);
+        long planned = only(level).launchTime();
+        java.util.concurrent.atomic.AtomicInteger thrown = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.Consumer<net.neoforged.neoforge.event.entity.EntityJoinLevelEvent> refuse = e -> {
+            if (!(e.getEntity() instanceof IcbmEntity) || e.getLevel() != level) return;
+            thrown.incrementAndGet();
+            throw new IllegalStateException("test: another mod's handler");
+        };
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, refuse);
+        StrikeGameTests.afterTest(h, () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(refuse));
+        h.runAfterDelay(40, () -> {
+            NuclearEvents.ScheduledStrike s = only(level);
+            h.assertValueEqual(thrown.get(), 1, "tries to lift off");
+            h.assertTrue(s.preparation().isPresent() && s.launchTime() > planned, "the refused missile does not wait for its next try");
+            h.assertValueEqual(icbms(level), 0, "missiles in the world");
+            h.succeed();
+        });
+    }
+
     /** The waiting state is saved: after a restart the missile still leaves, and its payment can still be returned. */
     @GameTest(template = "runway", batch = "launch_preparation_save", skyAccess = true)
     public static void preparationIsSaved(GameTestHelper h) {
@@ -115,7 +139,7 @@ public final class LaunchPreparationGameTests {
         setUp(h);
         order(h, at(h, "prep_save", LAUNCHER), 60);
         NuclearEvents.ScheduledStrike s = only(level);
-        h.assertTrue(s.preparation().orElseThrow().paid() && s.preparation().get().keyed(), "payment or announcement not noted");
+        h.assertTrue(s.preparation().orElseThrow().paid() && s.preparation().get().detected().isPresent(), "payment or announcement not noted");
         var ops = net.minecraft.nbt.NbtOps.INSTANCE;
         var tag = NuclearEvents.ScheduledStrike.CODEC.encodeStart(ops, s).getOrThrow();
         h.assertValueEqual(NuclearEvents.ScheduledStrike.CODEC.parse(ops, tag).getOrThrow(), s, "strike read back");

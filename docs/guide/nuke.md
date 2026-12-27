@@ -54,7 +54,8 @@ time, from none to an hour; the time to the burst beside the launch button count
 The flight list counts down to lift-off, vapour drifts over the launch site, and a horn sounds there for the last ten seconds.
 Until lift-off, **Call off** on the map cancels the launch and returns the missile. Nobody else is warned before
 lift-off, and the flight after it is as long as ever, so the target has the same time to take cover. The ruins of the
-loaded area are worked out from the moment of the order: the longer the preparation, the smoother the burst.
+loaded area are worked out from the moment of the order, or from ten minutes before the burst if it is further off: the longer they have,
+the smoother the burst.
 
 The ICBM lifts off at the launch site selected on the [map](map.md#launch-site), or behind you if none is selected. Its first stage burns for a minute: the flame and white trail climb into the sky,
 leaning toward the target, until the stage burns out about 20 km up. By default, the strike follows 90 seconds after

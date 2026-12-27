@@ -124,13 +124,13 @@ public final class NuclearEvents extends SavedData {
      *
      * @param missile it lifts off from {@code launchPos}; false: launched “from afar”, never seen
      * @param paid    its munition is returned if it never leaves
-     * @param keyed   a player-rule order ({@code strike.NuclearKeys}): lift-off is announced as “launch detected”
+     * @param detected a player-rule order ({@code strike.NuclearKeys}): lift-off is announced as “launch detected” at this place
      */
-    public record Preparation(boolean missile, boolean paid, boolean keyed) {
+    public record Preparation(boolean missile, boolean paid, Optional<Vec3> detected) {
         static final Codec<Preparation> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.BOOL.fieldOf("missile").forGetter(Preparation::missile),
                 Codec.BOOL.optionalFieldOf("paid", false).forGetter(Preparation::paid),
-                Codec.BOOL.optionalFieldOf("keyed", false).forGetter(Preparation::keyed)
+                Vec3.CODEC.optionalFieldOf("detected").forGetter(Preparation::detected)
         ).apply(i, Preparation::new));
     }
 

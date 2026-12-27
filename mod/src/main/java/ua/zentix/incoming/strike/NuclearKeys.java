@@ -309,7 +309,7 @@ public final class NuclearKeys {
             r = StrikeService.Result.FAILED;
             why = "nuclear launch failed with an exception";
         }
-        int prep = r.ok() && o.icbm() ? ua.zentix.incoming.nuclear.NuclearStrikes.preparing(o.level, o.round, o.ownerId, o.paid != null, true) : 0;
+        int prep = r.ok() && o.icbm() ? ua.zentix.incoming.nuclear.NuclearStrikes.preparing(o.level, o.round, o.ownerId, o.paid != null, launchedFrom(o)) : 0;
         if (owner != null) {
             if (r.ok()) StrikeService.confirm(owner, l.weapon());
             else ServerActions.refuse(owner, Component.translatable("incoming.launch_failed"));
@@ -341,13 +341,18 @@ public final class NuclearKeys {
         return Math.max(IncomingConfig.SERVER.nukeFlightTime.get(), MIN_WARNING);
     }
 
+    /** Place a detected launch of order {@code o} names. */
+    private static Vec3 launchedFrom(Order o) {
+        return o.from == null ? o.lastPos : o.from.at(o.level);
+    }
+
     /**
      * Launch detected: all online get launch area ({@link #AREA_CELL} cell) and air-raid siren; those already
      * warned by ICBM launch (same world, within target warning radius) get no second siren.
      */
     private static void detected(Order o, Collection<? extends ServerPlayer> online) {
         if (!IncomingConfig.SERVER.earlyWarning.get()) return;
-        Vec3 from = o.from == null ? o.lastPos : o.from.at(o.level);
+        Vec3 from = launchedFrom(o);
         int x = cell(from.x), z = cell(from.z);
         MutableComponent line = o.icbm() ? Component.translatable("incoming.nuke.launch_detected", x, z)
                 : Component.translatable("incoming.nuke.launch_detected.carrier", item(o.loadout).getDescription(), x, z);

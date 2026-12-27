@@ -736,7 +736,7 @@ public final class ServerActions {
             why = "launch failed with an exception";
         }
         boolean refunded = order.payment() == StrikeOrderEvent.Payment.PER_RELEASE;
-        int prep = r.ok() && l.weapon().spec().launch() == WeaponSpec.Launch.ICBM ? NuclearStrikes.preparing(level, round, ownerId, paid != null, false) : 0;
+        if (r.ok() && l.weapon().spec().launch() == WeaponSpec.Launch.ICBM) NuclearStrikes.preparing(level, round, ownerId, paid != null, null);
         if (owner != null) {
             if (r.ok()) StrikeService.confirm(owner, l.weapon());
             else refuse(owner, Component.translatable("incoming.launch_failed"));
