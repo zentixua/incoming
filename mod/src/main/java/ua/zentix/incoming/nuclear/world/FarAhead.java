@@ -9,11 +9,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.network.PacketDistributor;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.compat.VoxyLods;
 import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.nuclear.Detonation;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,6 +33,8 @@ final class FarAhead {
     private static final double SEEN = 1 / 1200.;
     /** Chunks read at once; chosen at a look, the rest wait for a better place among what is planned by then; ticks between looks. */
     private static final int READS = 12, CHOSEN = 256, REFRESH = 20;
+    /** Of chunks the world holds, copied a tick, while the tick has room: that part is the server thread's own. */
+    private static final int COPIES = 4;
     /** A chunk that loses less height than this looks the same from afar. */
     private static final int LOWERED = 3;
 
@@ -45,7 +49,7 @@ final class FarAhead {
         this.strike = strike;
     }
 
-    void tick(ServerLevel level, Long2ObjectMap<RuinPlan> plans, long now) {
+    void tick(ServerLevel level, Detonation d, long when, Long2ObjectMap<RuinPlan> plans, long now, WorkClock clock) {
         List<ServerPlayer> eyes = level.players().stream().filter(p -> AheadChunks.builds(p) != null && VoxyLods.shows(p)).toList();
         if (eyes.isEmpty()) return;
         if (now >= next && todo.isEmpty()) {
@@ -57,8 +61,10 @@ final class FarAhead {
         DiskShots.Format f = format;
         boolean sky = level.dimensionType().hasSkyLight();
         var dimension = level.dimension().location();
+        var of = AheadChunks.of(strike, d, when);
+        int copies = 0;
         // a slow line sets the pace: what waits in it would hold up the game's own packets
-        while (!todo.isEmpty() && reading.get() < READS && eyes.stream().allMatch(FarAhead::free)) {
+        while (!todo.isEmpty() && reading.get() < READS && eyes.stream().allMatch(FarAhead::free) && (copies == 0 || copies < COPIES && clock.canStart())) {
             long key = todo.popLong();
             RuinPlan plan = plans.get(key);
             if (plan == null || asked.contains(key)) continue;
@@ -67,6 +73,7 @@ final class FarAhead {
             // loaded only in part: the world will change it, and not from the disk
             if (held == null && FarLods.inWorld(level, key)) continue;
             asked.add(key);
+            if (held != null) copies++;
             AheadChunks.Copy live = held == null ? null : AheadChunks.Copy.of(level, held, plan, false);
             reading.incrementAndGet();
             CompletableFuture<byte[]> made = live != null ? CompletableFuture.supplyAsync(live::ruined, Util.backgroundExecutor()) : DiskShots.readSections(f, at).thenApply(s -> {
@@ -75,7 +82,7 @@ final class FarAhead {
             });
             made.thenAccept(blocks -> {
                 if (blocks == null) return;
-                var packet = new S2C.RuinAhead(strike, -1, dimension, at.x, at.z, blocks);
+                var packet = new S2C.RuinAhead(of, -1, true, dimension, at.x, at.z, blocks);
                 level.getServer().execute(() -> {
                     for (ServerPlayer p : level.players())
                         if (AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key)) {

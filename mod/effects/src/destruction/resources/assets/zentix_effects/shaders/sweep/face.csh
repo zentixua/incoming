@@ -42,7 +42,7 @@ void main() {
     if (stage == 3 || stage == 0 && (flags & 3u) != 0u || stage == 1 && (flags & 2u) != 0u) return;
     vec3 rest = pieces[pi].at.xyz, p[4], mid = vec3(0);
     for (int i = 0; i < 4; i++) {
-        vec3 c = vec3(half16(f.n, 0, i * 3), half16(f.n, 0, i * 3 + 1), half16(f.n, 0, i * 3 + 2)) / 256 - 8;
+        vec3 c = vec3(half16(f.n, 0, i * 3), half16(f.n, 0, i * 3 + 1), half16(f.n, 0, i * 3 + 2)) / vec3(256, 128, 256) - 8;   // a chunk is taller than wide
         p[i] = o.at.xyz + turn(o.turn, (c - rest) * o.look.y) - eye;
         mid += p[i] * .25;
     }

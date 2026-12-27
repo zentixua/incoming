@@ -5,14 +5,13 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.world.level.ChunkPos;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.map.VoxyCells;
 import ua.zentix.incoming.compat.HandleFailures;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.Executor;
 
 /**
@@ -162,7 +161,12 @@ public final class VoxyHold {
         if (s.children.isEmpty() || engine == null) return;
         long[] children = s.children.toLongArray();
         reader.execute(() -> {
-            for (long at : children) children(c, to, engine, at);
+            if (!VoxyCells.enter(engine)) return;
+            try {
+                for (long at : children) children(c, to, engine, at);
+            } finally {
+                VoxyCells.leave(engine);
+            }
         });
     }
 
@@ -182,14 +186,6 @@ public final class VoxyHold {
         }
     }
 
-    /** What waits is of a strike that will not come. */
-    static synchronized void forget(long square) {
-        Square s = HELD.get(square);
-        if (s == null) return;
-        for (Object mesh : s.meshes.values()) free(mesh);
-        s.meshes.clear();
-    }
-
     private static void drop() {
         for (Square s : HELD.values()) for (Object mesh : s.meshes.values()) free(mesh);
         HELD.clear();
@@ -205,10 +201,6 @@ public final class VoxyHold {
         } catch (Throwable t) {
             throw HandleFailures.propagate(t);
         }
-    }
-
-    static synchronized List<Long> squares() {
-        return new ArrayList<>(HELD.keySet());
     }
 
     /** For the log. */

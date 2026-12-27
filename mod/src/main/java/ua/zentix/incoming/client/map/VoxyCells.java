@@ -13,13 +13,42 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 
-/** The far picture as Voxy holds it, cell by cell at one of its levels; for one background thread. */
+/** The far picture as Voxy holds it, cell by cell at one of its levels; for one background thread, between {@link #enter} and {@link #leave}. */
 public final class VoxyCells {
     private static VoxyTerrain.@Nullable Access access;
     private static boolean tried;
     private static final int KEPT = 96;
     private static final Long2ObjectLinkedOpenHashMap<long[]>[] SECTIONS = kept();
     private static @Nullable Object of;
+
+    /** Voxy's world must not close while it is read: {@link #leave} after it. False: it has closed. */
+    public static boolean enter(Object engine) {
+        if (access == null) return false;
+        try {
+            if (!(boolean) access.isLive.invokeExact(engine)) return false;
+            access.acquireRef.invokeExact(engine);
+            return true;
+        } catch (IllegalStateException e) {
+            // closed between the two
+            return false;
+        } catch (Throwable t) {
+            throw HandleFailures.propagate(t);
+        }
+    }
+
+    public static void leave(Object engine) {
+        try {
+            access.releaseRef.invokeExact(engine);
+        } catch (Throwable t) {
+            throw HandleFailures.propagate(t);
+        }
+    }
+
+    /** What was read is of land that has changed since, or of a world that is no more. The reading thread. */
+    public static void forget() {
+        for (var s : SECTIONS) s.clear();
+        of = null;
+    }
     private static final long[] NONE = new long[0];
 
     private final Object engine, mapper;
@@ -79,7 +108,7 @@ public final class VoxyCells {
     }
 
     public static VoxyCells of(Object engine, int level) {
-        if (of != engine) for (var s : SECTIONS) s.clear();
+        if (of != engine) forget();
         of = engine;
         try {
             return new VoxyCells(engine, (Object) access.mapper.invokeExact(engine), level);

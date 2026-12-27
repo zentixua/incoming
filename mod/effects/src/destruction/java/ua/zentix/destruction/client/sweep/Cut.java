@@ -341,7 +341,7 @@ public final class Cut {
         for (int n = 0; n < 4; n++) {
             float px = Float.intBitsToFloat(v[n * 8]), py = Float.intBitsToFloat(v[n * 8 + 1]), pz = Float.intBitsToFloat(v[n * 8 + 2]);
             short16(f, o, n * 3, ((i + px) * c.size + 8) * 256);
-            short16(f, o, n * 3 + 1, ((j + py) * c.size + 8) * 256);
+            short16(f, o, n * 3 + 1, ((j + py) * c.size + 8) * 128);
             short16(f, o, n * 3 + 2, ((k + pz) * c.size + 8) * 256);
             short16(f, o + 6, n * 2, Float.intBitsToFloat(v[n * 8 + 4]) * 65535);
             short16(f, o + 6, n * 2 + 1, Float.intBitsToFloat(v[n * 8 + 5]) * 65535);

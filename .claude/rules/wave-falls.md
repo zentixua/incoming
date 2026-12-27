@@ -24,6 +24,11 @@ paths:
   meshes of a held square (512 blocks) wait, and go to the card when the first house in it is about to break. A chunk still standing in the world keeps out of the far picture
   once its ruins were sent (`NuclearWorld.shownRuined`), or its scorched copy puts the house up again. A strike called off: `FarAhead.undo` sends the land as it stands.
   Known gap: Voxy saves the blocks at once, so a world left in the last seconds of a flight shows far ruins there until the strike lands.
+- **Whose wave.** Every `RuinAhead` tells its burst (`Of`): only the owner is sure to get a `NukeWarning`. A burst without a flight has a number of its own (`sudden`). The server notes far
+  ruins as given and skips the same bytes later, so what the client could not use it reports back (`LOST`, `C2S.VoxyStale`). Squares are held by strike: one that ends lets go only of its own.
+  A respawn sends the whole state again (`synced`): strikes go on, near ruins come anew and the same ones are not cut twice (`prints`).
+- **Voxy's world is read between `VoxyCells.enter` and `leave`,** or it can close under the reader and stop the game.
+- **The card.** Without OpenGL 4.3 (`Sweep.able`) houses only change to their ruins. The room is one for all waves and grows with what is cut; what a frame is drawn with is shared.
 - **Shaders.** NVIDIA takes no int among the floats of `mix` and `clamp`: float literals only. llvmpipe reads one level for all lanes in a `texelFetch` whose level differs: constant levels (`farAt`).
 - **Lab** (`StreetPart`): `street`, `streetlaunch`, `falls info|voxy|all|keep`, `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
   `-Dincoming.falls.count=true`.

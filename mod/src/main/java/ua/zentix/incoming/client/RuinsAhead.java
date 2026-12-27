@@ -171,8 +171,15 @@ public final class RuinsAhead {
     /** Network thread. */
     static void accept(S2C.RuinAhead p) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (!ON || builder == null || level == null || Replay.active() || !level.dimension().location().equals(p.dimension())) return;
+        if (p.far() || !ON || builder == null || level == null || Replay.active() || !level.dimension().location().equals(p.dimension())) return;
         GOT.add(new Got(p, LodSections.read(p.sections(), level.registryAccess().registryOrThrow(Registries.BIOME)), System.nanoTime()));
+    }
+
+    /** The server told the whole state anew: from nothing, and it must know, or what it has sent would not come again. */
+    static void again() {
+        boolean had = !TWINS.isEmpty() || !GOT.isEmpty();
+        clear();
+        if (had) login();
     }
 
     public static void clear() {

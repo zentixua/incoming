@@ -27,7 +27,6 @@ final class Hides {
     /** Squares of 8, 16, 32 and 64 pixels. */
     private static final int LEVELS = 4, DEPTH_UNIT = 1, SMOKE_UNIT = 2;
 
-    int program;
     final FloatBuffer view = BufferUtils.createFloatBuffer(16);
     Vec3 eye = Vec3.ZERO;
     int width, height;
@@ -46,7 +45,7 @@ final class Hides {
     }
 
     /** From the last picture, if it was of the view kept. */
-    void make() {
+    void make(int program) {
         made = false;
         if (kept < 0 || FxViews.secondary() || SceneDepth.made() != kept + 1) return;
         int from = SceneDepth.bare();
@@ -122,8 +121,7 @@ final class Hides {
 
     void free() {
         if (pyramid != 0) GL11C.glDeleteTextures(pyramid);
-        if (program != 0) GL20C.glDeleteProgram(program);
-        pyramid = program = 0;
+        pyramid = 0;
         kept = -1;
         made = false;
     }

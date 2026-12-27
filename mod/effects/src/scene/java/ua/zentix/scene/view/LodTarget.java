@@ -56,6 +56,7 @@ public final class LodTarget {
         GL11C.glDisable(GL11C.GL_STENCIL_TEST);
         GL11C.glStencilFunc(GL11C.GL_ALWAYS, 0, 255);
         // a texture held here is not freed with its owner
+        for (int i = 0; i < 8; i++) GL30C.glFramebufferTexture2D(GL30C.GL_DRAW_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0 + i, GL11C.GL_TEXTURE_2D, 0, 0);
         GL30C.glFramebufferTexture2D(GL30C.GL_DRAW_FRAMEBUFFER, GL30C.GL_DEPTH_STENCIL_ATTACHMENT, GL11C.GL_TEXTURE_2D, 0, 0);
         GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, was);
     }

@@ -555,14 +555,14 @@ public final class IncomingClient {
         @Override
         public void nukeWarning(S2C.NukeWarning p) {
             Replay.event("warning", live -> ClientNuclear.warning(p, live));
-            WaveFalls.warned(p);
         }
 
         @Override
         public void nukeDetonation(S2C.NukeDetonation p) {
             Replay.event("nuke", live -> ClientNuclear.detonation(p, live));
-            RuinsAhead.burst(p.strikeId(), p.detonation());
-            WaveFalls.burst(p.strikeId(), p.detonation());
+            int strike = p.strikeId() < 0 ? S2C.RuinAhead.sudden(p.detonation().id()) : p.strikeId();
+            RuinsAhead.burst(strike, p.detonation());
+            WaveFalls.burst(strike, p.detonation());
         }
 
         @Override
@@ -579,9 +579,9 @@ public final class IncomingClient {
         @Override
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
-            // the whole state anew (join, an operator's clear): what was made ready belongs to the state before it
-            RuinsAhead.clear();
-            WaveFalls.clear();
+            // the whole state anew (join, respawn, an operator's clear): chunks may have come and gone unseen, the server sends their ruins again
+            RuinsAhead.again();
+            WaveFalls.synced(p.detonations());
         }
 
         @Override

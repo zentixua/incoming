@@ -1289,15 +1289,38 @@ public final class S2C {
     /**
      * A chunk as the wave of a strike will leave it, with light ({@code compat/LodSections}), before the wave is there: the client builds its picture ahead.
      *
-     * @param strike the strike, -1 of a burst nobody saw coming
-     * @param ticks  until the wave; -1: the strike is still in flight
+     * @param of    whose wave
+     * @param ticks until the wave; -1: the strike is still in flight
+     * @param far   the player does not hold the chunk: it is for their far picture
      */
-    public record RuinAhead(int strike, int ticks, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections) implements CustomPacketPayload {
+    public record RuinAhead(Of of, int ticks, boolean far, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections) implements CustomPacketPayload {
+        /**
+         * The burst, told with every chunk: most players get no {@link NukeWarning} of it, and it is no secret to one who gets its ruins.
+         *
+         * @param strike the strike; {@link #sudden} of a burst nobody saw coming
+         * @param ground height of the ground under it
+         * @param when   the world's tick of it
+         */
+        public record Of(int strike, Vec3 burst, int ground, long when) {
+            public static final StreamCodec<ByteBuf, Of> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Of::strike, StreamCodecs.VEC3, Of::burst, ByteBufCodecs.VAR_INT, Of::ground,
+                    ByteBufCodecs.VAR_LONG, Of::when, Of::new);
+        }
+
+        /** The number of a burst without a flight, by its detonation: each has its own. */
+        public static int sudden(int detonation) {
+            return -2 - detonation;
+        }
+
         public static final Type<RuinAhead> TYPE = new Type<>(Incoming.id("ruin_ahead"));
-        public static final StreamCodec<ByteBuf, RuinAhead> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, RuinAhead::strike, ByteBufCodecs.VAR_INT, RuinAhead::ticks,
+        public static final StreamCodec<ByteBuf, RuinAhead> CODEC = NeoForgeStreamCodecs.composite(
+                Of.CODEC, RuinAhead::of, ByteBufCodecs.VAR_INT, RuinAhead::ticks, ByteBufCodecs.BOOL, RuinAhead::far,
                 net.minecraft.resources.ResourceLocation.STREAM_CODEC, RuinAhead::dimension, ByteBufCodecs.VAR_INT, RuinAhead::x,
                 ByteBufCodecs.VAR_INT, RuinAhead::z, StreamCodecs.deflated(VoxyChunk.MAX_BYTES), RuinAhead::sections, RuinAhead::new);
+
+        public int strike() {
+            return of.strike;
+        }
+
         @Override
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
