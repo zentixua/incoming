@@ -16,7 +16,7 @@ paths:
   performance (one work budget per tick, quality); convenience. Laws compute crater size, destruction, kill
   probability, penetration, audibility, smoke amount and lifetime. Signs of an excess setting: named after a
   consequence ("blast power ×", "kill probability", "radar range") or a multiplier without physical meaning.
-- **Map scale** `scale_preset`: `GAME` default (flight 0, wave 0.35), `REAL` real life, `CUSTOM` uses `flight_speed`,
+- **Map scale** `scale_preset`: `GAME` default (flight 0, wave 0.6), `REAL` real life, `CUSTOM` uses `flight_speed`,
   `nuclear.wave_speed` and `nuclear.effects_scale` as set. Block = meter, so everything at the target (charge,
   fragments, crater, penetration, damage) stays real under every setting.
 - **Approach speed is a game property, not the product's:** two spec numbers per weapon (game `WeaponSpec.Airframe`,
