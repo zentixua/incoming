@@ -17,10 +17,12 @@ player's pack: `.claude/rules/rigs.md`. The live sandbox: skill `sandbox`. Refer
   into its own `laptop_job.sh --soft` unit. Start a second Gradle run in the same tree (GameTest) only after the
   client's launch script exists (both use `downloadAssets`).
 - Which mods stand beside ours: AGENTS.md, "The mod is tested by itself".
-- Speed: the scene bench (`tools/stand`: Incoming + Sodium, with shader packs also Iris; `--packs none --scenes 100` for a
+- Speed: the scene bench (`tools/stand`: Sodium and Iris beside ours, Iris off with `--packs none`; `--packs none --scenes 100` for a
   quick sample; scenes compared with a release belong in its `scenes.json`).
-- The look under a shader pack: the sandbox or a scenario with `shaders`.
-- A copy of a player's pack: `tools/prod_client.py` (below), only to repeat a fault reported from a pack.
+- The look on Sodium: `tools/sandbox.sh start sodium`; under a shader pack: `start shaders` with
+  `INCOMING_SHADERPACK=<the Photon file>` (without it, and in a scenario, the pack chosen in the instance).
+- A copy of a player's pack: `tools/prod_client.py` (below), to repeat a fault reported from a pack,
+  or to film or read a recording made with one.
 - Tool-improvement options: docs/dev-pipeline.md section 7.
 
 ## Dev client: the look loop
@@ -78,7 +80,7 @@ slot N of 3` or `renderer: CPU (llvmpipe): <reason>`; `sandbox.sh start` repeats
   `tools/stray_clients.sh --host vps` lists clients that outlived their job.
 
 ## A copy of a player's pack (`tools/prod_client.py <scenario>`)
-To repeat a reported fault, never to judge the mod.
+To repeat a reported fault, or to film or read a recording made with the pack; never to judge the mod.
 A copy of the instance in `mod/run/prod` (`--copy-only`, `--no-copy`, `--dir D`; `headless_mods.py` prunes Essential),
 Prism's libraries and ForgeWrapper; scenarios from `./gradlew scenarioJar` (`build/scenario-libs`). Constraints:
 `rigs.md`. Scenarios: `nuke-profile` (a detonation measured), `strike-profile` (server ticks around strikes and

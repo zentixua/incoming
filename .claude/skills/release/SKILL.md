@@ -13,8 +13,8 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
 2. Write `docs/releases/<version>.md`: English, then the same in Russian under `## Русский` (the preflight requires
    it); no HTML comments, one line per paragraph, the compatibility line first.
 3. A release whose changes can affect frame cost: `tools/stand/stand.py release ci:<SHA> --post` on that commit's CI
-   jar, its branch up to date with `main` (status `Цель производительности`, `target.json`/`target.py`). The last look: the sets of AGENTS.md, "The mod is tested
-   by itself", no modpack.
+   jar, its branch up to date with `main` (status `Цель производительности`, `target.json`/`target.py`).
+   Every release: the sets of AGENTS.md, "The mod is tested by itself", once more; no modpack.
 4. Merge into `main` and run the `build` workflow manually on `main` with `release=true`. After all checks it releases
    `v<version>` with the jar (friends take it from there), and `publish` uploads the same jar to Modrinth and
    CurseForge by itself (step `release`; a manual `publish release` re-sends a version and skips stores that already

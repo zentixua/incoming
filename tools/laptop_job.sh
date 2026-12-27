@@ -37,7 +37,7 @@
 #   --soft   vanilla client (tools/soft_gl.sh: shared GPU slot or CPU): immediate, no lease, idle CPU priority (CPUWeight=idle:
 #            Artem's game and every normal process go first), memory capped (soft_gl.sh soft_mem_cap) without swap; a CPU client keeps running while Artem plays
 #   --full   a copy of a whole pack (prod_client.py; with any mode but --soft): the larger memory ceiling; only with
-#            --acceptance (said on purpose: a fault reported from a pack is repeated), refused (2) without
+#            --acceptance (said on purpose: a fault reported from a pack, or filming with one), refused (2) without
 #            it; every such take is a `take <epoch> <task> <name>` row in the load log, and the job prints the task's count
 set -euo pipefail
 
@@ -173,7 +173,7 @@ name=$1; shift 2
 # --acceptance, and each one that starts is counted for its task in the load log (`take` rows)
 if [ -n "$full" ]; then
   if [ -z "$acceptance" ]; then
-    echo "laptop_job $name: a whole pack only repeats a fault reported from it; speed and looks are judged without it (AGENTS.md, The mod is tested by itself). For such a fault add --acceptance. A look change iterates in the dev client in seconds (tools/dev_client.sh, client-scenario.md)" >&2
+    echo "laptop_job $name: a whole pack is for a fault reported from it or for filming; speed and looks are judged without it (AGENTS.md, The mod is tested by itself). For those add --acceptance. A look change iterates in the dev client in seconds (tools/dev_client.sh, client-scenario.md)" >&2
     exit 2
   fi
 fi

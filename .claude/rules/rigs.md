@@ -148,7 +148,8 @@ Commands and catalogs: skill `client-runs`.
   GitHub runners (multicall coreutils: "unknown program 'java'").
 
 ## A copy of a player's pack (`tools/prod_client.py`)
-Only to repeat a fault reported from a pack (AGENTS.md, "The mod is tested by itself").
+To repeat a fault reported from a pack, or to film or read a recording made with one; never to judge the mod (AGENTS.md,
+"The mod is tested by itself").
 - The host pack (zentixua/open-skies-friends, with Sinytra Connector) does not start in a Gradle run (Connector needs
   the launcher file layout: "Could not determine clean minecraft artifact path"). `prod_client.py` uses Prism's
   libraries and ForgeWrapper with an instance copy in `mod/run/prod`. Each take overwrites `logs/run.jfr` and `gc.log`:

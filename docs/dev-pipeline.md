@@ -92,7 +92,7 @@ lease when finished. CPU clients take no lease; `soft_gl.sh` admits one only whi
 not open a desktop window or host audio; use the provided wrappers, as described in
 [rigs.md](../.claude/rules/rigs.md).
 
-A copy of a whole pack (`tools/prod_client.py`) is started only to repeat a fault reported from it. Flashback
+A copy of a whole pack (`tools/prod_client.py`) is started to repeat a fault reported from it. Flashback
 can reproduce a recorded moment, but seeking must preserve the replay event rules in
 [replay.md](../.claude/rules/replay.md).
 
