@@ -99,7 +99,7 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 ## Clocks (`docs/design/time.md`)
 - Two ages (`util/StrikeClock`, time.md §8.3): M (real + counted jumps) for the air; S (M through the show, then
   `StrikeClock.blend`, dS/dt = 1 + (k − 1)·smoothstep(r/60 s), never above k, never catching up) for what stays. Server
-  `NuclearEvents.motion`/`seconds`, past values `motionAt`/`secondsAt` from `util/StrikeHistory`; client
+  `NuclearEvents.motion`/`seconds`, past values `secondsAt` from `util/StrikeHistory`; client
   `Active.motionTicksAt`/`clockTicksAt`. The show ends at `NukeClock.SHOW_S` or the first counted jump
   (`NuclearEvents.endShows`); blend end is an anchor (`rampRate`): a later k never moves the past.
 - World clocks (`base/api/WorldClock` javadoc): `now` (every jump: doses, grid), `rateClock`, `pace` (k ≥ 1), per dimension

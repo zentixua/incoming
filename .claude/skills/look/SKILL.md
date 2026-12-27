@@ -7,7 +7,7 @@ description: "Work on how an effect looks, moves or sounds: a new effect, a look
 
 A look converges when the target is clear, the model draws the phenomenon's mechanism (not its finished shape), the
 technique can resolve the detail, and takes are judged in motion beside the reference. Use what helps; a small tweak of
-an accepted look (colour, size, level, timing) needs only a before/after beside `main`.
+an accepted look (colour, size, level, timing) needs only a before/after beside the build without it.
 
 ## Target
 - Start from Artem's words and what is already agreed about the phenomenon: its design row (`docs/DESIGN-nuke.md` for

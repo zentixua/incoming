@@ -236,10 +236,8 @@ In the game (`INCOMING_MATTER=exact`, 512 bricks, CPU renderer; m² of extinctio
 
 ![walls](matter/walls-game.jpg)
 
-Not shown yet, so tested by the probe: nested levels, old smoke at coarse cells, near detail, real GPU time.
-
 **Cost.** 424 texture reads a cell-step were counted in the first lab shaders; the budget of cells follows the measured time of
-the frame, and reads and bytes a frame are counted by the probe. Real GPU time is a gate, not an estimate.
+the frame. Real GPU time is a gate, not an estimate.
 
 | Quality | Cells | Memory |
 |---|---|---|

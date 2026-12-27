@@ -127,9 +127,8 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   for its dive, and a dive begun there passes 40-60 blocks over it. It descends as it flies past and comes back at cruise
   height. The pop-up's pull leaves the last degrees of the turn the load they ask for, down to `Autopilot.PULL_SHARE`: a
   pull from a steep descent lasts until the dive, which takes the whole load again.
-- **Dive commit.** A short approach dives when PN with N = 3 would need the whole dive load (`withinTurn`); a blocked
-  line waits until the N = 2 arc, counted one lag of travel on, needs it (`lastChance`), or, for a covered aim, until
-  overflight. No loop over a covered target. That arc ends turned 2ε from the path; where it would pass the 89° pitch
+- **Dive commit.** A clear line dives as soon as the approach allows it; a blocked line waits until the N = 2 arc,
+  counted one lag of travel on, needs the whole dive load (`lastChance`), or, for a covered aim, until overflight. No loop over a covered target. That arc ends turned 2ε from the path; where it would pass the 89° pitch
   stop, the path can only turn down to vertical, which takes R·(1 − sin γ) of horizontal travel, and that is the
   deadline.
 - **Declared arrival angle.** The missile's dive arrives at its airframe's arrival angle ι (60°), not at whatever

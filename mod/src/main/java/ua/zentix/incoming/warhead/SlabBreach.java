@@ -63,8 +63,8 @@ final class SlabBreach {
      * Breach ray origin.
      *
      * @param at charge point on face (or buried charge center)
-     * @param open outward from obstacle, warhead arrival side; rays only inward (negative dot product); null all
-     * directions (buried or slab open both sides)
+     * @param open outward from obstacle, warhead arrival side: the breach's own direction is against it; null when buried or
+     * the slab is open both sides
      * @param tolerance void distance allowed before obstacle while still in contact, blocks
      * @param radius breach radii per material group ({@link BreachModel.Material#ordinal}), m
      */
@@ -80,7 +80,6 @@ final class SlabBreach {
             for (double v : radius) r = Math.max(r, v);
             return r + tolerance + 1;
         }
-
     }
 
     /** Block {@code s} at {@code p} for explosion {@code e}'s breach. */

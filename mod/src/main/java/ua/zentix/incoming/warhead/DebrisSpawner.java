@@ -24,7 +24,7 @@ import java.util.UUID;
  * client's particles from the same laws ({@code BlastEffects}).
  * <ul>
  * <li><b>Ground</b>: the crater's kept clods — the clod share {@value #BOULDER_SHARE} (est.) of its ejected mass (crater volume
- * {@link CraterModel#chargeVolume} × {@value #SOIL_KG_M3} kg/m³ bulk soil) in pieces of a block ({@value #SOIL_KG_M3} kg), thrown by the
+ * {@link CraterModel#chargeVolume} × 1600 kg/m³ bulk soil) in pieces of a block (1600 kg), thrown by the
  * Housen law ({@link EjectaLaw}); an intact cohesive face gives chips. Water gives none.</li>
  * <li><b>A craft hit</b> throws the craft's own blocks as chips (at most {@value #CRAFT_CHIPS}, est.), never ground.</li>
  * <li><b>The weapon's own parts</b> that survive its blast ({@link WreckPart#survivors}: an engine, a light wing set, a motor tube),
