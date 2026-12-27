@@ -48,8 +48,6 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
-- `look_gate/` (README there): the comparison with 3.4.1 in a copy of a whole pack; no part of any check of a change or
-  a release.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
   night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
 - `stand/` (README there): the scene bench, a wrapper mod without dependency on Incoming (its own MDG project) playing
@@ -80,8 +78,8 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
 
 ## CI (`.github/workflows/build.yml`)
 - `Что изменилось` picks checks by changed paths: only `tools/` (except `fetch_runtime_mods.py`, `paths.py`), `docs/`,
-  `*.md` build no mod and run no GameTest (`tools/replayscan` has its own build and unit tests, `tools/look_gate` the
-  run validity test, `tools/stand` the wrapper build, its unit tests and `test_gate.py`); store pages (`docs/store`,
+  `*.md` build no mod and run no GameTest (`tools/replayscan` has its own build and unit tests, `tools/media` its
+  content tests, `tools/stand` the wrapper build, its unit tests and `test_gate.py`); store pages (`docs/store`,
   `docs/media`, `docs/guide`, README, `.github/scripts`, `publish.yml`) only `test_store*.py`; `mod/`, CI and unknown
   paths get the full check; a manual run (release) runs everything. The mod's checks and changes to `sandbox.sh`,
   `soft_gl.sh` or `gpu_lease.sh` also start "Песочница" (`sandbox.sh check`). The jar is the artifact `incoming-jar`.

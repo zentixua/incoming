@@ -1,11 +1,11 @@
-"""A copy of the instance for look gate clients and other combat clients - without downtime Dynamic FPS (tools/prod_client.py)."""
+"""A copied player instance runs without Dynamic FPS idling (tools/prod_client.py)."""
 import json
 import os
 import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prod_client  # noqa: E402
 
 
