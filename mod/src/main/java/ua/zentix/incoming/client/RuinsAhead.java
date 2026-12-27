@@ -261,7 +261,6 @@ public final class RuinsAhead {
         for (int i = 0; i < t.real.length; i++) {
             int n = differing(chunk.getSection(i), t.chunk.getSection(i));
             t.real[i] = n == 0;
-            if (n > 0 && t.ends != 0) builder.incoming$forget(SectionPos.asLong(chunk.getPos().x, min + i, chunk.getPos().z));
             if (!builder.incoming$holds(SectionPos.asLong(chunk.getPos().x, min + i, chunk.getPos().z))) continue;
             ruined++;
             if (n == 0) same++;
