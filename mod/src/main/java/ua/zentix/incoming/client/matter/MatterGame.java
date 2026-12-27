@@ -305,7 +305,7 @@ public final class MatterGame {
         add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }
 
-    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); MATTER.reset(); }
+    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); coming = null; comingOf = null; MATTER.reset(); }
 
     /** A jump of the air's clock shorter than this is caught up in place, ticks. */
     private static final long LONG = 1200;
@@ -325,12 +325,25 @@ public final class MatterGame {
     /** The Effects setting was OFF at the last client tick. */
     private static boolean off;
 
+    /** What the detonation at the end of a flight will give at once ({@link #nuclear}). */
+    private static List<Matter.Event> coming(ClientLevel level, Detonation d) {
+        Vec3 at = new Vec3(d.burst().x, d.groundY(), d.burst().z); double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface();
+        var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low(); double wx = wind.x() * wind.speed(), wz = wind.z() * wind.speed(); Ground earth = OurLand.surface(level, (int) Math.floor(at.x), (int) Math.floor(at.z));
+        DoubleFunction<Shape> cap = Mushroom.cap(kt, hob, surface, scale, 1 / scale, wx, wz), bell = Mushroom.bell(kt, hob, surface, 1 / scale, cap); DoubleUnaryOperator cell = Mushroom.cell(kt, hob, surface, scale);
+        return List.of(MATTER.plan(Mushroom.of(kt, hob, surface, scale, 1 / scale, wx, wz, earth), at, d.groundY(), d.seed()).vast(cap, cell).vast(bell, cell).thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age), bell.apply(age))),
+                MATTER.plan(NuclearHaze.wave(d, earth == Ground.WATER), at, d.groundY(), d.seed()));
+    }
+
+    private static @Nullable List<Matter.Event> coming; private static @Nullable Object comingOf;
+
     /** Every client tick, paused or not. */
     public static void tick(@Nullable ClientLevel level) {
         NUCLEAR.values().removeIf(l -> l != level);
         if (level != null) {
             if (ClientFlights.near(400)) MATTER.expect();
-            for (var e : ClientNuclear.approaches().entries()) if (e.head()) { Vec3 at = e.path.geometry().burst(); MATTER.expect(at.x, at.z); break; }
+            boolean head = false;
+            for (var e : ClientNuclear.approaches().entries()) if (e.head()) { if (coming == null || comingOf != e.path) { comingOf = e.path; coming = coming(level, e.path.geometry()); } MATTER.expect(coming); head = true; break; }
+            if (!head) { coming = null; comingOf = null; }
         }
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires

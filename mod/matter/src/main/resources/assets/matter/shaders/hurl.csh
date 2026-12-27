@@ -30,6 +30,8 @@ float blows(float s) { float x = s / BLOWS; return max(1. - x, 0.) * exp(-FADES 
 const float EDGE = .02;
 // How far it has carried the air by then, in the same parts
 float carried(float s) { float x = min(s / BLOWS, 1.); return BLOWS * (exp(-FADES * x) * (FADES * x - FADES + 1.) + FADES - 1.) / (FADES * FADES); }
+// How open the four sides of a cell are, and so how freely the air there swells aside as over open ground: beside walls it had only slits to leave by and shot out of a yard at 420 m/s, of 240 in the open
+float roomy(ivec3 t, vec4 open) { float f = dot(vec4(open.xz, texelFetch(A, t + ivec3(1, 0, 0), 0).x, texelFetch(A, t + ivec3(0, 0, 1), 0).z), vec4(.25)); f *= f; return f * f; }
 const float STOPS = 12., STANDS = 2.;
 void main() {
     cell(); if (none() || covered()) return; ivec3 t = tex(bi, c); vec4 open = texelFetch(A, t, 0), u; vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5); bool any_ = false; float sky = -1.; if (open.w <= 0.) return;
@@ -58,8 +60,8 @@ void main() {
         // the air is pressed at the front and widens behind it: this much goes in and comes out where the wind changes, or the pressure would take the wind for a fault and undo it
         if (only < 0) u.w += force * (blows(even.y - EDGE) - blows(even.y + EDGE)) / (2. * EDGE) * max(course(k, r + 8.).x - cs.x, 0.) / (8. * cs.y);
         if (open.y > 0. && (only < 0 || only == 1)) u.y += (e.y - u.y) * min(DT * KEEPS * held * deep / cs.y, 1.) * smoothstep(.1, .3, s);
-        if (only < 0 && y < low && s > 0.) {
-            u.w += SWELLS * th.y / low * smoothstep(0., .1, s) * (1. - smoothstep(.25, .45, s)) * tongues(q, th.z, s);
+        if (only < 0 && y < low && s > 0. && s < .45) {
+            u.w += roomy(t, open) * SWELLS * th.y / low * smoothstep(0., .1, s) * (1. - smoothstep(.25, .45, s)) * tongues(q, th.z, s);
         }
     }
     if (any_) imageStore(O, t, unrounded(u, t));
