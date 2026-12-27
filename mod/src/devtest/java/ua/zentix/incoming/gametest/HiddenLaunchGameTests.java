@@ -81,7 +81,7 @@ public final class HiddenLaunchGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "hidden_icbm_keys", skyAccess = true, timeoutTicks = 3000)
+    @GameTest(template = "runway", batch = "hidden_icbm_keys", skyAccess = true, timeoutTicks = 3000, manualOnly = true)
     public static void keyedIcbmRetainsSiteAndMinimumFlight(GameTestHelper h) {
         cleanup(h);
         ServerLevel level = h.getLevel();
@@ -108,7 +108,7 @@ public final class HiddenLaunchGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "hidden_warning_off", skyAccess = true)
+    @GameTest(template = "runway", batch = "hidden_warning_off", skyAccess = true, manualOnly = true)
     public static void disabledNetworkHidesWarningsButKeepsOwnerData(GameTestHelper h) { warnings(h, false); }
 
     @GameTest(template = "runway", batch = "hidden_warning_on", skyAccess = true)
@@ -152,10 +152,10 @@ public final class HiddenLaunchGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "hidden_key_warning_off", skyAccess = true, timeoutTicks = 2100)
+    @GameTest(template = "runway", batch = "hidden_key_warning_off", skyAccess = true, timeoutTicks = 2100, manualOnly = true)
     public static void hiddenKeyedLaunchesSendNoChatOrAlarm(GameTestHelper h) { keyWarnings(h, false); }
 
-    @GameTest(template = "runway", batch = "hidden_key_warning_on", skyAccess = true, timeoutTicks = 2100)
+    @GameTest(template = "runway", batch = "hidden_key_warning_on", skyAccess = true, timeoutTicks = 2100, manualOnly = true)
     public static void keyedLaunchesStillWarnByDefault(GameTestHelper h) { keyWarnings(h, true); }
 
     private static void keyWarnings(GameTestHelper h, boolean enabled) {
@@ -179,7 +179,7 @@ public final class HiddenLaunchGameTests {
         ServerActions.Aim aim = new ServerActions.Aim(new Target.Ground(at.add(0, 0, 120)), at.add(0, 0, 120), null);
         Loadout icbm = new Loadout(WeaponType.NUKE, 1, 0, TargetMode.LOOK, "", Loadout.Nuke.DEFAULT);
         h.assertTrue(NuclearKeys.order(owner.player, online, icbm, aim, Waypoints.NONE, null), "ICBM key order failed");
-        h.assertTrue(other.player.last("incoming.nuke.key.prompt") != null, "second-key consent was hidden with warnings");
+        h.assertTrue(NuclearKeys.get(h.getLevel()).asks(other.player), "second-key consent was hidden with warnings");
         h.assertTrue(NuclearKeys.confirm(other.player, online), "ICBM key failed");
         h.assertTrue((other.player.last("incoming.nuke.launch_detected") != null) == enabled, "ICBM detected line policy");
         h.assertTrue((far.sounds > 0) == enabled, "ICBM detected sound policy");

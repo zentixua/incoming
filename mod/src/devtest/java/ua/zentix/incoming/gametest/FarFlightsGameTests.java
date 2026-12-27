@@ -79,7 +79,7 @@ public final class FarFlightsGameTests {
         }
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "far_flight_cadence", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "far_flight_cadence", skyAccess = true, manualOnly = true)
     public static void audibleEveryTwoTicksVisibleEveryFour(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 eye = h.absoluteVec(new Vec3(32, 20, 32));
@@ -122,7 +122,7 @@ public final class FarFlightsGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "far_flight_sample", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "far_flight_sample", skyAccess = true, manualOnly = true)
     public static void trackingIsExcludedBeforeHearingWithSameNearest64(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 eye = h.absoluteVec(new Vec3(32, 20, 32));

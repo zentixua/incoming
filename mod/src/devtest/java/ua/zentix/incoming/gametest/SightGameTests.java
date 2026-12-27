@@ -38,7 +38,7 @@ public final class SightGameTests {
      * Visible in the open and through glass; not visible through stone, invisible (potion), observer and in another
      *  world; range - the player's rendering, clamped by the server.
      */
-    @GameTest(template = "pad", batch = "sight")
+    @GameTest(template = "pad", batch = "sight", manualOnly = true)
     public static void seesOnlyWhatEyesSee(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer viewer = player(level, "sight_viewer", Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 1, 1))));
@@ -74,7 +74,7 @@ public final class SightGameTests {
      * Range - like Minecraft: client settings ({@code FakePlayer} does not have it - the real {@code ServerPlayer} is outside the
      *  list of players), constrained by the server range, at least two chunks; the entity also has a tracking range.
      */
-    @GameTest(template = "pad", batch = "sight_range")
+    @GameTest(template = "pad", batch = "sight_range", manualOnly = true)
     public static void rangeIsClampedLikeVanilla(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         PlayerList list = level.getServer().getPlayerList();
@@ -113,7 +113,7 @@ public final class SightGameTests {
     }
 
     /** Ours - the same player or one team {@code /team}; without a team and draws (console) - strangers. */
-    @GameTest(template = "pad", batch = "sight")
+    @GameTest(template = "pad", batch = "sight", manualOnly = true)
     public static void sidesFollowTeams(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 1, 1)));

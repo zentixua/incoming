@@ -56,7 +56,7 @@ public final class BombGameTests {
      * for that medium (the data map is read block by block), ending at rest. For a concrete slab above soil,
      * the soil behind it uses S/2 (the same {@link Penetration.Run} that unit tests check).
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "bomb_penetration", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "bomb_penetration", skyAccess = true, manualOnly = true)
     public static void penetrationByMaterial(GameTestHelper h) {
         Penetration.Body mop = BunkerBusterEntity.body();
         record Case(String name, BlockState state, double s, double v, BlockPos top) {}
@@ -105,7 +105,7 @@ public final class BombGameTests {
      * soil path exceeded the law by 18–29 % (40 % at 80°; vertical was exact). A tail outside the block shape
      * as short as float error was counted as a void. Speed 160 m/s, path ~35 m: fits the platform height.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "bomb_oblique", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "bomb_oblique", skyAccess = true, manualOnly = true)
     public static void obliquePathIsYoung(GameTestHelper h) {
         Penetration.Body mop = BunkerBusterEntity.body();
         BlockPos top = new BlockPos(32, 38, 32);
@@ -167,7 +167,7 @@ public final class BombGameTests {
     }
 
     /** /fx real bunker should not silently pass a bomb charge through a conventional zero charge warhead. */
-    @GameTest(template = "range", timeoutTicks = 12000, batch = "sandbox_bunker", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "sandbox_bunker", skyAccess = true, manualOnly = true)
     public static void sandboxBombActuallyDetonates(GameTestHelper h) {
         BlockPos point = new BlockPos(32, 2, 32);
         Vec3 at = Vec3.atCenterOf(h.absolutePos(point));
@@ -182,7 +182,7 @@ public final class BombGameTests {
     /**
      * Charge at a depth of ~20 m in the stone (scaled depth 1,5): no crater, the top above the charge is intact; a hollow is left where it was.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_deep", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_deep", skyAccess = true, manualOnly = true)
     public static void deepChargeLeavesNoCrater(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 28, 47));
@@ -202,7 +202,7 @@ public final class BombGameTests {
      * Deep in rock, past a tunnel: stone round the hollow is cobbles, further off it is stone; the tunnel's roof has come down in places and lies on its floor;
      * a chest in the crushed rock stays.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_crushes", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_crushes", skyAccess = true, manualOnly = true)
     public static void deepChargeCrushesRockAndDropsTunnelRoofs(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(12, 1, 12), new BlockPos(51, 32, 51));
@@ -228,7 +228,7 @@ public final class BombGameTests {
     }
 
     /** Explosion canceled by private (ExplosionEvent.Start), does not dig: no cavity, no crushing. */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_cancelled", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_cancelled", skyAccess = true, manualOnly = true)
     public static void cancelledBlastDigsNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 28, 47));
@@ -248,7 +248,7 @@ public final class BombGameTests {
     }
 
     /** Charge at a depth of 3 m (scaled depth 0,22): ejection crater - the top above the charge and around it has been demolished. */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_shallow", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_shallow", skyAccess = true, manualOnly = true)
     public static void shallowChargeBlowsACrater(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 22, 47));

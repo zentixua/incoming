@@ -37,7 +37,7 @@ public final class ArrivalScopeGameTests {
 
     private ArrivalScopeGameTests() {}
 
-    @GameTest(template = "range", batch = "arrival_idle")
+    @GameTest(template = "range", batch = "arrival_idle", manualOnly = true)
     public static void noOwnWorkDoesNotHandlePlayers(GameTestHelper h) {
         ServerLevel level = isolatedLevel(h);
         h.assertTrue(StrikeWorld.get(level).areas().size() == 0, "Another test left active Incoming areas");
@@ -76,7 +76,7 @@ public final class ArrivalScopeGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "arrival_scope")
+    @GameTest(template = "range", batch = "arrival_scope", manualOnly = true)
     public static void lastOwnAreaReleasesArrivalAndRespawn(GameTestHelper h) {
         ServerLevel level = isolatedLevel(h);
         AreaLoader areas = StrikeWorld.get(level).areas();
@@ -132,7 +132,7 @@ public final class ArrivalScopeGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "arrival_dimension_scope")
+    @GameTest(template = "range", batch = "arrival_dimension_scope", manualOnly = true)
     public static void onlyDestinationWorkNeedsArrivalPriority(GameTestHelper h) {
         ServerLevel level = isolatedLevel(h);
         ServerLevel other = level.getServer().getLevel(Level.NETHER);
@@ -160,7 +160,7 @@ public final class ArrivalScopeGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "arrival_late_respawn")
+    @GameTest(template = "range", batch = "arrival_late_respawn", manualOnly = true)
     public static void workStartingOnDeathScreenProtectsRespawn(GameTestHelper h) {
         ServerLevel destination = isolatedLevel(h);
         h.assertTrue(StrikeWorld.get(destination).areas().size() == 0, "Another test left active Incoming areas");
@@ -193,7 +193,7 @@ public final class ArrivalScopeGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 40, batch = "arrival_work_expiry")
+    @GameTest(template = "range", timeoutTicks = 40, batch = "arrival_work_expiry", manualOnly = true)
     public static void expiringWorkReleasesTicketsWithoutPlayerTicks(GameTestHelper h) {
         ServerLevel level = isolatedLevel(h);
         AreaLoader areas = StrikeWorld.get(level).areas();

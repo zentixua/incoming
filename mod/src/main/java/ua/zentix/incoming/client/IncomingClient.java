@@ -18,7 +18,7 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import ua.zentix.incoming.client.screen.IncomingConfigScreen;
+import ua.zentix.incoming.client.screen.SettingsScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
@@ -45,6 +45,7 @@ import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxPool;
 import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.client.hud.ClientFlights;
+import ua.zentix.incoming.client.hud.BossBars;
 import ua.zentix.incoming.client.hud.RadarScope;
 import ua.zentix.incoming.client.hud.StrikesHud;
 import ua.zentix.incoming.client.map.MapPlayers;
@@ -53,9 +54,7 @@ import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.client.nuclear.AnimalSilence;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.nuclear.Geiger;
-import ua.zentix.incoming.client.nuclear.NukeArming;
 import ua.zentix.incoming.client.nuclear.NukeFlash;
-import ua.zentix.incoming.client.nuclear.NukeHud;
 import ua.zentix.incoming.client.nuclear.NukeRenderer;
 import ua.zentix.incoming.client.nuclear.NukeSky;
 import ua.zentix.incoming.client.render.DebrisRenderer;
@@ -70,7 +69,7 @@ import ua.zentix.incoming.client.render.StrikeProjectileRenderer;
 import ua.zentix.incoming.client.render.WeaponModels;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.screen.MapScreen;
-import ua.zentix.incoming.client.screen.RemoteScreen;
+import ua.zentix.incoming.client.screen.NuclearHold;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.ClientSounds;
 import ua.zentix.scene.sound.SoundFilters;
@@ -93,7 +92,7 @@ public final class IncomingClient {
     private static final int UNLIT_TINT = 0x7C7C84;
 
     public IncomingClient(IEventBus modBus, ModContainer container) {
-        container.registerExtensionPoint(IConfigScreenFactory.class, IncomingConfigScreen::new);
+        container.registerExtensionPoint(IConfigScreenFactory.class, SettingsScreen::new);
         modBus.addListener(IncomingClient::renderers);
         modBus.addListener(WeaponModels::register);
         modBus.addListener(WeaponModels::baked);
@@ -125,7 +124,9 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(Designator::renderWorld);
         NeoForge.EVENT_BUS.addListener(Designator::hideHand);
         NeoForge.EVENT_BUS.addListener(IncomingClient::scroll);
-        NeoForge.EVENT_BUS.addListener(IncomingClient::hideCrosshair);
+        NeoForge.EVENT_BUS.addListener(MapScreen::heard);
+        NeoForge.EVENT_BUS.addListener(BossBars::onBar);
+        NeoForge.EVENT_BUS.addListener(IncomingClient::hideLayers);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
         NeoForge.EVENT_BUS.addListener(ClientNuclear::respawned);
@@ -207,10 +208,9 @@ public final class IncomingClient {
         e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("flash"), Flash::render);
         e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("nuke_flash"), NukeFlash::render);
         e.registerAbove(VanillaGuiLayers.CROSSHAIR, Incoming.id("scope"), Designator::renderHud);
-        e.registerAbove(VanillaGuiLayers.OVERLAY_MESSAGE, Incoming.id("alerts"), Alerts::render);
+        e.registerAbove(VanillaGuiLayers.AIR_LEVEL, Incoming.id("scope_bars"), (g, delta) -> Designator.barsDrawn());
         e.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR, Incoming.id("strikes"), StrikesHud::render);
         e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("projectile_camera"), ProjectileCamera::render);
-        e.registerAbove(VanillaGuiLayers.OVERLAY_MESSAGE, Incoming.id("nuke"), NukeHud::render);
         e.registerAbove(VanillaGuiLayers.HOTBAR, Incoming.id("geiger"), Geiger::render);
         e.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR, Incoming.id("radar_scope"), RadarScope::render);
     }
@@ -236,8 +236,8 @@ public final class IncomingClient {
         Minecraft mc = Minecraft.getInstance();
         ua.zentix.incoming.client.matter.MatterGame.tick(mc.level);
         if (mc.level == null) return;
-        while (Keys.MENU.consumeClick()) mc.setScreen(new RemoteScreen());
-        while (Keys.MAP.consumeClick()) mc.setScreen(new MapScreen(new RemoteScreen()));
+        while (Keys.MENU.consumeClick()) mc.setScreen(new MapScreen());
+        while (Keys.MAP.consumeClick()) mc.setScreen(new MapScreen());
         while (Keys.FIRE.consumeClick()) Designator.fire();
         while (Keys.CAMERA.consumeClick()) ProjectileCamera.cycle();
         while (Keys.SECOND_KEY.consumeClick()) PacketDistributor.sendToServer(new C2S.NuclearKey());
@@ -279,8 +279,9 @@ public final class IncomingClient {
         Concussion.tick();
         Alerts.tick();
         RadarScope.tick();
-        NukeArming.tick();
+        StrikesHud.tick();
         ClientNuclear.tick();
+        BossBars.tick();
     }
 
     /**
@@ -315,9 +316,14 @@ public final class IncomingClient {
         }
     }
 
-    /** Binoculars have their own crosshair. */
-    private static void hideCrosshair(RenderGuiLayerEvent.Pre e) {
-        if (e.getName().equals(VanillaGuiLayers.CROSSHAIR) && (Designator.isScoping() || ProjectileCamera.isActive())) e.setCanceled(true);
+    /** What belongs to the body at home: not shown while a weapon's camera is watched. */
+    private static final java.util.Set<net.minecraft.resources.ResourceLocation> BODY = java.util.Set.of(VanillaGuiLayers.CROSSHAIR, VanillaGuiLayers.HOTBAR, VanillaGuiLayers.EXPERIENCE_BAR,
+            VanillaGuiLayers.EXPERIENCE_LEVEL, VanillaGuiLayers.JUMP_METER, VanillaGuiLayers.SELECTED_ITEM_NAME, VanillaGuiLayers.PLAYER_HEALTH, VanillaGuiLayers.ARMOR_LEVEL,
+            VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.VEHICLE_HEALTH, VanillaGuiLayers.AIR_LEVEL);
+
+    /** Binoculars have their own crosshair and weapons in place of the hotbar. */
+    private static void hideLayers(RenderGuiLayerEvent.Pre e) {
+        if (Designator.covers(e.getName()) || ProjectileCamera.isActive() && BODY.contains(e.getName())) e.setCanceled(true);
     }
 
     /**
@@ -367,8 +373,9 @@ public final class IncomingClient {
         Alerts.reset();
         ProjectileCamera.reset();
         ClientFlights.reset();
-        NukeArming.cancel();
+        BossBars.reset();
         Designator.reset();
+        NuclearHold.forget();
         RadarScope.reset();
         ClientNuclear.reset();
         ua.zentix.incoming.client.nuclear.FlashMarksClient.reset();
@@ -493,15 +500,18 @@ public final class IncomingClient {
         @Override
         public void nuclearReview(S2C.NuclearReview p) {
             if (Replay.active()) return;
-            if (p.finished()) {
-                if (Minecraft.getInstance().screen instanceof ua.zentix.incoming.client.screen.NuclearReviewScreen screen) screen.complete(p.id());
-            } else Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.NuclearReviewScreen(p));
+            NuclearHold.answered(p);
+        }
+
+        @Override
+        public void secondKey(S2C.SecondKey p) {
+            if (!Replay.active()) BossBars.secondKey(p);
         }
 
         @Override
         public void openRemote() {
             // the recorded player opened the remote, not the replay viewer
-            if (!Replay.active()) Minecraft.getInstance().setScreen(new RemoteScreen());
+            if (!Replay.active()) Minecraft.getInstance().setScreen(new MapScreen());
         }
 
         @Override
@@ -513,10 +523,9 @@ public final class IncomingClient {
                 ClientSounds.reset();
                 FlightTracks.reset();
                 ProjectileCamera.reset();
-                NukeArming.cancel();
-                if (Minecraft.getInstance().screen instanceof ua.zentix.incoming.client.screen.NuclearReviewScreen screen) screen.abort();
+                NuclearHold.abort();
             } else {
-                // ordinary cancel: nuclear projectiles keep flying; their sound, camera and two-step ICBM launch remain
+                // ordinary cancel: nuclear projectiles keep flying; their sound, camera and ICBM launch remain
                 ClientSounds.cancelled(p.projectiles());
                 FlightTracks.cancelled(p.projectiles());
                 ProjectileCamera.cancelled(p.projectiles());

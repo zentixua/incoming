@@ -21,17 +21,17 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * The scene bench's 100-Shahed salvo (`tools/stand`, scene "100", resource {@code stand/salvo100.txt}: ten launchers 400 m south
+ * A recorded salvo of 100 Shaheds (resource {@code stand/salvo100.txt}: ten launchers 400 m south
  * of the aim disc, a wave of ten every 1.5 s) as the client receives it: each flight's packets every
  * {@link S2C.FarFlights#PERIOD} ticks (ignition on the rail, the booster's climb at the launch profile's acceleration, then a
  * straight 2.5 blocks a tick run to its aim point, the end packet there), laid into one {@link TrailPoints} as the far view lays
- * them. The eye is the bench's "outside" camera (800 95 0 looking at 1000 80 0, 70°, 2560 × 1600); {@link #WINDOW} is the
- * 100/outside window's start (15.5 s after the last impact). Not the server's autopilot: the trail is the booster's, and its
+ * them. The eye is outside (800 95 0 looking at 1000 80 0, 70°, 2560 × 1600); {@link #WINDOW} is the
+ * window's start (15.5 s after the last impact). Not the server's autopilot: the trail is the booster's, and its
  * climb follows the launch profile.
  */
 final class StandSalvo implements AutoCloseable {
     static final Vec3 EYE = new Vec3(800, 95, 0), LOOK = new Vec3(1000, 80, 0);
-    /** Ground of the bench's flat world (top of the grass) and the rail's height above it. */
+    /** Ground of its flat world (top of the grass) and the rail's height above it. */
     static final double GROUND = 65, RAIL = 1.5;
     /** The Shahed-136's launch profile: ignition ticks, boost ticks, boost acceleration (blocks/tick²). */
     static final WeaponSpec.LaunchProfile LAUNCH = Objects.requireNonNull(WeaponType.DRONE.spec().airframe().launchProfile());

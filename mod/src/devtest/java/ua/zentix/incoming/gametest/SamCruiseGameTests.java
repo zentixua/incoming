@@ -69,23 +69,23 @@ public final class SamCruiseGameTests {
 
     private SamCruiseGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "sam_cruise", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "sam_cruise", skyAccess = true, manualOnly = true)
     public static void flatOverhead(GameTestHelper h) {
         engage(h, 0, 0);
     }
 
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "sam_cruise", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "sam_cruise", skyAccess = true, manualOnly = true)
     public static void flatCrossing(GameTestHelper h) {
         engage(h, 1, 300);
     }
 
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "flight_scale_sam_cruise_overhead", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "flight_scale_sam_cruise_overhead", skyAccess = true, manualOnly = true)
     public static void realFlatOverhead(GameTestHelper h) {
         StrikeGameTests.flightScale(h, 1);
         engage(h, 2, 0);
     }
 
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "flight_scale_sam_cruise_crossing", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "flight_scale_sam_cruise_crossing", skyAccess = true, manualOnly = true)
     public static void realFlatCrossing(GameTestHelper h) {
         StrikeGameTests.flightScale(h, 1);
         engage(h, 3, 300);

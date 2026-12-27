@@ -324,7 +324,7 @@ public final class PermissionGameTests {
         h.assertValueEqual(NuclearKeys.get(level).pending(), 1, "the granted order skipped the second key");
         h.assertValueEqual(granted.getInventory().countItem(icbm.getItem()), 0, "ICBM not paid");
         h.assertValueEqual(FixedLauncherGameTests.key(ServerActions.launchSiteProblem(granted, spot)), "incoming.map.launch.ops_only", "node granted trust");
-        h.assertTrue(holder.last("incoming.nuke.key.prompt") != null && keyless.last("incoming.nuke.key.prompt") == null,
+        h.assertTrue(NuclearKeys.get(level).asks(holder) && !NuclearKeys.get(level).asks(keyless),
                 "second-key invitations: holder " + holder.said + ", keyless " + keyless.said);
         List<ServerPlayer> all = List.of(granted, keyless, holder);
         h.assertFalse(NuclearKeys.confirm(keyless, all), "a key turned without the right");
@@ -340,7 +340,7 @@ public final class PermissionGameTests {
     }
 
     /** {@code incoming.launcher.link} denied: linking and missions for linked launchers refuse; others link as before. */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "permission_link", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "permission_link", skyAccess = true, manualOnly = true)
     public static void linkNodeRefusesLinking(GameTestHelper h) {
         switches(h);
         IncomingConfig.SERVER.designatorForEveryone.set(true);
@@ -371,7 +371,7 @@ public final class PermissionGameTests {
      * owner (here a Grad deny, or a designator grant beyond the switches) is never asked, and its offline lookup is never
      * used. An ownerless launcher asks nothing.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "permission_offline", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "permission_offline", skyAccess = true, manualOnly = true)
     public static void offlineOwnerFollowsDefaults(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         switches(h);

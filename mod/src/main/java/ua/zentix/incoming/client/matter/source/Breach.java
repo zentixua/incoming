@@ -1,12 +1,14 @@
 package ua.zentix.incoming.client.matter.source;
 
-import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 import java.util.List;
 
-/** Dust of masonry a nuclear wave breaks: it leaves the breach while the wind behind the front blows, strung along the way of the air. */
+/**
+ * Dust of masonry a nuclear wave breaks: it leaves the breach while the wind behind the front blows, strung along the way of the air. It is of
+ * one colour with the wave's own ({@link GroundWave#dust}), or pale clouds stand in the dark wall.
+ */
 public final class Breach {
     /**
      * The layer of the wind's eddies over the way of the air: upward 0.02–0.08 of it (Kuhl et al. 1992, §3.4), sideways 0.04–0.12 (est.), middles.
@@ -36,6 +38,6 @@ public final class Breach {
                 double s = share(f);
                 return Shape.column(0, 0, 0, wayX * s, RISE * way * s, wayZ * s, radius + SPREAD * way * s / 2);
             }
-        }, ground.dust, UNEVEN, seed)));
+        }, GroundWave.dust(ground), UNEVEN, seed)));
     }
 }

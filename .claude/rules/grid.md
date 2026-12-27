@@ -47,7 +47,7 @@ paths:
 ## Outages and repair
 - Outage times (`darkAt`, `lightAt`, `restoreAt`) are on the grid clock (`Blackouts.now` = `WorldClock.ticks`), never
   game time: pass `Blackouts.now(level)`, in tests too. With the day stopped (GameTest) the clock still differs from
-  game time by whatever ran before; `getGameTime()` there fails only in some shard orders.
+  game time by whatever ran before; `getGameTime()` there fails only in some orders of batches.
 - Nuclear repair by damage (`Outage.damageLightAt`; `dead`/`damaged` from `Blackouts.DEAD_PSI`/`DAMAGED_PSI`): never
   inside `dead`, days in the belt, hours outside. A destroyed substation reroutes at `Outage.rerouteAt` but stays dead
   while its zone is destroyed (`PowerGrid.destroyed`). A restarted restoration skips districts issued before

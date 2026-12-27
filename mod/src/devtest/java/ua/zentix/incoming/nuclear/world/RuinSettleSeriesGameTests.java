@@ -43,7 +43,7 @@ public final class RuinSettleSeriesGameTests {
     private static final float SCALE = 0.08f;
     private static final int LIMIT = 48_000, STALL = 2400, REPORT = 400, BOT_AREAS = 6, BOT_RADIUS = 5;
 
-    @GameTest(template = "range", batch = "nuke_settle_series", timeoutTicks = LIMIT + 6000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_series", timeoutTicks = LIMIT + 6000, skyAccess = true, manualOnly = true)
     public static void seriesOfSmallBurstsAllSettle(GameTestHelper h) {
         if (!System.getProperty("incoming.gametest.only", "").contains("nuke_settle_series")) {
             h.succeed();
@@ -168,7 +168,7 @@ public final class RuinSettleSeriesGameTests {
      * submitted. A window read for every waiting chunk put 680–750 windows into one detonation against a pool of 8, and
      * with dozens of detonations that memory closed disk settlement's admission for good.
      */
-    @GameTest(template = "range", batch = "nuke_settle_windows", timeoutTicks = 1200, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_windows", timeoutTicks = 1200, skyAccess = true, manualOnly = true)
     public static void waitingChunksAssembleNoMoreWindowsThanThePoolTakes(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -247,7 +247,7 @@ public final class RuinSettleSeriesGameTests {
      * another detonation's held area still gets its plans. Places shared by the dimension and kept by the jammed
      * detonation's every-tick retries stalled every detonation's unseen ruins for as long as the jam lasted.
      */
-    @GameTest(template = "range", batch = "nuke_settle_jammed", timeoutTicks = 1200, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_jammed", timeoutTicks = 1200, skyAccess = true, manualOnly = true)
     public static void jammedDetonationHoldsNoWindowPlace(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();

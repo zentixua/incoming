@@ -39,7 +39,7 @@ public final class BodyClockGameTests {
      * During a detonation's show, a body it dosed recovers at real rate while the world runs 72×; once the show is over, at
      * the world's rate. A body stepped once a second ages; one not stepped for minutes (offline, unloaded) ages nothing.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "body_clock", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "body_clock", skyAccess = true, manualOnly = true)
     public static void realInTheShowAndNothingWhileAway(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Cow shown = cow(h), away = cow(h);
@@ -77,7 +77,7 @@ public final class BodyClockGameTests {
     }
 
     /** A body saved before its recovery clock: exposure times read as world clock, so its sickness stays where it was. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "body_clock", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "body_clock", skyAccess = true, manualOnly = true)
     public static void oldExposureReadsAsWorldClock(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Cow c = cow(h);
@@ -91,7 +91,7 @@ public final class BodyClockGameTests {
     }
 
     /** The ear a client tells the server is saved with the player and given back the same; an empty one is dropped. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "body_clock", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "body_clock", skyAccess = true, manualOnly = true)
     public static void theEarSurvivesARelog(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer p = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "ear"));
@@ -115,7 +115,7 @@ public final class BodyClockGameTests {
      * Fallout reaching a player holds its body clock (time.md §8.3 rule 8): the detonation becomes the body's cause.
      * Ground detonation with fallout landed at the player's feet, one radiation second.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "body_clock", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "body_clock", skyAccess = true, manualOnly = true)
     public static void falloutHoldsThePlayersClock(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer p = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "fallout"));

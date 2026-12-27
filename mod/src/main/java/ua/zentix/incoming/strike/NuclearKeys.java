@@ -2,21 +2,23 @@ package ua.zentix.incoming.strike;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.api.StrikeRoundEvent;
 import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModSounds;
 
@@ -32,8 +34,8 @@ import java.util.UUID;
  * {@link ServerActions#strike}):
  * <ul>
  * <li><b>second key</b>: paid order waits for another player within {@code second_key_distance} blocks of
- * launcher player to press “Second key” ({@link C2S.NuclearKey}) within {@code second_key_window} seconds. Nearby
- * players get who, weapon, target, and key. Timeout means no launch and payment refunded. Alone online: no key
+ * launcher player to press “Second key” ({@link C2S.NuclearKey}) within {@code second_key_window} seconds. They
+ * and nearby players see it as a boss bar ({@link S2C.SecondKey}). Timeout means no launch and payment refunded. Alone online: no key
  * needed. Operator, host, console, command block bypass key ({@link #trusted});
  * <li><b>at least 90 s flight/delay</b> ({@link #MIN_WARNING}): ICBM flies at least 90 s (launch starts target
  * owner countdown); carrier (cruise missile, B-2) launches after a 90 s delay. With the early-warning network, target siren and line within
@@ -42,8 +44,8 @@ import java.util.UUID;
  * cell) and air-raid siren.
  * </ul>
  * Orders unsaved (last seconds): nuclear abort (operator/host), server stop, or launching player logout before
- * second key cancel with refund. Launching player cannot cancel their own nuclear strike: nuclear abort is only
- * for operator/host. Separate per world (in {@link StrikeWorld}); online players passed as parameter: GameTest
+ * second key cancel with refund. Launching player can cancel their own ICBM only during its preparation
+ * ({@link LaunchPreparation}); any other nuclear abort is only for operator/host. Separate per world (in {@link StrikeWorld}); online players passed as parameter: GameTest
  * {@code FakePlayer} is absent from player list.
  */
 public final class NuclearKeys {
@@ -53,7 +55,7 @@ public final class NuclearKeys {
     public static final int AREA_CELL = 256;
     /** “Second key” key (client, {@code client.Keys}); player lines render its client binding. */
     public static final String KEY = "key.incoming.second_key";
-    /** Ticks between inviting second keys from players arriving near launcher player after order. */
+    /** Ticks between telling the launching player and those near that a key is needed. */
     private static final int PROMPT_EVERY = 20;
 
     private final List<Order> orders = new ArrayList<>();
@@ -84,7 +86,7 @@ public final class NuclearKeys {
         final RoundRef round;
         final long created;
         final long deadline;
-        /** Players already invited to turn the key. */
+        /** Players asked to turn the key. */
         final Set<UUID> prompted = new HashSet<>();
         /** Last known launching-player object (different after respawn, found by UUID among online players). */
         ServerPlayer owner;
@@ -170,8 +172,6 @@ public final class NuclearKeys {
         }
         if (alone) return keys.arm(o, online);
         keys.orders.add(o);
-        owner.sendSystemMessage(Component.translatable("incoming.nuke.key.wait", what(loadout), distance(), Component.keybind(KEY),
-                window() / 20).withStyle(ChatFormatting.GOLD));
         keys.prompt(o, online, owner);
         Incoming.LOG.info("Nuclear launch waits {} s for a second key: {} at {} {} {} — {}", window() / 20, loadout.weapon().getSerializedName(),
                 Mth.floor(aim.point().x), Mth.floor(aim.point().y), Mth.floor(aim.point().z), o.name);
@@ -223,6 +223,7 @@ public final class NuclearKeys {
                 : Authority.check(Authority.Action.launch(best.loadout.weapon(), true), Authority.Actor.of(launching));
         if (revoked != null) {
             where.orders.remove(best);
+            asked(best, online);
             ServerActions.refuse(launching, revoked.line());
             drop(best, online, "rights revoked before the second key");
             by.displayClientMessage(Component.translatable("incoming.nuke.key.none", distance()).withStyle(ChatFormatting.GRAY), true);
@@ -243,6 +244,7 @@ public final class NuclearKeys {
      * target now, launches in 90 s.
      */
     private boolean arm(Order o, Collection<? extends ServerPlayer> online) {
+        asked(o, online);
         if (o.icbm()) {
             if (LaunchPlaces.waits(o.level, o.loadout.weapon(), o.from)) {
                 o.launchAt = o.level.getGameTime();
@@ -307,14 +309,15 @@ public final class NuclearKeys {
             r = StrikeService.Result.FAILED;
             why = "nuclear launch failed with an exception";
         }
+        int prep = r.ok() && o.icbm() ? ua.zentix.incoming.nuclear.NuclearStrikes.preparing(o.level, o.round, o.ownerId, o.paid != null, launchedFrom(o)) : 0;
         if (owner != null) {
-            if (r.ok()) StrikeService.confirm(owner, l.weapon(), r.eta());
+            if (r.ok()) StrikeService.confirm(owner, l.weapon());
             else ServerActions.refuse(owner, Component.translatable("incoming.launch_failed"));
         }
         if (!r.ok()) {
             boolean refunded = o.paid != null && Munitions.refund(owner != null ? List.of(owner) : online, o.ownerId, o.paid, why);
             end(o, StrikeRoundEvent.Outcome.FAILED, refunded);
-        } else {
+        } else if (prep == 0) {
             detected(o, online);
         }
         return r;
@@ -338,26 +341,44 @@ public final class NuclearKeys {
         return Math.max(IncomingConfig.SERVER.nukeFlightTime.get(), MIN_WARNING);
     }
 
+    /** Place a detected launch of order {@code o} names. */
+    private static Vec3 launchedFrom(Order o) {
+        return o.from == null ? o.lastPos : o.from.at(o.level);
+    }
+
     /**
      * Launch detected: all online get launch area ({@link #AREA_CELL} cell) and air-raid siren; those already
      * warned by ICBM launch (same world, within target warning radius) get no second siren.
      */
     private static void detected(Order o, Collection<? extends ServerPlayer> online) {
         if (!IncomingConfig.SERVER.earlyWarning.get()) return;
-        Vec3 from = o.from == null ? o.lastPos : o.from.at(o.level);
+        Vec3 from = launchedFrom(o);
         int x = cell(from.x), z = cell(from.z);
-        Component line = (o.icbm() ? Component.translatable("incoming.nuke.launch_detected", x, z)
-                : Component.translatable("incoming.nuke.launch_detected.carrier", item(o.loadout).getDescription(), x, z)).withStyle(ChatFormatting.RED);
-        double r = IncomingConfig.SERVER.nukeWarningRadius.get();
+        MutableComponent line = o.icbm() ? Component.translatable("incoming.nuke.launch_detected", x, z)
+                : Component.translatable("incoming.nuke.launch_detected.carrier", item(o.loadout).getDescription(), x, z);
         List<ServerPlayer> all = new ArrayList<>(online);
         ServerPlayer owner = o.owner(online);
         if (owner != null && !all.contains(owner)) all.add(owner);
-        for (ServerPlayer p : all) {
+        announce(o.level, o.icbm(), line, o.aim.point(), all);
+        Incoming.LOG.info("Nuclear launch detected: {} from area {} {} — {}", o.loadout.weapon().getSerializedName(), x, z, o.name);
+    }
+
+    /**
+     * “Launch detected” for a player-rule ICBM whose preparation has ended: it leaves {@code pad} now. Same line and siren
+     * as {@link #detected}.
+     */
+    public static void liftedOff(ServerLevel level, Vec3 pad, Vec3 target, Collection<? extends ServerPlayer> online) {
+        if (IncomingConfig.SERVER.earlyWarning.get()) announce(level, true, Component.translatable("incoming.nuke.launch_detected", cell(pad.x), cell(pad.z)), target, online);
+    }
+
+    private static void announce(ServerLevel level, boolean icbm, MutableComponent line, Vec3 target, Collection<? extends ServerPlayer> to) {
+        double r = IncomingConfig.SERVER.nukeWarningRadius.get();
+        line.withStyle(ChatFormatting.RED);
+        for (ServerPlayer p : to) {
             p.sendSystemMessage(line);
-            boolean alarmed = o.icbm() && p.level() == o.level && p.position().distanceToSqr(o.aim.point()) <= r * r;
+            boolean alarmed = icbm && p.level() == level && p.position().distanceToSqr(target) <= r * r;
             if (!alarmed) p.playNotifySound(ModSounds.SIREN.get(), SoundSource.MASTER, 1.0f, 1.0f);
         }
-        Incoming.LOG.info("Nuclear launch detected: {} from area {} {} — {}", o.loadout.weapon().getSerializedName(), x, z, o.name);
     }
 
     /** Area coordinate: nearest multiple of {@link #AREA_CELL}. */
@@ -368,17 +389,24 @@ public final class NuclearKeys {
     /** Invite nearby launching-player companions not yet asked for second key. */
     private void prompt(Order o, Collection<? extends ServerPlayer> online, ServerPlayer owner) {
         double d = distance();
-        long left = Math.max(1, (o.deadline - o.level.getGameTime() + 19) / 20);
-        Vec3 at = o.aim.point();
+        int left = (int) Math.max(1, o.deadline - o.level.getGameTime());
+        PacketDistributor.sendToPlayer(owner, new S2C.SecondKey(owner.getDisplayName(), what(o.loadout), left, window(), distance(), true));
         for (ServerPlayer p : online) {
             if (p.getUUID().equals(o.ownerId) || p.level() != owner.level() || p.distanceToSqr(owner) > d * d) continue;
-            // only those who may turn the key are asked (Authority: incoming.nuclear), each once
-            if (o.prompted.contains(p.getUUID()) || !Authority.allows(Authority.Action.SECOND_KEY, p)) continue;
+            // only those who may turn the key are asked (Authority: incoming.nuclear)
+            if (!Authority.allows(Authority.Action.SECOND_KEY, p)) continue;
             o.prompted.add(p.getUUID());
-            p.sendSystemMessage(Component.translatable("incoming.nuke.key.prompt", owner.getDisplayName(), what(o.loadout), Mth.floor(at.x), Mth.floor(at.z),
-                    Component.keybind(KEY), left).withStyle(ChatFormatting.GOLD));
-            p.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER, 1.0f, 1.2f);
+            PacketDistributor.sendToPlayer(p, new S2C.SecondKey(owner.getDisplayName(),
+                    Component.translatable("incoming.nuke.key.at", what(o.loadout), Mth.floor(o.aim.point().x), Mth.floor(o.aim.point().z)), left, window(), distance(), false));
         }
+    }
+
+    /** The wait of {@code o} is over: nobody is asked any more. */
+    private static void asked(Order o, Collection<? extends ServerPlayer> online) {
+        for (ServerPlayer p : online) {
+            if (p.getUUID().equals(o.ownerId) || o.prompted.contains(p.getUUID())) PacketDistributor.sendToPlayer(p, S2C.SecondKey.OVER);
+        }
+        o.prompted.clear();
     }
 
     /** World tick end: second-key expiry, carrier launch after warning, invite arrivals. */
@@ -407,6 +435,7 @@ public final class NuclearKeys {
                 launch(o, online);
             } else if (now >= o.deadline) {
                 if (!orders.remove(o)) continue;
+                asked(o, online);
                 ServerPlayer owner = o.owner(online);
                 if (owner != null) {
                     owner.sendSystemMessage(Component.translatable("incoming.nuke.key.expired", window() / 20).withStyle(ChatFormatting.RED));
@@ -429,6 +458,11 @@ public final class NuclearKeys {
         for (Order o : orders) {
             if (o.round != null) out.accept(OrderStatus.Round.queued(o.round, o.ownerId, o.loadout.weapon()));
         }
+    }
+
+    /** Whether {@code player} is asked now to turn the key for someone's launch. */
+    public boolean asks(ServerPlayer player) {
+        return orders.stream().anyMatch(o -> o.prompted.contains(player.getUUID()));
     }
 
     /** Orders awaiting second key or post-warning launch. */
@@ -467,6 +501,7 @@ public final class NuclearKeys {
             for (Order o : List.copyOf(keys.orders)) {
                 if (tag != null && (o.round == null || !tag.equals(o.round.tag()))) continue;
                 if (!keys.orders.remove(o)) continue;
+                asked(o, online);
                 n++;
                 ServerPlayer owner = o.owner(online);
                 if (owner != null && notice != null) owner.sendSystemMessage(notice);

@@ -380,7 +380,8 @@ public final class ServerActions {
 
     public static Loadout clamp(Loadout l) {
         boolean onCarrier = l.nuke().onCarrier() && IncomingConfig.SERVER.carrierNukes.get();
-        Loadout.Nuke n = new Loadout.Nuke(Math.min(l.nuke().yieldKt(), IncomingConfig.SERVER.nukeMaxYield.get()), l.nuke().airBurst(), onCarrier);
+        Loadout.Nuke n = new Loadout.Nuke(Math.min(l.nuke().yieldKt(), IncomingConfig.SERVER.nukeMaxYield.get()), l.nuke().airBurst(), onCarrier,
+                l.nuke().prepSeconds());
         Loadout clamped = new Loadout(l.weapon(), l.count(), l.spread(), l.mode(), l.player(), n);
         // No nuclear salvos: one ICBM, one missile, one bomb.
         if (clamped.nuclear()) return new Loadout(l.weapon(), 1, 0, l.mode(), l.player(), n);
@@ -497,7 +498,7 @@ public final class ServerActions {
                 o.reject(StrikeOrderEvent.Reason.MUNITIONS);
                 return false;
             }
-            if (target.label() != null) player.sendSystemMessage(locked(weapon, target).withStyle(ChatFormatting.GOLD));
+            if (target.label() != null && target.target() instanceof Target.Sighted) player.displayClientMessage(locked(weapon, target), true);
             // Non-operator nuclear strike: second key and at least 90 s flight/delay, retaining an authorized origin.
             if (l.nuclear() && rules && !NuclearKeys.trusted(player)) {
                 Orders.carrierPending(o);
@@ -593,18 +594,11 @@ public final class ServerActions {
         };
     }
 
-    /** “Target acquired” line: whether and how projectile follows it. */
+    /** Whether the projectile follows a sighted target: the one thing about it the flight list does not show. */
     private static MutableComponent locked(WeaponType weapon, Aim aim) {
-        return switch (aim.target()) {
-            case Target.Sighted s -> weapon.spec().tracking() == WeaponSpec.Tracking.CAMERA
-                    ? Component.translatable("incoming.target.locked.camera", aim.label(), Component.keybind(Incoming.CAMERA_KEY))
-                    : Component.translatable("incoming.target.locked.point", aim.label());
-            // Unrestricted order: projectile follows target.
-            case Target.OfEntity e -> Component.translatable("incoming.target.locked", aim.label());
-            case Target.OfSubLevel s -> Component.translatable("incoming.target.locked", aim.label());
-            case Target.Point p -> Component.translatable("incoming.target.locked.place", aim.label());
-            case Target.Ground g -> Component.translatable("incoming.target.locked.place", aim.label());
-        };
+        return weapon.spec().tracking() == WeaponSpec.Tracking.CAMERA
+                ? Component.translatable("incoming.target.locked.camera", aim.label(), Component.keybind(Incoming.CAMERA_KEY))
+                : Component.translatable("incoming.target.locked.point", aim.label());
     }
 
     /**
@@ -742,8 +736,9 @@ public final class ServerActions {
             why = "launch failed with an exception";
         }
         boolean refunded = order.payment() == StrikeOrderEvent.Payment.PER_RELEASE;
+        if (r.ok() && l.weapon().spec().launch() == WeaponSpec.Launch.ICBM) NuclearStrikes.preparing(level, round, ownerId, paid != null, null);
         if (owner != null) {
-            if (r.ok()) StrikeService.confirm(owner, l.weapon(), r.eta());
+            if (r.ok()) StrikeService.confirm(owner, l.weapon());
             else refuse(owner, Component.translatable("incoming.launch_failed"));
             if (!r.ok() && paid != null) refunded = Munitions.refund(List.of(owner), owner.getUUID(), paid, why);
         }
@@ -996,8 +991,8 @@ public final class ServerActions {
      * Owner recall: stop {@code owner}'s strikes, leave others. Airborne projectiles self-destruct in air without
      * warhead, pre-release B-2 turns away ({@link StrikeProjectile#recall}); outside loaded world they simply
      * vanish (nobody sees); remove own on-launcher projectiles with launchers; cancel salvos, refund paid
-     * unlaunched rounds ({@link SalvoData#cancel}). Cannot recall nuclear ICBM/carriers (operator only, {@link
-     * #clearAll}) or unguided airborne projectiles: MLRS rockets and released bombs complete flight ({@link
+     * unlaunched rounds ({@link SalvoData#cancel}); stand down own ICBMs still being prepared ({@link
+     * NuclearStrikes#standDown}). Cannot recall nuclear ICBM/carriers in flight (operator only, {@link #clearAll}) or unguided airborne projectiles: MLRS rockets and released bombs complete flight ({@link
      * StrikeProjectile#recallable}). Debris and dropped boosters remain.
      *
      * @param who abort issuer for log
@@ -1016,9 +1011,10 @@ public final class ServerActions {
         Predicate<StrikeProjectile> mine = p -> owner.equals(p.ownerId()) && !p.isNuclear() && (tag == null || tagged(p, tag));
         // Projectiles now gone: clients stop sound/camera (turned-away B-2 sounds while departing).
         List<UUID> gone = new ArrayList<>();
-        int destroyed = 0, turned = 0, unlaunched = 0, virtual = 0, launchersRemoved = 0, salvos = 0, salvoRounds = 0;
+        int destroyed = 0, turned = 0, unlaunched = 0, virtual = 0, launchersRemoved = 0, salvos = 0, salvoRounds = 0, prepared = 0;
         java.util.Set<UUID> stoppedSalvo = new java.util.HashSet<>();
         for (ServerLevel level : server.getAllLevels()) {
+            prepared += NuclearStrikes.standDown(level, owner, tag, server.getPlayerList().getPlayers());
             List<UUID> outside = VirtualFlights.get(level).clear(level, p -> mine.test(p) && (p.flightPhase().onLauncher() || p.recallable()));
             virtual += outside.size();
             gone.addAll(outside);
@@ -1072,10 +1068,10 @@ public final class ServerActions {
         if (tag == null) PacketDistributor.sendToAllPlayers(new S2C.Cleared(Optional.of(owner), false, gone));
         else if (!gone.isEmpty()) PacketDistributor.sendToAllPlayers(new S2C.Cleared(Optional.of(net.minecraft.Util.NIL_UUID), false, gone));
         if (tag != null) endSalvoLines(server, stoppedSalvo);
-        Incoming.LOG.info("Stand down{} — {}: self-destructed {}, turned away {}, taken off launchers {} (launchers {}), off-world {}, salvos {}{}",
-                tag == null ? "" : " (tag " + tag + ")", who, destroyed, turned, unlaunched, launchersRemoved, virtual, salvos,
+        Incoming.LOG.info("Stand down{} — {}: self-destructed {}, turned away {}, taken off launchers {} (launchers {}), off-world {}, ICBMs on the pad {}, salvos {}{}",
+                tag == null ? "" : " (tag " + tag + ")", who, destroyed, turned, unlaunched, launchersRemoved, virtual, prepared, salvos,
                 tag == null ? "" : ", unlaunched salvo rounds " + salvoRounds);
-        return new Recalled(destroyed + turned + unlaunched + virtual, salvos, salvoRounds);
+        return new Recalled(destroyed + turned + unlaunched + virtual + prepared, salvos, salvoRounds);
     }
 
     /** {@link #recall(MinecraftServer, UUID, String)} for {@code player}: report to them. */

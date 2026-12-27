@@ -6,16 +6,13 @@ paths:
   - "tools/prod_client.py"
   - "tools/sandbox.sh"
   - "tools/soft_gl.sh"
-  - "mod/src/sandboxAgent/**"
+  - "tools/hotswap.sh"
   - "mod/sandbox/**"
 ---
 
 # Client runs: pitfalls
 
-How to run the dev client, sandbox, scenarios and a copy of a player's pack, their catalogs and timings: skill
-`client-runs`; the design reasons behind `Sandbox` (`mod/sandbox`) and Incoming's `IncomingPart`/`SandboxCommand` (time receipt, quiet window, `nuke … near`
-determinism, hot-swap limits) are in the `sandbox` skill's `commands.md`, the scenario environment (`INCOMING_EXPORT`, `INCOMING_SIZE`)
-in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
+How to run: skill `client-runs`; scene words: skill `sandbox`; the card, jobs, isolation: `rigs.md`.
 
 ## Page media (Artem's shot rules)
 - A fixed camera per page clip: no keyframe motion, pan or zoom unless Artem asks. The mod's effects, impact camera
@@ -35,56 +32,39 @@ in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
   approach, impacts, nuclear phases, gallery); a successful export proves none of it.
 
 ## Input and reload
-- XTEST events (xdotool) never reach the game's Xwayland window inside a nested KWin `--virtual`: input goes through
-  `DevHands` inbox files (dev client) or a `SandboxPart` (sandbox: Incoming's `IncomingPart`/`SandboxCommand`; the sandbox's own words only for what every mod needs).
-- The dev client's bare `reload` reads `build/resources`: a shader edit in `src` needs `swap` (held bursts: look skill).
-- Single-player pauses during a resource reload and the screen takes ~1 s more to fade: effects started then stand
-  still, so `reload` waits for the loading screen to go and the pause to end.
-- A server burst leaves its ruins in the dev client's world copy (saved on `stop`): an untouched map is a new `<save>`
-  name with `--from` again.
-- The dev client's ceiling is heap + 6 GB: a real map with a 100 kt burst peaked at 8.85 GB with a 4 GB heap, and heap
-  + 2 GB was killed while loading the world.
+- Keys sent by XTEST (xdotool) never reach the game inside a nested KWin: input goes through files, `DevHands` in the dev client, a
+  `SandboxPart` in the sandbox.
+- JFR from the start and ZGC each switch the runtime's wider redefinition off: a client meant for hot swap has neither; after `probe
+  --profile` only method bodies swap.
+- Single-player pauses during a resource reload and the screen fades for ~1 s more: `reload` waits for both.
+- A server burst leaves its ruins in the world copy: `again` puts the kept copy back.
+- A real map with a 100 kt burst takes heap + 5 GB: the dev client's ceiling is heap + 6 GB.
 
 ## Time and frames
-- `/tick freeze` holds the nuclear show's age (`ClientNuclear`: eye-following state still updates), particles and the
-  conventional clouds, smoke, shake and heat shimmer (`ClientTicks`, `client.md`). On a CPU client a frozen frame can
-  still change once (the frame-budgeted smoke preparation finishes late): judge a hold by the per-second `SCENARIO far
-  blasts` line (`hot [r h dT]` and puffs fixed), not one frame pair.
-- `/tick rate` cannot speed the client up (1.21.1 uses `max(50 ms, mspt)`): it only slows; a faster server ran ruins
-  ahead of the visual front.
-- A frame is taken at the first render whose age (tick + partial tick) reaches its second, never at a tick boundary:
-  at whole ticks a 30 fps GPU clip jumped 45–145 ms every half second (each PNG write stalls the render thread ~0.1 s)
-  and everything lurched at ~2 Hz. GPU takes slow the world to `GPU_FRAMES_PER_TICK` (48) renders per tick; check
-  `capture.json` ages (steps of 1/30 s) before judging motion.
-- llvmpipe draws 3–10 frames/s, so the sandbox slows the world while frames are due (`Sandbox.paceFrame`:
-  `tickRateManager().setTickRate`, not `/tick rate`, whose feedback prints into the frame) for the last
-  `Sandbox.PACE_LEAD` (2 s) before a due frame (pacing a whole nuke made a frame at 130 s take tens of minutes);
-  frames land within 0.02 s. Pacing follows the armed take (effects that
-  `clear` first keep it). A slowed take's sound is not real time: `shot` records sound in a second real-time take.
-- A server can lag client ticks during world generation: scenario frames anchor to events, not a counter. llvmpipe
-  stalls in the first detonation ticks, so a screenshot can be a frame one or two ticks old; llvmpipe builds chunk
-  sections slowly, so entities can be missing for frames after a jump; guide shots wait three rendered frames
-  (`settle`) because llvmpipe ticks in batches between frames.
+- `/tick freeze` holds the nuclear show's age, particles, clouds, smoke, shake and shimmer. On a CPU client one more frame may still
+  change (the frame-budgeted smoke preparation finishes late).
+- `/tick rate` only slows the client down (`max(50 ms, mspt)`); a faster server runs ruins ahead of the visual front.
+- A frame is taken at the first render whose age (tick + partial tick) reaches its second, never at a tick boundary: whole ticks make a clip
+  lurch. Check the ages in `capture.json` before judging motion.
+- On the CPU the sandbox slows the world for the last 2 s before a due frame (`Sandbox.paceFrame`); a slowed take's sound is not real time, so
+  `shot` records sound in a second take.
+- World generation can lag client ticks, and llvmpipe builds chunk sections slowly: scripted frames anchor to events and wait three rendered
+  frames (`settle`).
 
 ## Comparing takes
 - A plain `nuke` detonates at the take's game time and world wind is a function of it (`Wind.at`): main and branch
   takes in different orders drift the cloud by pixels. Equality claims need the law shown equal by a test.
 - With `incoming.scenario` the nuclear seed derives from the ID (`NuclearWarhead`).
-- A single-player frame-time run puts the integrated server and its JIT on the client's CPU (1 Mt at 3 km: 13.2 cores
-  busy, worst second 8–12 frames, against 33–46 on a dedicated server); capping `-XX:CICompilerCount` only hands the
-  cores to chunk meshing. Check hitches on a dedicated server (`incoming.server`).
+- In single player the server and its JIT share the client's CPU: a hitch seen there is checked against a dedicated server (`runServer`).
 - llvmpipe and GPU pictures match (blast frames mean |Δ| 4–7 of 255, as between two GPU runs), but llvmpipe `nuke …
   near` frames lag the GPU's front by 80–90 m and llvmpipe sound takes of `real missile` are 5–11 dB louder at 2–6 s:
-  prefer the GPU when they differ. fps and GPU times on llvmpipe are not frame costs (GPU and
-  `tools/stand`).
+  prefer the GPU when they differ. fps and GPU times on llvmpipe are not frame costs (`tools/dev_client.sh probe` on
+  the laptop's card).
 - A sky-only mask frame (same camera and time, `blast drone`) differs from the nuke frame beyond render distance and
   where vanilla clouds drift (client ticks): the sandbox `options.txt` keeps
-  `renderClouds:"false"` (`client_options`); cut the mask at the frame's own horizon.
-- With the shaderpack and no DH, ground beyond render distance is fog/clouds; without DH there is no water beyond render
-  distance (the sea ring appears only when the front enters it). Cloud DH builds little and draws columns: record the
-  guide without `dh`; LOD share shows in `SCENARIO … depth:`.
+  `renderClouds:"false"` (`client_options`).
 - Unseeded, the same strike order lands blocks apart (a bunker-buster 5 m off collapsed 746 against 1302 blocks):
-  replay a player's strike with `/incomingtest seed` and `gametime` (`client-runs` skill); collapse still varies with
+  replay a player's strike with `/incomingtest seed` and `gametime`; collapse still varies with
   chunk readiness.
 
 ## Building scenes
@@ -103,16 +83,8 @@ in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
 
 ## Sandbox constraints
 - The sandbox runs `devtest` without Create and Sable: a GameTest holder that calls them directly stops it at launch
-  (`gametest.md`, optional mods); CI "Песочница" catches it.
-- `shaders` without Sodium/Iris jars, or `dh` without the DH jar (Gradle takes instance mods by pattern and silently
-  skips missing ones), exits 2 instead of recording without them; `start shaders` without an instance shaderpack
-  refuses.
-- Artem's game is detected by `artem_playing` (`gpu_lease.sh`: java working in the Prism instance directory or Prism
-  group), not by command line: with `MC_DIR` at the instance, sandbox mods share its path and `pgrep -f
-  'PrismLauncher/instances/'` matched the sandbox itself.
+  (`gametest.md`, optional mods); `tools/sandbox.sh check` catches it.
 - Server ruins and client matter accumulate with each nuclear take: the default heap runs out on the second one
   (`INCOMING_SOFT_HEAP=4g`, restart between nuclear takes). A cold Mesa cache (`~/.cache/incoming-mesa-shaders`,
   shared by every tree) compiles the nuclear volume shaders for 140 s (laptop) or 74 s (netcup) before `ready`.
-- A host with little free memory: Vineflower's decompile was OOM-killed under a 3.5 GB ceiling (`-PnoRecompile`); a
-  cold decompile also overruns `sandbox.sh check`'s heap + 2 GB, so Gradle prepares outside the ceiling.
 - A stray client that is not yours is reported to the lead, never killed (`tools/stray_clients.sh` only reports).

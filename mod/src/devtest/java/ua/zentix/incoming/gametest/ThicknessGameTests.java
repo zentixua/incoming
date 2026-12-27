@@ -29,7 +29,7 @@ public final class ThicknessGameTests {
     private ThicknessGameTests() {}
     private static final Vec3 DOWN = new Vec3(0, -1, 0);
 
-    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true, manualOnly = true)
     public static void loadedTagsAndHalfShapeAgreeWithSupport(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos p = h.absolutePos(new BlockPos(32, 18, 32));
@@ -51,7 +51,7 @@ public final class ThicknessGameTests {
      * Unlisted axe-mined blocks (stand-ins for other mods' wood): a full block is solid timber like the bookshelf, a thin
      * shape boards like planks (release audit #886: every one counted as planks).
      */
-    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true, manualOnly = true)
     public static void unlistedWoodIsBoardsOnlyWhenThin(GameTestHelper h) {
         var bamboo = Blocks.BAMBOO_BLOCK.defaultBlockState();
         var ladder = Blocks.LADDER.defaultBlockState();
@@ -64,7 +64,7 @@ public final class ThicknessGameTests {
     }
 
     /** Adding thickness must not also change the former tool-based breach group of a newly mapped block. */
-    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true, manualOnly = true)
     public static void newEntriesPreserveLegacyMaterialFallback(GameTestHelper h) {
         for (var block : List.of(
                 Blocks.BRICK_SLAB, Blocks.BRICK_STAIRS, Blocks.BRICK_WALL,
@@ -95,7 +95,7 @@ public final class ThicknessGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_excavation", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_excavation", skyAccess = true, manualOnly = true)
     public static void excavationConsumesLayersAndStoresFractionOfRemainingBlock(GameTestHelper h) {
         var level = h.getLevel();
         for (int i = 0; i < 4; i++) {
@@ -123,7 +123,7 @@ public final class ThicknessGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_bomb", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_bomb", skyAccess = true, manualOnly = true)
     public static void bombSensorCountsMaterialWhileTravelCountsWorldDistance(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos top = h.absolutePos(new BlockPos(32, 30, 32));

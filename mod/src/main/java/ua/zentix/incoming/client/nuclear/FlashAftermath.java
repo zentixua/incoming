@@ -262,16 +262,17 @@ public final class FlashAftermath {
      * wherever the camera looks); each smoking location gives its smoke to the matter engine at once ({@link MatterGame#smoulder}):
      * <ul>
      * <li>volatiles — what the bed under the probe holds and the light can dry and gasify ({@link FlashPyrolysis}: green turf 0.166 kg/m²
-     * at 120 % moisture, cured grass at 6 %, outer canopy, the heated layer of wood), over the cell's area;</li>
+     * at 120 % moisture, cured grass at 6 %, outer canopy, the heated layer of wood), less what
+     * its own smoke shades ({@link FlashPyrolysis#veiled}), over the cell's area;</li>
      * <li>smoke from them — {@value #SMOKE_YIELD} kg per kg (est.) (smoldering wood aerosol yield 0.01–0.1), extinction
      * {@value #SMOKE_K} m²/kg (~4.4 m²/g for smoldering smoke, Mulholland, SFPE Handbook; (est.) from memory), whitish;</li>
      * <li>heat into air — {@value #TO_AIR} of absorbed heat (est.).</li>
      * </ul>
      * The wisps go with the world's wind; the wave's dust covers them.
      */
-    static final double SMOKE_CELL = 12;
-    /** Probes per tick, nearest first: the ~360 cells within range take the first 15 flash ticks. */
-    static final int SMOKE_PER_TICK = 24;
+    static final double SMOKE_CELL = 6;
+    /** Probes per tick, nearest first: the ~1430 cells within range take the first 15 flash ticks. */
+    static final int SMOKE_PER_TICK = 96;
     static final double SMOKE_YIELD = 0.05, SMOKE_K = 4.4e3, TO_AIR = 0.1;
 
     /** Grid probes: emit pyrolysis smoke where light heated a surface above threshold and the wave has not arrived. */
@@ -336,7 +337,7 @@ public final class FlashAftermath {
                 q *= ThermalShadow.share(level, d, at);
                 if (!Fragility.possible(q, SMOKE_Q, SMOKE_BETA)) continue;
                 if (!Fragility.hit(q, SMOKE_Q, SMOKE_BETA, rnd.nextGaussian())) continue;
-                double volatiles = FlashPyrolysis.volatiles(bed, q, pulse) * area;
+                double volatiles = FlashPyrolysis.veiled(FlashPyrolysis.volatiles(bed, q, pulse), SMOKE_YIELD * SMOKE_K, cos) * area;
                 if (volatiles <= 0) continue;
                 double absorbed = FlashPyrolysis.ABSORB * q * FlashPyrolysis.CAL_CM2 * area;
                 MatterGame.smoulder(at, SMOKE_YIELD * volatiles * SMOKE_K, TO_AIR * absorbed, 0.5 * SMOKE_CELL, d.seed() ^ cell);

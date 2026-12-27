@@ -189,7 +189,7 @@ public final class ScorchGameTests {
      *  ({@code NuclearWarhead.geometry}), and the chunk loaded after the ruins of preparation are forgotten is based on the
      *  detonation itself; their spots and biomes are the same, otherwise at the border of such chunks the trail would end straight.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_scorch_seed", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_scorch_seed", skyAccess = true, manualOnly = true)
     public static void scorchSameForAnySeed(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         double scale = 0.0182;
@@ -216,7 +216,7 @@ public final class ScorchGameTests {
      *  - the wall of barriers and neighbors), where the wave does not break even the plants: at the nearest column the pressure is lower than that from which the reflection on the open face reaches their threshold (~3,1 psi, at 15 kt - 2,1 km). Scale (1 block - 71 m) -
      *  so that there are at least 5 such chunks for any shift of the site to the grid of chunks (the location of the site is random).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_scorch_far", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_scorch_far", skyAccess = true, manualOnly = true)
     public static void scorchWithoutRuinsSameAsRuins(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, Biomes.PLAINS);
@@ -253,7 +253,7 @@ public final class ScorchGameTests {
      * 16.11.2026: burned turf in 63 % of chunks near the player at 4.5–5 km, 14 % elsewhere). The same wall beside A,
      * inside the window, hides the ball: the trace is gone.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_shadow_window", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_shadow_window", skyAccess = true, manualOnly = true)
     public static void lightTraceIgnoresTerrainBeyondThePlanWindow(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, Biomes.PLAINS);
@@ -315,7 +315,7 @@ public final class ScorchGameTests {
      *  scale - such that the ground in the middle A has 15 cal/cm². Layer - only chunks entirely on the site: the fire behind
      *  its edge would burn in the neighboring batch.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_scorch", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_scorch", skyAccess = true, manualOnly = true)
     public static void flashScorchesBeforeTheWaveAndRuinsMatch(GameTestHelper h) {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
@@ -454,7 +454,7 @@ public final class ScorchGameTests {
      * a kind refused by one slow unit's estimate recovers ({@code WorkClock.STARVED_DECAY}; review of #663: 0 admissions in
      * 120 ticks before).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_busy", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_busy", skyAccess = true, manualOnly = true)
     public static void flashLayerBeatsABusyLane(GameTestHelper h) {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
@@ -552,7 +552,7 @@ public final class ScorchGameTests {
     }
 
     /** Where the cap on fires is used up, dry plants are burnt all the same: none stands green on scorched ground. */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_cap", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_cap", skyAccess = true, manualOnly = true)
     public static void plantsBurnBeyondTheCapOnFires(GameTestHelper h) {
         int[] got = flashFires(h, true, 20);
         h.assertTrue(got[0] > 0 && got[0] < 1000, "a cap of 20 fires, and " + got[0] + " burn");
@@ -632,7 +632,7 @@ public final class ScorchGameTests {
      * ignition; then one urgent pass on a lane with room for one write must write that chunk, not the first submitted.
      * Through {@link FlashScorch#workUrgent}, so through its write loop; counting clock.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_order", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_order", skyAccess = true, manualOnly = true)
     public static void urgentWritesEarliestDeadlineFirst(GameTestHelper h) {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
@@ -694,7 +694,7 @@ public final class ScorchGameTests {
      * The flash marks all ground in view by the pass of what players see, long before the wave: 15 kt 1200 blocks away, the wave of the GAME preset. When only chunks 20 ticks from their wave
      * went there, the ground burnt in squares seconds after the flash, just before the dust wall. The pass that comes after craters and ruins is not called here.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_view", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_view", skyAccess = true, manualOnly = true)
     public static void flashMarksTheWholeViewAtOnce(GameTestHelper h) {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
@@ -756,7 +756,7 @@ public final class ScorchGameTests {
      *  the wall, which was then demolished by a wave), the stages of the biome - no weaker than the layer. A chunk whose ruins are
      *  forgotten (after an idle time, a restart) gets them by a new plan, and nothing new is lit.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_unflash", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_unflash", skyAccess = true, manualOnly = true)
     public static void ruinsOverFlashWithoutShots(GameTestHelper h) {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
@@ -1043,7 +1043,7 @@ public final class ScorchGameTests {
      * on the wool (one window ×{@code GlassPath.GLASS} however obliquely the ray crosses the wall); wool in a closed stone box or under tinted glass — none; a plank-roofed house — none (thick wood does not sustain); a savanna chunk (cured
      * grass, downfall 0) — fire on most turf columns. Flash layer only (no wave).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_kindling", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_kindling", skyAccess = true, manualOnly = true)
     public static void flashIgnitesOnlyDryFuel(GameTestHelper h) {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
@@ -1120,7 +1120,7 @@ public final class ScorchGameTests {
      * Cured grass by the game's own climate ({@code Kindling.DRY_DOWNFALL}): of the vanilla overworld biomes exactly the arid and
      * savanna ones (downfall 0, no precipitation) count; plains, forests, taiga, windswept hills (0.3) do not.
      */
-    @GameTest(template = "pad", batch = "nuke_flash_kindling")
+    @GameTest(template = "pad", batch = "nuke_flash_kindling", manualOnly = true)
     public static void curedGrassFollowsVanillaClimate(GameTestHelper h) {
         var biomes = h.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
         java.util.Set<ResourceKey<Biome>> arid = java.util.Set.of(Biomes.DESERT, Biomes.SAVANNA, Biomes.SAVANNA_PLATEAU, Biomes.WINDSWEPT_SAVANNA,

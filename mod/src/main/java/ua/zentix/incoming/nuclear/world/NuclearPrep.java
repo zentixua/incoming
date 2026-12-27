@@ -86,6 +86,11 @@ public final class NuclearPrep {
     private static final int SCANS = 64;
     /** Minimum ticks before detonation to start preparation. */
     private static final int MIN_LEAD = 100;
+    /**
+     * Longest time ahead of a detonation its preparation runs: 10 min. A missile may wait an hour on its pad, and through that
+     * hour it would hold the plans' memory, its area against an earlier strike and the weather its geometry was taken in.
+     */
+    static final int MAX_LEAD = 12_000;
     /** Maximum held squares behind wave (loading/ruins queued): server memory. */
     private static final int HELD_TILES = 6;
     /** Ticks between picking up flight-loaded chunks and logging behind-wave zone progress. */
@@ -303,13 +308,13 @@ public final class NuclearPrep {
     }
 
     /**
-     * A strike still in flight is being prepared (not yet handed to its detonation's zone behind the wave). Ruin
-     * settlement yields to these only: a handed-off zone does the same kind of work as settlement, inside its own
+     * A strike not yet burst has ruins still being worked out. Ruin settlement yields to these only: one whose ruins are
+     * ready ({@code announced}) just waits for its burst, and a handed-off zone does the same kind of work as settlement, inside its own
      * memory estimate, and waiting for it stopped settlement for the whole {@link #ZONE_HOLD} (500 kt over the Silo map,
      * 12.11.2026: 0 of 325 632 positions in 10 minutes while the zone finished 7238 of 169 372 chunks).
      */
     boolean preparing() {
-        for (Prep p : preps) if (p.detonation < 0) return true;
+        for (Prep p : preps) if (p.detonation < 0 && !p.announced) return true;
         return false;
     }
 
@@ -365,10 +370,10 @@ public final class NuclearPrep {
     public void tick(ServerLevel level, NuclearEvents events, ScarQueue scars, WorkClock shared) {
         long now = level.getGameTime();
         long cap = WorkScheduler.prepCapNanos();
-        // new strikes: preparation from launch
+        // new strikes: preparation from the order, no earlier than MAX_LEAD
         for (NuclearEvents.ScheduledStrike s : events.scheduled()) {
             if (!IncomingConfig.SERVER.nukeBlockDamage.get()) break;
-            if (s.detonateTime() - now < MIN_LEAD || failed.contains(s.id()) || preps.stream().anyMatch(p -> p.strike == s.id())) continue;
+            if (s.detonateTime() - now < MIN_LEAD || s.detonateTime() - now > MAX_LEAD || failed.contains(s.id()) || preps.stream().anyMatch(p -> p.strike == s.id())) continue;
             // one area, one preparation: second strike at same places prebuilds no ruins (single-zone memory)
             if (preps.stream().anyMatch(p -> p.geometry != null && p.detonation < 0
                     && Math.hypot(p.geometry.burst().x - s.target().x, p.geometry.burst().z - s.target().z) < 2 * heavyRadius(p.geometry) + 64)) continue;
@@ -1271,7 +1276,7 @@ public final class NuclearPrep {
     /**
      * Prepared detonation geometry if detonation matches preparation, otherwise {@code fresh}. Detonation
      * takes its point, ground and visibility, so prebuilt ruins match later-loaded chunk ruins after preparation
-     * forgotten (derived from detonation), even if weather changed during ICBM flight.
+     * forgotten (derived from detonation), even if weather changed since ({@link #MAX_LEAD} at most).
      */
     Detonation planned(Detonation fresh) {
         for (Prep p : preps) if (preparedFor(p, fresh)) return p.geometry;

@@ -70,7 +70,7 @@ matter has no structure left at its scale (measured difference from its average)
 Within about 48 m of the eye, matter among blocks is kept at 1 m so walls and doors hold where the player can see them.
 When the budget is full, the bricks with the smallest value on screen coarsen first. The budget is a number of cells, so
 the memory and the time of a step have a ceiling whatever the raid. The cells grow by a tenth a step, too slowly for a great burst, whose first step may ask for ten times the bricks there are: what was
-asked first then had them all, and the fireball's smoke stood as a square in its middle. Such a step asks again in larger cells before it reads anything (`MatterEngine.fit`; CI: `run.sh surge crowd=1`).
+asked first then had them all, and the fireball's smoke stood as a square in its middle. Such a step asks again in larger cells before it reads anything (`MatterEngine.fit`; check: `run.sh surge crowd=1`).
 Its ground is the most of what the render thread has to do for it. Where a great burst is known to come (`Matter.expect` with its events, `Matter.plan`), the surfaces under the widest cells are asked for in flight (`GameBlocks.await`),
 and then the bricks of its first half second are made, by the same pieces that prepare any step (`MatterEngine.foresee`): made in the burst's first step, some 300 at once, they left the smoke up to .7 s behind. The burst's own steps
 find them there; what is not ready, or all of it for a burst nobody knew of, comes with those steps. They go when the eye moves far, the origin changes, or another burst comes or none.
@@ -79,8 +79,8 @@ find them there; what is not ready, or all of it for a burst nobody knew of, com
 All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
 different length. A frame takes the steps that are due (at most three; more than 1 s late, or .3 s and a frame where the card already makes the frames slow, the past is let go), and a moment whose gas or
 speed would cross more than about four of its own cells is cut into up to six parts.
-The steps are twice as long once nothing seen is younger than 2 s (a great burst, or a jet whose air would need more than those six parts: 4 s) and no front has still to pass the eye: of 15 kt in such steps from second 6 on, dust and widths by
-height at seconds 20 and 30 are within a few percent (`run.sh mushroom game=1 state= dt=.1`), and a step costs the same.
+The steps are twice as long once nothing seen is younger than 2 s (4 s while some air, a great burst's or a jet's, would need more parts than the step may have) and no front has still to pass the eye: of 15 kt in such steps from second 6 on, dust and widths by
+height at seconds 20 and 30 are within a few percent (`run.sh mushroom game=1 state= dt=.1`), and from second 2 on its height at seconds 4 to 8 is within .5 % and the dust in the air the same (`calm=2` against `calm=4`); a step costs the same.
 
 1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). Beside ground or a wall, a face where the air is faster than both
    before and behind it gets no correction: a jet does not close again behind an opening, so what the air gained on its way in is lost there (Borda and Carnot). With the correction it got

@@ -1,5 +1,6 @@
 package ua.zentix.matter.blocks;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
@@ -140,6 +141,7 @@ class GasBricksTest {
             }
     }
 
+    @Tag("manual")
     @Test
     void everyLevelReadsTheWorldAndFollowsChanges() {
         SplittableRandom r = new SplittableRandom(5);

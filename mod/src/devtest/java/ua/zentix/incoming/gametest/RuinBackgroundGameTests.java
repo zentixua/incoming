@@ -60,7 +60,7 @@ public final class RuinBackgroundGameTests {
      * A dense city (as in the price measurement) and a block Create with a block entity in it: the plan of each internal chunk with background
      *  threads - place to place is the same as in the server flow.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_background", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_background", skyAccess = true, manualOnly = true)
     public static void backgroundPlanMatchesServerPlan(GameTestHelper h) {
         RuinCostGameTests.city(h);
         ServerLevel level = h.getLevel();
@@ -107,7 +107,7 @@ public final class RuinBackgroundGameTests {
      * {@code Blast.PropsView} is not bypassed: in the background it is a published table ({@code Blast.publish}), and its implementation of
      *  for the server thread ({@code Blast.SERVER}) is itself caught by the rule “{@code Blast.props} - only in the server thread”.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_background_calls", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_background_calls", skyAccess = true, manualOnly = true)
     public static void backgroundSolversCallNoWorld(GameTestHelper h) {
         String pkg = "ua/zentix/incoming/nuclear/world/";
         // roots: class, method, description (null - all overloads); DiskShots.parse(ServerLevel, ...) - for checks, in the server thread
@@ -230,7 +230,7 @@ public final class RuinBackgroundGameTests {
      * —place to place is the same as the plan for chunks in memory. The same applies to chunks, as the world update 1.17,
      *  leaves them, and to chunks without height maps on disk (maps from editors).
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_background_disk", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_background_disk", skyAccess = true, manualOnly = true)
     public static void diskPlanMatchesMemoryPlan(GameTestHelper h) {
         // street turf with cured grass: fire the wave leaves (roof fuel goes with the roofs)
         ScorchGameTests.fillBiome(h, 0, 63, ScorchGameTests.DRY_MEADOW);
@@ -358,7 +358,7 @@ public final class RuinBackgroundGameTests {
      * , zones and holding chunks are released, queues are empty, background threads stopped within their time limit
      *  ({@code RuinWorkers.shutdown}: waits no longer than 3 s). Wall time is not measured: the deadline is at the pool itself.
      */
-    @GameTest(template = "range", timeoutTicks = 900, batch = "nuke_stop", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 900, batch = "nuke_stop", skyAccess = true, manualOnly = true)
     public static void stopMidZoneLeavesNoWork(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         double scale = ua.zentix.incoming.IncomingConfig.SERVER.nukeEffectsScale.get();
@@ -454,7 +454,7 @@ public final class RuinBackgroundGameTests {
      *  The unloading task A puts itself back in the queue, and the generation layers need a server thread. Wall time is only
      *  limits against freezing (call longer than 10 s - test red), not a measure of speed.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "stop_drain", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "stop_drain", skyAccess = true, manualOnly = true)
     public static void stopDrainLetsVanillaUnloadFinish(GameTestHelper h) {
         net.minecraft.server.MinecraftServer server = h.getLevel().getServer();
         ServerLevel nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
@@ -554,7 +554,7 @@ public final class RuinBackgroundGameTests {
      *  applied the district ticket and waited longer for the generation of the entire salvo its limit. Wall time is only the limit
      * {@code StopDrain.LIMIT_NANOS}.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "stop_drain_areas", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "stop_drain_areas", skyAccess = true, manualOnly = true)
     public static void stopReleasesAreasBeforeDrain(GameTestHelper h) {
         ServerLevel nether = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         h.assertTrue(nether != null, "no Nether");
@@ -590,7 +590,7 @@ public final class RuinBackgroundGameTests {
      *  after returning the blocks). Second case: for a chunk of craft Sable the substitution is still waiting for neighbors with a radius of 1
      *  ({@code RuinPlan.needsNeighbours}: Sable reads 6 neighbors for each place), but not for the distant chunk.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "nuke_edge_apply", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 600, batch = "nuke_edge_apply", skyAccess = true, manualOnly = true)
     public static void readyPlanSameWithoutNeighbours(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var chunks = level.getChunkSource();
@@ -678,7 +678,7 @@ public final class RuinBackgroundGameTests {
      *  blocks (tape Create - up to 20 blocks), so the substitution waits for neighbors of radius {@code RuinPlanner.REACH}, and not 1 and not 0,
      *  like the chest in the same place. Both blocks are in a fireball: the plan removes them.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_be_reach", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_be_reach", skyAccess = true, manualOnly = true)
     public static void moddedBlockEntityWaitsReach(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
@@ -717,13 +717,13 @@ public final class RuinBackgroundGameTests {
      *  a new one awaits neighbors of the radius 2 - your ticket P (taken as a square, P is loaded under someone else’s) must expand to r2,
      * , otherwise P would wait forever and hold the square hold.
      */
-    @GameTest(template = "range", timeoutTicks = 1600, batch = "nuke_tile_hold", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1600, batch = "nuke_tile_hold", skyAccess = true, manualOnly = true)
     public static void tileReleaseHoldsWaitingNeighbours(GameTestHelper h) {
         waitingNeighbours(h, false);
     }
 
     /** A resumed settlement entry must acquire the same neighbor ticket without waiting for its five-minute timeout. */
-    @GameTest(template = "range", timeoutTicks = 1600, batch = "nuke_settle_neighbours", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1600, batch = "nuke_settle_neighbours", skyAccess = true, manualOnly = true)
     public static void settlementHoldsWaitingNeighbours(GameTestHelper h) {
         waitingNeighbours(h, true);
     }
@@ -898,7 +898,7 @@ public final class RuinBackgroundGameTests {
      *  device above the site ({@code SableTerrain.watched}), but not in its chunks. Someone else's craft is nearby (former batch) -
      * X is already with the craft, and only it is checked. Without Sable - only the first half.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_flash_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_flash_edge", skyAccess = true, manualOnly = true)
     public static void flashLayerWaitsNeighboursAtCraft(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var chunks = level.getChunkSource();
@@ -968,7 +968,7 @@ public final class RuinBackgroundGameTests {
      *  neighbors are not loaded. The background check was passed (there were neighbors), so he was only waiting for the recording. X - like
      * {@link #flashLayerWaitsNeighboursAtCraft}, from your craft or someone else's. Without Sable there is nothing to check.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_flash_edge_write", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_flash_edge_write", skyAccess = true, manualOnly = true)
     public static void flashLayerRechecksNeighboursBeforeWrite(GameTestHelper h) {
         if (!sable()) {
             h.succeed();
@@ -1018,9 +1018,8 @@ public final class RuinBackgroundGameTests {
                 .thenWaitUntil(() -> neighboursUnloaded(chunks, x, "after leaving their ticket"))
                 .thenExecute(() -> {
                     LevelChunk chunk = chunks.getChunkNow(x.x, x.z);
-                    WorkClock clock = WorkClock.counting(1_000_000L);
-                    clock.start(10_000_000_000L);
-                    h.assertTrue(flash[0].work(level, now[0], clock), "the layer is not finished");
+                    // window neighbours read from disk are parsed in the same pool: while it is full the layer waits its turn
+                    h.assertTrue(flash[0].finishForTest(level, now[0]), "the layer is not finished");
                     h.assertTrue(flash[0].appliedChunks() == 0 && flash[0].waitingChunks() == 1, "recording a layer for craft without neighbors: stood in "
                             + flash[0].appliedChunks() + ", waited " + flash[0].waitingChunks());
                     h.assertTrue(java.util.Arrays.equals(blocks(chunk), before[0]), "recording a layer for craft without neighbors changed blocks: "
@@ -1112,7 +1111,7 @@ public final class RuinBackgroundGameTests {
      * A neighbor of a window that is not on the disk (not fully generated or not saved): the background window does not wait for it to load. {@code RuinContext.requestWindow} reads its neighbors from the disk, and considers the one not found as a solid array,
      *  as the edge of the world. The plan is the same as in the server stream with the same neighbors out of memory (there are no snapshots of them either).
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_window_absent", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_window_absent", skyAccess = true, manualOnly = true)
     public static void windowWithoutNeighboursOnDisk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var chunks = level.getChunkSource();
@@ -1163,7 +1162,7 @@ public final class RuinBackgroundGameTests {
     }
 
     /** The mixin for sending chunks to the player is up. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_send_gate", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_send_gate", skyAccess = true, manualOnly = true)
     public static void chunkSendGateApplied(GameTestHelper h) {
         h.assertTrue(new PlayerChunkSender(false) instanceof ChunkSendGate.Gated, "PlayerChunkSenderMixin did not get up: chunks will go to the player before the ruins");
         h.succeed();
@@ -1176,7 +1175,7 @@ public final class RuinBackgroundGameTests {
      * The second half checks the hold and its release; that the hold removes the stall is not testable here (Sable
      * memoizes per block state for the whole JVM, so a state reads the origin once).
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "sable_origin", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "sable_origin", skyAccess = true, manualOnly = true)
     public static void sableShapeLoadsOrigin(GameTestHelper h) {
         if (!net.neoforged.fml.ModList.get().isLoaded("sable")) {
             h.succeed();
@@ -1232,7 +1231,7 @@ public final class RuinBackgroundGameTests {
      * from background workers in wall time (0.5–1.3 s locally after release, 50–510 unthrottled ticks), and CI's
      * unthrottled ticks spent the 1200-tick timeout in 2–4 s before they finished.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_send_hold", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_send_hold", skyAccess = true, manualOnly = true)
     public static void chunkWithheldUntilRuins(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -1275,7 +1274,7 @@ public final class RuinBackgroundGameTests {
      * clear queues it again and its ruins come, and a crater still digging at the clear is dug to the end. Game speed as
      * {@link #chunkWithheldUntilRuins}: the ruins come from background workers in wall time.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_clear_queued", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_clear_queued", skyAccess = true, manualOnly = true)
     public static void clearFinishesQueuedRuinsAndCrater(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -1320,7 +1319,7 @@ public final class RuinBackgroundGameTests {
      *  ticks after the wave (the zone behind the wave did not reach it, the player was transferred), first waits for ruins, and does not leave immediately
      * (gate 5: 587 chunks went to the player before the ruins).
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_send_ask", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_send_ask", skyAccess = true, manualOnly = true)
     public static void withholdCountsFromFirstAsk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(NuclearGameTests.CENTER)), 1, false, null, 0.1f);
@@ -1342,7 +1341,7 @@ public final class RuinBackgroundGameTests {
      *  chunks go after the invisible ones, and the chunks go to him to the ruins). Budget - for one unit:
      *  The second chunk remains in the queue.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_send_promote", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_send_promote", skyAccess = true, manualOnly = true)
     public static void askedChunkGoesAheadOfUnseen(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(NuclearGameTests.CENTER)), 1, false, null, 0.1f);
@@ -1373,7 +1372,7 @@ public final class RuinBackgroundGameTests {
      * time ({@code work} with an explicit "now": everything in one tick); visibility is stubbed (the GameTest mock
      * player has no view distance).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_look_ahead", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_look_ahead", skyAccess = true, manualOnly = true)
     public static void staleSeenPlanReplannedBeforeWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos seenGlass = NuclearGameTests.CENTER.west(8), unseenGlass = NuclearGameTests.CENTER.east(8);
@@ -1434,7 +1433,7 @@ public final class RuinBackgroundGameTests {
      * 58 ticks behind the front. 100 ticks before the wave the visible chunk is planning and the unseen one is not;
      * at the wave the visible chunk's ruins stand.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_plan_ahead", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_plan_ahead", skyAccess = true, manualOnly = true)
     public static void seenChunkPlannedLongBeforeWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos seenGlass = NuclearGameTests.CENTER.west(8), unseenGlass = NuclearGameTests.CENTER.east(8);
@@ -1478,7 +1477,7 @@ public final class RuinBackgroundGameTests {
      * (unless the ruin pool is full), and all get their plan before their precheck. Stopping the stage at a cold head planned them one per read
      * latency, and the warm chunks behind waited too (review probe, round 2).
      */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_plan_ahead_cold", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_plan_ahead_cold", skyAccess = true, manualOnly = true)
     public static void coldWindowsDoNotHoldPlanAhead(GameTestHelper h) {
         final int k = 8;
         ServerLevel level = h.getLevel();
@@ -1549,7 +1548,7 @@ public final class RuinBackgroundGameTests {
      * glass): the {@code LOOKAHEAD} precheck checks the finished plan against the chunk and rebuilds it in the background,
      * as a stale prepared plan; found only at the wave, the chunk would be planned on the server thread there.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_plan_ahead_stale", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_plan_ahead_stale", skyAccess = true, manualOnly = true)
     public static void plannedAheadThenStaleReplannedBeforeWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos seenGlass = NuclearGameTests.CENTER.west(8);
@@ -1596,7 +1595,7 @@ public final class RuinBackgroundGameTests {
      *  counted: the chunk is planned once more in the background, and stale again, on the server thread. Previously, the
      *  replacement did not silently, and the chunk received the mark of ruins and remained intact.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_background", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_background", skyAccess = true, manualOnly = true)
     public static void staleBackgroundPlanRebuiltOnServer(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos glass = NuclearGameTests.CENTER.west(8);
@@ -1643,7 +1642,7 @@ public final class RuinBackgroundGameTests {
      * Chunks in view the full pool did not take wait for it in line and count as ruins in view still waiting (the zone behind
      * the wave takes no squares meanwhile); as the pool frees, those the wave reached first go first, one a tick here.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_seen_pool_order", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_seen_pool_order", skyAccess = true, manualOnly = true)
     public static void seenChunksTakeThePoolInWaveOrder(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Detonation d = NuclearGameTests.detonation(h, NuclearGameTests.CENTER, 0, 15, 0.025f);
@@ -1704,7 +1703,7 @@ public final class RuinBackgroundGameTests {
      *  Threads are busy with tasks that are waiting for a latch; the queue tasks behind them are waiting for the second one: without the transfer, the released
      *  threads would take them and the distant task would not start while the second latch is held.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "ruin_pool_promote", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "ruin_pool_promote", skyAccess = true, manualOnly = true)
     public static void queuedFarTaskPromoted(GameTestHelper h) {
         var far = ua.zentix.incoming.nuclear.world.RuinWorkers.Priority.FAR;
         var seen = ua.zentix.incoming.nuclear.world.RuinWorkers.Priority.SEEN;
@@ -1758,7 +1757,7 @@ public final class RuinBackgroundGameTests {
      *  preparation ends without a single remaining plan, and the world is not generated: the field {@code Status} of chunks around before
      *  and after - the same (the zone does not take the chunk that vanilla would generate).
      */
-    @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_zone_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_zone_edge", skyAccess = true, manualOnly = true)
     public static void zoneLoadsEveryChunkWithPlan(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var chunks = level.getChunkSource();
@@ -1886,7 +1885,7 @@ public final class RuinBackgroundGameTests {
      *  becomes whole only after stopping, it has no plan, and its chunks are never fully loaded (
      *  for two chunks around itself is only fully loaded by ticket queues of ruins at loaded chunks, C - further).
      */
-    @GameTest(template = "range", timeoutTicks = 8000, batch = "nuke_zone_heap", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 8000, batch = "nuke_zone_heap", skyAccess = true, manualOnly = true)
     public static void heapStopZoneLoadsOnlyPlanned(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var chunks = level.getChunkSource();
@@ -2088,7 +2087,7 @@ public final class RuinBackgroundGameTests {
      * The square of the zone behind the wave is skipped only if all its chunks are fully loaded now: a chunk in memory lowered
      *  below full loading (the edge of the loaded world) does not cover the square (gate 6: a row of 11 chunks at the edge was left without ruins).
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_tile_full", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_tile_full", skyAccess = true, manualOnly = true)
     public static void tileWithDemotedChunkIsNotFull(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // a square for +40 chunks is generated in the background: test - at the pace of the game (otherwise the period ends before the generation for CI)

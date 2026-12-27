@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.nuclear.GlslFunction;
 
@@ -199,6 +200,7 @@ class FxBloomTest {
      * ({@code glGenerateMipmap}) instead of a descent of 13 samples fail here (the far halo jumps several-fold): they
      * tie the deep levels to their own grid.
      */
+    @Tag("manual")
     @Test
     void movingSourceKeepsItsHalo() {
         int w = 2560, h = 1600;

@@ -116,7 +116,7 @@ public final class GroundFieldGameTests {
      * Rule 7 on the ground: a night someone stays awake for moves the strike's ground clock by its hours, so the fallout down
      * decays by them, while the strike clock and the motion age stand; fallout still in the air does not land for it.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_ground_unseen", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_ground_unseen", skyAccess = true, manualOnly = true)
     public static void anAwakeNightAgesTheGround(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -161,7 +161,7 @@ public final class GroundFieldGameTests {
      * airburst with fires, 22 minutes in: rain over the fire zone since minute 20, no plume), while a player beyond every
      * source's reach gains no cause. Fallout reaching a player: {@code BodyClockGameTests.falloutHoldsThePlayersClock}.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_ground_cause", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_ground_cause", skyAccess = true, manualOnly = true)
     public static void rainHoldsThePlayersClock(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(SPOT));

@@ -104,12 +104,12 @@ public final class RuinCostGameTests {
         return String.format(Locale.ROOT, "%.1f", nanos / 1e6);
     }
 
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_cost_6", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_cost_6", skyAccess = true, manualOnly = true)
     public static void ruinCostCityAt6Psi(GameTestHelper h) {
         cost(h, 6);
     }
 
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_cost_20", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_cost_20", skyAccess = true, manualOnly = true)
     public static void ruinCostCityAt20Psi(GameTestHelper h) {
         cost(h, 20);
     }

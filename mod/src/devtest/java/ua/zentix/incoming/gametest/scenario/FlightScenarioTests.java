@@ -16,7 +16,7 @@ import java.util.List;
  *  and each flight has the same properties ({@link ScenarioRun}). The flight with one seed is repeated exactly, so the
  *  seed scripts 0 are checked against the reference trajectories ({@code trajectoriesMatchBaseline}, {@link Baseline}).
  * <p>
- * In a normal run GameTest (CI) — seed 0 of all combinations. More grains - {@code ./gradlew runScenarioSweep}
+ * In the ordinary GameTest server they are marked manualOnly: seed 0 of all combinations with {@code -PgametestOnly='flight_.*'}. More grains - {@code ./gradlew runScenarioSweep}
  *  ({@code -PscenarioSeeds=N}, up to {@link Scenario#MAX_SEEDS}): a separate template namespace, there are only scripts;
  *  there is also a selection of scripts and actual loading of chunks ({@link ScenarioMode}).
  */
@@ -50,7 +50,7 @@ public final class FlightScenarioTests {
         for (int i = 0; i < all.size(); i++) {
             Scenario s = all.get(i);
             out.add(new TestFunction("flight_scenarios_" + i / BATCH, "flightscenario." + s.id(), template, Rotation.NONE, TIMEOUT, 0,
-                    true, false, 1, 1, true, h -> new ScenarioRun(h, s).start()));
+                    true, !SWEEP, 1, 1, true, h -> new ScenarioRun(h, s).start()));
         }
         return out;
     }

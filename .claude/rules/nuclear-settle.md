@@ -25,8 +25,8 @@ Ruins in general: `nuclear-world.md`. Without `NuclearStrikes.resetForTest` a re
 - Admission window (`SettleWindow`) grows with spare lane time and external MSPT, shrinks under pressure, no fixed ticket
   ceiling; every non-memory admission also waits `ChunkLoadPace`. Entries are filed by what they wait for and only
   movable ones visited (visiting all costs the server: `nuke_settle_visits`).
-- Runs on the nuclear clock after player ruins, preparation and fallout; blocked while any dimension prepares a strike
-  (`NuclearPrep.preparing`), never by a detonation's own zone behind the wave (`settlementRunsBesideZoneBehindTheWave`).
+- Runs on the nuclear clock after player ruins, preparation and fallout; blocked while any dimension works out a coming strike's ruins
+  (`NuclearPrep.preparing`), never by one whose ruins are ready (an ICBM waits on its pad for up to an hour) nor by a detonation's own zone behind the wave (`settlementRunsBesideZoneBehindTheWave`).
   Durable marks (`RuinContext.durableBytes`) and kept old blocks (`KEPT_CAP`) are excluded from `PLANS_CAP` checks
   (`NuclearWorld.workingRuinBytes`), else a whole-map pass stops for good (`durableMarksLeaveSettlementRoom`,
   `nuke_settle_kept`). Heap pressure and retained ruin data plus live-worker buffers at half `PLANS_CAP` limit admission

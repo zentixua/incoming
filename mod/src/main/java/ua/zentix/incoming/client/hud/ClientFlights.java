@@ -64,6 +64,8 @@ public final class ClientFlights {
         private final ArrayDeque<Vec3> trail = new ArrayDeque<>();
         /** Time to impact as drawn: late packets do not run it backward. */
         private final Countdown countdown = new Countdown();
+        /** Ticks to impact when first heard of: the whole flight, for its progress. */
+        private final int whole;
 
         Tracked(S2C.Flight data, int number) {
             this.id = data.id();
@@ -73,6 +75,12 @@ public final class ClientFlights {
             this.at = tick;
             this.prevAt = tick - 1;
             trail.add(data.pos());
+            this.whole = Math.max(1, data.eta());
+        }
+
+        /** Share of the flight behind it, 0..1. */
+        public double progress(float partialTick) {
+            return Math.clamp(1 - (data.eta() - (tick - at) - partialTick) / whole, 0, 1);
         }
 
         void accept(S2C.Flight next) {

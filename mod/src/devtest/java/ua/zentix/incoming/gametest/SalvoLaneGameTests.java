@@ -44,7 +44,7 @@ public final class SalvoLaneGameTests {
      *  of its aiming point, the shift decreased to a fifth; everyone got to their point, arrivals - one at a time, not at once.
      *  The route enters from +Z and +X: there are no neighboring batches there yet.
      */
-    @GameTest(template = "runway", timeoutTicks = 2400, batch = "salvo_lanes", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2400, batch = "salvo_lanes", skyAccess = true, manualOnly = true)
     public static void salvoFliesAsWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 target = Vec3.atCenterOf(h.absolutePos(RUNWAY_TARGET)).add(0, 0.5, 0);

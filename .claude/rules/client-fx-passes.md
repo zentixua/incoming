@@ -36,7 +36,7 @@ layer call the same three stages; only the player's own view captures.
 - `scene_depth` writes RG32F (r: what hides the layer; g: nearest surface, see-through or not) and hardware depth `hard`;
   `FxGlass` is unit 16. One surface per pixel: behind it a fragment is T·light + opacity·X; shimmer bends only air in front; flash light relights behind as W = (frame − X)/T
   (`seeRelit`); probes take T; the water decal and half upsampler key on g. Exactness: `SeeThroughGlslTest`.
-- A program takes at most 16 samplers, GL's minimum (Apple: exactly 16; CI `tools/shader_samplers_gl.py`): readers use g of
+- A program takes at most 16 samplers, GL's minimum (Apple: exactly 16; `tools/shader_samplers_gl.py`): readers use g of
   a distance texture they already sample.
 - `OpenAir` (light of sky and lamps in blocks round the eye, 160×64×160): at most `OpenAir.FILL` section reads a frame,
   unread is open (a fresh window cost 349 ms in one frame, `OpenAirTest`). A held section whose light layer the engine

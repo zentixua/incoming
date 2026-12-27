@@ -50,4 +50,21 @@ class FlashPyrolysisTest {
         assertEquals(0.71e-3 * 500, FlashPyrolysis.woodLoad(3), 0.01);
         assertTrue(FlashPyrolysis.woodLoad(FireballModel.pulseSeconds(1000)) > FlashPyrolysis.woodLoad(FireballModel.pulseSeconds(15)));
     }
+
+    /** Smoke takes its own light away: over any bed only a veil rises, thinner under slanting light, and a trace of smoke loses nothing. */
+    @Test
+    void smokeVeilsItsBed() {
+        double smoke = 220;
+        assertEquals(1e-6, FlashPyrolysis.veiled(1e-6, smoke, 1), 1e-9);
+        for (double cos : new double[]{0.1, 0.3, 1}) {
+            double last = 0;
+            for (double v = 0.001; v < 1; v *= 1.5) {
+                double left = FlashPyrolysis.veiled(v, smoke, cos);
+                assertTrue(left > last && left < v, v + " at " + cos);
+                assertTrue(smoke * left < 8 * cos, "depth " + smoke * left + " at " + cos);
+                last = left;
+            }
+        }
+        assertEquals(0, FlashPyrolysis.veiled(0.1, smoke, 0));
+    }
 }

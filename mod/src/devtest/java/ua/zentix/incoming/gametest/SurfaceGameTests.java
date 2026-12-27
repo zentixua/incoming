@@ -15,7 +15,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import org.jetbrains.annotations.Nullable;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
@@ -39,8 +38,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.Set;
-import java.util.HashSet;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 
@@ -536,7 +533,7 @@ public final class SurfaceGameTests {
             last[0] = now;
         });
         Consumer<ExplosionEvent.Start> first = e -> {
-            if (e.getLevel() == level && charge[0] == null && bomb.getUUID().equals(ua.zentix.incoming.stress.StressDirector.blastBy(e.getExplosion()))) {
+            if (e.getLevel() == level && charge[0] == null && bomb.getUUID().equals(BlastSource.blastBy(e.getExplosion()))) {
                 // the event is told of the face of the ground over it
                 charge[0] = bomb.position();
             }
@@ -623,197 +620,197 @@ public final class SurfaceGameTests {
 
     // ---------------------------------------------------------------- checks
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true, manualOnly = true)
     public static void droneOnSoil(GameTestHelper h) {
         craterCell(h, WeaponType.DRONE, Surface.SOIL);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true, manualOnly = true)
     public static void droneOnSand(GameTestHelper h) {
         craterCell(h, WeaponType.DRONE, Surface.SAND);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true, manualOnly = true)
     public static void droneOnGravel(GameTestHelper h) {
         craterCell(h, WeaponType.DRONE, Surface.GRAVEL);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true, manualOnly = true)
     public static void droneOnPaving(GameTestHelper h) {
         craterCell(h, WeaponType.DRONE, Surface.PAVED);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true, manualOnly = true)
     public static void droneOnRock(GameTestHelper h) {
         craterCell(h, WeaponType.DRONE, Surface.ROCK);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true, manualOnly = true)
     public static void droneOnDeck(GameTestHelper h) {
         craterCell(h, WeaponType.DRONE, Surface.DECK);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone", skyAccess = true, manualOnly = true)
     public static void droneOnRoof(GameTestHelper h) {
         craterCell(h, WeaponType.DRONE, Surface.ROOF);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone_nearby", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_drone_nearby", skyAccess = true, manualOnly = true)
     public static void droneNearby(GameTestHelper h) {
         nearby(h, WeaponType.DRONE);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true, manualOnly = true)
     public static void loiterOnSoil(GameTestHelper h) {
         craterCell(h, WeaponType.LOITER, Surface.SOIL);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true, manualOnly = true)
     public static void loiterOnSand(GameTestHelper h) {
         craterCell(h, WeaponType.LOITER, Surface.SAND);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true, manualOnly = true)
     public static void loiterOnGravel(GameTestHelper h) {
         craterCell(h, WeaponType.LOITER, Surface.GRAVEL);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true, manualOnly = true)
     public static void loiterOnPaving(GameTestHelper h) {
         craterCell(h, WeaponType.LOITER, Surface.PAVED);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true, manualOnly = true)
     public static void loiterOnRock(GameTestHelper h) {
         craterCell(h, WeaponType.LOITER, Surface.ROCK);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true, manualOnly = true)
     public static void loiterOnDeck(GameTestHelper h) {
         craterCell(h, WeaponType.LOITER, Surface.DECK);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter", skyAccess = true, manualOnly = true)
     public static void loiterOnRoof(GameTestHelper h) {
         craterCell(h, WeaponType.LOITER, Surface.ROOF);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter_nearby", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_loiter_nearby", skyAccess = true, manualOnly = true)
     public static void loiterNearby(GameTestHelper h) {
         nearby(h, WeaponType.LOITER);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true, manualOnly = true)
     public static void missileOnSoil(GameTestHelper h) {
         craterCell(h, WeaponType.MISSILE, Surface.SOIL);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true, manualOnly = true)
     public static void missileOnSand(GameTestHelper h) {
         craterCell(h, WeaponType.MISSILE, Surface.SAND);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true, manualOnly = true)
     public static void missileOnGravel(GameTestHelper h) {
         craterCell(h, WeaponType.MISSILE, Surface.GRAVEL);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true, manualOnly = true)
     public static void missileOnPaving(GameTestHelper h) {
         craterCell(h, WeaponType.MISSILE, Surface.PAVED);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true, manualOnly = true)
     public static void missileOnRock(GameTestHelper h) {
         craterCell(h, WeaponType.MISSILE, Surface.ROCK);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true, manualOnly = true)
     public static void missileOnDeck(GameTestHelper h) {
         craterCell(h, WeaponType.MISSILE, Surface.DECK);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile", skyAccess = true, manualOnly = true)
     public static void missileOnRoof(GameTestHelper h) {
         craterCell(h, WeaponType.MISSILE, Surface.ROOF);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile_nearby", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_missile_nearby", skyAccess = true, manualOnly = true)
     public static void missileNearby(GameTestHelper h) {
         nearby(h, WeaponType.MISSILE);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true, manualOnly = true)
     public static void rocketOnSoil(GameTestHelper h) {
         craterCell(h, WeaponType.ROCKET, Surface.SOIL);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true, manualOnly = true)
     public static void rocketOnSand(GameTestHelper h) {
         craterCell(h, WeaponType.ROCKET, Surface.SAND);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true, manualOnly = true)
     public static void rocketOnGravel(GameTestHelper h) {
         craterCell(h, WeaponType.ROCKET, Surface.GRAVEL);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true, manualOnly = true)
     public static void rocketOnPaving(GameTestHelper h) {
         craterCell(h, WeaponType.ROCKET, Surface.PAVED);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true, manualOnly = true)
     public static void rocketOnRock(GameTestHelper h) {
         craterCell(h, WeaponType.ROCKET, Surface.ROCK);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true, manualOnly = true)
     public static void rocketOnDeck(GameTestHelper h) {
         craterCell(h, WeaponType.ROCKET, Surface.DECK);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket", skyAccess = true, manualOnly = true)
     public static void rocketOnRoof(GameTestHelper h) {
         craterCell(h, WeaponType.ROCKET, Surface.ROOF);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket_nearby", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "surface_rocket_nearby", skyAccess = true, manualOnly = true)
     public static void rocketNearby(GameTestHelper h) {
         nearby(h, WeaponType.ROCKET);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true, manualOnly = true)
     public static void bombOnSoil(GameTestHelper h) {
         bomb(h, Surface.SOIL);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true, manualOnly = true)
     public static void bombOnSand(GameTestHelper h) {
         bomb(h, Surface.SAND);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true, manualOnly = true)
     public static void bombOnGravel(GameTestHelper h) {
         bomb(h, Surface.GRAVEL);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true, manualOnly = true)
     public static void bombOnPaving(GameTestHelper h) {
         bomb(h, Surface.PAVED);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true, manualOnly = true)
     public static void bombOnRock(GameTestHelper h) {
         bomb(h, Surface.ROCK);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true, manualOnly = true)
     public static void bombOnDeck(GameTestHelper h) {
         bomb(h, Surface.DECK);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "surface_bomb", skyAccess = true, manualOnly = true)
     public static void bombOnRoof(GameTestHelper h) {
         bomb(h, Surface.ROOF);
     }

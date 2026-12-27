@@ -55,7 +55,7 @@ Laws of other sounds, OpenAL and filters: `client-sound.md`; the recordings: `cl
   the loudest would evict (attacks, the first 400 ms, yield only to twice the loudness; ended recordings first), never
   the loudest (it yielded to its own reserve mid-attack). Channel virtualization, not masking. Tests:
   `BlastVoicesTest.reserveNeverYieldsTheLoudestNorAProtectedAttack`, `theReserveBelongsToTheLoudest`,
-  `stressSceneOf300KeepsTheNearVoice`. `SCENARIO blast-sound` reports `voices`.
+  `stressSceneOf300KeepsTheNearVoice`. The sandbox's log line `SANDBOX sound` describes the voices.
 - Rumble (`Rumble`): voiceless blasts sum by power into 4 `blast.rumble` loops (cos²/sin² between neighbours); a member is
   k_b² × the blast's engine-voice energy (`Mix.Blast.voiced`, without own sources) by the playing variant's profile (`Envelope.energy`, last
   400 ms; the ceiling envelope rose before impact), × obstruction, minus f² × still-fading voices (`Member.power`);

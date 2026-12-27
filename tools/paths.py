@@ -18,12 +18,6 @@ PRISM = os.path.expanduser(os.environ.get("PRISM_DIR", "~/.var/app/org.prismlaun
 MC = os.environ.get("MC_DIR", os.path.join(PRISM, "instances", INSTANCE, "minecraft"))
 MODS = os.path.join(MC, "mods")
 JAVA = os.path.join(PRISM, "java", "java-runtime-delta")
-# deploy.sh moves old mod versions and copies of the datapack/sound pack here; only Artem deletes them
-BACKUP = os.path.join(MC, "incoming-backup")
-
-# old datapack (airstrike, shahed) and sound pack: their copies are not needed in the game
-LEGACY_DATAPACKS = "airstrike shahed"
-LEGACY_RESOURCEPACKS = "Airstrike Sounds|Shahed Sounds"
 
 if __name__ == "__main__":
     print(globals()[sys.argv[1]])

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Effects sandbox check without a client (CI, "Остановка проверок"): `shot` sets time before the effect, not after
-# (23.10: 0,1 and 0,5 s "night" frames were daytime), separately for each shot (without --time, day); `shaders` and `dh`
-# without their mods in the sandbox directory refuse with a message, rather than capturing without Iris or DH (23.10: FX captured "under Iris" without Iris);
+# Effects sandbox check without a client (by hand): `shot` sets time before the effect, not after
+# (23.10: 0,1 and 0,5 s "night" frames were daytime), separately for each shot (without --time, day);
 # a frame take with sound records the sound in its own unslowed take (frames are paced on any renderer), `--at none` only
 # that take; CPU client memory ceiling, admission, GL environment
 # and socket naming (tools/soft_gl.sh).
@@ -43,19 +42,6 @@ client_options "$tmp/options.txt"; sed -i 's/^renderClouds:.*/renderClouds:"fals
   && ok "options: renderClouds present, edits kept" || bad "options.txt renderClouds: $(grep renderClouds "$tmp/options.txt")"
 printf 'guiScale:2\n' > "$tmp/old-options.txt"; client_options "$tmp/old-options.txt"
 grep -q '^renderClouds:"true"$' "$tmp/old-options.txt" && ok "options: an old sandbox gets the line" || bad "old options.txt without renderClouds"
-
-# Modes and mods: shaders needs Sodium and Iris, dh needs Distant Horizons; no mode needs no mods
-mkdir -p "$tmp/mods"
-( unset INCOMING_SHADERS INCOMING_DH; mods_check "$tmp/mods" ) && ok "without shaders and dh, no mods required" || bad "refused without a mode"
-out=$(INCOMING_SHADERS=1 mods_check "$tmp/mods" 2>&1); rc=$?
-[ $rc = 1 ] && [[ $out == *"sodium-neoforge-*.jar"*"iris-neoforge-*.jar"* ]] && ok "shaders without Iris and Sodium refused: $out" || bad "shaders without mods: $rc $out"
-touch "$tmp/mods/sodium-neoforge-0.8.13+mc1.21.1.jar"
-out=$(INCOMING_SHADERS=1 mods_check "$tmp/mods" 2>&1); rc=$?
-[ $rc = 1 ] && [[ $out == *"iris-neoforge"* && $out != *sodium* ]] && ok "shaders without Iris refused" || bad "shaders without Iris: $rc $out"
-touch "$tmp/mods/iris-neoforge-1.8.14-beta.1+mc1.21.1.jar"
-INCOMING_SHADERS=1 mods_check "$tmp/mods" && ok "shaders with Iris and Sodium accepted" || bad "shaders refused with mods"
-out=$(INCOMING_SHADERS=1 INCOMING_DH=1 mods_check "$tmp/mods" 2>&1); rc=$?
-[ $rc = 1 ] && [[ $out == *"DistantHorizons-*.jar"* ]] && ok "dh without Distant Horizons refused" || bad "dh without DH: $rc $out"
 
 # CPU renderer (tools/soft_gl.sh): frames in a paced take without sound, sound in a second take of the same effect from
 # the first frame's second, in a staging directory of its own (an existing shot named like it stays); the WAV is cut

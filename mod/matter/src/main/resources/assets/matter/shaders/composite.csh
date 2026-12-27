@@ -122,8 +122,8 @@ void main() {
             stands = face(d); veil = x.a;
             vec4 a = beforeFace(uv, min(stands, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             // Matter that shines white is seen through such a cloud wherever its face is, and no darker than it is alone: the front volume knows no fire, and divided by it a burning ball stood
-            // grey while the cloud before it gave way. Over white is what is white hot (march.csh: HOTTER) and thin dust against the sun
-            float blaze = smoothstep(1., 1.3, c.r / max(1. - c.a, 1e-3)) * (1. - c.a); vec3 whole = own;
+            // grey while the cloud before it gave way. A cloud that still lets nothing through hides it: white patches with the edge of this test stood on a whole ball. Over white is what is white hot (march.csh: HOTTER) and thin dust against the sun
+            float blaze = smoothstep(0., .4, x.a) * smoothstep(1., 1.3, c.r / max(1. - c.a, 1e-3)) * (1. - c.a); vec3 whole = own;
             own = a.rgb + x.a * (own - a.rgb); others = x.rgb * (a.a - c.a); own += blaze * max(whole - own - (MODE.y == 1 ? pow(others, vec3(2.2)) : others), 0.); parted = true;
         }
     }

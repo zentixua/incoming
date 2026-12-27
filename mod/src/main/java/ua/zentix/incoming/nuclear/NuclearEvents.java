@@ -70,25 +70,36 @@ public final class NuclearEvents extends SavedData {
      * @param surface target is a ground position (from the map): surface detonation regardless of the launch height estimate
      * @param round   the order round this strike is ({@code strike.Orders}): the ICBM entity is only its visible part;
      *                absent for a strike outside the order lifecycle or saved before order events
+     * @param preparation present until lift-off at {@code launchTime} ({@code strike.LaunchPreparation}); absent in flight
      */
     public record ScheduledStrike(int id, Vec3 target, double yieldKt, boolean airBurst, long launchTime, long detonateTime,
-                                  Vec3 launchPos, Optional<UUID> owner, boolean surface, Optional<IcbmArrival> arrival, Optional<RoundRef> round) {
+                                  Vec3 launchPos, Optional<UUID> owner, boolean surface, Optional<IcbmArrival> arrival, Optional<RoundRef> round,
+                                  Optional<Preparation> preparation) {
         public ScheduledStrike(int id, Vec3 target, double yieldKt, boolean airBurst, long launchTime, long detonateTime,
                                Vec3 launchPos, Optional<UUID> owner, boolean surface) {
-            this(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, Optional.empty(), Optional.empty());
+            this(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, Optional.empty(), Optional.empty(), Optional.empty());
         }
 
         public ScheduledStrike(int id, Vec3 target, double yieldKt, boolean airBurst, long launchTime, long detonateTime,
                                Vec3 launchPos, Optional<UUID> owner, boolean surface, Optional<IcbmArrival> arrival) {
-            this(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, arrival, Optional.empty());
+            this(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, arrival, Optional.empty(), Optional.empty());
         }
 
         public ScheduledStrike withArrival(IcbmArrival a) {
-            return new ScheduledStrike(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, Optional.of(a), round);
+            return new ScheduledStrike(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, Optional.of(a), round, preparation);
         }
 
         public ScheduledStrike withRound(@org.jetbrains.annotations.Nullable RoundRef r) {
-            return new ScheduledStrike(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, arrival, Optional.ofNullable(r));
+            return new ScheduledStrike(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, arrival, Optional.ofNullable(r), preparation);
+        }
+
+        /** Same strike {@code ticks} later. */
+        public ScheduledStrike delayed(long ticks) {
+            return new ScheduledStrike(id, target, yieldKt, airBurst, launchTime + ticks, detonateTime + ticks, launchPos, owner, surface, arrival, round, preparation);
+        }
+
+        public ScheduledStrike withPreparation(@org.jetbrains.annotations.Nullable Preparation p) {
+            return new ScheduledStrike(id, target, yieldKt, airBurst, launchTime, detonateTime, launchPos, owner, surface, arrival, round, Optional.ofNullable(p));
         }
         public static final Codec<ScheduledStrike> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.fieldOf("id").forGetter(ScheduledStrike::id),
@@ -103,8 +114,33 @@ public final class NuclearEvents extends SavedData {
                 UUIDUtil.CODEC.optionalFieldOf("owner").forGetter(ScheduledStrike::owner),
                 Codec.BOOL.optionalFieldOf("surface", false).forGetter(ScheduledStrike::surface),
                 IcbmArrival.CODEC.optionalFieldOf("arrival").forGetter(ScheduledStrike::arrival),
-                RoundRef.CODEC.optionalFieldOf("round").forGetter(ScheduledStrike::round)
+                RoundRef.CODEC.optionalFieldOf("round").forGetter(ScheduledStrike::round),
+                Preparation.CODEC.optionalFieldOf("preparation").forGetter(ScheduledStrike::preparation)
         ).apply(i, ScheduledStrike::new));
+    }
+
+    /**
+     * An ICBM still prepared for launch.
+     *
+     * @param missile it lifts off from {@code launchPos}; false: launched “from afar”, never seen
+     * @param paid    its munition is returned if it never leaves
+     * @param detected a player-rule order ({@code strike.NuclearKeys}): lift-off is announced as “launch detected” at this place
+     */
+    public record Preparation(boolean missile, boolean paid, Optional<Vec3> detected) {
+        static final Codec<Preparation> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.BOOL.fieldOf("missile").forGetter(Preparation::missile),
+                Codec.BOOL.optionalFieldOf("paid", false).forGetter(Preparation::paid),
+                Vec3.CODEC.optionalFieldOf("detected").forGetter(Preparation::detected)
+        ).apply(i, Preparation::new));
+    }
+
+    /** Strike {@code old} is now {@code strike} (same number). */
+    public void replace(ScheduledStrike old, ScheduledStrike strike) {
+        int index = scheduled.indexOf(old);
+        if (index >= 0) {
+            scheduled.set(index, strike);
+            setDirty();
+        }
     }
 
     public void commit(ScheduledStrike old, IcbmArrival arrival) {

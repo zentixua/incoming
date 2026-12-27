@@ -19,7 +19,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
     **stem's** dust under a ball that passed over the ground: a column that grows from the ground after the cap, 1.7 times as fast (`CLIMBS`), a sixth of the cap wide (`SLIM`), up to the foot of the bell, whose brown its dust would bleach,
     thinner under a higher burst. Given at the ground alone, it came up as separate puffs in coarse cells;
     the **bell** under the cap, a second, smaller one of the same motion (`bell`): NO₂ of the air round a ball that the ground threw back; none from 1.4 ball radii up (`touches`). Its gas is given up to the cap (`NECK`): on film the neck between them is .8 of the bell across;
-    the **bank** of hot dust heaps round the foot (`bank`), where the wave's own dust is an even sheet.
+    the **bank** of hot dust heaps round the foot (`bank`), one against the next and lower outwards (one alone stood over the wave's dust as a bush), where the wave's own dust is an even sheet.
   - **Light** of the core that the cap rolls round (`Mushroom.shine`): the folds shut it in by some twenty seconds at 15 kt (`OPENS`), or it lights the second cap like another blast. Its colour is of matter no cooler than 2100 K (`ORANGE`, presentation): as cool as the law has it, the slit was dull pink by day where film of Grable has it bright orange, at 12 and 18 s and not at 30.
   - **Water** when the burst is on or low over water: `WaterModel`'s height and width by the law of every water blast
     (`WaterBlast.thrown`).
@@ -38,13 +38,13 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 
 ## The fireball
 - `NukeBall` (law) and `fx/layer/NukePass` (`fx_nuke_ball`, `fx_nuke`): the smooth white ball of the first two seconds or so, then only its light. The cloud is in the engine from the first
-  second, and the ball gives way to it while both are still white (`NukeBall.stands`: `GIVES` .08 to `GIVEN` .21 of the roll-up).
+  second, and the ball gives way to it while both are still white (`NukeBall.stands`: `GIVES` .17 to `GIVEN` .26 of the roll-up: sooner the smoke is not yet hot to its top, and the ball stood as grey glass).
 - **All fire after that is the smoke itself**: the engine's gas shines by the heat it carries (`Mushroom.hot`, `Matter.Event.hot`, `matter/picture.md` "Fire of a great cloud"). So the crust grows where cold air is
   drawn in, the folds let the fire out, and it goes out by mixing; nothing is drawn over the smoke. The gas at first has the temperature `GLOWS`, falls to `EMBERS`, slowly to the fourth second and then fast, and goes out. The bell (`Mushroom.bell`),
   the lower half of the ball that stays behind as the upper one goes up, burns hottest and comes apart latest. By film of Fizeau (11 kt on a tower): white lumps at 2 to 3 s, fire in cells between
   dark smoke at 5, in the cracks at 7, embers at 9, none at 12. A body of fire of its own over the smoke, however it is shaped, reads as a sticker: smooth, with an edge, and it ends at once.
 - A burst counts as one on the ground when its ball touches it (`NuclearWarhead.geometry`): its ball is larger and its clock slower. Compare with film by that law, in the lab too (`LabMushroom`, `surface=`).
-- The stem is strands of dust under every burst near the ground, one on the ground included, .7 of the cap across at 14 s and .4 at 28 (Fizeau). Its cells stay those of the young stem (16 m at 15 kt): in
+- The stem is strands of dust under every burst near the ground, one on the ground included, .7 of the cap across at 14 s and .4 at 28 (Fizeau). Its dust (`STEM`) is no more than hides what is behind the whole stem: were one cell of it enough, its outline would be the steps of the cells and its face flat. So thin it shows the fire at the ball's foot too: white to the ground at 3 s, orange at 5, dark by 7 (Fizeau). Its cells stay those of the young stem (16 m at 15 kt): in
   32 m it was a square tower with one straight line between light and shade. Bent strands were tried: a heap of boulders.
 - Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.bin`, `tools/bake_fx`: Mantaflow hot-gas bubble); it
   follows the rise in ball radii (`surfaceRise`, one pattern for all yields). The bake uses a 1 m sphere: Mantaflow buoyancy

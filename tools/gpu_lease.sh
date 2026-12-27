@@ -59,7 +59,7 @@
 # near the camera took 0.35 GB of VRAM, so VRAM is not the bound; three slots keep three clients' memory ceilings (5 GB
 # each) plus the 4 GB reserve within the laptop's 32 GB beside a build.
 # Files live in XDG_RUNTIME_DIR
-# (tmpfs): reboot clears it. Test: tools/test_gpu_lease.sh (CI).
+# (tmpfs): reboot clears it. Test: tools/test_gpu_lease.sh.
 LEASE=${INCOMING_GPU_LEASE:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/incoming-gpu.lease}
 LEASE_IDLE=${INCOMING_GPU_LEASE_IDLE:-600}
 LEASE_TURN=${INCOMING_GPU_TURN:-1800}

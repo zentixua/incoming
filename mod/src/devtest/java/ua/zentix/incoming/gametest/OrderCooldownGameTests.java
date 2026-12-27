@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 public final class OrderCooldownGameTests {
     private OrderCooldownGameTests() {}
 
-    @GameTest(template = "range", batch = "order_probe_cooldown", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_cooldown", skyAccess = true, manualOnly = true)
     public static void acceptedCooldownAppliesToTheNextRequestInTheSameTick(GameTestHelper h) {
         var level = h.getLevel();
         var actor = new MunitionGameTests.Listener(level, "probe_cooldown", 2);

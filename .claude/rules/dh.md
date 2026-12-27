@@ -19,8 +19,7 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
 ## Distant terrain (`client/map/TerrainTiles`)
 - One distant layer: first working of LSS (`LssTerrain`, while `LSSApi.isServerEnabled()`), Voxy (`VoxyTerrain`), DH
   (`DistantHorizonsTerrain`), else client chunks (`pickFar`, `stack`, test `farSourceOrderForEachPack`). LSS serves no
-  single-player world (only LAN-open via `IntegratedServerLanHook`, or `lss.test.integratedServer` for
-  `tools/client_scenario.sh target-map lss`): single-player uses Voxy. Summary: `TerrainTiles.stats()`.
+  single-player world (only LAN-open via `IntegratedServerLanHook`, or `lss.test.integratedServer`): single-player uses Voxy. Summary: `TerrainTiles.stats()`.
 - LSS (MIT, soft dep `lss`): subscribe `LSSApi.registerColumnConsumer` in `FMLClientSetupEvent`; any subscriber makes
   LSS download even without Voxy. Columns are summarized on `LSS-ColumnProcessor` (`LssColumns.summarize`, canopy down
   to ground via `DustTop.canopy`; old columns lack it until `/lss clearcache`). No exception may escape: LSS would

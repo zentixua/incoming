@@ -228,9 +228,10 @@ The two reviews measured each round. Their findings are why the proposal reads a
 - **Cause:** the ball's true brightness against E_f. Anchored to the ball and the eye. It ends as the ball cools: the
   glow shrinks with brightness, as on the Trinity film (ring at 2 radii 0.3 of the ball at the brightest, 0.02 late).
 - **Change 1, the eye's veiling glare.** It is sized by the ball's real light at the eye × E_f, with the
-  Stiles–Holladay tail (10·E/θ², falling faster beyond 30°) instead of the present 10° cap. It is drawn only outside
-  the ball's disc: the existing rule of the bloom pass, no glow over the glowing body. So the ball's own pixels show
-  the ball and its pattern (`NukeExposureTest.fireballBlindsAndThenKeepsItsPattern`). Its peak stays below the
+  Stiles–Holladay tail (10·E/θ², falling faster beyond 30°) instead of the present 10° cap. It ends under the ball's
+  torn edge, inside its law's radius (ended there, a dark ring stood round the ball): the existing rule of the bloom
+  pass, no glow over the glowing body. So the ball shows its pattern
+  (`NukeExposureTest.fireballBlindsAndThenKeepsItsPattern`). Its peak stays below the
   ball's on-screen value, with the half-step noise the bloom and the smoke veil use against 8-bit rings. By day the ball's
   exposure alone leaves it none from 2 s: while the ball blinds, `NukeExposure.halo` keeps a modest glow (presentation; the
   wide white halo on film is mostly the film's own).
@@ -318,7 +319,7 @@ the air blast, seconds later.
 | 4.5 shadows (follow-up) | flash-mark masks and a height-map march; not built | about 10 s per burst |
 | 4.6 glitter path | a term in the water decal | while the ball shines over water |
 
-Each item is measured on the GPU during implementation; the scene bench runs before the release that ships it.
+Each item is measured on the GPU during implementation (`tools/dev_client.sh probe`).
 
 ## 7. Not proposed, and why
 - Camera shake, sway or tilt at the flash: reality lacks it (section 5).

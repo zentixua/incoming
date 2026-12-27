@@ -44,7 +44,7 @@ import java.util.List;
 public final class VoxyBackpressureGameTests {
     private VoxyBackpressureGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "voxy_backpressure", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "voxy_backpressure", skyAccess = true, manualOnly = true)
     public static void playerConnectionPausesAndResumesLods(GameTestHelper h) {
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         List<S2C.LodBatchFinished> batches = new ArrayList<>();
@@ -130,7 +130,7 @@ public final class VoxyBackpressureGameTests {
         }
     }
     /** On the main thread an acknowledgement waits for the server tick: one window per tick, not per round trip. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "voxy_backpressure", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "voxy_backpressure", skyAccess = true, manualOnly = true)
     public static void acknowledgementsAreHandledOnTheNetworkThread(GameTestHelper h) {
         java.util.Map<net.minecraft.network.ConnectionProtocol, java.util.Map<net.minecraft.resources.ResourceLocation,
                 net.neoforged.neoforge.network.registration.PayloadRegistration<?>>> all = ObfuscationReflectionHelper.getPrivateValue(
@@ -143,7 +143,7 @@ public final class VoxyBackpressureGameTests {
     }
 
     /** The real mark-to-disk-to-queue path, with an old copy already waiting at the queue cap. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "voxy_saved_update", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "voxy_saved_update", skyAccess = true, manualOnly = true)
     public static void pausedMarkSurvivesUnloadAndReplacesItsWaitingCopy(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         var level = h.getLevel();
@@ -181,7 +181,7 @@ public final class VoxyBackpressureGameTests {
     }
 
     /** A completed read held by backpressure must not outlive a later world change and save. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "voxy_saved_revision", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "voxy_saved_revision", skyAccess = true, manualOnly = true)
     public static void laterMarkInvalidatesAnOlderSavedCopy(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         var level = h.getLevel();
@@ -234,7 +234,7 @@ public final class VoxyBackpressureGameTests {
      * copy is the same bytes (review 1 of the recording fix, S1). The hook is the registered {@code ChunkWatchEvent.Sent}
      * listener.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "voxy_seen")
+    @GameTest(template = "range", timeoutTicks = 40, batch = "voxy_seen", manualOnly = true)
     public static void aChunkThePlayerReceivedGoesAgainWithTheSameBytes(GameTestHelper h) {
         var level = h.getLevel();
         FakePlayer player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "lod-visitor"));

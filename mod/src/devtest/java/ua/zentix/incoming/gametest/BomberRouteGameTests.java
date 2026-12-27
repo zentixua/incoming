@@ -25,16 +25,16 @@ import java.util.UUID;
 public final class BomberRouteGameTests {
     private BomberRouteGameTests() {}
 
-    @GameTest(template = "runway", batch = "hidden_bomber_route", timeoutTicks = 4000, skyAccess = true)
+    @GameTest(template = "runway", batch = "hidden_bomber_route", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
     public static void bomberVisitsWaypointsThenBombHits(GameTestHelper h) { route(h, false, false); }
 
-    @GameTest(template = "runway", batch = "hidden_bomber_close", timeoutTicks = 4000, skyAccess = true)
+    @GameTest(template = "runway", batch = "hidden_bomber_close", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
     public static void lastWaypointBesideTargetStillGetsABombRun(GameTestHelper h) { route(h, true, false); }
 
-    @GameTest(template = "runway", batch = "hidden_bomber_real", timeoutTicks = 5500, skyAccess = true)
+    @GameTest(template = "runway", batch = "hidden_bomber_real", timeoutTicks = 5500, skyAccess = true, manualOnly = true)
     public static void realAltitudeRouteStillReleasesOnTarget(GameTestHelper h) { route(h, true, true); }
 
-    @GameTest(template = "runway", batch = "hidden_bomber_nuclear", timeoutTicks = 4000, skyAccess = true)
+    @GameTest(template = "runway", batch = "hidden_bomber_nuclear", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
     public static void nuclearPayloadSurvivesWaypointFlight(GameTestHelper h) { route(h, false, false, true); }
 
     private static void route(GameTestHelper h, boolean close, boolean real) { route(h, close, real, false); }

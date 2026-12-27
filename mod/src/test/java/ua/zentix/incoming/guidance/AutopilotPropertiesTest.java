@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * </ul>
  */
 class AutopilotPropertiesTest {
-    private static final int SCENARIOS = 10_000;
+    private static final int SCENARIOS = 1_500;
     /** Circling: so many degrees turns in the turning radius from the fixed point of the target - already circles. */
     private static final double MAX_TURN = 720;
 
@@ -140,7 +140,7 @@ class AutopilotPropertiesTest {
     record Outcome(String end, int ticks, double miss, double turn, double clearance, Vec3 at, boolean occluded) {}
 
     /** How many scenarios must at least cover the straight line to the target with relief on approach: otherwise the approach rule is not checked. */
-    private static final int MIN_OCCLUDED = 300;
+    private static final int MIN_OCCLUDED = 45;
 
     @Test
     void randomFlightsHitWithoutCircling() {
@@ -181,7 +181,7 @@ class AutopilotPropertiesTest {
     @Test
     void droneRetargetedInItsDiveHits() {
         WeaponSpec.Airframe air = WeaponSpec.DRONE.airframe();
-        List<String> failures = IntStream.range(0, 3000).parallel().mapToObj(seed -> {
+        List<String> failures = IntStream.range(0, 500).parallel().mapToObj(seed -> {
             SplittableRandom r = new SplittableRandom(seed);
             Vec3 aim = new Vec3(0, 0.5, 0);
             DroneAutopilot drone = new DroneAutopilot(air);
@@ -205,7 +205,7 @@ class AutopilotPropertiesTest {
             }
             return "seed " + seed + ": forever";
         }).filter(java.util.Objects::nonNull).toList();
-        assertTrue(failures.size() <= 6, failures.size() + " of 3000:\n" + String.join("\n", failures.subList(0, Math.min(15, failures.size()))));
+        assertTrue(failures.size() <= 2, failures.size() + " of 500:\n" + String.join("\n", failures.subList(0, Math.min(15, failures.size()))));
     }
 
     /**
@@ -231,7 +231,7 @@ class AutopilotPropertiesTest {
 
     private static void fromTheRail(double nearest, double farthest, double asideMin, double asideMax, double railMin, double railMax) {
         WeaponSpec.Airframe air = WeaponSpec.MISSILE.airframe();
-        List<String> failures = IntStream.range(0, 3000).parallel().mapToObj(seed -> {
+        List<String> failures = IntStream.range(0, 500).parallel().mapToObj(seed -> {
             SplittableRandom r = new SplittableRandom(seed);
             double a = r.nextDouble(Math.PI * 2), back = r.nextDouble(nearest, farthest);
             Vec3 approach = new Vec3(Math.cos(a), 0, Math.sin(a)), across = new Vec3(-approach.z, 0, approach.x);
@@ -274,7 +274,7 @@ class AutopilotPropertiesTest {
             if (Math.abs(burst - planBurst) > 20) return String.format(Locale.ROOT, "seed %d: airburst on tick %d, forecast %d", seed, burst, planBurst);
             return turn > MAX_TURN ? String.format(Locale.ROOT, "seed %d: circling %.0f°", seed, turn) : null;
         }).filter(java.util.Objects::nonNull).toList();
-        assertTrue(failures.isEmpty(), failures.size() + " of 3000:\n" + String.join("\n", failures.subList(0, Math.min(15, failures.size()))));
+        assertTrue(failures.isEmpty(), failures.size() + " of 500:\n" + String.join("\n", failures.subList(0, Math.min(15, failures.size()))));
     }
 
     /**

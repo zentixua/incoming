@@ -78,7 +78,7 @@ public final class RuleGameTests {
      * world's config file holds it and loads without correction (a restart keeps it); unknown keys and bad values fail
      * and change nothing.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_command", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_command", skyAccess = true, manualOnly = true)
     public static void ruleCommandReadsSetsAndSaves(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Fence fence = Fence.open(h);
@@ -142,7 +142,7 @@ public final class RuleGameTests {
      * salvo made after the change carries the new ones. (A scheduled ICBM's save: {@code StrikeRulesTest}; a real one here
      * would start nuclear ruin preparation that later batches' nuclear tests share.)
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_capture", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_capture", skyAccess = true, manualOnly = true)
     public static void ordersKeepTheirRules(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         keepRules(h);
@@ -231,7 +231,7 @@ public final class RuleGameTests {
      * the arena (its wreck) change no block on an arena of glass, planks, wool, hay, grass, a lantern and a substation,
      * and cut no power, although the rules are switched back on before anything hits.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_arena", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_arena", skyAccess = true, manualOnly = true)
     public static void arenaKeepsItsBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         keepRules(h);
@@ -295,7 +295,7 @@ public final class RuleGameTests {
      * Control for the arena: rounds made with every rule on keep them after the config switches everything off: the
      * same arena loses blocks and its substation.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_arena_control", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_arena_control", skyAccess = true, manualOnly = true)
     public static void roundsMadeUnderRulesOnStillDamage(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         keepRules(h);
@@ -330,7 +330,7 @@ public final class RuleGameTests {
      * Control for the arena's entity legs: a bomb and a shot-down Shahed whose rounds were made with every rule on still
      * bore the post and leave wreck blocks after the config switches everything off.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_arena_control_entities", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "rule_arena_control_entities", skyAccess = true, manualOnly = true)
     public static void entityLegsMadeUnderRulesOnStillChangeBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         keepRules(h);

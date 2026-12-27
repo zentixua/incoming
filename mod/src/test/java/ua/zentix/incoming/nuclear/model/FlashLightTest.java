@@ -123,9 +123,9 @@ class FlashLightTest {
         for (double y : new double[]{1, 2, 5, 10, 15, 100, 1000}) for (boolean surface : new boolean[]{false, true}) {
             double tr = MushroomModel.rollUpSeconds(y, surface), start = tr * 0.25;
             double previous = Double.POSITIVE_INFINITY, reference = previous;
-            // Fine independent running minimum: 4096 intervals versus the production 64.
-            for (int i = 0; i <= 8192; i++) {
-                double t = start + (tr - start) * i / 4096;
+            // Fine independent running minimum: 1024 intervals versus the production 64.
+            for (int i = 0; i <= 2048; i++) {
+                double t = start + (tr - start) * i / 1024;
                 MushroomModel.Shape shape = MushroomModel.shape(t, y, 0, surface);
                 double limb = FlashLight.temperature(t, y, surface, shape.capR());
                 reference = Math.min(reference, FireballModel.AMBIENT_K

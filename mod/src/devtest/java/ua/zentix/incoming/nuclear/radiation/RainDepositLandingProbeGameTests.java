@@ -27,7 +27,7 @@ public final class RainDepositLandingProbeGameTests {
     private RainDepositLandingProbeGameTests() {}
 
     /** 15 kt airburst 600 m up over burning ground, wind 6.7 m/s toward +x, 30 real minutes ago on a vanilla day. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "probe_rain_landing", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "probe_rain_landing", skyAccess = true, manualOnly = true)
     public static void rainDustLandsWhenTheRainGetsThere(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(SPOT));

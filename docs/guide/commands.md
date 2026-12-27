@@ -40,6 +40,7 @@ another mod's check of an order is carried out on the next tick: it returns 0 an
 | `/incoming nuke [at <x y z>] [kt [air\|ground]] from <x z>` | ICBM from a chosen ground pad (operator only); no waypoints |
 | `/incoming nuke now [at <x y z>] [kt [air\|ground]]` | detonation at once, without a flight (operators only); the ruins of a city were not prepared during a flight, so houses fall later than the wave passes |
 | `… tag <name>` | at the end of any `nuke` command: name a group of orders |
+| `… prep <seconds>` | after the yield: [preparation](nuke.md#how-to-launch) before the ICBM lifts off, 0–3600 s; without it, by yield |
 
 Without a number: the world's `nuclear.default_yield` (15 kt by default). Without a burst mode: ground burst.
 `air` or `ground` only after the number: `/incoming nuke 15 air` selects an air burst.
@@ -52,13 +53,13 @@ Without a number: the world's `nuclear.default_yield` (15 kt by default). Withou
 | `/incoming clear tag <name>` | the same for one group of orders: your own rounds in it, or, for operators and the host, all of them; launchers and past nuclear blasts stay |
 | `/incoming status` | your unfinished orders (operators and the host: everyone's): rounds waiting to launch, in flight and still exploding, and when the last one arrives; below them nuclear blasts whose [ruins are still being applied](nuke.md#saved-ruins-beyond-view-distance) to the saved world, with progress (not counted in the result) |
 | `/incoming status tag <name>`, `status <player>` | one group of orders; one player's orders (operators only) |
-| `/incoming menu` | console |
+| `/incoming menu` | map |
 | `/incoming help` | short help in chat |
 | `/incoming give [players]` | give a Strike Designator (operators only) |
 | `/incoming radiation [player]`, `radiation clear [players]` | radiation dose, clear radiation (operators only) |
 
 For ordinary players, Grad rockets already in flight and released bombs continue to their targets; nuclear orders
-cannot be recalled, including those waiting for a second key.
+cannot be recalled, including those waiting for a second key; only an ICBM still in preparation can.
 
 A tag is one word of up to 32 letters, digits and `_ - . +`; capital letters count. Any number of orders, from any
 player, may share a tag, and it stays with them after a server restart. `status` returns the number of unfinished
@@ -82,7 +83,7 @@ A change applies to orders given after it. Orders already given keep the rules t
 salvo still launching, rounds in flight (also out of sight), a scheduled ICBM, and what a strike that has already hit
 still does (its debris landing, its fuel burning). `nuclear.enabled` is also the off switch for nuclear launches not yet
 under way: switched off, a nuclear order waiting for a second key or its launch site does not leave and its munitions
-come back; an ICBM already flying still arrives. `nuclear.ops_only` and `launch.designator_for_everyone` decide who has
+come back; an ICBM still in preparation is cancelled and returned when its time to lift off comes; one already flying still arrives. `nuclear.ops_only` and `launch.designator_for_everyone` decide who has
 the right to launch, and a nuclear launch waiting for a second key asks its owner's rights again when the key turns
 ([permissions](packs.md#permissions)): a right lost in the meantime cancels it and returns the munitions.
 

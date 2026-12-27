@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.sound;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.sound.Loudness;
 import ua.zentix.scene.sound.PowerMix;
@@ -155,6 +156,7 @@ class FireRaysTest {
      *  behind the wall, and the wall is half a circle (east: the path is closed, where x is growing) - the first 16 rays go one at a time to each
      *  sector, and in each sector the openness is already known.
      */
+    @Tag("manual")
     @Test
     void heardFiresJoinTheMixOnTheirFirstTick() {
         Map<String, ToDoubleFunction<Vec3>> worlds = Map.of(

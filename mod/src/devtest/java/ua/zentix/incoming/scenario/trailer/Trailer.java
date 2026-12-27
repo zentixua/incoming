@@ -25,7 +25,7 @@ import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.aim.Designator;
 import ua.zentix.incoming.client.cam.ProjectileCamera;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
-import ua.zentix.incoming.client.screen.RemoteScreen;
+import ua.zentix.incoming.client.screen.MapScreen;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.CruiseMissileEntity;
@@ -174,7 +174,7 @@ public final class Trailer {
         });
         waitTicks(30);
         shot("remote").length(70).player(t -> new Pose(Vec3.ZERO, yawTo(post, village), 8, 0, 70)).hud()
-                .cue(0, () -> mc.setScreen(new RemoteScreen()))
+                .cue(0, () -> mc.setScreen(new MapScreen()))
                 .cue(69, () -> mc.setScreen(null));
         shot("operator").length(110).camera(() -> {
             Vec3 eye = post.add(0, 1.4, 0);

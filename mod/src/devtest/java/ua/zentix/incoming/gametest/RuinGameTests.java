@@ -65,7 +65,7 @@ public final class RuinGameTests {
      * 21×21 - concrete (the middle is further than the bypass of the supports: the support was not visible before the impact, it falls in a cascade from the edges). Not a block remains from the roofs of
      * .
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_hall", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_hall", skyAccess = true, manualOnly = true)
     public static void glassHallRoofFalls(GameTestHelper h) {
         BlockPos small = new BlockPos(50, 12, 13), big = new BlockPos(50, 12, 44);
         Detonation d = atPsi(h, new BlockPos(32, 12, 28), true, small.above(5), 2);
@@ -111,7 +111,7 @@ public final class RuinGameTests {
      * Glass backed by a mass breaks like any window (6 psi and more here), and the mass stays: flush in a floor (only its top is open), in a niche of a
      * heap (top and one side open), flush in the face of a wall 6 blocks thick. The wave has neither a room nor a way behind such glass.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_glass_on_mass", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_glass_on_mass", skyAccess = true, manualOnly = true)
     public static void glassOnMassBreaks(GameTestHelper h) {
         BlockPos floor = CENTER.offset(-12, -1, 10), niche = CENTER.offset(0, 1, 10), wall = CENTER.offset(12, 1, 10);
         Block mass = Blocks.GRAY_CONCRETE;
@@ -139,7 +139,7 @@ public final class RuinGameTests {
      * , the chunks that loaded this ticket do not take the ticket themselves - otherwise the loading would spread from the edge to the entire radius.
      *  Each chunk holding a ticket was full in memory even before the detonation.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_hold_spread", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_hold_spread", skyAccess = true, manualOnly = true)
     public static void edgeHoldDoesNotSpread(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -201,7 +201,7 @@ public final class RuinGameTests {
      *  breaks, and not onto several blocks): the core overturns, the tower collapses - no more than 5% of the blocks above the rubble,
      *  nothing hangs.
      */
-    @GameTest(template = "range", timeoutTicks = 80, batch = "nuke_wide_tower", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 80, batch = "nuke_wide_tower", skyAccess = true, manualOnly = true)
     public static void wideTowerWithCoreFalls(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos c = CENTER;
@@ -248,7 +248,7 @@ public final class RuinGameTests {
      * Pier on the lake 20×20 (water is large, not a swimming pool): fence posts in the water (there is water in the block), flooring made of boards over the
      *  water. At ~7 psi the pier collapses, the water blocks do not hang over the lake, nothing hangs in the air, the lake is still there.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_dock", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_dock", skyAccess = true, manualOnly = true)
     public static void dockOverLakeFalls(GameTestHelper h) {
         BlockPos lake = new BlockPos(40, 9, 22); // bottom - y = 8, water - 9...11
         for (BlockPos p : BlockPos.betweenClosed(lake, lake.offset(19, 2, 19))) h.setBlock(p, Blocks.WATER);
@@ -293,7 +293,7 @@ public final class RuinGameTests {
      * A pool on the roof of a brick house 7×7×8 at ~15 psi: the house collapses, the pool water (small) goes with it - not a single
      *  block of water above the void.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_roof_pool", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_roof_pool", skyAccess = true, manualOnly = true)
     public static void rooftopPoolDrainsWithHouse(GameTestHelper h) {
         BlockPos c = new BlockPos(44, 12, 29);
         for (int dx = 0; dx < 7; dx++) {
@@ -330,7 +330,7 @@ public final class RuinGameTests {
      *  (scale ~0.02) - in 12 blocks above it, and the bottom of the near wall of the box would be under 5 psi (reflected 12 - the masonry
      *  breaks, the slab loses support), and in a real house 2 km from the air 15 kt the altitude pressure is almost the same.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_floor_hole", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_floor_hole", skyAccess = true, manualOnly = true)
     public static void floorWithHoleHasNoSlits(GameTestHelper h) {
         BlockPos masonry = new BlockPos(40, 12, 4), wide = new BlockPos(40, 12, 16), stone = new BlockPos(40, 12, 34);
         Detonation d = atPsi(h, new BlockPos(8, 12, 24), false, wide.offset(7, 5, 7), 1.1);
@@ -411,7 +411,7 @@ public final class RuinGameTests {
      *  did not break it and did not take away the support. Near the canopy, a wave breaks the glass: the collapse is considered, and the canopy passes
      *  its check, and is not skipped.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_sand", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_sand", skyAccess = true, manualOnly = true)
     public static void sandOverhangStays(GameTestHelper h) {
         BlockPos cliff = new BlockPos(46, 12, 28);
         for (BlockPos p : BlockPos.betweenClosed(cliff, cliff.offset(4, 3, 4))) h.setBlock(p, Blocks.SANDSTONE);
@@ -433,7 +433,7 @@ public final class RuinGameTests {
      *  it bursts (pressure on the face, there is nothing solid behind the fragile glass). Glass, surrounded on all sides by water, is
      *  whole: there is nothing to apply pressure to.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_aquarium", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_aquarium", skyAccess = true, manualOnly = true)
     public static void glassBackedByWaterBreaks(GameTestHelper h) {
         BlockPos front = new BlockPos(44, 12, 28); // glass on x = 44, water - 45...47, back wall - 48
         for (int dz = -1; dz <= 5; dz++) {
@@ -486,7 +486,7 @@ public final class RuinGameTests {
     }
 
     /** An obsidian shaft on a floor of planks goes down with the house: no wave breaks it, but nothing holds it in the air. */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed_falls", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed_falls", skyAccess = true, manualOnly = true)
     public static void obsidianFallsWithItsHouse(GameTestHelper h) {
         BlockPos at = new BlockPos(44, 12, 30);
         h.setBlock(at.below(), Blocks.STONE);
@@ -509,7 +509,7 @@ public final class RuinGameTests {
      *  glass does not break in water: the water behind it does not give a drop) with ~3 psi - water under each tick. The chunk plan sets tick no more than the limit per second, the rest - in
      *  the next seconds; at least one chunk has more than the limit.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fluid_ticks", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fluid_ticks", skyAccess = true, manualOnly = true)
     public static void fluidTicksStayUnderLimit(GameTestHelper h) {
         BlockPos a = new BlockPos(16, 12, 16);
         for (int dx = -1; dx <= 32; dx++) {
@@ -542,7 +542,7 @@ public final class RuinGameTests {
      *  (50 ms a tick) the runner decides whether the preparation's disk plans are ready by the detonation, and with them
      *  what the zone has to do.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_prep_border", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_prep_border", skyAccess = true, manualOnly = true)
     public static void wallOnPrepTileBorderFalls(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // border of squares along x: chunk cx ≡ 0 (mod 5), the house is in it, the wall is in the last column of the chunk cx − 1

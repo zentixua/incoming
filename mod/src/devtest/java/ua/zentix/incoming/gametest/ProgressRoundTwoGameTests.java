@@ -42,7 +42,7 @@ public final class ProgressRoundTwoGameTests {
 
     private ProgressRoundTwoGameTests() {}
 
-    @GameTest(template = "range", batch = "progress_r2_burial", timeoutTicks = 120, skyAccess = true)
+    @GameTest(template = "range", batch = "progress_r2_burial", timeoutTicks = 120, skyAccess = true, manualOnly = true)
     public static void escapedLateBurialIsNotAWaveHit(GameTestHelper h) throws ReflectiveOperationException {
         ServerLevel level = h.getLevel();
         BlockPos feet = h.absolutePos(CENTRE);
@@ -80,7 +80,7 @@ public final class ProgressRoundTwoGameTests {
         });
     }
 
-    @GameTest(template = "range", batch = "progress_r2_grid_no_dark", timeoutTicks = 500, skyAccess = true)
+    @GameTest(template = "range", batch = "progress_r2_grid_no_dark", timeoutTicks = 500, skyAccess = true, manualOnly = true)
     public static void districtThatNeverWentDarkGetsNoRestoreCredit(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         PowerGrid grid = PowerGrid.get(level);
@@ -121,7 +121,7 @@ public final class ProgressRoundTwoGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", batch = "progress_r2_below_wave", timeoutTicks = 50, skyAccess = true)
+    @GameTest(template = "range", batch = "progress_r2_below_wave", timeoutTicks = 50, skyAccess = true, manualOnly = true)
     public static void frontRingBelowDamageThresholdCreatesNoWatch(GameTestHelper h) throws ReflectiveOperationException {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTRE));

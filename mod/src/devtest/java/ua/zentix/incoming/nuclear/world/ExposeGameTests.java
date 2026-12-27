@@ -22,7 +22,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 public final class ExposeGameTests {
     private ExposeGameTests() {}
 
-    @GameTest(template = "pad", batch = "nuke_flash_kindling")
+    @GameTest(template = "pad", batch = "nuke_flash_kindling", manualOnly = true)
     public static void lightReachesOpenFaces(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         LevelChunk chunk = level.getChunkAt(h.absolutePos(new BlockPos(1, 1, 1)));

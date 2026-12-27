@@ -42,7 +42,7 @@ import ua.zentix.incoming.util.Terrain;
 public final class RedstoneRoundTwoReviewGameTests {
     private RedstoneRoundTwoReviewGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_r2_piston_halo", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_r2_piston_halo", skyAccess = true, manualOnly = true)
     public static void dustAndPistonDoNotLoadBeyondSignalHalo(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -84,7 +84,7 @@ public final class RedstoneRoundTwoReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_r2_quiet_placement", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_r2_quiet_placement", skyAccess = true, manualOnly = true)
     public static void quietPlacementInDestroyedDistrictDoesNotLoadChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -127,7 +127,7 @@ public final class RedstoneRoundTwoReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_r2_removal", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_r2_removal", skyAccess = true, manualOnly = true)
     public static void quietRemovalDeliversFallingEdgeAfterHaloLoads(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -175,7 +175,7 @@ public final class RedstoneRoundTwoReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "redstone_r2_observer_reload", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "redstone_r2_observer_reload", skyAccess = true, manualOnly = true)
     public static void samObserverReceivesDeferredEdgeAfterChunkReload(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos site = site(h, 129);

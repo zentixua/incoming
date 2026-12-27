@@ -228,15 +228,16 @@ public final class StrikeService {
     public static Result launchIcbm(ServerLevel level, Target target, Vec3 point, Loadout.Nuke nuke, @Nullable ServerPlayer shooter,
                                     @Nullable UUID owner, @Nullable LaunchOrigin from, int flightTicks, @Nullable RoundRef round) {
         if (shooter != null && shooter.level() != level) shooter = null;
+        int prep = LaunchPreparation.ticks(nuke), eta = prep + flightTicks;
         if (from != null) {
             Vec3 aim = target instanceof Target.Ground ? point : NuclearStrikes.ground(level, point);
             return new Result(NuclearStrikes.launchAt(level, aim, target instanceof Target.Ground, nuke.yieldKt(), nuke.airBurst(),
-                    from, owner, flightTicks, round), flightTicks);
+                    from, owner, flightTicks, prep, round), eta);
         }
         boolean ok = target instanceof Target.Ground
-                ? NuclearStrikes.launch(level, point, true, nuke.yieldKt(), nuke.airBurst(), shooter, flightTicks, round)
-                : NuclearStrikes.launch(level, NuclearStrikes.ground(level, point), false, nuke.yieldKt(), nuke.airBurst(), shooter, flightTicks, round);
-        return new Result(ok, flightTicks);
+                ? NuclearStrikes.launch(level, point, true, nuke.yieldKt(), nuke.airBurst(), shooter, owner, flightTicks, prep, round)
+                : NuclearStrikes.launch(level, NuclearStrikes.ground(level, point), false, nuke.yieldKt(), nuke.airBurst(), shooter, owner, flightTicks, prep, round);
+        return new Result(ok, eta);
     }
 
     /**
@@ -264,7 +265,7 @@ public final class StrikeService {
     }
 
     /** Route length for configured flight time (spec). */
-    private static double pathLength(WeaponType weapon) {
+    static double pathLength(WeaponType weapon) {
         return weapon.spec().airframe().cruiseSpeed() * weapon.spec().route().seconds() * 20;
     }
 
@@ -272,7 +273,7 @@ public final class StrikeService {
      * Final straight leg before target (spec: Shahed 300 blocks, missile 500), always from behind shooter or
      * launch site ({@code stand}; null means neither).
      */
-    private static double entryDistance(WeaponType weapon, Vec3 point, @Nullable Vec3 stand) {
+    static double entryDistance(WeaponType weapon, Vec3 point, @Nullable Vec3 stand) {
         double base = weapon.spec().finalLeg();
         if (stand == null) return base;
         double dx = point.x - stand.x, dz = point.z - stand.z;
@@ -774,11 +775,8 @@ public final class StrikeService {
         };
     }
 
-    /** Above-hotbar line and designator click for launching player: launched weapon and time to impact. */
-    public static void confirm(ServerPlayer player, WeaponType weapon, int etaTicks) {
-        player.displayClientMessage(Component.translatable("incoming.launched." + weapon.getSerializedName(), (etaTicks + 19) / 20,
-                        Component.keybind(Incoming.CAMERA_KEY))
-                .withStyle(ChatFormatting.RED), true);
+    /** Designator click for the launching player; weapon and time to impact stand in their flight list. */
+    public static void confirm(ServerPlayer player, WeaponType weapon) {
         player.playNotifySound(SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.MASTER, 1.0f, weapon.spec().confirmPitch());
     }
 }

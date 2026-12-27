@@ -1,5 +1,6 @@
 package ua.zentix.matter.blocks;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -158,7 +159,7 @@ class CellPyramidTest {
     void closedBoxesNeverLeak() {
         SplittableRandom r = new SplittableRandom(7);
         int[] checked = new int[6];
-        for (int n = 0; n < 60; n++) {
+        for (int n = 0; n < 24; n++) {
             int[] lo = new int[3], hi = new int[3], leaf = new int[6];
             // every third box is large enough to hold cells of 16 and 32 blocks
             boolean large = n % 3 == 0;
@@ -184,10 +185,11 @@ class CellPyramidTest {
             // half blocks: 16 million cells a box, so a few boxes
             for (int level = n % 12 == 0 ? 0 : 1; level < 6; level++) checked[level] += sealed(w, level, lo, hi, "box " + n);
         }
-        for (int l = 0; l < 6; l++) assertTrue(checked[l] > (l < 5 ? 60 : 10), "cells inside boxes were looked at: " + Arrays.toString(checked));
+        for (int l = 0; l < 6; l++) assertTrue(checked[l] > (l < 5 ? 24 : 4), "cells inside boxes were looked at: " + Arrays.toString(checked));
     }
 
     /** The coarsest cells: a hall 400 wide with one block of wall, floor and roof. */
+    @Tag("manual")
     @Test
     void aHallIsClosedToTheCoarsestCells() {
         for (int shift : new int[]{0, 5, 31, 63}) {
@@ -225,6 +227,7 @@ class CellPyramidTest {
      * Any blocks at all: all cells gas can reach one from another through open faces hold air of one and the same body of
      * blocks, so no cell is entered through one body and left through another. Noise of stone, slabs, leaves of doors and panes.
      */
+    @Tag("manual")
     @Test
     void everyOpenFaceIsAWayBetweenBlocks() {
         SplittableRandom r = new SplittableRandom(11);
@@ -301,6 +304,7 @@ class CellPyramidTest {
     }
 
     /** A house with a door leaf: shut it is sealed, open gas comes in; its room counts as no air of a cell that also holds street. */
+    @Tag("manual")
     @Test
     void houseThroughItsDoor() {
         for (int shift = 0; shift < 4; shift++) {

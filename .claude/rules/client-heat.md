@@ -58,7 +58,7 @@ pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_n
   under `SHIFT_MIN` are not taken and unshifted pixels copied by `texelFetch` (else idle nuclear frames blur).
 - Firestorm air (`HeatPass.Frame.storm`): own RG16F (f, f²) map copy, `stormShift` marching the hot layer (≤ 8 cells,
   4 taps a step: a wide read skips fireless steps; llvmpipe's anisotropic read is a point sample), Heskestad plume (`storm*` = `FirePlume`) at share mean(f²)/mean(f); ⚠ height from ground zero's
-  ground. `tools/heat_shimmer_gl.py` (CI).
+  ground. `tools/heat_shimmer_gl.py`.
 - Conventional fronts use the same `front` (`FarBlasts.front`, `nuclear/model/ChemicalFront` table per charge while
   beyond the fireball, thickness `DECAY_SHARE` × t₊·U). Sound and body shove take arrival from the same table
   (`BlastEffects.Timeline.arrivalTicks`): near the charge the front outruns sound.

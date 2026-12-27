@@ -116,6 +116,7 @@ public final class IncomingConfig {
         public final ModConfigSpec.BooleanValue nukeMobRadiation;
         public final ModConfigSpec.BooleanValue nukeBlackRain;
         public final ModConfigSpec.IntValue nukeFlightTime;
+        public final ModConfigSpec.IntValue nukeLaunchPreparation;
         public final ModConfigSpec.BooleanValue nukeFarZone;
         public final ModConfigSpec.IntValue nukeRuinThreads;
         public final ModConfigSpec.IntValue nukeMaxFires;
@@ -199,7 +200,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.designator_for_everyone").define("designator_for_everyone", true);
             mapPlayers = b.comment("The targeting map shows players in the same dimension (within map_range, except invisible players and spectators):",
                             "teammates (/team or a party mod's team) always, others where they were last seen (with sight_rules) or all of them (without).",
-                            "Off: the map does not draw them; the player target list on the console stays.")
+                            "Off: the map does not draw them; they stay targets by name in its right-click menu.")
                     .translation("incoming.config.map_players").define("map_players", true);
             sightRules = b.comment("Spotting: the designator strikes another player or aircraft only if the shooter or their side (/team, FTB Teams, OPAC) sees it now or saw it",
                             "within sight_memory, directly or through their projectile camera; one seen earlier is struck at its last known place.",
@@ -257,6 +258,10 @@ public final class IncomingConfig {
                     .translation("incoming.config.nuke_black_rain").define("black_rain", true);
             nukeFlightTime = b.comment("ICBM flight from launch to detonation, ticks (about 30 minutes in reality). A non-operator strike takes at least 1800 (90 s of alarm).")
                     .translation("incoming.config.nuke_flight_time").defineInRange("flight_time", 1800, 200, 72_000);
+            nukeLaunchPreparation = b.comment("ICBM preparation before lift-off, seconds for each tenfold yield above 15 kt, when the order does not set its own time.",
+                            "110: none up to 15 kt, 90 s at 100 kt, 200 s at 1 Mt. The flight comes after it. 0: launch at once at any yield.")
+                    .translation("incoming.config.nuke_launch_preparation")
+                    .defineInRange("launch_preparation", ua.zentix.incoming.strike.LaunchPreparation.DEFAULT_PER_DECADE, 0, 3600);
             nukeFarZone = b.comment("When players use Distant Horizons: the heavy-damage zone that is not fully generated on disk (the edge of the explored",
                             "world) is generated in the background behind the wave (at most two 5×5 squares at a time), so the ruins are",
                             "visible from afar at once. Off: ruins appear there only when a player gets there.")

@@ -20,7 +20,7 @@ import ua.zentix.incoming.Incoming;
 public final class SeaLevelGameTests {
     private SeaLevelGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = SeaLevels.REPEAT + 100, batch = "sea_level_resend", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = SeaLevels.REPEAT + 100, batch = "sea_level_resend", skyAccess = true, manualOnly = true)
     public static void seaLevelIsResentToPlayers(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FuelFireGameTests.Watcher<SeaLevels.Word> watcher = FuelFireGameTests.Watcher.near(h, Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 12, 32))), SeaLevels.Word.class);

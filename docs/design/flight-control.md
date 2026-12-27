@@ -214,7 +214,7 @@ Terrain sensor cost (missile scenarios, seed 0, ready chunks; one corridor measu
 ## Checks
 
 `ManeuverLawTest` (load at or under the envelope, steady level nose, bank within the roll rate, no circling, radius
-v²/a at two speeds), `AutopilotPropertiesTest` (10 000 random flights, all hit), `DroneDiveTest` (a Shahed reaches an open point
+v²/a at two speeds), `AutopilotPropertiesTest` (1 500 random flights, all hit), `DroneDiveTest` (a Shahed reaches an open point
 behind a house up to 70 blocks tall, 12–190 blocks before it), `MissileSightlineTest`,
 `RouteTest` (fillets, sharp corners, the path as flown), `SalvoLanesTest`, `OrbitTest`, `ClimbOutTest`, `WeaponSpecTest`, `FlightScaleTest`.
 

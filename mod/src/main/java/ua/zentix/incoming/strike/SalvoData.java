@@ -253,8 +253,6 @@ public final class SalvoData extends SavedData {
         get(level).add(salvo);
         ServerPlayer player = salvo.reporter(level);
         if (player != null) {
-            player.sendSystemMessage(Component.translatable("incoming.salvo.started." + weapon.getSerializedName(), count, radius)
-                    .withStyle(ChatFormatting.RED));
             PacketDistributor.sendToPlayer(player, new S2C.SalvoStatus(weapon.id(), 0, count));
         }
     }
@@ -378,7 +376,6 @@ public final class SalvoData extends SavedData {
             ServerPlayer ownerPlayer = reporter(level);
             if (remaining <= 0) {
                 if (ownerPlayer != null) {
-                    ownerPlayer.displayClientMessage(Component.translatable("incoming.salvo.done").withStyle(ChatFormatting.GRAY), true);
                     PacketDistributor.sendToPlayer(ownerPlayer, new S2C.SalvoStatus(weapon.id(), total, total));
                 }
                 if (failed > 0) settle(level, this, level.getServer().getPlayerList().getPlayers(), "salvo launches failed", Outcome.FAILED);
@@ -448,7 +445,11 @@ public final class SalvoData extends SavedData {
             double lane = weapon.spec().lanes().offset(seed, total - remaining, total);
             // One siren per salvo: first projectile enables it when “seen” approaching.
             RoundRef round = order == null ? null : RoundRef.of(order, index, tag, rules);
-            return StrikeService.launch(level, weapon, shot, point, shotYaw, owner, remaining == total, nuke, via, from, lane, round, new StrikeService.Ordered(lastCenter, hangs));
+            StrikeService.Result r = StrikeService.launch(level, weapon, shot, point, shotYaw, owner, remaining == total, nuke, via, from, lane, round,
+                    new StrikeService.Ordered(lastCenter, hangs));
+            // The salvo is done with a prepared ICBM: from here the strike itself carries the payment.
+            if (r.ok() && weapon.spec().launch() == WeaponSpec.Launch.ICBM) ua.zentix.incoming.nuclear.NuclearStrikes.preparing(level, round, owner, paid, null);
+            return r;
         }
 
         /**

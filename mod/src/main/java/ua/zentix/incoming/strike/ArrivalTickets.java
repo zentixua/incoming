@@ -79,7 +79,7 @@ import java.util.UUID;
  * from site) falls below loading then rises again with player tickets while neighbors still generate. Vanilla
  * unload task ({@code ChunkMap.scheduleUnload}) sees {@code getGenerationRefCount() > 0}, requeues itself, and
  * {@code processUnloads} processes it until tick time ends: exactly 50 ms/tick, no time for chunk tasks, so the
- * generation holding it barely progresses (scene bench: 100 Shaheds, camera teleported with salvo, 50 ms/tick for
+ * generation holding it barely progresses (100 Shaheds, camera teleported with salvo, 50 ms/tick for
  * up to a minute; projectiles enter the world at 52–55 s instead of 3–5). Thus a player jump ({@link
  * #onLevelTick}: at world tick end their chunk moved at least {@link #JUMP} chunks and player tickets do not hold
  * the site) places the same arrival ticket on the new chunk before the second stale-ticket purge removes {@code

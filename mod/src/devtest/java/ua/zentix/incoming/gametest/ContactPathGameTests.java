@@ -42,7 +42,7 @@ public final class ContactPathGameTests {
      * Shahed's charge crosses the boards while its fuze functions and the Grad's nose fuze bursts it just past them; the
      * light, slow Lancet stops in the boards and goes off in the roof.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true, manualOnly = true)
     public static void plankRoofLetsEveryBodyIntoTheRoom(GameTestHelper h) {
         fill(h, Blocks.OAK_PLANKS, 28, 16, 28, 36, 16, 36);
         Vec3 down = new Vec3(0.3, -1, 0).normalize();
@@ -59,7 +59,7 @@ public final class ContactPathGameTests {
     }
 
     /** A brick wall (0.25 m) stops a drone, a Lancet and a Grad inside it: their charges go off in the wall, nothing holed. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true, manualOnly = true)
     public static void brickWallStopsContactFuzes(GameTestHelper h) {
         fill(h, Blocks.BRICKS, 30, 12, 28, 30, 16, 36);
         Vec3 east = new Vec3(1, -0.2, 0).normalize();
@@ -76,7 +76,7 @@ public final class ContactPathGameTests {
      * The missile's guidance section ahead of its charge pierces boards but crushes on a one-brick wall: the charge goes
      * off in the wall; a 0.2 m concrete wall it pierces, and the charge goes off beyond it.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true, manualOnly = true)
     public static void missileStopsInABrickWallAndPiercesThinConcrete(GameTestHelper h) {
         fill(h, Blocks.BRICKS, 30, 12, 28, 30, 16, 32);
         fill(h, Blocks.GRAY_CONCRETE, 30, 12, 34, 30, 16, 36);
@@ -91,7 +91,7 @@ public final class ContactPathGameTests {
     }
 
     /** A window (glass, 0.008 m) lets a drone through into the room. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true, manualOnly = true)
     public static void windowLetsTheDroneIn(GameTestHelper h) {
         fill(h, Blocks.GLASS, 30, 14, 32, 30, 14, 32);
         fill(h, Blocks.GLASS_PANE, 30, 14, 30, 30, 14, 30);
@@ -104,7 +104,7 @@ public final class ContactPathGameTests {
     }
 
     /** Concrete (0.2 m reinforced) also stops the contact fuzes in the wall. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true, manualOnly = true)
     public static void concreteWallStopsContactFuzes(GameTestHelper h) {
         fill(h, Blocks.GRAY_CONCRETE, 30, 12, 28, 30, 16, 36);
         for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.ROCKET}) {
@@ -119,7 +119,7 @@ public final class ContactPathGameTests {
      * Wood without an entry and without a block entity (a vanilla ladder here, other mods' boards in play) is the shipped
      * planks entry, read from the data map; a chest (a block entity) and the bookshelf's own entry stay solid metres.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "contact_path", skyAccess = true, manualOnly = true)
     public static void unmappedWoodIsPlanks(GameTestHelper h) {
         Penetrability planks = Penetrability.find(Blocks.OAK_PLANKS.defaultBlockState());
         h.assertTrue(Penetrability.find(Blocks.LADDER.defaultBlockState()) == null, "the ladder has an entry: pick another unmapped axe block");

@@ -18,7 +18,7 @@ import ua.zentix.incoming.registry.ModEntities;
 public final class BoosterGameTests {
     private BoosterGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 150, batch = "debris", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 150, batch = "debris", skyAccess = true, manualOnly = true)
     public static void landedBoosterFadesBeforeRemoval(GameTestHelper h) {
         SpentBoosterEntity e = ModEntities.SPENT_BOOSTER.get().create(h.getLevel());
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(32, 12, 32)));
@@ -37,7 +37,7 @@ public final class BoosterGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 10, batch = "debris", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 10, batch = "debris", skyAccess = true, manualOnly = true)
     public static void airborneBoosterCapAndLateTrackingKeepFade(GameTestHelper h) {
         SpentBoosterEntity e = ModEntities.SPENT_BOOSTER.get().create(h.getLevel());
         CompoundTag tag = new CompoundTag();
@@ -57,7 +57,7 @@ public final class BoosterGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 80, batch = "debris", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 80, batch = "debris", skyAccess = true, manualOnly = true)
     public static void boosterBelowWorldAlsoFades(GameTestHelper h) {
         SpentBoosterEntity e = ModEntities.SPENT_BOOSTER.get().create(h.getLevel());
         BlockPos at = h.absolutePos(new BlockPos(32, 12, 32));

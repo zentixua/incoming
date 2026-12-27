@@ -88,7 +88,7 @@ public final class RecallGameTests {
         h.assertTrue(!theirs.isRemoved() && !otherLauncher.isRemoved() && SalvoData.get(level).remaining(b) == 5, "own Recall affected other owners' strikes");
         h.assertTrue(r.projectiles() == 4 && r.salvos() == 1, "result: " + r);
         h.assertValueEqual(lines, List.of("Stand down — check: self-destructed 1, turned away 1, taken off launchers 1 (launchers 1), "
-                + "off-world 1, salvos 1"), "log line");
+                + "off-world 1, ICBMs on the pad 0, salvos 1"), "log line");
 
         // uncontrollable ones have nothing to turn to: they fly further
         for (StrikeProjectile p : List.of(ModEntities.ROCKET.get().create(level), ModEntities.BUNKER_BUSTER.get().create(level))) {

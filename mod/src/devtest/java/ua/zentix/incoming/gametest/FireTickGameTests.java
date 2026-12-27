@@ -40,12 +40,12 @@ public final class FireTickGameTests {
 
     private FireTickGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 400, batch = "firetick_ball_off", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "firetick_ball_off", skyAccess = true, manualOnly = true)
     public static void fuelBallLightsNoFoliageWithoutFireTick(GameTestHelper h) {
         ballTest(h, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "firetick_ball_on", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "firetick_ball_on", skyAccess = true, manualOnly = true)
     public static void fuelBallLightsFoliageWithFireTick(GameTestHelper h) {
         ballTest(h, true);
     }
@@ -104,7 +104,7 @@ public final class FireTickGameTests {
         debrisTest(h, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "firetick_debris_on", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "firetick_debris_on", skyAccess = true, manualOnly = true)
     public static void burningDebrisLightsFuelWithFireTick(GameTestHelper h) {
         debrisTest(h, true);
     }

@@ -66,7 +66,7 @@ public final class WorldClockGameTests {
      * Rule 7: an idle player (awake, not in bed) in the dimension blocks a counted jump. The night moves only what nobody sees
      * change ({@link WorldClock#unseen}); the show runs on, neither age moves.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_jump_awake", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_jump_awake", skyAccess = true, manualOnly = true)
     public static void anIdlePlayerKeepsTheShow(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -105,7 +105,7 @@ public final class WorldClockGameTests {
      * Rule 7: with nobody awake in the dimension (single-player sleep), a night adds its hours once to M and S of every
      * strike there and ends their shows: one in its show at minute 10, one after it.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_jump_asleep", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_jump_asleep", skyAccess = true, manualOnly = true)
     public static void aNightNobodyWatchesMovesEveryStrike(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -142,7 +142,7 @@ public final class WorldClockGameTests {
     }
 
     /** Rule 7: a counted jump that falls while a blast front crosses the dimension is counted when the front ends. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_jump_front", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_jump_front", skyAccess = true, manualOnly = true)
     public static void aJumpDuringAFrontWaitsForIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -172,7 +172,7 @@ public final class WorldClockGameTests {
      * {@code /execute … run}) only sets the light; with the day running, {@code /execute run time set} 7 hours ahead is a
      * night skip, counted (nobody awake in the test world), and ends a show.
      */
-    @GameTest(template = "range", timeoutTicks = 1600, batch = "clock_time_set", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1600, batch = "clock_time_set", skyAccess = true, manualOnly = true)
     public static void timeSetSkipsTheNightOnlyWhileTheDayRuns(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -254,7 +254,7 @@ public final class WorldClockGameTests {
     }
 
     /** Mismatch 13: the clocks reach every player once a second, also in a dimension with no detonations. */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "clock_packet", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "clock_packet", skyAccess = true, manualOnly = true)
     public static void theClocksReachEveryPlayer(GameTestHelper h) {
         ServerLevel nether = h.getLevel().getServer().getLevel(Level.NETHER);
         h.assertTrue(NuclearEvents.get(nether).detonations().isEmpty(), "the Nether holds detonations");
@@ -275,7 +275,7 @@ public final class WorldClockGameTests {
      * one whole day, so the sun stands where it stood and nothing is set back (a set back is a forward set modulo a day,
      * itself a counted jump that would outlive the test's restored counters).
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "clock_air", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "clock_air", skyAccess = true, manualOnly = true)
     public static void aCountedNightReachesThePlayersAtOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();

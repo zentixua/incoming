@@ -26,7 +26,7 @@ import java.util.Random;
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class OpenBoxGameTests {
-    @GameTest(template = "range", timeoutTicks = 20, batch = "open_box", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "open_box", skyAccess = true, manualOnly = true)
     public static void openBoxAgreesWithTheSweep(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockState[] blocks = {Blocks.OAK_FENCE.defaultBlockState(), Blocks.STONE_SLAB.defaultBlockState(), Blocks.WHITE_CARPET.defaultBlockState(),

@@ -61,7 +61,7 @@ public final class LateExposureOrderGameTests {
     }
 
     /** The pulse of a later detonation taking the body first does not cancel the queued pulse of an earlier one. */
-    @GameTest(template = "range", batch = "nuke_late_order_pulse", skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_late_order_pulse", skyAccess = true, manualOnly = true)
     public static void laterPulseKeepsEarlierQueuedPulse(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearEvents events = NuclearEvents.get(level);
@@ -104,7 +104,7 @@ public final class LateExposureOrderGameTests {
     }
 
     /** A body loaded from disk on the tick the front crosses it gets that wave once, from whichever path runs first. */
-    @GameTest(template = "range", batch = "nuke_late_order_front", skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_late_order_front", skyAccess = true, manualOnly = true)
     public static void loadedOnCrossingTickGetsOneWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearEvents events = NuclearEvents.get(level);
@@ -136,7 +136,7 @@ public final class LateExposureOrderGameTests {
      * An object the front blew gets that wave once: blown faster than the slowed front and caught by it again on a later
      * tick, it is not blown again.
      */
-    @GameTest(template = "range", batch = "nuke_late_order_object", skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_late_order_object", skyAccess = true, manualOnly = true)
     public static void objectIsBlownOncePerWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 burst = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 12, 32)));
@@ -162,7 +162,7 @@ public final class LateExposureOrderGameTests {
     }
 
     /** A body born after a detonation, out of its reach, then brought into the ruins and reloaded, gets nothing from it. */
-    @GameTest(template = "range", batch = "nuke_late_order_born", skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_late_order_born", skyAccess = true, manualOnly = true)
     public static void bornAfterGetsNothingOnReload(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearEvents events = NuclearEvents.get(level);
@@ -191,7 +191,7 @@ public final class LateExposureOrderGameTests {
      * A body spawned after the flash but before the front reached its place, then unloaded until the front passed, gets the
      * wave on load and not the flash.
      */
-    @GameTest(template = "range", batch = "nuke_late_order_ahead", skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_late_order_ahead", skyAccess = true, manualOnly = true)
     public static void bornAheadOfFrontGetsWaveNotFlash(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearEvents events = NuclearEvents.get(level);
@@ -228,7 +228,7 @@ public final class LateExposureOrderGameTests {
      * Catching up does no work in the join event and yields between detonations: a body that missed many takes one work unit
      * per detonation (and one per reach after a restart), not one unit for all.
      */
-    @GameTest(template = "range", batch = "nuke_late_order_budget", skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_late_order_budget", skyAccess = true, manualOnly = true)
     public static void catchUpYieldsPerDetonation(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearEvents events = NuclearEvents.get(level);

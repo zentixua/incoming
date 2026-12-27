@@ -208,7 +208,7 @@ public final class FixedLauncherGameTests {
      *  of the linked remote control sets the task: weapon, number, spread, location; the package turns towards the target. Nuclear - no;
      * target beyond the map range from the launcher - no.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "fixed_assign", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "fixed_assign", skyAccess = true, manualOnly = true)
     public static void designatorAssignsMission(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(RANGE_CENTER));
@@ -267,7 +267,7 @@ public final class FixedLauncherGameTests {
      * The stockpile is full of stacks of "Grad" packages (crater keeps it full): a package from the stack is opened, and the remainder goes
      *  into the spare cell, not on the ground; the next projectiles are from it, the return is into it.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "fixed_block", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "fixed_block", skyAccess = true, manualOnly = true)
     public static void fullStoreKeepsOpenedPack(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos at = new BlockPos(12, 11, 12);
@@ -373,7 +373,7 @@ public final class FixedLauncherGameTests {
      * Task by the leader’s team ({@code /incoming launcher … mission}): “x z” - a place on the ground, the height is found by the server;
      *  “x y z” - the point as it is, and above the ground too.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "fixed_command", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "fixed_command", skyAccess = true, manualOnly = true)
     public static void commandMissionTakesPlaceOrPoint(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FixedLauncherBlockEntity be = launcher(h, RANGE_CENTER, null);

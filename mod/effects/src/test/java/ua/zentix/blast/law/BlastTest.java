@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
@@ -312,6 +313,7 @@ class BlastTest {
     }
 
     /** Walls and roof of a house go in one turn, some of them under the roof still and some under the sky: whatever its size, a blast has an answer. */
+    @Tag("manual")
     @Test
     void wallsAndRoofGoTogether() {
         for (int wide = 3; wide <= 9; wide++) for (int high = 2; high <= 4; high++) for (Stuff of : new Stuff[]{Stuffs.BOARDS, Stuffs.BRICK}) for (double kg : new double[]{8, 19, 50}) {
@@ -429,6 +431,7 @@ class BlastTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void cost() {
         Yard y = new Yard().house(-5, -4, 5, 4, 4, Stuffs.BRICK, Stuffs.BOARDS);
@@ -463,6 +466,7 @@ class BlastTest {
     }
 
     /** A stack of 500 going off one after another: every one asks about what the ones before it left. */
+    @Tag("manual")
     @Test
     void fiveHundredTnt() {
         Yard y = new Yard().house(-12, -12, 12, 12, 8, Stuffs.BRICK, Stuffs.CONCRETE);

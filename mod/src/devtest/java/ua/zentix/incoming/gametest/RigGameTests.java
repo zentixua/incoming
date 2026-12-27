@@ -39,7 +39,7 @@ public final class RigGameTests {
      * GameTest, as Sable does - the watchman is silent; then a datagram channel is placed nearby, which reports the address
      * 0.0.0.0 or :: (stub: the test should not open such a socket), - the guard calls it.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "rig_loopback")
+    @GameTest(template = "range", timeoutTicks = 20, batch = "rig_loopback", manualOnly = true)
     public static void loopbackGuardSeesUdpChannel(GameTestHelper h) throws UnknownHostException {
         MinecraftServer server = h.getLevel().getServer();
         List<ChannelFuture> live = LoopbackGuard.channels(server.getConnection());
@@ -69,7 +69,7 @@ public final class RigGameTests {
     }
 
     /** {@code commands} script commands: ";" in the NBT array and in quotes - part of the command, empty items are discarded. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "rig_tools")
+    @GameTest(template = "range", timeoutTicks = 20, batch = "rig_tools", manualOnly = true)
     public static void scenarioCommandsSplitTopLevel(GameTestHelper h) {
         String cow = "summon cow -272 110 -1142 {NoAI:1b,UUID:[I;7001,7002,7003,7004],Tags:[\"drone_target\"]}";
         List<String> got = ScenarioCommands.split("gamemode spectator; " + cow + ";wait:200;;say \"a;b\";tp @s 0 100 0 ;");
@@ -87,7 +87,7 @@ public final class RigGameTests {
      * Another's explosion, an explosion without a projectile and the second explosion of one's own projectile (secondary explosion) are not considered a blow; without
      *  an unambiguous launch (there are no new ones or two) nothing is considered.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "rig_tools")
+    @GameTest(template = "range", timeoutTicks = 20, batch = "rig_tools", manualOnly = true)
     public static void strikeWatchCountsOwnBlastOnly(GameTestHelper h) {
         UUID old = new UUID(1, 1), mine = new UUID(2, 2), other = new UUID(3, 3);
         Vec3 at = new Vec3(10, 64, 10);

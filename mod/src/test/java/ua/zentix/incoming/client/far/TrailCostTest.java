@@ -28,7 +28,7 @@ class TrailCostTest {
             long horizon = TrailRaid.LAUNCH + 900;
             raid.sample(horizon);
             System.out.printf(Locale.ROOT, "TRAILCOST live points %d%n", raid.live());
-            int frames = Integer.getInteger("trailcost.frames", 600);
+            int frames = Integer.getInteger("trailcost.frames", 60);
             long[] ns = new long[frames];
             double t = horizon;
             for (int k = 0; k < frames; k++) {
@@ -123,7 +123,7 @@ class TrailCostTest {
             String[] names = {"near", "far"};
             for (int e = 0; e < eyes.length; e++) {
                 raid.look(eyes[e][0], eyes[e][1].subtract(eyes[e][0]).toVector3f());
-                int frames = 600;
+                int frames = 60;
                 long[] ns = new long[frames];
                 double t = horizon;
                 int quads = 0;

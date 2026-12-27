@@ -1,41 +1,13 @@
-# Sandbox: options, commands, how it works
+# Sandbox: words and how takes work
 
-An MDG dev client with `devtest` (like JEI's `clientGameTest`) in a flat world; custom parts are only frame-to-file at
-a specified tick and chatless commands (NeoForge has no screenshot client tests, NeoForge #3624). It gives frames/WAV
-at exact effect seconds and before/after against the PR's base; a look on a real map is the dev client's (skill `client-runs`).
-Pitfalls: `.claude/rules/client-scenario.md`.
+Start, stop and options: the header of `tools/sandbox.sh`. Pitfalls: `.claude/rules/client-scenario.md`.
 
-## Start, stop, check
-- `tools/sandbox.sh start [shaders] [dh] [gpu]`: vanilla (shared GPU slot or CPU, skill `client-runs`, "Vanilla rendering") unless
-  `shaders`, `dh` or `gpu`. Incoming alone, or the mods of `--mods` and `--jars` (sable-companion alongside: not embedded in dev); `shaders` adds
-  Sodium/Iris/the host shaderpack from the instance, `dh` Distant Horizons; `sodium` Sodium without a pack. Flat world
-  (`Sandbox`: bedrock, stone, dirt, grass, grass top y 64; noon, no weather/mobs; the same world every launch),
-  headless in nested KWin, as a laptop job (unit `incoming-job-sandbox-<tree_id>`). Own `run/sandbox`: installs no mods
-  into the pack.
-- It lives until `stop` or `INCOMING_SANDBOX_IDLE` seconds (1800; 0 never) without a command (`fx`/`swap` mark
-  `fx/active`); in GPU mode also until Artem's game starts (`fx/stopped` says which). Other jobs cannot stop it; a
-  session restarts its own sandbox without waiting.
-- GPU mode takes the session's GPU lease before building (`--wait` joins the queue; refusals and queue: `rigs.md`).
-  Finish visuals with `stop`, then `tools/gpu_lease.sh release`; otherwise the lease expires after 10 idle minutes. A
-  failed startup releases a newly acquired lease.
-- Matter engine: `INCOMING_MATTER=exact`, the default where there is no GPU (every step is taken before the frame, and GL state left changed after the
-  pass is an ERROR line); `INCOMING_MATTER_BRICKS=<n>` instead of the setting's, `INCOMING_MATTER_CLEAN=<s>` of clean air before
-  its memory goes. A frozen moment (`server tick freeze`, then `cam`, `time`, `pane`, `snap`) gives many frames of one cloud:
-  on llvmpipe a step costs 1.5-6 s, a standing frame .2 s.
-- `INCOMING_CPU_ONLY=1` also takes `shaders` and `dh` on the CPU (a look at the picture, never at its cost; 0.5-2 s a frame);
-  `INCOMING_SANDBOX_START=<s>` is the limit of a start (300). A cloud container has no instance: `MC_DIR=<dir>` with `mods`,
-  `shaderpacks` and `config/iris.properties` (`shaderPack=…`).
-  Photon 1.4 does not link on llvmpipe (32 KB of shared memory), and Iris then goes on without a pack, said only in the log: in a copy of the pack halve the samples of
-  `program/d4a_generate_sky_sh.csh` (256 to 128 in three places, and drop its first `PARALLEL_REDUCTION_ITER`).
-- `tools/sandbox.sh check` (CI "Песочница"): the same vanilla client on a CPU display in its own shell, waits for the
-  world (`INCOMING_SANDBOX_CHECK_LIMIT`, 900 s), takes one `blast drone` frame and stops; refused while this tree's
-  sandbox runs. Laptop warm: build 5 s, world 69 s, done in 84 s (CI: 68, 105, 196 s). That it catches a holder calling
-  Sable: `tools/probes/sandbox-check-catches-holder.sh` (by hand, two starts). Without a client: `tools/test_sandbox.sh`.
-- `tools/sandbox.sh jbr` installs JetBrains Runtime to the main tree's `mod/run/jbr`; `start` selects it and adds
-  `-XX:+AllowEnhancedClassRedefinition` only when the selected JVM supports it.
-- Timings (laptop): start 19–24 s (build 5–8 s, JVM to world 13–15 s), with Iris/shaderpack 39 s; a method-body or
-  shader edit to the frame at effect second 3 takes 10 s, with Iris too. 4-CPU cloud container: start 116 s cold, 40 s
-  warm, a `real bunker town 1` shot with two frames and sound 134 s.
+- It lives until `stop` or `INCOMING_SANDBOX_IDLE` seconds (1800) without a command; on the card also until Artem's game starts.
+- Without a card the matter engine runs `INCOMING_MATTER=exact`: every step is taken before the frame. A frozen moment (`server tick
+  freeze`, then `cam`, `time`, `pane`, `snap`) gives many frames of one cloud: a step costs seconds on the CPU, a standing frame 0.2 s.
+- `INCOMING_CPU_ONLY=1` draws `shaders` and `dh` on the CPU, for the picture only. Photon does not link there as it is (32 KB of shared
+  memory) and Iris then goes on without a pack, said only in the log: give a copy with halved samples in
+  `program/d4a_generate_sky_sh.csh` through `INCOMING_SHADERPACK`.
 
 ## Commands
 `tools/sandbox.sh fx '<command>'` (a file in `run/sandbox/fx/inbox`, result `*.done`) or `/fx …` in chat; the lists with
@@ -51,7 +23,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   new place, from the scene's own eye (`cam`: the sandbox camera): the libraries' look loop with hot swap, sound and the card.
 - `raid [count] [radius] [seconds-between] [weapon] [water]`: that many packets (default 16 Shaheds over 45 s within
   120 m), a frame inside many strikes' smoke; `water` uses the pond like `blast` (Grad water salvo, scene `grad-day`:
-  `raid 12 15 1 rocket water`, `--cam '30 14 0 6'`). `SANDBOX shot` logs fps, layer GPU time
+  `raid 12 15 1 rocket water`, `--cam '30 14 0 6'`). The log line `SANDBOX shot` gives fps, layer GPU time
   (`FxLayer.describeTiming`), smoke fill (`FarRenderer.describeSmoke`).
 - `real <weapon> [deck|concrete <m> | paved | sealed | on <block>]`: a real warhead explosion (`Warheads.detonate`) on untouched
   ground each time (320-block +X steps; other effects return to the original point). `deck`: bridge centre, a stone
@@ -69,7 +41,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   waves, a nuke into old haze). `nuke <kt> … near [m] [dry]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
 - `airburst`: SAM burst 30 m above the point. `sam`: a loaded SAM at the point and a Shahed from 1400 blocks north
-  through it (like probe `sam-side`), time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
+  through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
   follows it); starts at gameTime 6000 (same air for branch comparisons, time of day unchanged); `clear` removes it.
 - `launch` / `flight <weapon> [from]`: a real launch (`/incoming salvo … from`; a final `own` launches on the player's
   behalf: own projectiles, screen list and markers), time from first projectile motion or nearest approach to the point
@@ -105,7 +77,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   body/neck lean with `cam … 1.62 …`, then `wait 10` to land; in flight only impact tremor shows); `weather
   clear|rain` (then `wait 40` for client rain/humidity); `overlay on` (model values over the frame: effect time,
   distance, last and distant explosions, ear sound with pressure/echo/hearing, fires, `describe` lines of the same
-  classes as `SCENARIO`; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
+  classes as the log; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
   `NukeDust.describe`); `clear` removes everything (each part its own: Incoming's `IncomingClient.resetSession`, like a world exit).
 - `air standard|light|<tick> [real]`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
   standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed. `real`: server strikes and launches
@@ -113,21 +85,20 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
 - `server <command>`: a server command as the console gives it (`tick freeze`, `tick rate 5`, `execute in
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
   and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
-  `feed on|off` (start with `INCOMING_VISTA=1`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
-- `diag <key>=<value>`: one diagnostic, as the scenario's `diag:` step (`DiagSteps`: `log=N`, `ground=`, `f3=0|1`, `key=…`).
+  `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
+- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `ground=`, `f3=0|1`, `key=…`).
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
-The `debris` scene without a new client (`dry`: savanna site): at a fresh location a stone-brick house with glass panes
+At a fresh location a stone-brick house with glass panes
 and a plank roof, a glass-windowed plank house (dry fuel behind north windows, hay bales outside: `IncomingPart.furnish`),
-three oaks (`ClientScenario.debrisEvents` layout); the burst `m` north (default 2000). Effect time (`--at`) is front
+three oaks  (`dry`: a savanna site); the burst `m` north (default 2000). Effect time (`--at`) is front
 arrival at the houses by the client detonation clock; frames from −10 s are allowed. Camera `--cam '60 15 0 5'`. The
-wave is the scenarios' (sound-speed scale 1.0 via `TestScale`): a 15 kt front reaches houses 2 km away in ~4 game
+wave goes at the speed of sound (`TestScale`): a 15 kt front reaches houses 2 km away in ~4 game
 seconds, the whole scene ~6 (the epicentre ground loads at once, so the detonation comes on the command's tick, not
 deferred). Same blocks break in the same wind each run: threshold scatter (`BlockResponse.jitterAt`)
 cancels the location shift (x k·2¹⁶, z k·2¹⁰ in `Long.hashCode(BlockPos.asLong())`), detonation ID 9000, detonation game
 time 6000 (`Wind.at`; the world clock is rewound, so earlier block ticks wait longer: `clear` removes them). Trail noise
-and debris sampling still differ, as between scenario runs. Unlike the full scenario: regular block canopies, flat
-grass ground.
+and debris sampling still differ.
 
 ## Flash fixture: `nuke <kt> camera open|sealed|window|torch`
 An isolated client flash fixture with a detonation-relative clock and visible HUD. 1000 kt: 4550 m, HOB 2400 m; other
@@ -152,21 +123,8 @@ before the take moves on, so files are whole when `shot`/`fx` returns.
 - `shots` takes a time of day per frame (`<seconds>@<day time>`, e.g. `130@12500,130.5@12550`): a dusk strip in one
   take.
 - A take without frames (`shots <name> none… <s>`, and a slowed shot's separate sound take) runs in a 160×90 window at
-  20 fps (`Sandbox.quiet`: `glfwRestoreWindow` first, since the nested compositor keeps a maximized window's size; a
-  frame take's `ok armed` and the sound take's result wait until the frame is its size again; a failed command after
-  `shots` drops the armed take and restores it). Sound does not depend on it: OpenAL mixes in its own thread and a voice
-  later than 30 ms seeks to its offset (`OwnSources`). A 40 s `real missile` take: llvmpipe CPU 222–249 s → 47 s, the
-  same 45 s wall, per-second levels within 1 dB, bands within 0.13 dB, onset within 12 ms; on the GPU 73 → 20 s.
+  20 fps (`Sandbox.quiet`): a tenth of the CPU, the same sound.
 - A slowed take's sound is not real time: `shot` records sound in a second take of the same effect at 20 ticks/s from
   the first frame's second (`shots .wav-<name>-XXXXXX none@<s> <wav>`), cuts the WAV and writes its timing into
   `capture.json` (`audio.take`); the deadline grows by 20 s per game second.
 
-## Hot replacement
-Agent `ua.zentix.hotswap.HotswapAgent` (source set `src/sandboxAgent`, not in the jar) watches
-`build/classes/java/*` of the mods it runs, of the libraries and of the sandbox itself and replaces loaded classes once Gradle finishes writing (`fx/hotswap` number and
-result). `swap` also reloads resources like F3+T (`fx reload`): shaders, textures, sounds, language; the sound engine
-restarts (`OwnSources` forgotten, `audio.wav` restarted). `reload` ends when the loading screen is gone and the pause
-has ended. Without restart: method bodies, their numbers and javac-inlined constants, new classes. `restart` (~20 s)
-for a new field/method/lambda, a changed signature (`fx/hotswap` "fail", code 3), static initializers, registrations
-(particles, sounds, packets, commands), mixins, AT, settings. JetBrains Runtime allows new fields/methods/lambdas, but
-new static fields stay zero/null and initializers do not run: `restart` there too.

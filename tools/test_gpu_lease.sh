@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPU lease checks (CI, "Остановка проверок"): one session holds the GPU; another is refused with its owner and
+# GPU lease checks (by hand): one session holds the GPU; another is refused with its owner and
 # start time, or waits with --wait; the owner reacquires without waiting; abandoned leases expire; another session cannot
 # renew or release it; owner comes from the tree; laptop_job.sh --gpu and sandbox.sh start from another session refuse before
 # starting anything; jobs without GPU take no lease; a client without a lock (pre-lease script) also means a busy
@@ -95,7 +95,7 @@ wait $c; sleep 1.5
 gpu_client_busy >/dev/null && bad "client lock remains after exit" || ok "client exited, lock is free"
 seen1=$(cut -f4 "$INCOMING_GPU_LEASE"); sleep 2
 [ "$(cut -f4 "$INCOMING_GPU_LEASE")" = "$seen1" ] && ok "renewal stopped after client exit" || bad "renewal lives after client exit"
-# Clients within one job (scene bench, multiplayer, --gpu job client): the job holds the lock; descendant clients do not
+# Clients within one job (multiplayer, --gpu job client): the job holds the lock; descendant clients do not
 # refuse, with inherited fd 199 or without it (Python close_fds); unrelated processes refuse
 ( source "$ROOT/tools/gpu_lease.sh"; gpu_client_hold SH /x/wt-SH "bench" || exit 9
   bash -c 'source "$1/tools/gpu_lease.sh"; gpu_client_hold SH /x/wt-SH "bench client"' _ "$ROOT" || exit 8
@@ -432,6 +432,4 @@ out=$( PATH="$tmp/lost:$PATH"; gpu_client_hold LOST /x/wt-LOST "lost client" 2>&
 [[ $out == *"GPU lost"*"rc=69 fd=closed"* ]] && ok "gpu_client_hold on a lost GPU: 69, no lock" || bad "gpu_client_hold lost: $out"
 out=$(PATH="$tmp/lost:$PATH" INCOMING_GPU_OWNER=LOST "$ROOT/tools/laptop_job.sh" --gpu lostjob -- true 2>&1); rc=$?
 [ $rc = 69 ] && [[ $out == *"GPU lost"* ]] && ok "laptop_job --gpu on a lost GPU: 69" || bad "laptop_job lost: $rc $out"
-out=$(PATH="$tmp/lost:$PATH" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import stand; stand.log = lambda m: None; print(stand.shoot(None, "none", None, None, None, None, "t"))' "$ROOT/tools/stand" 2>&1)
-[ "$out" = "(69, 0.0)" ] && ok "bench client on a lost GPU: 69 before launch" || bad "stand.shoot lost: $out"
 exit $fail

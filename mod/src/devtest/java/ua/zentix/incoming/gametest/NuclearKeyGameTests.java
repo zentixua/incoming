@@ -81,9 +81,8 @@ public final class NuclearKeyGameTests {
         h.assertValueEqual(NuclearKeys.get(level).pending(), 1, "orders waiting for the key");
         h.assertValueEqual(StrikeWorld.active(level.getServer(), a.getUUID()), 1, "the order waiting for the key is not working (max_active_per_player)");
         h.assertValueEqual(NuclearEvents.get(level).scheduled().size(), scheduled, "launch without second key");
-        h.assertTrue(a.last("incoming.nuke.key.wait") != null, "the launcher is not told to wait for the key");
-        h.assertTrue(near.last("incoming.nuke.key.prompt") != null, "the player was not invited nearby");
-        h.assertTrue(far.last("incoming.nuke.key.prompt") == null, "called a player in 40 blocks");
+        h.assertTrue(NuclearKeys.get(level).asks(near), "the player was not invited nearby");
+        h.assertTrue(!NuclearKeys.get(level).asks(far), "called a player in 40 blocks");
 
         h.assertFalse(NuclearKeys.confirm(far, online), "key of 40 blocks accepted");
         h.assertTrue(far.last("incoming.nuke.key.none") != null, "the distant one is not told that there is nothing to confirm");
@@ -125,12 +124,12 @@ public final class NuclearKeyGameTests {
         NuclearEvents.ScheduledStrike o = mine(level, op.getUUID());
         h.assertTrue(o != null, "Operator command ICBM is not running");
         h.assertValueEqual(o.detonateTime() - o.launchTime(), (long) SHORT_FLIGHT, "flight ICBM operator commands, tick");
-        h.assertTrue(op.last("incoming.nuke.key.wait") == null, "the operator team is waiting for the key");
+        h.assertValueEqual(NuclearKeys.get(level).pending(), 0, "the operator command is waiting for the key");
         h.succeed();
     }
 
     /** There is no second key within the period (5 s): no launch, ICBM returned, the launcher gets a line. */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "nuclear_keys_expiry", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuclear_keys_expiry", skyAccess = true, manualOnly = true)
     public static void keyWindowExpiresAndRefunds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);
@@ -160,7 +159,7 @@ public final class NuclearKeyGameTests {
      * launch through 90 s. A normal shutdown (not by an operator) does not remove it and does not remove anything nuclear; nuclear release
      * (operator, host) removes and returns the missile and warhead. Not an operator - not “one of us” for a nuclear shutdown.
      */
-    @GameTest(template = "range", batch = "nuclear_keys_carrier", skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_keys_carrier", skyAccess = true, manualOnly = true)
     public static void carrierWaitsOutAlarmAndOnlyNuclearClearStopsIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);

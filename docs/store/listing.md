@@ -94,9 +94,9 @@ and dusk nuclear animations also appear in the page bodies.
 | `docs/guide/img/weapon-grad.jpg` | Grad MLRS | Ready for a rocket salvo. |
 | `docs/guide/img/weapon-b2.jpg` | B-2 bomber | On its way to drop a bunker buster. |
 | `docs/guide/img/weapon-icbm.jpg` | ICBM ascent | A ballistic missile in flight. |
-| `docs/guide/img/remote.png` | Designator console | Shift+RMB with the designator: weapon, count, spread, target and fire. |
-| `docs/guide/img/scope.png` | Binocular targeting | Aim at anything you can see. |
-| `docs/guide/img/map.png` | Targeting map | Choose a target on the city map. |
+| `docs/guide/img/scope.jpg` | Binocular targeting | Aim at anything you can see. |
+| `docs/guide/img/map.png` | The map | Weapon, count, target and route on one map. |
+| `docs/guide/img/remote-nuke.png` | Nuclear strike on the map | How far it reaches and where the fallout goes. |
 
 The factory and nuclear scenes were recorded with Incoming 3.10.1 on copies of Project Zearth and Newisle.
 Other instructional captures retain their Incoming 3.10.0 sources. Motion clips use Flashback exports at 30 fps. Most stills are native export frames or plain F2 screenshots at 1920×1080 with Complementary Unbound.
@@ -135,7 +135,7 @@ disabled without its token; `draft` requires Modrinth, and every mode requires a
 
 The version input selects an existing GitHub release without `v`; empty means latest. The release and jar uploader
 must be GitHub Actions, and the resolved tag commit must match the release's pinned target SHA. A completed,
-successful `build.yml` release dispatch for that exact commit must have successful `Итог` and `Релиз` jobs. The
+successful `release.yml` run (`build.yml` on the 3.15 branch) for that exact commit must have a successful `Релиз` job. The
 publication and asset-upload timestamps must fall within that release job. The downloaded jar must match its release
 SHA256 digest, embedded version and the jar inside that run's `incoming-jar` artifact; the artifact archive digest
 and run/commit association are also checked. Hand-made releases, replaced jars, moved tags, and missing or expired
