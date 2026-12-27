@@ -77,6 +77,8 @@ const float FULL = 3.;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over.
 const float SUNNY = .78, OPEN = .65, WITHIN = .7;
+// presentation: what in the shade is turned to the sky has up to so much more of its light: dark smoke there was darker than the air before it is light, its knobs were lost and the face was flat
+const float SHADED = 2.4;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
 vec3 within(int b, bool walls, vec3 c, out bool apart) {
@@ -342,7 +344,7 @@ void main() {
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
 #endif
 #ifdef VAST
-            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); gl *= mix(1., WITHIN, vast_);
+            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
