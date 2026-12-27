@@ -155,7 +155,7 @@ class FlashAftermathClockTest {
         when(level.getHeight(any(), anyInt(), anyInt())).thenReturn(65);
         when(level.getBlockState(any(BlockPos.class))).thenAnswer(call -> {
             BlockPos pos = call.getArgument(0);
-            return pos.getY() == 64 && pos.getX() >= 96 && pos.getX() < 108 && pos.getZ() >= 0 && pos.getZ() < 12
+            return pos.getY() == 64 && pos.getX() >= 96 && pos.getX() < 102 && pos.getZ() >= 0 && pos.getZ() < 6
                     ? Blocks.HAY_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState();
         });
 
@@ -180,9 +180,9 @@ class FlashAftermathClockTest {
         }
     }
 
-    /** Pick a seed with an upward face in hay cell (8, 0), which is in the first probe batch. */
+    /** Pick a seed with an upward face in hay cell (16, 0), which is in the first probe batch. */
     private static long hayRoofSeed() {
-        long cell = 8L << 32;
+        long cell = 16L << 32;
         for (long seed = 0; ; seed++) {
             RandomSource random = RandomSource.create(seed ^ 0x5307E ^ cell * 0x9E3779B97F4A7C15L);
             random.nextDouble();

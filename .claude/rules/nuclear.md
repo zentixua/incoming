@@ -60,7 +60,8 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 - Stem dust is only the wave's dust, drawn in by the rising cloud; airburst stems may never reach the cap (NRC 1985 p. 22).
 - Haze is fire smoke parcels (`SmokeParcels`, laws in javadoc), for the camera and the engine (`NuclearHaze`).
 - `FlashLight.temperature` is the escaping brightness temperature: never use it for energy or injury (DESIGN-nuke §6).
-- `FlashPyrolysis` bounds pyrolysis volatiles by bed load and moisture (no opaque billow at the crosshair).
+- `FlashPyrolysis` bounds pyrolysis volatiles by bed load and moisture and by the shade of the smoke itself (`veiled`: a veil, no opaque
+  billow). A probe answers for its whole cell: large cells turn one tree's crown into a cloud.
 - `ReentryGlow`: Allen–Eggers speed, drag power × luminous efficacy (`ReentryGlowTest`); the wake fades by real quench
   time ∝ 1/ρ until `FAINT` (fixed e-folds cut hard at night).
 
