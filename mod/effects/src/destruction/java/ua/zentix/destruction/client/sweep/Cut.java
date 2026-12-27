@@ -29,8 +29,8 @@ public final class Cut {
     static final int SLAB = 16, PIECE = 8, FACE = 16;
     /** A slab is about this large, a piece of it this, a splinter of glass this, blocks. */
     private static final double SLAB_SIZE = 6.5, PIECE_SIZE = 2.7, GLASS_SIZE = 1.5;
-    /** A face hidden while the slab stands; one hidden while the slab is whole; shaded by its direction; bright by itself. */
-    static final int IN_SLAB = 1, IN_PIECE = 2, SHADED = 4, GLOWS = 8;
+    /** A face hidden while the slab stands; one hidden while the slab is whole; shaded by its direction; bright by itself; seen from behind too once it moves. */
+    static final int IN_SLAB = 1, IN_PIECE = 2, SHADED = 4, GLOWS = 8, BOTH = 16;
     private static final Direction[] SIDES = Direction.values();
 
     final int x, y, z, size, nx, nz;
@@ -307,8 +307,10 @@ public final class Cut {
                     if (solid(o) || same) {
                         if (c.gone.get(b) && piece[b] == piece[a]) continue;
                         hidden = c.gone.get(b) && slab[b] == slab[a] ? IN_PIECE : IN_SLAB;
-                        if (same) continue;
+                        // of a cell a few pixels large only the sides of the house are drawn, not where it broke: a third of the faces
+                        if (same || c.size > 1) continue;
                     }
+                    if (c.size > 1 && solid(c.states[a - steps[d]])) hidden |= BOTH;
                 }
                 random.setSeed(seed);
                 List<BakedQuad> quads = model.getQuads(s, side, random, ModelData.EMPTY, null);
@@ -335,7 +337,7 @@ public final class Cut {
             short16(f, o + 6, n * 2 + 1, Float.intBitsToFloat(v[n * 8 + 5]) * 65535);
             int block, sky;
             float shade = 1;
-            if (hidden != 0) {
+            if ((hidden & (IN_SLAB | IN_PIECE)) != 0) {
                 double of = Math.max(1, lit[piece * 3 + 2]);
                 block = (int) (lit[piece * 3] / of * 16);
                 sky = (int) (lit[piece * 3 + 1] / of * 16);

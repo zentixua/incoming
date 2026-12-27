@@ -50,8 +50,13 @@ void main() {
     n /= area;
     // a pane at the very eye would fill the screen with its frame
     if (!all && stage == 2 && o.look.y < .99 && dot(mid, mid) < 25) return;
+    bool behind = false;
     if (!all) {
-        if (dot(n, mid) >= 0) return;
+        if (dot(n, mid) >= 0) {
+            if (stage == 0 || (flags & 16u) == 0u) return;
+            behind = true;
+            n = -n;
+        }
         float r = length(p[0] - mid);
         for (int i = 0; i < 5; i++) if (dot(view[i].xyz, mid) + view[i].w < -r) return;
         if (stage == 2 && area * .5 < pixel * pixel * dot(mid, mid) * .12) return;
@@ -63,6 +68,13 @@ void main() {
         uv[i] = vec2(half16(f.n, 6, i * 2), half16(f.n, 6, i * 2 + 1)) / 65535;
         midUv += uv[i] * .25;
     }
+    vec4 dark = mix(unpackUnorm4x8(f.n[11]), vec4(1), o.look.x * .5);
+    if (behind) {
+        // the other way round, or the game's program leaves it out
+        vec3 q = p[1]; p[1] = p[3]; p[3] = q;
+        vec2 t = uv[1]; uv[1] = uv[3]; uv[3] = t;
+        dark = dark.xwzy;
+    }
     vec3 tint = unpackUnorm4x8(f.n[10]).bgr;
 #ifndef PACK
     if ((flags & 4u) != 0u) {
@@ -71,7 +83,6 @@ void main() {
         tint *= s.x * .6 + s.z * .8 + s.y * (n.y > 0 ? 1. : .5);
     }
 #endif
-    vec4 dark = mix(unpackUnorm4x8(f.n[11]), vec4(1), o.look.x * .5);
 #ifdef PACK
     vec3 e1 = p[1] - p[0], e2 = p[2] - p[0];
     vec2 d1 = uv[1] - uv[0], d2 = uv[2] - uv[0];
@@ -84,7 +95,8 @@ void main() {
 #endif
     uint to = at * 4u * WORDS;
     for (int i = 0; i < 4; i++) {
-        uint l = f.n[12 + i / 2] >> ((i & 1) * 16);
+        int c = behind ? 4 - i & 3 : i;
+        uint l = f.n[12 + c / 2] >> ((c & 1) * 16);
         float block = float(l & 255u), sky = float(l >> 8 & 255u);
         if ((flags & 8u) != 0u) block = 240;
         sky = min(240., mix(sky, max(sky, 215.), o.look.x));

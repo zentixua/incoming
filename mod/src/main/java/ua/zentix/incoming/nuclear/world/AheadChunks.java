@@ -208,7 +208,7 @@ public final class AheadChunks {
 
         /** The same with its light, as bytes. */
         @Nullable
-        private byte[] ruined() {
+        byte[] ruined() {
             if (!foresee()) return null;
             return LodSections.ofCopy(new ProtoChunk(chunk.getPos(), UpgradeData.EMPTY, sections, new ProtoChunkTicks<>(), new ProtoChunkTicks<>(),
                     chunk.getHeightAccessorForGeneration(), biomes(), null), sky);

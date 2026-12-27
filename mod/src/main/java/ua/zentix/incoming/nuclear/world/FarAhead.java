@@ -3,9 +3,11 @@ package ua.zentix.incoming.nuclear.world;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.Util;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.network.PacketDistributor;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.LodSections;
@@ -15,11 +17,12 @@ import ua.zentix.incoming.net.S2C;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * What {@link AheadChunks} is for the chunks a player holds, for those nobody does and a far renderer shows (Voxy): the blocks on the disk
- * with the ruins planned for them, sent while the missile flies. How far is decided by what can be seen, not by blocks: what falls the most to
+ * What {@link AheadChunks} is for the chunks a player holds, for those they do not and a far renderer shows (Voxy): the blocks on the disk, or of
+ * the world where it holds the chunk for others or for the strike itself, with the ruins planned for them, sent while the missile flies. How far is decided by what can be seen, not by blocks: what falls the most to
  * the eye goes first, what no eye would notice not at all. Server thread, the copies are made in the background.
  */
 final class FarAhead {
@@ -57,22 +60,35 @@ final class FarAhead {
         while (!todo.isEmpty() && reading.get() < READS && eyes.stream().allMatch(FarAhead::free)) {
             long key = todo.popLong();
             RuinPlan plan = plans.get(key);
-            if (plan == null || !asked.add(key)) continue;
-            reading.incrementAndGet();
+            if (plan == null || asked.contains(key)) continue;
             ChunkPos at = new ChunkPos(key);
-            DiskShots.readSections(f, at).thenAccept(s -> {
+            LevelChunk held = level.getChunkSource().getChunkNow(at.x, at.z);
+            // loaded only in part: the world will change it, and not from the disk
+            if (held == null && FarLods.inWorld(level, key)) continue;
+            asked.add(key);
+            AheadChunks.Copy live = held == null ? null : AheadChunks.Copy.of(level, held, plan, false);
+            reading.incrementAndGet();
+            CompletableFuture<byte[]> made = live != null ? CompletableFuture.supplyAsync(live::ruined, Util.backgroundExecutor()) : DiskShots.readSections(f, at).thenApply(s -> {
                 FarLods.Built b = FarLods.build(f, s, plan, false, false);
-                if (b.copy() == null || !b.ruined()) return;
-                var packet = new S2C.RuinAhead(strike, -1, dimension, at.x, at.z, LodSections.ofCopy(b.copy(), sky));
+                return b.copy() == null || !b.ruined() ? null : LodSections.ofCopy(b.copy(), sky);
+            });
+            made.thenAccept(blocks -> {
+                if (blocks == null) return;
+                var packet = new S2C.RuinAhead(strike, -1, dimension, at.x, at.z, blocks);
                 level.getServer().execute(() -> {
                     for (ServerPlayer p : level.players())
-                        if (AheadChunks.builds(p) != null && VoxyLods.shows(p) && plan.lowered() >= SEEN * away(p, key)) PacketDistributor.sendToPlayer(p, packet);
+                        if (AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key)) PacketDistributor.sendToPlayer(p, packet);
                 });
             }).whenComplete((v, e) -> {
                 reading.decrementAndGet();
                 if (e != null) Incoming.LOG.warn("Ruins ahead: far chunk {} not prepared", at, e);
             });
         }
+    }
+
+    /** Theirs come by {@link AheadChunks}. */
+    private static boolean holds(ServerPlayer p, long chunk) {
+        return p.getChunkTrackingView().contains(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
     }
 
     /** The planned chunks that fall the most to an eye, the first of them at the end. */
@@ -82,9 +98,9 @@ final class FarAhead {
         for (Long2ObjectMap.Entry<RuinPlan> e : plans.long2ObjectEntrySet()) {
             long key = e.getLongKey();
             int lowered = e.getValue().lowered();
-            if (lowered < LOWERED || asked.contains(key) || FarLods.inWorld(level, key)) continue;
+            if (lowered < LOWERED || asked.contains(key)) continue;
             double angle = 0;
-            for (ServerPlayer p : eyes) angle = Math.max(angle, lowered / away(p, key));
+            for (ServerPlayer p : eyes) if (!holds(p, key)) angle = Math.max(angle, lowered / away(p, key));
             if (angle >= SEEN) found.add(new Seen(key, angle));
         }
         found.sort(Comparator.comparingDouble(Seen::angle));

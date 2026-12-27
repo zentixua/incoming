@@ -43,7 +43,7 @@ import ua.zentix.scene.view.ShaderPack;
  */
 public final class Sweep {
     /** Faces the card holds, faces a frame draws, pieces, slabs. */
-    private static final int FACES = 3_000_000, DRAWN = 420_000, PIECES = 500_000, SLABS = 200_000, BOXES = 32_768;
+    private static final int FACES = 2_400_000, DRAWN = 600_000, PIECES = 500_000, SLABS = 200_000, BOXES = 32_768;
     /** Groups of 64 one call may start on any card. */
     private static final int CALL = 65_535;
     /** Side of the height map, blocks. */
@@ -297,6 +297,8 @@ public final class Sweep {
             return;
         }
         if (!ready()) return;
+        // the draw before this one, of the shadows or of the last frame, may still read what is written anew here
+        GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         int before = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, drawStore);
         GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[] {0, 1, 0, 0, 0, 0});
