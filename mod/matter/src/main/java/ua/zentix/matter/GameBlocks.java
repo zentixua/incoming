@@ -242,6 +242,17 @@ final class GameBlocks implements MatterBlocks {
         boolean all = under(l, bx, bz).go(enough); MatterCalls.mark("columns"); return all;
     }
 
+    /**
+     * Asks for the surfaces of the widest cells round the engine's ({@code x}, {@code z}), where a great burst is to come, until {@code enough} says so: their bricks are of its first
+     * step, each lies in thousands of chunks, and what is known holds for seconds ({@link #frame}).
+     */
+    void await(double x, double z, java.util.function.BooleanSupplier enough) {
+        for (int l = MatterGrid.LEVELS - 1; broad(l); l--) {
+            float s = MatterGrid.ACROSS[l] * 16; int bx = (int) Math.floor(x / s), bz = (int) Math.floor(z / s);
+            for (int i = 0; i < 9; i++) if (enough.getAsBoolean() || !under(l, bx + i % 3 - 1, bz + i / 3 - 1).go(enough)) return;
+        }
+    }
+
     private boolean indoors(int l, int bx, int bz) {
         if (!roofed || roofs.isEmpty() || roofs.size() == 256) return roofed;
         double h = MatterGrid.ACROSS[l] * 8, x = (2 * bx + 1) * h, z = (2 * bz + 1) * h; for (double[] r : roofs) if (Math.abs(r[0] - x) < h + INDOORS && Math.abs(r[1] - z) < h + INDOORS) return true;
@@ -287,10 +298,10 @@ final class GameBlocks implements MatterBlocks {
         }
 
         /**
-         * Samples across a cell. Two for cells of 32 and 64 m: a guess until their blocks are read, and four were asked in thousands of chunks each, for every brick of a great burst.
+         * Samples across a cell. Two for cells whose blocks will be read: only a guess until then, and four were asked for every brick of a great burst, hundreds at once.
          * Four for the wider: this is their ground for good, and two made the wind between houses gain speed (lab {@code draught}, 7.8 m/s for 6.6).
          */
-        static int samples(int l) { float s = MatterGrid.ACROSS[l]; return s < 32 ? (int) Math.clamp(s, 1, 4) : broad(l) ? 4 : 2; }
+        static int samples(int l) { return broad(l) ? 4 : (int) Math.clamp(MatterGrid.ACROSS[l], 1, 2); }
 
         /** Asks for the surfaces eight by eight until {@code enough} says so; whether all are known. */
         boolean go(java.util.function.BooleanSupplier enough) {

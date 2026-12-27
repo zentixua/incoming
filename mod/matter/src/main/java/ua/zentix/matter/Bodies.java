@@ -220,6 +220,17 @@ final class Bodies {
         b.touched.sort(java.util.Comparator.comparingInt(k -> k.slot));
     }
 
+    /**
+     * With the engine, not with the first body: the driver took 57 to 79 ms for it in the frame in which a house began to fall.
+     */
+    void make() {
+        taken = MatterGl.volume(GL11C.GL_RGBA8, engine.ax * MatterEngine.PAD, engine.ay * MatterEngine.PAD, engine.az * MatterEngine.PAD, false); size = FEW;
+        MatterGl.buffer(buffer = GL15C.glGenBuffers(), GL43C.GL_SHADER_STORAGE_BUFFER, size, GL15C.GL_DYNAMIC_DRAW);
+    }
+
+    /** What a falling house's pieces take of the card's memory at first, bytes; more is made as it is needed. */
+    private static final int FEW = 1 << 20;
+
     /** After the air was moved: the bodies on their way of the coming step. */
     void after(double now, float dt) { if (on() || !all.isEmpty()) draw(now, now + dt, false); }
 
@@ -239,13 +250,10 @@ final class Bodies {
         for (Brick b : touched) engine.flag(b, true);
         bricks = touched.size();
         if (work.isEmpty()) { opened.clear(); if (!on()) wipe(); return; }
-        nanos += System.nanoTime() - began; if (taken == 0) {
-            MatterGl.forgetErrors(); taken = MatterGl.volume(GL11C.GL_RGBA8, engine.ax * MatterEngine.PAD, engine.ay * MatterEngine.PAD, engine.az * MatterEngine.PAD, false); MatterGl.check("moving solids");
-        }
-        began = System.nanoTime(); int boxes = work.size() * LISTED, list = boxes + data.n;
+        int boxes = work.size() * LISTED, list = boxes + data.n;
         IntArray head = new IntArray();
         for (Brick b : work) { head.add(b.slot); head.add(opened.contains(b) ? 1 : 0); groups(b, near.getOrDefault(b, List.of()), boxes, list, head); }
-        nanos += System.nanoTime() - began; send(head); opened.clear();
+        nanos += System.nanoTime() - began; MatterCalls.mark("bodies"); send(head); opened.clear();
         MatterGl.Program q = engine.solid; q.use();
         MatterGl.write(0, engine.u, MatterGl.RGBA16F); MatterGl.write(1, engine.a, GL11C.GL_RGBA8); MatterGl.write(2, taken, GL11C.GL_RGBA8);
         MatterGl.run(work.size() * 27, 1, 1); MatterGl.barrier(); MatterGl.mark("solid");

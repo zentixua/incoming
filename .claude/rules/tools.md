@@ -48,9 +48,8 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
-- `look_gate/run.sh <name> <tree> [scenes]`: picture-and-sound gate under Iris with the whole build, for a final check
-  only; hearing always without deafening, sampled in the reference's order and in its game-time air; a run's validity is
-  `check.py` on the log (CI `Шлагбаум`: `test_check.py`).
+- `look_gate/` (README there): the comparison with 3.4.1 in a copy of a whole pack; no part of any check of a change or
+  a release.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
   night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
 - `stand/` (README there): the scene bench, a wrapper mod without dependency on Incoming (its own MDG project) playing
