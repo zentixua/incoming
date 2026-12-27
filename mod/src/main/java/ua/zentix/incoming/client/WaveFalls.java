@@ -357,7 +357,7 @@ public final class WaveFalls {
             idle = VOXY_IDLE - Math.max(0, VoxyIngest.taskCount());
             e.waiting.removeIf(s -> due(level, e, s, now));
             if (!keep && now > OPEN && e.waiting.isEmpty() && e.held.isEmpty() && e.cut.isEmpty() && (e.sweep == null || e.sweep.batches().stream().allMatch(b -> now > b.to() + Sweep.LASTS))) {
-                e.end();
+                leave(e);
                 all.remove();
             }
         }
@@ -504,7 +504,10 @@ public final class WaveFalls {
             Vec3 burst = p.of().burst();
             if (e.d == null) e.at = p.of();
             // the player left it, or came to it: the server sends the other kind
-            if (p.far() == (level.getChunkSource().getChunk(p.x(), p.z(), false) != null)) continue;
+            if (p.far() == (level.getChunkSource().getChunk(p.x(), p.z(), false) != null)) {
+                lost(p);
+                continue;
+            }
             int print = Arrays.hashCode(p.sections()) * 31 + (p.far() ? 1 : 0);
             if (e.prints.containsKey(key) && e.prints.get(key) == print) continue;
             if (p.far()) {
@@ -539,7 +542,8 @@ public final class WaveFalls {
                 continue;
             }
             e.prints.put(key, print);
-            e.owed.remove(key);
+            // the player may be gone from here again before the wave
+            if (e.owed.remove(key)) LOST.add(key);
             e.near++;
             LevelChunk then = RuinsAhead.twin(p.x(), p.z()).chunk;
             int[] changed = RuinsAhead.changed(level, RuinsAhead.twin(p.x(), p.z()));

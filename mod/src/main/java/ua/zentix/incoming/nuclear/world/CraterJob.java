@@ -371,7 +371,9 @@ public final class CraterJob {
             int floor = Mth.floor(ground + relief);
             BlockState fill = level.getBlockState(m.setY(ground)).getFluidState().isSource()
                     ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
-            for (int y = mode == Mode.VAPORIZE ? top - 1 : ground - 1; y >= floor; y--) {
+            // crowns too: leaves that never wither would hang over the pit
+            int over = mode == Mode.VAPORIZE ? Math.max(top, Terrain.height(level, Heightmap.Types.MOTION_BLOCKING, x, z)) : ground;
+            for (int y = over - 1; y >= floor; y--) {
                 BlockState s = level.getBlockState(m.setY(y));
                 if (y >= ground && !s.getFluidState().isEmpty()) continue; // water above the floor itself remains
                 if (mode == Mode.DIG && (s.getBlock().defaultDestroyTime() < 0 || s.getExplosionResistance(level, m, excavation) >= BLAST_PROOF)) break;
