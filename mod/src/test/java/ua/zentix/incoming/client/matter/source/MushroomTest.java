@@ -69,6 +69,17 @@ class MushroomTest {
         float[] open = Mushroom.hot(.35 * seconds, 15, true, 1, 1, cap, bell); assertTrue(open[3] > 1.2 * cap.apply(.35 * seconds).radius()); assertTrue(open[10] > 1.2 * bell.apply(.35 * seconds).radius());
     }
 
+    /** Under a high burst there is no bell to shine from little heat: its whole ball does, down to its lower side, but not the stem's top that comes up to it. */
+    @Test
+    void highBallShinesAllRoundAndItsStemDoesNot() {
+        var cap = Mushroom.cap(15, 590, false, 1, 1, 0, 0); var bell = Mushroom.bell(15, 590, false, 1, cap);
+        for (double t = 1.5; t < 9; t += .5) {
+            float[] hot = Mushroom.hot(t, 15, false, 1, 1, cap, bell); var ball = cap.apply(t); float[] warm = java.util.Arrays.copyOfRange(hot, 7, 14); double r = ball.radius();
+            assertTrue(warm[5] < .2 * hot[5], "little heat at " + t); assertTrue(far(warm, 0, ball.y() - .9 * r) < Mushroom.FULL, "lower side at " + t); assertTrue(far(warm, 1.1 * r, ball.y()) < Mushroom.FULL, "sides at " + t);
+            assertTrue(far(warm, 0, ball.y() - 1.1 * r) > Mushroom.EDGE, "stem at " + t);
+        }
+    }
+
     /** How far a place {@code out} of the axis is from the nearest hot body, of its radius. */
     private static double far(float[] hot, double out, double y) { double d = 1e9; for (int i = 0; i < hot.length; i += 7) d = Math.min(d, Math.hypot(out - hot[i], y - hot[i + 1]) / hot[i + 3]); return d; }
 
