@@ -129,17 +129,17 @@ shot() {
 copy_world() { local new="${2:?}.new$$"; mkdir -p "$(dirname "$2")" && cp -a --reflink=auto "$1" "$new" && rm -f "$new/session.lock" && rm -rf "$2" && mv -T "$new" "$2"; }
 
 # Voxy holds its database in the world's folder open for as long as the game runs: a copy taken or put back meanwhile is corrupt
-world_free() { [ "$(cat "$DEV/asked" 2>/dev/null)" != voxy ] || { echo "with Voxy the world is copied only while the game is off: stop, start" >&2; return 1; }; }
+world_free() { [ "$(cat "$DEV/asked" 2>/dev/null)" != voxy ] || { echo "with Voxy the world is copied only while the game is off: $1" >&2; return 1; }; }
 
 keep() {
-  world_free || return 1
+  world_free "stop, start <save> without --voxy, keep" || return 1
   local save t0; save=$(cat "$DEV/save"); t0=$(date +%s.%N)
   hand leave && copy_world "$RUN/saves/$save" "$WORLDS/$save" && hand "open $save" 900 || return 1
   echo "kept: $WORLDS/$save ($(since "$t0") s)"
 }
 
 again() {
-  world_free || return 1
+  world_free "stop, start (it opens the kept copy)" || return 1
   local save t0; save=$(cat "$DEV/save"); t0=$(date +%s.%N)
   [ -d "$WORLDS/$save" ] || { echo "no kept copy of $save: tools/dev_client.sh keep" >&2; return 1; }
   hand leave && copy_world "$WORLDS/$save" "$RUN/saves/$save" && hand "open $save" 900 || return 1
