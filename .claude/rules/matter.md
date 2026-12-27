@@ -64,7 +64,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - `Matter.again` starts anew at the present ages: a counted jump (`CountedJump` → `MatterGame.jump`). There and after Effects OFF live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
 - A joiner's past (`Matter.PAST`: of 600 s at most, no older cloud comes back) runs unseen, then fades in: while a cloud is young (`Matter.YOUNG`) in the steps and cells of a live client, for a rise on
-  cells of 2 m ends 18 % higher; the rest on coarse cells. These frames do not count for the size of the cells (`MatterCost`, weighed by time, not by frames). One young strike makes the
+  cells of 2 m ends 18 % higher; the rest on coarse cells. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
   whole step fine. Fine steps go on only while they run `PACE` times faster than the clock (`keepsUp`), and its frames take as many steps as fit in `FULL` ms of the card (`steps`), for at 250 ms `GpuWatch` coarsens the matter for the session: a card that cannot catch up gets the coarse past,
   and one that is `hopeless` even so lets it go and gives only what is left of the events. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
 - Every random choice comes from the event's seed: clients agree without messages.
