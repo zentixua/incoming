@@ -381,6 +381,8 @@ public final class WaveFalls {
         long began = System.nanoTime();
         LevelChunkSection[] live = chunk.getSections();
         for (int i = 0; i < live.length; i++) if (p.near.sections[i] != null) live[i] = p.near.sections[i];
+        // signs and chests whose block is gone: they would hang in the air, and the game would complain of each
+        for (var e : List.copyOf(chunk.getBlockEntities().values())) if (!e.getType().isValid(chunk.getBlockState(e.getBlockPos()))) chunk.removeBlockEntity(e.getBlockPos());
         // the packet with these ruins finds nothing changed any more: Voxy is told from here
         VoxyIngest.changed(chunk, p.near.changed);
         RuinsAhead.arrived(chunk);
