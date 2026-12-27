@@ -51,6 +51,8 @@ import ua.zentix.incoming.nuclear.Detonation;
  * sections, far away Voxy's, and the pieces stand where the blocks stood until the front reaches each. Render thread, but for the cutting.
  */
 public final class WaveFalls {
+    /** Chunks a player holds nearer than this break block by block, the rest in twos and fours, or a city to the edge of sight does not fit on the card. */
+    private static final double WHOLE = 176;
     private static final boolean ON = !Boolean.getBoolean("incoming.falls.off");
     /** The near picture changes so long before the front, s; the far one, which Voxy makes anew at its own pace. */
     private static final double NEAR_LEAD = .06, FAR_LEAD = Double.parseDouble(System.getProperty("incoming.falls.lead", "2.5"));
@@ -249,7 +251,8 @@ public final class WaveFalls {
         for (int i = 0; i < live.length; i++) {
             LevelChunkSection to = twin.chunk.getSection(i);
             if (live[i].hasOnlyAir() && to.hasOnlyAir()) continue;
-            LevelChunkSection own = new LevelChunkSection(to.getStates().copy(), live[i].getBiomes());
+            // not vanilla's copy: of a section of one block it shares the palette with the twin, and the next block set in it throws the player out
+            LevelChunkSection own = new LevelChunkSection(SectionMarks.copy(to.getStates()), live[i].getBiomes());
             own.recalcBlockCounts();
             live[i] = own;
         }
@@ -293,9 +296,12 @@ public final class WaveFalls {
             e.near++;
             Cells c = near(level, p.x(), p.z());
             if (c == null) continue;
+            Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            double away = Math.hypot(SectionPos.sectionToBlockCoord(p.x(), 8) - eye.x, SectionPos.sectionToBlockCoord(p.z(), 8) - eye.z);
             CUTTER.execute(() -> {
                 try {
-                    e.cut.add(new Part(p.x(), p.z(), Cut.of(c, e.at.burst), null));
+                    Cells of = away < WHOLE ? c : away < WHOLE * 2 ? c.coarser() : c.coarser().coarser();
+                    e.cut.add(new Part(p.x(), p.z(), Cut.of(of, e.at.burst), null));
                 } catch (RuntimeException ex) {
                     Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);
                 }
