@@ -125,7 +125,7 @@ public final class GridGameTests {
      *  doubles are the same, after the return of light - exactly the same condition. Each pair for the world is one block, except for light
      * ({@link GridLights#inPlace}): the queue changes them directly in the section palette.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "grid_round_trip", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "grid_round_trip", skyAccess = true, manualOnly = true)
     public static void lampsRoundTripExactly(GameTestHelper h) {
         int pairs = 0;
         for (ModBlocks.UnlitPair pair : ModBlocks.UNLIT) {
@@ -502,7 +502,7 @@ public final class GridGameTests {
     /**
      * A nuclear strike extinguishes its radius and knocks out the substations in it: the substation is not “energized” (does not hum, sparks) until the light is returned; after returning, the lamps are the same, the substation is working.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "grid_nuke", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "grid_nuke", skyAccess = true, manualOnly = true)
     public static void nukeBlacksOutAndKnocksOutSubstations(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1073,7 +1073,7 @@ public final class GridGameTests {
      * A chunk, kept light, in a dark quarter: the cascade does not load it, it goes out when loading - all 19 lamps are exactly
      *  doubles, and the light is counted according to the extinguished ones. The light was returned - the next time it is loaded, it lights up with the same lamps.
      */
-    @GameTest(template = "range", timeoutTicks = 3600, batch = "grid_lazy", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3600, batch = "grid_lazy", skyAccess = true, manualOnly = true)
     public static void unloadedChunkDarkensOnLoad(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);

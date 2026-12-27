@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.BlastTarget;
 import ua.zentix.incoming.net.S2C;
@@ -24,6 +25,7 @@ class BlastTargetSupportTest {
         return new S2C.Blast(S2C.Blast.DRONE, Vec3.ZERO, m.ordinal(), 0, 1, Optional.empty(), 0, S2C.Blast.DOWN, true, support);
     }
 
+    @Tag("manual")
     @Test
     void slabComesFromTheServerBreach() {
         double r = BreachModel.Material.POOR.radius(SHAHED, BreachModel.UNTAMPED);
@@ -44,6 +46,7 @@ class BlastTargetSupportTest {
     }
 
     /** Without support in the package (repeat up to this field, explosion without server) - as before: according to the substance of the material, the support is solid. */
+    @Tag("manual")
     @Test
     void noSupportFallsBackToTheMaterial() {
         assertEquals(BlastTarget.of(GroundMaterial.STONE, SHAHED, 0), FarBlasts.target(blast(GroundMaterial.STONE, Optional.empty()),

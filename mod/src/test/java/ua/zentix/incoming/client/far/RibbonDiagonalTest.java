@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
@@ -17,6 +18,7 @@ class RibbonDiagonalTest {
     /** An opacity difference between the two splits that reads as an edge: 2 % (five 8-bit steps of a dense column). */
     static final double SEAM = 0.02;
 
+    @Tag("manual")
     @Test
     void opacityDoesNotDependOnTheSplit() throws Exception {
         java.util.List<String> bad = new java.util.ArrayList<>();

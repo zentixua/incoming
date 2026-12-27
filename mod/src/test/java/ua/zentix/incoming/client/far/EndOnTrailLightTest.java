@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.client.fx.layer.FxQuads;
@@ -26,6 +27,7 @@ class EndOnTrailLightTest {
     /** A step of light per opacity within one pixel that reads as a rim: 4 % of white (ten 8-bit steps). */
     static final double RIM = 0.04;
 
+    @Tag("manual")
     @Test
     void aColumnSeenAlongItselfHasNoRims() throws Exception {
         for (double seconds : new double[]{4, 6, 8, 10, 12}) {

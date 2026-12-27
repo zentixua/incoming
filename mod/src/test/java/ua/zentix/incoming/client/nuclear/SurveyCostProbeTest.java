@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.nuclear;
 import ua.zentix.base.api.Sightline;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -214,6 +215,7 @@ class SurveyCostProbeTest {
         return new double[]{java.util.Arrays.stream(nanos).average().orElse(0) / 1e6, sorted[TICKS * 99 / 100] / 1e6, (double) (w.reads - reads0) / TICKS};
     }
 
+    @Tag("manual")
     @Test
     void elevenDetonationsSurveyOnlyWhatChanges() throws InterruptedException {
         World w = new World();

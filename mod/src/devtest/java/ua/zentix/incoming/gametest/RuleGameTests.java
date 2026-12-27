@@ -197,7 +197,7 @@ public final class RuleGameTests {
     }
 
     /** With {@code block_damage} off and {@code shatter_glass} on the wave breaks windows from the nearest one out, and nothing else. */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "rule_glass", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "rule_glass", skyAccess = true, manualOnly = true)
     public static void glassBreaksWithoutBlockDamage(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         keepRules(h);

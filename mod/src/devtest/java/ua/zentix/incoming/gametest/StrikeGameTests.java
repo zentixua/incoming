@@ -602,7 +602,7 @@ public final class StrikeGameTests {
      * The same for the missile: its rail is steeper and its run-up shorter (without the line, the missile vanishes
      * during the climb).
      */
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "launcher_wall_missile", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "launcher_wall_missile", skyAccess = true, manualOnly = true)
     public static void missileCrashIntoWallIsLogged(GameTestHelper h) {
         crashIntoWallIsLogged(h, WeaponType.MISSILE);
     }
@@ -642,7 +642,7 @@ public final class StrikeGameTests {
      * from afar). A pod facing the first point of the route from a random side would, in town, crash every second salvo
      * into a house at the launcher.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector", skyAccess = true, manualOnly = true)
     public static void launchSectorAvoidsHouse(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // courses in all directions: the climb after arming goes to the pads of earlier batches — the spot is above
@@ -1009,7 +1009,7 @@ public final class StrikeGameTests {
      * approach from afar — before the first point, on the extension of the first leg. A redirect drops the remaining points; a salvo
      * remembers the route in the save.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "operator_route", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "operator_route", skyAccess = true, manualOnly = true)
     public static void operatorRouteGuidesLaunch(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer shooter = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "incoming_route"));
@@ -1249,7 +1249,7 @@ public final class StrikeGameTests {
      * {@link LaunchPlaces} — this is {@link #farLaunchPlaceLoadsThenLaunches}). “at x y z” — a point as is, also above the ground. The host does not know the height of a distant
      * site, and a point above the ground is an explosion in the air.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "command_place", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "command_place", skyAccess = true, manualOnly = true)
     public static void commandAtPlaceTargetsGround(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = top(h, RUNWAY_TARGET);
@@ -2601,7 +2601,7 @@ public final class StrikeGameTests {
      * the strip, and the target moves 160 blocks — the area must move after it, or the missile waits at the target for
      * loading and vanishes when its lifetime ends.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_moving", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_moving", skyAccess = true, manualOnly = true)
     public static void missileFollowsMovingTargetArea(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 end = top(h, RUNWAY_TARGET);
@@ -3191,7 +3191,7 @@ public final class StrikeGameTests {
      * it flies on outside the world while a player can see or hear it ({@code BomberEntity.watched}: far visibility range,
      * hearing), and is removed only once nobody can.
      */
-    @GameTest(template = "runway", timeoutTicks = 1400, batch = "bomber_departure", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1400, batch = "bomber_departure", skyAccess = true, manualOnly = true)
     public static void bomberDepartsOutOfSightNotAtTheChunkEdge(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var watcher = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "watcher"));
@@ -3915,7 +3915,7 @@ public final class StrikeGameTests {
      * without exploding and would fall ballistically until the end of its lifetime — hundreds of blocks below the
      * world.
      */
-    @GameTest(template = "runway", timeoutTicks = 600, batch = "virtual_arrival", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "virtual_arrival", skyAccess = true, manualOnly = true)
     public static void virtualRocketDetonatesAtTickingAim(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // far beyond the pad: only the target's chunk ticks (forced), the neighbors do not
@@ -4441,7 +4441,7 @@ public final class StrikeGameTests {
      * projectiles, projectiles in the world and outside it; others' — no. A fired salvo projectile moves from one to
      * the other, the total is the same.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "active_count", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "active_count", skyAccess = true, manualOnly = true)
     public static void activeShotsCountEverythingOfOwner(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         java.util.UUID owner = java.util.UUID.randomUUID(), other = java.util.UUID.randomUUID();

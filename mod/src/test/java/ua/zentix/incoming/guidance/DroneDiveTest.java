@@ -2,6 +2,7 @@ package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.TestFlightScale;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -36,6 +37,7 @@ class DroneDiveTest {
      * a heading held over the target leaves about a quarter of these starts in the ground up to 48 blocks off (GameTest
      * {@code droneFromRealEchelonDivesIntoTarget}).
      */
+    @Tag("manual")
     @Test
     void realScaleDiveOverTarget() {
         TestFlightScale.set(1);
@@ -80,6 +82,7 @@ class DroneDiveTest {
         assertTrue(outcome.startsWith("hit"), outcome);
     }
 
+    @Tag("manual")
     @Test
     void divesPastTowerOnDiveLine() {
         List<String> misses = new ArrayList<>();

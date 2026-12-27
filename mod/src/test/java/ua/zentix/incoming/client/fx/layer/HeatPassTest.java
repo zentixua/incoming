@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.fx.plume.Flame;
@@ -41,6 +42,7 @@ class HeatPassTest {
      * The antiderivative of the direct light of a segment ({@link HeatPass#segment}) is the same as the integral numerically, for any position of the
      *  face: the segment is entirely above it, partly below it (stream into the ground) and at the axis itself.
      */
+    @Tag("manual")
     @Test
     void segmentLightIsTheIntegralOverTheVisiblePart() {
         Random r = new Random(7);

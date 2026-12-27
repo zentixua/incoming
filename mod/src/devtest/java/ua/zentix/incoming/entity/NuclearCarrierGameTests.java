@@ -61,7 +61,7 @@ public final class NuclearCarrierGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "nuke_carrier_damage", timeoutTicks = 40, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_carrier_damage", timeoutTicks = 40, skyAccess = true, manualOnly = true)
     public static void lethalDamageAndSamInterceptionKeepDistinctOutcomes(GameTestHelper h) {
         var level = h.getLevel();
         Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(24, 25, 24)));

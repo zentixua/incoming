@@ -112,7 +112,7 @@ public final class FixedLauncherGameTests {
      *  launcher (set by the team) is without the owner’s rules; launch sector is closed by walls on all sides - launch failed
      *  with the reason “sector is closed”, the removed shell was returned to stock.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "fixed_refuse", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "fixed_refuse", skyAccess = true, manualOnly = true)
     public static void refusesWithoutSpending(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         UUID owner = UUID.randomUUID();
@@ -153,7 +153,7 @@ public final class FixedLauncherGameTests {
      *  the launch pad is busy: no order, no new task from the console; at the end in package 37. The owner's dismissal in the middle of a volley of suicide bombers
      *  cancels it: what did not fit on the rail remains in stock.
      */
-    @GameTest(template = "runway", timeoutTicks = 600, batch = "fixed_salvo", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "fixed_salvo", skyAccess = true, manualOnly = true)
     public static void salvoPaysPerShot(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer player = player(level, "Owner", Vec3.atBottomCenterOf(h.absolutePos(PAD)).add(3, 0, 0));

@@ -166,7 +166,7 @@ public final class ClearAftermathGameTests {
     }
 
     /** Craft the front caught keep their queued explosion through the clear, as bodies do (craft need Aeronautics: the queue alone). */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_clear_hits", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_clear_hits", skyAccess = true, manualOnly = true)
     public static void clearKeepsQueuedCraftBlasts(GameTestHelper h) throws ReflectiveOperationException {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(GROUND));

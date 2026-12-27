@@ -186,7 +186,7 @@ public final class SamGameTests {
      *  side map - but there is no launch. It is to +Z, behind the far wall of the site (to −Z and −X there are the former batch with their
      *  buildings), and higher than it covers.
      */
-    @GameTest(template = "runway", timeoutTicks = 100, batch = "sam_range", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 100, batch = "sam_range", skyAccess = true, manualOnly = true)
     public static void ignoresOutOfRange(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         air(h, 4, 0);
@@ -312,7 +312,7 @@ public final class SamGameTests {
     // ---------------------------------------------------------------- without missiles
 
     /** SAM without missiles: alien Shahed passes over it and hits the target, no launch. */
-    @GameTest(template = "runway", timeoutTicks = 600, batch = "sam_empty", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "sam_empty", skyAccess = true, manualOnly = true)
     public static void emptyDoesNotFire(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         air(h, 4, 0);

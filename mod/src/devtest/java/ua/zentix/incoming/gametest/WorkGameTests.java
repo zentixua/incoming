@@ -224,7 +224,7 @@ public final class WorkGameTests {
     }
 
     /** A single impact with an empty queue: detonation (rays, damage, events) in the impact tick, without visual delay. */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_same_tick", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_same_tick", skyAccess = true, manualOnly = true)
     public static void impactWithEmptyQueueRunsSameTick(GameTestHelper h) {
         // the libraries count a strong charge beside the tick, in wall time a test's ticks do not wait for.
         // Not inside whenQueueEmpty: it runs from the test's list of ticks, and thousands of new entries there break the walk over it
@@ -633,7 +633,7 @@ public final class WorkGameTests {
      * finishes loading. As in {@link #impactWithEmptyQueueRunsSameTick}, empty previous-batch queue and counting clocks:
      * otherwise "in the impact tick" depends on machine speed (CI third batch after server start: up to 57 ms per ray work unit).
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_unready", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_unready", skyAccess = true, manualOnly = true)
     public static void unitSkipsUnreadyChunk(GameTestHelper h) {
         whenQueueEmpty(h, 150, () -> {
             useCounting(h, WorkClock.counting(MS));

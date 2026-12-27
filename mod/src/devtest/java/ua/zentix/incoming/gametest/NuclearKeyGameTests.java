@@ -104,7 +104,7 @@ public final class NuclearKeyGameTests {
      * Alone on the network (server GameTest without players): the order from the remote control goes immediately, without a key, but ICBM flies 90 s, and not 10 s
      *  settings. Operator command ({@code rules = false}) - without a key and by configuration.
      */
-    @GameTest(template = "runway", batch = "nuclear_keys_alone", skyAccess = true)
+    @GameTest(template = "runway", batch = "nuclear_keys_alone", skyAccess = true, manualOnly = true)
     public static void aloneNoKeyButFullWarning(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);

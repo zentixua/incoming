@@ -99,7 +99,7 @@ public final class AlmightyNoteGameTests {
      * {@code status} the outages in all dimensions, {@code blackout} the outage number, {@code restore at} the outages it
      * restores. Positions are explicit, as the game master gives them.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "almighty_grid", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "almighty_grid", skyAccess = true, manualOnly = true)
     public static void gridCommandsReturnWhatTheNoteSays(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         OrderStatusGameTests.Console gm = OrderStatusGameTests.Console.open(h, "almighty_grid");

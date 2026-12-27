@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.replay;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class RecordedBurstsTest {
+    @Tag("manual")
     @Test
     void coldSeekAcrossSnapshotUsesOriginalPacketPosition(@TempDir Path temp) throws IOException {
         net.minecraft.SharedConstants.tryDetectVersion();

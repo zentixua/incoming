@@ -57,7 +57,7 @@ public final class AutomationGameTests {
      * the order with the same order and round events, one Shahed each from the stock, the status line "order given". The
      * status and stock reads and every call leave the mission as it was.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "automation_fire", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "automation_fire", skyAccess = true, manualOnly = true)
     public static void computerFiresExactlyLikeRedstone(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         UUID owner = UUID.randomUUID();

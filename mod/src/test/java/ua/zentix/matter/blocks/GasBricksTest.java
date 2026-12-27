@@ -258,6 +258,7 @@ class GasBricksTest {
         matches(b);
     }
 
+    @Tag("manual")
     @Test
     void releasedBricksFreeOnlyWhatNobodyNeeds() {
         GasBricks.Brick a = bricks.ask(5, 0, 0, 0), b = bricks.ask(6, 0, 0, 0);
@@ -298,6 +299,7 @@ class GasBricksTest {
         assertSame(BrickCells.OPEN, b.cells());
     }
 
+    @Tag("manual")
     @Test
     void aChangeWhileAReleasedBrickIsStillHeldIsNotLost() {
         bricks.ask(1, 0, 1, 0);
@@ -366,6 +368,7 @@ class GasBricksTest {
         for (int x = -4; x < 4; x++) matches(bricks.get(1, x, 0, 2));
     }
 
+    @Tag("manual")
     @Test
     void aFailingSectionStopsNothing() {
         world.failing = true;

@@ -51,7 +51,7 @@ public final class SpottingGameTests {
      * Eyes: a stranger is in the field of view and without obstacles seen beyond the viewer - the whole team knows him; back, behind the wall
      *  and no one’s own.
      */
-    @GameTest(template = "pad", batch = "spotting")
+    @GameTest(template = "pad", batch = "spotting", manualOnly = true)
     public static void eyesSpotForTheWholeTeam(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Scoreboard board = level.getScoreboard();

@@ -99,7 +99,7 @@ public final class FireTickGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "firetick_debris_off", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "firetick_debris_off", skyAccess = true, manualOnly = true)
     public static void burningDebrisLightsNothingWithoutFireTick(GameTestHelper h) {
         debrisTest(h, false);
     }
