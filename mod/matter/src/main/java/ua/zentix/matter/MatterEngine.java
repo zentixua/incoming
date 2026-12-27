@@ -430,9 +430,24 @@ public final class MatterEngine {
     /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
     static final float HEAPED = 3.2f;
 
-    /** Bricks for a patch of dust {@code top} m deep, of optical depth {@code depth} from above, on the ground at {@code y}; finer where a front throws it, whose lobes are far smaller than its crest is high. */
+    /**
+     * The widest cells that still show all there is in dust {@code top} m deep, m, {@code away} m from the eye. Thrown dust has nothing finer than its lobes from afar, but who stands among them
+     * sees what lies between: with cells of 2 m round it the eye had clean air for ten metres in the thick of a street's dust.
+     */
+    static double finest(float top, double away, boolean thrown) { double deep = Math.max(top, 1); return (thrown ? .16 * Math.min(away / deep, 1) : .7) * Math.pow(deep, .8); }
+
+    /**
+     * Bricks for a patch of dust {@code top} m deep, of optical depth {@code depth} from above, on the ground at {@code y}; finer where a front throws it, whose lobes are far smaller than its crest is high.
+     * A patch wider than the bricks its nearest place asks for goes by its quarters: by its middle alone the dust at the eye had cells of 2 m or of half a metre as the wave's map happened to lie.
+     */
     void roomAt(float x, float y, float z, float side, float top, float depth, boolean thrown) {
-        int l = levelFor(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= (thrown ? .16 : .7) * Math.pow(Math.max(top, 1), .8)) l++;
+        int asked = levelFor(clamp(eyeX, x - side, x + side), clamp(eyeY, y, y + top), clamp(eyeZ, z - side, z + side)); float half = side / 2;
+        if (side > 8 * MatterGrid.ACROSS[asked] && asked < levelFor(x, y, z)) {
+            for (int k = 0; k < 4; k++) roomAt(x + ((k & 1) * 2 - 1) * half, y, z + ((k >> 1) * 2 - 1) * half, half, top, depth, thrown);
+            return;
+        }
+        double finest = finest(top, Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ)), thrown);
+        int l = levelFor(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= finest) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
         float heap = Math.clamp((MatterGrid.ACROSS[l] / Math.max(top, 1) - .4f) / .6f, 0, 1); heap *= heap * (3 - 2 * heap);      // wide() of waves.glsl
         room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? 1 + (HEAPED - 1) * heap : 1), z + side);

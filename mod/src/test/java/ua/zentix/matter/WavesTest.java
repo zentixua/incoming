@@ -75,4 +75,11 @@ class WavesTest {
             if (wide < 20) { assertTrue(p.height() < 64 + 12, "lifted to " + p.height()); assertEquals(p.height(), p.low(), 12); } else assertEquals(64, p.low(), "the square before a tower that fills the cell");
         }
     }
+
+    @Test
+    void whoStandsInThrownDustGetsFineCells() {
+        assertTrue(MatterEngine.finest(28, 200, true) > 2, "lobes from afar");
+        assertTrue(MatterEngine.finest(28, 5, true) < .5, "at the eye");
+        assertEquals(MatterEngine.finest(1, 0, false), MatterEngine.finest(0, 0, false), "a veil without depth");
+    }
 }
