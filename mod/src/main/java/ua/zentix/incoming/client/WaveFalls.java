@@ -274,7 +274,8 @@ public final class WaveFalls {
                 Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
                 double away = Math.hypot(SectionPos.sectionToBlockCoord(p.x(), 8) - eye.x, SectionPos.sectionToBlockCoord(p.z(), 8) - eye.z);
                 double pixels = Minecraft.getInstance().getWindow().getHeight() / 1.4;
-                int coarse = Mth.clamp((int) Math.floor(Math.log(Math.max(1, away * VoxyCells.finest() / (32 * pixels))) / Math.log(2)), 0, 2);
+                // a step coarser than Voxy's own picture: a flying piece needs less, and a far city's fits on the card whole
+                int coarse = Mth.clamp((int) Math.floor(Math.log(Math.max(1, away * VoxyCells.finest() / (16 * pixels))) / Math.log(2)), 0, 2);
                 CUTTER.execute(() -> {
                     try {
                         e.cut.add(new Part(p.x(), p.z(), far(level, voxy, p, coarse, e.at.burst), deflate(p.sections())));
