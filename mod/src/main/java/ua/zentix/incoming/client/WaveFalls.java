@@ -6,15 +6,18 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -116,8 +119,6 @@ public final class WaveFalls {
         final double distance;
         /** When it breaks, s after the burst; known from the burst on. */
         double breaks;
-        /** Voxy was given its ruins while the missile flew, and may keep them back ({@link VoxyHold}). */
-        boolean given;
 
         Standing(Part part, Sweep.@Nullable Batch batch, double distance) {
             this.part = part;
@@ -129,7 +130,12 @@ public final class WaveFalls {
     private static final class Event {
         final Warned at;
         final Sweep sweep;
+        /** Chunks that change on their own at their moment. */
         final List<Standing> waiting = new ArrayList<>();
+        /** While the missile flies: far chunks Voxy was not given yet, the nearest to the burst first. */
+        final PriorityQueue<Standing> next = new PriorityQueue<>(Comparator.comparingDouble(s -> s.distance));
+        /** The chunks Voxy was given while the missile flew, by the square it may keep back ({@link VoxyHold}): each square changes at once. */
+        final Long2ObjectOpenHashMap<List<Standing>> held = new Long2ObjectOpenHashMap<>();
         final ConcurrentLinkedQueue<Part> cut = new ConcurrentLinkedQueue<>();
         @Nullable Detonation d;
         /** How far the player was from the burst at that moment, blocks. */
@@ -143,6 +149,12 @@ public final class WaveFalls {
         Event(Warned at) {
             this.at = at;
             sweep = new Sweep(at.ground);
+        }
+
+        int left() {
+            int left = waiting.size() + next.size();
+            for (List<Standing> square : held.values()) left += square.size();
+            return left;
         }
     }
 
@@ -213,8 +225,11 @@ public final class WaveFalls {
             Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);
             return new Law.At(breaks(e, r), d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
         }));
+        e.waiting.addAll(e.next);
+        e.next.clear();
         for (Standing s : e.waiting) s.breaks = breaks(e, s.distance);
-        e.waiting.sort((x, y) -> Double.compare(x.distance, y.distance));
+        for (List<Standing> square : e.held.values()) for (Standing s : square) s.breaks = breaks(e, s.distance);
+        e.waiting.sort(Comparator.comparingDouble(s -> s.distance));
         Incoming.LOG.info("Wave falls: burst #{}, chunks near {}, far {}, given ahead {}, {}; {}", strike, e.near, e.far, e.given, VoxyHold.state(), e.sweep);
     }
 
@@ -241,7 +256,8 @@ public final class WaveFalls {
                 boolean late = e.d != null && seconds(e, partial) > breaks(e, away) + LATE;
                 Standing s = new Standing(p, p.cut == null || late ? null : e.sweep.add(p.cut), away);
                 if (e.d != null) s.breaks = breaks(e, away);
-                e.waiting.add(s);
+                if (e.d == null && p.far != null) e.next.add(s);
+                else e.waiting.add(s);
                 e.came = System.nanoTime();
                 if (late) e.late++;
             }
@@ -259,15 +275,15 @@ public final class WaveFalls {
             show(level, e, now);
             idle = VOXY_IDLE - Math.max(0, VoxyIngest.taskCount());
             e.waiting.removeIf(s -> due(level, s, now));
-            if (!keep && now > OPEN && e.waiting.isEmpty() && e.cut.isEmpty() && e.sweep.batches().stream().allMatch(b -> now > b.to() + Sweep.LASTS)) {
+            if (!keep && now > OPEN && e.waiting.isEmpty() && e.held.isEmpty() && e.cut.isEmpty() && e.sweep.batches().stream().allMatch(b -> now > b.to() + Sweep.LASTS)) {
                 e.sweep.free();
                 all.remove();
             }
         }
         if (System.nanoTime() - report > (COUNTED ? 500_000_000L : 5_000_000_000L) && !EVENTS.isEmpty()) {
-            if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}", seconds(e, partial), e.sweep.drawn());
+            if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}; pieces {}", seconds(e, partial), e.sweep.drawn(), e.sweep.hidden());
             report = System.nanoTime();
-            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms, given ahead {}, {}; {}", e.near, e.far, e.late, e.waiting.size(), TODO.size(), ruined, ruining / 1_000_000, e.given, VoxyHold.state(), e.sweep);
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms, given ahead {}, {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, e.given, VoxyHold.state(), e.sweep);
         }
     }
 
@@ -301,23 +317,26 @@ public final class WaveFalls {
         if (waits <= 0 || left <= 0 || left > AHEAD_LATEST && (!TODO.isEmpty() || e.frame - e.came < QUIET * 1e9) || !VoxyHold.room()) return;
         e.turn = Math.min(VOXY_IDLE / 4., e.turn + waits / Math.max(1, left - AHEAD_DONE) * Math.min(.1, (e.frame - was) / 1e9));
         if (e.turn < 1 || VoxyIngest.taskCount() > VOXY_IDLE) return;
-        int free = (int) e.waiting.stream().filter(s -> !s.given && s.part.far != null).count();
-        e.waiting.sort(java.util.Comparator.comparing((Standing s) -> s.given || s.part.far == null).thenComparingDouble(s -> s.distance));
-        for (Standing s : List.copyOf(e.waiting.subList(0, Math.min(free, (int) e.turn)))) {
-            s.given = true;
+        for (Standing s; e.turn >= 1 && (s = e.next.poll()) != null; e.turn--) {
+            long square = VoxyHold.square(s.part.x, s.part.z);
+            e.held.computeIfAbsent(square, k -> new ArrayList<>()).add(s);
             e.given++;
-            e.turn--;
-            VoxyHold.hold(VoxyHold.square(s.part.x, s.part.z));
+            VoxyHold.hold(square);
             ruins(level, s.part);
         }
     }
 
     /** Squares whose first house is about to break show their ruins. */
     private static void show(ClientLevel level, Event e, double now) {
-        if (e.given == 0) return;
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet ripe = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        for (Standing s : e.waiting) if (s.given && s.breaks - SHOWN <= now) ripe.add(VoxyHold.square(s.part.x, s.part.z));
-        for (long square : ripe) VoxyHold.release(square, VoxyCells.engine(level), CUTTER);
+        e.held.long2ObjectEntrySet().removeIf(square -> {
+            // Voxy began anew meanwhile, or another strike let it go: the ruins are on the screen already
+            if (VoxyHold.holds(square.getLongKey())) {
+                if (square.getValue().stream().noneMatch(s -> s.breaks - SHOWN <= now)) return false;
+                VoxyHold.release(square.getLongKey(), VoxyCells.engine(level), CUTTER);
+            }
+            for (Standing s : square.getValue()) if (s.batch != null) s.batch.shown = true;
+            return true;
+        });
     }
 
     private static final List<Long> UNDONE = new ArrayList<>();
@@ -333,11 +352,6 @@ public final class WaveFalls {
     }
 
     private static boolean due(ClientLevel level, Standing s, double now) {
-        if (s.given) {
-            if (VoxyHold.holds(VoxyHold.square(s.part.x, s.part.z))) return false;
-            if (s.batch != null) s.batch.shown = true;
-            return true;
-        }
         double left = s.breaks - now;
         boolean far = s.part.far != null && s.batch != null, early = far && left <= FAR_EARLY && idle > 0;
         if (!early && left > (s.batch == null ? 0 : far ? FAR_LEAD : NEAR_LEAD)) return false;
@@ -623,7 +637,12 @@ public final class WaveFalls {
     /** For the lab: every chunk is changed to its ruins now. */
     public static void changeAll() {
         ClientLevel level = Minecraft.getInstance().level;
-        for (Event e : EVENTS.values()) e.waiting.removeIf(s -> change(level, s));
+        for (Event e : EVENTS.values()) {
+            show(level, e, Double.POSITIVE_INFINITY);
+            e.waiting.addAll(e.next);
+            e.next.clear();
+            e.waiting.removeIf(s -> change(level, s));
+        }
     }
 
     /** For the lab. */

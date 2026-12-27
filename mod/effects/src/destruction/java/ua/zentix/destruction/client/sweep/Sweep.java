@@ -451,6 +451,24 @@ public final class Sweep {
         return n[5];
     }
 
+    /** For the lab, it stops the card: how many pieces of the last frame are hidden and by what, with some of each. */
+    public String hidden() {
+        if (law == null || freed) return "";
+        FloatBuffer all = MemoryUtil.memAllocFloat(pieces * 12);
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, poseStore);
+        GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, all);
+        int[] n = new int[3];
+        StringBuilder some = new StringBuilder();
+        for (int i = 0; i < pieces; i++) {
+            int why = Math.clamp((int) all.get(12 * i + 10), 0, 2);
+            if (n[why]++ % 20_000 != 1_000) continue;
+            Vec3 at = new Vec3(origin.getX() + all.get(12 * i), origin.getY() + all.get(12 * i + 1), origin.getZ() + all.get(12 * i + 2));
+            some.append(String.format(java.util.Locale.ROOT, "; %d at %.0f %.0f %.0f, %.0f from the eye, before %.0f", why, at.x, at.y, at.z, at.distanceTo(hides.eye), all.get(12 * i + 11)));
+        }
+        MemoryUtil.memFree(all);
+        return "seen " + n[0] + ", behind things " + n[1] + ", in smoke " + n[2] + some;
+    }
+
     @Override
     public String toString() {
         return batches.size() + " boxes, " + slabs + " slabs, " + pieces + " pieces, " + faces + " faces; in view " + active + " boxes, " + hides + ", frame thread " + took / 1000 + " us";

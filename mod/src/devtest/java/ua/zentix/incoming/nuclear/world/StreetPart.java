@@ -194,7 +194,7 @@ final class StreetPart implements SandboxPart {
                     // with what stands behind other things, or without again
                     case "all" -> ua.zentix.destruction.client.sweep.Sweep.all ^= true;
                     case "reload" -> WaveFalls.sweeps().forEach(s -> s.anew = true);
-                    default -> WaveFalls.sweeps().forEach(s -> Incoming.LOG.info("STREET {}; drawn {}", s, s.drawn()));
+                    default -> WaveFalls.sweeps().forEach(s -> Incoming.LOG.info("STREET {}; drawn {}; {}", s, s.drawn(), s.hidden()));
                 }
             }
             default -> {

@@ -4,7 +4,7 @@ layout(local_size_x = 64) in;
 
 struct Slab { vec4 at; vec4 blow; vec4 own; vec4 wild; };   // middle, half diagonal | distance, m2/kg, openness, ground | hash, kind, half height, hash | smooth field, -
 struct Piece { vec4 at; vec4 own; };                         // middle, least half | slab and how much farther than its half diagonal it reaches, hash, half height, half diagonal
-struct Pose { vec4 at; vec4 turn; vec4 look; };              // middle now, stage (3: not to be drawn) | quaternion | openness to the sky, size, -, -
+struct Pose { vec4 at; vec4 turn; vec4 look; };              // middle now, stage (3: not to be drawn) | quaternion | openness to the sky, size, why it is hidden (1: behind things, 2: in smoke), farthest thing before it
 
 layout(std430, binding = 8) readonly buffer Slabs { Slab slabs[]; };
 layout(std430, binding = 9) readonly buffer Pieces { Piece pieces[]; };
@@ -62,6 +62,8 @@ float farAt(ivec2 q, int l) {
     return l == 0 ? texelFetch(farthest, q, 0).r : l == 1 ? texelFetch(farthest, q, 1).r : l == 2 ? texelFetch(farthest, q, 2).r : texelFetch(farthest, q, 3).r;
 }
 
+vec2 why = vec2(0);        // for the lab
+
 bool hidden(vec3 at, float r) {
     vec3 d = at - wasEye;
     vec4 c = was * vec4(d, 1);
@@ -78,7 +80,9 @@ bool hidden(vec3 at, float r) {
         far = max(far, farAt(clamp(q + o, ivec2(0), last), l));
         seen = max(seen, textureLod(smoke, to + vec3(vec2(o) * side, 0.), 0.).a);
     }
-    return wide <= 64. && c.w - r > far * 1.005 + .5 || smokes >= 1. && seen < .004;
+    bool behind = wide <= 64. && c.w - r > far * 1.005 + .5, smoked = smokes >= 1. && seen < .004;
+    why = vec2(behind ? 1. : smoked ? 2. : 0., far);
+    return behind || smoked;
 }
 
 struct Flight { vec3 move; vec3 speed; vec3 axis; float spin; };
@@ -102,6 +106,7 @@ Flight flight(Slab s, float t, vec4 w, vec3 away, float up, float g) {
 
 void put(int i, Pose o, float r) {
     if (hides && hidden(o.at.xyz, r)) o.at.w = 3;
+    o.look.zw = why;
     poses[i] = o;
 }
 
