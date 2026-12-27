@@ -37,6 +37,11 @@ public class ValueSlider extends AbstractSliderButton {
         return current;
     }
 
+    /** Words anew: what they say hangs on more than the value. */
+    public void refresh() {
+        updateMessage();
+    }
+
     /** Position 0..1 of value {@code v}. */
     private double place(int v) {
         if (max == min) return 0;

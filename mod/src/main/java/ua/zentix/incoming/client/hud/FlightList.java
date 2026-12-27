@@ -24,7 +24,7 @@ public final class FlightList {
 
     private FlightList() {}
 
-    /** @param seconds to the first one's arrival, NaN: not shown. @param progress share of the way behind each, 0..1 */
+    /** @param seconds to the first one's arrival (to lift-off for an ICBM on the ground), NaN: not shown. @param progress share of the way behind each, 0..1 */
     public record Kind(WeaponType weapon, Component name, double seconds, double[] progress) {
         static Kind of(WeaponType weapon, int count, double seconds, double[] progress) {
             return new Kind(weapon, count > 1 ? Component.translatable("incoming.map.flights", brief(weapon), count) : brief(weapon), seconds, progress);
@@ -47,14 +47,27 @@ public final class FlightList {
         return new Kind(f.weapon(), name, Double.NaN, new double[]{f.progress(partial)});
     }
 
-    /** At most three kinds fit; the ICBM first. */
+    /** The player's ICBM is still prepared on the ground: until it lifts off it can be called off. */
+    public static boolean preparing() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && icbms().stream().anyMatch(w -> w.launchTime() > mc.level.getGameTime());
+    }
+
+    /** At most three kinds fit; the ICBM first, one still on the ground before those in flight: its time is to lift-off. */
     public static List<Kind> kinds() {
         Minecraft mc = Minecraft.getInstance();
         float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
         List<Kind> kinds = new ArrayList<>();
         List<S2C.NukeWarning> icbms = icbms();
+        long now = mc.level == null ? 0 : mc.level.getGameTime();
+        List<S2C.NukeWarning> grounded = icbms.stream().filter(w -> w.launchTime() > now).toList();
+        icbms.removeAll(grounded);
+        if (!grounded.isEmpty() && mc.level != null) {
+            Component name = Component.translatable("incoming.map.flights.preparing");
+            kinds.add(new Kind(WeaponType.NUKE, grounded.size() > 1 ? Component.translatable("incoming.map.flights", name, grounded.size()) : name,
+                    grounded.stream().mapToDouble(w -> (w.launchTime() - now - (double) partial) / 20).min().orElse(0), new double[]{0}));
+        }
         if (!icbms.isEmpty() && mc.level != null) {
-            long now = mc.level.getGameTime();
             double[] way = icbms.stream().mapToDouble(w -> Mth.clamp((now - w.launchTime() + (double) partial) / Math.max(1, w.detonateTime() - w.launchTime()), 0, 1)).toArray();
             // past its time and still no burst: the server is loading the place
             if (icbms.stream().anyMatch(w -> ClientNuclear.detonationOverdue(w, now)))
@@ -68,7 +81,7 @@ public final class FlightList {
         return kinds.size() > KINDS ? kinds.subList(0, KINDS) : kinds;
     }
 
-    /** ICBMs the player has launched that have not burst yet. */
+    /** ICBMs the player has ordered that have not burst yet. */
     public static List<S2C.NukeWarning> icbms() {
         List<S2C.NukeWarning> own = new ArrayList<>();
         for (S2C.NukeWarning w : ClientNuclear.warnings()) if (w.mine()) own.add(w);

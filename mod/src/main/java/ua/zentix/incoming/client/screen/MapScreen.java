@@ -49,6 +49,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.ImpactPreview;
+import ua.zentix.incoming.strike.LaunchPreparation;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.NuclearReview;
 import ua.zentix.incoming.strike.Waypoints;
@@ -138,6 +139,10 @@ public class MapScreen extends Screen {
     private PopupMenu menu;
     /** Yield under the slider's handle, not yet let go; −1 when none. */
     private int liveYield = -1, liveSpread = -1;
+    /** Preparations offered, s: whole times, so that no minute has to be hunted for. */
+    private static final int[] PREPARATIONS = {Loadout.Nuke.AUTO, 0, 30, 60, 90, 120, 180, 300, 600, 900, 1800, LaunchPreparation.MAX_SECONDS};
+    /** Step of {@link #PREPARATIONS} under the slider's handle, not yet let go; −1 when none. */
+    private int livePreparation = -1;
 
     private double pressX, pressY;
     private boolean pressing, dragging, grabbedLaunch;
@@ -217,19 +222,29 @@ public class MapScreen extends Screen {
 
     private void buildOrder() {
         rows.clear();
-        liveYield = liveSpread = -1;
+        liveYield = liveSpread = livePreparation = -1;
         int w = ORDER_W - 2 * Ui.MARGIN;
         Loadout l = order.loadout();
         WeaponSpec.Warhead warhead = l.weapon().spec().warhead();
         rows.add(new Row(Ui.LINE, () -> true, List.of(), List.of(), () -> new Component[]{l.weapon().displayName()}));
         if (order.nuclear()) {
             int cap = IncomingConfig.SERVER.nukeMaxYield.get();
-            widgets(new ValueSlider(w, v -> Component.translatable("incoming.map.yield", v), 1, cap, true, l.nuke().yieldKt(), v -> liveYield = v,
+            ValueSlider preparation = !order.prepared() ? null : new ValueSlider(w, this::preparationText, 0, PREPARATIONS.length - 1, false,
+                    preparationStep(l.nuke().prepSeconds()), v -> livePreparation = v,
+                    v -> order.set(order.loadout().withNuke(order.loadout().nuke().withPreparation(PREPARATIONS[v]))));
+            widgets(new ValueSlider(w, v -> Component.translatable("incoming.map.yield", v), 1, cap, true, l.nuke().yieldKt(), v -> {
+                liveYield = v;
+                if (preparation != null) preparation.refresh();
+            },
                     v -> order.set(order.loadout().withNuke(order.loadout().nuke().withYield(v)))));
             if (warhead.chooseBurst()) {
                 int half = (w - Ui.GAP) / 2;
                 widgets(new PushButton(half, Component.translatable("incoming.map.burst.ground"), () -> burst(false)).choice(!l.nuke().airBurst()),
                         new PushButton(half, Component.translatable("incoming.map.burst.air"), () -> burst(true)).choice(l.nuke().airBurst()));
+            }
+            if (preparation != null) {
+                preparation.setTooltip(Tooltip.create(Component.translatable("incoming.map.prep.tooltip")));
+                widgets(preparation);
             }
         } else {
             PushButton less = new PushButton(Ui.H, Component.literal("-"), () -> count(-1)), more = new PushButton(Ui.H, Component.literal("+"), () -> count(1));
@@ -287,8 +302,8 @@ public class MapScreen extends Screen {
         }
         launch.active = problem() == null && !(order.nuclear() && !NuclearHold.active() && !inputReady);
         launch.fill(NuclearHold.progress());
-        // what carries a nuclear warhead is not called back: the server leaves it flying
-        callOff.visible = Alerts.waiting() || ClientFlights.all().stream().anyMatch(f -> !f.nuclear());
+        // what carries a nuclear warhead is not called back once it flies: the server leaves it
+        callOff.visible = Alerts.waiting() || FlightList.preparing() || ClientFlights.all().stream().anyMatch(f -> !f.nuclear());
         int kinds = FlightList.kinds().size(), flightsH = kinds == 0 && !callOff.visible ? 0 : 6 + kinds * FlightList.LINE + (callOff.visible ? Ui.H + Ui.MARGIN : 0);
         callOff.setY(Ui.MARGIN + 6 + kinds * FlightList.LINE);
         panels.clear();
@@ -388,7 +403,7 @@ public class MapScreen extends Screen {
 
     private Component[] timeText() {
         Vec3 me = me();
-        double s = order.seconds(me, aimPoint().orElse(me));
+        double s = order.seconds(me, aimPoint().orElse(me), nuke());
         String key = order.nuclear() ? "incoming.map.burst_in" : order.loadout().count() > 1 ? "incoming.map.arrive_many" : "incoming.map.arrive_one";
         return new Component[]{Component.translatable(key), Ui.time(s)};
     }
@@ -468,13 +483,13 @@ public class MapScreen extends Screen {
     // ---------------------------------------------------------------- nuclear hold
 
     /** What was on the map when the hold began: the server launches that, so a change lets go. */
-    private record Held(Loadout loadout, int yield, Optional<MapTarget.Place> place, Optional<UUID> craft, List<MapTarget.Place> route, Optional<MapTarget.Place> launch) {}
+    private record Held(Loadout loadout, Loadout.Nuke nuke, Optional<MapTarget.Place> place, Optional<UUID> craft, List<MapTarget.Place> route, Optional<MapTarget.Place> launch) {}
 
     @Nullable
     private Held held;
 
     private Held now() {
-        return new Held(order.loadout(), yieldKt(), selected(), order.craft(), route(), launchSite());
+        return new Held(order.loadout(), nuke(), selected(), order.craft(), route(), launchSite());
     }
 
     private void begin(int key) {
@@ -525,6 +540,27 @@ public class MapScreen extends Screen {
     private double contour(String key) {
         plan.set(yieldKt(), order.airBurst());
         return plan.radius(key);
+    }
+
+    /** The warhead with what is still under the sliders' handles. */
+    private Loadout.Nuke nuke() {
+        Loadout.Nuke n = order.loadout().nuke();
+        if (liveYield > 0) n = n.withYield(liveYield);
+        return livePreparation >= 0 ? n.withPreparation(PREPARATIONS[livePreparation]) : n;
+    }
+
+    /** Step nearest to {@code seconds}: a command may have set any. */
+    private static int preparationStep(int seconds) {
+        int best = 0;
+        if (seconds != Loadout.Nuke.AUTO)
+            for (int i = best = 1; i < PREPARATIONS.length; i++) if (Math.abs(PREPARATIONS[i] - seconds) < Math.abs(PREPARATIONS[best] - seconds)) best = i;
+        return best;
+    }
+
+    private Component preparationText(int step) {
+        int s = LaunchPreparation.seconds(nuke().withPreparation(PREPARATIONS[step]));
+        if (step == 0) return Component.translatable("incoming.map.prep.auto", Ui.time(s));
+        return Component.translatable("incoming.map.prep", s == 0 ? Component.translatable("incoming.map.prep.none") : Ui.time(s));
     }
 
     private int yieldKt() {
@@ -828,7 +864,7 @@ public class MapScreen extends Screen {
         boolean nuclear = order.nuclear() && at != null;
         if (nuclear) {
             plan.set(yieldKt(), order.airBurst());
-            plan.fallout(g, map, 0, 0, width, height, aim, p.getY(), order.seconds(me(), aim));
+            plan.fallout(g, map, 0, 0, width, height, aim, p.getY(), order.seconds(me(), aim, nuke()));
         }
         if (!nuclear && at != null) spread(g, at);
         path(g, map, own, at, mouseX, mouseY);

@@ -19,7 +19,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
     **stem's** dust under a ball that passed over the ground: a column that grows from the ground after the cap, 1.7 times as fast (`CLIMBS`), a sixth of the cap wide (`SLIM`), up to the foot of the bell, whose brown its dust would bleach,
     thinner under a higher burst. Given at the ground alone, it came up as separate puffs in coarse cells;
     the **bell** under the cap, a second, smaller one of the same motion (`bell`): NO₂ of the air round a ball that the ground threw back; none from 1.4 ball radii up (`touches`). Its gas is given up to the cap (`NECK`): on film the neck between them is .8 of the bell across;
-    the **bank** of hot dust heaps round the foot (`bank`), where the wave's own dust is an even sheet.
+    the **bank** of hot dust heaps round the foot (`bank`), one against the next and lower outwards (one alone stood over the wave's dust as a bush), where the wave's own dust is an even sheet.
   - **Light** of the core that the cap rolls round (`Mushroom.shine`): the folds shut it in by some twenty seconds at 15 kt (`OPENS`), or it lights the second cap like another blast. Its colour is of matter no cooler than 2100 K (`ORANGE`, presentation): as cool as the law has it, the slit was dull pink by day where film of Grable has it bright orange, at 12 and 18 s and not at 30.
   - **Water** when the burst is on or low over water: `WaterModel`'s height and width by the law of every water blast
     (`WaterBlast.thrown`).

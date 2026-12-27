@@ -19,6 +19,7 @@ import ua.zentix.incoming.launcher.LauncherLinks;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.registry.ModDataComponents;
 import ua.zentix.incoming.strike.FlightTime;
+import ua.zentix.incoming.strike.LaunchPreparation;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.Munitions;
 import ua.zentix.incoming.strike.ServerActions;
@@ -198,11 +199,23 @@ public final class Order {
     private static long askedAt;
     private static final long ASK_NANOS = 200_000_000L;
 
-    /** Seconds from the order to the first impact at {@code aim} by the weapon's own flight law ({@link FlightTime}); the player at {@code me}. */
+    /** The ICBM: it is made ready on the ground first ({@link LaunchPreparation}). */
+    boolean prepared() {
+        return spec().launch() == WeaponSpec.Launch.ICBM;
+    }
+
     public double seconds(Vec3 me, Vec3 aim) {
-        if (spec().launch() == WeaponSpec.Launch.ICBM) {
+        return seconds(me, aim, loadout.nuke());
+    }
+
+    /**
+     * Seconds from the order to the first impact at {@code aim} by the weapon's own flight law ({@link FlightTime}), an ICBM's
+     * preparation included; the player at {@code me}, {@code nuke} as it is being set.
+     */
+    double seconds(Vec3 me, Vec3 aim, Loadout.Nuke nuke) {
+        if (prepared()) {
             int set = IncomingConfig.SERVER.nukeFlightTime.get();
-            return (mayPickLaunchSite() ? set : Math.max(set, MIN_WARNING)) / 20.0;
+            return LaunchPreparation.seconds(nuke) + (mayPickLaunchSite() ? set : Math.max(set, MIN_WARNING)) / 20.0;
         }
         Optional<Vec3> site = launchFrom();
         Vec3 from = whole(site.orElse(me)), at = whole(aim);
