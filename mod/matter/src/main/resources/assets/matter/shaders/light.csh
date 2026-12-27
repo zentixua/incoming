@@ -20,7 +20,7 @@ layout(binding = 10) uniform sampler3D FLOWN;
 layout(binding = 5) uniform sampler3D C0;
 layout(binding = 6) uniform sampler3D C1;
 layout(binding = 7) uniform sampler3D Q1;
-struct Ball { vec4 p, c; };                 // place and radius; brightness
+struct Ball { vec4 p, c; };                 // place and radius; brightness, and the share of it that never leaves the smoke round it
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
 layout(binding = 3) uniform sampler3D OPEN;                  // near the eye, a texel a block, wrapped: green, the light lamps leave there (composite.csh)
@@ -185,7 +185,7 @@ void main() {
         }
         for (int i = 0; i < min(nBall.x, 64); i++) {
             vec3 e = ball[i].p.xyz - own; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
-            if (r < R) w = 1. - .5 * r / R;
+            if (r < R) w = 1. - .5 * r / R; else w *= 1. - ball[i].c.w * smoothstep(1.5, 3., r / R);      // MatterPicture.Ball.leaves
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * w < 2e-3) continue;
             glow += ball[i].c.rgb * w * exp(-.42 * depth(own, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
         }
