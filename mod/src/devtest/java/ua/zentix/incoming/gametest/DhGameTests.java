@@ -735,7 +735,7 @@ public final class DhGameTests {
                     for (ChunkPos c : area) if (map.getVisibleChunkIfPresent(c.toLong()) != null || map.pendingUnloads.containsKey(c.toLong())) return;
                     IncomingConfig.SERVER.nukeEffectsScale.set(0.25);
                     strike[0] = events.nextId();
-                    events.schedule(new NuclearEvents.ScheduledStrike(strike[0], target, 1, false, now, now + 100_000, target, java.util.Optional.empty(), true));
+                    events.schedule(new NuclearEvents.ScheduledStrike(strike[0], target, 1, false, now, now + 10_000, target, java.util.Optional.empty(), true));
                     since[0] = now;
                     stage[0] = 1;
                 }
