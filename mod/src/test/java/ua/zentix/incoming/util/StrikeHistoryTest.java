@@ -46,7 +46,7 @@ class StrikeHistoryTest {
         assertArrayEquals(h.at(40_000, 72_000, 72_000, night), back.at(40_000, 72_000, 72_000, night), 0);
     }
 
-    /** No samples after the motion age passes the last fallout arrival (~11 h): the history stays bounded. */
+    /** No samples after the motion age passes the last fallout arrival (~17 h): the history stays bounded. */
     @Test
     void samplesStopAfterTheLastArrival() {
         StrikeHistory h = new StrikeHistory();

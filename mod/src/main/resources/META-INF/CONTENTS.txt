@@ -1,0 +1,34 @@
+What is in this file
+====================
+
+Incoming, a mod for Minecraft 1.21.1 (NeoForge). Source of every class: https://github.com/zentixua/incoming (GPL-3.0-only).
+The commit it was built from is in META-INF/MANIFEST.MF. The classes keep their names, nothing is obfuscated or encrypted.
+
+Jars inside (META-INF/jarjar, NeoForge's Jar-in-Jar)
+  zentix_matter    smoke and dust, our library, source in the same repository (mod/matter)
+  zentix_effects   explosions, broken buildings, fires, our library, same repository (mod/effects); inside it
+                   sable-companion (MIT, https://github.com/ryanhcode/sable-companion), the open interface of the mod Sable
+
+Native code
+  Only Jolt Physics, for the falling pieces of buildings: META-INF/jolt inside zentix_effects. Its README.txt tells where it
+  comes from, what is done with it and why; SHA256SUMS.txt compares it with the originals on Maven Central.
+
+Binary data
+  assets/incoming/textures/fx/nukeball.bin   3D texture of the fireball's surface, made in Blender by tools/bake_fx. Little-endian:
+                   int32 width, int32 frames, a float32 for each frame, then uint16 texels. Read as numbers, never run.
+
+What the mod does outside the game's own data
+  Network          opens no connections; its own packets go through the game's connection between server and players
+  Processes        starts none
+  Files            only in the game folder: its settings (config/, serverconfig/ of a world), its data in the world's folder,
+                   the physics library (zentix_effects/), and, when LOD Server Support is installed, a cache of far
+                   terrain (incoming/lss-terrain/)
+
+Reflection
+  Other mods       optional ones without an open interface for what is needed, only when they are installed. It reads the state of
+                   Voxy, Flashback, Iris, Sound Physics Remastered and LambDynamicLights, and hands Voxy the changed
+                   chunks for its far terrain. Private fields of theirs: one of Voxy, one of Sound Physics Remastered.
+  The game         none of its closed fields; those the mod uses are listed openly in META-INF/accesstransformer.cfg here and in
+                   zentix_effects, each with its reason
+  Classes          whether a block or an explosion of any mod answers explosions or fire by code of its own (a look for
+                   the method, nothing is changed); classes of the mod itself loaded ahead of the first strike

@@ -62,7 +62,8 @@ dependencies {
 }
 tasks.named('jar', Jar) { from(all) }
 
-// Destruction's rigid bodies: Jolt (MIT) goes into the jar as data, its classes too, and is loaded apart (run/Physics.java)
+// Destruction's rigid bodies: Jolt (MIT), unchanged from Maven Central. Its classes lie in the jar as plain files, not on the game's
+// class path, and are loaded apart (run/Physics.java); every file can be compared with the original by SHA256SUMS.txt
 def jolt = '8.0.0'
 def machines = [linux64: 'Linux64', linuxarm64: 'Linux_ARM64', windows64: 'Windows64', mac64: 'MacOSX64', macarm64: 'MacOSX_ARM64']
 configurations {
@@ -70,9 +71,9 @@ configurations {
     machines.keySet().each { create("jolt_$it") { transitive = false } }
 }
 def joltData = tasks.register('joltData', Sync) {
-    from(configurations.joltClasses) {
-        into 'META-INF/jolt'
-        rename { 'classes.zip' }
+    from({ configurations.joltClasses.collect { zipTree(it) } }) {
+        include 'com/github/stephengold/joltjni/**/*.class'
+        into 'META-INF/jolt/classes'
     }
     machines.keySet().each { name ->
         from({ configurations["jolt_$name"].collect { zipTree(it) } }) {
@@ -82,6 +83,15 @@ def joltData = tasks.register('joltData', Sync) {
     }
     includeEmptyDirs = false
     into layout.buildDirectory.dir('generated/jolt')
+    def originals = files(configurations.joltClasses, machines.keySet().collect { configurations["jolt_$it"] })
+    def folder = layout.buildDirectory.dir("generated/jolt/META-INF/jolt")
+    doLast {
+        def sum = { File f -> java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+        def dir = folder.get().asFile
+        def lines = ['# https://repo1.maven.org/maven2/com/github/stephengold/'] + originals.files.collect { "${sum(it)}  ${it.name}" }.toSorted { it.substring(66) }
+        lines += ['# in this folder'] + project.fileTree(dir).matching { exclude 'SHA256SUMS.txt' }.files.collect { "${sum(it)}  ${dir.toPath().relativize(it.toPath()).toString().replace('\\', '/')}" }.toSorted { it.substring(66) }
+        new File(dir, 'SHA256SUMS.txt').text = lines.join('\n') + '\n'
+    }
 }
 sourceSets.destruction.resources.srcDir joltData
 dependencies {
@@ -91,6 +101,7 @@ dependencies {
     machines.each { name, artifact -> add("jolt_$name", "$group:jolt-jni-$artifact:$jolt:ReleaseSp") }
 }
 test {
+    systemProperty 'jolt.version', jolt
     systemProperty 'jolt', layout.buildDirectory.dir('jolt').get().asFile.path
     maxHeapSize = '2g'
 }

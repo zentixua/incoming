@@ -40,5 +40,8 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
 - The fires mod has one hook, in the game's fire block; where another mod has written that anew there is no place for it: the game starts, `Hook` logs a warning and ordinary fire stays the game's.
 - A machine of Incoming is a thin cabin, not the steel its sound tells: its material is in `data/zentix_effects/data_maps/block/facts.json`, so a blast beside it breaks it.
 - The GameTest server has `doFireTick` off: a test of fire turns it on and back.
-- Destruction's physics library (Jolt) lies in the jar as data and runs in a class loader of its own (`run/Physics.java`): never `jarJar` it. Only `destruction/jolt` may name its classes.
+- Destruction's physics library (Jolt) lies in the jar as plain files, unchanged from Maven Central (`META-INF/jolt`, its README.txt and SHA256SUMS.txt), and runs in a class loader of its own (`run/Physics.java`): never `jarJar` it, nor put its classes at the root: another
+  mod that carries the same package (Velthoric) would stop the start. Only `destruction/jolt` may name its classes.
+- The jar is open to whoever checks it, a store or a player: `META-INF/CONTENTS.txt` tells its binaries, files it writes and reflection, and `open_contents` (`tools/release_checks.py`, run by `clean_install.py`) holds the jar to it. No packed archives, no `defineClass`, no
+  closed field of the game by reflection (an access transformer line with its reason instead). A new binary, file or optional mod read by reflection gets its line there in the same PR.
 - World state of the base lives in level attachments and objects tied to the level, never statics. `ua.zentix.base.inside` is nobody's to import: parts use `api`.

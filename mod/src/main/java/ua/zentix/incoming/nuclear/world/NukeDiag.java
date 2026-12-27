@@ -84,22 +84,12 @@ public final class NukeDiag {
 
     /**
      * World chunk I/O queue: disk-pending writes ({@code IOWorker.pendingWrites} — unloaded chunks with NBT in memory),
-     * mailbox tasks (reads ahead of writes); current heap. Fields read reflectively without synchronization — report
-     * numbers, not decision inputs.
+     * mailbox tasks (reads ahead of writes); current heap. Read without synchronization — report numbers, not decision
+     * inputs.
      */
     public static String io(net.minecraft.server.level.ServerLevel level) {
-        String queue;
-        try {
-            Object worker = level.getChunkSource().chunkMap.chunkScanner();
-            Class<?> type = net.minecraft.world.level.chunk.storage.IOWorker.class;
-            java.lang.reflect.Field writes = type.getDeclaredField("pendingWrites"), mailbox = type.getDeclaredField("mailbox");
-            writes.setAccessible(true);
-            mailbox.setAccessible(true);
-            queue = "writes pending " + ((Map<?, ?>) writes.get(worker)).size() + ", mailbox tasks "
-                    + ((net.minecraft.util.thread.ProcessorMailbox<?>) mailbox.get(worker)).size();
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            queue = "queue unreadable (" + e + ")";
-        }
+        String queue = level.getChunkSource().chunkMap.chunkScanner() instanceof net.minecraft.world.level.chunk.storage.IOWorker worker
+                ? "writes pending " + worker.pendingWrites.size() + ", mailbox tasks " + worker.mailbox.size() : "queue of another mod";
         Runtime rt = Runtime.getRuntime();
         return queue + "; mod reads in flight " + READS_IN_FLIGHT.get() + "; heap " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + " of " + (rt.maxMemory() >> 20) + " MB";
     }
