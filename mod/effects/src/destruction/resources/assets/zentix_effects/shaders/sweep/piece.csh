@@ -125,10 +125,14 @@ void main() {
     if (u > lands) {
         // one low bounce, then it slides to a stop
         float hits = max(0, G * lands - go.y), hop = .2 * hits * hash(seed, 7), air = 2 * hop / G, b = min(u - lands, air);
+        vec3 lies = at + vec3(go.x, 0, go.z) * (.4 * air + .0625);
         at += vec3(go.x, 0, go.z) * .4 * b + vec3(0, hop * b - .5 * G * b * b, 0);
         float slide = max(0, u - lands - air);
         at += vec3(go.x, 0, go.z) * .25 * (1 - exp(-4 * slide)) / 4;
         angle += spin * .6 * (b + (1 - exp(-6 * slide)) / 6);
+        // slid over an edge: down to what is below, never left in the air
+        float below = max(0, at.y - rest - floorAt(lies, fallback));
+        at.y -= min(below, .5 * G * slide * slide);
         // the ruin under it is the true one: what lies on it goes down into it under the dust
         float over = slide - stays;
         if (over > 0) at.y -= over * (rest * 2 + .4) / 1.6;
