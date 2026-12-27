@@ -55,6 +55,18 @@ public final class WaveFalls {
     /** The near picture changes so long before the front, s; the far one, which Voxy makes anew at its own pace. */
     private static final double NEAR_LEAD = .06, FAR_LEAD = Double.parseDouble(System.getProperty("incoming.falls.lead", "2.5"));
 
+    /**
+     * presentation: the blow itself cannot be seen and what it breaks starts so long before the wall of dust, s. In life too the
+     * dust rises behind the front; ours stands right at it and would hide every break.
+     */
+    private static final double AHEAD = Double.parseDouble(System.getProperty("incoming.falls.ahead", "0.6"));
+
+    /** When what stands at this distance breaks, s after the burst. */
+    private static double breaks(Detonation d, double distance) {
+        double comes = d.arrivalTicks(distance) / 20;
+        return comes - Math.min(AHEAD, comes * .3);
+    }
+
     private record Warned(BlockPos ground, Vec3 burst) {}
 
     /** One chunk: its pieces, and what it is changed to. {@code far} is null near by. */
@@ -139,7 +151,7 @@ public final class WaveFalls {
         double low = b.y - d.groundY();
         e.sweep.burst(Law.of(b, 3200, r -> {
             Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);
-            return new Law.At(d.arrivalTicks(r) / 20, d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
+            return new Law.At(breaks(d, r), d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
         }));
         StringBuilder when = new StringBuilder();
         for (int r = 100; r <= 1500; r += 200) when.append(' ').append(r).append(':').append(Math.round(d.arrivalTicks(r) * 5) / 100.);
@@ -203,8 +215,7 @@ public final class WaveFalls {
     }
 
     private static boolean due(ClientLevel level, Event e, Standing s, double now) {
-        double comes = e.d.arrivalTicks(s.distance) / 20;
-        return now >= comes - (s.part.far == null ? NEAR_LEAD : FAR_LEAD) && change(level, s);
+        return now >= breaks(e.d, s.distance) - (s.part.far == null ? NEAR_LEAD : FAR_LEAD) && change(level, s);
     }
 
     private static boolean change(ClientLevel level, Standing s) {
