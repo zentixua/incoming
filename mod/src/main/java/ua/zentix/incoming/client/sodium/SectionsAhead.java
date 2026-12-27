@@ -29,8 +29,6 @@ import java.util.function.Consumer;
 
 /** Sodium's finished sections of the second version of the world, kept until the wave shows them. Render thread, but for the results coming in. */
 public final class SectionsAhead {
-    /** Sections in Sodium's hands at once: it has its own work too. */
-    private static final int AT_ONCE = 2;
     /** Memory the kept sections may take. */
     private static final long MOST = 320L << 20;
     private static final DataLayer DARK = new DataLayer(0), BRIGHT = new DataLayer(15);
@@ -100,8 +98,9 @@ public final class SectionsAhead {
         return false;
     }
 
-    public boolean room() {
-        return running.get() < AT_ONCE && bytes < MOST;
+    /** @param atOnce sections in Sodium's hands at once */
+    public boolean room(int atOnce) {
+        return running.get() < atOnce && bytes < MOST;
     }
 
     public Consumer<ChunkJobResult<ChunkBuildOutput>> start() {

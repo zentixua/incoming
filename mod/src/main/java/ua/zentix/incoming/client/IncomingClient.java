@@ -545,6 +545,7 @@ public final class IncomingClient {
         @Override
         public void nukeDetonation(S2C.NukeDetonation p) {
             Replay.event("nuke", live -> ClientNuclear.detonation(p, live));
+            if (!Replay.active()) Quiet.burst(p.detonation());
         }
 
         @Override

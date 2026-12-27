@@ -22,6 +22,8 @@
     "sodium.ClonedChunkSectionMixin",
     "sodium.BuiltSectionInfoAccess",
     "sodium.RenderSectionManagerMixin",
-    "xaero.BlockTextureColorLockMixin"
+    "voxy.FarMeshesWaitMixin",
+    "xaero.BlockTextureColorLockMixin",
+    "xaero.MapWaitsMixin"
   ]
 }

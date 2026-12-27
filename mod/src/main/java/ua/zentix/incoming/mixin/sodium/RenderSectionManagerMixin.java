@@ -101,7 +101,8 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
 
     @Override
     public boolean incoming$room() {
-        return incoming$store.room();
+        // half its threads: the world round the player is built meanwhile
+        return incoming$store.room(Math.max(2, builder.getTotalThreadCount() / 2));
     }
 
     @Override

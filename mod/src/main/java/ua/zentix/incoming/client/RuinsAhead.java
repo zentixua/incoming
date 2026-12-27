@@ -40,7 +40,7 @@ public final class RuinsAhead {
     /** A chunk is built once its neighbours are here too, or after this, ns. */
     private static final long LONELY = 6_000_000_000L;
     /** Dropped if the wave has not come by then, ns. */
-    private static final long LIFE = 300_000_000_000L;
+    private static final long LIFE = 3_600_000_000_000L;
 
     /** Builds sections of the second version; the renderer in use implements it ({@code mixin/sodium}). */
     public interface Builder {
@@ -81,6 +81,8 @@ public final class RuinsAhead {
     private static final Long2LongLinkedOpenHashMap LATER = new Long2LongLinkedOpenHashMap();
     /** Sections shown from the store. */
     private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet SHOWN = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+    /** Of the put off, those something still changed. */
+    private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet MARKED = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
     @Nullable
     private static ClientLevel world;
     @Nullable
@@ -111,6 +113,7 @@ public final class RuinsAhead {
         TODO.clear();
         LATER.clear();
         SHOWN.clear();
+        MARKED.clear();
         next = 0;
         if (builder != null) builder.incoming$drop();
         matched = differed = differing = putOff = 0;
@@ -123,6 +126,7 @@ public final class RuinsAhead {
 
     /** Once a frame, before the renderer asks for its sections. */
     public static void frame() {
+        Quiet.frame();
         ClientLevel level = Minecraft.getInstance().level;
         if (level != world) {
             clear("new world");
@@ -135,6 +139,10 @@ public final class RuinsAhead {
             long s = LATER.firstLongKey();
             LATER.removeFirstLong();
             SHOWN.remove(s);
+            if (!MARKED.remove(s)) {
+                i--;
+                continue;
+            }
             Minecraft.getInstance().levelRenderer.setSectionDirty(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
         }
         if (TWINS.isEmpty()) return;
@@ -253,11 +261,13 @@ public final class RuinsAhead {
         return out.toString();
     }
 
-    /** Whether the finished section may take the place of the one drawn now: the world's own blocks are the same. */
+    /** Whether the finished section may take the place of the one drawn now: the ruins came, and the world's own blocks are still the same (more may have fallen since). */
     public static boolean due(int x, int y, int z) {
         Twin t = twin(x, z);
         int i = world == null ? -1 : y - world.getMinSection();
-        return t != null && i >= 0 && i < t.real.length && t.real[i];
+        if (t == null || i < 0 || i >= t.real.length || !t.real[i]) return false;
+        LevelChunk live = world.getChunkSource().getChunk(x, z, false);
+        return live != null && differing(live.getSection(i), t.chunk.getSection(i)) == 0;
     }
 
     /** A finished section was shown. */
@@ -274,10 +284,12 @@ public final class RuinsAhead {
             if (due(x, y, z)) return false;
             // its own chunk is still to come; if it never does, the mark is not lost
             LATER.putIfAbsent(s, System.nanoTime() + SETTLE);
+            MARKED.add(s);
             putOff++;
             return true;
         }
         if (!SHOWN.contains(s)) return false;
+        MARKED.add(s);
         putOff++;
         return true;
     }
