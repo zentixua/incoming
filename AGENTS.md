@@ -46,8 +46,9 @@ python3 tools/logscan.py --since 18:30                        # a log after play
   (`dev_client.sh probe`, spark).
 - **Bugs:** reproduce the symptom, name the cause from data, fix the cause, add a regression test (skill `deep-debug`). A few attempts without
   measured progress: stop and go back to the data.
-- **A look matched to real footage** is compared from the whole to the part, in motion: first a map of all differences, then their cause, the eye
-  last (skill `look`). The bar is that someone who has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic
+- **A look matched to real footage** is compared from the whole to the part, in motion. The full fingerprint (`tools/fingerprint`, a map of all
+  differences) is taken twice: when the work begins, since the eye finds only what it already suspects, and before "done", since a cure can spoil
+  what was right. Between them the quick loop with a number or two for the fault at hand; the eye judges last (skill `look`). The bar is that someone who has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic
   never pass.
 
 **Work and merge.** Branch, code, draft PR, one independent review by a fresh session, squash on green `Итог`. Serious findings (wrong behaviour,

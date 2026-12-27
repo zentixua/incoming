@@ -36,8 +36,13 @@ so a change there needs a new burst. Numbers tuned by eye live in the config fil
 (`tools/see_through_gl.py`). Photon beside Iris is the final check.
 
 ## Judge in motion
-- Compare frames at fixed times and a clip beside the reference and the version Artem last saw. Stills don't judge
-  motion; `tools/clip_metrics.py` (`change`, `flicker`, `period --edge`) measures our take and the reference alike.
+- **The full fingerprint at the start and before "done"** (why: AGENTS.md, "How we work"): `uv run tools/fingerprint/fingerprint.py`
+  maps every difference from the reference over the whole picture and clip, in tolerances taken from the reference. Take the
+  heaviest first and look for its cause. After each small fix it tells nothing new: there one or two numbers for that fault do
+  (`tools/clip_metrics.py`, `tools/fingerprint/measures.py`), on our take and the reference alike.
+- **Then the eye, in motion:** the clip and frames at fixed times beside the reference. The fingerprint sees only what it was
+  taught; a fault found by eye alone adds one number to it, not ten. The aim is that nothing stands out beside the real
+  thing, not zero differences.
 - A fresh Claude session that did not build it judges the result against the traits.
 - Show the conditions the change touches (sizes, water, several at once, the effect's whole life, server settings).
   Quality presets scale the model, never swap in an older one. Under a shader pack the effect works and looks at least
