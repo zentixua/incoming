@@ -226,7 +226,7 @@ public final class WaveFalls {
     }
 
     private static boolean due(ClientLevel level, Event e, Standing s, double now) {
-        return now >= breaks(e, s.distance) - (s.part.far == null ? NEAR_LEAD : FAR_LEAD) && change(level, s);
+        return now >= breaks(e, s.distance) - (s.batch == null ? 0 : s.part.far == null ? NEAR_LEAD : FAR_LEAD) && change(level, s);
     }
 
     private static boolean change(ClientLevel level, Standing s) {

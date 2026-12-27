@@ -43,7 +43,7 @@ import ua.zentix.scene.view.ShaderPack;
  */
 public final class Sweep {
     /** Faces the card holds, faces a frame draws, pieces, slabs. */
-    private static final int FACES = 1_600_000, DRAWN = 420_000, PIECES = 320_000, SLABS = 120_000;
+    private static final int FACES = 3_000_000, DRAWN = 420_000, PIECES = 320_000, SLABS = 120_000;
     /** Side of the height map, blocks. */
     private static final int MAP = 2048;
     /** Pieces farther than this from the eye cast none, blocks. */
