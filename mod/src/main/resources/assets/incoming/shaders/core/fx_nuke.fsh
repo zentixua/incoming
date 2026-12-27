@@ -146,9 +146,10 @@ vec3 flashVeil(vec3 dir, float behind) {
         float d2 = dot(b.xyz, b.xyz), d = sqrt(d2);
         float theta = degrees(acos(clamp(dot(dir, b.xyz / d), -1.0, 1.0)));
         float th = max(theta, degrees(atan(b.w / d)));
-        // in the eye, so over the Wilson shell and smoke too; never over the ball's own disc (as FxBloom: no glow on the
-        // glowing body), where only what the pall lets through behind it takes it. It ends under the ball's edge, which is torn (ballBoiling) and drawn
-        // up to an eighth within its law (NukeBall.seen): ended at the law's, the sky between them stood as a dark ring round the ball
+        // in the eye, so over the Wilson shell and smoke too; not over the heart of the ball (as FxBloom: no glow on the
+        // glowing body), where only what the pall lets through behind it takes it. It ends under the ball's edge, which is
+        // torn (ballBoiling) and drawn up to an eighth within its law (NukeBall.seen): ended at the law's, the sky between
+        // them stood as a dark ring round the ball. Against the ball's own light it is nothing there
         float disc = degrees(atan(b.w / d));
         float k = FLASH_VEIL * 31.4 / (th * th) * min(1.0, 30.0 / th) * max(behind, smoothstep(disc * 0.6, disc * 0.8, theta));
         veil += PallBallLight[i].rgb * (b.w * b.w / max(d2, b.w * b.w)) * k;
