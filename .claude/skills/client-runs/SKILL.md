@@ -57,11 +57,12 @@ tools/dev_client.sh film falls 'incoming nuke now at …' 12                    
 ```
 - `probe` answers with FPS, longest frame and longest tick by second from the flash (or the command: `--from now`), frames over 50
   and 100 ms, tick p95; raw frame times lie in `mod/run/client/fps`. `--profile` adds what the render thread did in long frames, in the
-  others, and the server thread, from the recording every run keeps.
+  others, and the server thread. From the first `--profile` on, `swap` takes only changed method bodies: a recording switches the
+  JetBrains Runtime's wider redefinition off for good.
 - The first strike after a start is cold (classes, shaders): play one, `again`, then measure.
 - `nuke now` bursts at once: what is made during a missile's flight (ruins ahead of the wave, the smoke's memory) is not there. When
   that is what is measured, launch it (`nuke at`, 90 s of flight): the zero is the flash all the same.
-- Old against new in one session: `git switch` the tree and `swap`; where the swap is refused, `stop` and `start` (under a minute).
+- Old against new in one session: `git switch` the tree and `swap`; where the swap is refused or many classes differ, `stop` and `start` (about half a minute).
 - Between commands the game rests at 30 FPS, and after 30 min without one it ends and gives back the card and the power mode. `stop`
   when done.
 

@@ -352,14 +352,16 @@ neoForge {
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.INFO
-            // Always-on telemetry in every run (deep-debug skill): a JFR ring of
+            // Always-on telemetry in every run (deep-debug skill), but a client whose classes are swapped live: a recording switches
+            // AllowEnhancedClassRedefinition off for good (there tools/dev_client.sh probe --profile records). A JFR ring of
             // the last 30 minutes, dumped on exit to <run>/run.jfr (default settings, about 1 % CPU; INCOMING_JFR=profile
             // records with the profile settings), and the GC and safepoint log <run>/gc.log. Relative to the run's working
             // directory (its game directory, which ModDevGradle creates for Gradle and IDE launches alike): no logs/ to
             // create first, and no ':' or ',' of an absolute path inside the option values. Outside logs/, so CI's public
             // failure artifacts (logs/) never carry a recording, whose JVM events include the environment
             def jfr = System.getenv('INCOMING_JFR') == 'profile' ? 'profile' : 'default'
-            jvmArgument "-XX:StartFlightRecording=name=incoming,settings=${jfr},disk=true,maxage=30m,maxsize=256m,dumponexit=true,filename=run.jfr"
+            def swapped = name == 'client' && project.hasProperty('hotSwap') || System.getenv('INCOMING_SANDBOX_ENHANCED')
+            if (!swapped) jvmArgument "-XX:StartFlightRecording=name=incoming,settings=${jfr},disk=true,maxage=30m,maxsize=256m,dumponexit=true,filename=run.jfr"
             jvmArgument '-Xlog:gc*,safepoint:file=gc.log:time,uptime'
             // A run dies at its first JVM-raised OutOfMemoryError instead of hanging with its other threads alive (an OOM'd
             // scenario sweep otherwise sits for hours with no exit for a waiting job to see). Crash, not Exit: the crash path

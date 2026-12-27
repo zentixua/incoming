@@ -25,7 +25,8 @@ The checklists below are a menu of probes and where they live; take what the que
 Where: netcup (`./gradlew runServer`, or a Crafty test server on a golden copy: `game-servers` skill), not the cloud:
 JFR `ExecutionSample` barely works in the cloud VM (async-profiler's `ctimer` does: `ap-loader-linux-x64` on Maven Central, a sample is ~10 ms). Never touch the game servers (25565, 25567, 25572) or their worlds without Artem's word.
 
-- **Always on in every Gradle run and `prod_client.py`** (build.gradle): a JFR ring of the last 30 minutes dumped on
+- **Always on in every Gradle run and `prod_client.py`** (build.gradle; not in a client with hot swap, the dev client and the
+  enhanced sandbox: start one there with `jcmd <pid> JFR.start name=incoming`, new methods are then refused by the swap): a JFR ring of the last 30 minutes dumped on
   exit to `<run dir>/run.jfr` and the GC/safepoint log `<run dir>/gc.log` (`prod_client.py`: in its `logs/`); while running, `jcmd <pid> JFR.dump
   name=incoming filename=…` saves the window around an event without stopping. In `prod_client.py` launches the render
   thread is named `main` in JFR (see "Gauges that lie"); `jfr print` truncates stacks to 5 frames without

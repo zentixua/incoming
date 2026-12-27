@@ -168,13 +168,17 @@ probe() {
     esac; shift
   done
   touch "$DEV/probe"
-  hand "fps $zero $seconds $warm $cmd" $((600 + ${seconds%.*})) || return 1
+  local jfr bin; bin=$(dirname "$(cat "$DEV/java")")
+  if [ -n "$profile" ]; then
+    "$bin/jcmd" "$(cat "$DEV/pid")" JFR.start name=incoming settings=default disk=true maxage=5m > "$DEV/jcmd.log" 2>&1 || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
+  fi
+  hand "fps $zero $seconds $warm $cmd" $((600 + ${seconds%.*})) || { [ -z "$profile" ] || "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=incoming >/dev/null 2>&1; return 1; }
   csv=$(find "$RUN/fps" -name '*.csv' -newer "$DEV/probe" 2>/dev/null | tail -n 1)
   [ -n "$csv" ] || { echo "the frame times were not written: $RUN/logs/latest.log" >&2; return 1; }
   echo "code $(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD || echo ' and local edits'), $(cat "$DEV/view"), frames: $csv, $(since "$t0") s"
   [ -n "$profile" ] || return 0
-  local jfr="${csv%.csv}.jfr" bin; bin=$(dirname "$(cat "$DEV/java")")
-  "$bin/jcmd" "$(cat "$DEV/pid")" JFR.dump name=incoming "begin=-$((${seconds%.*} + 15))s" "filename=$jfr" > "$DEV/jcmd.log" 2>&1 && [ -s "$jfr" ] || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
+  jfr="${csv%.csv}.jfr"
+  "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=incoming "filename=$jfr" > "$DEV/jcmd.log" 2>&1 && [ -s "$jfr" ] || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
   "$bin/java" "$ROOT/tools/FrameProfile.java" "$jfr" "$csv" 2>/dev/null
 }
 
