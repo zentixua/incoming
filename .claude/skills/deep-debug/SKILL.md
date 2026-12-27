@@ -46,6 +46,7 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   It knows passes and textures, not strikes: whose smoke and how much was given is in the `[matter]` log lines. For a flicker or a jump take
   the frames in a row (`take a.rdc 2`) and compare the same place in both.
   Proven in the cloud in the vanilla sandbox; on the laptop's card and with a shader pack not tried yet.
+  Such a client sees no network, so classes are not swapped into it (shaders and textures are); restart it instead.
   On the CPU an answer takes minutes: a small window (`--size 640x360`). More (steps of a compute shader): RenderDoc's Python API, `run`.
 - More work or slower work on a thread: `perf stat --per-thread -e instructions:u,cycles:u` joined with the frame log.
 - A cloud that pops or vanishes: `tools/dev_client.sh smoke on`, against the source's law. AMD's compiler: `tools/amd_shader_check.py`.
