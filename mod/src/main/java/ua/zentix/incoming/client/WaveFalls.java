@@ -62,6 +62,7 @@ import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.scene.view.ShaderPack;
 
 /**
  * Houses break as the nuclear wave reaches them, near and far alike. While the missile flies, what each chunk loses (the world as it stands less its ruins,
@@ -724,7 +725,8 @@ public final class WaveFalls {
 
     public static void draw(RenderLevelStageEvent e) {
         // Voxy has drawn, the entities have not: LodTarget
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) return;
+        // a pack's shadow map comes by here too, with the sun for an eye: by its pixels a house would be cut into cubes of sixteen blocks
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || ShaderPack.shadows()) return;
         drawn = false;
         if (EVENTS.isEmpty()) return;
         pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;

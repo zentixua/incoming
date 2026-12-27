@@ -32,3 +32,5 @@ paths:
 - **Shaders.** NVIDIA takes no int among the floats of `mix` and `clamp`: float literals only. llvmpipe reads one level for all lanes in a `texelFetch` whose level differs: constant levels (`farAt`).
 - **Lab** (`StreetPart`): `street`, `streetlaunch`, `falls info|voxy|all|keep`, `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
   `-Dincoming.falls.count=true`.
+- With a shader pack the world's render events come from its shadow map too, with the sun's matrices: `draw` leaves those out (`ShaderPack.shadows`), or the size of a pixel is the sun's and
+  houses are cut into cubes of sixteen blocks, each face one stretched texture. The shadows of pieces come by `Shadows`.
