@@ -25,7 +25,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
   light's nodes over 30 m, from 10 m a crossfade) are solid bodies of round knobs on film, and have the light of such a body:
   - A knob is lit by its slope (`KNOB`, `NEAR_`): towards the sun where the sun comes, towards the sky in the shade. Compared with a place a knob away, light and shade fell in patches, as on cotton wool.
     It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob. A young cap has half of that light (`ripe`): its skin is still whole, and by all of it the cap was a hide of two colours.
-  - In the shade what is turned to the sky takes up to 3.4 times its light (`SHADED`, presentation): dark smoke there is darker than the air before it is light, so its knobs were all there and the face looked flat.
+  - In the shade what is turned to the sky takes up to 5 times its light (`SHADED`, presentation): dark smoke there is darker than the air before it is light, so its knobs were all there and the face looked flat.
   - Only the bottom of a crease is dark (`DEEP`, `CREASE`, `DIM`), to a limit: a wide hollow was a black crescent.
   - A cell that nobody sees through is full, however much denser its neighbours are (`FULL`): by the share e / m alone gas beside a dense stem was cut away, a stem came out half as wide, and a second cap in pieces.
   - Nothing of a cell is spread over its parent's (`WIDE`): beside a body full to its edge the parent's mean of it stood as a flat slab over the cap.

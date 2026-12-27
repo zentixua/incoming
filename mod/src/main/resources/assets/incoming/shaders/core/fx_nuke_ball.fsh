@@ -116,8 +116,9 @@ vec4 ballSeen(int i, vec3 dir, float end, float pixel, vec2 boil, float mine) {
     boil = mix(vec2(1.0 - ballBoils(NukeLook[i]) * (1.0 - smoothstep(0.4, 0.55, abs(dot(face, dir)))), 1.0), boil, mine);
     // it gives way to the burning smoke in it as a whole, while both are white
     float a = b.y * NukeLook[i].x * boil.x;
-    // past the drawn land the ground still hides what of the ball is under it, or its lower half shone below the foot of the dust
-    if (end > 1e8 && b.x > 0.0) a *= clamp((dir.y * b.x - NukeLook[i].w) / max(pixel * b.x, 1e-4) + 0.5, 0.0, 1.0);
+    // past the drawn land the ground still hides what of the ball is under it, or its lower half shone below the foot of the dust. Only below the
+    // horizon: of a burst on a hill over the eye the whole ball stands before the sky
+    if (end > 1e8 && b.x > 0.0) a *= clamp((dir.y * b.x - min(NukeLook[i].w, 0.0)) / max(pixel * b.x, 1e-4) + 0.5, 0.0, 1.0);
     if (a <= 0.0 || b.x > end) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 e = ballLight(NukeGlow[i], ballPattern(NukeLook[i], face) * boil.y);
     float air = pallAir(PallAir, b.x, dir.y), key = dot(NukeGlow[i].rgb, PALL_LUMA) * air;
