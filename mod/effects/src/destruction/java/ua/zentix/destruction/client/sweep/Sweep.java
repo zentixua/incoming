@@ -95,8 +95,11 @@ public final class Sweep {
     private int pieceProgram, faceProgram;
     private boolean pack, freed;
     private final Map<String, Integer> places = new HashMap<>();
-    /** Presentation: see piece.csh. */
-    public float force = 1.6f;
+    /**
+     * presentation: how much more of the blow a wall takes than a wall of whole blocks would. A block of wall stands for one a third as
+     * thick; the rest is so that a house is seen to go before the dust is there.
+     */
+    public float force = 5;
     /** For the lab: batches of the last frame, ns the frame thread took, faces the card drew some frames ago. */
     public int active;
     public long took;
@@ -378,7 +381,12 @@ public final class Sweep {
             GL15C.glBindBuffer(GL40C.GL_DRAW_INDIRECT_BUFFER, drawStore);
             boolean clamp = GL11C.glIsEnabled(GL33C.GL_DEPTH_CLAMP);
             GL11C.glEnable(GL33C.GL_DEPTH_CLAMP);
+            // a wall still standing lies over the rubble that is already in its place
+            RenderSystem.enablePolygonOffset();
+            RenderSystem.polygonOffset(-1, -4);
             GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, 0L);
+            RenderSystem.polygonOffset(0, 0);
+            RenderSystem.disablePolygonOffset();
             if (!clamp) GL11C.glDisable(GL33C.GL_DEPTH_CLAMP);
             GL15C.glBindBuffer(GL40C.GL_DRAW_INDIRECT_BUFFER, 0);
             GlStateManager._glBindVertexArray(0);

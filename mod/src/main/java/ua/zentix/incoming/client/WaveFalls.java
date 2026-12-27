@@ -303,6 +303,19 @@ public final class WaveFalls {
         return !was.isAir() && was != now && (now.isAir() || was.getBlock() != now.getBlock() && !now.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
     }
 
+    /** Where rubble lies in the place of a wall, the wall is seen until it goes; ground, which has no free side, only changes. Cells of one block. */
+    private static void walls(Cells c, At ruins) {
+        for (int j = 0; j < c.ny; j++) for (int k = 0; k < c.nz; k++) for (int i = 0; i < c.nx; i++) {
+            BlockState was = c.state(i, j, k);
+            if (was.isAir() || was.getBlock() == ruins.at(i, c.y + j, k).getBlock()) continue;
+            if (open(c.state(i - 1, j, k)) || open(c.state(i + 1, j, k)) || open(c.state(i, j, k - 1)) || open(c.state(i, j, k + 1))) c.take(i, j, k);
+        }
+    }
+
+    private static boolean open(BlockState s) {
+        return !s.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
     /** What a loaded chunk loses. */
     private static @Nullable Cells near(ClientLevel level, int x, int z) {
         LevelChunk[] round = new LevelChunk[9];
@@ -338,6 +351,7 @@ public final class WaveFalls {
                 if (i >= 0 && k >= 0 && j >= 0 && i < 16 && k < 16 && j < c.ny && taken(s, then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k))) c.take(i, j, k);
             }
         }
+        walls(c, (i, y, k) -> then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k));
         ground(c, (i, y, k) -> y < min || y >= level.getMaxBuildHeight() ? Blocks.AIR.defaultBlockState() : then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k));
         return c;
     }
@@ -397,6 +411,7 @@ public final class WaveFalls {
             c.set(i, j, k, old.state(vx, vy, vz), l >> 4 & 15, l & 15);
             if (i >= 0 && k >= 0 && j >= 0 && i < n && k < n && j < c.ny && gone[((first + j) * n + k) * n + i]) c.take(i, j, k);
         }
+        if (coarse == 0) walls(c, ruins);
         ground(c, ruins);
         return Cut.of(c, burst);
     }
