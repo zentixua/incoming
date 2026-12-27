@@ -745,7 +745,7 @@ public class MapScreen extends Screen {
     }
 
     private void openConfig() {
-        ModList.get().getModContainerById(Incoming.MOD_ID).ifPresent(c -> minecraft.setScreen(new IncomingConfigScreen(c, this)));
+        ModList.get().getModContainerById(Incoming.MOD_ID).ifPresent(c -> minecraft.setScreen(new SettingsScreen(c, this)));
     }
 
     @Override
