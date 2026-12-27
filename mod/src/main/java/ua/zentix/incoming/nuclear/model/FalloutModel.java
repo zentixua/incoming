@@ -104,7 +104,7 @@ public record FalloutModel(double yieldKt, double hobM, double windDirRad, doubl
      */
     private static final double PATCH = 1.35, PATCH_LENGTH = 0.45, PATCH_WIDTH = 1.3;
     /** Mean square of {@link #patchNoise}: with it the factor's mean is 1 ({@code FalloutModelTest}). */
-    private static final double PATCH_SQUARE = 0.26;
+    private static final double PATCH_SQUARE = 0.21;
 
     /**
      * Surface-burst share 0..1: 0 if the ball does not touch ground (HOB ≥ maximum airburst ball radius),
@@ -228,11 +228,19 @@ public record FalloutModel(double yieldKt, double hobM, double windDirRad, doubl
         return Math.exp(a * patchNoise(t, v) - a * a / 2 * PATCH_SQUARE);
     }
 
-    /** Patches as noise, −1..1: two sizes, contrast raised so that spots have a body and an edge. */
+    /**
+     * Patches as noise, −1..1: two sizes, contrast raised so that spots have a body and an edge. Each burst lays both lattices
+     * at a shift of its own: value noise swings most on lattice lines, and without the shift the axis would always lie on one.
+     */
     private double patchNoise(double t, double v) {
-        double n = (noise(patches, t / PATCH_LENGTH, v / PATCH_WIDTH)
-                + 0.5 * noise(patches ^ FINE, 2 * t / PATCH_LENGTH, 2 * v / PATCH_WIDTH)) / 1.5;
+        double n = (shifted(patches, t / PATCH_LENGTH, v / PATCH_WIDTH)
+                + 0.5 * shifted(patches ^ FINE, 2 * t / PATCH_LENGTH, 2 * v / PATCH_WIDTH)) / 1.5;
         return n * (3 - n * n) / 2;
+    }
+
+    private static double shifted(long seed, double x, double y) {
+        long s = mix(seed);
+        return noise(seed, x + unit(s), y + unit(mix(s)));
     }
 
     /** Largest factor {@link #patch} can take {@code down} metres downwind. */
@@ -270,7 +278,11 @@ public record FalloutModel(double yieldKt, double hobM, double windDirRad, doubl
     }
 
     private static double lattice(long seed, long i, long j) {
-        return 2 * ((mix(mix(seed + i) + j) >>> 11) * 0x1.0p-53) - 1;
+        return 2 * unit(mix(mix(seed + i) + j)) - 1;
+    }
+
+    private static double unit(long hash) {
+        return (hash >>> 11) * 0x1.0p-53;
     }
 
     /** SplitMix64 (Steele, Lea, Flood 2014). */

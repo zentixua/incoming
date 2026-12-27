@@ -130,13 +130,13 @@ class FalloutModelTest {
     /**
      * A real trace is the even one bent and in patches: over many bursts the axis reads the even law on average, half of them
      * put each contour within 25 % of the reference, and single ones differ by times; the amount of fallout stays (a ring's
-     * mean over directions, at each distance and over many bursts).
+     * mean over directions). One burst's ring differs from the law by 0.38, so the means take thousands of bursts.
      */
     @Test
     void patchesKeepTheLawOnAverage() {
         double[] rates = {1000, 100, 10}, km = {4, 13, 40};
-        int bursts = 300;
-        double[][] far = new double[3][bursts];
+        int bursts = 5000, contours = 300;
+        double[][] far = new double[3][contours];
         double axis = 0, square = 0, ring = 0, even = 0;
         int n = 0;
         for (int k = 0; k < bursts; k++) {
@@ -148,22 +148,23 @@ class FalloutModelTest {
                 square += f * f;
                 n++;
             }
-            for (int i = 0; i < 3; i++) for (double r = 500; r < 200_000; r *= 1.01) {
+            if (k < contours) for (int i = 0; i < 3; i++) for (double r = 500; r < 200_000; r *= 1.01) {
                 double[] p = m.axis(r);
                 if (m.doseRateAtH1(p[0], p[1]) >= rates[i]) far[i][k] = r / 1000;
             }
-            for (double a = 0; a < 2 * Math.PI; a += 0.02) {
+            for (double at = -0.6; at < 0.6; at += 0.02) {
+                double a = at + m.bend(13_000);
                 ring += m.doseRateAtH1(13_000 * Math.cos(a), 13_000 * Math.sin(a));
-                even += GROUND.doseRateAtH1(13_000 * Math.cos(a), 13_000 * Math.sin(a));
+                even += GROUND.doseRateAtH1(13_000 * Math.cos(at), 13_000 * Math.sin(at));
             }
         }
-        assertEquals(1, axis / n, 0.06, "mean on the axis");
+        assertEquals(1, axis / n, 0.03, "mean on the axis");
         double spread = Math.sqrt(square / n - Math.pow(axis / n, 2));
         assertTrue(spread > 0.4 && spread < 1, "patches differ from the law by " + spread);
-        assertEquals(1, ring / even, 0.06, "fallout at 13 km");
+        assertEquals(1, ring / even, 0.03, "fallout at 13 km");
         for (int i = 0; i < 3; i++) {
             java.util.Arrays.sort(far[i]);
-            assertEquals(km[i], far[i][bursts / 2], km[i] * 0.25, "middle contour " + rates[i]);
+            assertEquals(km[i], far[i][contours / 2], km[i] * 0.25, "middle contour " + rates[i]);
         }
     }
 
@@ -217,7 +218,7 @@ class FalloutModelTest {
     }
 
     private static FalloutModel uneven(int k) {
-        return new FalloutModel(15, 0, 0, FalloutModel.REFERENCE_WIND, bent(15, 0, Math.toRadians(-100 + 200 * k / 300.0)), FalloutModel.patchesAt(k * 1000, 0, k));
+        return new FalloutModel(15, 0, 0, FalloutModel.REFERENCE_WIND, bent(15, 0, Math.toRadians(-100 + 200 * (k % 300) / 300.0)), FalloutModel.patchesAt(k * 1000, 0, k));
     }
 
     /** The distance from the epicenter is in the direction of angle, where the power at H+1 drops to rate. */
