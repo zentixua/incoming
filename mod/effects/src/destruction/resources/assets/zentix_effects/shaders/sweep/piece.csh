@@ -21,6 +21,8 @@ uniform float groundY;
 uniform float force;       // presentation: how much more a wall takes of the blow than its weight says
 
 const float G = 9.81;
+// close to the burst the wind is far faster than the game's front: what flies must not be there before it, m/s
+const float FASTEST = 60;
 
 float hash(float a, float b) { return fract(sin(a * 127.1 + b * 311.7) * 43758.5453); }
 vec3 turn(vec4 q, vec3 v) { return v + 2 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
@@ -50,7 +52,7 @@ Flight flight(Slab s, float t, vec4 w, vec3 away, float up, float g) {
     float x = min(t / tp, 1), e = exp(-2 * x);
     float V = a * tp * (e * (-.5 * x * x + .5 * x - .25) + .25), D = a * tp * tp * (e * (.25 * x * x + .125) - .125 + .25 * x);
     D += V * max(0, t - tp);
-    float v = hit + V, c = 1 / (1 + v / (.8 * U + .1));
+    float v = hit + V, c = 1 / (1 + v / (.8 * min(U, FASTEST) + .1));
     vec3 side = vec3(s.wild.x, 0, s.wild.z);
     Flight f;
     f.move = away * (hit * t + D) * c + side * (hit * t + D) * c * .22 + vec3(0, up * t - .5 * g * t * t, 0);
