@@ -50,7 +50,7 @@
 # A world not yet in this tree comes from its kept copy (WORLDS below, one place for all worktrees), else from --from.
 # INCOMING_SOFT_HEAP sets the heap (default 3g); the unit's ceiling is the heap plus 6 GB (INCOMING_JOB_MEM overrides).
 # INCOMING_CLIENT_JVM: more JVM flags, as -Dmatter.passes=true.
-# Look work loop and timings: skill client-runs, "Dev client"; pitfalls: client-scenario.md.
+# The work loop: skill client-runs; pitfalls: client-scenario.md.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RUN="$ROOT/mod/run/client"

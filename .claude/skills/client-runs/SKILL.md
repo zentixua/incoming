@@ -58,7 +58,8 @@ or to film (`rigs.md`).
 - **Laptop.** Vanilla shares the card (up to three clients) or falls back to the CPU by itself; mods beside take the card alone and queue
   for it. After card work: `stop`, `tools/gpu_lease.sh release`. Rules of the card, jobs and isolation: `rigs.md`.
 - **Cloud.** `export INCOMING_SOFT_HEAP=2g INCOMING_SOFT_UNIT=1 INCOMING_SOFT_RESERVE_MB=1500 INCOMING_SANDBOX_START=900`, one client at a
-  time, drawn by the CPU: right for looks and behaviour, never for FPS. Voxy needs OpenGL 4.6: laptop only. Smoke is cheaper with
+  time, drawn by the CPU: right for looks and behaviour, never for FPS. Voxy needs OpenGL 4.6: laptop only. With
+  `--photon` the game starts, but Photon's own picture does not draw (a shader over the CPU's memory limit): judge it on the laptop. Smoke is cheaper with
   `INCOMING_MATTER_BRICKS=192`.
 - Nuclear takes in the sandbox: `INCOMING_SOFT_HEAP=4g`, a restart between them.
 
