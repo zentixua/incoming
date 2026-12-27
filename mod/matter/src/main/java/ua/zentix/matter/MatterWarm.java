@@ -114,7 +114,7 @@ final class MatterWarm {
             if (!MatterEngine.stock(BRICKS, 2)) return;
             // grass is known by itself: any other block is the first to ask the game's own lists of materials, 14 ms once
             ClientGas.land().kind(net.minecraft.world.level.block.Blocks.BRICKS.defaultBlockState());
-            left = STEPS; turn = 0; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, new Meadow(blocks, p.getY())); screen = new MatterPicture.Screen(32, 18);
+            left = STEPS; turn = 0; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, new Meadow(blocks, p.getY())); engine.vast = true; screen = new MatterPicture.Screen(32, 18);
             distance = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R32F, 32 * 18); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, 32, 18);
             flames = MatterGl.flat(GL30C.GL_RGBA16F, 32, 18);
             // everything 100 m away
@@ -164,6 +164,7 @@ final class MatterWarm {
         float lit = (drawings++ & 1) == 0 ? 1 : .05f;       // by day and by night: the picture has programs of its own for each
         MatterPicture.View view = new MatterPicture.View(ex, ey + 2, ez - 15, rays.get(new float[16]), null, .06f, new float[]{lit, lit, lit}, new float[]{.3f * lit, .4f * lit, .5f * lit}, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f},
                 new float[]{.5f, .6f, .7f}, 1, new float[3], STEP, turn);
+        engine.picture.plain = (drawings & 4) == 0;      // with and without the levels of clouds kilometres high
         engine.picture.draw(view, new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null, (drawings & 2) == 0 ? null : new Matter.Shine(flames, distance, flames, distance)), screen);
         if (!MatterGl.FIRSTS.met(MatterLay.NAME)) lay();
         // the log's own question to the card has a program too
@@ -199,6 +200,7 @@ final class MatterWarm {
                 GameBlocks.estimate(l, i, 0, -i, (x, z) -> 3 + (x * 31 + z * 17 + seed & 7), (i & 7) == 0 ? (x, y, z) -> (x + y + z & 3) == 0 : null, cells);
                 MatterGrid.read(b, true, cells); b.walls = MatterEngine.walls(cells); b.under = MatterEngine.under(cells); b.clear = MatterEngine.clear(b, cells); b.write(words, 0, 0, 0, 0); sum += words[7] + b.clear;
             }
+            if (i % 20 == 0) sum += Waves.rehearse(i);
             for (int k = 0; k < 64; k++) sum += Unevenness.ground(.6, seed, k * 3.7, i * 1.3);
         }
         return sum;
