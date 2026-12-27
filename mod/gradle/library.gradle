@@ -61,7 +61,10 @@ def metadata = tasks.register('generateModMetadata', ProcessResources) {
 sourceSets.main.resources.srcDir metadata
 neoForge.ideSyncTask metadata
 
-tasks.named('jar', Jar) { from(rootProject.file('../LICENSE')) }
+tasks.named('jar', Jar) {
+    from(rootProject.file('../LICENSE'))
+    manifest.attributes('Implementation-Title': "zentix_${project.name}", 'Implementation-Version': project.version, 'Implementation-Vendor': mod_authors, 'Implementation-URL': mod_url)
+}
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile,-this-escape', '-Xmaxerrs', '1000']
