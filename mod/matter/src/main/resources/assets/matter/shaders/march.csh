@@ -78,7 +78,7 @@ const float FULL = 3.;
 // as the sun, and a cap was pale all over.
 const float SUNNY = .78, OPEN = .65, WITHIN = .7;
 // presentation: what in the shade is turned to the sky has up to so much more of its light: dark smoke there was darker than the air before it is light, its knobs were lost and the face was flat
-const float SHADED = 2.4;
+const float SHADED = 4.;
 // A place in the cells of brick b, not nearer than its cell's middle to a side that is shut with air behind it: matter there is
 // not mixed in. Ground and walls behind a side hold nothing, towards them the matter thins as in the open.
 vec3 within(int b, bool walls, vec3 c, out bool apart) {
