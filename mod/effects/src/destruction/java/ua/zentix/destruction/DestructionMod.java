@@ -46,7 +46,9 @@ public final class DestructionMod {
         WorkBudget.lane(Base.id("glass"), 100, .2, server -> panes != null && panes.unit());
         var bus = NeoForge.EVENT_BUS;
         bus.addListener((ServerAboutToStartEvent e) -> {
-            if (!Physics.load(FMLPaths.GAMEDIR.get().resolve(".cache/zentix"))) LOG.warn("Destruction: the physics library does not run here, falls go without motion", Physics.why());
+            var folder = FMLPaths.GAMEDIR.get().resolve("zentix_effects");
+            if (Physics.load(folder)) LOG.info("Destruction: falling pieces move by Jolt Physics, its native library is in {}", folder);
+            else LOG.warn("Destruction: the physics library does not run here, falls go without motion", Physics.why());
             falls = new Falls();
             panes = new Panes();
             cracks = new Cracks();

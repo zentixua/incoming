@@ -142,12 +142,19 @@ public final class Concussion {
 
     /** GUI layer below the HUD. */
     public static void render(GuiGraphics g, DeltaTracker delta) {
-        if (HITS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
-        double k = strength(IncomingConfig.CLIENT.screenEffects.get(), mc.options.screenEffectScale().get());
-        double level = k * level(TickTime.at(ticks, delta.getGameTimeDeltaPartialTick(false)));
-        if (level < FLOOR) return;
         RenderTarget main = mc.getMainRenderTarget();
+        boolean ready = broken || chain != null && main.width == width && main.height == height;
+        if (HITS.isEmpty() && ready) return;
+        double k = strength(IncomingConfig.CLIENT.screenEffects.get(), mc.options.screenEffectScale().get());
+        if (!(k > 0)) return;
+        double level = k * level(TickTime.at(ticks, delta.getGameTimeDeltaPartialTick(false)));
+        // the pass and its frame-sized buffer are made, and it is drawn once at level 0 (the picture stays as it is), on
+        // entering the world: made in the frame of the first hit, they lengthened the very frame of the blast
+        if (level < FLOOR) {
+            if (ready) return;
+            level = 0;
+        }
         PostChain post = chain(mc, main);
         if (post == null) return;
         double[] look = look(level, main.height);
@@ -160,7 +167,7 @@ public final class Concussion {
         main.bindWrite(false);
     }
 
-    /** Post-processing pass for frame {@code main} (created on the first hit, grows with the frame); null — creation failed. */
+    /** Post-processing pass for frame {@code main} (created on entering the world, sized with the frame); null — creation failed. */
     @Nullable
     private static PostChain chain(Minecraft mc, RenderTarget main) {
         if (chain == null && !broken) {

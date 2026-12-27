@@ -34,6 +34,9 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   our visuals draw in `AFTER_LEVEL` (check `tools/client_scenario.sh nuke shaders`). There Iris leaves depth writes off
   (`FinalPassRenderer`) and clears respect write masks: enable masks before clearing own buffers, then restore
   (`FarModels`; else atlas depth accumulates and tears distant models).
+- A pack's blending of one buffer (`blend.<program>.<buffer>`) passes the game's cache by: after any particle under Photon OpenGL blends "one, one minus alpha" while the cache says "alpha", and
+  every later call for the usual way is skipped. `FrameBlend.agree` puts both right before all else at `AFTER_LEVEL`. A veil that suddenly adds its whole colour is this fault: compare
+  `glGetInteger(GL_BLEND_SRC_RGB)` with what was asked.
 - `Camera.getLookVector/getLeftVector/getUpVector` are live fields: JOML `rotate`/`mul`/`cross` without `dest`
   corrupt them for later readers (effects-layer quads then face away: flat flame pancakes, dots in salvo trails).
 - Camera rotation about a world axis (`CameraShake.leaned`) composes a matrix and decomposes it back to heading,
