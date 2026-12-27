@@ -245,6 +245,7 @@ public final class WaveFalls {
         LevelChunk chunk = level.getChunkSource().getChunk(x, z, false);
         if (twin == null || chunk == null) return;
         LevelChunkSection[] live = chunk.getSections();
+        SectionMarks.Shot before = SectionMarks.Shot.of(chunk);
         for (int i = 0; i < live.length; i++) {
             LevelChunkSection to = twin.chunk.getSection(i);
             if (live[i].hasOnlyAir() && to.hasOnlyAir()) continue;
@@ -252,6 +253,8 @@ public final class WaveFalls {
             own.recalcBlockCounts();
             live[i] = own;
         }
+        // the packet with these ruins finds nothing changed any more: Voxy is told from here
+        VoxyIngest.changed(chunk, before.changed(chunk));
         RuinsAhead.arrived(chunk);
     }
 
