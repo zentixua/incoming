@@ -1327,8 +1327,8 @@ public final class RuinPlan {
         return new LevelChunkSection(copyStates(section.getStates()), biomes);
     }
 
-    /** Independent editable section-block copy ({@link #copyOf}). */
-    static PalettedContainer<BlockState> copyStates(PalettedContainer<BlockState> source) {
+    /** Independent editable section-block copy ({@link #copyOf}): the palette of vanilla's own grows the container it was copied from. */
+    public static PalettedContainer<BlockState> copyStates(PalettedContainer<BlockState> source) {
         FriendlyByteBuf buf = COPY_BUFFER.get();
         buf.clear();
         source.write(buf);

@@ -44,6 +44,7 @@ import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.world.RuinPlan;
 
 /**
  * Houses break as the nuclear wave reaches them, near and far alike. While the missile flies, what each chunk loses (the world as it stands less its ruins,
@@ -251,14 +252,18 @@ public final class WaveFalls {
         for (int i = 0; i < live.length; i++) {
             LevelChunkSection to = twin.chunk.getSection(i);
             if (live[i].hasOnlyAir() && to.hasOnlyAir()) continue;
-            // not vanilla's copy: of a section of one block it shares the palette with the twin, and the next block set in it throws the player out
-            LevelChunkSection own = new LevelChunkSection(SectionMarks.copy(to.getStates()), live[i].getBiomes());
-            own.recalcBlockCounts();
-            live[i] = own;
+            live[i] = ruined(to, live[i]);
         }
         // the packet with these ruins finds nothing changed any more: Voxy is told from here
         VoxyIngest.changed(chunk, before.changed(chunk));
         RuinsAhead.arrived(chunk);
+    }
+
+    /** A section of the client's own with the twin's blocks: more blocks are set in it later, so not vanilla's copy, whose palette grows the twin instead. */
+    static LevelChunkSection ruined(LevelChunkSection to, LevelChunkSection live) {
+        LevelChunkSection own = new LevelChunkSection(RuinPlan.copyStates(to.getStates()), live.getBiomes());
+        own.recalcBlockCounts();
+        return own;
     }
 
     private static void prepare(ClientLevel level) {
