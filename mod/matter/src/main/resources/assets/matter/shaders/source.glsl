@@ -36,14 +36,15 @@ float aboveGround(int b, ivec3 c, float h) {
 }
 // 1 where the straight way between two points crosses open faces only, cell by cell; a cause does not act through a wall, however
 // thin (a shut door is mostly air). A second point inside solid ground, as in a pit's floor, is seen through the last two cells.
-float sight(int b0, vec3 x, vec3 to) {
+// end: the share of the way past which nothing stands.
+float sight(int b0, vec3 x, vec3 to, float end) {
     vec3 h = CELL[br[b0].org.w], o = vec3(br[b0].org.xyz) * 16., g = x / h - o, d = (to - x) / h, one = 1. / max(abs(d), vec3(1e-6)), f = g - floor(g);
     vec3 t = mix(f, 1. - f, greaterThan(d, vec3(0))) * one; ivec3 q = ivec3(floor(g)), s = ivec3(sign(d)); float len = length(d), near_ = .02;
     int bt = b0; vec3 pt = to / h - o; if (locate(bt, pt)) near_ = texelFetch(A, tex(bt, ivec3(floor(pt))), 0).w > 0. ? .02 : 2.;
     int far = b0;
     for (int i = 0; i < 96; i++) {
         int a = 2; if (t.x <= t.y && t.x <= t.z) a = 0; else if (t.y <= t.z) a = 1;
-        if (t[a] >= 1. || (1. - t[a]) * len < near_) break;
+        if (t[a] >= end || (1. - t[a]) * len < near_) break;
         ivec3 up_ = q; q[a] += s[a]; t[a] += one[a]; if (s[a] > 0) up_ = q;
         if (all(greaterThanEqual(up_, ivec3(-1))) && all(lessThanEqual(up_, ivec3(16)))) {      // the brick's own, its apron's too
             if (texelFetch(A, tex(b0, up_), 0)[a] <= 0.) return 0.;
@@ -63,6 +64,7 @@ float sight(int b0, vec3 x, vec3 to) {
     }
     return 1.;
 }
+float sight(int b0, vec3 x, vec3 to) { return sight(b0, x, to, 1.); }
 // Weight of a point of cell c in source s, and the way out of its middle. A source is nowhere narrower than a cell, so a coarse cell beside fine ones sees
 // a wider one: over() evens that out, or a cell of 64 m that a fast source's smoke hardly touches would take nearly all of it by its volume.
 // And a cell coarser than the source is made for has to touch it.
@@ -74,11 +76,9 @@ float over(Src s, vec3 h) {
 float shape(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
     vec3 h = CELL[br[b].org.w], d = x - s.p.xyz; float w;
     if (s.kind == DISC || s.kind == RING) {
-        // out of its reach nothing of the ground is asked
-        float r = length(d.xz), top = max(s.high, h.y); dir = vec3(d.x, 0, d.z) / (r + 1e-3); w = clamp((max(s.p.w, h.x) - r) / h.x + .5, 0., 1.);
-        if (s.kind == RING) w *= clamp((r - min(s.inner, s.p.w - h.x)) / h.x + .5, 0., 1.);
-        if (w <= 0.) return 0.;
-        w *= clamp((top - (s.x0 > 0. ? max(x.y - s.p.y, 0.) : aboveGround(b, c, h.y))) / h.y + .5, 0., 1.);
+        float r = length(d.xz), top = max(s.high, h.y), wide = clamp((max(s.p.w, h.x) - r) / h.x + .5, 0., 1.), ring = s.kind == RING ? clamp((r - min(s.inner, s.p.w - h.x)) / h.x + .5, 0., 1.) : 1.;
+        dir = vec3(d.x, 0, d.z) / (r + 1e-3); if (wide * ring <= 0.) return 0.;      // out of its reach nothing of the ground is asked
+        w = wide * clamp((top - (s.x0 > 0. ? max(x.y - s.p.y, 0.) : aboveGround(b, c, h.y))) / h.y + .5, 0., 1.) * ring;
     } else {
         if (s.kind == COLUMN) { float f = clamp(dot(d, s.ax) / max(dot(s.ax, s.ax), 1e-6), 0., 1.); d -= s.ax * f; }
         d.y *= max(s.p.w, h.x) / max(s.kind == BALL && s.high > 0. ? s.high : s.p.w, h.y);      // the coarsest cells are flat
@@ -103,7 +103,7 @@ float form(Src s, int b, ivec3 c, vec3 x, out vec3 dir) {
 // sight() to a place of source s: open air over s.clear needs no looking.
 float sees_(Src s, int b, vec3 x, vec3 to) {
     if (x.y > s.clear) { if (to.y >= s.clear) return 1.; x += (to - x) * max((x.y - s.clear) / (x.y - to.y) - 1e-4, 0.); }
-    else if (to.y > s.clear) to = x + (to - x) * min((s.clear - x.y) / (to.y - x.y) + 1e-4, 1.);      // nor is anything past the place where the way comes out over it
+    else if (to.y > s.clear) return sight(b, x, to, min((s.clear - x.y) / (to.y - x.y) + 1e-4, 1.));      // nor is anything past the place where the way comes out over it
     return sight(b, x, to);
 }
 float seen(Src s, int b, vec3 x) {

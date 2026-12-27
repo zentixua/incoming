@@ -327,6 +327,7 @@ final class LabScenes {
             double each = (double) lone / judged; boolean good = each <= f(set, "blinks", 20); System.out.printf(Locale.ROOT, "%s: %.0f pixels a frame light up or go dark for one frame alone%n", good ? "foot" : "FAILED foot", each); System.exit(good ? 0 : 1);
         }
         if (set.containsKey("film")) {     // from the saved state on, so many seconds as the game draws them, frame after frame with its past
+            e.picture.sparse = (int) f(set, "sparse", e.picture.sparse); e.picture.keep = (int) f(set, "past", e.picture.keep);
             LabState.load(e, new File(set.get("film"))); float fps = f(set, "fps", 30), crop = f(set, "crop", 50); double begin = e.time(); Clock clock = new Clock(lab, t -> List.of()); float[] c = {0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, crop}, was = null;
             for (int k = 0; k < f(set, "seconds", .5f) * fps; k++) { clock.frame(begin + k / (double) fps, 1 / fps, dt); if (set.containsKey("count")) e.picture.counted(); var i = lab.frame(c, was, k, 1 / fps, true); was = c; if (set.containsKey("count")) { int[] m = e.picture.counted(); System.out.printf(Locale.ROOT, "%d march %.1f reads a ray, samples %.1f (back %.1f, bare %.1f, clear %.1f), eighths %.1f%n", k, m[3] / (double) m[2], m[6] / (double) m[2], m[8] / (double) m[2], m[9] / (double) m[2], m[10] / (double) m[2], m[7] / (double) m[2]); } javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", k))); }
             System.exit(0);

@@ -574,7 +574,7 @@ public final class MatterEngine {
         double[] of = new double[now.size()];
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
         hard = Math.max(hard, bodies.parts(grid, time, dt)); parts = hard / dt;
-        int n = (int) Math.clamp(Math.ceil(hard), 1, Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS));
+        int n = (int) Math.clamp(Math.ceil(hard), 1, most());
         List<Release> given = share(now, of, n, owed); float d = dt / n;
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known
@@ -592,7 +592,10 @@ public final class MatterEngine {
     }
 
     /** Whether a step of {@code dt} would need more parts than it may have, as the last one went: a jet still blows, and in a long step its air would cross cells unseen. */
-    boolean violent(double dt) { return parts * dt > PARTS; }
+    boolean violent(double dt) { return parts * dt > most(); }
+
+    /** Parts a step may be cut into: fewer the more bricks each of them works on. */
+    private int most() { return Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS); }
 
     /** Sources the next step can still take beside what is owed. */
     int places() { return MOST - owed.size(); }
