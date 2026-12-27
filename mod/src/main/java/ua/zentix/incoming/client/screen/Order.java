@@ -1,0 +1,227 @@
+package ua.zentix.incoming.client.screen;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.items.wrapper.PlayerInvWrapper;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.map.MapTarget;
+import ua.zentix.incoming.guidance.Ballistics;
+import ua.zentix.incoming.item.DesignatorItem;
+import ua.zentix.incoming.launcher.LauncherLinks;
+import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.registry.ModDataComponents;
+import ua.zentix.incoming.strike.Loadout;
+import ua.zentix.incoming.strike.Munitions;
+import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.TargetMode;
+import ua.zentix.incoming.strike.Waypoints;
+import ua.zentix.incoming.strike.WeaponSpec;
+import ua.zentix.incoming.strike.WeaponType;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The order being made on the map: the settings of the remote in hand (kept in it and sent to the server at every change)
+ * and what follows from them for the player: stock, launch place, time to impact and what stands in the way. The server
+ * checks the order again.
+ */
+final class Order {
+    /** Largest count and spread offered; commands go further. */
+    static final int MAX_COUNT = 30, MAX_SPREAD = 150;
+    /** Warning a non-operator's ICBM gives its target at least, ticks ({@code NuclearKeys}). */
+    private static final int MIN_WARNING = 1800;
+    /** Settings for those without a remote in hand (map opened by key or command). */
+    private static Loadout detached = Loadout.DEFAULT;
+
+    @Nullable
+    private final InteractionHand hand;
+    private Loadout loadout;
+    /** Craft picked as target. */
+    @Nullable
+    private UUID craft;
+
+    Order() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        InteractionHand held = null;
+        if (p != null) {
+            for (InteractionHand x : InteractionHand.values()) {
+                if (held == null && p.getItemInHand(x).getItem() instanceof DesignatorItem) held = x;
+            }
+        }
+        hand = held;
+        loadout = held != null ? DesignatorItem.loadout(p.getItemInHand(held)) : detached;
+        // an older remote may hold more than this world allows: the console shows what will really fly
+        int cap = IncomingConfig.SERVER.nukeMaxYield.get();
+        if (loadout.nuke().yieldKt() > cap) loadout = loadout.withNuke(loadout.nuke().withYield(cap));
+        if (loadout.nuke().onCarrier() && !IncomingConfig.SERVER.carrierNukes.get()) loadout = loadout.withNuke(loadout.nuke().withOnCarrier(false));
+    }
+
+    Loadout loadout() {
+        return loadout;
+    }
+
+    WeaponType weapon() {
+        return loadout.weapon();
+    }
+
+    WeaponSpec spec() {
+        return loadout.weapon().spec();
+    }
+
+    boolean nuclear() {
+        return loadout.nuclear();
+    }
+
+    /** Burst above the ground: only where the warhead lets choose. */
+    boolean airBurst() {
+        return spec().warhead().chooseBurst() && loadout.nuke().airBurst();
+    }
+
+    void set(Loadout l) {
+        if (l.equals(loadout)) return;
+        loadout = l;
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (hand == null || p == null) {
+            detached = l;
+            return;
+        }
+        ItemStack stack = p.getItemInHand(hand);
+        if (!(stack.getItem() instanceof DesignatorItem)) return;
+        stack.set(ModDataComponents.LOADOUT.get(), l);
+        PacketDistributor.sendToServer(new C2S.SetLoadout(hand, l));
+    }
+
+    // ---------------------------------------------------------------- target
+
+    void aimAtPlace() {
+        craft = null;
+        set(loadout.withMode(TargetMode.MAP));
+    }
+
+    void aimAtPlayer(String name) {
+        craft = null;
+        set(loadout.withMode(TargetMode.PLAYER).withPlayer(name));
+    }
+
+    void aimAtCraft(UUID id) {
+        craft = id;
+        set(loadout.withMode(TargetMode.AIRCRAFT));
+    }
+
+    /** Name of the player aimed at. */
+    Optional<String> player() {
+        return loadout.mode() == TargetMode.PLAYER && !loadout.player().isEmpty() ? Optional.of(loadout.player()) : Optional.empty();
+    }
+
+    Optional<UUID> craft() {
+        return loadout.mode() == TargetMode.AIRCRAFT ? Optional.ofNullable(craft) : Optional.empty();
+    }
+
+    // ---------------------------------------------------------------- where from and by what
+
+    /** Fixed launchers linked to the remote: the order becomes their mission ({@link LauncherLinks}). */
+    int linked() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return hand != null && p != null ? LauncherLinks.of(p.getItemInHand(hand)).size() : 0;
+    }
+
+    /** Operator or world host may pick the launch place, as the server checks ({@code ServerActions.launchSiteProblem}). */
+    static boolean mayPickLaunchSite() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && (mc.player.hasPermissions(2) || mc.hasSingleplayerServer());
+    }
+
+    /** Launch place this strike uses; empty: near the player, or the linked launchers' own places. */
+    Optional<Vec3> launchFrom() {
+        return linked() > 0 || !mayPickLaunchSite() ? Optional.empty() : MapTarget.launchPoint(Minecraft.getInstance().level);
+    }
+
+    boolean routed() {
+        return spec().route().waypoints();
+    }
+
+    /** Points of the route the weapon will fly; none for a weapon without one. */
+    Waypoints via() {
+        return routed() ? MapTarget.waypoints(Minecraft.getInstance().level) : Waypoints.NONE;
+    }
+
+    /** Whether the player pays for the munitions: survival, and not a mission for launchers with their own stock. */
+    boolean pays() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p != null && !p.hasInfiniteMaterials() && linked() == 0;
+    }
+
+    /** Rounds with the player. */
+    int stock() {
+        WeaponSpec.Munition m = spec().munition();
+        return held(m.item().get(), m.rounds());
+    }
+
+    private static int held(Item item, int perItem) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p == null ? 0 : Munitions.held(new PlayerInvWrapper(p.getInventory()), item, perItem);
+    }
+
+    int maxCount() {
+        return Math.min(MAX_COUNT, IncomingConfig.SERVER.maxSalvo.get());
+    }
+
+    int maxSpread() {
+        return Math.min(MAX_SPREAD, IncomingConfig.SERVER.maxSpread.get());
+    }
+
+    // ---------------------------------------------------------------- what comes of it
+
+    /** Seconds from the launch to the first impact at {@code aim}, by the weapon's own flight law (est.: without the boost). */
+    double seconds(Vec3 from, Vec3 aim) {
+        Waypoints via = via();
+        double cruise = spec().airframe().cruiseSpeed() * 20, length = via.length(from, aim) / cruise;
+        return switch (spec().launch()) {
+            case ICBM -> (mayPickLaunchSite() ? IncomingConfig.SERVER.nukeFlightTime.get()
+                    : Math.max(IncomingConfig.SERVER.nukeFlightTime.get(), MIN_WARNING)) / 20.0;
+            case GUIDED, BOMBER -> via.isEmpty() ? Math.max(spec().route().seconds(), length) : length;
+            case LOITER -> length;
+            case ROCKET -> Ballistics.ticksFor(new Vec3(from.x, 0, from.z), new Vec3(aim.x, 0, aim.z), spec().rack().elevation(),
+                    spec().airframe().ballistic().rocket().minFlight()) / 20.0;
+        };
+    }
+
+    /**
+     * What keeps the order from flying, the first thing the player can put right, in a few words; null when it can go.
+     *
+     * @param aim where it strikes; null if no target is chosen or the chosen one is not on the map
+     */
+    @Nullable
+    Component problem(Vec3 me, @Nullable Vec3 aim) {
+        if (nuclear()) {
+            if (!IncomingConfig.SERVER.nukeEnabled.get()) return Component.translatable("incoming.map.problem.nuke_off");
+            if (linked() > 0) return Component.translatable("incoming.map.problem.linked_nuke");
+        }
+        if (aim == null && player().isEmpty()) return Component.translatable("incoming.map.problem.no_target");
+        if (pays()) {
+            Munitions.Bill bill = Munitions.Bill.of(ServerActions.clamp(loadout));
+            if (stock() < bill.shots()) return Component.translatable("incoming.map.problem.no_rounds");
+            if (held(Munitions.warhead(), 1) < bill.warheads()) return Component.translatable("incoming.map.problem.no_warhead");
+        }
+        if (aim == null) return null;
+        int range = IncomingConfig.SERVER.mapRange.get();
+        if (Math.hypot(aim.x - me.x, aim.z - me.z) > range) return Component.translatable("incoming.map.problem.far");
+        Vec3 from = launchFrom().orElse(me);
+        if (Math.hypot(from.x - me.x, from.z - me.z) > range) return Component.translatable("incoming.map.problem.launch_far");
+        Waypoints via = via();
+        return !via.isEmpty() && !via.within(weapon(), from, aim) ? Component.translatable("incoming.map.problem.route") : null;
+    }
+
+    /** The order for the server; {@code place} is the picked place, for a map target. */
+    C2S.Fire packet(Optional<C2S.AimHint> place) {
+        return new C2S.Fire(loadout, loadout.mode() == TargetMode.MAP ? place : Optional.empty(), craft(), via(), launchFrom());
+    }
+}

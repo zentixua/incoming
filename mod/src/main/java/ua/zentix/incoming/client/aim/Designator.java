@@ -118,6 +118,17 @@ public final class Designator {
                 Component.translatable("incoming.target.map_point", x, z), null);
     }
 
+    /** Place the player looks at, near or over distant terrain; null for the sky. */
+    @Nullable
+    public static Vec3 look(ClientLevel level, LocalPlayer p) {
+        TargetPicker.Pick at = TargetPicker.pick(level, p, p.getEyePosition(), p.getLookAngle(), RANGE);
+        if (at == null || at.kind() == TargetPicker.Kind.SURFACE) {
+            TargetPicker.Pick beyond = far(level, p.getEyePosition(), p.getLookAngle());
+            if (beyond != null) at = beyond;
+        }
+        return at == null ? null : at.point();
+    }
+
     /** Distance along the look ray covered by the block-accurate pick: up to {@link #RANGE} or the first unloaded chunk. */
     private static double loadedUntil(ClientLevel level, Vec3 eye, Vec3 look) {
         for (double s = 0; s < RANGE; s += 8) {
