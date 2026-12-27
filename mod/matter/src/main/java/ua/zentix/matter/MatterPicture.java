@@ -168,6 +168,8 @@ public final class MatterPicture {
     private static final int PROGRAMS = 24;
     /** Marches of matter in small cells; after them those of clouds kilometres high ({@code VAST}) behind the front half: by day, by night, among flames, both. */
     private static final int MARCHES = 6;
+    /** The rehearsal's: marches of the small cells although there are the wide ones ({@link MatterWarm}). */
+    boolean plain;
 
     private static MatterGl.Program program(int i) {
         return switch (i) {
@@ -607,7 +609,7 @@ public final class MatterPicture {
         int night = night(v.sunLight, v.skyLight) ? 2 : 0;
         double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
         for (int side = 0; side < 2; side++) {
-            MatterGl.Program q = marches[side == 0 && e.grid.deep > MatterGrid.SHALLOW ? MARCHES + night / 2 + (behind.shine != null ? 2 : 0) : side == 0 && behind.shine != null ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
+            MatterGl.Program q = marches[side == 0 && e.grid.deep > MatterGrid.SHALLOW && !plain ? MARCHES + night / 2 + (behind.shine != null ? 2 : 0) : side == 0 && behind.shine != null ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
             q.use(); half(q, s); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;

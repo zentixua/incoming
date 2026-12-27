@@ -24,6 +24,8 @@ final class MatterCost {
     private long lastOwn;
     private final double[] length = new double[RING], works = new double[RING];
     double coarser = CELLS > 0 ? CELLS : 1, last;
+    /** Of the last measured frame, ms, without what the card waited for the render thread. */
+    double alone;
     /** Checks: cells this many times the setting's whatever they cost, {@code -Dmatter.cells=1}: what a frame costs with fine ones, and how they look. */
     private static final double CELLS = Double.parseDouble(System.getProperty("matter.cells", "0"));
 
@@ -62,7 +64,7 @@ final class MatterCost {
             waiting[i] = false; long from = GL33.glGetQueryObjectui64(queries[3 * i], GL15.GL_QUERY_RESULT), to = GL33.glGetQueryObjectui64(queries[3 * i + 1], GL15.GL_QUERY_RESULT); last = (to - from) / 1e6;
             double step = parted[i] ? (GL33.glGetQueryObjectui64(queries[3 * i + 2], GL15.GL_QUERY_RESULT) - from) / 1e6 : last;
             double made = busy[i] / 1e6, own_ = parted[i] ? steps(step, works[i], made) : step, all = last - (step - own_); step = own_;
-            double stall = card(last, made);       // a video export sees no detail come back in its midst
+            double stall = alone = card(last, made);       // a video export sees no detail come back in its midst
             if ((around.live() || stall >= GpuWatch.FLOOR_MS) && watch.sample(stall) != null) Matter.LOG.warn("[matter] {} ms of the graphics card in a frame: {}", Math.round(last), watch.state());
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
