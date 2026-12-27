@@ -28,6 +28,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   brightness kills night haze glow and day orange ground light. `nukeBallCap` is only for the Wilson shell and glare/veil.
 - Film curve (`NukeExposure`, presentation) for the ball's whole life, over its own exposure while it is hundreds of whites bright (`blinds`: blinding with a faint pattern; `NukeBall.FIRE`: no cooler than that in the picture before it rolls up; the Wilson shell before it does not grey it), no handover to the frame's own exposure. Blend finished images, never emission. After `NukeBall.stands` all fire is the engine's
   smoke shining by its own heat (`Mushroom.hot`): never draw fire over the smoke again, it reads as a sticker. The picture shows the ball hotter than its skin (`NukeBall.SKIN`), the light on the world does not.
+  The ground hides the ball's lower half past the drawn land too (`ballSeen`, below the horizon only: a burst on a hill stands whole before the sky), or it shines below the foot of the dust.
 - What stands where the cap is takes its place from `ClientNuclear.Active.cap`: a drift of its own set the fire beside its smoke.
 - Light on the world: blending only attenuates, so while a ball shines the pass copies the frame and writes whole
   pixels. Block colour = pixel / open-sky light pixel / face shade (`PallFaceShade`, `NukeBall.relit`); scattered and
