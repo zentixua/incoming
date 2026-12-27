@@ -258,12 +258,13 @@ start() {
     soft_mem_ok "$cap_mb" || exit 75
     soft_gl_env
   fi
-  touch "$DEV/swapped"
   # speed is measured without a debugger, as every modder does; --debug: that client with hot swap
   local debugger=()
   [ -n "$view" ] && [ -z "$debug" ] || { port=$(python3 "$ROOT/tools/free_port.py"); debugger=("-PhotSwap=$port"); }
   (cd "$ROOT/mod" && ./gradlew --daemon rigLaunch -PrigRun=runClient -PrigOut=dev-client "-PquickPlay=$save" -PdevInbox "${debugger[@]}" \
       "-PclientSize=$size" -q --console=plain) || exit 1
+  # what this build compiled is what the game starts with: the first swap takes only what changes after it
+  touch "$DEV/swapped"
   echo "built: $(since "$t0") s"
   echo "$port" > "$DEV/port"; echo "$save" > "$DEV/save"
   rig_java "$ROOT/mod/build/rig/dev-client.sh" > "$DEV/java"

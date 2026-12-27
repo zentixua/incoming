@@ -13,7 +13,7 @@ tools/sandbox.sh shot a 'lab together' --at 0.5,2,6      # change code, then thi
 tools/sandbox.sh clip a 'lab together' 8                 # a clip with sound
 tools/sandbox.sh stop
 ```
-Results: `mod/run/sandbox/fx/out/<name>/`. `swap` alone puts the change in; code 3: `restart` (what needs it: skill `client-runs`).
+Results: `mod/run/sandbox/fx/out/<name>/`. `swap` alone puts the change in; code 3, or a registration or static initializer: `restart` (what needs it: skill `client-runs`).
 
 ## Mods
 Incoming runs by default; `--mods explosions,fires` other mods of ours, `--mods none` only the libraries. `sodium`, `shaders`, `voxy`, `dh` or

@@ -14,6 +14,7 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
    Remove the line "version in development" from the top of README, the guide's README and their Russian versions.
 3. The finished jar in an ordinary game, once: CI's jar beside Sodium, then with Iris and Photon, the city under a nuke among the
    strikes; FPS of a change that could have cost some comes from `tools/dev_client.sh probe` (skill `client-runs`).
+   A release with a large diff first gets one audit of the whole diff since the last one, by a fresh session.
    Every release: the sets of AGENTS.md, "The mod is tested by itself", once more; no modpack.
 4. Merge into `main` and run the `build` workflow manually on `main` with `release=true`. After all checks it releases
    `v<version>` with the jar (friends take it from there), and `publish` uploads the same jar to Modrinth and

@@ -406,7 +406,7 @@ dependencies {
     jarJar project(':matter')
     jarJar project(':effects')
 
-    shaderPack 'maven.modrinth:photon-shader:BnGklH5y' // Photon 1.4
+    shaderPack 'maven.modrinth:photon-shader:BnGklH5y@zip' // Photon 1.4
 
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'

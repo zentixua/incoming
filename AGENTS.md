@@ -60,7 +60,8 @@ a player's wishes: critique them, propose better ones. Only what team.md reserve
 - **Never change look or behaviour nobody asked to change;** beauty is never traded for FPS silently, he sees both.
 - Never delete what your task did not create (worlds, saves, files, worktrees) without his word.
 
-**Ready-made first:** mods, libraries, community tools and the mod's own systems before custom code. Foundations (rendering paths, simulation cores,
+**The standard way first,** in tools and process as in code: what mod developers commonly use is worked out and proven, ours only where nothing ready exists
+(mods, libraries, community tools, the mod's own systems). Foundations (rendering paths, simulation cores,
 networking) follow published industry architecture, written in a design document and reviewed before code. A new required pack mod needs Artem's word.
 
 **License** GPL-3.0-only. Any mod may be read for reference; code is copied only from GPL-3.0, MIT or CC0. No foreign GPL code in the libraries

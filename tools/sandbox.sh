@@ -18,7 +18,8 @@
 #   tools/sandbox.sh fx '<command>' …      /fx commands in sequence (blast drone, cam 60 10 90 8, time night, clear, …),
 #                                          each waits for its result
 #   tools/sandbox.sh swap                  the changed code and files into the running game (tools/hotswap.sh); code 3: this
-#                                          change needs a restart (a mixin, a registration, a static initializer)
+#                                          change needs a restart (a mixin, a change the runtime refuses). Registrations and static initializers go in
+#                                          silently and do nothing: restart
 #   tools/sandbox.sh shot <name> '<effect>' [--at 0.1,0.5,1,3|none] [--wav 4] [--cam 'range height azimuth look [turn]'] [--time day|night]
 #                        [--overlay] [--no-swap]
 #                                          swap, then the effect with frames at these seconds and audio: <name>_*.png, <name>.wav,
@@ -214,14 +215,15 @@ CONF
   # Photon.zip comes from Gradle with the mods, another pack from its file (INCOMING_SHADERPACK)
   [ -z "${INCOMING_SHADERPACK:-}" ] || { mkdir -p "$RUN/shaderpacks" && cp -r "$INCOMING_SHADERPACK" "$RUN/shaderpacks/"; } || return 2
   printf 'enableShaders=%s\nshaderPack=%s\ndisableUpdateMessage=true\n' "$([ -n "$pack" ] && echo true || echo false)" "$(basename "$pack")" > "$RUN/config/iris.properties"
-  touch "$FX/swapped"
   (cd "$ROOT/mod" && INCOMING_SANDBOX=1 INCOMING_SCENARIO=sandbox INCOMING_SIZE=$size ./gradlew --daemon rigLaunch -PrigRun=runClientScenario \
       -PrigOut=sandbox "${debugger[@]}" -q --console=plain) || return 1
+  # what this build compiled is what the game starts with
+  touch "$FX/swapped"
   echo "$port" > "$FX/port"; rig_java "$ROOT/mod/build/rig/sandbox.sh" > "$FX/java"
 }
 
 start() {
-  local size=1280x720 wait= fresh= gpu= exact= pack= beside=()
+  local size=1280x720 wait= fresh= gpu= exact= pack= beside=() more=()
   while [ $# -gt 0 ]; do
     case "$1" in
       --wait) wait=--wait ;;
@@ -229,7 +231,7 @@ start() {
       sodium) beside+=(sodium) ;;
       voxy) beside+=(sodium voxy roxy forgified-fabric-api) ;;
       dh) beside+=(distanthorizons) ;;
-      --beside) IFS=, read -ra beside <<< "$2"; shift ;;
+      --beside) IFS=, read -ra more <<< "$2"; beside+=("${more[@]}"); shift ;;
       gpu) gpu=1 ;;
       soft) ;;
       --size) size=$2; shift ;;

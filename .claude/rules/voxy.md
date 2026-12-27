@@ -108,8 +108,6 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   `RuinSettle` writes saved-zone ruins into vanilla chunks; later clients rely on LSS invalidation (test separately).
 - Recovery keeps 65,536 recent coordinates and 4,096 hints (deduplicated, oldest evicted): best effort. A later
   submission cannot cancel a crossing foreign hint. Logout/reset clears both.
-- `lod-buffer` dev scenario (out of the jar): witnesses run outside the producer/reset monitor (`WitnessesTest`), values
-  carry an epoch; `TimedLodBuffer.current` is a snapshot, not a fence; timings are elapsed ns.
 
 ## Geometry OOM
 - `Geometry OOM` in Voxy `AsyncNodeManager` is Voxy's buffer, sized once per join: min(SSBO limit, free VRAM − 1.5 GB),

@@ -16,12 +16,17 @@ changed_since() {
 
 # redefine <java> <port> <class file> …: a class the game has not loaded yet is read from its new file when first used. Code 3: refused
 redefine() {
-  local jdb port=$2 out f name; jdb="$(dirname "$1")/jdb"; shift 2
+  local jdb port=$2 out f name mixins code; jdb="$(dirname "$1")/jdb"; shift 2
   [ -x "$jdb" ] || { echo "no jdb beside the game's java ($jdb): stop, then start" >&2; return 3; }
-  out=$(for f in "$@"; do
+  # the game has mixins woven into its classes already: a new version of one changes nothing
+  mixins=$(printf '%s\n' "$@" | grep '/mixin/' | head -n 3)
+  [ -z "$mixins" ] || { echo "a changed mixin needs a restart: $mixins" >&2; return 3; }
+  out=$(set -o pipefail; for f in "$@"; do
     name=${f#*/build/classes/java/}; name=${name#*/}; name=${name%.class}
     echo "redefine ${name//\//.} $f"
   done | { cat; echo exit; } | timeout 120 "$jdb" -attach "127.0.0.1:$port" 2>&1)
+  code=$?
+  [ $code != 124 ] || { echo "hot swap did not finish in 120 s ($# classes): stop, then start" >&2; return 3; }
   # jdb prints "Initializing jdb" once attached
   grep -q 'Initializing jdb' <<< "$out" || { echo "jdb could not attach to 127.0.0.1:$port: $(head -n 2 <<< "$out")" >&2; return 3; }
   if grep -qi 'failed\|unsupported\|exception\|error' <<< "$out"; then
