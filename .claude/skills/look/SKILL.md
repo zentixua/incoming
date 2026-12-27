@@ -43,8 +43,9 @@ picture and the whole clip into numbers, because the eye finds only what it alre
   colour, motion and pace.
 - **None exists:** look first for the nearest real phenomenon. Then the take against the one before the change (`--before`: did only
   what we meant change?) and by itself: flicker, jumps, vanishing, straight borders, copied pieces, holes are faults without any reference.
-- **When:** in full at the start (all faults, heaviest first, each to its cause) and before "done" (a cure can spoil what was right).
-  Between them the quick loop: a short window and a crop on the fault at hand, a number or two.
+- **When:** the whole effect at the start (all faults, heaviest first, each to its cause), again when a fix has worked, and before
+  "done". After each change a short take of the seconds it touches, but the whole frame, also against the take before it (`--before`):
+  a cure in one place spoils its neighbour, and the tool measures everything anyway.
 - **The eye, last and in motion:** the clip beside what it is compared with. Numbers know only what they were taught and never say
   "beautiful". A fault only the eye found adds one number to the tool, not ten. The aim is that nothing stands out, not zero differences.
 - A fresh Claude session that did not build it judges the result against the traits.
