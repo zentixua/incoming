@@ -25,7 +25,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.far.FarRenderer;
-import ua.zentix.incoming.client.screen.RemoteScreen;
 import ua.zentix.incoming.client.sound.ClientSounds;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -437,7 +436,7 @@ public final class ClientScenario {
         shot(1530, "scope");
         at(1540, () -> {
             Minecraft.getInstance().options.keyUse.setDown(false);
-            Minecraft.getInstance().setScreen(new RemoteScreen());
+            Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen());
         });
         shot(1550, "remote");
         at(1560, () -> Minecraft.getInstance().setScreen(null));
@@ -3517,7 +3516,7 @@ public final class ClientScenario {
         });
         at(300, () -> {
             cmd("incoming nuke now at 1500.5 320 0.5 15 ground");
-            Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen(new RemoteScreen()));
+            Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen());
         });
         at(320, () -> {
             var screen = Minecraft.getInstance().screen;
@@ -3654,7 +3653,7 @@ public final class ClientScenario {
         mapOpened = o;
         Incoming.LOG.info("SCENARIO salvo-map open at tick {}", o);
         ua.zentix.incoming.IncomingConfig.SERVER.droneFlightTime.set(20);
-        Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen(new RemoteScreen()));
+        Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen());
         shot(o + 10, "salvo-map");
         shot(o + 40, "salvo-map");
         at(o + 60, () -> {
@@ -3665,7 +3664,7 @@ public final class ClientScenario {
         });
         shot(o + 70, "salvo-map");
         at(o + 80, () -> Minecraft.getInstance().screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0));
-        at(o + 100, () -> Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen(new RemoteScreen())));
+        at(o + 100, () -> Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen()));
         for (int t = o + 120; t <= o + 520; t += 40) shot(t, "salvo-map");
         at(o + 540, () -> {
             logFlights();
@@ -3683,7 +3682,7 @@ public final class ClientScenario {
      * {@code Route.update} - and hits the target (line {@code SCENARIO route-map impact … OK}). Frames route-map_*.
      * {@code incoming.mapFrom=x,y,z} - where to hit (and in a copy of the player’s world).
      * <p>
-     * {@code launch-map} ({@code launch}) - the same with the launch location with maps: launch place button and click, the icon is dragged
+     * {@code launch-map} ({@code launch}) - the same with the launch location with maps: right-click menu, the icon is dragged
      *  with the mouse (line {@code SCENARIO launch-map site … OK}), fire - from it: the server places a launcher there or, if there is no place under
      * , the projectile starts from the place itself ({@code SCENARIO launch-map start … OK}), the path is from the launch place through the points
      *  to the target. The embedded server host chooses the launch location without operator rights. Frames launch-map_*.
@@ -3776,7 +3775,7 @@ public final class ClientScenario {
         mapOpened = o;
         Incoming.LOG.info("SCENARIO route-map open at tick {}", o);
         Minecraft mc = Minecraft.getInstance();
-        mc.setScreen(new ua.zentix.incoming.client.screen.MapScreen(new RemoteScreen()));
+        mc.setScreen(new ua.zentix.incoming.client.screen.MapScreen());
         at(o + 20, () -> mc.screen.mouseScrolled(mc.screen.width / 2.0, mc.screen.height / 2.0, 0, -6));
         at(o + 40, () -> {
             Screen screen = mc.screen;
@@ -3834,7 +3833,7 @@ public final class ClientScenario {
         });
         at(f + 60, () -> {
             logFlights();
-            mc.setScreen(new ua.zentix.incoming.client.screen.MapScreen(new RemoteScreen()));
+            mc.setScreen(new ua.zentix.incoming.client.screen.MapScreen());
         });
         String frames = launch ? "launch-map" : "route-map";
         for (int t = f + 80; t <= o + MAP_FLIGHT_WAIT; t += 120) shot(t, frames);
@@ -3863,19 +3862,16 @@ public final class ClientScenario {
     }
 
     /**
-     * Place launch on the map as a player (scenario launch-map): launch place button and click on 300 blocks south of the player,
+     * Place launch on the map as a player (scenario launch-map): right-click menu "launch from here" 300 blocks south of the player,
      *  then drag the icon with the mouse to 20 pixels to the west.
      */
     private void placeLaunchSite(Screen screen) {
         Minecraft mc = Minecraft.getInstance();
         Vec3 me = mc.player.position();
-        String pick = net.minecraft.network.chat.Component.translatable("incoming.map.launch.pick").getString();
-        for (var c : screen.children()) {
-            if (c instanceof net.minecraft.client.gui.components.Button b && b.getMessage().getString().equals(pick)) b.onPress();
-        }
         int[] at = mapScreenAt(screen, new ua.zentix.incoming.client.map.MapTarget.Place(me.x + 40, me.z + 300));
-        screen.mouseClicked(at[0], at[1], 0);
-        screen.mouseReleased(at[0], at[1], 0);
+        // right-click menu, its last row
+        screen.mouseClicked(at[0], at[1], 1);
+        screen.mouseClicked(at[0] + 20, at[1] + 4 + 3 + 2 * 14 + 7, 0);
         var placed = ua.zentix.incoming.client.map.MapTarget.launch(mc.level);
         screen.mouseClicked(at[0], at[1], 0);
         screen.mouseDragged(at[0] - 10, at[1], 0, -10, 0);
@@ -3883,7 +3879,7 @@ public final class ClientScenario {
         screen.mouseReleased(at[0] - 20, at[1], 0);
         var moved = ua.zentix.incoming.client.map.MapTarget.launch(mc.level);
         boolean ok = placed.isPresent() && Math.abs(placed.get().z() - (me.z + 300)) < 8 && moved.isPresent() && moved.get().x() < placed.get().x() - 1;
-        Incoming.LOG.info("SCENARIO launch-map site (button and click, icon dragged) {} → {} - {}", placed.map(p -> Math.round(p.x()) + " " + Math.round(p.z())).orElse("—"),
+        Incoming.LOG.info("SCENARIO launch-map site (menu, icon dragged) {} → {} - {}", placed.map(p -> Math.round(p.x()) + " " + Math.round(p.z())).orElse("—"),
                 moved.map(p -> Math.round(p.x()) + " " + Math.round(p.z())).orElse("—"), ok ? "OK" : "FAIL");
         launchSite = moved.map(p -> new Vec3(p.x(), 0, p.z())).orElse(null);
     }
@@ -3902,9 +3898,9 @@ public final class ClientScenario {
     /** Does the targeting map give fire (closed screen method: scenario only). */
     private static boolean mapCanFire(Screen screen) {
         try {
-            var m = ua.zentix.incoming.client.screen.MapScreen.class.getDeclaredMethod("canFire");
+            var m = ua.zentix.incoming.client.screen.MapScreen.class.getDeclaredMethod("problem");
             m.setAccessible(true);
-            return (boolean) m.invoke(screen);
+            return m.invoke(screen) == null;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -3917,7 +3913,7 @@ public final class ClientScenario {
         logCoverage();
         if (net.neoforged.fml.ModList.get().isLoaded("distanthorizons")) logDhThreads();
         ua.zentix.incoming.IncomingConfig.SERVER.droneFlightTime.set(20);
-        Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen(new RemoteScreen()));
+        Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen());
         shot(o + 40, "target-map");
         // zoom out on the map: the point is far beyond the drawing range - only DH has relief there
         at(o + 60, () -> {
@@ -3957,7 +3953,7 @@ public final class ClientScenario {
             for (var f : ua.zentix.incoming.client.hud.ClientFlights.all()) {
                 Incoming.LOG.info("SCENARIO map-target flight {} target {}", f.weapon(), f.target());
             }
-            Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen(new RemoteScreen()));
+            Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.MapScreen());
         });
         for (int t = o + 220; t <= o + 700; t += 80) shot(t, "target-map");
         for (int t = o + 300; t <= o + MAP_FLIGHT_WAIT; t += 200) {

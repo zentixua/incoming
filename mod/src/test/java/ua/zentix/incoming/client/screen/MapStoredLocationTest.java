@@ -6,20 +6,16 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
 import ua.zentix.incoming.client.map.MapTarget;
+import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.TargetMode;
-import ua.zentix.incoming.strike.Waypoints;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -54,31 +50,19 @@ class MapStoredLocationTest {
         when(client.level.dimension()).thenReturn(Level.OVERWORLD);
         when(client.level.dimensionType()).thenReturn(mock(DimensionType.class));
 
-        var detached = RemoteScreen.class.getDeclaredField("detached");
+        var detached = Order.class.getDeclaredField("detached");
         detached.setAccessible(true);
         Object previous = detached.get(null);
         try (var minecraft = mockStatic(Minecraft.class)) {
             minecraft.when(Minecraft::getInstance).thenReturn(client);
-            var storedLocation = new MapTarget.Place(20, 20);
-            MapTarget.set(client.level, storedLocation);
+            MapTarget.set(client.level, new MapTarget.Place(20, 20));
             detached.set(null, Loadout.DEFAULT.withMode(remoteMode));
-            // The map hotkey creates a new RemoteScreen with the saved loadout and no selected aircraft.
-            List<Loadout> dispatched = new ArrayList<>();
-            RemoteScreen remote = new RemoteScreen() {
-                @Override
-                void fire(Waypoints via, Optional<Vec3> from) {
-                    dispatched.add(loadout()); // Stop at dispatch; keep selection and Enter handling real.
-                }
-            };
-            MapScreen map = new MapScreen(remote);
-
-            assertEquals(Optional.of(storedLocation), MapTarget.get(client.level));
-            assertEquals(remoteMode, remote.loadout().mode());
-            assertTrue(map.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0));
-
-            assertAll(
-                    () -> assertEquals(TargetMode.MAP, remote.loadout().mode(), "use the already selected map location"),
-                    () -> assertEquals(List.of(Loadout.DEFAULT.withMode(TargetMode.MAP)), dispatched, "dispatch the map order"));
+            MapScreen map = new MapScreen();
+            var packet = MapScreen.class.getDeclaredMethod("packet");
+            packet.setAccessible(true);
+            C2S.Fire order = (C2S.Fire) packet.invoke(map);
+            assertEquals(Loadout.DEFAULT.withMode(TargetMode.MAP), order.loadout(), "the already selected map location");
+            assertEquals(20, order.aim().orElseThrow().point().x);
         } finally {
             detached.set(null, previous);
             MapTarget.reset();

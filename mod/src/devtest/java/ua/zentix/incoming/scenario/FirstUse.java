@@ -48,7 +48,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.aim.Designator;
-import ua.zentix.incoming.client.screen.RemoteScreen;
+import ua.zentix.incoming.client.screen.MapScreen;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.Loadout;
@@ -207,48 +207,39 @@ final class FirstUse {
         expect("hint toast up", () -> !"none".equals(hintToast()));
         run(() -> mc.setScreen(null));
         await(5);
-        // 3. Console, target "a player" with nobody picked: Fire cannot send the order.
+        // 3. The map with nothing picked: the launch waits for a target and says so.
         openConsole();
-        run(() -> click(widgetWith(TargetMode.PLAYER.displayName().getString())));
-        await(5);
         run(() -> hover(() -> widgetWith(Component.translatable("incoming.remote.fire").getString())));
         shot("fire-incomplete", () -> "fire active " + fireActive() + ", " + buttons());
-        expect("Fire inactive without a player", () -> "false".equals(fireActive()));
-        // 4. Back to "where I look", the default missile, no munitions: the console's munitions line, then Fire.
-        run(() -> click(widgetWith(TargetMode.LOOK.displayName().getString())));
+        expect("launch inactive without a target", () -> "false".equals(fireActive()));
+        // 4. A place picked, the default missile, no munitions: the reason stands over the launch button.
+        run(() -> {
+            mc.screen.mouseClicked(mc.screen.width / 2.0 - 40, mc.screen.height / 2.0 - 30, 0);
+            mc.screen.mouseReleased(mc.screen.width / 2.0 - 40, mc.screen.height / 2.0 - 30, 0);
+        });
         await(5);
-        run(() -> hover(() -> widgetWith(Component.translatable("incoming.remote.fire").getString())));
         shot("console", () -> "fire active " + fireActive() + ", " + buttons());
-        expect("Fire active for a complete order", () -> "true".equals(fireActive()));
-        run(() -> click(widgetWith(Component.translatable("incoming.remote.fire").getString())));
-        await(10);
-        shot("fire-refused", this::overlay);
-        expect("munitions refusal on the action bar", () -> overlay().contains(Component.translatable("incoming.munitions.short", "", "", "").getString().split(":")[0]));
-        // 5. The host's ICBM: the nuclear review opens, then the same order in a world with nuclear weapons off.
+        expect("launch inactive without munitions", () -> "false".equals(fireActive()));
+        // 5. The host's ICBM: ready to hold, then the same order in a world with nuclear weapons off.
         run(() -> {
             if (mc.screen != null) mc.setScreen(null);
             onServer(server -> player(server).getInventory().add(new ItemStack(ModItems.ICBM.get())));
         });
+        await(5);
         openConsole();
         run(() -> click(widgetWith(WeaponType.NUKE.displayName().getString())));
-        await(5);
-        run(() -> click(widgetWith(Component.translatable("incoming.remote.fire").getString())));
         await(20);
-        shot("nuke-host", () -> "screen " + (mc.screen == null ? "none" : mc.screen.getClass().getSimpleName()) + ", " + overlay());
-        expect("the host's nuclear review open", () -> mc.screen instanceof ua.zentix.incoming.client.screen.NuclearReviewScreen);
+        shot("nuke-host", () -> "fire active " + fireActive() + ", " + buttons());
+        expect("the host's nuclear launch ready to hold", () -> "true".equals(fireActive()));
         run(() -> {
-            if (mc.screen != null) mc.screen.onClose();
             if (mc.screen != null) mc.setScreen(null);
             onServer(server -> IncomingConfig.SERVER.nukeEnabled.set(false));
         });
         await(10);
         openConsole();
-        run(() -> click(widgetWith(WeaponType.NUKE.displayName().getString())));
         await(5);
-        run(() -> click(widgetWith(Component.translatable("incoming.remote.fire").getString())));
-        await(10);
-        shot("nuke-off", () -> "screen " + (mc.screen == null ? "none" : mc.screen.getClass().getSimpleName()) + ", " + overlay());
-        expect("nuclear-off refusal on the action bar", () -> overlay().contains(Component.translatable("incoming.nuke.disabled").getString()));
+        shot("nuke-off", () -> "fire active " + fireActive() + ", " + buttons());
+        expect("launch inactive with nuclear weapons off", () -> "false".equals(fireActive()));
         run(() -> {
             if (mc.screen != null) mc.setScreen(null);
             onServer(server -> IncomingConfig.SERVER.nukeEnabled.set(true));
@@ -293,7 +284,7 @@ final class FirstUse {
         run(() -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND));
         await(3);
         run(() -> mc.options.keyShift.setDown(false));
-        until("console", 100, () -> mc.screen instanceof RemoteScreen, true);
+        until("console", 100, () -> mc.screen instanceof MapScreen, true);
         run(() -> mouse(5, 5));
     }
 
@@ -308,7 +299,8 @@ final class FirstUse {
     }
 
     private String fireActive() {
-        AbstractWidget w = firstWidgetContaining(Component.translatable("incoming.remote.fire").getString());
+        AbstractWidget fire = firstWidgetContaining(Component.translatable("incoming.remote.fire").getString());
+        AbstractWidget w = fire != null ? fire : firstWidgetContaining(Component.translatable("incoming.map.hold").getString());
         return w == null ? "?" : String.valueOf(w.active);
     }
 

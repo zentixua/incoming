@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.screen;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -8,12 +9,14 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -100,7 +103,7 @@ public class MapScreen extends Screen {
 
     /** A line of the order panel; {@code y} is set by {@link #arrange}. */
     private static final class Row {
-        final int height;
+        final java.util.function.IntSupplier height;
         final BooleanSupplier shown;
         final List<AbstractWidget> widgets;
         final List<Integer> offsets;
@@ -109,6 +112,10 @@ public class MapScreen extends Screen {
         int y;
 
         Row(int height, BooleanSupplier shown, List<AbstractWidget> widgets, List<Integer> offsets, @Nullable Supplier<Component[]> text) {
+            this(() -> height, shown, widgets, offsets, text);
+        }
+
+        Row(java.util.function.IntSupplier height, BooleanSupplier shown, List<AbstractWidget> widgets, List<Integer> offsets, @Nullable Supplier<Component[]> text) {
             this.height = height;
             this.shown = shown;
             this.widgets = widgets;
@@ -194,7 +201,7 @@ public class MapScreen extends Screen {
                 }
             };
             slot.setRectangle(SLOT, SLOT, Ui.MARGIN + 4, stripY + 4 + i * SLOT);
-            slot.setTooltip(Tooltip.create(w.displayName().copy().append("\n").append(w.description().copy().withStyle(net.minecraft.ChatFormatting.GRAY))));
+            slot.setTooltip(Tooltip.create(w.displayName().copy().append("\n").append(w.description().copy().withStyle(ChatFormatting.GRAY))));
             slots.add(addRenderableWidget(slot));
         }
         PushButton settings = new PushButton(Ui.H, Component.translatable("incoming.remote.settings"), this::openConfig).sign(MapScreen::sliders);
@@ -245,7 +252,7 @@ public class MapScreen extends Screen {
             widgets(b);
         }
         rows.add(new Row(Ui.LINE + 4, () -> aimPoint().isPresent(), List.of(), List.of(), this::timeText));
-        rows.add(new Row(Ui.LINE + 4, () -> said() != null, List.of(), List.of(), () -> new Component[]{said(), null}));
+        rows.add(new Row(() -> saidLines().size() * Ui.LINE + 4, () -> said() != null, List.of(), List.of(), () -> new Component[]{said(), null}));
         int linked = order.linked();
         launch = new PushButton(w, linked > 0 ? Component.translatable("incoming.remote.assign", linked)
                 : Component.translatable(order.nuclear() ? "incoming.map.hold" : "incoming.remote.fire"), this::fire).launch();
@@ -266,7 +273,7 @@ public class MapScreen extends Screen {
     /** Rows stand on the bottom right corner; a line that has nothing to say takes no place. */
     private void arrange() {
         int h = Ui.MARGIN + MODEL_H + Ui.MARGIN - Ui.GAP;
-        for (Row r : rows) if (r.shown.getAsBoolean()) h += r.height + Ui.GAP;
+        for (Row r : rows) if (r.shown.getAsBoolean()) h += r.height.getAsInt() + Ui.GAP;
         orderX = width - ORDER_W - Ui.MARGIN;
         orderY = height - h - Ui.MARGIN;
         orderH = h;
@@ -275,7 +282,7 @@ public class MapScreen extends Screen {
             if (!r.shown.getAsBoolean()) continue;
             r.y = y;
             for (int i = 0; i < r.widgets.size(); i++) r.widgets.get(i).setPosition(orderX + Ui.MARGIN + r.offsets.get(i), y);
-            y += r.height + Ui.GAP;
+            y += r.height.getAsInt() + Ui.GAP;
         }
         launch.active = problem() == null && !(order.nuclear() && !holding && !inputReady);
         launch.fill(!holding ? -1 : (float) held / HOLD);
@@ -348,8 +355,19 @@ public class MapScreen extends Screen {
         return noticeLeft > 0 && notice != null ? notice : problem();
     }
 
-    /** The server's answer to an order made here (the action bar is behind the map). */
-    public void notice(Component text) {
+    /** One line for the console's own words; a server's reason may take more, and the panel grows by them. */
+    private List<net.minecraft.util.FormattedCharSequence> saidLines() {
+        Component said = said();
+        return said == null ? List.of() : font.split(said, ORDER_W - 6);
+    }
+
+    /** The server's refusal ({@code ServerActions.refuse}: red on the action bar, which the map covers); the map stays open with it. */
+    public static void heard(ClientChatReceivedEvent.System e) {
+        if (e.isOverlay() && Minecraft.getInstance().screen instanceof MapScreen map
+                && TextColor.fromLegacyFormat(ChatFormatting.RED).equals(e.getMessage().getStyle().getColor())) map.notice(e.getMessage().copy().withStyle(ChatFormatting.RESET));
+    }
+
+    private void notice(Component text) {
         notice = text;
         noticeLeft = NOTICE_TICKS;
         release();
@@ -424,7 +442,7 @@ public class MapScreen extends Screen {
         PacketDistributor.sendToServer(new C2S.NuclearAction(p.id(), C2S.NuclearAction.BEGIN));
     }
 
-    /** Only the server finishes a launch: it has gone, or the order was refused (its reason is on the action bar). */
+    /** Only the server finishes a launch: it has gone, or it was called off; a refusal has come before this and ended the hold ({@link #heard}). */
     public void complete(UUID id) {
         if (id.equals(review)) abort();
     }
@@ -450,7 +468,9 @@ public class MapScreen extends Screen {
         map.fit();
     }
 
-    private static boolean down(int key) {
+    /** The key ({@code 0}: left mouse button) is physically down and the game is in front; scripted checks press here. */
+    protected boolean down(int key) {
+        if (!Minecraft.getInstance().isWindowActive()) return false;
         long window = Minecraft.getInstance().getWindow().getWindow();
         return key == 0 ? GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS : GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS;
     }
@@ -458,7 +478,7 @@ public class MapScreen extends Screen {
     private void holdTick() {
         if (!down(0) && !down(GLFW.GLFW_KEY_ENTER) && !down(GLFW.GLFW_KEY_KP_ENTER)) inputReady = true;
         if (!holding) return;
-        if (!Minecraft.getInstance().isWindowActive() || !down(holdKey) || holdKey == 0 && !launch.isHovered()) {
+        if (!down(holdKey) || holdKey == 0 && !launch.isHovered()) {
             release();
             return;
         }
@@ -1047,9 +1067,11 @@ public class MapScreen extends Screen {
         } else if (t.length == 1) {
             g.drawString(font, t[0], x, r.y, Ui.WHITE);
         } else if (t[1] == null) {
-            var lines = font.split(t[0], ORDER_W - 6);
-            // one line by design; a server's own refusal may be longer: it scrolls no room, only its first line shows here
-            g.drawCenteredString(font, lines.getFirst(), (x + end) / 2, r.y + 2, Ui.BAD);
+            int y = r.y + 2;
+            for (var line : saidLines()) {
+                g.drawCenteredString(font, line, (x + end) / 2, y, Ui.BAD);
+                y += Ui.LINE;
+            }
         } else {
             g.drawString(font, t[0], x, r.y + 2, Ui.DIM);
             g.drawString(font, t[1], end - font.width(t[1]), r.y + 2, Ui.WHITE);

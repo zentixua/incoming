@@ -124,6 +124,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(Designator::renderWorld);
         NeoForge.EVENT_BUS.addListener(Designator::hideHand);
         NeoForge.EVENT_BUS.addListener(IncomingClient::scroll);
+        NeoForge.EVENT_BUS.addListener(MapScreen::heard);
         NeoForge.EVENT_BUS.addListener(IncomingClient::hideCrosshair);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
