@@ -14,7 +14,7 @@ mark_swapped() { touch "$1" && class_sums > "$1.classes"; }
 # Resources by their sources: Gradle copies a whole folder anew for one file
 changed_since() {
   case "$2" in
-    classes) class_sums | LC_ALL=C comm -13 "$1.classes" - | cut -c35- ;;
+    classes) class_sums | LC_ALL=C comm -13 <(cat "$1.classes") - | cut -c35- ;;  # no list: all, so a restart
     resources) find "$ROOT"/mod/{.,*}/src/*/resources -type f -not -path '*/data/*' -newer "$1" ;;
     data) find "$ROOT"/mod/{.,*}/src/*/resources -type f -path '*/data/*' -newer "$1" ;;
   esac 2>/dev/null | sort -u

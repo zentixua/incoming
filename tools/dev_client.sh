@@ -103,7 +103,7 @@ swap() {
   [ -n "$(cat "$DEV/port")" ] || { echo "a measured client runs without a debugger: stop, start (or start … --debug for hot swap)" >&2; return 3; }
   local t0 stamp classes res data
   t0=$(date +%s.%N); stamp="$DEV/swapping"; touch "$stamp"
-  (cd "$ROOT/mod" && ./gradlew --daemon compileJava compileStrikeLabJava compileDevtestJava processResources processDevtestResources -q --console=plain) || return 2
+  (cd "$ROOT/mod" && ./gradlew --daemon :compileJava :compileStrikeLabJava :compileDevtestJava :processResources :processDevtestResources -q --console=plain) || return 2
   mapfile -t classes < <(changed_since "$DEV/swapped" classes)
   res=$(changed_since "$DEV/swapped" resources | wc -l); data=$(changed_since "$DEV/swapped" data | wc -l)
   [ ${#classes[@]} = 0 ] || redefine "$(cat "$DEV/java")" "$(cat "$DEV/port")" "${classes[@]}" || return 3
