@@ -11,6 +11,13 @@ vec3 sceneAt(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec2 si
     return dir * (pallScene(texelFetch(depth, c, 0).r) / max(dot(dir, forward), 1e-3));
 }
 
+// A step to a neighbour, a the shorter of r and l: where both lead off to something else (a lone texel of a leaf, a pane's bar) it says
+// nothing of the surface, and only its part across the gaze is kept, or such texels turn to the light by chance and sparkle
+vec3 sceneStep(vec3 a, vec3 r, vec3 l, vec3 p) {
+    float lone = step(0.09, dot(a, a)) * step(0.25 * dot(a, a), dot(r - l, r - l));
+    return a - p * (lone * dot(a, p) / max(dot(p, p), 1e-6));
+}
+
 // Eye-facing world surface normal at p (pixel at) from neighboring pixels: per screen axis choose nearest position
 // (at object edge the other is background or another object); at screen edge choose inward (no outward neighbor:
 // sceneAt would return same pixel, zero difference and zero normal)
@@ -21,7 +28,7 @@ vec3 sceneNormal(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec
     if (at.x <= 0) l = r;
     if (at.y + 1 >= size.y) u = d;
     if (at.y <= 0) d = u;
-    vec3 n = cross(mix(r, l, step(dot(l, l), dot(r, r))), mix(u, d, step(dot(d, d), dot(u, u))));
+    vec3 n = cross(sceneStep(mix(r, l, step(dot(l, l), dot(r, r))), r, l, p), sceneStep(mix(u, d, step(dot(d, d), dot(u, u))), u, d, p));
     n *= inversesqrt(max(dot(n, n), 1e-20));
     return mix(n, -n, step(0.0, dot(n, p)));
 }
