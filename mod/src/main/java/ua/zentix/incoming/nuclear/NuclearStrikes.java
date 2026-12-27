@@ -17,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.base.api.WorldClock;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.api.StrikeRoundEvent;
 import ua.zentix.incoming.entity.IcbmEntity;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.radiation.BodyClock;
@@ -28,6 +29,7 @@ import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.AreaLoader;
 import ua.zentix.incoming.strike.FlightTickets;
+import ua.zentix.incoming.strike.Munitions;
 import ua.zentix.incoming.strike.Orders;
 import ua.zentix.incoming.strike.RoundEnd;
 import ua.zentix.incoming.strike.RoundRef;
@@ -69,14 +71,18 @@ public final class NuclearStrikes {
      */
     public static boolean launch(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable ServerPlayer owner,
                                  int flightTicks) {
-        return launch(level, target, surface, yieldKt, airBurst, owner, flightTicks, null);
+        return launch(level, target, surface, yieldKt, airBurst, owner, null, flightTicks, 0, null);
     }
 
-    /** Same as order round {@code round}: the scheduled strike carries it ({@link #schedule}). */
+    /**
+     * Same as order round {@code round}: the scheduled strike carries it ({@link #schedule}); lift-off after
+     * {@code prepTicks} of preparation ({@code strike.LaunchPreparation}). {@code ownerId}: whose strike it is when
+     * {@code owner} is not in this dimension to launch it from beside them.
+     */
     public static boolean launch(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable ServerPlayer owner,
-                                 int flightTicks, @Nullable RoundRef round) {
-        return owner == null ? launchFrom(level, target, surface, yieldKt, airBurst, null, 0, null, flightTicks, round)
-                : launchFrom(level, target, surface, yieldKt, airBurst, owner.position(), owner.getYRot(), owner.getUUID(), flightTicks, round);
+                                 @Nullable UUID ownerId, int flightTicks, int prepTicks, @Nullable RoundRef round) {
+        return owner == null ? launchFrom(level, target, surface, yieldKt, airBurst, null, 0, ownerId, flightTicks, prepTicks, round)
+                : launchFrom(level, target, surface, yieldKt, airBurst, owner.position(), owner.getYRot(), owner.getUUID(), flightTicks, prepTicks, round);
     }
 
     /**
@@ -85,43 +91,63 @@ public final class NuclearStrikes {
      */
     public static boolean launchFrom(ServerLevel level, Vec3 target, double yieldKt, boolean airBurst, @Nullable Vec3 launcher, float yaw,
                                      @Nullable UUID owner) {
-        return launchFrom(level, target, false, yieldKt, airBurst, launcher, yaw, owner, IncomingConfig.SERVER.nukeFlightTime.get(), null);
+        return launchFrom(level, target, false, yieldKt, airBurst, launcher, yaw, owner, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null);
     }
 
     private static boolean launchFrom(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable Vec3 launcher,
-                                      float yaw, @Nullable UUID owner, int flightTicks, @Nullable RoundRef round) {
+                                      float yaw, @Nullable UUID owner, int flightTicks, int prepTicks, @Nullable RoundRef round) {
         if (!IncomingConfig.SERVER.nukeEnabled.get()) return false;
         yieldKt = Math.min(yieldKt, IncomingConfig.SERVER.nukeMaxYield.get());
         if (launcher == null) {
-            schedule(level, target, surface, yieldKt, airBurst, target, owner, flightTicks, round);
+            schedule(level, target, surface, yieldKt, airBurst, target, owner, flightTicks, prepTicks, false, round);
             return true;
         }
         Vec3 back = Local.horizontal(yaw).scale(-30);
         int x = Mth.floor(launcher.x + back.x), z = Mth.floor(launcher.z + back.z);
         Vec3 pad = new Vec3(x + 0.5, Terrain.height(level, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z + 0.5);
+        if (prepTicks > 0) {
+            schedule(level, target, surface, yieldKt, airBurst, pad, owner, flightTicks, prepTicks, true, round);
+            return true;
+        }
         IcbmEntity icbm = ModEntities.ICBM.get().create(level);
         if (icbm == null) return false;
         icbm.prepare(pad, target, owner, IcbmArrival.boost(flightTicks));
         if (!level.addFreshEntity(icbm)) return false;
-        icbm.showStrike(schedule(level, target, surface, yieldKt, airBurst, pad, owner, flightTicks, round).id());
+        icbm.showStrike(schedule(level, target, surface, yieldKt, airBurst, pad, owner, flightTicks, 0, true, round).id());
         return true;
     }
 
     /** Ordered ground pad: the order has already waited for LaunchPlaces, with the usual virtual timeout fallback. */
     public static boolean launchAt(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst,
                                    ua.zentix.incoming.strike.LaunchOrigin from, @Nullable UUID owner, int flightTicks) {
-        return launchAt(level, target, surface, yieldKt, airBurst, from, owner, flightTicks, null);
+        return launchAt(level, target, surface, yieldKt, airBurst, from, owner, flightTicks, 0, null);
     }
 
-    /** Same as order round {@code round}. */
+    /** Same as order round {@code round}, after {@code prepTicks} of preparation. */
     public static boolean launchAt(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst,
-                                   ua.zentix.incoming.strike.LaunchOrigin from, @Nullable UUID owner, int flightTicks, @Nullable RoundRef round) {
+                                   ua.zentix.incoming.strike.LaunchOrigin from, @Nullable UUID owner, int flightTicks, int prepTicks,
+                                   @Nullable RoundRef round) {
         if (!IncomingConfig.SERVER.nukeEnabled.get()) return false;
         int x = Mth.floor(from.at(level).x), z = Mth.floor(from.at(level).z);
         Terrain.Surface ground = Terrain.estimate(level, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z, Terrain.Allowed.ORDER);
         Vec3 pad = new Vec3(x + 0.5, ground.y(), z + 0.5);
-        IcbmEntity icbm = ModEntities.ICBM.get().create(level);
+        yieldKt = Math.min(yieldKt, IncomingConfig.SERVER.nukeMaxYield.get());
+        if (prepTicks > 0) {
+            schedule(level, target, surface, yieldKt, airBurst, pad, owner, flightTicks, prepTicks, true, round);
+            return true;
+        }
+        IcbmEntity icbm = raise(level, from, pad, target, owner, flightTicks);
         if (icbm == null) return false;
+        icbm.showStrike(schedule(level, target, surface, yieldKt, airBurst, pad, owner, flightTicks, 0, true, round).id());
+        return true;
+    }
+
+    /** The missile leaves {@code pad}: in the world where it is ready, else outside it; null if the world refused it. */
+    @Nullable
+    private static IcbmEntity raise(ServerLevel level, ua.zentix.incoming.strike.LaunchOrigin from, Vec3 pad, Vec3 target, @Nullable UUID owner,
+                                    int flightTicks) {
+        IcbmEntity icbm = ModEntities.ICBM.get().create(level);
+        if (icbm == null) return null;
         icbm.prepare(pad, target, owner, IcbmArrival.boost(flightTicks));
         ua.zentix.incoming.strike.LaunchPlaces.hold(level, from, icbm.getUUID());
         if (Terrain.ready(level, BlockPos.containing(pad))) {
@@ -132,46 +158,186 @@ public final class NuclearStrikes {
             } finally {
                 if (!added) icbm.discard();
             }
-            if (!added) return false;
+            if (!added) return null;
         } else {
             ua.zentix.incoming.strike.VirtualFlights.launch(level, icbm);
         }
-        icbm.showStrike(schedule(level, target, surface, Math.min(yieldKt, IncomingConfig.SERVER.nukeMaxYield.get()), airBurst, pad, owner, flightTicks,
-                round).id());
-        return true;
+        return icbm;
     }
 
-    /** Record a strike: detonation time = now + flight time; owner countdown and, with the early-warning network, notices to the dimension. */
+    /**
+     * Record a strike: lift-off after {@code prepTicks}, detonation {@code flightTicks} later. Ruins are planned from now
+     * ({@code NuclearPrep}). Owner countdown at once; notices to the dimension (early-warning network) at lift-off.
+     */
     private static NuclearEvents.ScheduledStrike schedule(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, Vec3 launchPos,
-                                                          @Nullable UUID owner, int flightTicks, @Nullable RoundRef round) {
+                                                          @Nullable UUID owner, int flightTicks, int prepTicks, boolean missile,
+                                                          @Nullable RoundRef round) {
         NuclearEvents events = NuclearEvents.get(level);
         long now = level.getGameTime();
-        NuclearEvents.ScheduledStrike s = new NuclearEvents.ScheduledStrike(events.nextId(), target, yieldKt, airBurst, now,
-                now + flightTicks, launchPos, Optional.ofNullable(owner), surface).withRound(round);
+        NuclearEvents.ScheduledStrike s = new NuclearEvents.ScheduledStrike(events.nextId(), target, yieldKt, airBurst, now + prepTicks,
+                now + prepTicks + flightTicks, launchPos, Optional.ofNullable(owner), surface).withRound(round)
+                .withPreparation(prepTicks > 0 ? new NuclearEvents.Preparation(missile, false, Optional.empty()) : null);
         events.schedule(s);
-        // The saved strike is the round; the ICBM entity, if any, only shows it.
-        if (round != null) Orders.released(level, round, WeaponType.NUKE, owner, launchPos, target);
+        // The saved strike is the round; the ICBM entity, if any, only shows it. A prepared one is released at lift-off.
+        if (round != null && prepTicks <= 0) Orders.released(level, round, WeaponType.NUKE, owner, launchPos, target);
         holdGround(level, s, true);
-        Incoming.LOG.info("ICBM #{}: {} kt at {} {} {}, detonation in {} s", s.id(), Math.round(yieldKt), Mth.floor(target.x), Mth.floor(target.y),
-                Mth.floor(target.z), (s.detonateTime() - now) / 20);
-        for (ServerPlayer p : level.players()) {
-            if (warns(s, p)) PacketDistributor.sendToPlayer(p, warning(s, p));
-        }
+        Incoming.LOG.info("ICBM #{}: {} kt at {} {} {}, lift-off in {} s, detonation in {} s", s.id(), Math.round(yieldKt), Mth.floor(target.x), Mth.floor(target.y),
+                Mth.floor(target.z), prepTicks / 20, (s.detonateTime() - now) / 20);
+        warn(level, s);
         // Capability/state at launch too: new recordings never fall back to the legacy countdown graphic.
         PacketDistributor.sendToPlayersInDimension(level, new S2C.NukeApproach(now,
                 events.scheduled().stream().flatMap(x -> x.arrival().stream()).toList()));
         return s;
     }
 
-    /** Network notices go to everyone only when the world's early-warning network exists. */
+    private static void warn(ServerLevel level, NuclearEvents.ScheduledStrike s) {
+        for (ServerPlayer p : level.players()) {
+            if (warns(s, p)) PacketDistributor.sendToPlayer(p, warning(s, p));
+        }
+    }
+
+    // ---------------------------------------------------------------- preparation before lift-off
+
+    /** Pad signal: a horn each second for this long before lift-off, ticks. */
+    private static final int PAD_HORN = 200;
+    /** A missile the world refused, whose paying owner is offline: the next try after this long, ticks. */
+    private static final int RETRY = 200;
+
+    /**
+     * The launch just ordered ({@code round}, or without one {@code owner}'s latest) is still being prepared: note who pays
+     * and where lift-off is announced from ({@code detected}; null: it is not).
+     *
+     * @return ticks until its lift-off; 0 — it has lifted off
+     */
+    public static int preparing(ServerLevel level, @Nullable RoundRef round, @Nullable UUID owner, boolean paid, @Nullable Vec3 detected) {
+        NuclearEvents events = NuclearEvents.get(level);
+        for (NuclearEvents.ScheduledStrike s : events.scheduled().reversed()) {
+            if (round != null ? !s.round().map(round::equals).orElse(false) : !s.owner().equals(Optional.ofNullable(owner))) continue;
+            if (s.preparation().isEmpty()) return 0;
+            events.replace(s, s.withPreparation(new NuclearEvents.Preparation(s.preparation().get().missile(), paid, Optional.ofNullable(detected))));
+            return (int) Math.max(1, s.launchTime() - level.getGameTime());
+        }
+        return 0;
+    }
+
+    /** {@code owner}'s ICBMs still being prepared in {@code level} (they count as active strikes). */
+    public static int preparing(ServerLevel level, UUID owner) {
+        return (int) NuclearEvents.get(level).scheduled().stream()
+                .filter(s -> s.preparation().isPresent() && s.owner().map(owner::equals).orElse(false)).count();
+    }
+
+    /** The pad before lift-off: vapour from the silo and a horn over the last seconds; its area loads in time for the launch. */
+    private static void preparePad(ServerLevel level, NuclearEvents.ScheduledStrike s, long now) {
+        if (!s.preparation().map(NuclearEvents.Preparation::missile).orElse(false)) return;
+        Vec3 pad = s.launchPos();
+        long left = s.launchTime() - now;
+        if (left <= ua.zentix.incoming.strike.LaunchPlaces.WAIT) {
+            ua.zentix.incoming.strike.LaunchPlaces.hold(level, new ua.zentix.incoming.strike.LaunchOrigin.Place(pad), new UUID(1L, s.id()));
+        }
+        boolean last = left <= PAD_HORN;
+        boolean puff = left % (last ? 2 : 5) == 0, horn = last && left % 20 == 0;
+        if (!puff && !horn || !Terrain.ready(level, BlockPos.containing(pad))) return;
+        for (int i = 0; puff && i < 4; i++) {
+            double angle = level.random.nextDouble() * Math.PI * 2, x = Math.cos(angle), z = Math.sin(angle), out = 0.5 + 1.5 * level.random.nextDouble();
+            for (ServerPlayer p : level.players()) {
+                // presentation: cold vapour vented around the pad; count 0 makes the offset the puff's own motion
+                level.sendParticles(p, net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE, true, pad.x + x * out, pad.y + 0.2, pad.z + z * out,
+                        0, x * 0.03, last ? 0.07 : 0.03, z * 0.03, 1);
+            }
+        }
+        if (horn) {
+            level.playSound(null, pad.x, pad.y, pad.z, net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BIT.value(), net.minecraft.sounds.SoundSource.BLOCKS, 4, 0.6f);
+        }
+    }
+
+    /**
+     * Preparation is over: the missile leaves its pad and the flight begins; notices go out as for a launch at once.
+     *
+     * @return the strike in flight; null — it did not leave (nuclear weapons switched off, or the world refused the missile;
+     * a paid one waits on the pad for its offline owner, who gets the munition back on return)
+     */
+    @Nullable
+    private static NuclearEvents.ScheduledStrike liftOff(ServerLevel level, NuclearEvents.ScheduledStrike s) {
+        NuclearEvents.Preparation prep = s.preparation().orElseThrow();
+        List<ServerPlayer> online = level.getServer().getPlayerList().getPlayers();
+        ServerPlayer owner = s.owner().map(level.getServer().getPlayerList()::getPlayer).orElse(null);
+        if (!IncomingConfig.SERVER.nukeEnabled.get()) {
+            if (prep.paid() && owner == null) return null;
+            if (owner != null) ua.zentix.incoming.strike.ServerActions.refuse(owner, net.minecraft.network.chat.Component.translatable("incoming.nuke.disabled"));
+            cancel(level, s::equals, online, StrikeRoundEvent.Outcome.RECALLED, "nuclear weapons disabled before launch");
+            return null;
+        }
+        // after such a wait the flight is as long as ordered
+        NuclearEvents.ScheduledStrike flying = s.withPreparation(null).delayed(level.getGameTime() - s.launchTime());
+        if (prep.missile()) {
+            var from = new ua.zentix.incoming.strike.LaunchOrigin.Place(s.launchPos());
+            Terrain.Surface ground = Terrain.estimate(level, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(s.launchPos().x),
+                    Mth.floor(s.launchPos().z), Terrain.Allowed.ORDER);
+            Vec3 pad = ground.known() ? new Vec3(s.launchPos().x, ground.y(), s.launchPos().z) : s.launchPos();
+            IcbmEntity icbm = null;
+            try {
+                icbm = raise(level, from, pad, s.target(), s.owner().orElse(null), (int) (s.detonateTime() - s.launchTime()));
+            } catch (RuntimeException e) {
+                // as for a launch at once (ServerActions.launch): another mod's join handler may throw, and here nobody above catches it
+                Incoming.LOG.error("ICBM #{}: lift-off failed with an exception", s.id(), e);
+            }
+            if (icbm == null) {
+                if (prep.paid() && owner == null) {
+                    NuclearEvents.get(level).replace(s, s.delayed(level.getGameTime() - s.launchTime() + RETRY));
+                    return null;
+                }
+                if (owner != null) ua.zentix.incoming.strike.ServerActions.refuse(owner, net.minecraft.network.chat.Component.translatable("incoming.launch_failed"));
+                cancel(level, s::equals, online, StrikeRoundEvent.Outcome.FAILED, "nuclear launch failed");
+                return null;
+            }
+            icbm.showStrike(s.id());
+        }
+        NuclearEvents.get(level).replace(s, flying);
+        s.round().ifPresent(r -> Orders.released(level, r, WeaponType.NUKE, s.owner().orElse(null), s.launchPos(), s.target()));
+        Incoming.LOG.info("ICBM #{} lifts off, detonation in {} s", s.id(), (flying.detonateTime() - level.getGameTime()) / 20);
+        warn(level, flying);
+        prep.detected().ifPresent(at -> ua.zentix.incoming.strike.NuclearKeys.liftedOff(level, prep.missile() ? s.launchPos() : at, s.target(), online));
+        return flying;
+    }
+
+    /**
+     * The owner stands down their ICBMs still on the pad (with group name {@code tag}, or all if null): munitions returned.
+     * One in flight cannot be recalled.
+     *
+     * @return strikes cancelled
+     */
+    public static int standDown(ServerLevel level, UUID owner, @Nullable String tag, java.util.Collection<? extends ServerPlayer> online) {
+        return cancel(level, s -> s.preparation().isPresent() && s.owner().map(owner::equals).orElse(false)
+                && (tag == null || s.round().map(r -> tag.equals(r.tag())).orElse(false)), online, StrikeRoundEvent.Outcome.RECALLED, "stood down before launch");
+    }
+
+    /** The round of cancelled strike {@code s} ends; one that never left returns its munition. */
+    private static void endCancelled(ServerLevel level, NuclearEvents.ScheduledStrike s, java.util.Collection<? extends ServerPlayer> online,
+                                     StrikeRoundEvent.Outcome outcome, String why) {
+        UUID owner = s.owner().orElse(null);
+        RoundEnd end;
+        if (s.preparation().isPresent()) {
+            boolean refunded = s.preparation().get().paid()
+                    && Munitions.refund(online, owner, new Munitions.Bill(WeaponType.NUKE, 1, 0), why);
+            end = RoundEnd.unreleased(outcome, refunded);
+        } else {
+            end = RoundEnd.recalled(null);
+        }
+        s.round().ifPresent(r -> Orders.ended(level, r, WeaponType.NUKE, owner, end));
+    }
+
+    /**
+     * Network notices go to everyone only when the world's early-warning network exists, and only from lift-off: until
+     * then the owner alone knows.
+     */
     public static boolean warns(NuclearEvents.ScheduledStrike s, ServerPlayer p) {
-        return IncomingConfig.SERVER.earlyWarning.get() || s.owner().map(p.getUUID()::equals).orElse(false);
+        return IncomingConfig.SERVER.earlyWarning.get() && s.preparation().isEmpty() || s.owner().map(p.getUUID()::equals).orElse(false);
     }
 
     /** Warning for a specific player: alarm if within {@code warning_radius} of the target. */
     public static S2C.NukeWarning warning(NuclearEvents.ScheduledStrike s, ServerPlayer p) {
         double r = IncomingConfig.SERVER.nukeWarningRadius.get();
-        boolean alarm = IncomingConfig.SERVER.earlyWarning.get() && p.position().distanceToSqr(s.target()) <= r * r;
+        boolean alarm = IncomingConfig.SERVER.earlyWarning.get() && s.preparation().isEmpty() && p.position().distanceToSqr(s.target()) <= r * r;
         boolean mine = s.owner().map(p.getUUID()::equals).orElse(false);
         return new S2C.NukeWarning(s.id(), s.target(), s.launchPos(), s.launchTime(), s.detonateTime(), s.yieldKt(), s.airBurst(), alarm, mine,
                 (float) IncomingConfig.SERVER.effectsScale());
@@ -214,14 +380,20 @@ public final class NuclearStrikes {
      * @return strikes cancelled
      */
     public static int cancelTagged(ServerLevel level, String tag) {
+        return cancel(level, s -> s.round().map(r -> tag.equals(r.tag())).orElse(false), level.getServer().getPlayerList().getPlayers(),
+                StrikeRoundEvent.Outcome.RECALLED, "tag " + tag);
+    }
+
+    private static int cancel(ServerLevel level, java.util.function.Predicate<NuclearEvents.ScheduledStrike> which,
+                              java.util.Collection<? extends ServerPlayer> online, StrikeRoundEvent.Outcome outcome, String why) {
         NuclearEvents events = NuclearEvents.get(level);
         java.util.Set<Integer> ids = new java.util.HashSet<>();
         for (NuclearEvents.ScheduledStrike s : List.copyOf(events.scheduled())) {
-            if (!s.round().map(r -> tag.equals(r.tag())).orElse(false)) continue;
+            if (!which.test(s)) continue;
             events.unschedule(s);
             holdGround(level, s, false);
-            s.round().ifPresent(r -> Orders.ended(level, r, WeaponType.NUKE, s.owner().orElse(null), RoundEnd.recalled(null)));
-            Incoming.LOG.info("ICBM #{} cancelled with its tag {}", s.id(), tag);
+            endCancelled(level, s, online, outcome, why);
+            Incoming.LOG.info("ICBM #{} cancelled: {}", s.id(), why);
             ids.add(s.id());
         }
         if (ids.isEmpty()) return 0;
@@ -278,7 +450,7 @@ public final class NuclearStrikes {
     private static void recallScheduled(ServerLevel level) {
         for (NuclearEvents.ScheduledStrike s : List.copyOf(NuclearEvents.get(level).scheduled())) {
             holdGround(level, s, false);
-            s.round().ifPresent(r -> Orders.ended(level, r, WeaponType.NUKE, s.owner().orElse(null), RoundEnd.recalled(null)));
+            endCancelled(level, s, level.getServer().getPlayerList().getPlayers(), StrikeRoundEvent.Outcome.RECALLED, "nuclear clear");
         }
     }
 
@@ -363,6 +535,14 @@ public final class NuclearStrikes {
             // detonation position held from launch (and after world load: tickets are not saved): ground height and crater soil
             // must be known without stalling the server
             holdGround(level, s, true);
+            if (s.preparation().isPresent()) {
+                if (now < s.launchTime()) {
+                    preparePad(level, s, now);
+                    continue;
+                }
+                s = liftOff(level, s);
+                if (s == null) continue;
+            }
             double dive = ua.zentix.incoming.strike.WeaponSpec.NUKE.airframe().diveSpeed();
             long start = IcbmArrival.start(s.launchTime(), s.detonateTime(), IcbmArrival.velocity(s.launchPos(), s.target(), dive));
             if (s.arrival().isEmpty() && start < s.detonateTime() && now >= start && now < s.detonateTime() && loaded) {

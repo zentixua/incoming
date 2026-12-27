@@ -45,7 +45,7 @@ class StrikeRulesTest {
     void scheduledNuclearStrikeKeepsItsOrdersRules() {
         RoundRef r = RoundRef.of(new UUID(5, 5), 0, "nuke", new StrikeRules(true, true, true, true, true, false));
         var s = new ua.zentix.incoming.nuclear.NuclearEvents.ScheduledStrike(1, new net.minecraft.world.phys.Vec3(1, 2, 3), 1, true, 10, 20,
-                new net.minecraft.world.phys.Vec3(4, 5, 6), java.util.Optional.empty(), false, java.util.Optional.empty(), java.util.Optional.of(r));
+                new net.minecraft.world.phys.Vec3(4, 5, 6), java.util.Optional.empty(), false, java.util.Optional.empty(), java.util.Optional.of(r), java.util.Optional.empty());
         var codec = ua.zentix.incoming.nuclear.NuclearEvents.ScheduledStrike.CODEC;
         var back = codec.parse(JsonOps.INSTANCE, codec.encodeStart(JsonOps.INSTANCE, s).getOrThrow()).getOrThrow();
         assertEquals(r, back.round().orElseThrow(), "the scheduled strike's round after a restart");

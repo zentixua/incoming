@@ -120,8 +120,8 @@ public final class OrderStatus {
         NuclearEvents events = NuclearEvents.get(level);
         for (NuclearEvents.ScheduledStrike s : events.scheduled()) {
             // a `nuke now` waiting for its ground has no flight (launch and burst time are one): queued; an ICBM past due
-            // waits for its chunk too, arrival unknown
-            s.round().ifPresent(r -> out.add(s.launchTime() == s.detonateTime() ? Round.queued(r, s.owner().orElse(null), WeaponType.NUKE)
+            // waits for its chunk too, arrival unknown; one still being prepared has not left (it can be stood down)
+            s.round().ifPresent(r -> out.add(s.launchTime() == s.detonateTime() || s.preparation().isPresent() ? Round.queued(r, s.owner().orElse(null), WeaponType.NUKE)
                     : Round.flight(r, s.owner().orElse(null), WeaponType.NUKE,
                     now < s.detonateTime() ? (int) Math.min(Integer.MAX_VALUE, s.detonateTime() - now) : UNKNOWN)));
         }
