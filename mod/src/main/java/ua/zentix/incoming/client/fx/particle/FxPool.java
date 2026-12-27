@@ -1,8 +1,11 @@
 package ua.zentix.incoming.client.fx.particle;
 
+import net.minecraft.Util;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.RandomSource;
 import org.joml.FrustumIntersection;
+import ua.zentix.base.api.Air;
+import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.client.fx.layer.FxFrame;
 import ua.zentix.incoming.client.fx.layer.FxQuads;
 
@@ -15,7 +18,7 @@ import java.util.Arrays;
  * births draw on top), and its limit evicts old clouds.
  * <p>
  * Slots by {@link FxBudget} groups: full groups reject new particles. Particle objects are reused;
- * birth and death allocate nothing. Ticked by the game thread (unpaused, world unfrozen), drawn by the render thread
+ * birth and death allocate nothing. Ticked by the game thread (unpaused, world unfrozen), many with helpers while it stands ({@link Shares}), drawn by the render thread
  * (the same thread).
  */
 public final class FxPool {
@@ -31,6 +34,10 @@ public final class FxPool {
     private final long[] refused = new long[FxBudget.values().length];
     /** Particle world: changes (another dimension) remove old particles, like the vanilla engine. */
     private ClientLevel level;
+
+    /** From so many on helpers take part in a tick: fewer are over sooner than a helper wakes. */
+    private static final int MANY = 4 * Shares.PIECE;
+    private static final int HELPERS = Math.clamp(Runtime.getRuntime().availableProcessors() - 2, 0, 3);
 
     private FxPool() {}
 
@@ -63,7 +70,9 @@ public final class FxPool {
             return;
         }
         int end = settled;
-        for (int i = 0; i < end; i++) parts[i].tick(level, this);
+        Air air = ClientAir.now();
+        if (end >= MANY) Shares.run(end, HELPERS, Util.backgroundExecutor(), i -> parts[i].ahead(level, air));
+        for (int i = 0; i < end; i++) parts[i].tick(level, air);
         int w = 0;
         for (int i = 0; i < count; i++) {
             FxParticle p = parts[i];

@@ -33,20 +33,20 @@ vec4 whole(uvec2 w) { return vec4(unpackHalf2x16(w.x), unpackHalf2x16(w.y)); }
 bool broads(float cell, float foot) { return TOP > 7 && cell > BROAD && foot > 1.; }
 bool small(float cell) { return cell < 4.5; }
 // of one tiling, up_ its size ^ .42; got: the variance of all together
-vec4 weights(float tile, float up_, vec4 grow, float cell, float foot, float least, inout float got) {
+vec4 weights(float tile, float up_, vec4 grow, float great, float cell, float foot, float least, inout float got) {
     vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * cell || l.x < foot) return vec4(0);
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 #ifdef VAST
-    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)) : vec4(0.), smoothstep(10., 30., cell));
+    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)) : vec4(0.), great);
 #endif
     float s = dot(w, w); if (s < 4e-4) return vec4(0);
     got += s; return w * mix(1., HOLDS, smoothstep(HOLD0, HOLD1, cell));
 }
 // cell: the size the lumps are drawn below, by the nodes (light.csh).
-Octaves spread(float cell, float foot, float least, out float got) {
+Octaves spread(float great, float cell, float foot, float least, out float got) {
     got = 0.; vec4 grow = vec4(.558644, .417544, .312082, .233257) * .95 * pow(4. * cell, -.42); Octaves o;
-    o.a = packed_(small(cell) ? weights(.25, .558644, grow, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, cell, foot, least, got)); o.b = packed_(weights(64., 5.735820, grow, cell, foot, least, got));
-    o.c = packed_(broads(cell, foot) ? weights(16384., 58.892700, grow, cell, foot, least, got) : weights(4., 1.790050, grow, cell, foot, least, got)); return o;
+    o.a = packed_(small(cell) ? weights(.25, .558644, grow, great, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, great, cell, foot, least, got)); o.b = packed_(weights(64., 5.735820, grow, great, cell, foot, least, got));
+    o.c = packed_(broads(cell, foot) ? weights(16384., 58.892700, grow, great, cell, foot, least, got) : weights(4., 1.790050, grow, great, cell, foot, least, got)); return o;
 }
 #ifdef VAST
 float knobs = 0.;                               // billow's lumps of the widest tiling alone, 256 to 32 m: the shape that takes the light

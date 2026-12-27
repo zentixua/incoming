@@ -26,16 +26,26 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 - The cap is made of lobes with creases between them, as on film of Grable at 12 to 30 s: a ring that rises comes apart round itself (Widnall 1974). In cells of a fifth of its radius the air
   does not do it by itself, so the motion its law gives it is that of a lobed body (`force.csh` `lobe`, `MatterEngine.lobes`: from one radius of rise to two and a half), turned another way in
   each cloud. Smooth, it was one dome under even knobs, "cotton wool", whatever the light.
+  The lobes are of unequal strength (`UNEVEN`), so both sides are not alike, and push the smoke out where they stand and in at the creases (`BULGES`). The cells of a rising body that cross its edge
+  change size one after another along a slant (`MatterEngine.sweep`), or the whole outline jumped in one frame.
 - For the first second its gas and soil are given within the ball, which starts at the burst's height (`Mushroom.inside`, `Rise.high`): what stood out over it was a black ring round the fire.
-- A high burst's stem starts apart from the cloud, with clean air between them, and comes up to it later; from three ball radii up there is none.
+- A high burst's stem starts apart from the cloud, with clean air between them, and comes up to it later; from three ball radii up there is none. It is much slimmer than the ball
+  (`SLENDER`: finer cells of its own) and made of swellings of unequal size off its axis (`knobs`), as on film of Dog (21 kt at 432 m); an even column was a tower.
 - Finer cells are asked for a third of its radius round the cloud as well (`Mushroom.fine`, `ROOM`): the top rises 25 m in a step, and in the coarse cells above it was a flat slab over the cap till finer ones came.
 - `NuclearHaze` gives each burning place's soot and heat; columns, their merging and the smoke's top are the flow's. Fire
   whirls are turning air. `FireStorms` gives the fires to the engine as lamps, so their smoke glows from below.
 - Life size and time are judged without the game first: `strikeLab` (`LabMushroom`, `LabStorm`).
 
 ## The fireball
-- `NukeBall` (law) and `fx/layer/NukePass` (`fx_nuke_ball`, `fx_nuke`): the ball before it has rolled up, then only its light.
-  The cloud is in the engine from the first second and shows as the ball dims (`NukeBall.bright`).
+- `NukeBall` (law) and `fx/layer/NukePass` (`fx_nuke_ball`, `fx_nuke`): the smooth white ball of the first two seconds or so, then only its light. The cloud is in the engine from the first
+  second, and the ball gives way to it while both are still white (`NukeBall.stands`: `GIVES` .08 to `GIVEN` .21 of the roll-up).
+- **All fire after that is the smoke itself**: the engine's gas shines by the heat it carries (`Mushroom.hot`, `Matter.Event.hot`, `matter/picture.md` "Fire of a great cloud"). So the crust grows where cold air is
+  drawn in, the folds let the fire out, and it goes out by mixing; nothing is drawn over the smoke. The gas at first has the temperature `GLOWS`, falls to `EMBERS`, slowly to the fourth second and then fast, and goes out. The bell (`Mushroom.bell`),
+  the lower half of the ball that stays behind as the upper one goes up, burns hottest and comes apart latest. By film of Fizeau (11 kt on a tower): white lumps at 2 to 3 s, fire in cells between
+  dark smoke at 5, in the cracks at 7, embers at 9, none at 12. A body of fire of its own over the smoke, however it is shaped, reads as a sticker: smooth, with an edge, and it ends at once.
+- A burst counts as one on the ground when its ball touches it (`NuclearWarhead.geometry`): its ball is larger and its clock slower. Compare with film by that law, in the lab too (`LabMushroom`, `surface=`).
+- The stem is strands of dust under every burst near the ground, one on the ground included, .7 of the cap across at 14 s and .4 at 28 (Fizeau). Its cells stay those of the young stem (16 m at 15 kt): in
+  32 m it was a square tower with one straight line between light and shade. Bent strands were tried: a heap of boulders.
 - Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.bin`, `tools/bake_fx`: Mantaflow hot-gas bubble); it
   follows the rise in ball radii (`surfaceRise`, one pattern for all yields). The bake uses a 1 m sphere: Mantaflow buoyancy
   is per cell, a 200 m one does not rise.
@@ -44,13 +54,11 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   weather at the burst) and the Wilson cloud. It stays in frame measure; capping it to the on-screen ball's brightness kills
   the night haze glow and the day orange ground light.
 - The ball gets fireball exposure and a film curve (presentation; `NukeExposure` ↔ `nukeBallGain`, `nukeFilm*`): exposed for
-  the visible surface. 15 kt is white to ~2 s, then yellow and orange. No handover to the frame's own exposure: the curve ends in it, where the ball is dimmer
+  the visible surface. 15 kt is white till its smoke takes over (`NukeBall.stands`). No handover to the frame's own exposure: the curve ends in it, where the ball is dimmer
   than white, and a handover made the fading ball brighter for a moment. Blend finished images, never emission.
-- The ball burns to 8–9 s of 15 kt, as on film of Grable (presentation). It is shown between its skin's temperature and its core's (`NukeBall.SKIN`): the fire shows between the
-  knobs. The crust grows down from the top, the bottom glows last (`ballPattern`, `nukeBallLeft`), and as the ball gives way, gas too cold to shine is left to the cloud. The light on
-  the world stays the skin's (`FlashLight.source`).
-- Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin is dark rust brown while the cap is a
-  ball, as on film of Grable, pale once it has rolled up (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): 15 kt all brown to 6 s, half at 9 s, pale from 12 s.
+- The ball is shown between its skin's temperature and its core's (`NukeBall.SKIN`): the fire shows between the knobs. The light on the world stays the skin's (`FlashLight.source`).
+- Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin, stem and bell included, is dark slate brown while the cap is a
+  ball, as on film of Fizeau, and slowly pale from the roll-up on (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): 15 kt all dark to 14 s, pale near 58 s. No wider than the cap, or other smoke beside it is burnt too; over water it is white.
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
 - `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil

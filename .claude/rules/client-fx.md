@@ -70,7 +70,8 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
 - Particle slots by `FxBudget` group (fire, shock rings, litter, splashes, flashes, sparks, ash): a full group refuses
   births (`FxPool.refused`, `SCENARIO particles`). Never thin births by fill (the first impacts' long-lived particles
   would starve later ones). A new kind gets its own group (`Spec.budget`). Frame culling by the whole quad's sphere
-  (`FxParticle.reach`). Smoke and dust are never particles (`matter.md`). Check `tools/client_scenario.sh
+  (`FxParticle.reach`). From some hundreds of particles on helpers of the background pool take part in a tick (`Shares`): `FxParticle.ahead` may only
+  read the world and change its own particle; smoke trails and the vanilla sweep stay on the game's thread. Smoke and dust are never particles (`matter.md`). Check `tools/client_scenario.sh
   occlusion [shaders] [dh]`.
 - Fragment hits (`fx/FragmentHits`, not the nuke's `fx/Fragments`): the first `SHOWN` × `Fx.density` rays with the
   server's seed and axis (`warhead/FragmentModel`), within `RANGE`, on the arrival tick (`BlastEffects.FragmentQueue`);

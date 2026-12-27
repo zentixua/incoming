@@ -25,6 +25,8 @@ layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest ma
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
 layout(binding = 3) uniform sampler3D OPEN;                  // near the eye, a texel a block, wrapped: green, the light lamps leave there (composite.csh)
 uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
+layout(binding = 11) uniform sampler3D HEAT;                 // the carried matter, w: buoyancy, m/s2
+#include hot
 uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
 uniform int LAMPS;                                           // 1: some shine there
 uniform int DARK;                           // 1, where the march is VAST: matter darker than a dust of .7 takes more of the sky's light, in small cells; 0: as much as that dust does
@@ -80,6 +82,8 @@ float way(vec3 p, vec3 d, int L, float n) {
     }
     return 0.;
 }
+const float YOUNG = .4;                       // presentation: before the skin comes apart a body shines through what cold air its edge has taken in: with this power of its heat
+const float LOADED = 16. * 1.;               // extinction of dust, over 16 cells, 1/m, that takes half of the heat of the gas it is in (est.)
 void meet(int bi, vec3 c, float m) {        // the eighths this node speaks for
     for (int i = 0; i < 8; i++) { vec3 o = vec3(oct(i)); if (all(lessThan(c - 2., (o + 1.) * 8.)) && all(greaterThan(c + 2., o * 8.))) atomicMax(seen[(HIGH * int(SZ.x * SZ.y * SZ.z / 5832. + .5) + bi) * 8 + i], floatBitsToUint(m)); }
 }
@@ -122,7 +126,7 @@ const float FIRELIT = .25;                  // presentation: fire light above it
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
     if (live[bi].near == 0u) { imageStore(LIGHT, to, vec4(NONE, 0, .5, 0)); imageStore(GLOW, to, vec4(0)); imageStore(FLOW, to, vec4(0)); return; }
-    int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.; vec4 look = vec4(0); vec3 thin = vec3(0);
+    int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.; vec4 look = vec4(0); vec3 thin = vec3(0); float hot = 0.;
     if (RIM == 1) {
         ivec3 t; if (beside(bi, q, t) >= 0) {
             t = inHalf(t, HIGH);
@@ -138,7 +142,7 @@ void main() {
         l.z = texelFetch(LIT, to, 0).z; imageStore(LIGHT, to, l); imageStore(GLOW, to, g); return;
     }
     // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
-    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); m = max(m, a.w); look += a; thin -= (vec3(oct(i & 7)) * 2. - 1.) * a.w; } }
+    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); m = max(m, a.w); look += a; if (HOT[0].w > 0.) hot += a.w * textureLod(HEAT, (vec3(br[b].base.xyz) + 1. + x) / SZ, 0.).w; thin -= (vec3(oct(i & 7)) * 2. - 1.) * a.w; } }
     READ(16);
     meet(bi, c, m);
     // the air beside matter: the picture asks for its light between the nodes of the face behind it
@@ -162,6 +166,7 @@ void main() {
         sun = min(depth(p, SUN, L, 5, TOP > 7 ? TOP + 1 : 5, 1e9), NONE - 1.);
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
         bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(LIT, was_, 0).x < NONE;
+        for (int b = 0; b < 4 && HOT[b].w > 0.; b++) keep = keep && fract(inHot(b, pos(bi, c))) <= 0.;     // at the rim of a hot body w is part its heat already, and would be mixed again
         if (keep) { vec4 was = texelFetch(LIT, was_, 0); sky = was.y; low = was.w; } else {
         // by diffusion light fades with sqrt((1 - a)(1 - .6 a)), a the matter's albedo: .42 for a dust of .7. Spray and snow pass more on and are white in the shade too
         vec3 al = min(look.rgb / max(look.w, 1e-9), vec3(1.)), fade = sqrt((1.001 - al) * (1. - .6 * al)); pale = (fade.r + fade.g + fade.b) / 1.26; if (DARK == 0 || pale < 1. || look.w <= 0.) pale = min(pale, 1.); else pale = mix(pale, 1., smoothstep(10., 30., size));      // (a node with no matter by it is not black)
@@ -190,6 +195,12 @@ void main() {
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
     }
+    float out_ = 1., of = 0., warm = 0.;
+    for (int b = 0; b < 4 && HOT[b].w > 0.; b++) {
+        float in_ = inHot(b, pos(bi, c)); if (in_ <= 0.) continue;
+        warm += in_ * (290. + (CORE[b].x - 290.) * pow(clamp(hot / max(look.w, 1e-9) / (CORE[b].y * (1. + look.w / LOADED)), 0., 1.), mix(YOUNG, 1., CORE[b].z))); of += in_; out_ *= 1. - in_;
+    }
+    if (of > 0.) low = mix(warm / of / HOTTEST, low, out_);
     vec3 y;
     if (mod(LIFE.x, 2.) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
     imageStore(LIGHT, to, vec4(sun, sky, moment(pos(bi, c) + y, h.x, widths(texelFetch(Q1, nodeTexel(bi, q), 0).w).x, LIFE), low));

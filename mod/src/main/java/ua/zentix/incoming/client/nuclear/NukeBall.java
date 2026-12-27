@@ -43,40 +43,38 @@ public final class NukeBall {
      */
     private static final double SKIN = .35;
     /**
-     * presentation: the fire in the picture is no cooler than this, K, before it rolls up, and by {@link #COOLS} less as it does: on film of Grable it is a blinding white to 4 s of 15 kt, burns white
-     * under a dark crust at 6 and glows to 8-9 s. As cool as the law has it, beside daylight it was a dull orange from 3 s and red cracks at 6. The light on the world goes by the law.
+     * presentation: the fire in the picture is no cooler than this, K, before it rolls up: on film of Grable it is a blinding white to 4 s of 15 kt. As cool as the law has it, beside daylight it was a dull orange from 3 s. The light on the world goes by the law.
      */
-    private static final double FIRE = 2550, COOLS = 1500;
+    private static final double FIRE = 2550;
 
     /** Temperature of the ball's mean surface in the picture, K. */
     static double shown(MushroomModel.Shape s, double kt, boolean surface) {
-        double core = FlashLight.coreTemperature(s, kt, surface); return Math.max(core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core), FIRE - COOLS * MushroomModel.rollUp(s.t(), kt, surface));
+        double core = FlashLight.coreTemperature(s, kt, surface); return Math.max(core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core), FIRE);
     }
 
-    /**
-     * Radius of the ball in the picture, blocks. Its gas spreads outward by one of the cells it is computed in, over a quarter of the time in which it rolls up; drawn by the
-     * law's bare radius, the fire was a disk with a hard edge before a larger ball of its own smoke.
-     */
-    static double seen(MushroomModel.Shape s, Detonation d) {
-        double r = d.blocks(s.capR());
-        return r + Mushroom.cell(d.yieldKt(), Math.max(0, d.hobMetres()), d.surface(), d.scale()).applyAsDouble(r) * MushroomModel.smooth(0, .25 * MushroomModel.rollUpSeconds(d.yieldKt(), d.surface()), s.t());
-    }
+    /** The burning smoke is seen this much narrower than the law's ball while that gives way (est., by the game's frames at 2 s of 11 kt): left wider, it stood round it as a glass ring. */
+    private static final double DRAWS = .12;
+
+    /** Radius of the ball in the picture, blocks. */
+    static double seen(MushroomModel.Shape s, Detonation d) { return d.blocks(s.capR()) * (1 - DRAWS * MushroomModel.smooth(.5 * GIVES, GIVEN, s.t() / MushroomModel.rollUpSeconds(d.yieldKt(), d.surface()))); }
 
     /** Share of the ball in the picture at luminance {@code l}, white being 1. */
     static double bright(double l) { double x = Math.clamp(Math.log(Math.max(l, 1e-9) / DIM) / Math.log(WHOLE / DIM), 0, 1); return x * x * (3 - 2 * x); }
 
-    /** Rolled up so far, the ball is all inside the fire that goes on from it ({@link #fire}): from {@link #COVERED} on it draws in by {@link #DRAWS} until then, and is gone. */
-    private static final double COVERED = .05, INSIDE = .1, DRAWS = .4;
-    /** What that fire, coming out, leaves of the ball's dark pattern: beside its white the ball's dark foot stood as a cut-out patch. */
-    private static final double PALES = .55;
+    /**
+     * The ball gives way to the engine's own burning smoke ({@link Mushroom#hot}) between these shares of the roll-up: while both are still white, so that no eye finds the moment. On film of Fizeau (11 kt)
+     * it is a smooth white ball at 1 s and white lumps at 2 to 3.
+     */
+    static final double GIVES = .08, GIVEN = .21;
 
-    /** The ball of {@code a} into column {@code i} of the frame, {@code goesOn}: its fire is in the next one; false: it has rolled up, or there is none. */
-    static boolean write(ClientNuclear.Active a, int i, boolean goesOn, Vec3 eye, float partial, NukePass.Frame f) {
-        Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); float ground = (float) (d.groundY() - eye.y);
-        double roll = s == null ? 1 : MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()), left = !goesOn ? 1 - roll : roll < INSIDE ? 1 : 0;
+    /** What is left of the ball in the picture, 1 to 0, {@code t} s of its law after the burst. */
+    static double stands(double t, double kt, boolean surface) { return 1 - MushroomModel.smooth(GIVES, GIVEN, t / MushroomModel.rollUpSeconds(kt, surface)); }
+
+    /** The ball of {@code a} into column {@code i} of the frame; false: it has given way, or there is none. */
+    static boolean write(ClientNuclear.Active a, int i, Vec3 eye, float partial, NukePass.Frame f) {
+        Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); float ground = (float) (d.groundY() - eye.y); double left = s == null ? 0 : stands(s.t(), d.yieldKt(), d.surface());
         f.look.setColumn(i, COLUMN.set(0, 0, 0, ground));
-        // inside the fire that goes on from it the ball is not seen, but its light is on the shell still, and blinds through it
-        if (left <= 0 && !goesOn) {
+        if (left <= 0) {
             f.at.setColumn(i, COLUMN.set((float) (d.burst().x - eye.x), (float) (d.burst().y - eye.y), (float) (d.burst().z - eye.z), 0));
             return false;
         }
@@ -84,39 +82,10 @@ public final class NukeBall {
         // a ball no brighter than what stands round it is dark gas, and that is the smoke's to show
         left *= bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure());
         ballSurface(s.t(), d.hobMetres(), d.yieldKt(), d.surface(), NukeBallSurface.rises(), SURFACE);
-        f.at.setColumn(i, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) (seen(s, d) * (goesOn ? 1 - DRAWS * MushroomModel.smooth(COVERED, INSIDE, roll) : 1))));
-        f.look.setColumn(i, COLUMN.set((float) left, (float) SURFACE[0], (float) (SURFACE[1] * (goesOn ? 1 - (1 - PALES) * MushroomModel.smooth(BEGINS, COVERED, roll) : 1)), ground));
+        f.at.setColumn(i, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) seen(s, d)));
+        f.look.setColumn(i, COLUMN.set((float) left, (float) SURFACE[0], (float) SURFACE[1], ground));
         f.glow.setColumn(i, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) kelvin));
-        return left > 0;
-    }
-
-    /**
-     * presentation: the fire that goes on after the ball has rolled up, on film of Grable to 9 s of 15 kt, one body: the crown and the ring of the cap and the skirt under it
-     * ({@link Mushroom#burning}; its form is {@code fireParts} of {@code fx_nuke_ball}). Drawn as bodies of their own, each with its bottom and its edge, they read as a second ball under the first.
-     */
-    private static final double BEGINS = .01;
-    /** When the last of it begins to give way, of the roll-up; none is left at {@link Mushroom#DARK} (on film of Grable patches at 9 s, dark at 12). */
-    private static final double LAST = .9;
-    /** When the skirt begins to tear into tongues, of the roll-up; when it is all gone; how torn it is before that, less than 0 whole, and by how much more at the end. */
-    private static final double TEARS = .42, GONE = 1, WHOLE_YET = -.55, TORN = 1.6;
-
-    /** Whether a fire goes on from the ball of {@code a}: it takes a column of its own. */
-    static boolean burns(ClientNuclear.Active a, float partial) { return burns(a.d, shape(a, partial)); }
-
-    private static boolean burns(Detonation d, @Nullable MushroomModel.Shape s) {
-        return s != null && MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()) > BEGINS && Mushroom.hot(s.t(), d.yieldKt(), d.surface()) > 0;
-    }
-
-    /** That fire into column {@code i}. It has no shell: its form is in its place ({@code nuke.glsl}). */
-    static void fire(ClientNuclear.Active a, int i, Vec3 eye, float partial, NukePass.Frame f) {
-        Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); if (!burns(d, s)) return;
-        double kt = d.yieldKt(), kelvin = Mushroom.hot(s.t(), kt, d.surface()), torn = MushroomModel.smooth(TEARS, GONE, s.t() / MushroomModel.rollUpSeconds(kt, d.surface())); BlackBody.light(kelvin, BALL);
-        double left = bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure()); var cap = a.cap().apply(d.blocks(s.t()));
-        var skirt = Mushroom.burning(s, kt, Math.max(0, d.hobMetres()), d.surface(), cap, d.scale());
-        f.at.setColumn(i, COLUMN.set((float) (d.burst().x + cap.x() - eye.x), (float) (d.groundY() + cap.y() - eye.y), (float) (d.burst().z + cap.z() - eye.z), (float) cap.radius()));
-        f.look.setColumn(i, COLUMN.set((float) Math.min(left, 1 - Mushroom.dark(s.t(), kt, d.surface(), LAST)), 0, 1, (float) (d.groundY() - eye.y)));
-        f.shell.setColumn(i, COLUMN.set((float) ((cap.y() - skirt.y()) / cap.radius()), (float) (1 + Mushroom.touches(kt, Math.max(0, d.hobMetres()), d.surface())), (float) MushroomModel.rollUp(s.t(), kt, d.surface()), (float) -(1 + WHOLE_YET + TORN * torn)));
-        f.glow.setColumn(i, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) kelvin));
+        return true;
     }
 
     /**
@@ -127,14 +96,9 @@ public final class NukeBall {
         java.util.Arrays.fill(out, 0); int n = 0;
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); if (s == null) continue;
-            boolean fire = burns(d, s); if (!fire && MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface()) >= 1) continue;
-            centre(a, s, CENTRE); double r = seen(s, d), under = 1, foot = CENTRE[1] - r;
-            if (fire) {
-                var cap = a.cap().apply(d.blocks(s.t())); var skirt = Mushroom.burning(s, d.yieldKt(), Math.max(0, d.hobMetres()), d.surface(), cap, d.scale());
-                // over the middle between them the ring, under it the skirt
-                if (skirt.radius() > 0) { under = skirt.radius(); foot = d.groundY() + .5 * (cap.y() + skirt.y()); }
-            }
-            out[n] = (float) (CENTRE[0] - eye.x); out[n + 1] = (float) (CENTRE[2] - eye.z); out[n + 2] = (float) Math.max(r, 1); out[n + 3] = (float) under; out[n + 4] = (float) (foot - eye.y);
+            if (stands(s.t(), d.yieldKt(), d.surface()) <= 0) continue;
+            centre(a, s, CENTRE); double r = seen(s, d);
+            out[n] = (float) (CENTRE[0] - eye.x); out[n + 1] = (float) (CENTRE[2] - eye.z); out[n + 2] = (float) Math.max(r, 1); out[n + 3] = 1; out[n + 4] = (float) (CENTRE[1] - r - eye.y);
             if ((n += 8) == out.length) return;
         }
     }
@@ -227,7 +191,7 @@ public final class NukeBall {
      * is effects_scale times smaller, but haze to it is as for the real mushroom at its real altitude above sea level.
      */
     static Sight.Air air(Detonation d, Vec3 eye, double range) {
-        return Sight.Air.at(d.metres(eye.y - ua.zentix.incoming.client.fx.ClientAir.now().sea()), range);
+        return Sight.Air.far(d.metres(eye.y - ua.zentix.incoming.client.fx.ClientAir.now().sea()), range);
     }
 
     /**
