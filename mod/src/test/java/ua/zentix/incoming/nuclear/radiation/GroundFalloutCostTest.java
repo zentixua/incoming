@@ -33,9 +33,9 @@ class GroundFalloutCostTest {
             double account = GroundFallout.reach(D, hours * 3600, hours * 3600);
             assertTrue(account >= today * 3, String.format(Locale.ROOT, "gap %.0f h: account reach %.0f, today %.0f", hours, account, today));
             for (double f = 1; f <= 3; f += 0.05) {
-                double x = account * f, arrival = D.falloutArrivalSeconds(x, 0) / 3600;
+                double x = account * f, at[] = D.falloutAxis(x), arrival = D.falloutArrivalSeconds(at[0], at[1]) / 3600;
                 if (arrival >= hours) continue;
-                double r = FalloutModel.groundDose(D.falloutH1(x, 0), arrival, hours);
+                double r = FalloutModel.groundDose(D.falloutH1(at[0], at[1]), arrival, hours);
                 assertTrue(r <= cut * hours, String.format(Locale.ROOT, "gap %.0f h at %.0f km: %.3g R beyond the reach", hours, x / 1000, r));
             }
         }
