@@ -155,7 +155,8 @@ if [ "${1:-}" = --in-unit ]; then
   wait "$job"; rc=$?
   "$power" end "$power_was"
   [ -n "$code" ] || code=$rc
-  lease_renew "$INCOMING_GPU_OWNER" "$tree" || true
+  # the session goes on with the card, unless the job was all it needed it for (a renewal here would take back a lease given up inside)
+  if [ -n "${INCOMING_GPU_DROP:-}" ]; then lease_release "$INCOMING_GPU_OWNER"; else lease_renew "$INCOMING_GPU_OWNER" "$tree"; fi || true
   exit $code
 fi
 

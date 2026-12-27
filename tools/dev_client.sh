@@ -279,6 +279,8 @@ EOF
   # a window with its title bar does not fit a screen of its own size
   [ -n "$gpu" ] && mode=(--gpu --wait) run=_run_gpu w=$((w + 64)) h=$((h + 160))
   touch "$DEV/active"
+  # a game that ended by itself, by a crash too, leaves the card to the next one at once
+  [ -z "$gpu" ] || export INCOMING_GPU_DROP=1
   nohup "${own[@]}" "$ROOT/tools/laptop_job.sh" "${mode[@]}" "devclient-$TREE_ID" -- "$ROOT/tools/dev_client.sh" $run "$w" "$h" > "$DEV/job.log" 2>&1 &
   local job=$!; echo $job > "$DEV/queued"
   no_user_manager && job_pid_write "$DEV/job.pid" $job
@@ -341,10 +343,7 @@ run_gpu() {
     fi
     sleep 5
   done
-  wait $pc; local code=$?
-  # a game that ended by itself leaves the card to the next one at once
-  rm -f "$DEV/lease"; "$ROOT/tools/gpu_lease.sh" release >/dev/null 2>&1
-  return $code
+  wait $pc
 }
 
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
