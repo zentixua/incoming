@@ -305,8 +305,8 @@ For mod authors: Incoming asks through `ExplosionEvent.Detonate` with an explosi
 `ua.zentix.incoming.api.ClaimQuery` (zero radius) whose block list holds the positions about to change, only in chunks
 already loaded; one with an empty block list and with entities asks whether a blast may hurt them. It is a question, not
 an explosion: a listener that reacts to explosions themselves (effects, sounds) should skip it.
-`ua.zentix.base.api.OwnExplosions.question(explosion)` tells every such question, those of our explosions and fires mods
-too, which are not of class `ClaimQuery`.
+`ua.zentix.base.api.OwnExplosions.question(explosion)` tells every such question, those asked by the bundled
+libraries too, which are not of class `ClaimQuery`.
 
 ## Redstone
 
