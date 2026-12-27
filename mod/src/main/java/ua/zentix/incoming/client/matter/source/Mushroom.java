@@ -143,11 +143,14 @@ public final class Mushroom {
      */
     private static final double OUTER = 1.3, TURNS = 1, PALE = 4.5;
 
-    /** The skin of the cap while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: whole until it has rolled up, then slowly gone; {@code s} null: the cloud has dispersed. */
-    public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap) {
+    /**
+     * The skin of the cloud while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: cap, bell and stem, whole until it has rolled up, then slowly gone; {@code s} null: the cloud has dispersed.
+     * Over water nothing is burnt: its column and its drops are white.
+     */
+    public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap, boolean water) {
         if (s == null) return new float[8];
-        double top = cap.y() + cap.height(), u = Math.clamp((s.t() / MushroomModel.rollUpSeconds(kt, surface) - TURNS) / (PALE - TURNS), 0., 1.);
-        return new float[]{(float) cap.x(), (float) (.5 * top), (float) cap.z(), (float) (.5 * OUTER * top), BURNT[0], BURNT[1], BURNT[2], (float) (1 - u * u * (3 - 2 * u))};
+        double u = Math.clamp((s.t() / MushroomModel.rollUpSeconds(kt, surface) - TURNS) / (PALE - TURNS), 0., 1.);
+        return new float[]{(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (OUTER * cap.radius()), water ? 1 : BURNT[0], water ? 1 : BURNT[1], water ? 1 : BURNT[2], (float) (1 - u * u * (3 - 2 * u))};
     }
 
     /**

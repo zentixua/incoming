@@ -166,6 +166,7 @@ void main() {
         sun = min(depth(p, SUN, L, 5, TOP > 7 ? TOP + 1 : 5, 1e9), NONE - 1.);
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
         bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(LIT, was_, 0).x < NONE;
+        for (int b = 0; b < 4 && HOT[b].w > 0.; b++) keep = keep && fract(inHot(b, pos(bi, c))) <= 0.;     // at the rim of a hot body w is part its heat already, and would be mixed again
         if (keep) { vec4 was = texelFetch(LIT, was_, 0); sky = was.y; low = was.w; } else {
         // by diffusion light fades with sqrt((1 - a)(1 - .6 a)), a the matter's albedo: .42 for a dust of .7. Spray and snow pass more on and are white in the shade too
         vec3 al = min(look.rgb / max(look.w, 1e-9), vec3(1.)), fade = sqrt((1.001 - al) * (1. - .6 * al)); pale = (fade.r + fade.g + fade.b) / 1.26; if (DARK == 0 || pale < 1. || look.w <= 0.) pale = min(pale, 1.); else pale = mix(pale, 1., smoothstep(10., 30., size));      // (a node with no matter by it is not black)

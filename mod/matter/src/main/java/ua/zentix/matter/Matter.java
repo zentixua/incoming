@@ -138,7 +138,7 @@ public final class Matter {
         public Event thin(DoubleFunction<float[]> thin) { this.thin = thin; return this; }
 
         /**
-         * Its skin at an age while it is young ({@link MatterEngine#skin}): middle from its place and radius, blocks, tint, how young. A picture has three, the youngest.
+         * Its skin at an age while it is young ({@link MatterEngine#skin}): middle from its place and radius across, blocks, tint, how young. A picture has three, the youngest.
          */
         public Event skin(DoubleFunction<float[]> byAge) { skin = byAge; return this; }
 
@@ -497,7 +497,7 @@ public final class Matter {
             float[] one = s.skin.apply(s.age(t, now)).clone(); if (one[7] <= 0) continue;
             one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); all.add(one);
         }
-        all.sort((a, b) -> Float.compare(b[7], a[7]));
+        java.util.Collections.reverse(all); all.sort((a, b) -> Float.compare(b[7], a[7]));      // of two as young the later one: the first has the lumps of a young cloud (march.csh, great)
         for (int i = 0; i < Math.min(all.size(), engine.skin.length / 8); i++) System.arraycopy(all.get(i), 0, engine.skin, 8 * i, 8);
     }
 

@@ -27,7 +27,7 @@ public final class WorldLight {
         ClientLevel level = f.level(); float[] light = new float[3], sky = new float[3];
         Vector3f s = open(Minecraft.getInstance().gameRenderer.lightTexture(), level, f.partial(), new Vector3f());
         Daylight.part(sunY, strength, linear(s.x, s.y, s.z), light, sky);
-        Sight.Air air = Sight.Air.at(f.eye().y - Sea.of(level), Sight.range(level.getRainLevel(f.partial()), level.getThunderLevel(f.partial())));
+        Sight.Air air = Sight.Air.far(f.eye().y - Sea.of(level), Sight.range(level.getRainLevel(f.partial()), level.getThunderLevel(f.partial())));
         float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + light[c] * Math.max(sunY, 0)) / 3;
         return new Sky(new Vector3f(sunX, sunY, 0).normalize(), light, sky, linear(haze[0], haze[1], haze[2]),
                 new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, near(level, f.eye(), day));

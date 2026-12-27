@@ -233,7 +233,7 @@ public final class MatterGame {
         by(d, add(Mushroom.of(kt, hob, surface, scale, 1 / scale, wx, wz, earth), at, d.groundY(), late, d.seed(), true)).vast(cap, cell).vast(bell, cell)
                 .thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age), bell.apply(age))).glow(new Ball(a))
                 .hot(age -> Mushroom.hot(age, kt, surface, scale, 1 / scale, cap, bell))
-                .skin(age -> Mushroom.skin(MushroomModel.shape(Math.max(age / scale, .05), kt, hob, surface), kt, surface, cap.apply(age)));
+                .skin(age -> Mushroom.skin(MushroomModel.shape(Math.max(age / scale, .05), kt, hob, surface), kt, surface, cap.apply(age), earth == Ground.WATER));
         if (d.fires()) HAZE.add(new Haze(d.id(), by(d, add(NuclearHaze.fires(PallField.parcels(d), d.scale()), at, d.groundY(), late, d.seed())).emitting(m -> ClientNuclear.strikeAt(d.id(), m))));
     }
 

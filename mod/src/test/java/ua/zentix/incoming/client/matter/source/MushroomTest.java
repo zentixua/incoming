@@ -112,12 +112,13 @@ class MushroomTest {
     void skinIsDarkWhileTheCapIsABallAndPaleOnceItHasRolledUp() {
         var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 1;
         for (double t = 1; t <= 60; t += .5) {
-            float[] skin = Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 160, false), 15, false, cap.apply(t));
-            assertEquals(1.3 * skin[1], skin[3], 1e-3, "the whole mushroom, from the ground to its top"); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
+            float[] skin = Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 160, false), 15, false, cap.apply(t), false);
+            assertEquals(cap.apply(t).radius(), skin[3], .4 * skin[3], "no wider than the cap, or the smoke beside it is burnt too"); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
             if (t <= 14) assertTrue(was > .9, was + " at " + t); if (t >= 30) assertTrue(was < .8, was + " at " + t); if (t >= 58) assertEquals(0, was, .01);
         }
+        assertEquals(1, Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(5, 15, 0, true), 15, true, cap.apply(5), true)[4], 0, "water stays white");
         // a cloud long dispersed, asked for by a joiner
-        for (double kt : new double[]{.1, 15, 1000}) assertEquals(0, Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(1e6, kt, 0, true), kt, true, cap.apply(1e6))[7]);
+        for (double kt : new double[]{.1, 15, 1000}) assertEquals(0, Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(1e6, kt, 0, true), kt, true, cap.apply(1e6), false)[7]);
     }
 
     /** A ball burst on the ground is but part of one: lifted as a whole one its smoke stood as a grey column out of the ball's top (100 kt from the fourth second). */

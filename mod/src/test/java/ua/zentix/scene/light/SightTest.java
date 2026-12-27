@@ -39,6 +39,10 @@ class SightTest {
         // above all the haze there remains clean air: beyond 100 km up you can see, but not everything
         double space = Sight.Air.at(0, Sight.CLEAR).transmittance(1e5, 1e5);
         assertTrue(space > 0.6 && space < 0.85, "up through the atmosphere: " + space);
+        // a cloud 10 km off keeps most of its contrast on a clear day, and rain takes as much from it as from all else
+        Sight.Air far = Sight.Air.far(0, Sight.CLEAR);
+        assertEquals(0.61, far.transmittance(10_000, 0), 0.01);
+        assertEquals(Sight.Air.at(0, Sight.RAIN).weather(), Sight.Air.far(0, Sight.RAIN).weather(), 1e-12);
         // in the rain by the sea, all together - according to visibility range; drops and clouds do not thin out in height - the cap is barely visible in the rain,
         //  is not visible in a thunderstorm
         Sight.Air rain = Sight.Air.at(0, Sight.RAIN), storm = Sight.Air.at(0, Sight.THUNDER);

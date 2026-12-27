@@ -43,14 +43,13 @@ public final class NukeBall {
      */
     private static final double SKIN = .35;
     /**
-     * presentation: the fire in the picture is no cooler than this, K, before it rolls up, and by {@link #COOLS} less as it does: on film of Grable it is a blinding white to 4 s of 15 kt, burns white
-     * under a dark crust at 6 and glows to 8-9 s. As cool as the law has it, beside daylight it was a dull orange from 3 s and red cracks at 6. The light on the world goes by the law.
+     * presentation: the fire in the picture is no cooler than this, K, before it rolls up: on film of Grable it is a blinding white to 4 s of 15 kt. As cool as the law has it, beside daylight it was a dull orange from 3 s. The light on the world goes by the law.
      */
-    private static final double FIRE = 2550, COOLS = 1500;
+    private static final double FIRE = 2550;
 
     /** Temperature of the ball's mean surface in the picture, K. */
     static double shown(MushroomModel.Shape s, double kt, boolean surface) {
-        double core = FlashLight.coreTemperature(s, kt, surface); return Math.max(core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core), FIRE - COOLS * MushroomModel.rollUp(s.t(), kt, surface));
+        double core = FlashLight.coreTemperature(s, kt, surface); return Math.max(core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core), FIRE);
     }
 
     /** The burning smoke is seen this much narrower than the law's ball while that gives way (est., by the game's frames at 2 s of 11 kt): left wider, it stood round it as a glass ring. */
@@ -192,7 +191,7 @@ public final class NukeBall {
      * is effects_scale times smaller, but haze to it is as for the real mushroom at its real altitude above sea level.
      */
     static Sight.Air air(Detonation d, Vec3 eye, double range) {
-        return Sight.Air.at(d.metres(eye.y - ua.zentix.incoming.client.fx.ClientAir.now().sea()), range);
+        return Sight.Air.far(d.metres(eye.y - ua.zentix.incoming.client.fx.ClientAir.now().sea()), range);
     }
 
     /**

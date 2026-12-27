@@ -51,11 +51,11 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   weather at the burst) and the Wilson cloud. It stays in frame measure; capping it to the on-screen ball's brightness kills
   the night haze glow and the day orange ground light.
 - The ball gets fireball exposure and a film curve (presentation; `NukeExposure` ↔ `nukeBallGain`, `nukeFilm*`): exposed for
-  the visible surface. 15 kt is white to ~2 s, then yellow and orange. No handover to the frame's own exposure: the curve ends in it, where the ball is dimmer
+  the visible surface. 15 kt is white till its smoke takes over (`NukeBall.stands`). No handover to the frame's own exposure: the curve ends in it, where the ball is dimmer
   than white, and a handover made the fading ball brighter for a moment. Blend finished images, never emission.
 - The ball is shown between its skin's temperature and its core's (`NukeBall.SKIN`): the fire shows between the knobs. The light on the world stays the skin's (`FlashLight.source`).
-- Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin, stem and bell included, is dark rust brown while the cap is a
-  ball, as on film of Grable, pale once it has rolled up (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): 15 kt all brown to 6 s, half at 9 s, pale from 12 s.
+- Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin, stem and bell included, is dark slate brown while the cap is a
+  ball, as on film of Fizeau, and slowly pale from the roll-up on (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): 15 kt all dark to 14 s, pale near 58 s. No wider than the cap, or other smoke beside it is burnt too; over water it is white.
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
 - `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil
