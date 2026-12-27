@@ -283,6 +283,11 @@ else
   kill $j 2>/dev/null; wait $j 2>/dev/null
   out=$(PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH "$ROOT/tools/laptop_job.sh" --in-unit gpu quick $$ -- bash -c 'exit 3' 2>&1); rc=$?
   [ $rc = 3 ] && [[ $out != *"Artem's game"* ]] && ok "job without his game keeps its own exit code" || bad "plain job: code $rc $out"
+  # 27.12: a dev client that crashed kept the card for 10 minutes more
+  owner_after() { rm -f "$INCOMING_GPU_LEASE"; INCOMING_GPU_OWNER=SH "$ROOT/tools/gpu_lease.sh" take > /dev/null
+    PRISM_DIR=$tmp/prism INCOMING_GPU_OWNER=SH "$@" "$ROOT/tools/laptop_job.sh" --in-unit gpu over $$ -- bash -c 'kill -9 $$' > /dev/null 2>&1; cut -f1 "$INCOMING_GPU_LEASE" 2>/dev/null; }
+  [ "$(owner_after env)" = SH ] && ok "the session keeps the card after its job" || bad "lease lost after a job"
+  [ -z "$(owner_after env INCOMING_GPU_DROP=1)" ] && ok "a job that was all the card was for gives it back, killed too" || bad "lease kept after a dropped job"
   # a fault of the card in the kernel log while the job runs stops it too, with 69
   mkdir -p "$tmp/fault"
   printf '#!/bin/bash\nsleep 1; echo "kernel: NVRM: Xid (PCI:0000:01:00): 109, CTX SWITCH TIMEOUT"; exec sleep 60\n' > "$tmp/fault/journalctl"; chmod +x "$tmp/fault/journalctl"
