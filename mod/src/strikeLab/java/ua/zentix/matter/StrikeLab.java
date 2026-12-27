@@ -37,6 +37,7 @@ public final class StrikeLab {
             case "corner" -> LabScenes.corner();
             case "draught" -> LabScenes.draught(set);
             case "leap" -> LabScenes.leap(set);
+            case "foretold" -> LabScenes.foretold(set);
             case "sides" -> LabScenes.sides(set);
             case "even" -> LabScenes.even(set);
             case "surge" -> LabScenes.surge(out, set);

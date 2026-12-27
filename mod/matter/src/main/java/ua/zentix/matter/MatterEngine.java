@@ -449,7 +449,8 @@ public final class MatterEngine {
             if (cut || round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
             if (counted >= 0) { if (counted++ < placed) continue; if (counted - 1 > placed && (counted & 7) == 0 && enough()) { placed = counted - 1; cut = true; continue; } }
             int before = grid.births; Brick b = grid.make(level, x, y, z);
-            for (; b != null; b = b.parent) { if (b.born > before && (b.parent == null || !b.parent.shades)) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; }
+            if (looks != 0) for (int i = grid.fresh.size() - 1; i >= 0 && grid.fresh.get(i).born > before; i--) grid.fresh.get(i).ahead = true;
+            for (; b != null; b = b.parent) { if (b.born > before && (b.parent == null || !b.parent.shades)) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; b.ahead &= looks != 0; }
         }
     }
 
@@ -526,40 +527,56 @@ public final class MatterEngine {
         if (bodies.on()) bodies.bind();
     }
 
-    /** Bricks of a burst to come: none were asked for, they are being made, all are there. */
-    enum Foreseen { NONE, BEGUN, DONE }
-    private Foreseen foreseen = Foreseen.NONE;
-    /** All of those bricks have their slots. */
-    private boolean fitted;
-    private final List<Waves.Wave> ahead = new ArrayList<>();
-
-    Foreseen foreseen() { return foreseen; }
-
     /**
-     * Makes the bricks for the first {@code span} s of a burst to come and reads their blocks, for {@code slice} ns at a call, by the pieces every step is prepared by; the engine has no matter yet. The
-     * burst's own first steps ask for them again and find them. {@code of}: what it gives within that time.
+     * What events that have not begun give within their first half second, moment by moment. Every step makes bricks for it too, in the time its own
+     * leave, and asks for them again at the next: what is there is kept for it, what is asked for no more goes by itself, as after any source. With no matter in the air no step goes, and a tick does the same.
      */
-    void foresee(java.util.function.Supplier<List<Release>> of, List<ua.zentix.matter.source.Front> fronts, float x, float z, long seed, float span, long slice) {
-        if (foreseen == Foreseen.NONE) {
-            foreseen = Foreseen.BEGUN; fitted = false; vast = true; deepen(); List<Release> all = of.get();
-            prepare(() -> { grid.pass(); lacked = grid.refused; asked = grid.births; for (var f : fronts) ahead.add((Waves.Wave) wave(f, x, z, 0, seed)); });
-            prepare(() -> room(all, 0, true)); prepare(() -> front(span)); prepare(() -> fit(span, all)); prepare(() -> { fitted = true; opening(); });
-            // the first readings find them without matter: they stay until it should have come
-            prepare(() -> { for (Brick b : grid.at) if (b != null) b.idle = Math.min(b.idle, -10); waves.drop(ahead); ahead.clear(); foreseen = Foreseen.DONE; });
+    private List<Moment> soon = List.of(); private boolean soonVast;
+    /** What they give at that age, s, and what their fronts lift from then {@code until}, with the round clouds and thin columns there are then ({@link #whole}, {@link #thin}): those set the size of the cells. */
+    record Moment(float from, float until, List<Release> gives, float[] whole, float[] thin) {}
+    /** Time for that in a step or a tick, ns. */
+    static final long LOOKS = 4_000_000;
+    /** While it is done: until when; 0: it is not. */
+    private long looks;
+    /** What a brick made ahead takes of the render thread, ns, as the last went (est. before the first). */
+    private double each = 1e6;
+
+    /** From now on this is to come within the next steps, {@code fronts} at their places x, z and seeds beside it. Nothing: none is. */
+    void soon(List<Moment> gives, java.util.function.Consumer<Waves> fronts, boolean vast) { soon = gives; soonVast = vast; waves.forget(); if (!gives.isEmpty()) fronts.accept(waves); }
+
+    /** Seconds before an event from which its bricks are made while steps go on: twice what as many as there are would take, for the card pays for each at every step. */
+    double leads() { return 2 * grid.slots * each / LOOKS * .05; }
+
+    /** The same where no step goes: true once all of it is there. */
+    boolean ahead() { empty = true; if (soonVast) { vast = true; deepen(); } boolean all = look(); waves.anew(); return all; }
+
+    /** Goes through all that is to come, from the first of it: what is there is only kept. False: its time was up. */
+    private boolean look() {
+        if (soon.isEmpty() || soonVast && grid.deep == MatterGrid.SHALLOW) return true;
+        long began = System.nanoTime(); int before = grid.births; looks = wait ? Long.MAX_VALUE : began + LOOKS; float[] w = whole, t = thin; lacked = grid.refused; asked = before - grid.ahead();
+        try {
+            for (boolean again = true; again; ) {
+                again = false; seen = grid.births; open(true);
+                // a tenth finer than is asked for now, for that wavers with the bricks there are: the coarser ones are there too, as parents
+                float now = tight; tight /= 1.1f;
+                for (Moment m : soon) {
+                    whole = m.whole; thin = m.thin; for (Release s : m.gives) { placed = 0; cut = true; while (cut && !up() && !cramped()) { room(s); open(true); } }
+                    for (boolean anew = true; !up() && !cramped() && !waves.ahead(this, m.from, m.until, blocks, this::enough, anew); anew = false) open(true);
+                }
+                tight = now; open(true); if (!up() && cramped()) { coarser(); again = true; }
+            }
+            return !up();
+        } finally {
+            looks = 0; placed = 0; cut = false; counted = -1; waves.anew(); whole = w; thin = t; int made = grid.births - before; if (made > 8) each += .5 * ((double) (System.nanoTime() - began) / made - each); MatterCalls.mark("soon");
         }
-        works.go(1, slice, true, this::take);
     }
 
-    /**
-     * The burst comes, and its steps take over the bricks there are; {@code all}: it is not that one, or it does not come, and they go. They go too while their cells are still being fitted to the slots:
-     * the step would count only what it asks for itself, never find itself {@link #cramped}, and leave the rest of the burst without bricks.
-     */
-    void unforesee(boolean all) {
-        if (foreseen == Foreseen.NONE && !(all && empty)) return;
-        all |= foreseen == Foreseen.BEGUN && !fitted;
-        works.drop(); waves.drop(ahead); ahead.clear(); placed = 0; cut = false; counted = -1; foreseen = Foreseen.NONE; empty = true;
-        if (all) { empty = false; tight = 1; for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
-    }
+    private boolean up() { return System.nanoTime() > looks; }
+    /** Bricks born when those of {@link #look} had their blocks read last. */
+    private int seen;
+
+    /** What was made for events to come is not wanted, and no step goes that would let it go. */
+    void clear() { if (!empty) return; empty = false; tight = 1; soon = List.of(); waves.forget(); works.drop(); for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
 
     /** No matter was given to the bricks there are. */
     private boolean empty;
@@ -571,7 +588,7 @@ public final class MatterEngine {
 
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
-        unforesee(false); work(1); deepen(); end = time + dt;
+        work(1); vast |= soonVast && !soon.isEmpty(); deepen(); end = time + dt;
         double hard = crossed * dt / CROSSES;   // of its own cells: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
@@ -584,8 +601,8 @@ public final class MatterEngine {
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known
             float next = i < n - 1 ? d : dt;
-            prepare(() -> { MatterCalls.mark(null); listen(d); MatterCalls.mark("listen"); grid.pass(); budget(); lacked = grid.refused; asked = grid.births; MatterCalls.mark("budget"); });
-            prepare(() -> room(given, 0, false)); prepare(() -> front(d)); prepare(() -> fit(d, given)); prepare(this::opening); prepare(this::settle); works.add(new Works.Work(Costs.SOURCES, costs.of(Costs.SOURCES), () -> sources(d, given), true));
+            prepare(() -> { MatterCalls.mark(null); listen(d); MatterCalls.mark("listen"); grid.pass(); budget(); lacked = grid.refused; asked = grid.births - grid.ahead(); MatterCalls.mark("budget"); });
+            prepare(() -> room(given, 0, false)); prepare(() -> front(d)); prepare(() -> fit(d, given)); prepare(this::opening); if (i == n - 1 && !soon.isEmpty()) { prepare(this::look); prepare(this::opening); } prepare(this::settle); works.add(new Works.Work(Costs.SOURCES, costs.of(Costs.SOURCES), () -> sources(d, given), true));
             add(Costs.MATTER, () -> matter(d));
             for (int k = 1; k < 3; k++) { int pass = k; add(pass == 1 ? Costs.SECOND : Costs.THIRD, () -> transport(pass)); }
             add(Costs.GIVE, () -> give(d));
@@ -633,7 +650,7 @@ public final class MatterEngine {
     }
 
     /** The frame's time for preparing is up. */
-    private boolean enough() { return works.enough(); }
+    private boolean enough() { return looks == 0 ? works.enough() : up() || grid.births - seen >= 8; }
 
     /** The rest of a piece: first in the next frame. */
     private void later(Runnable rest) { works.later(rest); }
@@ -668,18 +685,28 @@ public final class MatterEngine {
      */
     private void fit(float dt, List<Release> now) {
         if (!cramped()) return;
-        List<Brick> l = new ArrayList<>(grid.fresh); l.sort(java.util.Comparator.comparingInt(b -> b.level)); for (Brick b : l) if (b.born > asked && !b.opened && grid.loose(b)) grid.drop(b);
-        tight = Math.min(tight * 1.25f, 64); lacked = grid.refused; MatterCalls.mark("fit"); later(() -> fit(dt, now)); later(() -> front(dt)); later(() -> room(now, 0, true));
+        coarser(); MatterCalls.mark("fit"); later(() -> fit(dt, now)); later(() -> front(dt)); later(() -> room(now, 0, true));
+    }
+
+    /** What was asked for and holds nothing yet goes, to be asked for in larger cells. */
+    private void coarser() {
+        List<Brick> l = new ArrayList<>(); for (Brick b : grid.at) if (b != null && (b.ahead || !b.opened)) l.add(b);
+        l.sort(java.util.Comparator.comparingInt(b -> b.level)); for (Brick b : l) if (grid.loose(b)) grid.drop(b);
+        tight = Math.min(tight * 1.25f, 64); lacked = grid.refused;
     }
 
     /** Reads what the new bricks' blocks let through, those over the same ground together, until the frame's time is up; the rest in the next frames. */
-    private void opening() {
-        List<Brick> l = new ArrayList<>(); for (Brick b : grid.fresh) if (!b.opened) l.add(b);
+    private void opening() { if (!open(false)) later(this::opening); }
+
+    /** False: the time was up; {@code ahead}: that of {@link #look}. */
+    private boolean open(boolean ahead) {
+        java.util.function.BooleanSupplier enough = ahead ? this::up : this::enough; List<Brick> l = new ArrayList<>(); for (Brick b : grid.fresh) if (!b.opened) l.add(b);
         l.sort(java.util.Comparator.<Brick>comparingInt(b -> b.level).thenComparingInt(b -> b.x).thenComparingInt(b -> b.z)); boolean one = false;
         for (Brick b : l) {
-            if (one && enough() || !blocks.ready(b.level, b.x, b.y, b.z, this::enough)) { later(this::opening); return; }
+            if (one && enough.getAsBoolean() || !blocks.ready(b.level, b.x, b.y, b.z, enough)) return false;
             open(b); one = true;
         }
+        seen = grid.births; return true;
     }
 
     private void sources(float dt, List<Release> now) {
@@ -1144,7 +1171,7 @@ public final class MatterEngine {
             }
             b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
             boolean busy = tau > law.faint || heat > law.tepid;
-            b.empty = tau <= law.faint;
+            b.empty = tau <= law.faint; if (busy) b.ahead = false;
             b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
             int want = levelFor(b);
             // no detail over the neighbours' mean: the parent says the same

@@ -76,7 +76,7 @@ final class Waves {
         Wave w = new Wave(new Front(r, t, some, some, List.of(Dust.EARTH), new double[][]{some}, new double[][]{some}, new double[][]{some}, some, 1), 0, 0, 0, 0, .6f, seed, 0, LARGE); w.over = true; return w.pieces.size();
     }
 
-    private final List<Wave> waves = new ArrayList<>();
+    private final List<Wave> waves = new ArrayList<>(), coming = new ArrayList<>();
     private final boolean[] taken = new boolean[MOST + FEW];
     private final int map, large, course;
     private final float[] place = new float[4 * MOST], age = new float[4 * MOST], kinds = new float[4 * KINDS];
@@ -94,12 +94,13 @@ final class Waves {
         return t;
     }
 
-    void close() { for (Wave w : waves) w.over = true; MatterGl.free(map, large, course); }
+    void close() { for (Wave w : waves) w.over = true; for (Wave w : coming) w.over = true; MatterGl.free(map, large, course); }
 
     /** A wave of a burst over ({@code x}, {@code z}), {@code age} s old at engine time {@code now}. The newest wins where too many run at once. */
     Wave add(Front law, float x, float z, double now, double age, float uneven, long seed) {
         boolean wide = law.outer() > WIDE; int from = wide ? MOST : 0, to = wide ? MOST + FEW : MOST, layer = from;
         while (layer < to && taken[layer]) layer++;
+        if (layer == to && coming.stream().anyMatch(w -> w.layer >= from && w.layer < to)) { forget(); layer = from; while (taken[layer]) layer++; }       // what runs goes before what is to come
         if (layer == to || waves.size() == MOST) {
             Wave old = null; for (Wave w : waves) if (layer < to ? old == null || old.layer >= MOST && w.layer < MOST : old == null && w.layer >= from && w.layer < to) old = w;       // a wide one runs for minutes: it goes last
             waves.remove(old); old.over = true; taken[old.layer] = false; if (layer == to) layer = old.layer;
@@ -114,8 +115,21 @@ final class Waves {
         Wave w = new Wave(law, x, z, now, age, uneven, seed, layer, wide ? LARGE : SIDE); waves.add(w); return w;
     }
 
-    /** These are gone, and what was asked of the blocks for a step is begun anew. */
-    void drop(List<Wave> gone) { for (Wave w : gone) if (waves.remove(w)) { w.over = true; taken[w.layer] = false; } roomed = celled = 0; }
+    /** One that is to come: its map is read and its bricks are asked for ({@link #ahead}), and no step knows of it; null: none of those that run gives its place for it. */
+    Wave expect(Front law, float x, float z, long seed) {
+        boolean wide = law.outer() > WIDE; int layer = wide ? MOST : 0; while (layer < (wide ? MOST + FEW : MOST) && taken[layer]) layer++;
+        if (layer == (wide ? MOST + FEW : MOST) || waves.size() + coming.size() >= MOST) return null;
+        Wave w = add(law, x, z, 0, 0, .6f, seed); waves.remove(w); coming.add(w); return w;
+    }
+
+    /** None is to come. */
+    void forget() { for (Wave w : coming) { w.over = true; taken[w.layer] = false; } coming.clear(); }
+
+    /** Bricks for what the waves to come lift from their age {@code from} to {@code until}, s, as {@link #room} goes on with them; {@code anew}: from the first of them. */
+    boolean ahead(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough, boolean anew) { if (anew) roomed = celled = 0; for (Wave w : coming) { w.since = 0; w.age = 0; w.rate = 1; } return room(coming, e, from, until, ground, enough); }
+
+    /** The next step asks for its own from the first. */
+    void anew() { roomed = celled = 0; }
 
     /** Sets the pace at which the wave reaches age {@code until} over the {@code dt} s from engine time {@code from}. */
     void steer(Object wave, double from, float dt, double until) { Wave w = (Wave) wave; w.age = w.ageAt(from); w.since = from; w.rate = Math.max((until - w.age) / dt, 0); }
@@ -129,7 +143,7 @@ final class Waves {
      * Reads the pieces of ground the fronts reach until {@code until}, engine time, and in what is left of the frame's time those they reach next.
      * False: {@code enough} ended it before all the fronts reach was read.
      */
-    private boolean read(double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
+    private boolean read(List<Wave> waves, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
         long began = System.nanoTime(); boolean one = false;
         for (Wave w : waves) while (w.next() < w.ageAt(until)) { if (one && enough.getAsBoolean()) return false; read(w, ground); one = true; }
         while (left > 0 && !enough.getAsBoolean()) {
@@ -236,7 +250,11 @@ final class Waves {
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time; false: {@code enough} ended it, and it is to be asked again. */
     boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
         waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) { taken[w.layer] = false; w.over = true; } return over; });
-        if (roomed == 0 && celled == 0 && !read(until, ground, enough)) return false;
+        return room(waves, e, from, until, ground, enough);
+    }
+
+    private boolean room(List<Wave> waves, MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
+        if (roomed == 0 && celled == 0 && !read(waves, until, ground, enough)) return false;
         int n = 0; boolean one = false;
         for (Wave w : waves) for (Piece p : w.pieces) {
             if (p.from >= w.ageAt(until)) break;
