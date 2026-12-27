@@ -19,7 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.client.screen.RemoteScreen;
+import ua.zentix.incoming.client.screen.MapScreen;
 import ua.zentix.incoming.registry.ModItems;
 
 /**
@@ -45,7 +45,7 @@ public final class FirstUseHints {
     record Hint(String id, Supplier<? extends Item> item, TutorialToast.Icons icon, Predicate<Screen> done) {}
 
     static final List<Hint> HINTS = List.of(
-            new Hint("console", ModItems.DESIGNATOR, TutorialToast.Icons.RIGHT_CLICK, s -> s instanceof RemoteScreen));
+            new Hint("console", ModItems.DESIGNATOR, TutorialToast.Icons.RIGHT_CLICK, s -> s instanceof MapScreen));
 
     /** The hint toast waiting in the toast queue or on screen; null when none. */
     @Nullable

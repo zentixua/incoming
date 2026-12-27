@@ -70,7 +70,6 @@ import ua.zentix.incoming.client.render.StrikeProjectileRenderer;
 import ua.zentix.incoming.client.render.WeaponModels;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.screen.MapScreen;
-import ua.zentix.incoming.client.screen.RemoteScreen;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.ClientSounds;
 import ua.zentix.scene.sound.SoundFilters;
@@ -233,8 +232,8 @@ public final class IncomingClient {
         Minecraft mc = Minecraft.getInstance();
         ua.zentix.incoming.client.matter.MatterGame.tick(mc.level);
         if (mc.level == null) return;
-        while (Keys.MENU.consumeClick()) mc.setScreen(new RemoteScreen());
-        while (Keys.MAP.consumeClick()) mc.setScreen(new MapScreen(new RemoteScreen()));
+        while (Keys.MENU.consumeClick()) mc.setScreen(new MapScreen());
+        while (Keys.MAP.consumeClick()) mc.setScreen(new MapScreen());
         while (Keys.FIRE.consumeClick()) Designator.fire();
         while (Keys.CAMERA.consumeClick()) ProjectileCamera.cycle();
         while (Keys.SECOND_KEY.consumeClick()) PacketDistributor.sendToServer(new C2S.NuclearKey());
@@ -490,14 +489,15 @@ public final class IncomingClient {
         public void nuclearReview(S2C.NuclearReview p) {
             if (Replay.active()) return;
             if (p.finished()) {
-                if (Minecraft.getInstance().screen instanceof ua.zentix.incoming.client.screen.NuclearReviewScreen screen) screen.complete(p.id());
-            } else Minecraft.getInstance().setScreen(new ua.zentix.incoming.client.screen.NuclearReviewScreen(p));
+                if (Minecraft.getInstance().screen instanceof MapScreen map) map.complete(p.id());
+            } else if (Minecraft.getInstance().screen instanceof MapScreen map) map.reviewed(p);
+            else MapScreen.review(p);
         }
 
         @Override
         public void openRemote() {
             // the recorded player opened the remote, not the replay viewer
-            if (!Replay.active()) Minecraft.getInstance().setScreen(new RemoteScreen());
+            if (!Replay.active()) Minecraft.getInstance().setScreen(new MapScreen());
         }
 
         @Override
@@ -510,7 +510,7 @@ public final class IncomingClient {
                 FlightTracks.reset();
                 ProjectileCamera.reset();
                 NukeArming.cancel();
-                if (Minecraft.getInstance().screen instanceof ua.zentix.incoming.client.screen.NuclearReviewScreen screen) screen.abort();
+                if (Minecraft.getInstance().screen instanceof MapScreen map) map.abort();
             } else {
                 // ordinary cancel: nuclear projectiles keep flying; their sound, camera and two-step ICBM launch remain
                 ClientSounds.cancelled(p.projectiles());

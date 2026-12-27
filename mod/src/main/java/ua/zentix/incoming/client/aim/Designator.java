@@ -118,6 +118,17 @@ public final class Designator {
                 Component.translatable("incoming.target.map_point", x, z), null);
     }
 
+    /** Place the player looks at, near or over distant terrain; null for the sky. */
+    @Nullable
+    public static Vec3 look(ClientLevel level, LocalPlayer p) {
+        TargetPicker.Pick at = TargetPicker.pick(level, p, p.getEyePosition(), p.getLookAngle(), RANGE);
+        if (at == null || at.kind() == TargetPicker.Kind.SURFACE) {
+            TargetPicker.Pick beyond = far(level, p.getEyePosition(), p.getLookAngle());
+            if (beyond != null) at = beyond;
+        }
+        return at == null ? null : at.point();
+    }
+
     /** Distance along the look ray covered by the block-accurate pick: up to {@link #RANGE} or the first unloaded chunk. */
     private static double loadedUntil(ClientLevel level, Vec3 eye, Vec3 look) {
         for (double s = 0; s < RANGE; s += 8) {
@@ -210,6 +221,13 @@ public final class Designator {
     public static void renderWorld(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || pick == null || !isScoping()) return;
         if (ua.zentix.scene.view.FxViews.secondary(e.getCamera())) return;
+        int spread = loadout().spread();
+        if (spread > 0 && pick.kind() == TargetPicker.Kind.SURFACE) {
+            MultiBufferSource.BufferSource zone = Minecraft.getInstance().renderBuffers().bufferSource();
+            SpreadZone.draw(Minecraft.getInstance().level, e.getPoseStack().last().pose(), zone.getBuffer(RenderType.debugQuads()),
+                    e.getCamera().getPosition(), pick.point(), spread, 0.0028);
+            zone.endBatch(RenderType.debugQuads());
+        }
         AABB box = null;
         if (pick.entity() != null) {
             box = pick.entity().getBoundingBox().inflate(0.25);
