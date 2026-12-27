@@ -23,7 +23,7 @@ import java.util.List;
  * key, {@code enter}, {@code lang:ru_ru}, {@code gui:4}.
  */
 public final class UiScene {
-    private static final String WORDS = "ui on|<weapon> [count: spread: kt: air carrier at: via: from: view: scale: player: click: menu: hover: hold release enter lang: gui:]";
+    private static final String WORDS = "ui on|<weapon> [count: spread: kt: air carrier at: via: from: view: scale: player: click: menu: hover: hold release enter lang: gui: window:]";
     /** The scripted launch key. */
     private static boolean pressed;
 
@@ -32,7 +32,7 @@ public final class UiScene {
     static void check(List<String> args) {
         if (!args.getFirst().equals("on") && WeaponType.parse(args.getFirst()) == null) throw new IllegalArgumentException(WORDS);
         for (String a : args.subList(1, args.size())) {
-            if (!a.matches("air|carrier|hold|release|enter|(count|spread|kt|gui):\\d+|scale:[0-9.]+|(at|via|from|view|click|menu|hover):-?[0-9.]+,-?[0-9.]+|player:\\w+|lang:\\w+"))
+            if (!a.matches("air|carrier|hold|release|enter|(count|spread|kt|gui):\\d+|scale:[0-9.]+|(at|via|from|view|click|menu|hover|window):-?[0-9.]+,-?[0-9.]+|player:\\w+|lang:\\w+"))
                 throw new IllegalArgumentException(a + ": " + WORDS);
         }
     }
@@ -82,7 +82,7 @@ public final class UiScene {
         field("viewZ", site.z + view[1]);
         field("scale", scale);
         hover(mc, 200, 4);
-        for (String a : args.subList(1, args.size())) if (a.matches("(click|menu|hover|lang|gui):.*|hold|release|enter")) act(mc, a);
+        for (String a : args.subList(1, args.size())) if (a.matches("(click|menu|hover|lang|gui|window):.*|hold|release|enter")) act(mc, a);
     }
 
     private static void act(Minecraft mc, String a) {
@@ -106,6 +106,7 @@ public final class UiScene {
                 mc.options.guiScale().set(Integer.parseInt(v));
                 mc.resizeDisplay();
             }
+            case "window" -> mc.getWindow().setWindowed((int) pair(v)[0], (int) pair(v)[1]);
             case "lang" -> {
                 if (mc.getLanguageManager().getSelected().equals(v)) return;
                 mc.getLanguageManager().setSelected(v);

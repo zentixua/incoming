@@ -132,6 +132,8 @@ public class MapScreen extends Screen {
     private final Map<Integer, FalloutLayer> traces = new HashMap<>();
     private final FalloutLayer forecast = new FalloutLayer("forecast");
     private PushButton launch, callOff;
+    /** Lower edge of the flight list. */
+    private int flightsBottom;
     private int orderX, orderY, orderH, stripY, legendX, legendY, legendW;
     /** Panels over the map in this frame (x0, y0, x1, y1): words of the map keep out of them. */
     private final List<int[]> panels = new ArrayList<>();
@@ -288,12 +290,15 @@ public class MapScreen extends Screen {
         }
         launch.active = problem() == null && !(order.nuclear() && !holding && !inputReady);
         launch.fill(!holding ? -1 : (float) held / HOLD);
-        callOff.visible = !ClientFlights.all().isEmpty();
-        callOff.setY(Ui.MARGIN + 6 + flightGroups().size() * 21);
+        // what carries a nuclear warhead is not called back: the server leaves it flying
+        callOff.visible = ClientFlights.all().stream().anyMatch(f -> !f.nuclear());
+        int kinds = flightKinds().size(), flightsH = kinds == 0 ? 0 : 6 + kinds * 21 + (callOff.visible ? Ui.H + Ui.MARGIN : 0);
+        callOff.setY(Ui.MARGIN + 6 + kinds * 21);
         panels.clear();
         panels.add(new int[]{Ui.MARGIN, stripY, left(), stripY + slots.size() * SLOT + 8});
         panels.add(new int[]{orderX, orderY, orderX + ORDER_W, height - Ui.MARGIN});
-        if (callOff.visible) panels.add(new int[]{flightsX(), Ui.MARGIN, flightsX() + flightsWidth(), callOff.getY() + Ui.H + Ui.MARGIN});
+        flightsBottom = Ui.MARGIN + flightsH;
+        if (kinds > 0) panels.add(new int[]{flightsX(), Ui.MARGIN, flightsX() + flightsWidth(), flightsBottom});
         legendW = legendWidth();
         legendX = orderX - legendW - Ui.MARGIN;
         legendY = height - Ui.MARGIN - LEGEND_H;
@@ -304,10 +309,33 @@ public class MapScreen extends Screen {
     private void say(GuiGraphics g, Component text, int cx, int color, int... tops) {
         int half = font.width(text) / 2 + 2, x = Mth.clamp(cx, half, Math.max(half, width - half));
         for (int y : tops) {
-            if (y < 2 || y > height - 11 || panels.stream().anyMatch(p -> x + half > p[0] && x - half < p[2] && y + 10 > p[1] && y - 1 < p[3])) continue;
-            Ui.label(g, text, x, y, color);
-            return;
+            int[] p = under(x, y, half);
+            if (p == null && fits(y)) {
+                Ui.label(g, text, x, y, color);
+                return;
+            }
         }
+        // a sign at a panel's edge: the words step aside, no farther than their own width
+        for (int y : tops) {
+            int[] p = under(x, y, half);
+            if (p == null || !fits(y)) continue;
+            for (int aside : new int[]{p[2] + half, p[0] - half}) {
+                if (Math.abs(aside - cx) > 2 * half || aside < half || aside > width - half || under(aside, y, half) != null) continue;
+                Ui.label(g, text, aside, y, color);
+                return;
+            }
+        }
+    }
+
+    private boolean fits(int y) {
+        return y >= 2 && y <= height - 11;
+    }
+
+    /** The panel words of half-width {@code half} centred at {@code x} would lie over; null if none. */
+    @Nullable
+    private int[] under(int x, int y, int half) {
+        for (int[] p : panels) if (x + half > p[0] && x - half < p[2] && y + 10 > p[1] && y - 1 < p[3]) return p;
+        return null;
     }
 
     private int flightsX() {
@@ -554,9 +582,7 @@ public class MapScreen extends Screen {
 
     /** The point belongs to the map, not to a panel over it. */
     private boolean onMap(double x, double y) {
-        if (x >= Ui.MARGIN && x < left() && y >= stripY && y < stripY + slots.size() * SLOT + 8) return false;
-        if (x >= orderX && x < orderX + ORDER_W && y >= orderY) return false;
-        return !callOff.visible || x < flightsX() || x >= flightsX() + flightsWidth() || y >= callOff.getY() + Ui.H + Ui.MARGIN;
+        return panels.stream().noneMatch(p -> x >= p[0] && x < p[2] && y >= p[1] && y < p[3]);
     }
 
     /** Start loading target area on server now: usually ready by order time. */
@@ -981,6 +1007,10 @@ public class MapScreen extends Screen {
             if (edge == null) MapSymbols.arrow(g, c[0], c[1], (float) Math.toDegrees(Math.atan2(-v.x, v.z)), Ui.YELLOW);
             else pointer(g, edge, c, Ui.YELLOW);
         }
+        for (S2C.NukeWarning w : ownIcbms()) {
+            int[] t = map.at(w.target());
+            MapSymbols.square(g, t[0], t[1], 3, Ui.RED);
+        }
     }
 
     /** Players as faces, crafts and what the side has seen as squares; the aimed one ringed. */
@@ -1069,7 +1099,7 @@ public class MapScreen extends Screen {
         g.pose().translate(0, 0, 50);
         Ui.panel(g, Ui.MARGIN, stripY, SLOT + 8, slots.size() * SLOT + 8);
         Ui.panel(g, orderX, orderY, ORDER_W, orderH);
-        flightPanel(g, partial);
+        flightPanel(g);
         legend(g);
         int over = menu != null ? -1 : mouseX;
         for (var r : renderables) r.render(g, over, mouseY, partial);
@@ -1126,31 +1156,50 @@ public class MapScreen extends Screen {
         }
     }
 
-    /** Own flights by weapon, the first to land above; at most three kinds fit. */
-    private static List<List<ClientFlights.Tracked>> flightGroups() {
+    /** One line of the flight list: a kind of weapon, how many fly, the first one's time and the way each has made. */
+    private record Kind(WeaponType weapon, int count, double seconds, double[] progress) {}
+
+    /** What of the player's own flies, by weapon; at most three kinds fit. */
+    private static List<Kind> flightKinds() {
+        float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        List<Kind> kinds = new ArrayList<>();
         Map<WeaponType, List<ClientFlights.Tracked>> by = new java.util.LinkedHashMap<>();
         for (ClientFlights.Tracked f : ClientFlights.all()) by.computeIfAbsent(f.weapon(), w -> new ArrayList<>()).add(f);
-        return by.values().stream().limit(3).toList();
+        List<S2C.NukeWarning> icbms = ownIcbms();
+        if (!icbms.isEmpty()) {
+            double now = Minecraft.getInstance().level.getGameTime();
+            kinds.add(new Kind(WeaponType.NUKE, icbms.size(), icbms.stream().mapToDouble(w -> Math.max(0, w.detonateTime() - now - partial) / 20).min().orElse(0),
+                    icbms.stream().mapToDouble(w -> Mth.clamp((now + partial - w.launchTime()) / Math.max(1, w.detonateTime() - w.launchTime()), 0, 1)).toArray()));
+        }
+        by.forEach((w, group) -> kinds.add(new Kind(w, group.size(), group.stream().mapToDouble(f -> f.etaSeconds(partial)).min().orElse(0),
+                group.stream().mapToDouble(f -> f.progress(partial)).toArray())));
+        return kinds.size() > 3 ? kinds.subList(0, 3) : kinds;
     }
 
-    private void flightPanel(GuiGraphics g, float partial) {
-        List<List<ClientFlights.Tracked>> groups = flightGroups();
-        if (groups.isEmpty()) return;
+    private static List<S2C.NukeWarning> ownIcbms() {
+        List<S2C.NukeWarning> own = new ArrayList<>();
+        if (Minecraft.getInstance().level != null) for (S2C.NukeWarning w : ClientNuclear.warnings()) if (w.mine()) own.add(w);
+        return own;
+    }
+
+    private void flightPanel(GuiGraphics g) {
+        List<Kind> kinds = flightKinds();
+        if (kinds.isEmpty()) return;
         int x = flightsX(), w = flightsWidth(), y = Ui.MARGIN;
-        Ui.panel(g, x, y, w, callOff.getY() + Ui.H + Ui.MARGIN - y);
+        Ui.panel(g, x, y, w, flightsBottom - y);
         y += 7;
-        for (List<ClientFlights.Tracked> group : groups) {
-            ClientFlights.Tracked first = group.getFirst();
-            WeaponView.draw(g, first.weapon(), x + 7, y - 1, 16, 16, true);
-            Component name = group.size() > 1 ? Component.translatable("incoming.map.flights", first.weapon().displayName(), group.size()) : first.weapon().displayName();
-            Component eta = Ui.time(first.etaSeconds(partial));
+        for (Kind k : kinds) {
+            WeaponView.draw(g, k.weapon, x + 7, y - 1, 16, 16, true);
+            Component kind = k.weapon == WeaponType.MISSILE ? Component.translatable("incoming.map.flights.missile") : k.weapon.displayName();
+            Component name = k.count > 1 ? Component.translatable("incoming.map.flights", kind, k.count) : kind;
+            Component eta = Ui.time(k.seconds);
             int x0 = x + 26, x1 = x + w - 8;
-            g.drawString(font, name, x0, y, Ui.WHITE);
+            g.drawString(font, font.plainSubstrByWidth(name.getString(), x1 - x0 - font.width(eta) - 4), x0, y, Ui.WHITE);
             g.drawString(font, eta, x1 - font.width(eta), y, Ui.WHITE);
             g.fill(x0, y + 11, x1, y + 14, Ui.BLACK);
             g.fill(x0 + 1, y + 12, x1 - 1, y + 13, 0xFFC8CACD);
-            for (ClientFlights.Tracked f : group) {
-                int c = x0 + 2 + (int) Math.round((x1 - x0 - 5) * f.progress(partial));
+            for (double way : k.progress) {
+                int c = x0 + 2 + (int) Math.round((x1 - x0 - 5) * way);
                 g.fill(c - 2, y + 10, c + 3, y + 15, Ui.BLACK);
                 g.fill(c - 1, y + 11, c + 2, y + 14, Ui.YELLOW);
             }
@@ -1189,7 +1238,7 @@ public class MapScreen extends Screen {
         String key = TerrainTiles.farTerrain() ? TerrainTiles.farPendingNote() : "incoming.map.near_only";
         double seen = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
         if (key == null || height / 2.0 / scale < seen) return;
-        Ui.label(g, Component.translatable(key), (left() + right()) / 2, 4, Ui.DIM);
+        say(g, Component.translatable(key), (left() + right()) / 2, Ui.DIM, 4, height - 13, flightsBottom + 4);
     }
 
     /** Time from map opening until view terrain fully built, logged once (measurement on player's hardware). */

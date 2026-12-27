@@ -423,6 +423,7 @@
   "incoming.map.fallout_in": "осадки через %s мин",
   "incoming.map.fallout_soon": "осадки вот-вот",
   "incoming.map.front_in": "волна через %s",
+  "incoming.map.flights.missile": "Ракета",
   "incoming.map.flights": "%s, %s",
   "incoming.map.hold": "Держи для пуска",
   "incoming.map.menu.strike": "Ударить сюда",
