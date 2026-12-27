@@ -48,8 +48,7 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
 - **The mod is tested by itself, as other mods' authors test theirs.** Everyday work: Incoming alone, on the dev run's own
   dependencies. Speed and graphics: also with Sodium, then with Sodium, Iris and a shader pack (Photon). Support of another mod
   (Create, Sable and Aeronautics, Voxy, Distant Horizons…): with that one mod and what it requires, when that support
-  changed. Before a
-  release: the same sets once more. A modpack is no test, not even the last one: a hundred foreign mods share the threads
+  changed. Before a release: the same sets once more. A modpack is no test, not even the last one: a hundred foreign mods share the threads
   and the card, so its numbers do not say what is ours, and its runs are slow. A mod we do not support is looked at when
   someone reports a fault of ours with it, first beside that mod alone. A pack takes the finished jar and is checked in
   its own repository.
@@ -170,12 +169,14 @@ like the best real footage, and the world remembers it.
   each effect holds a frame-cost limit at any strike count; optimize what is visibly slow, by measurement. Target the
   majority of players' hardware, not every machine, where "everyone" would hold the picture back; macOS support is
   not required.
-- **No limits of our own making:** the whole power of the server and of the player's machine, more memory, work done long
-  before it is needed, and any technique, mixins into the game and into any other mod included, are open when the result
-  needs them. The hardware is the limit, and its cost is measured, never guessed; "players would not like it" without a
-  number is no reason to hold back. Steady frames matter more than a high peak: work is spread over all the time there
-  is, by one path for a sudden strike and a prepared one, not by a second heavy renderer. This lifts none of the rest:
-  foreign code is copied only as the licence rule allows, other mods keep working, publishing is Artem's word, beauty against FPS is shown to him.
+- **No limits of our own making,** in every part of the mod: the whole power of the server and of the player's machine,
+  more memory, work done long before it is needed, and any technique, mixins into the game and into any other mod
+  included, are open when the result needs them. The hardware is the limit, and its cost is measured, never guessed;
+  "players would not like it" without a number is no reason to hold back. Steady frames matter more than a high peak:
+  any heavy work known ahead is spread over all the time there is, and sudden work goes the same path at once, not a
+  second heavy one (for example, a nuke's ruins made during its flight). This lifts none of the rest: foreign code is
+  copied only as the licence rule allows, other mods keep working, publishing is Artem's word, beauty against FPS is
+  shown to him.
 - **One phenomenon, one model:** fix the producing model, not its output; no glue or look patches on top of a law. A
   handoff between models is a crossfade; no condition returns to an older model without Artem's agreement.
 - **Every weapon, the nuke included,** has a realistic launch, flight and impact; effects at the target follow the
