@@ -1,6 +1,6 @@
 ---
 name: look
-description: "Work on how an effect looks, moves or sounds: a new effect, a look or sound complaint, matching reference footage or recordings. How to set the target, choose the mechanism and technique, try it in the running game and judge in motion."
+description: "Work on how an effect looks, moves or sounds: a new effect, a look or sound complaint, comparison with a reference or without one. How to set the target, choose the mechanism and technique, try it in the running game and judge in motion."
 ---
 
 # Look work
@@ -14,7 +14,8 @@ an accepted look (colour, size, level, timing) needs only a before/after beside 
   the nuke), its area rule, the tests guarding earlier complaints. Write the agreed traits as a short list; his later
   corrections amend it. A new model of the same phenomenon keeps the earlier complaints' tests.
 - An approved sketch or prototype shows traits, not a specification: build the traits, don't port it one to one.
-- Reference: real footage or recordings first, then plausible film VFX; never another renderer's look. Reference frames
+- Reference: whatever is chosen as the model of this phenomenon: footage or a recording, a film, a simulation, another mod. Take
+  the most trustworthy one, as a rule real footage; it is for comparison, not a source of code or files. Its frames
   are copyrighted: keep them out of the repository.
 - Match the reference scene (distance, camera height, framing, time of day) before judging a change.
 
@@ -38,7 +39,7 @@ so a change there needs a new burst. Numbers tuned by eye live in the config fil
 ## Judge in motion
 One way for every look, with a reference or without: **the fingerprint, then the eye.** `uv run tools/fingerprint.py` puts the whole
 picture and the whole clip into numbers, because the eye finds only what it already suspects.
-- **Real footage exists:** the take against it (`--real`). The same phenomenon from another side is still a reference for texture,
+- **A reference exists:** the take against it (`--ref`). The same phenomenon from another side is still a reference for texture,
   colour, motion and pace.
 - **None exists:** look first for the nearest real phenomenon. Then the take against the one before the change (`--before`: did only
   what we meant change?) and by itself: flicker, jumps, vanishing, straight borders, copied pieces, holes are faults without any reference.
@@ -56,7 +57,7 @@ picture and the whole clip into numbers, because the eye finds only what it alre
 
 ## Sound
 A sandbox WAV (`tools/sandbox.sh shot … --at none`) beside the state before the change at the same distance;
-reference: a real recording at a stated distance. Compare loudness over time (`ffmpeg -af ebur128`) and spectrograms
+reference: a recording at a stated distance. Compare loudness over time (`ffmpeg -af ebur128`) and spectrograms
 (`sox … spectrogram`); `tools/audition_sounds.py` for near/far and small speakers. Reach comes from `strike/Hearing`
 and the recording spectra of `tools/build_sounds.py`, never a tuned gain.
 

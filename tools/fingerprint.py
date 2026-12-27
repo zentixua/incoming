@@ -6,11 +6,11 @@
 nothing out of place is missed. One command, whatever there is to compare with (when to take it: skill `look`):
 
   uv run tools/fingerprint.py OUR --window=A,B --out DIR                      the take by itself
-  ... --real CLIP --real-at S                                                 against real footage
+  ... --ref CLIP --ref-at S                                                   against a reference
   ... --before CLIP [--before-at S]                                           against our take before the change
-      [--at S] [--crop x0,y0,x1,y1] [--real-crop ...] [--before-crop ...] [--empty S] [--fps 24] [--width 960]
+      [--at S] [--crop x0,y0,x1,y1] [--ref-crop ...] [--before-crop ...] [--empty S] [--fps 24] [--width 960]
 
-A take is a video or a directory of PNG frames. --at, --real-at and --before-at are the second of the same event in each
+A take is a video or a directory of PNG frames. --at, --ref-at and --before-at are the second of the same event in each
 clip, --window the seconds about it. Crops (fractions of the frame) bring the takes to one framing, or narrow the look to
 one place: that is the quick loop, a short window and a crop on the fault at hand.
 
@@ -18,11 +18,11 @@ one place: that is the quick loop, a short window and a crop on the fault at han
   by itself    faults that need no reference: flicker (light goes there and back between frames), jump (light changes in one
                frame), vanish (goes or appears on the spot, motion taken out). With --empty S, a second before the effect
                seen by the same still camera, also in the effect alone: line (a long straight border), repeat (copied
-               pieces), hole (background through it). A real flash or a spark is listed too: the eye says which is a fault.
-  differences  the map against --real or --before by group: what ours has too much and what it lacks, in tolerances.
-               --real: both must show the same scene (distance, lens, second). Tolerances are the spread of the same footage
+               pieces), hole (background through it). A flash or a spark that belongs there is listed too: the eye says which is a fault.
+  differences  the map against --ref or --before by group: what ours has too much and what it lacks, in tolerances.
+               --ref: both must show the same scene (distance, lens, second). Tolerances are the spread of the same footage
                looked at 0.08 s early and late, 4 % larger and smaller, with gamma 0.87 and 1.15; ours is first brought to
-               its exposure and tint, which is printed. Lumps of two real events never match one to one, so a cell takes
+               its exposure and tint, which is printed. Lumps of two events never match one to one, so a cell takes
                its nearest likeness among its neighbours. Take sharp footage: a soft one calls our detail a fault.
                --before: the same camera and seconds; tolerances are the least the eye tells.
 
@@ -369,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("our")
     p.add_argument("--at", type=float, default=0.0)
     p.add_argument("--crop", type=lambda t: fractions(t, 4), default=whole)
-    for name in ("real", "before"):
+    for name in ("ref", "before"):
         p.add_argument(f"--{name}")
         p.add_argument(f"--{name}-at", type=float)
         p.add_argument(f"--{name}-crop", type=lambda t: fractions(t, 4))
@@ -379,13 +379,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--width", type=int, default=960)
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args(argv)
-    if a.real and a.real_at is None:
-        p.error("--real needs --real-at")
+    if a.ref and a.ref_at is None:
+        p.error("--ref needs --ref-at")
 
     our = Clip(a.our, a.at, a.crop)
     against = {}
-    if a.real:
-        against["real"] = Clip(a.real, a.real_at, a.real_crop or whole)
+    if a.ref:
+        against["ref"] = Clip(a.ref, a.ref_at, a.ref_crop or whole)
     if a.before:  # the same camera unless told otherwise
         against["before"] = Clip(a.before, a.at if a.before_at is None else a.before_at, a.before_crop or a.crop)
     aspect = next(iter(against.values()), our).aspect
@@ -427,14 +427,14 @@ def main(argv: list[str] | None = None) -> int:
                          paint(mine.frames[i], jump[max(0, k - 2) : k + 3].max(0) / JUMP, "jump"), pic]
 
         for name, clip in against.items():
-            room = 0.1 if name == "real" else 0.0
+            room = 0.1 if name == "ref" else 0.0
             read = clip.read(a.window[0] - room, a.window[1] + room, size)
             ref = clip.sample(read, times)
             r = cells(ref, pool)
-            tint = balance(ref, mine) if name == "real" else np.array([1.0, 0, 0, 0])
-            o = cells(mine, pool, tint) if name == "real" else grid
+            tint = balance(ref, mine) if name == "ref" else np.array([1.0, 0, 0, 0])
+            o = cells(mine, pool, tint) if name == "ref" else grid
             tolerance = FLOOR.copy()
-            if name == "real":
+            if name == "ref":
                 print("ours to its exposure and tint (L scale, L shift, a, b):", np.round(tint, 2).tolist())
                 for other in repeats(clip, read, ref, times):
                     d = differ(r, cells(other, pool, balance(ref, other)))

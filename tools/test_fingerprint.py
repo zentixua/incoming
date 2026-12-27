@@ -101,20 +101,20 @@ class FingerprintTest(unittest.TestCase):
     def test_a_take_against_itself_is_clean(self):
         ref = self.write("ref")
         late = self.write("late", lead=12)
-        found = self.run_tool(ref, "--real", ref, "--real-at", "1", "--before", ref)
-        self.assertEqual({"by itself": [], "real": [], "before": []}, found)
-        self.assertEqual([], self.run_tool(late, "--real", ref, "--real-at", "1", at=1.5)["real"])
+        found = self.run_tool(ref, "--ref", ref, "--ref-at", "1", "--before", ref)
+        self.assertEqual({"by itself": [], "ref": [], "before": []}, found)
+        self.assertEqual([], self.run_tool(late, "--ref", ref, "--ref-at", "1", at=1.5)["ref"])
 
     def test_frame_rate_is_no_difference(self):
         ref = self.write("ref")
         for fps in (30, 60):
-            for found in self.run_tool(self.write("rate", fps=fps), "--real", ref, "--real-at", "1").values():
+            for found in self.run_tool(self.write("rate", fps=fps), "--ref", ref, "--ref-at", "1").values():
                 self.assertLess(sum(w["weight"] for w in found), 20, (fps, found[:3]))
 
     def test_too_much_and_too_little_are_both_found(self):
         ref, bright = self.write("ref"), self.write("bright", spoil=spot(210))
         for our, other in ((bright, ref), (ref, bright)):
-            for name, more in (("real", ("--real", other, "--real-at", "1")), ("before", ("--before", other))):
+            for name, more in (("ref", ("--ref", other, "--ref-at", "1")), ("before", ("--before", other))):
                 w = self.run_tool(our, *more)[name][0]
                 self.assertAtSpot(w)
                 self.assertGreater(w["weight"], 100)
@@ -122,7 +122,7 @@ class FingerprintTest(unittest.TestCase):
     def test_blur_is_told_as_texture(self):
         ref = self.write("ref")
         soft = self.write("soft", spoil=lambda f, k: cv2.GaussianBlur(f, (0, 0), 4))
-        self.assertIn("texture", {w["what"] for w in self.run_tool(soft, "--real", ref, "--real-at", "1")["real"]})
+        self.assertIn("texture", {w["what"] for w in self.run_tool(soft, "--ref", ref, "--ref-at", "1")["ref"]})
 
     def test_flicker_jump_and_vanish_need_no_reference(self):
         def blink(f, k):
