@@ -100,7 +100,7 @@ final class Waves {
     Wave add(Front law, float x, float z, double now, double age, float uneven, long seed) {
         boolean wide = law.outer() > WIDE; int from = wide ? MOST : 0, to = wide ? MOST + FEW : MOST, layer = from;
         while (layer < to && taken[layer]) layer++;
-        if (layer == to && coming.stream().anyMatch(w -> w.layer >= from && w.layer < to)) { forget(); layer = from; while (taken[layer]) layer++; }       // what runs goes before what is to come
+        if (layer == to && coming.stream().anyMatch(w -> w.layer >= from && w.layer < to)) { forget(); lost = true; layer = from; while (taken[layer]) layer++; }       // what runs goes before what is to come
         if (layer == to || waves.size() == MOST) {
             Wave old = null; for (Wave w : waves) if (layer < to ? old == null || old.layer >= MOST && w.layer < MOST : old == null && w.layer >= from && w.layer < to) old = w;       // a wide one runs for minutes: it goes last
             waves.remove(old); old.over = true; taken[old.layer] = false; if (layer == to) layer = old.layer;
@@ -122,8 +122,11 @@ final class Waves {
         Wave w = add(law, x, z, 0, 0, .6f, seed); waves.remove(w); coming.add(w); return w;
     }
 
+    /** Those to come had to give their places since they were told ({@link #expect}). */
+    boolean lost;
+
     /** None is to come. */
-    void forget() { for (Wave w : coming) { w.over = true; taken[w.layer] = false; } coming.clear(); }
+    void forget() { lost = false; for (Wave w : coming) { w.over = true; taken[w.layer] = false; } coming.clear(); }
 
     /** Bricks for what the waves to come lift from their age {@code from} to {@code until}, s, as {@link #room} goes on with them; {@code anew}: from the first of them. */
     boolean ahead(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough, boolean anew) { if (anew) roomed = celled = 0; for (Wave w : coming) { w.since = 0; w.age = 0; w.rate = 1; } return room(coming, e, from, until, ground, enough); }

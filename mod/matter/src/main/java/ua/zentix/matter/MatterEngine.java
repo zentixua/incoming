@@ -209,6 +209,10 @@ public final class MatterEngine {
      */
     public final float[] hot = new float[4 * 7];
 
+    /** Whether such an event has begun, and its cloud may still be there: for the picture. One that is only expected makes the levels, and must not change the light on the smoke there is. */
+    private boolean began;
+    boolean great() { return began && grid.deep > MatterGrid.SHALLOW; }
+
     private void deepen() { int was = grid.deep; if (grid.deepen(vast) && grid.deep != was) constants(); }
 
     /** Levels the picture knows of: it looks for matter from the coarsest down, so it hears of new ones only as their pages come ({@link #settle}). */
@@ -548,12 +552,15 @@ public final class MatterEngine {
     double leads() { return 2 * grid.slots * each / LOOKS * .05; }
 
     /** The same where no step goes: true once all of it is there. */
-    boolean ahead() { empty = true; if (soonVast) { vast = true; deepen(); } boolean all = look(); waves.anew(); return all; }
+    boolean ahead() { began = false; empty = true; if (soonVast) { vast = true; deepen(); } boolean all = look(LOOKS); waves.anew(); return all; }
+
+    /** What is to come has to be told again. */
+    boolean unsaid() { return waves.lost; }
 
     /** Goes through all that is to come, from the first of it: what is there is only kept. False: its time was up. */
-    private boolean look() {
+    private boolean look(long time) {
         if (soon.isEmpty() || soonVast && grid.deep == MatterGrid.SHALLOW) return true;
-        long began = System.nanoTime(); int before = grid.births; looks = wait ? Long.MAX_VALUE : began + LOOKS; float[] w = whole, t = thin; lacked = grid.refused; asked = before - grid.ahead();
+        long began = System.nanoTime(); int before = grid.births; looks = wait ? Long.MAX_VALUE : began + time; float[] w = whole, t = thin; lacked = grid.refused; asked = before - grid.ahead();
         try {
             for (boolean again = true; again; ) {
                 again = false; seen = grid.births; open(true);
@@ -588,7 +595,7 @@ public final class MatterEngine {
 
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
-        work(1); vast |= soonVast && !soon.isEmpty(); deepen(); end = time + dt;
+        work(1); began = vast || began && grid.deep > MatterGrid.SHALLOW; vast |= soonVast && !soon.isEmpty(); deepen(); end = time + dt;
         double hard = crossed * dt / CROSSES;   // of its own cells: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
@@ -602,7 +609,7 @@ public final class MatterEngine {
             // of the step after this one only its likely length is known
             float next = i < n - 1 ? d : dt;
             prepare(() -> { MatterCalls.mark(null); listen(d); MatterCalls.mark("listen"); grid.pass(); budget(); lacked = grid.refused; asked = grid.births - grid.ahead(); MatterCalls.mark("budget"); });
-            prepare(() -> room(given, 0, false)); prepare(() -> front(d)); prepare(() -> fit(d, given)); prepare(this::opening); if (i == n - 1 && !soon.isEmpty()) { prepare(this::look); prepare(this::opening); } prepare(this::settle); works.add(new Works.Work(Costs.SOURCES, costs.of(Costs.SOURCES), () -> sources(d, given), true));
+            prepare(() -> room(given, 0, false)); prepare(() -> front(d)); prepare(() -> fit(d, given)); prepare(this::opening); if (i == n - 1 && !soon.isEmpty()) { prepare(() -> look(Math.clamp(works.left(), LOOKS / 4, LOOKS))); prepare(this::opening); } prepare(this::settle); works.add(new Works.Work(Costs.SOURCES, costs.of(Costs.SOURCES), () -> sources(d, given), true));
             add(Costs.MATTER, () -> matter(d));
             for (int k = 1; k < 3; k++) { int pass = k; add(pass == 1 ? Costs.SECOND : Costs.THIRD, () -> transport(pass)); }
             add(Costs.GIVE, () -> give(d));
@@ -1050,7 +1057,7 @@ public final class MatterEngine {
 
     /** The lab's saved bricks; their content is loaded by the caller. */
     void restore(List<Brick> all) {
-        picture.anew(); grid.restore(all); vast = grid.deep > MatterGrid.SHALLOW; constants(); drawn(); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) { System.arraycopy(ALL, 0, on, 8 * b.slot, 8); on[8 * b.slot + 2] = 1; }       // their air is as it was saved, seldom torn
+        picture.anew(); grid.restore(all); vast = began = grid.deep > MatterGrid.SHALLOW; constants(); drawn(); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) { System.arraycopy(ALL, 0, on, 8 * b.slot, 8); on[8 * b.slot + 2] = 1; }       // their air is as it was saved, seldom torn
         send(live, on, on.length);
         for (int l = 0; l < grid.deep; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }
         pagesAt = new int[grid.slots]; pagesUsed = 0; java.util.Arrays.fill(pageOld, (short) 0);

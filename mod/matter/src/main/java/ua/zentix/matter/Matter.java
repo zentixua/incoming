@@ -372,7 +372,7 @@ public final class Matter {
      */
     public void expect(List<Event> coming, double in) { expect(); for (Event s : coming) { s.in = in; comes.add(s); } }
 
-    /** An event that is not there yet, for {@link #expect(List)}: as {@link #add} would make it. */
+    /** An event that is not there yet, for {@link #expect(List, double)}: as {@link #add} would make it. */
     public Event plan(MatterSource source, Vec3 at, double ground, long seed) { return new Event(source, at, ground, 0, seed); }
 
     /** Events that are expected, as told in this tick. */
@@ -401,10 +401,12 @@ public final class Matter {
 
     /** The ground of the events to come, and bricks for those that are near. While steps go on they make those themselves. */
     private void look() {
+        // it has come, and its first step is not taken yet: what was made for it waits for that
+        if (idle && !events.isEmpty()) return;
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(); List<Event> now = new ArrayList<>(); comes.sort(java.util.Comparator.comparingDouble(s -> s.in));
         // a brick costs the card at every step: where none goes it costs nothing. One that was near stays so a while longer, for what a brick takes is measured anew
         for (Event s : comes) if (idle || s.in < engine.leads() * (near.contains(s) ? 1.5 : 1)) now.add(s);
-        boolean other = nearIn != engine || !now.equals(near);
+        boolean other = nearIn != engine || !now.equals(near) || engine.unsaid();
         if (idle) {
             // the cells go by the distance from the eye, and their places by the origin: those made from another one go before the blocks are asked from the new one
             boolean moved = originX != origin(eye.x) || originZ != origin(eye.z); Vec3 at = comes.isEmpty() ? eye : comes.getFirst().at;
@@ -455,7 +457,7 @@ public final class Matter {
         boolean none = off && !any(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
         if (none) free("nothing is seen with the effects off");
         expects &= System.nanoTime() - expected < 2_000_000_000L; if (expects && !barred && !none && level != null && !around.waits() && (engine != null && ample ? !comes.isEmpty() && !past : events.isEmpty()) && pass.ready() && !EXACT && around.live()) { world = level; ahead(); }
-        if (comes.isEmpty() && !near.isEmpty()) { near = List.of(); if (engine != null && nearIn == engine) { if (idle) engine.clear(); else tell(); } }
+        if (comes.isEmpty() && !near.isEmpty() && !(idle && !events.isEmpty())) { near = List.of(); if (engine != null && nearIn == engine) { if (idle) engine.clear(); else tell(); } nearIn = null; }
         comes.clear();
         if (clean.over(any() || expects, engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }

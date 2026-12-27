@@ -102,7 +102,7 @@ float shaded(vec3 at) {
 }
 // presentation: what is turned away from the sun has none of it to lose, only the bright low sky round it, and that goes with the light on the ground near by: its shadow is that of a place so
 // many m lower. By its own height the crowns of trees stood pale over ground already dark before a wave at sunset, as if cut from paper.
-const float LOWER = 8.;
+uniform float LOWER;                                        // 0 but in a great burst
 uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can show matter: first, one past the last; first pixel of the dispatch
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM; if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
@@ -118,8 +118,8 @@ void main() {
     vec4 flame[2] = vec4[2](vec4(0), vec4(0)), flameAt = vec4(0); if (SHINES == 1) { flame[0] = texelFetch(FLAME, q, 0); flame[1] = imageLoad(FLAME2, q); flameAt = texelFetch(FLAMEAT, q, 0); }
     float kept = 1.;
     if (e < 11000.) {
-        vec3 at = EYE + d * e; float lost = shaded(at), low = shaded(at - vec3(0, LOWER, 0));
-        if (low > lost + .01) lost = mix(lost, low, smoothstep(.05, -.25, dot(side(q, d * e, e), SUN)));
+        vec3 at = EYE + d * e; float lost = shaded(at), low = LOWER > 0. ? shaded(at - vec3(0, LOWER, 0)) : lost;
+        if (low > lost + .01) lost = mix(lost, low, 1. - smoothstep(-.25, .05, dot(side(q, d * e, e), SUN)));
         if (lost > 0.) {
             lost *= SUNSHARE;
             if (FOG.y > 0.) lost *= 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides

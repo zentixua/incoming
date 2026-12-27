@@ -62,14 +62,8 @@ const float LONG = .35, SHORT = .08;     // steps in cells
 // that depth kept from walk(), takes 96 registers to 112.
 const float LEAST = .001;               // cover and light that no display shows
 // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye.
-// In the dust of a great burst it lies on the lumps, on their backs and not in their folds: an even light left a street under the wave one dark screen, in which nothing was seen to move
-#ifdef VAST
-const vec3 LAST = vec3(.14, .11, .075);
-#define LIES(fold) min(pow(fold, 5.), 4.)
-#else
-const vec3 LAST = vec3(.030, .024, .017);
-#define LIES(fold) 1.
-#endif
+// LUMPS: in the dust a great burst's wave throws up it lies on the lumps, on their backs and not in their folds: an even light left a street under the wave one dark screen, in which nothing was seen to move
+const vec3 LAST = vec3(.030, .024, .017), LUMPS = vec3(.14, .11, .075);
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 // presentation: light of the sky away from a low sun, share of the mean one: .6 to .8 on a wall under a clear sky (est.), less here, for the depth of a wave of dust at sunset
 const float AWAY = .4;
@@ -347,11 +341,13 @@ void main() {
             vec3 fade = sqrt((1.001 - al) * (1. - .6 * al)), sky = SKYC * pow(vec3(max(li.y, 1e-3)), 3. * fade / (fade.r + fade.g + fade.b));
             // a low sun leaves the half of the sky behind it bright and the other dim, and matter in the shade of its own body looks at the dim one. By an even sky it was lit from every side alike: flat, and four fifths of all its light
             sky *= 1. - (1. - AWAY) * clamp(1.2 - 2. * SUN.y, 0., 1.) * smoothstep(0., .05, SUN.y) * SUNC.g / (SUNC.g + SKYC.g + 1e-4) * (1. - exp(-li.x));
-            vec3 up = vec3(.20, .19, .14);
+            vec3 up = vec3(.20, .19, .14), last = LAST;
 #ifdef VAST
             up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
+            // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
+            last = mix(last, LUMPS * min(pow(fold, 5.), 4.), (1. - vast_) * (1. - smoothstep(.5, .66, al.b / max(al.r, 1e-3))));
 #endif
-            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + LAST * AIRC.w * LIES(fold))); vec3 plain = ms;
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms;
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
