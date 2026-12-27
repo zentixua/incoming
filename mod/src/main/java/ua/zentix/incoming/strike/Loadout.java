@@ -18,9 +18,12 @@ public record Loadout(WeaponType weapon, int count, int spread, TargetMode mode,
 
     /**
      * Nuclear warhead: yield, kt, airburst (true) or surface burst, and for cruise missile/B-2 whether carried
-     * instead of conventional ({@code onCarrier}; ICBM always nuclear).
+     * instead of conventional ({@code onCarrier}; ICBM always nuclear). {@code prepSeconds}: ICBM preparation before
+     * lift-off, s, or {@link #AUTO} ({@link LaunchPreparation}); carriers ignore it.
      */
-    public record Nuke(int yieldKt, boolean airBurst, boolean onCarrier) {
+    public record Nuke(int yieldKt, boolean airBurst, boolean onCarrier, int prepSeconds) {
+        /** Preparation chosen by yield. */
+        public static final int AUTO = -1;
         /**
          * Hard ceiling of yield, kt (1 Mt); the server's {@code nuclear.max_yield} sets the playable limit below it
          * (default {@link #DEFAULT_MAX_YIELD}). Heavy zone (5 psi at ground and above) grows as Y^⅔: 15 kt covers about
@@ -34,13 +37,24 @@ public record Loadout(WeaponType weapon, int count, int spread, TargetMode mode,
         public static final Codec<Nuke> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.optionalFieldOf("yield", DEFAULT.yieldKt).forGetter(Nuke::yieldKt),
                 Codec.BOOL.optionalFieldOf("air_burst", DEFAULT.airBurst).forGetter(Nuke::airBurst),
-                Codec.BOOL.optionalFieldOf("on_carrier", false).forGetter(Nuke::onCarrier)
+                Codec.BOOL.optionalFieldOf("on_carrier", false).forGetter(Nuke::onCarrier),
+                Codec.INT.optionalFieldOf("prep", AUTO).forGetter(Nuke::prepSeconds)
         ).apply(i, Nuke::new));
+        /**
+         * Recorded inside {@code S2C.NuclearReview} (Flashback), so the layout is fixed: the preparation (+1, 0 = automatic)
+         * rides above the yield's ten bits, and an older recording reads as automatic.
+         */
         public static final StreamCodec<ByteBuf, Nuke> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Nuke::yieldKt, ByteBufCodecs.BOOL, Nuke::airBurst, ByteBufCodecs.BOOL, Nuke::onCarrier, Nuke::new);
+                ByteBufCodecs.VAR_INT, n -> n.yieldKt | n.prepSeconds + 1 << 10, ByteBufCodecs.BOOL, Nuke::airBurst, ByteBufCodecs.BOOL, Nuke::onCarrier,
+                (packed, air, carrier) -> new Nuke(packed & 1023, air, carrier, (packed >>> 10) - 1));
 
         public Nuke {
             yieldKt = Mth.clamp(yieldKt, 1, MAX_YIELD);
+            prepSeconds = Mth.clamp(prepSeconds, AUTO, LaunchPreparation.MAX_SECONDS);
+        }
+
+        public Nuke(int yieldKt, boolean airBurst, boolean onCarrier) {
+            this(yieldKt, airBurst, onCarrier, AUTO);
         }
 
         public Nuke(int yieldKt, boolean airBurst) {
@@ -48,15 +62,19 @@ public record Loadout(WeaponType weapon, int count, int spread, TargetMode mode,
         }
 
         public Nuke withOnCarrier(boolean on) {
-            return new Nuke(yieldKt, airBurst, on);
+            return new Nuke(yieldKt, airBurst, on, prepSeconds);
         }
 
         public Nuke withYield(int kt) {
-            return new Nuke(kt, airBurst, onCarrier);
+            return new Nuke(kt, airBurst, onCarrier, prepSeconds);
         }
 
         public Nuke withAirBurst(boolean air) {
-            return new Nuke(yieldKt, air, onCarrier);
+            return new Nuke(yieldKt, air, onCarrier, prepSeconds);
+        }
+
+        public Nuke withPreparation(int seconds) {
+            return new Nuke(yieldKt, airBurst, onCarrier, seconds);
         }
     }
 
