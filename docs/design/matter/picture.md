@@ -224,7 +224,7 @@ without a view (`memory on the card`): measured at 320, 448 and 640 bricks.
 | MEDIUM | 448 | 1.8 M | 299 MB | 59 MB | 358 MB |
 | HIGH | 640 | 2.6 M | 427 MB | 59 MB | 486 MB |
 
-Moving solids add 23 KB a brick (7, 10, 15 MB) from the first body that meets matter until the engine closes. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
+Moving solids add 23 KB a brick (7, 10, 15 MB), made with the engine. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
 854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
 (two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
 a solution what light meets in each cell (`look.csh`), 219 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.

@@ -303,7 +303,9 @@ final class LabScenes {
         e.eye(0, eye, 0); lab.light = MatterLab.Light.make("fire", -.45f, f(set, "sun", .2f), -1, new float[]{2.6f, 1.15f, .3f}, new float[]{.13f, .115f, .1f}, new float[]{.45f, .33f, .2f}, f(set, "bright", 1)); if (set.containsKey("light")) lab.light = MatterLab.Light.of(set.get("light"));
         double comes = far / v; e.wave(new ua.zentix.matter.source.Front(r, at, one, top, List.of(w.ground), new double[][]{fine}, new double[][]{none}, new double[][]{none}, none, 60).thrown(ahead, up).of(List.of(Dust.of("turned soil", .26, .19, .12))), 0, -far, comes - from, 5);
         if (f(set, "crowd", 0) > 0) {      // a first step that comes late meets most of a near front at once: every place it asks for must have its brick
-            e.step(dt, List.of()); boolean good = e.bricksInUse() < .9 * e.grid.slots; System.out.printf(Locale.ROOT, "%s: %d bricks of %d, cells %.1f times coarser%n", good ? "crowd" : "FAILED crowd", e.bricksInUse(), e.grid.slots, e.tight()); System.exit(good ? 0 : 1);
+            // and so must a step made ready a piece a frame, whose time may be up in the very source for which no place was left
+            e.slice = 100_000; e.begin(dt, List.of(new Release(0, eye, 0, Shape.disc(0, 0, 0, 150, 10), Amounts.matter(5, 10, 2, 0), .5f, 7, w.ground, false))); int frames = 0; while (e.preparing() && frames++ < 20000) e.work(1); boolean ready = !e.preparing(); e.slice = 0; if (ready) e.work(1);
+            boolean good = ready && e.bricksInUse() < .9 * e.grid.slots; System.out.printf(Locale.ROOT, "%s: %d bricks of %d in %d frames, cells %.1f times coarser%n", good ? "crowd" : "FAILED crowd", e.bricksInUse(), e.grid.slots, frames, e.tight()); System.exit(good ? 0 : 1);
         }
         if (set.containsKey("film")) {     // from the saved state on, so many seconds as the game draws them, frame after frame with its past
             LabState.load(e, new File(set.get("film"))); float fps = f(set, "fps", 30), crop = f(set, "crop", 50); double begin = e.time(); Clock clock = new Clock(lab, t -> List.of()); float[] c = {0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, crop}, was = null;
