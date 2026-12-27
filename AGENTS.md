@@ -169,6 +169,12 @@ like the best real footage, and the world remembers it.
   each effect holds a frame-cost limit at any strike count; optimize what is visibly slow, by measurement. Target the
   majority of players' hardware, not every machine, where "everyone" would hold the picture back; macOS support is
   not required.
+- **No limits of our own making:** the whole power of the server and of the player's machine, more memory, work done long
+  before it is needed, and any technique, mixins into the game and into any other mod included, are open when the result
+  needs them. The hardware is the limit, and its cost is measured, never guessed; "players would not like it" without a
+  number is no reason to hold back. Steady frames matter more than a high peak: work is spread over all the time there
+  is, by one path for a sudden strike and a prepared one, not by a second heavy renderer. This lifts none of the rest:
+  foreign code is not copied, other mods keep working, publishing is Artem's word, beauty against FPS is shown to him.
 - **One phenomenon, one model:** fix the producing model, not its output; no glue or look patches on top of a law. A
   handoff between models is a crossfade; no condition returns to an older model without Artem's agreement.
 - **Every weapon, the nuke included,** has a realistic launch, flight and impact; effects at the target follow the
@@ -198,8 +204,10 @@ like the best real footage, and the world remembers it.
   wrong law, and the law is fixed.
 - **Proven on strikes first:** a new part becomes good on strikes in Incoming before it ships as a mod of its own.
 - Compatibility through loader channels (NeoForge events, tags, data maps, configs, vanilla identity). Integrations are
-  optional `compat/` modules on public APIs, loaded only with that mod. Never disable other mods' mechanics; only the
-  explosions and fires mods take over what is theirs by name.
+  optional `compat/` modules, loaded only with that mod: its public API where it has one, else a narrow mixin with its
+  reason, which steps aside when that mod changes. Other mods' mechanics go on as their players expect: background work of
+  theirs may wait for a strike's few seconds and then catches up, it is never switched off; only the explosions and fires
+  mods take over what is theirs by name.
 - A conflicting mod: its settings or the pack's choice first; its bug goes to its author; a crash without API gets a
   narrow guard with its reason; a fundamental incompatibility is declared in `mods.toml`.
 

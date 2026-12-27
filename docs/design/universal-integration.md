@@ -402,7 +402,7 @@ A guide page "For server owners and pack makers" (both languages) grows with eac
 - **Damage or crater multipliers, "game-size" blasts:** real charges by design (AGENTS.md concept); a pack that wants
   different results changes block data (penetration, nuclear classes), which is a cause.
 - **HBM-style production chains:** component items (5F) let a pack plug us into its own chains instead.
-- **Code for specific mods in the main code:** only optional `compat/` modules through public APIs.
+- **Code for specific mods in the main code:** only optional `compat/` modules: a public API where there is one, else a narrow mixin.
 
 ## 9. Open contract cases
 

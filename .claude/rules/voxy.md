@@ -17,8 +17,8 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
 
 ## Access
 - On NeoForge 1.21.1 Voxy runs only through Roxy (MIT), which translates the official Voxy 0.2.16 (1.21.11) jar on load;
-  mod id `voxy`, `me.cortex.voxy.*` on our loader. Voxy is ARR, no API: call, never copy; reflection, read-only, no
-  mixins; a missing class/field logs once and disables that feature. Check against the 0.2.16 jar (GitHub is 0.2.20 and
+  mod id `voxy`, `me.cortex.voxy.*` on our loader. Voxy is ARR, no API: call, never copy; by reflection and read-only
+  where that is enough, else a mixin (AGENTS.md, "No limits of our own making"); a missing class/field logs once and disables that feature. Check against the 0.2.16 jar (GitHub is 0.2.20 and
   differs). Tests use fake same-name classes (`src/test/java/me/cortex/voxy`) with only what we read.
 
 ## Depth (`scene/view/VoxyDepth` behind `LodDepth`)
