@@ -166,6 +166,7 @@ final class MatterGrid {
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
         at[b.slot] = b;
         if (parent != null) under(b, parent);
+        tell("MADE", b);
         byPlace.get(level).put(key(x, y, z), b); levels.get(level).add(b); full.get(level).remove(key(x, y, z));
         for (int i = 0; i < 27; i++) {
             if (i == 13) continue;
@@ -230,7 +231,9 @@ final class MatterGrid {
         return Math.max(dx, 0) + Math.max(dy, 0) + Math.max(dz, 0) == 1;
     }
 
+    java.util.function.BiConsumer<String, Brick> tell = (w, b) -> {}; void tell(String w, Brick b) { tell.accept(w, b); }
     void drop(Brick b) {
+        tell("DROP", b);
         if (b.kids > 0) throw new IllegalStateException("a brick with children");
         for (int i = 0; i < 27; i++) if (i != 13 && b.near[i] != null) { b.near[i].near[26 - i] = null; dirty[b.near[i].slot] = true; }
         if (b.parent != null) { b.parent.child[b.octant] = null; b.parent.kids--; dirty[b.parent.slot] = true; if (b.idle <= 0) b.parent.idle = Math.min(b.parent.idle, 0); }      // it takes the matter: a room its averages leave out is news to it

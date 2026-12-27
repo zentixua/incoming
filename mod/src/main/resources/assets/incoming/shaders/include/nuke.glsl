@@ -142,7 +142,12 @@ vec2 nukeBall(vec4 at, vec3 dir, float pixel) {
 }
 
 // The shell where the ray up to end passes it, twice at most: (distance, optical depth, distance, optical depth). It is Gaussian across: the depth of
-// one pass is √π·half-thickness·extinction over the cosine of the ray to it, no less than 0.35; past its rim it fades. None under the ground
+// one pass is √π·half-thickness·extinction over the cosine of the ray to it, no less than 0.35; past its rim it fades. None under the ground. Of a pass at
+// the eye or at end only the part between them counts: as a whole it went out over all the frame at once when the shell met the eye
+float nukeBetween(float t, float end, float w) {
+    return clamp(0.5 * (tanh(clamp(1.2 * t / w, -9.0, 9.0)) + tanh(clamp(1.2 * (end - t) / w, -9.0, 9.0))), 0.0, 1.0);
+}
+
 vec4 nukeShell(vec4 at, vec4 look, vec4 shell, vec3 dir, float end) {
     if (shell.w <= 0.0) return vec4(0.0);
     vec3 b = vec3(at.x, shell.x, at.z);
@@ -151,14 +156,15 @@ vec4 nukeShell(vec4 at, vec4 look, vec4 shell, vec3 dir, float end) {
     vec4 hit = vec4(0.0);
     if (q2 < r * r) {
         float h = sqrt(r * r - q2);
-        float tau = base / max(h / r, 0.35);
-        hit = vec4(along - h, tau, along + h, tau);
+        float slant = max(h / r, 0.35), tau = base / slant;
+        hit = vec4(along - h, tau * nukeBetween(along - h, end, w / slant), along + h, tau * nukeBetween(along + h, end, w / slant));
     } else {
         float x = (sqrt(q2) - r) / w;
-        hit = vec4(along, 2.0 * base / 0.35 * exp(-x * x), 1.0, 0.0);
+        hit = vec4(along, 2.0 * base / 0.35 * exp(-x * x) * nukeBetween(along, end, w / 0.35), 1.0, 0.0);
     }
-    if (hit.x < 0.0 || hit.x > end || dir.y * hit.x < look.w) hit.y = 0.0;
-    if (hit.z < 0.0 || hit.z > end || dir.y * hit.z < look.w) hit.w = 0.0;
+    hit.xz = clamp(hit.xz, 0.0, end);
+    if (dir.y * hit.x < look.w) hit.y = 0.0;
+    if (dir.y * hit.z < look.w) hit.w = 0.0;
     return hit;
 }
 

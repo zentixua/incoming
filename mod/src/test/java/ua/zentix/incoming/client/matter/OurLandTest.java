@@ -1,6 +1,8 @@
 package ua.zentix.incoming.client.matter;
 
+import net.minecraft.world.level.material.MapColor;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.matter.source.Ground;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -24,5 +26,14 @@ class OurLandTest {
         assertEquals(Double.POSITIVE_INFINITY, OurLand.open((x, z) -> 0.3 * Math.hypot(x, z)), "a gentle hollow");
         assertEquals(Double.POSITIVE_INFINITY, OurLand.open((x, z) -> x > 5 ? 10 : 0), "one wall");
         assertEquals(Double.POSITIVE_INFINITY, OurLand.open((x, z) -> 8), "under a roof");
+    }
+
+    /** A roof of white concrete has snow's colour on the map: the wave blew a white cloud off it. */
+    @Test
+    void aWhiteRoofFarOffIsNoSnow() {
+        int snow = MapColor.SNOW.id, grass = MapColor.GRASS.id;
+        assertEquals(Ground.TOWN, OurLand.far((x, z) -> Math.hypot(x, z) < 25 ? snow : MapColor.STONE.id, 0, 0));
+        assertEquals(Ground.SNOW, OurLand.far((x, z) -> x % 11 == 5 ? MapColor.PLANT.id : snow, 0, 0), "a snowy wood");
+        assertEquals(Ground.TURF, OurLand.far((x, z) -> x == 0 && z == 0 ? grass : snow, 0, 0));
     }
 }

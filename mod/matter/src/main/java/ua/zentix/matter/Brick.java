@@ -12,6 +12,7 @@ final class Brick {
     final Brick[] child = new Brick[8], near = new Brick[27];
     /** Steps in a row without matter, heat or a source. */
     int idle;
+    float told;
     /** Its matter, as last read, is enough for a shadow that can be seen. Never so before the first reading. */
     boolean shades;
     /** Steps in a row in which its matter had no detail over the parent. */
