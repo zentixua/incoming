@@ -8,6 +8,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
 import net.minecraft.world.level.ChunkPos;
@@ -80,6 +81,11 @@ public abstract class ChunkMarksMixin {
             RuinsAhead.arrived(held);
             VoxyIngest.changed(held, incoming$changed);
         }
+    }
+
+    @Inject(method = "handleForgetLevelChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientChunkCache;drop(Lnet/minecraft/world/level/ChunkPos;)V"))
+    private void incoming$leaving(ClientboundForgetLevelChunkPacket packet, CallbackInfo ci) {
+        VoxyIngest.leaving(level, packet.pos());
     }
 
     @ModifyArg(method = "handleLevelChunkWithLight", at = @At(value = "INVOKE",

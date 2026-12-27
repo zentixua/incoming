@@ -137,7 +137,6 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(NukeRenderer::render);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashMarksMesh::onSection);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashMarksClient::onChunkUnload);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.VoxyIngest::onChunkUnload);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashMarksClient::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(FxLayer::render);
         NeoForge.EVENT_BUS.addListener(FxLayer::debugText);

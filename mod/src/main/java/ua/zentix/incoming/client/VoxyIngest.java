@@ -12,7 +12,6 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
@@ -197,7 +196,7 @@ public final class VoxyIngest {
     @Nullable
     private static ClientLevel heldIn;
 
-    private record Held(BitSet sections, long since) {}
+    private record Held(LevelChunk chunk, BitSet sections, long since) {}
 
     /**
      * A chunk the client holds came again whole with other blocks (render thread): Voxy looks at a held chunk only when it is added or unloaded and where Sodium's section
@@ -213,25 +212,25 @@ public final class VoxyIngest {
         if (sections.isEmpty()) return;
         Held had = HELD.remove(chunk.getPos().toLong());
         if (had != null) sections.or(had.sections);
-        HELD.put(chunk.getPos().toLong(), new Held(sections, chunk.getLevel().getGameTime()));
+        HELD.put(chunk.getPos().toLong(), new Held(chunk, sections, chunk.getLevel().getGameTime()));
     }
 
-    /** A chunk leaves while it waits: now or never, Voxy itself takes a leaving chunk only beside Bobby. */
-    static void onChunkUnload(ChunkEvent.Unload event) {
-        if (HELD.isEmpty() || !(event.getChunk() instanceof LevelChunk chunk) || !(event.getLevel() instanceof ClientLevel level) || level != heldIn) return;
-        Held held = HELD.remove(chunk.getPos().toLong());
-        if (held != null) handOver(level, chunk, held.sections);
+    /**
+     * The server takes a chunk back (render thread, its light still there): if it waits, it goes now, Voxy itself takes a leaving chunk only beside Bobby.
+     * Not NeoForge's unload event: after a jump the old chunks are out of the client's range, and it is not posted for them.
+     */
+    public static void leaving(ClientLevel level, ChunkPos pos) {
+        Held held = level == heldIn ? HELD.remove(pos.toLong()) : null;
+        if (held != null) handOver(level, held.chunk, held.sections);
     }
 
     private static void held(ClientLevel level) {
         for (int sent = 0; sent < HELD_A_TICK && !HELD.isEmpty(); ) {
             long key = HELD.firstLongKey(), waited = level.getGameTime() - HELD.get(key).since;
             if (waited < HELD_WAIT || waited < HELD_WAIT_LIGHT && !level.isLightUpdateQueueEmpty() || taskCount() > HELD_HALT) return;
-            BitSet sections = HELD.removeFirst().sections;
-            LevelChunk chunk = level.getChunkSource().getChunk(ChunkPos.getX(key), ChunkPos.getZ(key), false);
-            if (chunk == null) continue;
-            handOver(level, chunk, sections);
-            sent += sections.cardinality();
+            Held held = HELD.removeFirst();
+            handOver(level, held.chunk, held.sections);
+            sent += held.sections.cardinality();
         }
     }
 
