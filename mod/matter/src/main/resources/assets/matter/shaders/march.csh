@@ -107,7 +107,7 @@ vec3 beside(vec3 sky, vec3 fire, float night) {
 }
 #endif
 float acrossOf(vec3 d, int l) { d = abs(d) / CELL[l]; return 1. / max(d.x, max(d.y, d.z)); }
-const float NEARLY = 2.;
+const float NEARLY = 2.;                                         // the longest piece at the eye, m; farther off one is as long as half its way
 float foot(float t) { return max(t * PIX.z, .002) * 1.2; }        // of the detail's finest lumps on their way in the eighth that begins at t, m
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 // The pixel of this ray, and its place in the frame. Asked for again at the end: what a ray keeps through its loop costs registers all the way.
@@ -199,11 +199,11 @@ void main() {
 #endif
         bool any_ = walk(p, L, 2e-5, b, l, lo, size);
         float te = min(ahead((lo + step(0., d) * size - EYE) / d, t), stop);
+        if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
 #ifndef FRONT
         // the detail's finest waves are chosen once a piece: one that begins at the eye had those of a hand's breadth all its way, and its side stood as an upright edge in the dust
         te = min(te, 1.5 * t + NEARLY); float mid = mix(t, te, j);
 #endif
-        if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
         float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
 #ifndef FRONT
