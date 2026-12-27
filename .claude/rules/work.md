@@ -40,11 +40,11 @@ paths:
   CPU, not wall time (disk waits); the minimum gap is too tight (`ChunkLoadPaceTest`).
 - `ChunkDelivery` sends our in-place writes (`RuinPlan.write`, `ChunkLights.applyInPlace`) to players holding the
   chunk (AT): few positions as section deltas this tick, more (`WHOLE_FROM`; lamps per chunk) as one whole chunk after
-  its light. Each delta costs the client render thread a `setBlock` (Voxy section re-snapshot) plus light propagation.
+  its light: each delta costs the client a `setBlock` (Voxy re-snapshot) plus light.
   Only the latest revision's light fence builds the packet (built at write time it shows new blocks in old light);
   vanilla's light broadcast for the chunk is held meanwhile (`HOLD_LIMIT`). Paced per viewer (`PER_TICK`, vanilla's
-  client chunk budget; `LATE_PER_TICK` after `READY_LIMIT`). Tests:
-  `ChunkDeliveryGameTests`.
+  client chunk budget; `LATE_PER_TICK` after `READY_LIMIT`); far chunks nobody looks at
+  trickle after them. Tests: `ChunkDeliveryGameTests`.
 - `BlockLighting` shares the impact clock, alternating first service after a full world rotation (a last-served queue
   starves holding chunk leases; tick parity locks with even world counts: `light_late_busy`). Recovery checks go to
   vanilla's single, unbudgeted light queue in slices ≤ `LIGHT_SLICE` within one chunk, the next after the last is

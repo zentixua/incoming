@@ -12,6 +12,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import ua.zentix.incoming.registry.ModAttachments;
+import ua.zentix.incoming.strike.CameraLink;
 
 import java.util.ArrayDeque;
 import java.util.Iterator;
@@ -43,7 +44,10 @@ import java.util.List;
  * a tick to each viewer: a wave crossing a city in view readies hundreds of chunks within seconds, up to a hundred in
  * one tick, and the client handles every packet that arrived before its next frame. From {@link #READY_LIMIT} ticks
  * after its first write a chunk may use twice the budget ({@link #LATE_PER_TICK}): pacing then adds only what a late
- * clump needs to spread. A waiting chunk stays in its pending delivery, so its light broadcast stays held and a later
+ * clump needs to spread. A chunk out of sight of all its viewers ({@link #unseen}: to the side or behind, and not near) goes
+ * after those in view, a few a tick, until someone turns to it or {@link #UNSEEN_LIMIT} ticks have passed: over half of what
+ * a wave readies round a player stands behind their back, and the client took it in while it was busiest. The camera of a
+ * third-person view from the front, and of a replay seen from elsewhere, is not known here: there it shows. A waiting chunk stays in its pending delivery, so its light broadcast stays held and a later
  * write still joins it.
  */
 public final class ChunkDelivery {
@@ -81,6 +85,14 @@ public final class ChunkDelivery {
      * so a late clump of fences spreads over a few ticks instead of reaching the client in one.
      */
     public static final int LATE_PER_TICK = 2 * PER_TICK;
+    /** Ticks a ready chunk that no viewer looks at may wait: 2 s, the ruins' acceptance out of view (nuclear-world.md). */
+    public static final int UNSEEN_LIMIT = 40;
+    /** Chunks whose centre is nearer than this to a viewer, blocks, never wait for a look: one walks into them. */
+    static final double NEAR = 48;
+    /** Cosine of the angle from the look beyond which a chunk is out of sight: 75 degrees, a wide field of view (110) and a chunk's own width. */
+    private static final double ASIDE = 0.26;
+    /** A look steeper than this, degrees, sees ground on all sides. */
+    private static final float STEEP = 35;
     /** Whole chunks per viewer and tick in force ({@link #PER_TICK}, late ones twice that; GameTests set less). */
     private static int perTick = PER_TICK;
 
@@ -111,6 +123,8 @@ public final class ChunkDelivery {
         /** Game time its first fence completed (-1: none yet): the wait for the viewers' budget counts from it. */
         private long readySince = -1;
         private boolean holding = true;
+        /** Game time at which it was last found out of its viewers' sight. */
+        private long unseen = Long.MIN_VALUE;
 
         private PendingWhole(LevelChunk chunk, long firstWrite) {
             this.chunk = chunk;
@@ -200,14 +214,26 @@ public final class ChunkDelivery {
     }
 
     /**
-     * Send ready chunks in order while their viewers have budget this tick; a chunk {@link #READY_LIMIT} ticks after its
-     * first write may use twice the budget. A chunk goes to all its viewers at once, charging each.
+     * Send ready chunks in order while their viewers have budget this tick, those in someone's view first; a chunk
+     * {@link #READY_LIMIT} ticks after its first write may use twice the budget. A chunk goes to all its viewers at once,
+     * charging each. Out of sight a few a tick go ({@link #unseenPerTick}), so that little is left for who turns round,
+     * and what has waited {@link #UNSEEN_LIMIT} ticks goes as those in view do.
      */
     private void sendReady(ServerLevel level) {
         if (ready.isEmpty()) return;
-        long now = level.getGameTime();
         Object2IntOpenHashMap<ServerPlayer> spent = new Object2IntOpenHashMap<>();
-        int full = 0, lateFull = 0, players = level.players().size();
+        sendReady(level, spent, false);
+        sendReady(level, spent, true);
+    }
+
+    /** Those in view and, {@code behind}, after them those out of sight. */
+    private void sendReady(ServerLevel level, Object2IntOpenHashMap<ServerPlayer> spent, boolean behind) {
+        long now = level.getGameTime();
+        int full = 0, lateFull = 0, players = level.players().size(), unseen = 0;
+        for (int n : spent.values()) {
+            if (n >= perTick) full++;
+            if (n >= 2 * perTick) lateFull++;
+        }
         for (Iterator<Ready> it = ready.iterator(); it.hasNext(); ) {
             Ready r = it.next();
             PendingWhole pending = wholeWaiting.get(r.key());
@@ -216,10 +242,14 @@ public final class ChunkDelivery {
                 it.remove();
                 continue;
             }
+            // found by the first pass of this tick
+            if (behind && pending.unseen != now) continue;
             long pace = now - pending.readySince;
-            boolean late = now - pending.firstWrite >= READY_LIMIT;
-            // every player in the level used up this entry's budget: skip the lookups
-            if (players > 0 && (late ? lateFull : full) >= players) continue;
+            // what waited out of sight is no late clump until it has waited its turn as well
+            boolean late = behind ? pace >= UNSEEN_LIMIT + READY_LIMIT : now - pending.firstWrite >= READY_LIMIT;
+            // every player in the level used up this entry's budget: skip the lookups (in the first pass the look is still to be asked)
+            if (players > 0 && lateFull >= players || behind && players > 0 && !late && full >= players) continue;
+            if (behind && pace < UNSEEN_LIMIT && unseen >= unseenPerTick()) continue;
             ChunkHolder holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(r.key());
             LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(r.key()), ChunkPos.getZ(r.key()));
             if (chunk != pending.chunk || holder == null) {
@@ -230,8 +260,13 @@ public final class ChunkDelivery {
                 continue;
             }
             List<ServerPlayer> viewers = viewers(holder);
+            if (!behind && !viewers.isEmpty() && unseen(viewers, chunk.getPos())) {
+                pending.unseen = now;
+                continue;
+            }
             boolean within = budget(viewers, spent, perTick);
             if (!within && !(late && budget(viewers, spent, 2 * perTick))) continue;
+            if (behind && pace < UNSEEN_LIMIT) unseen++;
             it.remove();
             wholeWaiting.remove(r.key());
             if (viewers.isEmpty()) continue;
@@ -251,6 +286,28 @@ public final class ChunkDelivery {
             paceMax = Math.max(paceMax, pace);
             if (!within) paceForced++;
         }
+    }
+
+    /** Whole chunks out of sight that go a tick before their limit: a quarter of the budget. */
+    static int unseenPerTick() {
+        return Math.max(1, perTick / 4);
+    }
+
+    /** Whether none of the viewers looks towards the chunk or stands near it. */
+    private static boolean unseen(List<ServerPlayer> viewers, ChunkPos pos) {
+        for (ServerPlayer p : viewers) {
+            // who watches through another's eyes or a weapon's camera looks elsewhere, and a rider's look may be the craft's own
+            if (p.getCamera() != p || p.isPassenger() || CameraLink.current(p).isPresent() || !unseen(pos.getMiddleBlockX() - p.getX(), pos.getMiddleBlockZ() - p.getZ(), p.getYHeadRot(), p.getXRot())) return false;
+        }
+        return true;
+    }
+
+    /** Whether a chunk centred (dx, dz) from a viewer who looks along {@code yaw} and {@code pitch}, degrees, is out of sight. */
+    static boolean unseen(double dx, double dz, float yaw, float pitch) {
+        double away = Math.sqrt(dx * dx + dz * dz);
+        if (away < NEAR || Math.abs(pitch) > STEEP) return false;
+        double a = Math.toRadians(yaw);
+        return -Math.sin(a) * dx + Math.cos(a) * dz < ASIDE * away;
     }
 
     /** Whether every viewer has had fewer than {@code limit} whole chunks this tick. */
