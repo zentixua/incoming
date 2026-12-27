@@ -27,7 +27,7 @@ import ua.zentix.fire.Fires;
 import ua.zentix.fire.inside.Field;
 
 /**
- * All parts at once, for their cost ({@code tools/parts_cost.sh}): charges of 50 kg with 8 kg of fuel, wired so that heat burns, what burns weakens, and what falls carries its fire.
+ * All parts at once, for their cost and their look: charges of 50 kg with 8 kg of fuel, wired so that heat burns, what burns weakens, and what falls carries its fire.
  *
  * @param flats   nine-storey blocks, their corners
  * @param houses  wooden houses, their corners
@@ -120,7 +120,7 @@ record Together(List<BlockPos> flats, List<BlockPos> houses, List<Vec3> charges,
                 else Detonation.of(hit.getLocation(), KG, cause()).on(hit.getDirection().getOpposite(), 0).flying(new Vec3(0, 0, 1), List.of()).fuel(FUEL)
                         .go(level, a -> System.out.println("LAB charge " + one + " " + a));
             }
-            // tools/parts_cost.py reads it
+            // how much of each building is left, for the log
             if (now == (int) (lasts * 20) - 60) for (int i = 0; i < buildings.size(); i++) {
                 var was = buildings.get(i);
                 long left = was.entrySet().stream().filter(b -> level.getBlockState(b.getKey()) == b.getValue()).count();

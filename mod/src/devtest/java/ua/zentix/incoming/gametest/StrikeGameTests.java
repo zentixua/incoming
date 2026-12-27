@@ -61,8 +61,6 @@ import ua.zentix.incoming.guidance.BombDrop;
 import ua.zentix.incoming.guidance.Mission;
 import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.net.C2S;
-import ua.zentix.incoming.nuclear.model.BlastModel;
-import ua.zentix.incoming.nuclear.world.BlockResponse;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.AreaLoader;
@@ -2289,7 +2287,7 @@ public final class StrikeGameTests {
         Vec3[] lastPos = {null};
         String[] last = {""};
         h.onEachTick(() -> {
-            // circles at radius 16 blocks at 0.5 blocks/tick, like a player flying on the stress bench
+            // circles at radius 16 blocks at 0.5 blocks/tick, like a player in flight
             double a = ++tick[0] * 0.5 / 16;
             stand.teleportTo(center.x + 16 * Math.cos(a), center.y, center.z + 16 * Math.sin(a));
             LoiterEntity l = findLoiter(level, id);
@@ -2676,7 +2674,7 @@ public final class StrikeGameTests {
     }
 
     /**
-     * The stress bench credits a blast to its projectile by the damage source ({@code StressDirector.blastBy}), not by
+     * A blast is credited to its projectile by the damage source ({@link BlastSource}), not by
      * place: a warhead near an unready area waits for its loading, and a deferred blast — already after the
      * projectile's cleanup — still carries the same projectile. The test loads the area itself after the tick in which
      * the blast was already waiting (as {@link #blastWaitsForUnreadyChunks}).
@@ -2696,7 +2694,7 @@ public final class StrikeGameTests {
         java.util.function.Consumer<net.neoforged.neoforge.event.level.ExplosionEvent.Start> onBlast = e -> {
             Vec3 c = e.getExplosion().center();
             if (e.getLevel() != level || c.distanceTo(at) > area) return;
-            UUID by = ua.zentix.incoming.stress.StressDirector.blastBy(e.getExplosion());
+            UUID by = BlastSource.blastBy(e.getExplosion());
             if (!rocket.getUUID().equals(by)) foreign.add(by + " at " + c.subtract(at));
             else if (own[0]++ == 0) firstAt[0] = tick[0];
         };
@@ -2714,18 +2712,6 @@ public final class StrikeGameTests {
             h.assertTrue(own[0] == 1, "projectile blasts " + own[0] + " (expecting one charge detonation)");
             h.assertTrue(firstAt[0] > 0, "the projectile's first blast at tick " + firstAt[0] + " — not deferred");
         });
-    }
-
-    /**
-     * Verdict of the stress bench probes (stretch and to-surface): a mod refusal by the wait deadline is “not checked”;
-     * a failed check matters more.
-     */
-    @GameTest(template = "range", batch = "stress_verdict")
-    public static void stressProbeVerdict(GameTestHelper h) {
-        h.assertTrue(ua.zentix.incoming.stress.StressDirector.probeVerdict(List.of(), 0).equals("ok"), "no refusals — ok");
-        h.assertTrue(ua.zentix.incoming.stress.StressDirector.probeVerdict(List.of(), 3).startsWith("not checked"), "refusals — not checked");
-        h.assertTrue(ua.zentix.incoming.stress.StressDirector.probeVerdict(List.of("x"), 3).startsWith("failed"), "a failed check outweighs refusals");
-        h.succeed();
     }
 
     /**
@@ -2810,44 +2796,6 @@ public final class StrikeGameTests {
                 h.assertTrue(Math.abs(miss - expected[i]) < 2, from + " entered the ground at " + String.format(Locale.ROOT, "%.1f", miss)
                         + " blocks from the point, expected " + String.format(Locale.ROOT, "%.1f", expected[i]));
             }
-        });
-    }
-
-    /**
-     * A stress-bench teleport whose player is not in the game (left by the scenario while the teleport waited for the
-     * area) waits for the player's entry and holds the area, rather than skipping the step; the summary releases the
-     * area's ticket that never got its player (the client crashed), and there are no new teleports after it.
-     */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "stress_teleport")
-    public static void stressTeleportWaitsForOfflinePlayer(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        var director = new ua.zentix.incoming.stress.StressDirector(null);
-        BlockPos at = h.absolutePos(new BlockPos(32, 2, 32));
-        director.begin(level.getServer(), "Nobody", level, at.getX(), at.getY(), at.getZ(), 0);
-        h.assertTrue(director.teleportTicketCount() == 1, "area ticket not placed");
-        // the area is ready at once (the teleport's ticket holds it): otherwise the teleport would wait
-        // for the area, not the player
-        int area = ua.zentix.incoming.stress.StressDirector.teleportArea(level.getServer());
-        ChunkPos centre = new ChunkPos(at);
-        for (int dx = -area; dx <= area; dx++)
-            for (int dz = -area; dz <= area; dz++) level.getChunk(centre.x + dx, centre.z + dz);
-        for (int dx = -area; dx <= area; dx++)
-            for (int dz = -area; dz <= area; dz++)
-                h.assertTrue(ua.zentix.incoming.util.Terrain.ready(level, centre.x + dx, centre.z + dz), "area chunk not ready");
-        h.onEachTick(director::runWaits);
-        h.runAfterDelay(40, () -> {
-            int released;
-            try {
-                h.assertTrue(director.teleportTicketCount() == 1, "area released without the player");
-                h.assertTrue(director.problemList().stream().noneMatch(p -> p.contains("step skipped")), "step skipped: " + director.problemList());
-            } finally {
-                released = director.closeTeleports();
-            }
-            h.assertTrue(released == 1, "summary released area tickets " + released);
-            h.assertTrue(director.teleportTicketCount() == 0, "area ticket remained after the summary");
-            director.begin(level.getServer(), "Nobody", level, at.getX(), at.getY(), at.getZ(), 40);
-            h.assertTrue(director.teleportTicketCount() == 0, "teleport started after the summary");
-            h.succeed();
         });
     }
 

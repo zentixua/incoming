@@ -1,6 +1,6 @@
 ---
 name: look
-description: "Work on how an effect looks, moves or sounds: a new effect, a look or sound complaint, matching reference footage or recordings. How to set the target, choose the mechanism and technique, iterate in the dev client and judge in motion."
+description: "Work on how an effect looks, moves or sounds: a new effect, a look or sound complaint, matching reference footage or recordings. How to set the target, choose the mechanism and technique, try it in the running game and judge in motion."
 ---
 
 # Look work
@@ -29,20 +29,11 @@ Name what in the mod or the community already draws the nearest phenomenon (`cli
 against the feature size. If it cannot draw the target, try an alternative briefly and pick by clip and frame cost,
 recording why in the PR. Physics, sound and gameplay read the law, never the drawing.
 
-## Iterate in the dev client
-The live sandbox (skill `sandbox`) comes first; the dev client is for what needs a real map or world.
-The standard modder loop (docs/dev-pipeline.md, section 2): one dev client in a saved world, each change in seconds. It
-runs wherever the agent works, a cloud container included (vanilla on the CPU).
-- `tools/dev_client.sh start <save> --from <world>`; a terrain-dependent defect runs in a copy of that real map.
-- Set the scene with vanilla commands (`tools/dev_client.sh cmd`): `/tp`, `/time set`, `/weather`, the strike; hold a
-  moment with `/tick freeze`, move it with `/tick step <ticks>` (the nuclear show, particles and strike smoke all
-  hold).
-- `tools/dev_client.sh swap` compiles and hot-swaps Java and reloads shaders/textures (F3+T); restart only for
-  registrations, static initializers, packet formats or mixins. Numbers tuned by eye live in the config file.
-  A held burst keeps what was built at its birth: changes there need a new burst.
-- `tools/dev_client.sh shot <name>` for frames; the live sandbox (skill `sandbox`) for any part or strike on flat ground: frames, clips
-  and WAV at exact effect seconds, against another commit too; Mesa harnesses (`tools/see_through_gl.py`) for a shader term alone.
-- A shader pack (`tools/sandbox.sh start shaders`, Photon) is for the final check.
+## Try it in the running game
+One game stays open and each change goes into it (skill `client-runs`). Flat ground, any part or strike: the sandbox (skill `sandbox`). A real map or
+terrain: the dev client in a copy of it. Hold a moment with `/tick freeze`, move it with `/tick step <n>`; a held burst keeps what was built at its birth,
+so a change there needs a new burst. Numbers tuned by eye live in the config file, reread when it changes. A shader term alone: the Mesa harnesses
+(`tools/see_through_gl.py`). Photon beside Iris is the final check.
 
 ## Judge in motion
 - Compare frames at fixed times and a clip beside the reference and the version Artem last saw. Stills don't judge
@@ -53,7 +44,7 @@ runs wherever the agent works, a cloud container included (vanilla on the CPU).
   as good.
 
 ## Sound
-A sandbox WAV (`tools/sandbox.sh shot … --at none`) or a scenario's `audio.wav` beside the state before the change at the same distance;
+A sandbox WAV (`tools/sandbox.sh shot … --at none`) beside the state before the change at the same distance;
 reference: a real recording at a stated distance. Compare loudness over time (`ffmpeg -af ebur128`) and spectrograms
 (`sox … spectrogram`); `tools/audition_sounds.py` for near/far and small speakers. Reach comes from `strike/Hearing`
 and the recording spectra of `tools/build_sounds.py`, never a tuned gain.

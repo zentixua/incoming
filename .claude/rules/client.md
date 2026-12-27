@@ -31,7 +31,7 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   evening. Use `getMaxLocalRawBrightness(pos, FlashEyes.skyDarken(level))`.
 - The client gets only `MOTION_BLOCKING`/`WORLD_SURFACE` heightmaps; client and shared code use `MOTION_BLOCKING`.
 - Under Iris everything drawn before the world's end goes through the shader pack and its fog eats distant visuals:
-  our visuals draw in `AFTER_LEVEL` (check `tools/client_scenario.sh nuke shaders`). There Iris leaves depth writes off
+  our visuals draw in `AFTER_LEVEL` (check with Iris and a pack). There Iris leaves depth writes off
   (`FinalPassRenderer`) and clears respect write masks: enable masks before clearing own buffers, then restore
   (`FarModels`; else atlas depth accumulates and tears distant models).
 - A pack's blending of one buffer (`blend.<program>.<buffer>`) passes the game's cache by: after any particle under Photon OpenGL blends "one, one minus alpha" while the cache says "alpha", and

@@ -15,108 +15,77 @@ team rules in its `.claude/rules/team.md`), the Almighty AI game-master bridge (
 
 ## Which branch
 All work goes to **`main`**, where 4.0.0 is built: Incoming on shared libraries, plus the explosions and fires mods (borders:
-`docs/design/modules.md`). Nothing on `main` publishes itself; a release is a separate step (skill `release`).
-- The released 3.15.2 is kept in `claude/release-3.15`. An urgent fix for its players goes there by PR and is released from
-  there on Artem's word (`release`, "A fix for the released version"); `main` gets the same fix if it still has the fault.
-- A session whose branch began before the merge of 27.12.2026 takes `main` in by a merge commit and reads AGENTS.md again.
+`docs/design/modules.md`). Nothing publishes itself. The released 3.15.2 lives in `claude/release-3.15`: an urgent fix for its players goes
+there (skill `release`) and to `main` if it has the same fault.
 
 ## How we work
-We work like an experienced modding team: Artem sets goals as a player, we decide how and finish the job ourselves.
-These rules are principles with their reasons; apply each where its reason applies, use judgment in cases they do not
-foresee, and skip steps that add nothing. A rule that forces pointless work gets fixed in the same PR.
-- **Artem** (in game ZentixUA) is the author and host. Chat with him in Russian, briefly. Don't control his computer
-  or ask him to test for us; check things ourselves. His ideas are a player's wishes: critique them and propose better
-  ones. Ask him only what team.md reserves for his word; everything else (approach, sizes, look details, order) is
-  ours, recorded in the PR.
-- **Public steps** (GitHub release, version bump for a release, Modrinth, CurseForge, YouTube, replies to players)
-  need Artem's explicit word. A release ships a confident, pleasant-to-play state, not perfection; what does not block
-  it goes to a next-update list, and the polishing patch release after his play-test closes that whole list and his
-  new findings, each with its clean fix. A release with a large diff gets one audit of the whole diff since the last
-  release.
-- **Workflow:** branch → code → checks the change needs → PR (draft at once so CI runs) → one independent review →
-  merge. The owner of a task implements, reviews findings, and merges by squash on green Итог. Commits end
-  with your own agent's `Co-Authored-By:`.
-- **Checks fit the change**, as in any normal team: `./gradlew build` and the touched area's GameTest for code; CI for
-  docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
-  review changed it), with before/after frames or WAV in the PR. The scene bench is for changes that can affect frame
-  cost and defects seen only on the GPU.
-- **The mod is tested by itself, as other mods' authors test theirs.** Everyday work: Incoming alone, on the dev run's own
-  dependencies. Speed and graphics: also with Sodium, then with Sodium, Iris and a shader pack (Photon). Support of another mod
-  (Create, Sable and Aeronautics, Voxy, Distant Horizons…): with that one mod and what it requires, when that support
-  changed. Before a release: the same sets once more. A modpack is no test, not even the last one: a hundred foreign mods share the threads
-  and the card, so its numbers do not say what is ours, and its runs are slow. A mod we do not support is looked at when
-  someone reports a fault of ours with it, first beside that mod alone. A pack takes the finished jar and is checked in
-  its own repository.
-- **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
-  seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
-  silently: Artem sees both.
-- **A look matched to a reference is compared from the whole to the part:** a map of every difference over the whole picture
-  in motion, a few groups of numbers (shape, colour and light, texture, motion), the cause where they part, the eye last.
-  Checking only what we had thought of, on single far frames, passed a fire that was a smooth film and vanished. The
-  measure finds differences, it does not set the bar: someone who has seen the real thing calls ours plausible. So the
-  main things are as in life (order, rough timing, proportions, colours, living motion), plain faults (flicker, vanishing,
-  film, cut edges, plastic) are never let through, every striking difference is cured, one seen only in numbers or on a
-  still is noted and left. A fresh checker who names nothing fake closes it.
-- **Never change look or behaviour nobody asked to change.**
-- **Bugs and play reports:** reproduce the reported symptom (or restate it exactly) before coding, fix the cause, add
-  a regression test. A performance or look defect is measured before it is fixed (`deep-debug` skill). If a few
-  attempts bring no measured progress, stop and find the root cause from the data instead of trying more knobs.
-  Cured means gone where it was seen: a lab whose conditions differ from the game's hides the fault.
-- **Review:** one round by a fresh session at high effort, reading the diff and surrounding code. Serious = player-visible
-  wrong behaviour, crash, data loss, tick or frame budget breach; merge only with none open. Minor findings are fixed
-  without another round.
-- **Effort:** medium by default; high for unknown-cause diagnosis, physics, rendering, performance, concurrency.
-  A subagent call names its model by the task (team.md, Roles: models by difficulty and cost): a built-in
-  `general-purpose` agent without one runs on the session's model; searches and lookups take a cheaper one.
-- **Ready-made first:** mods, libraries, community tools and the mod's own systems before custom code. Foundations other
-  parts build on (rendering paths such as volume smoke, simulation cores, networking) follow the published industry
-  architecture at every depth, mapped in a design document and checked by an independent design review before code. A
-  new required pack mod needs Artem's word.
-- **License** GPL-3.0-only. Any mod may be read or decompiled for reference; code is copied only under compatible
-  licenses (GPL-3.0, MIT, CC0). No foreign GPL code goes into the libraries (`mod/matter`, `mod/effects`): other mods must
-  be able to call them, and their own licence is still to be chosen by Artem.
-- Never delete what your task did not create (worlds, saves, files, worktrees) without Artem's word.
+Like an experienced modding team: Artem sets goals as a player, we decide how and finish the job. Rules are principles with their reasons;
+use judgment where they do not fit, and fix a rule that forces pointless work in the same PR.
+
+**The loop.** The game runs from the sources and stays open; a change goes into it and is looked at within seconds.
+```sh
+cd mod && ./gradlew runClient -PhotSwap -PquickPlay=<save>   # by hand; edited classes: the IDE's "reload changed classes"
+tools/dev_client.sh start <save>                              # the same without a screen: a real map; then cmd, shot, swap, again, probe
+tools/sandbox.sh start                                        # the same on flat ground with scenes: shot a 'blast drone' --at 0.5,2
+```
+Code: hot swap. Textures, models, sounds, shaders: F3+T. Recipes, loot, tags: `/reload` (`swap` does all three). Mixins, registrations, static
+initializers: restart, half a minute. Details: skill `client-runs`; scenes: skill `sandbox`. No jar is built to try a change; the finished
+jar is started in an ordinary game once, before a release.
+
+**Checks fit the change.**
+```sh
+cd mod && ./gradlew --daemon build                            # no warnings, unit tests; never `gradlew --stop` (other sessions' daemons)
+cd mod && ./gradlew runGameTestServer -PgametestOnly=<regex>  # behaviour in a loaded game: the touched area
+cd mod && ./gradlew runScenarioSweep                          # flight; runScenarioRecord records a new baseline, explained in the PR
+python3 tools/logscan.py --since 18:30                        # a log after play
+```
+- What a player sees or hears is looked at once in the running game when done, with before/after frames or WAV in the PR.
+- **The mod is tested by itself,** never in a modpack: alone every day; beside Sodium, then Sodium, Iris and Photon, for speed and graphics; beside
+  a supported mod when its support changed; the same sets once before a release. Another mod is looked at when someone reports a fault with it.
+- **Speed** only for a change that could have touched it: the same scene before and after in one session on Artem's laptop, without a debugger
+  (`dev_client.sh probe`, spark).
+- **Bugs:** reproduce the symptom, name the cause from data, fix the cause, add a regression test (skill `deep-debug`). A few attempts without
+  measured progress: stop and go back to the data.
+- **A look matched to real footage** is compared from the whole to the part, in motion: first a map of all differences, then their cause, the eye
+  last (skill `look`). The bar is that someone who has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic
+  never pass.
+
+**Work and merge.** Branch, code, draft PR, one independent review by a fresh session, squash on green `Итог`. Serious findings (wrong behaviour,
+crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.
+
+**Artem** (in game ZentixUA) is the author and host. Chat in Russian, briefly. Do not control his computer or ask him to test for us. His ideas are
+a player's wishes: critique them, propose better ones. Only what team.md reserves for his word is asked; the rest is ours, recorded in the PR.
+- **Public steps** (releases, stores, YouTube, replies to players) need his explicit word. A release ships a confident, pleasant state; what does
+  not block it goes to the polishing patch after his play-test.
+- **Never change look or behaviour nobody asked to change;** beauty is never traded for FPS silently, he sees both.
+- Never delete what your task did not create (worlds, saves, files, worktrees) without his word.
+
+**The standard way first,** in tools and process as in code: what mod developers commonly use is worked out and proven, ours only where nothing ready exists
+(mods, libraries, community tools, the mod's own systems). Foundations (rendering paths, simulation cores,
+networking) follow published industry architecture, written in a design document and reviewed before code. A new required pack mod needs Artem's word.
+
+**License** GPL-3.0-only. Any mod may be read for reference; code is copied only from GPL-3.0, MIT or CC0. No foreign GPL code in the libraries
+(`mod/matter`, `mod/effects`): their licence is still Artem's to choose.
+
+**Effort:** medium; high for unknown causes, physics, rendering, performance, concurrency. A subagent call names its model by the task (team.md).
 
 ## Writing
-- Everything in the repository is English. English plus Russian, in the same PR, only for what players read: README(.ru).md,
-  `docs/guide` (`/ru`), release notes, store pages (`docs/store`, layout `docs/store/listing.md`), interface
-  (`en_us`/`ru_ru`). A player-visible change updates the guide in both languages.
-- Public text is plain and precise, every claim checked against code; no emoji, advertising or filler. Weapons go by
-  real names (Shahed-136, Lancet, Grad; «Шахед-136», «Ланцет», «Град»), never "Shahed-style".
-- Game terms: a strike's outcome is what the game does (blocks break, mobs and players take damage), never harm to
-  people or to a real place; a real-world source is named only as the source of a game number.
+- Everything in the repository is English; Russian as well, in the same PR, for what players read: README, `docs/guide`, release notes, store pages
+  (`docs/store/listing.md`), interface. A player-visible change updates the guide.
+- Public text is plain and checked against code; no emoji, advertising or filler. Weapons by real names (Shahed-136, Lancet, Grad; «Шахед-136»,
+  «Ланцет», «Град»), never "Shahed-style". A strike's outcome is told as what the game does (blocks break, mobs and players take damage).
 - Texts state the current state, no history (exceptions: `docs/releases/`, `legacy/`).
-- Knowledge has one home: session-wide rules here; one code area's structure and pitfalls in
-  `.claude/rules/<area>.md` (open the rule whose `paths:` covers a file before editing it; project threads and Codex
-  don't load them automatically); procedures in skills (`.claude/skills`: loaded only in sessions and project threads that have this repository; the
-  `incoming` plugin in `.claude/plugins/incoming` holds only hooks, gated to our repositories, because claude.ai loads
-  an account plugin in every project); team and operations in
-  open-skies-friends `.claude/rules/team.md`. A changed fact is rewritten in its home in the same PR. Work from
-  the fresh head of the branch you target (a stale checkout has stale rules).
+- **Few and short instructions.** A fact has one home and is rewritten there, never appended elsewhere: session-wide rules here; an area's structure and
+  pitfalls in `.claude/rules/<area>.md` (open the rule whose `paths:` covers a file before editing it); procedures in `.claude/skills`; team and
+  operations in open-skies-friends `.claude/rules/team.md`. What a capable developer does anyway, or the code already says, is not written.
 
-## Build and run
-Layout, every `tools/` script, CI and Prism paths: `.claude/rules/tools.md`. `mod/`: ModDevGradle 2, NeoForge
-21.1.264, Parchment, Java 21; `src/main` mod, `matter/` and `effects/` the libraries (own Gradle projects, nested jars: `libraries.md`), `explosions/` and `fires/` the mods of the world's explosions and fires over them, `sandbox/` the live sandbox (knows no mod), `src/strikeLab` our strikes in the engine's lab, `src/devtest` GameTest/scenarios/bench (not in the jar), `src/test` unit
-tests, `run/` launch folders (ignored). Artem's playing instance (`tools/paths.py`, `MC_DIR`) supplies
-Create/Sable/Aeronautics for dev runs: never change it, only copies.
-```sh
-export JAVA_HOME=~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/java/java-runtime-delta
-cd mod && ./gradlew --daemon build      # compile (-Xlint:all, no warnings) + unit tests; --daemon only for
-                                       # build/test/compile; never `gradlew --stop` (kills every session's daemons)
-cd mod && ./gradlew runGameTestServer   # GameTest with Create 6.0.10, Sable 2.0.6, Aeronautics 1.3.3;
-                                       # -PgametestOnly=<regex>; without an instance: python3
-                                       # tools/fetch_runtime_mods.py, then -PmcModsDir=run/ci-mods
-cd mod && ./gradlew runScenarioSweep    # flight scenarios (-PscenarioSeeds=N, -PscenarioOnly=)
-cd mod && ./gradlew runScenarioRecord   # rerecord the trajectory baseline; explain shifts in the PR
-tools/dev_client.sh start <save>       # dev client for look work, in the cloud too (client-scenario.md)
-tools/sandbox.sh start; … shot a 'lab together' --at 0.5,2   # the live sandbox: any scene, hot swap (skill sandbox)
-tools/client_scenario.sh nuke          # headless client: screenshots, audio.wav, logs under mod/run/scenario
-tools/stand/run.sh <name> ci:<branch> --packs none --scenes 100   # scene bench (laptop GPU)
-python3 tools/logscan.py [--since 18:30]   # after play: mod errors, strikes, detonations, Sable
-```
-Scripts needing numpy/scipy/soundfile/Pillow declare them PEP 723 style: `uv run tools/<script>.py`; never install
-into system Python. CI checks by changed paths; Итог is the sole required check. Versions: release `X.Y.Z`, then
-`main` is `X.Y.Z-dev`, a test build `X.Y.Z-rc.N`, both with `+<commit>`. Network version = mod version.
+## Layout
+`mod/` (ModDevGradle 2, NeoForge 21.1.264, Parchment, Java 21): `src/main` the mod, `matter/` and `effects/` the libraries (nested jars:
+`libraries.md`), `explosions/` and `fires/` the mods over them, `sandbox/` (knows no mod), `src/strikeLab` our strikes in the engine's lab,
+`src/devtest` GameTest, scenarios and the hands of the dev client (not in the jar), `src/test` unit tests, `run/` launch folders (ignored).
+Other mods in runs are Gradle dependencies (`otherMods` in `build.gradle`). Artem's playing instance is never changed. Scripts, CI: `tools.md`.
+Python with numpy and the like runs as `uv run tools/<script>.py`. Versions: release `X.Y.Z`, then `X.Y.Z-dev`, tests `X.Y.Z-rc.N`, with `+<commit>`;
+network version = mod version.
 
 ## Architecture (`ua.zentix.incoming`)
 Packages: `strike/` orders/launch, `entity/`/`guidance/` flight, `warhead/` explosion, `nuclear/` (design and
@@ -208,32 +177,19 @@ like the best real footage, and the world remembers it.
 - A conflicting mod: its settings or the pack's choice first; its bug goes to its author; a crash without API gets a
   narrow guard with its reason; a fundamental incompatibility is declared in `mods.toml`.
 
-## Environment
-Mods we support: Create 6.0.10, Create Aeronautics 1.3.3 + Sable 2.0.6 (craft are sub-levels with blocks in a distant "plot";
-vanilla explosion breaks them through a Sable mixin), Sodium, Iris with shader packs, Voxy (via Roxy) with LOD Server
-Support, Distant Horizons, Flashback. Server and clients both require the
-mod jar.
+Supported mods: Create 6.0.10, Create Aeronautics 1.3.3 with Sable 2.0.6 (craft are sub-levels with blocks in a distant "plot"), Sodium, Iris with shader
+packs, Voxy (through Roxy) with LOD Server Support, Distant Horizons, Flashback. Server and clients both need the jar.
 
 ## `.claude/rules/` files
-- `tools.md` (paths, `tools/` scripts, CI); `rigs.md` (laptop jobs, GPU lease, isolation, multiplayer, a copy of a
-  player's pack); `gametest.md` (GameTest, flight scenarios); `unit-tests.md`; `client-scenario.md` (client run pitfalls;
-  the live sandbox in the `sandbox` skill, other client runs in `client-runs`, releases in the `release` skill); `trailer.md`.
-- `strike.md` (`strike/`, `target/`: orders, spec, launch, virtual flight, areas, hits, owner attribution);
-  `progress.md` (advancements, statistics); `sides.md` (friend or foe, team mods); `entity.md` (`entity/`, `guidance/`:
-  flight, autopilots, virtual projectile, client entity tracking); `work.md` (tick budget, bulk damage); `warhead.md`
-  (staged blast, glass, crater falls); `defense.md` (air defense); `launcher.md` (fixed launcher, redstone);
-  `claims.md` (claim protection).
-- `nuclear.md` (nuke server side except ruins and fallout); `nuclear-client.md` (fireball, mushroom, `client/nuclear/`);
-  `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player chunk delivery); `nuclear-settle.md` (ruin
-  settling); `ruins-ahead.md` (ruins built before the wave); `grid.md` (blackout, lamps, chunk light).
-- `libraries.md` (the libraries' projects, jars and runs); `destruction.md` (what breaks, falls and lies: laws, running fall, pieces);
-  `blast.md` (explosions: laws, takeover of ordinary ones, look and sound); `fire.md` (fires: the law of burning blocks).
-- `settings.md` (settings kinds, map scale); `server-chunks.md` (chunks, tickets, world exit, entities, ground);
-  `sable.md`; `dh.md` (Distant Horizons/LSS terrain, distant LODs); `voxy.md` (Voxy via Roxy).
-- `client.md` (client ticks, heightmaps, Iris, camera); `client-fx.md` (particles, effects layer, light); `client-views.md`
-  (camera feeds); `client-fx-passes.md` (see-through, half resolution, water decal); `client-bloom.md`; `client-heat.md`;
-  `client-plume.md` (flame, boosters, trail); `client-blast-fx.md`
-  (fire, puffs, water blast, blast family, ejecta, front litter); `client-blast-cloud.md` (fireball law and frames); `client-smoke.md`
-  (thin smoke, launch jet, strikes the client did not see, time); `client-ribbons.md` (ribbon planning, veil); `matter.md` (matter engine: smoke, dust, haze; `mod/matter`, built without Incoming, which only uses it); `matter-blocks.md` (gas cells of blocks for the matter engine); `client-glsl.md` (our GLSL under Veil); `client-models.md`
-  (OBJ); `client-sound.md` (sound laws, OpenAL); `client-sound-blast.md` (sound of explosions: mix, voices, echo); `client-sound-assets.md` (sound files, build_sounds.py);
-  `client-hearing.md` (deafness, ringing); `replay.md` (Flashback).
+Each names its files in `paths:`; open the one that covers what you edit.
+- Work and tools: `tools.md`, `rigs.md` (laptop jobs, the card, isolation, a copy of a player's pack), `client-scenario.md` (client pitfalls, page media),
+  `gametest.md`, `unit-tests.md`, `trailer.md`, `libraries.md`.
+- Strikes: `strike.md`, `entity.md` (flight), `warhead.md`, `defense.md`, `launcher.md`, `sides.md`, `claims.md`, `progress.md`, `settings.md`, `work.md`
+  (tick budget).
+- Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-settle.md`, `ruins-ahead.md`, `fallout.md`,
+  `grid.md` (blackout).
+- What breaks and burns: `blast.md`, `destruction.md`, `fire.md`.
+- World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.
+- Picture: `client.md`, `client-fx.md`, `client-fx-passes.md`, `client-views.md`, `client-bloom.md`, `client-heat.md`, `client-plume.md`, `client-blast-fx.md`,
+  `client-blast-cloud.md`, `client-smoke.md`, `client-ribbons.md`, `matter.md` (smoke, dust, haze), `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
+- Sound: `client-sound.md`, `client-sound-blast.md`, `client-sound-assets.md`, `client-hearing.md`.

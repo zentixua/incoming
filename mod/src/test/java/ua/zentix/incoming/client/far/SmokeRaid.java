@@ -55,7 +55,7 @@ final class SmokeRaid {
         return out;
     }
 
-    /** Stand cameras (tools/stand/scenes.json): outside, 200 m away and 30 m up; from the edge, 120 m and 10 m; inside, in the middle, 4 m. */
+    /** Cameras: outside, 200 m away and 30 m up; from the edge, 120 m and 10 m; inside, in the middle, 4 m. */
     static final Vec3[] EYES = {new Vec3(-200, 30, 0), new Vec3(0, 10, -120), new Vec3(0, 4, 0)};
     static final Vec3[] AIMS = {new Vec3(0, 15, 0), new Vec3(0, 10, 0), new Vec3(100, 20, 0)};
     static final String[] NAMES = {"outside", "from the edge", "inside"};

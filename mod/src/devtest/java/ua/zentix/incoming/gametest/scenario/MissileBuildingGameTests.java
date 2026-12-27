@@ -18,7 +18,7 @@ import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.gametest.StrikeGameTests;
 import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.registry.ModEntities;
-import ua.zentix.incoming.stress.StressDirector;
+import ua.zentix.incoming.gametest.BlastSource;
 import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.target.Target;
 
@@ -171,7 +171,7 @@ public final class MissileBuildingGameTests {
 
         private void onExplosion(ExplosionEvent.Start event) {
             if (event.getLevel() == level && impact == null) {
-                StrikeProjectile p = StressDirector.blastProjectile(event.getExplosion());
+                StrikeProjectile p = BlastSource.blastProjectile(event.getExplosion());
                 if (p != null && id.equals(p.getUUID())) {
                     impact = event.getExplosion().center();
                     impactAge = p.age();

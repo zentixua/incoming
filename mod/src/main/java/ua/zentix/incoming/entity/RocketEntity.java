@@ -253,7 +253,7 @@ public class RocketEntity extends StrikeProjectile {
         if (moved && start != null) resolve(position(), impactAt);
     }
 
-    /** Trajectory time rate: 1 matches world time; less means stretched virtual flight (for the scene bench). */
+    /** Trajectory time rate: 1 matches world time; less means stretched virtual flight. */
     public double timeRate() {
         return rate;
     }

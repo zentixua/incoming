@@ -43,7 +43,7 @@ import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.strike.Waypoints;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.stress.StressDirector;
+import ua.zentix.incoming.gametest.BlastSource;
 import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetTracker;
 import ua.zentix.incoming.util.Local;
@@ -646,7 +646,7 @@ final class ScenarioRun {
     /** What the scenario projectile explosion chose (any: explosion, fireball, secondary) - world blocks nearby, not craft. */
     private void onDetonate(ExplosionEvent.Detonate e) {
         if (e.getLevel() != level) return;
-        UUID by = StressDirector.blastBy(e.getExplosion());
+        UUID by = BlastSource.blastBy(e.getExplosion());
         // collision before arming (crash) - explosion without destroying blocks: it has the list Detonate, but vanilla does not demolish it
         if (by == null || !tracks.containsKey(by) || !e.getExplosion().interactsWithBlocks()) return;
         // the strike's claim queries (crater, collapse, fire, rubble landing) offer candidates, not removals: a crater
@@ -692,7 +692,7 @@ final class ScenarioRun {
     /** The first explosion of a scenario shell is based on the source of damage (neighboring scenarios are far away, but someone else’s explosion will not be counted). */
     private void onBlast(ExplosionEvent.Start e) {
         if (e.getLevel() != level || launchTick < 0) return;
-        UUID by = StressDirector.blastBy(e.getExplosion());
+        UUID by = BlastSource.blastBy(e.getExplosion());
         Track tr = by == null ? null : tracks.get(by);
         // a bomb does not have an explosion when entering the ground: any explosion is an explosion
         if (tr != null) detonated = true;

@@ -29,7 +29,7 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   a pack (or `renderToVanillaDepth`) Voxy copies LODs into vanilla depth, far ones clamped one 24-bit step below 1: such
   a pixel is a LOD, distance from Voxy depth (`pinsWorldDepth`, `PINNED`; else `excludeLodsFromVanillaDepth`). Read
   nearest-texel (mixing on a hill edge invents a distance). Off: `-Dzentix.lodDepth.voxy=false`. Readout: log "Voxy
-  depth for the effects layer", `SCENARIO … depth:`; `tools/client_scenario.sh <scenario> voxy`.
+  depth for the effects layer"; `tools/dev_client.sh start <save> --voxy`.
 
 ## Terrain (`client/map/VoxyTerrain`)
 - LSS's path (`compat/VoxyTerrainProbe`, MIT): `WorldIdentifier.ofEngineNullable` (game thread, ≤ 1/s; null = silent) →
@@ -108,8 +108,6 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   `RuinSettle` writes saved-zone ruins into vanilla chunks; later clients rely on LSS invalidation (test separately).
 - Recovery keeps 65,536 recent coordinates and 4,096 hints (deduplicated, oldest evicted): best effort. A later
   submission cannot cancel a crossing foreign hint. Logout/reset clears both.
-- `lod-buffer` dev scenario (out of the jar): witnesses run outside the producer/reset monitor (`WitnessesTest`), values
-  carry an epoch; `TimedLodBuffer.current` is a snapshot, not a fence; timings are elapsed ns.
 
 ## Geometry OOM
 - `Geometry OOM` in Voxy `AsyncNodeManager` is Voxy's buffer, sized once per join: min(SSBO limit, free VRAM − 1.5 GB),

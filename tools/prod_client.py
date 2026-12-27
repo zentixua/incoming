@@ -6,7 +6,7 @@ world to a separate directory; installs a test mod build with scenarios (./gradl
 Minecraft as Prism does: same libraries from the Prism directory and ForgeWrapper for NeoForge (meta/*.json).
 Client runs inside nested KWin (tools/nested_kwin.sh). Instance, worlds and settings remain unchanged.
 
-  tools/prod_client.py <scenario> [--world "New World (7)"] [--dir mod/run/prod] [--prop incoming.frametimes=true]
+  tools/prod_client.py <scenario> [--world "New World (7)"] [--dir mod/run/prod] [--prop key=value]
   tools/prod_client.py --world "New World (7)" --quickplay [--without-incoming | --incoming-jar F] --seconds 180   (join, A/B, ready jar)
   tools/prod_client.py --server host:port --incoming-jar F --user Dev --dir D   (join an existing multiplayer server)
   tools/prod_client.py commands --no-copy --dir mod/run/film/instance/minecraft --world greenfield-film \
@@ -179,7 +179,7 @@ def main():
     ap.add_argument("--quickplay", action="store_true", help="immediately enter --world using the game (quickPlaySingleplayer)")
     ap.add_argument("--without-incoming", action="store_true", help="host modpack without Incoming (comparison A/B)")
     ap.add_argument("--incoming-jar", help="ready-made jar mod (build CI or release) instead of a test build; no scripts")
-    ap.add_argument("--prop", action="append", default=[], metavar="KEY=VALUE", help="property JVM, for example incoming.frametimes=true")
+    ap.add_argument("--prop", action="append", default=[], metavar="KEY=VALUE", help="property JVM, for example matter.passes=true")
     ap.add_argument("--jvm", action="append", default=[], metavar="ARG",
                     help="argument JVM over the usual ones, for example --jvm=-Xmx12G --jvm=-XX:+UseZGC --jvm=-XX:+ZGenerational")
     ap.add_argument("--seconds", type=int, help="close the client after so many seconds (exit code 143)")

@@ -32,7 +32,7 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   diamonds: the afterburning sheath is 10–1000× brighter.
 - Light (`Sight.light`): glare and veil at any distance; from 0.8 of draw distance the core replaces the plume by
   `FarView.farShare`. The entity appears at the edge of draw distance where fog eats the plume, so the light must not
-  be distance-only (scenario `flame-edge`).
+  be distance-only.
 
 ## Booster
 - Stage thrust over time: `strike/ThrustCurve` (`Airframe.thrust`): rise in 6 ticks, shelf, decline; grain tail burnout

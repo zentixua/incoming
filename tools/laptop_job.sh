@@ -169,7 +169,7 @@ case "${1:-}" in --gpu) mode=gpu; shift ;; --light) mode=light; shift ;; --soft)
 acceptance=; [ -n "$full" ] && [ "${1:-}" = --acceptance ] && { acceptance=1; shift; }
 [ $# -ge 3 ] && [ "$2" = "--" ] || { echo "usage: $0 [--gpu [--wait]|--light|--soft] [--full --acceptance] <name> -- <command …> | --status | --ceiling <mode>" >&2; exit 2; }
 name=$1; shift 2
-# A whole pack is no test of the mod (AGENTS.md) and never the look loop (look skill, "Iterate in the dev client"): the job says it is meant with
+# A whole pack is no test of the mod (AGENTS.md) and never the look loop: the job says it is meant with
 # --acceptance, and each one that starts is counted for its task in the load log (`take` rows)
 if [ -n "$full" ]; then
   if [ -z "$acceptance" ]; then
@@ -208,7 +208,7 @@ if [ "$mode" != gpu ] && no_user_manager; then
 fi
 # service environment contains only what the job needs (service does not inherit shell environment)
 envs=()
-while IFS= read -r line; do envs+=(-E "$line"); done < <(env | grep -E '^(JAVA_HOME|MC_DIR|MODS|INCOMING_[A-Z_]+|DELEGATE_[A-Z_]+|PYTHON_CPU_COUNT|XDG_RUNTIME_DIR|XDG_STATE_HOME)=' || true)
+while IFS= read -r line; do envs+=(-E "$line"); done < <(env | grep -E '^(JAVA_HOME|MC_DIR|INCOMING_[A-Z_]+|DELEGATE_[A-Z_]+|PYTHON_CPU_COUNT|XDG_RUNTIME_DIR|XDG_STATE_HOME)=' || true)
 
 # memory ceiling (_ceiling); OOMPolicy=stop: a kill inside the unit stops the whole job, --account reports it
 oomfile="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/incoming-job-$name-$$.oom"

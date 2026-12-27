@@ -14,20 +14,15 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
 
 ## Paths
 - All game paths live only in `tools/paths.py`. Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/`
-  (PRISM); `instances/Open-Skies/minecraft/` is Artem's playing instance (MC; the folder name only in `paths.py`, read
-  by `build.gradle`, overridden by `MC_DIR`): `mods/` supplies Create/Sable/Aeronautics for dev runs, `logs/latest.log`,
-  `incoming-backup/` holds `deploy.sh` removals; `java/java-runtime-delta` is JDK 21.
-- Mods for runs (`run/*/mods`) are copied from the instance by the `copyRuntimeMods_*` tasks (path `MC_DIR` or the
-  default). Without an instance (cloud, CI): `tools/fetch_runtime_mods.py` (Create/Sable/Aeronautics/Lithium from
-  Modrinth, sha512; the cloud has Java 21 and network to NeoForge/Mojang/Parchment/Modrinth).
+  (PRISM); `instances/Open-Skies/minecraft/` is Artem's playing instance (MC, overridden by `MC_DIR`): only its logs are read, development runs take
+  nothing from it; `java/java-runtime-delta` is JDK 21.
+- Other mods in runs are Gradle dependencies from Modrinth (`otherMods` in `mod/build.gradle`: one line per mod and version).
 - Design docs: `docs/DESIGN-nuke.md`, `docs/design/` (`time.md`, `universal-integration.md` with its status table).
   Player guide `docs/guide/` (`/ru`), store texts `docs/store/` (fields `docs/store/modrinth.json`), media `docs/media/`
   (pixel icon `icon.png`, `incoming.png` wide logo, `banner.jpg`, `hero.webp`, gallery frames), release notes
   `docs/releases/<version>.md`.
 
 ## Scripts worth knowing
-- `deploy.sh`: build → an instance's `mods/` and `dist/` (`--test`, `--dry`, `--jar F` for a CI/release jar); never
-  touches an instance with pack auto-update (packwiz-installer would bring the pack's jar back).
 - `logscan.py`: digest of `logs/latest.log` after play (`--since`); `logtime.py` the shared log-time parser.
 - `check_knowledge.py`: CI job "Знания" (every run), the knowledge layout gate; `test_check_knowledge.py` also tests the
   plugin's `hooks/knowledge.py`. `pr_ci.sh <PR>`: waits for a PR's `Итог` in one background command; a task hanging as
@@ -50,11 +45,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
   night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
-- `stand/` (README there): the scene bench, a wrapper mod without dependency on Incoming (its own MDG project) playing
-  `scenes.json` with any Incoming 3.4.1+ jar. `run.sh` takes the GPU through its own `laptop_job.sh --gpu --wait`:
-  never wrap it in another GPU job (the inner one refuses with 75); `INCOMING_*` variables reach the client; `ci:main`
-  finds no jar when main's head changed only docs (CI builds none): build main's jar and pass its path. `stand.py pr
-  <PR> [--post]`: the pair verdict, status `Стенд сцен`; `stand.py release`: `release` skill.
+- `dev_client.sh probe` (skill `client-runs`): the only measure of speed; `FrameProfile.java` reads what it recorded.
 - `replayscan/` (README there): a Flashback replay analysed by the game into tables (events, paths, visibility, ground
   at explosions) and `replaydb.py` (DuckDB) for video plans; filming plans checked frame by frame
   (`-Dreplayscan.film`). `clips/` (README): moments, filming plans, editing. `replay_payloads.py`: replay bytes per
@@ -71,15 +62,15 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
   (`client-models.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway).
 - Rigs (`rigs.md`): `laptop_job.sh`, `power_mode.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
-  `stress.sh` (load bench), `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; works in the cloud), `stray_clients.sh`,
+  `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; works in the cloud), `stray_clients.sh`,
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`,
   `client_scenario.sh`, `prod_client.py`.
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.
 
 ## CI (`.github/workflows/build.yml`)
-- `Что изменилось` picks checks by changed paths: only `tools/` (except `fetch_runtime_mods.py`, `paths.py`), `docs/`,
+- `Что изменилось` picks checks by changed paths: only `tools/` (except `paths.py`), `docs/`,
   `*.md` build no mod and run no GameTest (`tools/replayscan` has its own build and unit tests, `tools/media` its
-  content tests, `tools/stand` the wrapper build, its unit tests and `test_gate.py`); store pages (`docs/store`,
+  content tests); store pages (`docs/store`,
   `docs/media`, `docs/guide`, README, `.github/scripts`, `publish.yml`) only `test_store*.py`; `mod/`, CI and unknown
   paths get the full check; a manual run (release) runs everything. The mod's checks and changes to `sandbox.sh`,
   `soft_gl.sh` or `gpu_lease.sh` also start "Песочница" (`sandbox.sh check`). The jar is the artifact `incoming-jar`.

@@ -76,8 +76,8 @@ paths:
   comes from the entity or `S2C.FarFlights` (`FarFlight.INTERCEPTOR`); `FarFlight.ended` closes the track so a late
   sample cannot revive it.
 - The motor sound (`client/sound/InterceptorSound`) starts from the track, not the entity, so server-only missiles sound
-  the same; no server launch sound. Tip-over puffs play on the `ArrivalQueue` clock so they leave the drawn nose. Look
-  scenes: `sam-*` in `ProbeScenario`.
+  the same; no server launch sound. Tip-over puffs play on the `ArrivalQueue` clock so they leave the drawn nose. Look scene: the
+  sandbox's `sam`.
 
 ## GameTests
 - No profile cache, so `Sides` finds a team only for an online owner: `SamGameTests.listener` puts a `FakePlayer` into

@@ -1,4 +1,4 @@
-# Check processes (stress.sh, mp_scenario.sh): each server and client has its own session (setsid); stop the entire
+# Check processes (mp_scenario.sh): each server and client has its own session (setsid); stop the entire
 # session. Client wrappers (xvfb-run, nested_kwin.sh → dbus-run-session → kwin_wayland) hold the JVM as a grandchild: kill
 # of the wrapper leaves Minecraft orphaned; terminal Ctrl+C never reaches a JVM in its own session, so rig_stop_all stops it.
 # Source this file; the caller installs traps (rig_trap).

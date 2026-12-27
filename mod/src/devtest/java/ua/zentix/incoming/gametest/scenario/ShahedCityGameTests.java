@@ -13,7 +13,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.gametest.StrikeGameTests;
 import ua.zentix.incoming.registry.ModEntities;
-import ua.zentix.incoming.stress.StressDirector;
+import ua.zentix.incoming.gametest.BlastSource;
 import ua.zentix.incoming.target.Target;
 
 import java.util.function.Consumer;
@@ -49,7 +49,7 @@ public class ShahedCityGameTests {
         drone.seed(0);
         Vec3[] blast = {null};
         Consumer<ExplosionEvent.Start> recorder = e -> {
-            var source = StressDirector.blastProjectile(e.getExplosion());
+            var source = BlastSource.blastProjectile(e.getExplosion());
             if (source != null && drone.getUUID().equals(source.getUUID())) blast[0] = e.getExplosion().center();
         };
         NeoForge.EVENT_BUS.addListener(recorder);

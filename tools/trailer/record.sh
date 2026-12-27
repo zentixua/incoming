@@ -4,7 +4,7 @@
 #   tools/trailer/record.sh [shaders]
 #   shaders — Sodium, Iris and the host shaderpack from the instance (only on a PC with the instance and KWin)
 # Frame size: INCOMING_SIZE (default 1920x1080). Without an instance (cloud), Create/Sable/Aeronautics
-# are downloaded by tools/fetch_runtime_mods.py; the client runs under xvfb-run with software rendering.
+# are downloaded by Gradle; the client runs under xvfb-run with software rendering.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RUN="$ROOT/mod/run/scenario"
@@ -47,21 +47,12 @@ if [ "$FREE_GB" -lt "$NEED_GB" ]; then
   echo "record.sh: ${W}x${H} frames require ~${NEED_GB} GB; ${FREE_GB} GB free in $RUN" >&2
   exit 1
 fi
-MC="$(python3 "$ROOT/tools/paths.py" MC)"
 GRADLE_ARGS=(runClientScenario --console=plain)
-if [ ! -d "$MC/mods" ]; then
-  python3 "$ROOT/tools/fetch_runtime_mods.py"
-  GRADLE_ARGS+=(-PmcModsDir=run/ci-mods)
-fi
+unset INCOMING_BESIDE
 if [ "${1:-}" = shaders ]; then
-  export INCOMING_SHADERS=1
-  PACK="$(sed -n 's/^shaderPack=//p' "$MC/config/iris.properties")"
-  mkdir -p "$RUN/shaderpacks" "$RUN/config"
-  rm -rf "$RUN/shaderpacks/$PACK"
-  cp -r "$MC/shaderpacks/$PACK" "$RUN/shaderpacks/"
-  printf 'enableShaders=true\nshaderPack=%s\ndisableUpdateMessage=true\n' "$PACK" > "$RUN/config/iris.properties"
-else
-  unset INCOMING_SHADERS
+  export INCOMING_BESIDE=sodium,iris
+  mkdir -p "$RUN/config"
+  printf 'enableShaders=true\nshaderPack=Photon.zip\ndisableUpdateMessage=true\n' > "$RUN/config/iris.properties"
 fi
 JDK="$(python3 "$ROOT/tools/paths.py" JAVA)"
 if [ -z "${JAVA_HOME:-}" ] && [ -d "$JDK" ]; then export JAVA_HOME="$JDK"; fi

@@ -310,7 +310,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /**
      * Range exhausted. Waiting outside world for target-area loading spends no range: on slow servers,
-     * generation for spread salvos takes time, so projectiles would vanish without detonation (stress rig: 38 of 41
+     * generation for spread salvos takes time, so projectiles would vanish without detonation (seen: 38 of 41
      * MLRS rockets). Waiting has its own limit — {@link #AREA_WAIT_LIMIT}.
      */
     protected final boolean exhausted() {
@@ -1523,7 +1523,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
      * Next step leaves entity-ticking chunks: leave for outside-world flight at current position
      * (or vanish if unsupported), and copy performs step outside world. Check before step: stepping into a non-ticking
      * chunk would leave projectile in-world without ticks, retaining tickets no one could release — such projectiles
-     * would hang until game exit and hold chunks (stress rig: 81 tickets for 2 projectiles).
+     * would hang until game exit and hold chunks (seen: 81 tickets for 2 projectiles).
      */
     protected final boolean leavesTickingChunks(ServerLevel level, Vec3 next) {
         if (virtual || level.isPositionEntityTicking(BlockPos.containing(next))) return false;

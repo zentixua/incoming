@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A Shahed routed through its own aim point (the scene bench's salvo, {@link ParkedFlightTest}) passes the point and
+ * A Shahed routed through its own aim point (a salvo, {@link ParkedFlightTest}) passes the point and
  * starts its final leg with the aim almost below. Turning from path angle γ to vertical takes R·(1 − sin γ) of
  * horizontal travel (R = v²/a at the dive load): with less horizontal range than that left, the dive would pass over the
  * aim and come down beside it, so the flight flies on and comes back ({@link Autopilot#next}). Every flight hits.

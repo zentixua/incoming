@@ -30,8 +30,8 @@ import java.util.UUID;
  * {@code ServerLevel.shouldTickBlocksAt} and {@code DistanceManager.inEntityTickingRange}). Region tickets
  * ({@code addRegionTicket}) enter both; block entities in a full chunk tick from tick level alone without waiting
  * for neighbors. A target-area beehive releasing a bee reads a still-generating neighboring chunk and loads it
- * synchronously ({@code ServerChunkCache.getChunk}) behind the wave generation queue, stalling the server 2–10 s
- * (scene bench “stall:” line). Vanilla prevents this for entities: entity ticking starts only when the
+ * synchronously ({@code ServerChunkCache.getChunk}) behind the wave generation queue, stalling the server 2–10 s.
+ * Vanilla prevents this for entities: entity ticking starts only when the
  * surrounding 5×5 square is ready ({@code ChunkMap.prepareEntityTickingChunk}).
  * <p>
  * Thus an area uses two tickets. A loading ticket ({@code DistanceManager.addTicket}, loading tracker only) at
@@ -40,7 +40,7 @@ import java.util.UUID;
  * radius-{@code k} square is ready; blocks tick within {@code k − 1}, with ready neighbors, entities within
  * {@code k − 2}, as vanilla would already allow. Once the whole area is ready, only the region ticket remains.
  * <p>
- * Unsuitable (scene bench projectiles wait 60 s in vain): limiting chunks loading, region ticket only once the
+ * Unsuitable (projectiles wait 60 s in vain): limiting chunks loading, region ticket only once the
  * area is ready, or growing rings with level-33 tickets; all change generation order.
  * <p>
  * Each area has its own loading ticket (value is the area itself): vanilla merges identical tickets (type, level,

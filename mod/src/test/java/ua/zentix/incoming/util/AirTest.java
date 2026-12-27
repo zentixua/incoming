@@ -44,22 +44,4 @@ class AirTest {
         assertEquals(295.1, StandardAtmosphere.soundSpeed(12_000), 0.1);
         assertEquals(0.0105, Stability.STANDARD_N, 0.0002);
     }
-
-    /**
-     * The picture and sound look gate ({@code ProbeScenario.air}, client scenario) reads world air by reflection:
-     * the probe class is shared with the 3.4.1 worktree, where air is absent. Renaming here would break its comparison
-     * of scene air against the reference: this test holds the names stable.
-     */
-    @Test
-    void probeReadsTheAirByTheseNames() throws ReflectiveOperationException {
-        Class<?> c = Class.forName("ua.zentix.base.api.Air");
-        Object air = c.getMethod("of", long.class, double.class, double.class, double.class).invoke(null, 10_084L, -1.0, 0.0, 0.0);
-        Object wind = c.getMethod("wind").invoke(air);
-        double speed = (double) c.getMethod("speed", double.class).invoke(air, 73.0);
-        double direction = (double) wind.getClass().getMethod("direction").invoke(wind);
-        double stability = (double) c.getMethod("stability").invoke(air);
-        assertEquals(Air.of(10_084L, -1, 0, 0).speed(73), speed, 1e-12);
-        assertEquals(Wind.at(10_084L).direction(), direction, 1e-12);
-        assertEquals(Air.of(10_084L, -1, 0, 0).stability(), stability, 1e-12);
-    }
 }

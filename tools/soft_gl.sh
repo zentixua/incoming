@@ -2,7 +2,7 @@
 # vanilla clients when no shared GPU slot is free (vanilla_display).
 # Sourced by tools/nested_kwin.sh (KDE laptop) and tools/sandbox.sh, tools/client_scenario.sh (xvfb-run elsewhere:
 # netcup, cloud). Frames match the GPU's for vanilla rendering (same GL 4.6 core pipeline, Mesa conformance);
-# frame and GPU times do not: frame-cost questions go to the GPU (tools/stand, once on the final head).
+# frame and GPU times do not: frame-cost questions go to the GPU (tools/dev_client.sh probe).
 #
 #   soft_gl_env          exports the GL selection, thread and heap limits for the client; the heap
 #                        (INCOMING_CLIENT_HEAP, read by build.gradle) must be exported before `gradlew rigLaunch`
