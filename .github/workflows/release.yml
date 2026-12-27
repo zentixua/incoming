@@ -15,9 +15,11 @@ jobs:
     name: Релиз
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/claude/release-')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Version and notes
         run: python3 tools/release_checks.py preflight
       - uses: actions/setup-java@v5
@@ -25,9 +27,12 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
-      - name: Build, unit tests, GameTest of the mod and of its libraries
+      - name: Build, unit tests, GameTest
         working-directory: mod
-        run: ./gradlew build runGameTestServer runPartsTest runExplosionsTest runFiresTest --console=plain
+        run: ./gradlew build runGameTestServer --console=plain
+      - name: GameTest of the libraries and of the explosions and fires mods
+        working-directory: mod
+        run: ./gradlew --no-parallel runPartsTest runExplosionsTest runFiresTest --console=plain
       - name: Contents of the jar
         run: python3 tools/release_checks.py jar mod/build/libs/incoming-*.jar
       - uses: actions/upload-artifact@v6

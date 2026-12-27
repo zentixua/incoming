@@ -180,7 +180,7 @@ public final class LifecycleGameTests {
      * Server stop: a projectile from the world goes into flight outside the world with the same UUID (it will be saved by {@link VirtualFlights})
      *  and releases the ticket.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "shutdown_park", skyAccess = true, manualOnly = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "shutdown_park", skyAccess = true)
     public static void projectileParksOnShutdown(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 start = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(0, 1, 0);

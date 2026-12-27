@@ -205,7 +205,7 @@ class AutopilotPropertiesTest {
             }
             return "seed " + seed + ": forever";
         }).filter(java.util.Objects::nonNull).toList();
-        assertTrue(failures.size() <= 6, failures.size() + " of 500:\n" + String.join("\n", failures.subList(0, Math.min(15, failures.size()))));
+        assertTrue(failures.size() <= 2, failures.size() + " of 500:\n" + String.join("\n", failures.subList(0, Math.min(15, failures.size()))));
     }
 
     /**

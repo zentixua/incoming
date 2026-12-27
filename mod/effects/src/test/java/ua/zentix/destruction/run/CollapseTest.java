@@ -214,7 +214,7 @@ class CollapseTest {
         for (Stuff of : new Stuff[]{Stuffs.BOARDS, Stuffs.BRICK}) for (int v : new int[]{15, 25, 35, 45, 60}) {
             StringBuilder s = new StringBuilder();
             double most = 0;
-            for (int up = 0; up <= 45; up += 15) for (int seed = 1; seed < (of == Stuffs.BOARDS ? 9 : 3); seed++) {
+            for (int up = 0; up <= 45; up += 15) for (int seed = 1; seed < (of == Stuffs.BOARDS ? 60 : 6); seed++) {
                 Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 2 && z == 0 ? of : Stuff.AIR, 0, 0, 0, 200, 3000, seed);
                 c.open();
                 c.remove(0, 2, 0, (float) (v * Math.cos(Math.toRadians(up))), (float) (v * Math.sin(Math.toRadians(up))), 0, false);
@@ -530,7 +530,7 @@ class CollapseTest {
     @Tag("manual")
     @Test
     void inASalvoEveryBlockFallsOnce() {
-        for (int every : new int[]{7, 13}) for (int seed = 0; seed < 2; seed++) {
+        for (int every : new int[]{7, 13}) for (int seed = 0; seed < 4; seed++) {
             Game g = new Game(Buildings.flats());
             var rnd = new java.util.Random(seed);
             for (int t = 0; t < 120; t++) {

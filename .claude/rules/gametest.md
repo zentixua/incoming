@@ -141,7 +141,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 ## Strike checks
 - `SurfaceGameTests` (batches `surface_<weapon>`, `surface_<weapon>_nearby`, `surface_bomb`) runs the real strike path
   (`Warheads.detonate` with a weapon entity, axis from the spec impact angle; the bomb dropped by a B-2) over seven
-  surfaces against sourced laws and data spread; `grep SURFACEBENCH` in the shard log; each row prints once. Sub-block
+  surfaces against sourced laws and data spread; `grep SURFACEBENCH` in the log; each row prints once. Sub-block
   craters (Lancet, Grad) sum grid strikes with 2σ of random whole-block addition (`lawBlocks`); slabs over void follow
   `BreachModel` (table B-3). Fixed seeds and `blast_crater_seed`: see `warhead.md`.
 - Strike completion is `StrikeWorld.idle()`, not empty `impacts()`: the strike holds its ground until all that fell near it lies.
@@ -162,7 +162,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 
 ## Flight scenarios (`gametest/scenario`)
 - Exact repeat: own grid location, projectile seed (`StrikeProjectile.seed`, test-only; also pins projectile air, since
-  world wind follows game time and shards run batches at different times; the bomb shares its B-2's air via `shareAir`).
+  world wind follows game time and batches run at different times; the bomb shares its B-2's air via `shareAir`).
   Chunk readiness is a function of tickets: `InstantChunks` finishes at tick end everything tickets require and brings
   entity-ticking grants to that state. `ChunkChurn` (each tick takes/releases a distant area and recomputes chunk levels
   before the mod and each entity) guards it: baseline recorded without it (`runScenarioRecord`), checked with it; code

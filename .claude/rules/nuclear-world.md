@@ -145,8 +145,8 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   fires far beyond the law: `ThermalModelTest`). Noise depends only on seed and position (`NuclearWarhead.geometry`;
   `scorchSameForAnySeed`), so every plan kind is equal.
 - `RuinPlanner.scorch` feeds distant DH LODs (`FarLods.scorch`) to `scorchReach`, nearest first; it equals ruins where
-  nothing broke (`scorchWithoutRuinsSameAsRuins`: detonate over the platform's own corner, else light crosses other CI
-  shards). Glass and trees in LODs stand until load.
+  nothing broke (`scorchWithoutRuinsSameAsRuins`: detonate over the platform's own corner, else light crosses other
+  platforms). Glass and trees in LODs stand until load.
 - `ThermalShadow` (DESIGN-nuke §3.4): source is the ball at maximum radius, never `d.burst()` (a surface burst grazes
   every ray). Plans take occluders only from their own window (`Grid.shadow`); terrain beyond is not an occluder
   (approximation, Artem 18.11.2026). Never use a detonation-wide height map: it depends on what was loaded

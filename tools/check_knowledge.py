@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CI gate for the agent knowledge base: AGENTS.md, CLAUDE.md, .claude/rules, the `incoming` plugin.
+"""Checks the agent knowledge base: AGENTS.md, CLAUDE.md, .claude/rules, the `incoming` plugin.
 
 Every agent (claude.ai project threads, Claude Code, Codex) starts from these files, so a structural slip silently
 changes what agents know. Checks:

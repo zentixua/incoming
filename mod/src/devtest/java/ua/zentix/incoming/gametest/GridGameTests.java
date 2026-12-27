@@ -1248,10 +1248,10 @@ public final class GridGameTests {
      *  with contents and the same biomes, the lights are counted by extinguished ones. The light was returned while the chunk is on the disk - it loads
      *  with the same lamps and shines.
      */
-    @GameTest(template = "range", timeoutTicks = 4800, batch = "grid_disk", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 4800, batch = "grid_disk", skyAccess = true, manualOnly = true)
     // outage times are on the grid clock (Blackouts.now, the world clock): with the day stopped it advances at the real
-    // floor and jumps with the time of day, so it parts from game time by however long and how the shard ran before
-    // (CI shard 2/6 of #664: "the block is already bright" with the district dark on the grid clock, manualOnly = true)
+    // floor and jumps with the time of day, so it parts from game time by however long and how the server ran before
+    // (#664: "the block is already bright" with the district dark on the grid clock)
     public static void darkChunkRoundTripsThroughDisk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
