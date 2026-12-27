@@ -333,12 +333,21 @@ public final class MatterEngine {
 
     private static float of(float[] a, int i) { return i < a.length ? a[i] : 0; }
 
+    /**
+     * A cloud that has grown enough for cells twice as large takes them from its foot up, not all at once: its top asks for cells finer by twice this share than its foot. In one step the whole outline went out
+     * by half a cell, and the cloud jerked.
+     */
+    private static final float SWEEP = .13f;
+
+    /** By where a place lies in a cloud, -1 at its foot to 1 at its top, along a slant: rows of bricks are level, and a whole row went at once. */
+    private static float sweep(float dx, float dy, float dz, float r) { return 1 - SWEEP * (1 + clamp((.7f * dy + .5f * dx + .5f * dz) / Math.max(r, 1e-3f), -1, 1)); }
+
     /** The finest cells asked for at a place that lies in such a cloud. */
     private float grain(float x, float y, float z, float slack) {
         float cell = 0;
         for (int i = 0; i < whole.length; i += 5) {
             float dx = x - whole[i], dy = y - whole[i + 1], dz = z - whole[i + 2], far = 1.3f / slack * whole[i + 3];
-            if (dx * dx + dy * dy + dz * dz < far * far) cell = Math.max(cell, whole[i + 4]);
+            if (dx * dx + dy * dy + dz * dz < far * far) cell = Math.max(cell, whole[i + 4] * sweep(dx, dy, dz, whole[i + 3]));
         }
         return cell;
     }
@@ -348,7 +357,7 @@ public final class MatterEngine {
         float cell = Float.MAX_VALUE;
         for (int i = 0; i < thin.length; i += 6) {
             float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack;
-            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * Math.max(Math.min(tight, 1), tight / SPARED) / slack);
+            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) * Math.max(Math.min(tight, 1), tight / SPARED) / slack);
         }
         return cell;
     }
