@@ -183,6 +183,8 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
   matter (`alike.glsl`), or the sky shines round every chip in thick dust. The wide
   window is counted once a ray, a quarter of the pixels, in a pass of its own (`wide.csh`) and only in tiles where matter is near; the join reads it at the four rays around a pixel. Memory
   shared by a group of pixels, to read rays once for all of them, cost a card more than every read it saved: 1.4 ms a frame with no smoke in view (RTX 4060).
+- Far ground seen at a slant ends one ray a tenth of its way further than the next, so rays and pasts belong together there by the height they end at, not by the distance (`ground`, `resolve.csh`).
+  By the distance alone each lone ray of far dust's foot shows as it comes: 125 pixels a frame light up for one frame alone, by the height 4 (lab, `surge blinks=`).
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
 - New pixels start from their neighbours, not from noise.
 - The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface.

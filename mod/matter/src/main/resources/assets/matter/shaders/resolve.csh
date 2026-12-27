@@ -28,10 +28,16 @@ float sceneAt(ivec2 q) {
     vec2 uv = (vec2(q) + .5) / PIX.xy; vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); ivec2 full = textureSize(DIST, 0);
     return min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, normalize(r.xyz / r.w)), REACH);
 }
+// Over far ground a ray ends a tenth of its way further than the one a pixel under it, so by the distance alone no two rays there and no past belonged together, and the foot of far dust
+// blinked with each lone ray. Ends of one height within what a pixel and a half spans are one ground. a, b: the scene's distances; da, db: how far those rays rise a metre
+bool ground(float a, float da, float b, float db) { return max(a, b) < .99 * REACH && abs(a * da - b * db) <= 1.5 * PIX.z * min(a, b); }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, all_ = ivec2(PIX.xy) - 1, low = AREA.xy, hi = AREA.zw - 1; if (any(greaterThan(q, all_))) return;
     uint near = tileOf(q); if ((near & (NEAR | NEAR_OLD)) == 0u) return;      // nothing here, nor in the frame whose picture this one replaces
     if ((near & NEAR) == 0u || any(lessThan(q, low)) || any(greaterThan(q, hi))) { imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(REACH, 0, REACH, 0)); return; }
+    // how much the ray of this pixel rises a metre, and those a pixel right and up of it more
+    vec4 r0 = RAYS * vec4((vec2(q) + .5) / PIX.xy * 2. - 1., 1., 1.); vec3 v0 = r0.xyz / r0.w, vx = RAYS[0].xyz * 2. / PIX.x / r0.w, vy = RAYS[1].xyz * 2. / PIX.y / r0.w; float len = length(v0);
+    vec3 rise = vec3((vx.y - v0.y * dot(v0, vx) / (len * len)) / len, (vy.y - v0.y * dot(v0, vy) / (len * len)) / len, v0.y / len);
     vec4 c = texelFetch(NOW, q, 0), x = texelFetch(AUX, q, 0), m = vec4(0), m2 = vec4(0), soft = vec4(0), m1 = vec4(0); float n = 0., sw = 0., n1 = 0., s1 = 0.; bool own = rayed(q);
     int R = 1 + min(HALF.x, 1), by = max(HALF.x, 1); ivec2 f0 = first(q - R) - q;       // few rays judge the past badly: a wider window on the chessboard
     if (!own) {                                             // of the rays beside, the one whose scene is nearest to this pixel's
@@ -73,7 +79,7 @@ void main() {
     vec4 ws = vec4(0); float wsn = 0., ws1 = 0.;                    // a softer sum for the wide window
     // Along the edge of a far wall the rays of the narrow window differ by all there is, and any past passed: haze that thickens before both came later there than beside it
     for (int j = f0.y; j <= R; j += by) for (int i = f0.x; i <= R; i += by) {
-        ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0); vec2 a = texelFetch(AUX, p, 0).xy; if (!alike(a, v.a, x.xy, c.a)) continue;
+        ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0); vec2 a = texelFetch(AUX, p, 0).xy; if (!alike(a, v.a, x.xy, c.a) && !ground(a.y, rise.z + dot(vec2(p - q), rise.xy), x.y, rise.z)) continue;
         float r2 = float(i * i + j * j), g = later(p, MIX.y, MIX.x) ? 1. : 0.;
         float l = haze > 0. ? together(v, a.x, c, x.x) : 1.;
         if (max(abs(i), abs(j)) <= 2) { float o = mix(1., l, haze), w = o * exp(-.7 * r2); m += o * v; m2 += o * v * v; n += o; soft += w * v; sw += w; m1 += g * o * v; n1 += g * o; s1 += g * w; }
@@ -102,7 +108,7 @@ void main() {
         for (int k = 0; k < 4; k++) {
             ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), all_); vec2 a = texelFetch(WASA, p, 0).xy; vec4 was = texelFetch(WAS, p, 0);
             vec2 g = mix(1. - f, f, vec2(o)); float w = g.x * g.y;
-            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && (near_.x > .7 * min(a.x, x.y) || (a.x < x.y ? was.a - m.a : m.a - was.a) >= HID)) w = 0.;
+            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && !ground(a.x, rise.z + dot(vec2(p - q), rise.xy), x.y, rise.z) && (near_.x > .7 * min(a.x, x.y) || (a.x < x.y ? was.a - m.a : m.a - was.a) >= HID)) w = 0.;
             old += w * was; age += w * a.y; s += w;
         }
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;

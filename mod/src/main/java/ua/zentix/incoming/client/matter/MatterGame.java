@@ -305,7 +305,7 @@ public final class MatterGame {
         add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }
 
-    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); MATTER.reset(); }
+    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); coming = null; comingOf = null; MATTER.reset(); }
 
     /** A jump of the air's clock shorter than this is caught up in place, ticks. */
     private static final long LONG = 1200;
@@ -341,7 +341,9 @@ public final class MatterGame {
         NUCLEAR.values().removeIf(l -> l != level);
         if (level != null) {
             if (ClientFlights.near(400)) MATTER.expect();
-            for (var e : ClientNuclear.approaches().entries()) if (e.head()) { if (coming == null || comingOf != e.path) { comingOf = e.path; coming = coming(level, e.path.geometry()); } MATTER.expect(coming); break; }
+            boolean head = false;
+            for (var e : ClientNuclear.approaches().entries()) if (e.head()) { if (coming == null || comingOf != e.path) { comingOf = e.path; coming = coming(level, e.path.geometry()); } MATTER.expect(coming); head = true; break; }
+            if (!head) { coming = null; comingOf = null; }
         }
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires

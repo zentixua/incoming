@@ -386,9 +386,9 @@ public final class Matter {
     /** One piece more of an engine for the event to come. */
     private void ahead() {
         if (!MatterWarm.over() || !MatterWarm.anew()) return;
-        if (engine != null && ample) { look(); return; }
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         try {
+            if (engine != null && ample) { look(); return; }
             if (engine != null) { ample = engine.stock() && pass.sight(); return; }
             if (room == 0 || bricks != asked()) room();
             if (MatterEngine.stock(room, 1) && pass.stock(1)) { blocks = new GameBlocks(EXACT); engine = new MatterEngine(room, blocks); idle = true; past = false; ample = false; begun.made(true); LOG.info("[matter] made ahead of an event: {} bricks", room); }
@@ -403,14 +403,11 @@ public final class Matter {
         if (foreseen != null && (moved || foreseen != comes || eye.distanceTo(seenFrom) > .1 * eye.distanceTo(at) + 8)) forgo();
         if (moved) engine.grid.forget();
         originX = origin(eye.x); originZ = origin(eye.z);
-        long until = System.nanoTime() + LOOKS; blocks.frame(world, originX, originZ, eye); blocks.await(at.x - originX, at.z - originZ, () -> System.nanoTime() > until); blocks.read();
+        long until = System.nanoTime() + LOOKS; blocks.expects(comes.getFirst().ground); blocks.frame(world, originX, originZ, eye); blocks.await(at.x - originX, at.z - originZ, () -> System.nanoTime() > until); blocks.read();
         if (engine.foreseen() == MatterEngine.Foreseen.DONE) return;
-        MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
-        try {
-            if (foreseen == null) { foreseen = comes; seenFrom = eye; engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ)); }
-            List<Front> fronts = new ArrayList<>(); for (Event s : comes) if (s.source.wave() != null) fronts.add(s.source.wave());
-            engine.foresee(() -> gives(foreseen), fronts, (float) (at.x - originX), (float) (at.z - originZ), comes.getFirst().seed, AHEAD, 2 * LOOKS);
-        } finally { keep.restore(); GL20C.glUseProgram(program); MatterCalls.mark("ahead"); MatterCalls.end(l -> LOG.info("[matter] ahead: {}", l)); }
+        if (foreseen == null) { foreseen = comes; seenFrom = eye; engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ)); }
+        List<Front> fronts = new ArrayList<>(); for (Event s : comes) if (s.source.wave() != null) fronts.add(s.source.wave());
+        engine.foresee(() -> gives(foreseen), fronts, (float) (at.x - originX), (float) (at.z - originZ), comes.getFirst().seed, AHEAD, 2 * LOOKS);
         if (engine.foreseen() == MatterEngine.Foreseen.DONE) LOG.info("[matter] ready ahead of a burst: {} bricks {}, cells {} times coarser", engine.bricksInUse(), java.util.Arrays.toString(engine.bricksByLevel()), engine.tight());
     }
 
@@ -492,7 +489,7 @@ public final class Matter {
     /** What the view's last frame shows of the matter; null: none. */
     public @Nullable Seen seen(MatterView view) { return view.drawn && wants() && view.screen != null ? new Seen(shown, view.screen.front(), view.screen.picture) : null; }
 
-    boolean any() { return !events.isEmpty() || engine != null && (engine.bricksInUse() > 0 || engine.busy()); }
+    boolean any() { return !events.isEmpty() || engine != null && foreseen == null && (engine.bricksInUse() > 0 || engine.busy()); }
 
     private final double[] light = new double[7];
 

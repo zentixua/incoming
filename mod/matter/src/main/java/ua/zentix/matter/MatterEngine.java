@@ -548,9 +548,13 @@ public final class MatterEngine {
         works.go(1, slice, true, this::take);
     }
 
-    /** The burst comes, and its steps take over the bricks there are; {@code all}: it is not that one, or it does not come, and they go. */
+    /**
+     * The burst comes, and its steps take over the bricks there are; {@code all}: it is not that one, or it does not come, and they go. They go too where their cells were still being fitted to the slots:
+     * the step would count only what it asks for itself, never find itself {@link #cramped}, and leave the rest of the burst without bricks.
+     */
     void unforesee(boolean all) {
         if (foreseen == Foreseen.NONE && !(all && empty)) return;
+        all |= foreseen == Foreseen.BEGUN && (tight > 1 || cramped());
         works.drop(); waves.drop(ahead); ahead.clear(); placed = 0; cut = false; counted = -1; foreseen = Foreseen.NONE; empty = true;
         if (all) { empty = false; tight = 1; for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
     }

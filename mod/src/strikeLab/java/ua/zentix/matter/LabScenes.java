@@ -297,6 +297,8 @@ final class LabScenes {
     static void surge(File out, Map<String, String> set) throws Exception {
         int half = 160; LabWorld w = new LabWorld(-half, -2 * half, 2 * half, 2 * half + 32, -16, 48); w.ground = Ground.TURF.dust; java.util.Random z = new java.util.Random(3);
         for (int i = 0; i < f(set, "trees", 90); i++) { int x = z.nextInt(2 * half - 12) - half + 6, y = -z.nextInt(2 * half - 40) - 34, h = 11 + z.nextInt(6); w.box(x, 0, y, x + 1, h - 6, y + 1, 2); w.box(x - 3, h - 7, y - 3, x + 4, h, y + 4, 1); }
+        // uneven ground, slopes up to a third of {@code rough}
+        double rough = f(set, "rough", 0); if (rough > 0) for (int x = -half; x < half; x++) for (int y = -2 * half; y < 32; y++) w.box(x, 0, y, x + 1, (int) Math.round(rough * (1 + Math.sin(x / 7.) * Math.cos(y / 9.))), y + 1, 1);
         // streets of houses with windows, some without a roof, some of their yards a slit wide
         if (f(set, "town", 0) > 0) for (int hx = -half + 4; hx < half - 20; hx += 15) for (int hz = -2 * half + 8; hz < -30; hz += 13) {
             int wx = 9 + z.nextInt(5), wz = 8 + z.nextInt(4), h = 5 + z.nextInt(9); boolean roof = z.nextInt(3) > 0;
@@ -314,6 +316,15 @@ final class LabScenes {
             // and so must a step made ready a piece a frame, whose time may be up in the very source for which no place was left
             e.slice = 100_000; e.begin(dt, List.of(new Release(0, eye, 0, Shape.disc(0, 0, 0, 150, 10), Amounts.matter(5, 10, 2, 0), .5f, 7, w.ground, false))); int frames = 0; while (e.preparing() && frames++ < 20000) e.work(1); boolean ready = !e.preparing(); e.slice = 0; if (ready) e.work(1);
             boolean good = ready && e.bricksInUse() < .9 * e.grid.slots; System.out.printf(Locale.ROOT, "%s: %d bricks of %d in %d frames, cells %.1f times coarser%n", good ? "crowd" : "FAILED crowd", e.bricksInUse(), e.grid.slots, frames, e.tight()); System.exit(good ? 0 : 1);
+        }
+        // far dust over ground seen at a slant, frame after frame: no pixel of its foot may light up or go dark for one frame alone. blinks= so many a frame, of 960 x 540
+        if (set.containsKey("blinks")) {
+            while (e.time() < from - 1.5) e.step(dt, List.of()); double begin = e.time(); Clock clock = new Clock(lab, t -> List.of()); float[] c = {0, eye, 0, 0, eye, -100, 64}, was = null; int[][] seen = new int[3][]; long lone = 0; int judged = 0;
+            for (int k = 0; k < 20; k++) {
+                clock.frame(begin + k / 60., 1 / 60f, dt); int[] now = lab.frame(c, was, k, 1 / 60f, true).getRGB(0, 0, lab.width, lab.height, null, 0, lab.width); was = c; seen[0] = seen[1]; seen[1] = seen[2]; seen[2] = now; if (k < 9) continue; judged++;
+                for (int p = 0; p < now.length; p++) { int b = seen[1][p] >> 8 & 255, o = b - (seen[0][p] >> 8 & 255), q = b - (seen[2][p] >> 8 & 255); if (o * q > 0 && Math.min(Math.abs(o), Math.abs(q)) > 12) lone++; }
+            }
+            double each = (double) lone / judged; boolean good = each <= f(set, "blinks", 20); System.out.printf(Locale.ROOT, "%s: %.0f pixels a frame light up or go dark for one frame alone%n", good ? "foot" : "FAILED foot", each); System.exit(good ? 0 : 1);
         }
         if (set.containsKey("film")) {     // from the saved state on, so many seconds as the game draws them, frame after frame with its past
             LabState.load(e, new File(set.get("film"))); float fps = f(set, "fps", 30), crop = f(set, "crop", 50); double begin = e.time(); Clock clock = new Clock(lab, t -> List.of()); float[] c = {0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, crop}, was = null;
