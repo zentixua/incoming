@@ -57,14 +57,15 @@ public final class WaveFalls {
 
     /**
      * presentation: the blow itself cannot be seen and what it breaks starts so long before the wall of dust, s. In life too the
-     * dust rises behind the front; ours stands right at it and would hide every break.
+     * dust rises behind the front; ours stands right at it and would hide every break. Longer down the wave's way, where the dust hides
+     * the most, and short beside the player, who feels the blow itself.
      */
-    private static final double AHEAD = Double.parseDouble(System.getProperty("incoming.falls.ahead", "0.6"));
+    private static final double AHEAD = Double.parseDouble(System.getProperty("incoming.falls.ahead", "1.1")), BESIDE = .3, WAY = 150;
 
     /** When what stands at this distance breaks, s after the burst. */
-    private static double breaks(Detonation d, double distance) {
-        double comes = d.arrivalTicks(distance) / 20;
-        return comes - Math.min(AHEAD, comes * .3);
+    private static double breaks(Event e, double distance) {
+        double comes = e.d.arrivalTicks(distance) / 20, way = Mth.clamp((e.eye - distance) / WAY, 0, 1);
+        return comes - Math.min(BESIDE + (AHEAD - BESIDE) * way * way * (3 - 2 * way), comes * .45);
     }
 
     /** Pieces ready later than this after their moment are not shown: their house would stand up again, s. */
@@ -95,6 +96,8 @@ public final class WaveFalls {
         final List<Standing> waiting = new ArrayList<>();
         final ConcurrentLinkedQueue<Part> cut = new ConcurrentLinkedQueue<>();
         @Nullable Detonation d;
+        /** How far the player was from the burst at that moment, blocks. */
+        double eye;
         int near, far, late;
 
         Event(Warned at) {
@@ -156,11 +159,12 @@ public final class WaveFalls {
         // unforeseen, or nothing came yet: the chunks sent from now on take the same way, those the wave reaches first go first
         Event e = EVENTS.computeIfAbsent(strike, k -> new Event(WARNED.computeIfAbsent(k, n -> new Warned(BlockPos.containing(b.x, d.groundY(), b.z), b))));
         e.d = d;
+        e.eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(b);
         WARNED.put(strike, e.at);
         double low = b.y - d.groundY();
         e.sweep.burst(Law.of(b, 3200, r -> {
             Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);
-            return new Law.At(breaks(d, r), d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
+            return new Law.At(breaks(e, r), d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
         }));
         e.waiting.sort((x, y) -> Double.compare(x.distance, y.distance));
         Incoming.LOG.info("Wave falls: burst #{}, chunks near {}, far {}; {}", strike, e.near, e.far, e.sweep);
@@ -182,7 +186,7 @@ public final class WaveFalls {
             for (Part p; System.nanoTime() < until && (p = e.cut.poll()) != null; ) {
                 double away = p.cut == null ? distance(e, p.x, p.z) : p.cut.near();
                 // too late: the wave's own chunk is about to come or came
-                boolean late = e.d != null && seconds(e, partial) > breaks(e.d, away) + LATE;
+                boolean late = e.d != null && seconds(e, partial) > breaks(e, away) + LATE;
                 e.waiting.add(new Standing(p, p.cut == null || late ? null : e.sweep.add(p.cut), away));
                 if (late) e.late++;
             }
@@ -219,7 +223,7 @@ public final class WaveFalls {
     }
 
     private static boolean due(ClientLevel level, Event e, Standing s, double now) {
-        return now >= breaks(e.d, s.distance) - (s.part.far == null ? NEAR_LEAD : FAR_LEAD) && change(level, s);
+        return now >= breaks(e, s.distance) - (s.part.far == null ? NEAR_LEAD : FAR_LEAD) && change(level, s);
     }
 
     private static boolean change(ClientLevel level, Standing s) {
@@ -274,7 +278,7 @@ public final class WaveFalls {
             }
             if (RuinsAhead.twin(p.x(), p.z()) == null) {
                 // read in the same frame or the next; dropped there, it is of no use here either
-                if (e.d == null || !(seconds(e, 0) > breaks(e.d, distance(e, p.x(), p.z())))) TODO.add(p);
+                if (e.d == null || !(seconds(e, 0) > breaks(e, distance(e, p.x(), p.z())))) TODO.add(p);
                 continue;
             }
             e.near++;
