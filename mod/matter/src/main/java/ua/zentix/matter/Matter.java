@@ -662,6 +662,8 @@ public final class Matter {
 
     /** The air's time at which the step under way was begun; the moment of this frame, engine time. */
     private double begunAt, moment;
+    /** The moment shown is behind the clock and comes up to it little by little. */
+    private boolean slowly;
 
     /** Whether the solver's solution is to be shown from now on. */
     boolean due() { return !engine.busy() && (past && engine.time() != engine.picture.to() || Pairs.due(moment, engine.picture.to(), engine.time())); }
@@ -811,7 +813,8 @@ public final class Matter {
         }
         // a cloud's first step is late by nature: whole in the burst's own frame it would hold that up
         if (single && !eases && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
-        moment = now - start;
+        double real = now - start; slowly = !EXACT && !past && (eases || slowly && moment < real - 1e-6);
+        moment = slowly ? Pairs.shown(moment, real, engine.picture.to(), 2 * taken, frame) : real;
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given) && s.pent <= Release.NONE);      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
         if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read

@@ -29,7 +29,15 @@ final class Pairs {
     static boolean affords(double credit, double frame, double step) { return credit + GAIN * frame / 2 >= step; }
 
     /** Share of the works of a step of {@code step} s begun at {@code begun} to be done by the end of a frame that shows {@code t}, where it is made up little by little, in whole frames and rather one less, for the credit holds the next back. */
-    static double eased(double t, double frame, double begun, double step) { return (t + frame - begun) / Math.max(Math.floor(step / GAIN / frame + .15), 1) / frame; }
+    static double eased(double t, double frame, double begun, double step) { return !(frame > 0) ? 0 : (t + frame - begun) / Math.max(Math.floor(step / GAIN / frame + .15), 1) / frame; }
+
+    /**
+     * The moment shown while the solver makes up slowly: it goes on from the last one, {@code was}, with every frame, a little faster than time until it is the present one, {@code real}, again.
+     * The present one is further ahead of the last solution, {@code to}, than its velocity may carry it, {@code most}: the picture stood there and leapt with every solution. Ahead of that solution it only keeps time.
+     */
+    static double shown(double was, double real, double to, double most, double frame) {
+        double from = Double.isNaN(to) ? was : Math.min(was, to + most); return Math.min(real, from + (from > to ? 1 : GAIN) * frame);
+    }
 
     /** Whether at {@code t} the step of {@code step} seconds from {@code end} on is due. */
     static boolean begins(double t, double end, double lead) { return end <= t + lead + 1e-6; }
