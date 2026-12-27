@@ -40,6 +40,7 @@ another mod's check of an order is carried out on the next tick: it returns 0 an
 | `/incoming nuke [at <x y z>] [kt [air\|ground]] from <x z>` | ICBM from a chosen ground pad (operator only); no waypoints |
 | `/incoming nuke now [at <x y z>] [kt [air\|ground]]` | detonation at once, without a flight (operators only); the ruins of a city were not prepared during a flight, so houses fall later than the wave passes |
 | `… tag <name>` | at the end of any `nuke` command: name a group of orders |
+| `… prep <seconds>` | after the yield: [preparation](nuke.md#how-to-launch) before the ICBM lifts off, 0–3600 s; without it, by yield |
 
 Without a number: the world's `nuclear.default_yield` (15 kt by default). Without a burst mode: ground burst.
 `air` or `ground` only after the number: `/incoming nuke 15 air` selects an air burst.
@@ -58,7 +59,7 @@ Without a number: the world's `nuclear.default_yield` (15 kt by default). Withou
 | `/incoming radiation [player]`, `radiation clear [players]` | radiation dose, clear radiation (operators only) |
 
 For ordinary players, Grad rockets already in flight and released bombs continue to their targets; nuclear orders
-cannot be recalled, including those waiting for a second key.
+cannot be recalled, including those waiting for a second key; only an ICBM still in preparation can.
 
 A tag is one word of up to 32 letters, digits and `_ - . +`; capital letters count. Any number of orders, from any
 player, may share a tag, and it stays with them after a server restart. `status` returns the number of unfinished

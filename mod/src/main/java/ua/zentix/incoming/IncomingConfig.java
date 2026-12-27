@@ -116,6 +116,7 @@ public final class IncomingConfig {
         public final ModConfigSpec.BooleanValue nukeMobRadiation;
         public final ModConfigSpec.BooleanValue nukeBlackRain;
         public final ModConfigSpec.IntValue nukeFlightTime;
+        public final ModConfigSpec.IntValue nukeLaunchPreparation;
         public final ModConfigSpec.BooleanValue nukeFarZone;
         public final ModConfigSpec.IntValue nukeRuinThreads;
         public final ModConfigSpec.IntValue nukeMaxFires;
@@ -257,6 +258,10 @@ public final class IncomingConfig {
                     .translation("incoming.config.nuke_black_rain").define("black_rain", true);
             nukeFlightTime = b.comment("ICBM flight from launch to detonation, ticks (about 30 minutes in reality). A non-operator strike takes at least 1800 (90 s of alarm).")
                     .translation("incoming.config.nuke_flight_time").defineInRange("flight_time", 1800, 200, 72_000);
+            nukeLaunchPreparation = b.comment("ICBM preparation before lift-off, seconds for each tenfold yield above 15 kt, when the order does not set its own time.",
+                            "110: none up to 15 kt, 90 s at 100 kt, 200 s at 1 Mt. The flight comes after it. 0: launch at once at any yield.")
+                    .translation("incoming.config.nuke_launch_preparation")
+                    .defineInRange("launch_preparation", ua.zentix.incoming.strike.LaunchPreparation.DEFAULT_PER_DECADE, 0, 3600);
             nukeFarZone = b.comment("When players use Distant Horizons: the heavy-damage zone that is not fully generated on disk (the edge of the explored",
                             "world) is generated in the background behind the wave (at most two 5×5 squares at a time), so the ruins are",
                             "visible from afar at once. Off: ruins appear there only when a player gets there.")

@@ -440,11 +440,10 @@ public final class ClientNuclear {
 
     // ---------------------------------------------------------------- packets
 
-    /** ICBM launch; {@code live} excludes replay seeking ({@link ua.zentix.incoming.client.replay.Replay#event}): launch roar only live. */
+    /** ICBM ordered or lifting off (a prepared one comes twice); {@code live} excludes replay seeking ({@link ua.zentix.incoming.client.replay.Replay#event}): launch roar only live. */
     public static void warning(S2C.NukeWarning w, boolean live) {
-        boolean fresh = !WARNINGS.containsKey(w.strikeId());
         WARNINGS.put(w.strikeId(), w);
-        if (fresh && live) NukeSounds.warning(w);
+        if (live) NukeSounds.warning(w);
     }
 
     /** Scheduled strikes cancelled ({@link S2C.NukeCancelled}): their warnings end; detonations and other strikes stay. */

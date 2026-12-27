@@ -46,7 +46,15 @@ off, the panel says so and does not launch.
 
 Existing worlds need no config edit: burst mode is not stored in `incoming-server.toml`. Older versions normally
 omitted AIR from saved designator settings because it was the default, so those designators switch to GROUND after
-updating, even if you selected AIR with the button. A saved `air_burst=true` field still keeps AIR. You can air burst again on the map before launching. ICBMs already scheduled keep their burst mode.
+updating, even if you selected AIR with the button. A saved `air_burst=true` field still keeps AIR. You can select air burst again on the map before launching. ICBMs already scheduled keep their burst mode.
+
+**Launch preparation.** A powerful ICBM does not leave at once. Up to 15 kt it lifts off right away; 100 kt takes a
+minute and a half of preparation, 1 Mt a little over three minutes. The *Preparation* slider on the map sets your own
+time, from none to an hour; the time to the burst beside the launch button counts it in. In a command it is `prep <seconds>`.
+The flight list counts down to lift-off, vapour drifts over the launch site, and a horn sounds there for the last ten seconds.
+Until lift-off, **Call off** on the map cancels the launch and returns the missile. Nobody else is warned before
+lift-off, and the flight after it is as long as ever, so the target has the same time to take cover. The ruins of the
+loaded area are worked out from the moment of the order: the longer the preparation, the smoother the burst.
 
 The ICBM lifts off at the launch site selected on the [map](map.md#launch-site), or behind you if none is selected. Its first stage burns for a minute: the flame and white trail climb into the sky,
 leaning toward the target, until the stage burns out about 20 km up. By default, the strike follows 90 seconds after
@@ -59,7 +67,7 @@ approach.
 
 If the world owner has allowed nuclear weapons for everyone, a player without operator rights needs a second key
 whenever someone else is online: another player within 16 blocks presses `.` within 30 seconds. A bar at the top of the screen shows both of you the time left. With `world.early_warning = true`, every player is told
-about such a launch. With it off, the second-key request still goes to nearby players who can authorize it; there is no automatic launch notice or target alarm. Once ordered, the ordinary launching player cannot recall the nuclear strike, even while it waits for a second key; an operator or the host can
+about such a launch. With it off, the second-key request still goes to nearby players who can authorize it; there is no automatic launch notice or target alarm. Once ordered, the ordinary launching player cannot recall the nuclear strike, even while it waits for a second key, except an ICBM still in preparation; an operator or the host can
 abort it with `/incoming clear`. The non-operator ICBM still flies for at least 90 seconds, and a missile or B-2
 with a nuclear warhead still waits 90 seconds before launch, even with early warning off. The owner keeps their countdown and launch confirmations.
 
