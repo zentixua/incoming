@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Release preflight, store configuration and production jar checks (no game launch)."""
 import argparse
+import hashlib
 import io
 import os
 from pathlib import Path
@@ -40,6 +41,36 @@ def bundled(jar, expected):
             bundled(inner, inside)
 
 
+# What META-INF/CONTENTS.txt says the mod does not do: names from the constants of a class file
+CLOSED = re.compile(rb"java/net/http/|java/net/(?:\w*Socket|\w*URLConnection|InetAddress)|java/nio/channels/\w*SocketChannel|java/lang/Process"
+                    rb"|java/io/ObjectInputStream|sun/misc/Unsafe|java/lang/instrument/|javax/script/|java/util/Base64"
+                    rb"|(?<![A-Za-z])define(?:Hidden)?Class(?![A-Za-z])")
+JOLT = "META-INF/jolt/"
+NATIVE, PACKED = (".so", ".dll", ".dylib"), (".jar", ".zip", ".gz", ".7z", ".xz", ".tar", ".exe", ".bat", ".cmd", ".jnilib")
+
+
+def open_contents(jar, where=""):
+    """The jar, with the jars inside it, holds what META-INF/CONTENTS.txt says and no more."""
+    for name in jar.namelist():
+        low = name.lower()
+        if name.startswith("META-INF/jarjar/") and low.endswith(".jar"):
+            with zipfile.ZipFile(io.BytesIO(jar.read(name))) as inner:
+                open_contents(inner, f"{where}{name}!")
+        elif low.endswith(PACKED) or low.endswith(NATIVE) and not name.startswith(JOLT):
+            raise ValueError(f"Not told in CONTENTS.txt: {where}{name}")
+        elif re.search(r"ua/zentix/(lab|sandbox|hotswap|matter/lab)/", name):
+            raise ValueError(f"Development class in production jar: {where}{name}")
+        elif low.endswith(".class") and not name.startswith(JOLT):
+            found = CLOSED.search(jar.read(name))
+            if found:
+                raise ValueError(f"CONTENTS.txt says the mod does not do it: {found[0].decode()} in {where}{name}")
+    if any(name.startswith(JOLT) for name in jar.namelist()):
+        for line in jar.read(JOLT + "SHA256SUMS.txt").decode().splitlines():
+            total, _, file = line.partition("  ")
+            if "/" in file and not line.startswith("#") and hashlib.sha256(jar.read(JOLT + file)).hexdigest() != total:
+                raise ValueError(f"Changed since it was summed: {where}{JOLT}{file}")
+
+
 def check_jar(path, version=None):
     with zipfile.ZipFile(path) as jar:
         names = jar.namelist()
@@ -48,7 +79,7 @@ def check_jar(path, version=None):
                or re.search(r"ua/zentix/incoming/(gametest|scenario|rig|stress)/", name)]
         if bad:
             raise ValueError(f"Development or source files in production jar: {bad}")
-        for name in ("LICENSE", "META-INF/LICENSE-FastNoiseLite.txt", "META-INF/ASSET-NOTICES.txt",
+        for name in ("LICENSE", "META-INF/LICENSE-FastNoiseLite.txt", "META-INF/ASSET-NOTICES.txt", "META-INF/CONTENTS.txt",
                      "incoming.png", "assets/incoming/sounds/credits.txt"):
             if name not in names:
                 raise ValueError(f"Missing jar resource: {name}")
@@ -64,6 +95,7 @@ def check_jar(path, version=None):
             if "https://freesound.org/s/" in line and "https://creativecommons.org/" not in line:
                 raise ValueError(f"Missing direct sound license URI: {line}")
         bundled(jar, {"zentix_matter": {}, "zentix_effects": {"sable-companion": {}}})
+        open_contents(jar)
     print(f"Production jar contents and metadata: PASS ({Path(path).name})")
 
 

@@ -23,7 +23,7 @@ import time
 import zipfile
 from urllib.request import urlopen
 
-from release_checks import ROOT, check_jar, properties
+from release_checks import ROOT, check_jar, open_contents, properties
 
 
 def wait_for(process, log, pattern, timeout, other=None):
@@ -216,6 +216,9 @@ def smoke(jar, client=False, beside=(), world_of=None):
         raise ValueError("Client smoke runs only in the cloud with LIBGL_ALWAYS_SOFTWARE=true")
     props = properties()
     check_jar(jar, props["mod_version"])
+    for other in beside:
+        with zipfile.ZipFile(other) as opened:
+            open_contents(opened)
     java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if os.environ.get("JAVA_HOME") else "java"
     launch_env = os.environ.copy()
     if Path(java).is_absolute():

@@ -1,12 +1,18 @@
 package ua.zentix.destruction.run;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class PhysicsTest {
     @Test
@@ -24,6 +30,32 @@ class PhysicsTest {
         }
         assertEquals(.42, p.at.y, .05);
         m.close();
+    }
+
+    /** The name of the folder and the texts say the version that is really there. */
+    @Test
+    void namesTheVersionItCarries() throws IOException {
+        assertEquals(System.getProperty("jolt.version"), Physics.VERSION);
+        try (InputStream in = Physics.class.getResourceAsStream("/META-INF/jolt/README.txt")) {
+            assertTrue(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("jolt-jni " + Physics.VERSION));
+        }
+    }
+
+    /** A file cut short or changed since is written anew, a right one is left alone. */
+    @Test
+    void theLibraryOnDiskIsTheOneInTheJar(@TempDir Path folder) throws IOException {
+        Path lib = Physics.library(folder);
+        byte[] whole = Files.readAllBytes(lib);
+        byte[] other = whole.clone();
+        other[other.length / 2] ^= 1;
+        Files.write(lib, other);
+        assertArrayEquals(whole, Files.readAllBytes(Physics.library(folder)));
+        var written = Files.getLastModifiedTime(lib);
+        assertEquals(lib, Physics.library(folder));
+        assertEquals(written, Files.getLastModifiedTime(lib));
+        try (var files = Files.list(lib.getParent())) {
+            assertEquals(1, files.count());
+        }
     }
 
     @Test

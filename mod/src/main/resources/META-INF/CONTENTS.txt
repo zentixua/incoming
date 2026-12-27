@@ -1,0 +1,29 @@
+What is in this file
+====================
+
+Incoming, a mod for Minecraft 1.21.1 (NeoForge). Source of every class: https://github.com/zentixua/incoming (GPL-3.0-only).
+The commit it was built from is in META-INF/MANIFEST.MF. The classes keep their names, nothing is obfuscated or encrypted.
+
+Jars inside (META-INF/jarjar, NeoForge's Jar-in-Jar)
+  zentix_matter    smoke and dust, our library, source in the same repository (mod/matter)
+  zentix_effects   explosions, broken buildings, fires, our library, same repository (mod/effects); inside it
+                   sable-companion (MIT, https://github.com/ryanhcode/sable-companion), the open interface of the mod Sable
+
+Native code
+  Only Jolt Physics, for the falling pieces of buildings: META-INF/jolt inside zentix_effects. Its README.txt tells where it
+  comes from, what is done with it and why; SHA256SUMS.txt compares it with the originals on Maven Central.
+
+Binary data
+  assets/incoming/textures/fx/nukeball.bin   3D texture of the fireball's surface, made in Blender by tools/bake_fx. Little-endian:
+                   int32 width, int32 frames, a float32 for each frame, then uint16 texels. Read as numbers, never run.
+
+What the mod does outside the game's own data
+  Network          nothing: no connections, only Minecraft's own packets between the game's server and players
+  Processes        starts none
+  Files            only in the game folder: the physics library (zentix_effects/), a cache of far terrain beside the client's
+                   other data when LOD Server Support is installed, and the mod's data in the world's folder
+
+Reflection
+  Only to work with optional mods that have no open interface for it: Voxy, Flashback, Iris, Sound Physics Remastered,
+  LambDynamicLights. It reads their state; without the mod it is not used. The game's own closed fields are listed
+  openly in META-INF/accesstransformer.cfg, each with its reason.
