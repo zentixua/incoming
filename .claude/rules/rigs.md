@@ -27,77 +27,28 @@ paths:
 Everyday starts of the game: skill `client-runs`; they call these scripts themselves.
 A long job started by an agent, a waiter in the card's queue too, needs a unit of its own (`systemd-run --user`): the agent's turn takes its children with it.
 
-## Laptop jobs and memory (`tools/laptop_job.sh`)
-- Heavy laptop jobs go through `laptop_job.sh`: its own temporary systemd service (not in the Claude group), the laptop
-  does not sleep (no sleep inhibitor where none is allowed: a server), no queue, everything stopped on exit.
-  TERM/Ctrl+C/HUP on the script, an `ssh -t` link dropping or its systemd-run killed stops the service: the client never
-  outlives the command.
-- Gradle in a job or unit runs `--no-daemon`: a daemon started by an agent's turn dies with that turn, and a build that
-  joined it fails ("daemon disappeared unexpectedly").
-- The command runs in the job's own unit: environment set on an outer systemd-run does not reach it (a script
-  re-invoking itself passes its mode as an argument).
-- Every job has a memory ceiling from measured unit peaks (`--ceiling <mode>`): 10 GB + 4 GB swap; `--full` (a copy of a whole pack,
-  ≈12 GB) 20 GB and only with `--acceptance` (said on purpose: the mod is tested without a pack; refused with 2 without it, counted as a `take` row in the
-  load log); `--soft` heap + 2 GB without swap, `CPUWeight=idle`. Past it the unit stops itself ("memory ceiling …
-  reached"); `INCOMING_JOB_MEM`/`INCOMING_JOB_SWAP` for one job. Full-pack jobs run singly; GPU-free jobs may overlap
-  within 32 GB; fix excess use in code.
-- A `--soft` start is refused (75) when available memory, less the unused ceilings of running CPU clients, cannot hold
-  its ceiling plus a 4 GB reserve; the check holds a lock until the unit exists, so simultaneous starts cannot both pass.
-  Gradle preparation (`rigLaunch`, `swap`) is ordinary build work outside the ceiling.
-- All agent work (missions, delegate runs, jobs, units agents start) shares the user unit `agents.slice`
-  (MemoryMax/MemorySwapMax, no MemoryHigh; laptop-agents sets one ceiling): a job killed because it is full says "agent
-  work memory … is full". Without it systemd-oomd kills the cgroup with most swap, always the Claude desktop app: a
-  `java` started directly from an app session counts as the app, so heavy runs never start directly.
-- Task load: at stop (`ExecStopPost` `laptop_job.sh --account`) the unit's CPU goes to the load log (`cpu` row, task =
-  `DELEGATE_TASK`; job and task names only, never arguments); laptop-agents mission-load sums it.
-- Where systemd is not init (cloud container) a non-GPU job runs as a plain child in its own group: no unit or ceiling,
-  the container's limit is it.
-- `/tmp` is a RAM tmpfs (16 GB): large clones, instance copies and frames go to disk (ignored `mod/run/`), temporary
-  files to `$TMPDIR` (each job's own on disk, removed at stop).
-- The rig runs the tree's `build/classes`: never compile in that tree while it runs (a queued GPU job starts later on
-  whatever is compiled then).
+## Laptop jobs (`tools/laptop_job.sh`)
+- Heavy work on the laptop runs through it: a systemd unit of its own with a memory ceiling, no sleep meanwhile, everything stopped on exit. A `java`
+  started straight from an app's session counts as the app, and running out of memory then kills the Claude app.
+- Ceilings come from measured peaks (the script's header); `--soft` is a CPU client, refused (75) when memory is short. A copy of a whole pack needs
+  `--full --acceptance` and runs alone. Past a ceiling fix the excess in code. All agent work shares `agents.slice`: "agent work memory … is full" means its sum.
+- Gradle in a job runs `--no-daemon`: a daemon started by an agent's turn dies with it. The environment of an outer `systemd-run` does not reach the job.
+- `/tmp` is memory there: clones, copies and frames go to `mod/run/`, temporary files to `$TMPDIR`.
+- The game runs the tree's `build/classes`: while it is open, compile there only through `swap`.
+- In a container without systemd a job is a plain child: no unit, no ceiling.
 
-## GPU lease (`tools/gpu_lease.sh`)
-- One GPU, one session with a picture: a written rule does not stop concurrent GPU jobs and process semaphores (`sem`,
-  `ts`) do not hold the GPU between frames while editing, hence a lease. The owner is the delegated task
-  (`DELEGATE_TASK`), else found by the tree `wt-<S>…`. Running work extends it; without work it expires in 10 min.
-- A client on the GPU holds the client lock (`nested_kwin.sh`). Another session: refusal 75 "GPU held by <owner>
-  (<tree>), since <time>"; a client already running, even the session's own in another tree: 75 "client running on GPU
-  …"; a live nested KWin without the lock (a launch bypassing the lease): busy, since a client outside the lease would
-  displace the leased one. `nested_kwin.sh` refuses a second KWin on the same socket (it would crash the first).
-- `--wait`: a fair FIFO queue (`$LEASE.queue`; without it a waiting `start --wait` can lose the GPU to each newer
-  session in turn): a free GPU goes to the first waiter; without `--wait` a queued free GPU
-  cannot be taken ("waiting: …"); the queue never evicts the holder, an interrupted waiter removes itself. A holder past
-  its turn (`INCOMING_GPU_TURN`, 30 min) with a waiter queues its new takes and yields after `INCOMING_GPU_YIELD` (90 s)
-  without work. At most `INCOMING_GPU_QUEUE_MAX` (2) other sessions wait; a newcomer beyond is refused (75): a driver
-  retries a refused `--wait` job and watches the client job itself, never only its server.
-- Every measurement on the laptop is taken in the balanced power mode (the white light, Artem's rule): the quiet mode cuts
-  the card from 80 to 50 W silently, and numbers of two modes do not compare. `laptop_job.sh --gpu` sets it, says the mode and the card's
-  limit at start and end (write both beside the number) and puts Artem's own mode back; "do not count" in its output
-  voids the run. A runner past `laptop_job.sh` calls `tools/power_mode.sh begin|check|end` itself.
-- `laptop_job.sh --gpu` waits until Artem's game is closed; his game starting during the job (polled every second)
-  stops it: "Artem's game started at T: job stopped", exit 75. `artem_playing` is java in his instance's folder or in
-  the Prism group, never a command-line match.
-- Shared slots (`gpu_slot_take`, `INCOMING_GPU_SLOTS` 3, `$LEASE.slot<N>` locks plus a shared hold of the client lock,
-  so the kernel refuses any exclusive client beside them): vanilla clients side by side, never while the lease is held
-  or queued for, never waiting (busy admission falls back to the CPU). The exclusive side sees slot holders as busy and
-  waits for them: a measurement never shares the GPU. A shared client stops with its whole process group when Artem's
-  game starts (75, slot freed; a restart lands on the CPU); a CPU client keeps running.
-- A nested KWin on a `wayland-incoming-soft-…` socket is a CPU session, not a GPU client: the socket name is how the
-  lease tells them apart (kwin_wayland has file capabilities, its environment is unreadable). Units and sockets carry
-  `tree_id` (tree name cut to 40 bytes and a path hash).
-- On the laptop a CPU client takes Mesa's GLX (`__GLX_VENDOR_LIBRARY_NAME=mesa`): GLVND otherwise hands it the NVIDIA
-  vendor Xwayland names, and NVIDIA ignores `LIBGL_ALWAYS_SOFTWARE`.
-- While a client holds the lock, each renewal appends a `gpu` row (utilization) billed to its `DELEGATE_TASK` to the
-  load log (`DELEGATE_LOAD_LOG`, default `~/.local/state/delegate/load.tsv`). Test: `test_gpu_lease.sh`; review
-  probes kept as regression tests: `tools/probes/`.
-- A lost GPU (the NVIDIA driver stops answering under load: `NV_ERR_RESET_REQUIRED` in the kernel log, `nvidia-smi`
-  fails) recovers only by reboot, and further clients on it freeze the screen (the dGPU drives the panel). New GPU
-  clients check it (`gpu_lost` in `gpu_lease.sh`) and stop with 69
-  (callers keep the code): tell the lead, no retry before Artem reboots; other work goes on.
-- A fault of the card (`NVRM: Xid` in the kernel log) during a `laptop_job.sh --gpu` job stops that job at once: "the card failed: …", exit 69. It is
-  no reason to stop the work or ask Artem (he knows this card fails): if `nvidia-smi` answers, let it cool and run again, noting the fault beside
-  the numbers; if the GPU is lost, tell him it needs a reboot and go on with what needs no card.
+## The card (`tools/gpu_lease.sh`)
+- One owner at a time for work that needs the card alone; the owner is the task (`DELEGATE_TASK`) or the tree. Held by another: exit 75; `--wait` joins a fair
+  queue (at most two waiters). Without work the lease ends in 10 min; `release` gives it back at once.
+- Vanilla clients share the card in three slots while nobody holds or awaits the lease, else they draw on the CPU; they never queue.
+- Artem's game wins: a card job waits until it is closed and stops when it starts. It is recognised by java in his instance's folder or the Prism group, never by
+  a command line.
+- **Every number is taken in the balanced power mode** (Artem's rule): the quiet mode cuts the card from 80 to 50 W silently. `laptop_job.sh --gpu` sets it, prints
+  mode and limit at start and end (write both beside the number) and puts his mode back; "do not count" voids the run.
+- The laptop's CPU client takes Mesa's GLX (`__GLX_VENDOR_LIBRARY_NAME=mesa`): NVIDIA's ignores `LIBGL_ALWAYS_SOFTWARE`.
+- **A fault of the card** (`NVRM: Xid`) stops the job with 69. If `nvidia-smi` answers, let it cool and run again, the fault noted beside the numbers. A lost card
+  (`NV_ERR_RESET_REQUIRED`, `nvidia-smi` fails) comes back only by a reboot, and further clients freeze the screen: tell Artem, go on with what needs no card.
+- `test_gpu_lease.sh` runs the probes in `tools/probes/`.
 
 ## Isolation
 - Test servers listen on loopback only (`server-ip=127.0.0.1`, free port from `tools/free_port.py`): scanners find a

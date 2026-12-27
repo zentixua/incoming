@@ -4,7 +4,7 @@
 #   tools/trailer/record.sh [shaders]
 #   shaders — Sodium, Iris and the host shaderpack from the instance (only on a PC with the instance and KWin)
 # Frame size: INCOMING_SIZE (default 1920x1080). Without an instance (cloud), Create/Sable/Aeronautics
-# are downloaded by tools/fetch_runtime_mods.py; the client runs under xvfb-run with software rendering.
+# are downloaded by Gradle; the client runs under xvfb-run with software rendering.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RUN="$ROOT/mod/run/scenario"
