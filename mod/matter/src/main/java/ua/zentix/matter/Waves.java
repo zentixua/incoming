@@ -28,7 +28,7 @@ final class Waves {
     /** A piece of a wave's map: its place in it, and when the front first touches it and leaves its last corner. */
     private record Piece(int i, int j, double from, double until) {}
 
-    private static final class Wave {
+    static final class Wave {
         final Front law; final float x, z, outer, cell, uneven;
         /** Its age is {@code age} at engine time {@code since} and goes on {@code rate} s a second. */
         double age, since, rate = 1;
@@ -113,6 +113,9 @@ final class Waves {
         upload(course, 0, 0, NODES, 2, layer, c);
         Wave w = new Wave(law, x, z, now, age, uneven, seed, layer, wide ? LARGE : SIDE); waves.add(w); return w;
     }
+
+    /** These are gone, and what was asked of the blocks for a step is begun anew. */
+    void drop(List<Wave> gone) { for (Wave w : gone) if (waves.remove(w)) { w.over = true; taken[w.layer] = false; } roomed = celled = 0; }
 
     /** Sets the pace at which the wave reaches age {@code until} over the {@code dt} s from engine time {@code from}. */
     void steer(Object wave, double from, float dt, double until) { Wave w = (Wave) wave; w.age = w.ageAt(from); w.since = from; w.rate = Math.max((until - w.age) / dt, 0); }
