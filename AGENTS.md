@@ -43,8 +43,15 @@ foresee, and skip steps that add nothing. A rule that forces pointless work gets
   with your own agent's `Co-Authored-By:`.
 - **Checks fit the change**, as in any normal team: `./gradlew build` and the touched area's GameTest for code; CI for
   docs. A change players can see or hear is looked at in the dev client or sandbox once when it is done (again only if
-  review changed it), with before/after frames or WAV in the PR. Whole-pack takes and the scene bench are
-  for changes that can affect frame cost and defects seen only on the GPU.
+  review changed it), with before/after frames or WAV in the PR. The scene bench is for changes that can affect frame
+  cost and defects seen only on the GPU.
+- **The mod is tested by itself, as other mods' authors test theirs.** Everyday work: Incoming alone, on the dev run's own
+  dependencies. Speed and graphics: with Sodium, then also with Iris and a shader pack (Photon). Support of another mod
+  (Create, Sable and Aeronautics, Voxy, Distant Horizons…): with that one mod, when that support changed. Before a
+  release: the same sets once more. A modpack is no test, not even the last one: a hundred foreign mods share the threads
+  and the card, so its numbers do not say what is ours, and its runs are slow. A mod we do not support is looked at when
+  someone reports a fault of ours with it, first beside that mod alone. A pack takes the finished jar and is checked in
+  its own repository.
 - **Judged by eye or ear means the live sandbox** (`tools/sandbox.sh`, skill `sandbox`): one running game, code swapped in
   seconds, so an attempt costs a look and not a restart. A brief for such work says so. Beauty is never traded for FPS
   silently: Artem sees both.
@@ -197,14 +204,14 @@ like the best real footage, and the world remembers it.
   narrow guard with its reason; a fundamental incompatibility is declared in `mods.toml`.
 
 ## Environment
-Key mods: Create 6.0.10, Create Aeronautics 1.3.3 + Sable 2.0.6 (craft are sub-levels with blocks in a distant "plot";
-vanilla explosion breaks them through a Sable mixin), Sodium, host Iris with shaders, Voxy (via Roxy) with LOD Server
-Support (Distant Horizons is not in the pack; its support stays an optional `compat/` path), Flashback, Essential. Server and clients both require the
+Mods we support: Create 6.0.10, Create Aeronautics 1.3.3 + Sable 2.0.6 (craft are sub-levels with blocks in a distant "plot";
+vanilla explosion breaks them through a Sable mixin), Sodium, Iris with shader packs, Voxy (via Roxy) with LOD Server
+Support, Distant Horizons, Flashback. Server and clients both require the
 mod jar.
 
 ## `.claude/rules/` files
-- `tools.md` (paths, `tools/` scripts, CI); `rigs.md` (laptop jobs, GPU lease, isolation, multiplayer, full-pack
-  client); `gametest.md` (GameTest, flight scenarios); `unit-tests.md`; `client-scenario.md` (client run pitfalls;
+- `tools.md` (paths, `tools/` scripts, CI); `rigs.md` (laptop jobs, GPU lease, isolation, multiplayer, a copy of a
+  player's pack); `gametest.md` (GameTest, flight scenarios); `unit-tests.md`; `client-scenario.md` (client run pitfalls;
   the live sandbox in the `sandbox` skill, other client runs in `client-runs`, releases in the `release` skill); `trailer.md`.
 - `strike.md` (`strike/`, `target/`: orders, spec, launch, virtual flight, areas, hits, owner attribution);
   `progress.md` (advancements, statistics); `sides.md` (friend or foe, team mods); `entity.md` (`entity/`, `guidance/`:

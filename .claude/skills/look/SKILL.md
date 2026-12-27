@@ -43,7 +43,7 @@ runs wherever the agent works, a cloud container included (vanilla on the CPU).
   A held burst keeps what was built at its birth: changes there need a new burst.
 - `tools/dev_client.sh shot <name>` for frames; the live sandbox (skill `sandbox`) for any part or strike on flat ground: frames, clips
   and WAV at exact effect seconds, against another commit too; Mesa harnesses (`tools/see_through_gl.py`) for a shader term alone.
-- Shader packs and whole-pack takes (`laptop_job.sh --full --acceptance`) are for the final check.
+- A shader pack (Sodium, Iris and Photon beside ours, nothing else) is for the final check.
 
 ## Judge in motion
 - Compare frames at fixed times and a clip beside the reference and the version Artem last saw. Stills don't judge

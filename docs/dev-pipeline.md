@@ -44,8 +44,8 @@ saved test world and each change goes into it in seconds.
 keyboard the game never sees, so the commands, F3+T, F2 and F1 go in as files a devtest listener reads
 ([client-runs skill](../.claude/skills/client-runs/SKILL.md), "Dev client").
 `tools/sandbox.sh` adds what the loop lacks: frames and WAV at exact effect seconds, repeated against `main`.
-`tools/client_scenario.sh` runs scripted client scenarios. A whole-pack client is for the final acceptance set
-only (`tools/laptop_job.sh --full --acceptance`).
+`tools/client_scenario.sh` runs scripted client scenarios. None of them loads a modpack: which mods stand
+beside ours is in AGENTS.md, "The mod is tested by itself".
 
 Sources: [ModDevGradle](https://docs.neoforged.net/toolchain/docs/plugins/mdg/),
 [Quick Play](https://minecraft.wiki/w/Quick_Play),
@@ -92,7 +92,7 @@ lease when finished. CPU clients take no lease; `soft_gl.sh` admits one only whi
 not open a desktop window or host audio; use the provided wrappers, as described in
 [rigs.md](../.claude/rules/rigs.md).
 
-Full-pack recording is reserved for checks that need the full pack, rather than every visual edit. Flashback
+A copy of a whole pack (`tools/prod_client.py`) is started only to repeat a fault reported from it. Flashback
 can reproduce a recorded moment, but seeking must preserve the replay event rules in
 [replay.md](../.claude/rules/replay.md).
 

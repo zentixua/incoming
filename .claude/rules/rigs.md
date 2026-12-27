@@ -24,7 +24,7 @@ paths:
   - "mod/src/devtest/java/ua/zentix/incoming/stress/**"
 ---
 
-# Rigs: laptop jobs, GPU lease, isolation, multiplayer, full-pack client
+# Rigs: laptop jobs, GPU lease, isolation, multiplayer, a copy of a player's pack
 
 Commands and catalogs: skill `client-runs`.
 
@@ -37,8 +37,8 @@ Commands and catalogs: skill `client-runs`.
   joined it fails ("daemon disappeared unexpectedly").
 - The command runs in the job's own unit: environment set on an outer systemd-run does not reach it (a script
   re-invoking itself passes its mode as an argument).
-- Every job has a memory ceiling from measured unit peaks (`--ceiling <mode>`): 10 GB + 4 GB swap; `--full` (whole pack,
-  ≈12 GB) 20 GB and only with `--acceptance` (a final take; refused with 2 without it, counted as a `take` row in the
+- Every job has a memory ceiling from measured unit peaks (`--ceiling <mode>`): 10 GB + 4 GB swap; `--full` (a copy of a whole pack,
+  ≈12 GB) 20 GB and only with `--acceptance` (said on purpose: the mod is tested without a pack; refused with 2 without it, counted as a `take` row in the
   load log); `--soft` heap + 2 GB without swap, `CPUWeight=idle`. Past it the unit stops itself ("memory ceiling …
   reached"); `INCOMING_JOB_MEM`/`INCOMING_JOB_SWAP` for one job. Full-pack jobs run singly; GPU-free jobs may overlap
   within 32 GB; fix excess use in code.
@@ -147,7 +147,8 @@ Commands and catalogs: skill `client-runs`.
 - Tooling-test fake processes (a pretend `java`) are `#!/bin/bash` scripts of that name; a copy of `sleep` fails on
   GitHub runners (multicall coreutils: "unknown program 'java'").
 
-## Full-pack client (`tools/prod_client.py`)
+## A copy of a player's pack (`tools/prod_client.py`)
+Only to repeat a fault reported from a pack (AGENTS.md, "The mod is tested by itself").
 - The host pack (zentixua/open-skies-friends, with Sinytra Connector) does not start in a Gradle run (Connector needs
   the launcher file layout: "Could not determine clean minecraft artifact path"). `prod_client.py` uses Prism's
   libraries and ForgeWrapper with an instance copy in `mod/run/prod`. Each take overwrites `logs/run.jfr` and `gc.log`:
