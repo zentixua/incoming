@@ -179,7 +179,7 @@ public final class HiddenLaunchGameTests {
         ServerActions.Aim aim = new ServerActions.Aim(new Target.Ground(at.add(0, 0, 120)), at.add(0, 0, 120), null);
         Loadout icbm = new Loadout(WeaponType.NUKE, 1, 0, TargetMode.LOOK, "", Loadout.Nuke.DEFAULT);
         h.assertTrue(NuclearKeys.order(owner.player, online, icbm, aim, Waypoints.NONE, null), "ICBM key order failed");
-        h.assertTrue(other.player.last("incoming.nuke.key.prompt") != null, "second-key consent was hidden with warnings");
+        h.assertTrue(NuclearKeys.get(h.getLevel()).asks(other.player), "second-key consent was hidden with warnings");
         h.assertTrue(NuclearKeys.confirm(other.player, online), "ICBM key failed");
         h.assertTrue((other.player.last("incoming.nuke.launch_detected") != null) == enabled, "ICBM detected line policy");
         h.assertTrue((far.sounds > 0) == enabled, "ICBM detected sound policy");

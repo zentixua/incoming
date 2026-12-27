@@ -63,6 +63,7 @@ public final class IncomingNetwork {
         r.playToClient(S2C.Intercept.TYPE, S2C.Intercept.CODEC, (p, ctx) -> ClientHooks.get().intercept(p));
         r.playToClient(S2C.RadarScope.TYPE, S2C.RadarScope.CODEC, (p, ctx) -> ClientHooks.get().radarScope(p));
 
+        r.playToClient(S2C.SecondKey.TYPE, S2C.SecondKey.CODEC, (p, ctx) -> ClientHooks.get().secondKey(p));
         r.playToClient(S2C.NuclearReview.TYPE, S2C.NuclearReview.CODEC, (p, ctx) -> ClientHooks.get().nuclearReview(p));
         r.playToServer(C2S.Ear.TYPE, C2S.Ear.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof net.minecraft.server.level.ServerPlayer player) ua.zentix.incoming.nuclear.radiation.Ears.told(player, p.state());

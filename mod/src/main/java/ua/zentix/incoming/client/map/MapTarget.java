@@ -26,6 +26,8 @@ public final class MapTarget {
     private static ResourceKey<Level> dimension;
     @Nullable
     private static Place point;
+    /** The point is where the player was looking when the map opened, not their own pick ({@link #suggest}). */
+    private static boolean suggested;
     /** Waypoints in flight order, at most {@link Waypoints#MAX}. */
     private static final List<Place> route = new ArrayList<>();
     /** Launch site; null means launch near the shooter. */
@@ -37,6 +39,14 @@ public final class MapTarget {
     public static void set(ClientLevel level, Place point) {
         bind(level);
         MapTarget.point = point;
+        suggested = false;
+    }
+
+    /** The map opens on what the player looks at: takes the place of nothing or of the last such look, never of their own pick. */
+    public static void suggest(ClientLevel level, Place place) {
+        if (get(level).isPresent() && !suggested) return;
+        set(level, place);
+        suggested = true;
     }
 
     public static Optional<Place> get(@Nullable ClientLevel level) {
@@ -100,6 +110,7 @@ public final class MapTarget {
     public static void reset() {
         dimension = null;
         point = null;
+        suggested = false;
         route.clear();
         launch = null;
     }

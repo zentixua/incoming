@@ -20,7 +20,7 @@ Strikes destroy blocks and start fires by default. The owner can change this in 
 | I want to… | Read |
 |---|---|
 | Pick another weapon or make ammunition | [Weapons](weapons.md) · [Recipes](munitions.md) |
-| Fire a salvo or cancel a strike | [Designator and console](designator.md) |
+| Fire a salvo or cancel a strike | [Map](map.md) |
 | Plan a route or guide a Lancet | [Map](map.md) · [Projectile camera](camera.md) |
 | Fight with friends or defend a base | [Targeting rules](rules.md) · [Air defense](defense.md) |
 | Build a redstone firing position | [Fixed launcher](launcher.md) |
@@ -37,7 +37,7 @@ Strikes destroy blocks and start fires by default. The owner can change this in 
 |---|---|---|
 | designator in hand | RMB (hold) | binoculars |
 | in the binoculars | LMB / mouse wheel | launch / pick a weapon |
-| designator in hand | Shift+RMB | console |
+| designator in hand | Shift+RMB | [map](map.md) |
 | in game | `,` | targeting map |
 | in game | `N` | projectile camera; press again for the next projectile |
 | in the projectile camera | LMB / Shift | new target / exit |

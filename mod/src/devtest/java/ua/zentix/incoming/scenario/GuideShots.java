@@ -41,7 +41,6 @@ import ua.zentix.incoming.client.map.MapProjection;
 import ua.zentix.incoming.client.map.MapTarget;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.client.screen.MapScreen;
-import ua.zentix.incoming.client.screen.RemoteScreen;
 import ua.zentix.incoming.defense.SamBlockEntity;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.TargetMode;
@@ -260,16 +259,16 @@ final class GuideShots {
         await(10);
     }
 
-    /** Remote control screen (GIF): Shahed, number and spread, target mode, fire - Shahed to where the viewer is looking. */
+    /** Order on the map (GIF): Shahed, number and spread, launch at the place the viewer was looking at. */
     private void remote() {
-        String count = "incoming.remote.count", spread = "incoming.remote.spread";
+        String spread = "incoming.map.spread";
         run(() -> {
             give("missile", 6, 20, "look");
             look(village);
         });
         await(10);
         run(() -> {
-            mc.setScreen(new RemoteScreen());
+            mc.setScreen(new MapScreen());
             double[] c = center();
             mouse(c[0] + 40, c[1] + 70);
             cursor = true;
@@ -280,16 +279,14 @@ final class GuideShots {
         gHold(0.2);
         gClick(0);
         gHold(0.7);
-        gMove(() -> sliderAt(count, 6, 1, 30), 0.8);
-        gDrag(() -> sliderAt(count, 3, 1, 30), 0.7);
+        gMove(() -> widgetWith("+"), 0.8);
+        gClick(0);
+        gHold(0.3);
+        gClick(0);
         gHold(0.5);
         gMove(() -> sliderAt(spread, 20, 0, 150), 0.6);
         gDrag(() -> sliderAt(spread, 10, 0, 150), 0.6);
         gHold(0.5);
-        gMove(() -> widgetWith(TargetMode.LOOK.displayName().getString()), 0.8);
-        gHold(0.2);
-        gClick(0);
-        gHold(1.0);
         gMove(() -> widget("incoming.remote.fire"), 0.8);
         gHold(0.4);
         // fire covers the screen: the frame after the click is already the world, guide_images.sh cuts it off
@@ -302,14 +299,14 @@ final class GuideShots {
         await(10);
     }
 
-    /** Remote control with the nuke: power - slider 1–15 kt, detonation height - button (frame {@code guide-nuke-remote.png}). */
+    /** Order of a nuke on the map: yield, burst height, zones (frame {@code guide-nuke-remote.png}). */
     private void nukeRemote() {
         run(() -> {
             cmd("item replace entity @s weapon.mainhand with incoming:strike_designator[incoming:loadout={weapon:\"nuke\",count:1,spread:0,mode:\"look\",nuke:{yield:8,air_burst:true}}]");
             look(village);
         });
         await(10);
-        run(() -> mc.setScreen(new RemoteScreen()));
+        run(() -> mc.setScreen(new MapScreen()));
         await(10);
         shot("nuke-remote");
         run(() -> {
@@ -319,7 +316,7 @@ final class GuideShots {
     }
 
     /**
-     * Map: from the remote control screen - “Open guidance map...”, zoom out, move, select a place outside the village, two points
+     * Map: zoom out, move, select a place outside the village, two points
      *  of the route (Shift + LMB), drag the second one, fire; then the map again (key ",") - Shahed on it.
      */
     private void mapGif() {
@@ -335,7 +332,7 @@ final class GuideShots {
         await(10);
         // relief of the same type in advance: the map in GIF is not being completed before our eyes
         run(() -> {
-            mc.setScreen(new MapScreen(new RemoteScreen()));
+            mc.setScreen(new MapScreen());
             mouse(center()[0], center()[1]);
         });
         await(5);
@@ -351,7 +348,6 @@ final class GuideShots {
         run(() -> {
             mc.screen.keyPressed(GLFW.GLFW_KEY_SPACE, 0, 0);
             for (int i = 0; i < ZOOM_OUT; i++) mc.screen.mouseScrolled(mx, my, 0, 1);
-            mc.setScreen(new RemoteScreen());
         });
         await(10);
         run(() -> {
@@ -361,10 +357,6 @@ final class GuideShots {
             cursor = true;
         });
         // GIF
-        gMove(() -> widget("incoming.remote.open_map"), 1.0);
-        gHold(0.3);
-        gClick(0);
-        gHold(0.6);
         gMove(this::center, 0.6);
         for (int i = 0; i < ZOOM_OUT; i++) {
             gScroll(-1, "Mouse wheel");
@@ -396,7 +388,7 @@ final class GuideShots {
         // frame without window - about a second of the game: Shahed on the launcher for a few more seconds, the flight on the map is faster than life
         gHold(0.5);
         gDo(() -> {
-            mc.setScreen(new MapScreen(new RemoteScreen()));
+            mc.setScreen(new MapScreen());
             double[] c = center();
             mx = c[0] + 150;
             my = c[1] + 70;
@@ -742,7 +734,7 @@ final class GuideShots {
 
     private double[] center() {
         Screen s = mc.screen;
-        return s == null ? new double[]{mx, my} : new double[]{s.width / 2.0, s instanceof MapScreen ? 22 + (s.height - 22 - 56) / 2.0 : s.height / 2.0};
+        return s == null ? new double[]{mx, my} : s instanceof MapScreen ? new double[]{projection().ox(), projection().oy()} : new double[]{s.width / 2.0, s.height / 2.0};
     }
 
     /** The middle of the screen button according to its signature key. */
@@ -757,7 +749,7 @@ final class GuideShots {
     }
 
     /**
-     * Remote screen slider point for value {@code v} from {@code min…max} (as {@code setValueFromMouse}); slider -
+     * Map order slider point for value {@code v} from {@code min…max} (as {@code setValueFromMouse}); slider -
      * by key signature {@code key} to the colon (the language is known only in the game, not when planning steps).
      */
     private double[] sliderAt(String key, int v, int min, int max) {

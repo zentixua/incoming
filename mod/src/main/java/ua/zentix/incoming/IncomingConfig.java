@@ -199,7 +199,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.designator_for_everyone").define("designator_for_everyone", true);
             mapPlayers = b.comment("The targeting map shows players in the same dimension (within map_range, except invisible players and spectators):",
                             "teammates (/team or a party mod's team) always, others where they were last seen (with sight_rules) or all of them (without).",
-                            "Off: the map does not draw them; the player target list on the console stays.")
+                            "Off: the map does not draw them; they stay targets by name in its right-click menu.")
                     .translation("incoming.config.map_players").define("map_players", true);
             sightRules = b.comment("Spotting: the designator strikes another player or aircraft only if the shooter or their side (/team, FTB Teams, OPAC) sees it now or saw it",
                             "within sight_memory, directly or through their projectile camera; one seen earlier is struck at its last known place.",

@@ -324,7 +324,7 @@ public final class PermissionGameTests {
         h.assertValueEqual(NuclearKeys.get(level).pending(), 1, "the granted order skipped the second key");
         h.assertValueEqual(granted.getInventory().countItem(icbm.getItem()), 0, "ICBM not paid");
         h.assertValueEqual(FixedLauncherGameTests.key(ServerActions.launchSiteProblem(granted, spot)), "incoming.map.launch.ops_only", "node granted trust");
-        h.assertTrue(holder.last("incoming.nuke.key.prompt") != null && keyless.last("incoming.nuke.key.prompt") == null,
+        h.assertTrue(NuclearKeys.get(level).asks(holder) && !NuclearKeys.get(level).asks(keyless),
                 "second-key invitations: holder " + holder.said + ", keyless " + keyless.said);
         List<ServerPlayer> all = List.of(granted, keyless, holder);
         h.assertFalse(NuclearKeys.confirm(keyless, all), "a key turned without the right");

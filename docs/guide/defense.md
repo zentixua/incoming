@@ -4,14 +4,14 @@ English · [Русский](ru/defense.md)
 
 ## Sirens
 
-Everyone within 350 blocks of the target hears a siren and sees a warning on screen before the strike. A nuclear strike
+Everyone within 350 blocks of the target hears a siren and sees a red bar at the top of the screen before the strike. A nuclear strike
 is announced to everyone within 20 km.
 
 | Warning | Weapon | Before impact |
 |---|---|---|
-| ⚠ AIR RAID ALERT ⚠ | Shahed, Lancet, B-2 | 20–25 s |
-| ⚠ MISSILE THREAT ⚠ | cruise missile, Grad | 15 and 8 s |
-| ☢ MISSILE ATTACK ☢ | ICBM | 90 s, with a countdown |
+| Air raid | Shahed, Lancet, B-2 | 20–25 s |
+| Missile attack | cruise missile, Grad | 15 and 8 s |
+| Nuclear burst in … | ICBM | 90 s |
 
 These warnings require `world.early_warning = true` (the default). With it off, no automatic siren, target banner or nuclear launch notice is sent. The launching player keeps their own flight HUD and countdown. SAM radar and everything visible or audible still work. `nuclear.warning_radius` only applies while the network exists.
 
@@ -82,7 +82,8 @@ behind a hill straight at it) gets through.
 - It does not shoot down ICBMs or Grad rockets. It does not see players, mobs or aircraft.
 - It needs open sky above it and a player nearby: it does not work in an unloaded chunk.
 - Its own side gets "Air raid alert!" with the direction to the target. Near the SAM, a radar screen appears in the
-  corner of the screen.
+  top right corner: enemy targets are red, those
+  already fired at yellow, your side's rounds and interceptors blue.
 - RMB on it with an empty hand shows how many missiles are ready and how many are in stock.
 
 How often it shoots targets down follows from the game model; nothing is tuned. In a batch of 400 simulated raids per

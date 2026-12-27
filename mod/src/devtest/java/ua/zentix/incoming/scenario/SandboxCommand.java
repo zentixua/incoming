@@ -127,8 +127,8 @@ record SandboxCommand(Verb verb, Command line) {
                 if (args().size() > 1 && !args().get(1).equals("flash")) throw new IllegalArgumentException("arrival [1–128] [flash]");
             }
             case UI -> {
-                need(1, 1);
-                if (!List.of("remote", "map", "review", "keyboard", "air", "mapair").contains(args().getFirst())) throw new IllegalArgumentException("ui remote|map|review|keyboard|air|mapair");
+                need(1, 24);
+                UiScene.check(args());
             }
             case BLAST, REAL -> {
                 need(1, verb == Verb.BLAST && water() || verb == Verb.REAL && args().size() > 1 && args().get(1).equals("pit") ? 4 : 3);

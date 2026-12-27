@@ -253,8 +253,6 @@ public final class SalvoData extends SavedData {
         get(level).add(salvo);
         ServerPlayer player = salvo.reporter(level);
         if (player != null) {
-            player.sendSystemMessage(Component.translatable("incoming.salvo.started." + weapon.getSerializedName(), count, radius)
-                    .withStyle(ChatFormatting.RED));
             PacketDistributor.sendToPlayer(player, new S2C.SalvoStatus(weapon.id(), 0, count));
         }
     }
@@ -378,7 +376,6 @@ public final class SalvoData extends SavedData {
             ServerPlayer ownerPlayer = reporter(level);
             if (remaining <= 0) {
                 if (ownerPlayer != null) {
-                    ownerPlayer.displayClientMessage(Component.translatable("incoming.salvo.done").withStyle(ChatFormatting.GRAY), true);
                     PacketDistributor.sendToPlayer(ownerPlayer, new S2C.SalvoStatus(weapon.id(), total, total));
                 }
                 if (failed > 0) settle(level, this, level.getServer().getPlayerList().getPlayers(), "salvo launches failed", Outcome.FAILED);
