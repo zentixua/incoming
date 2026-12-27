@@ -18,6 +18,7 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.RuinsAhead;
 import ua.zentix.incoming.mixin.sodium.BuiltSectionInfoAccess;
 
@@ -121,7 +122,7 @@ public final class SectionsAhead {
 
     public void collect() {
         for (Done d; (d = done.poll()) != null; ) {
-            ChunkBuildOutput out = d.result.unwrap();
+            ChunkBuildOutput out = output(d.result);
             if (out == null) continue;
             // glass and water are sorted by the eye that sees them: built when they come
             boolean seeThrough = out.translucentData != null && !(out.translucentData instanceof NoData);
@@ -133,6 +134,17 @@ public final class SectionsAhead {
             made++;
             ChunkBuildOutput old = held.put(out.render.getPosition().asLong(), out);
             if (old != null) forget(old);
+        }
+    }
+
+    /** A model that fails on the copy (its block entity is not there) only costs the section: it is built when it comes. */
+    @Nullable
+    private static ChunkBuildOutput output(ChunkJobResult<ChunkBuildOutput> result) {
+        try {
+            return result.unwrap();
+        } catch (RuntimeException e) {
+            Incoming.LOG.debug("A section could not be built ahead", e);
+            return null;
         }
     }
 
@@ -154,8 +166,8 @@ public final class SectionsAhead {
         if (out == null || !RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ())) return null;
         held.remove(key);
         bytes -= out.getResultSize();
-        // the renderer made the section anew since
-        if (out.render != section) {
+        // the renderer made the section anew since, or the ground got other colours than foreseen
+        if (out.render != section || RuinsAhead.repainted(level, section.getChunkX(), section.getChunkY(), section.getChunkZ())) {
             free(out);
             return null;
         }
@@ -196,7 +208,7 @@ public final class SectionsAhead {
         generation++;
         for (ChunkBuildOutput out : held.values()) free(out);
         held.clear();
-        for (Done d; (d = done.poll()) != null; ) free(d.result.unwrap());
+        for (Done d; (d = done.poll()) != null; ) free(output(d.result));
         bytes = made = shown = 0;
     }
 

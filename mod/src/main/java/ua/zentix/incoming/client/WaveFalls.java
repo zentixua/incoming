@@ -117,6 +117,8 @@ public final class WaveFalls {
         return t;
     });
     private static long report;
+    /** The last strike that burst. */
+    private static int burst = -1;
     /** For the lab: the pieces again from this moment after the burst, s; null: the game's own time. Kept as long as {@code keep}. */
     public static java.util.function.@Nullable DoubleSupplier labClock;
     public static boolean keep;
@@ -161,6 +163,7 @@ public final class WaveFalls {
         e.d = d;
         e.eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(b);
         WARNED.put(strike, e.at);
+        burst = strike;
         double low = b.y - d.groundY();
         e.sweep.burst(Law.of(b, 3200, r -> {
             Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);
@@ -256,9 +259,11 @@ public final class WaveFalls {
         long until = System.nanoTime() + 1_500_000;
         for (int n = TODO.size(); n > 0 && System.nanoTime() < until; n--) {
             S2C.RuinAhead p = TODO.poll();
-            Warned at = WARNED.get(p.strike());
+            // sent after a burst nobody saw coming: it bears no strike
+            int strike = p.strike() < 0 ? burst : p.strike();
+            Warned at = WARNED.get(strike);
             if (at == null) continue;
-            Event e = EVENTS.computeIfAbsent(p.strike(), s -> new Event(at));
+            Event e = EVENTS.computeIfAbsent(strike, s -> new Event(at));
             if (level.getChunkSource().getChunk(p.x(), p.z(), false) == null) {
                 Object voxy = VoxyCells.engine(level);
                 if (voxy == null) continue;

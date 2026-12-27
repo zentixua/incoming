@@ -200,7 +200,7 @@ public final class SectionMarks {
         return all;
     }
 
-    private static boolean sameBiomes(PalettedContainerRO<Holder<Biome>> was, PalettedContainerRO<Holder<Biome>> now) {
+    static boolean sameBiomes(PalettedContainerRO<Holder<Biome>> was, PalettedContainerRO<Holder<Biome>> now) {
         if (was == now) return true;
         for (int y = 0; y < 4; y++) {
             for (int z = 0; z < 4; z++) for (int x = 0; x < 4; x++) if (was.get(x, y, z) != now.get(x, y, z)) return false;

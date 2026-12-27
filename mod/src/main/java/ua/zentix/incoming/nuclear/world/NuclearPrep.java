@@ -463,7 +463,7 @@ public final class NuclearPrep {
         if (!p.heapStop && !p.capped) submit(level, p, shared);
         far(level, p, shared);
         frontLods(level, p, now);
-        p.ahead.tick(level, p.geometry, false, p.plans::get, now);
+        p.ahead.tick(level, p.geometry, false, p.plans::get, now, clock);
         p.far.tick(level, p.plans, now);
         if (!p.announced && p.nextTodo >= p.todo.size() && p.submitted.isEmpty() && p.nextFar >= p.order.length && p.farRunning.isEmpty()) {
             p.announced = true;

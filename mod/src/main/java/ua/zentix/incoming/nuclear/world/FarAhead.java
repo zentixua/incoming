@@ -38,7 +38,7 @@ final class FarAhead {
     }
 
     void tick(ServerLevel level, Long2ObjectMap<RuinPlan> plans, long now) {
-        if (now >= next && todo.isEmpty() && level.players().stream().anyMatch(AheadChunks::builds)) {
+        if (now >= next && todo.isEmpty() && level.players().stream().anyMatch(p -> AheadChunks.builds(p) != null)) {
             next = now + REFRESH;
             for (Long2ObjectMap.Entry<RuinPlan> e : plans.long2ObjectEntrySet()) {
                 long key = e.getLongKey();
@@ -63,7 +63,7 @@ final class FarAhead {
                 var packet = new S2C.RuinAhead(strike, -1, dimension, at.x, at.z, LodSections.ofCopy(b.copy(), sky));
                 level.getServer().execute(() -> {
                     for (ServerPlayer p : level.players())
-                        if (AheadChunks.builds(p) && p.position().distanceTo(new Vec3(at.getMiddleBlockX(), p.getY(), at.getMiddleBlockZ())) < FAR) PacketDistributor.sendToPlayer(p, packet);
+                        if (AheadChunks.builds(p) != null && p.position().distanceTo(new Vec3(at.getMiddleBlockX(), p.getY(), at.getMiddleBlockZ())) < FAR) PacketDistributor.sendToPlayer(p, packet);
                 });
             }).whenComplete((v, e) -> {
                 reading.decrementAndGet();
