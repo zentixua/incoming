@@ -10,6 +10,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The trace the map shows before launch is the one that lies after the burst ({@link Detonation#forecast}). */
 class FalloutForecastTest {
+    /** Near the burst the trace lies under the drifting cloud, along the burst's wind; far away it has gone its own way. */
+    @Test
+    void theTraceLeavesAlongTheBurstsWind() {
+        double far = 0;
+        for (int k = 0; k < 200; k++) {
+            Detonation d = Detonation.forecast(new Vec3(k * 7001, 70, -k * 3001), 15, false, 1, k * 9001L);
+            double near = Math.toDegrees(d.falloutModel().bend(300));
+            assertTrue(Math.abs(near) < 5, "burst " + k + " leaves at " + near + "° to its wind");
+            far = Math.max(far, Math.abs(d.falloutModel().bend(40_000)));
+        }
+        assertTrue(Math.toDegrees(far) > 30, "no trace bends by more than " + Math.toDegrees(far));
+    }
+
     @Test
     void theForecastIsTheTrace() {
         long tick = 123_456;

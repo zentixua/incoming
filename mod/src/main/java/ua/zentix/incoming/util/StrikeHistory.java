@@ -14,17 +14,17 @@ import ua.zentix.base.api.WorldClock;
  * motion age ages on the ground by the clocks since. Between samples the clock without jumps runs evenly; a jump belongs
  * to the sample at which it was counted.
  *
- * <p>Size: at most about 730 samples while the strike's air lives, plus two per jump. Once nothing lands any more
+ * <p>Size: at most about 1100 samples while the strike's air lives, plus two per jump. Once nothing lands any more
  * ({@link #compact}) samples on a straight line are merged and at most {@link #MAX_COMPACT} are kept.
  */
 public final class StrikeHistory {
     /** Real ticks between regular samples: a real minute. */
     public static final long EVERY = 1200;
     /**
-     * Motion age after which no samples are taken, seconds: the last fallout arrival, about 11 h (time.md §8.3 rule 4),
-     * rounded up (est.). Later moments interpolate between the last sample and now.
+     * Motion age after which no samples are taken, seconds: the last fallout arrival of a 15 kt burst, 16.9 h at most (time.md
+     * §8.3 rule 4), rounded up (est.; greater yields land longer, faintly). Later moments interpolate between the last sample and now.
      */
-    public static final double UNTIL_S = 12 * 3600;
+    public static final double UNTIL_S = 18 * 3600;
 
     /** Most samples a compacted history keeps ({@link #compact}): saved, under 4 KB (32 bytes a sample). */
     public static final int MAX_COMPACT = 96;

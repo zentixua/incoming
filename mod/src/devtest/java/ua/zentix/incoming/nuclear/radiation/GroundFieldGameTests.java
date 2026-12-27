@@ -62,7 +62,7 @@ public final class GroundFieldGameTests {
     }
 
     /**
-     * Day 7 of a detonation 13.9 real hours old on a vanilla day (S 41 days, all fallout landed, its history compacted):
+     * Day 7 of a detonation 17.4 real hours old on a vanilla day (S 52 days, all fallout landed, its history compacted):
      * forgetting it leaves the dosimeter where it was; 13 km downwind, where the plume landed after the show, the dose rate
      * is the law's at its landing age plus the ground clock since; beyond its reach a field reads nothing; saved and loaded
      * it reads the same; cleared, it is gone.
@@ -74,7 +74,7 @@ public final class GroundFieldGameTests {
         ServerPlayer p = player(h, "ground_field", at);
         try {
             NuclearEvents events = new NuclearEvents();
-            Detonation d = burst(level, events, at, 1_000_000);
+            Detonation d = burst(level, events, at, 1_250_000);
             h.assertTrue(events.history(d) != null && events.history(d).compacted(), "everything landed, yet the history is not compacted");
             double ground = events.ground(d, level);
             h.assertTrue(ground > NuclearEvents.FORGET_AFTER_S, "not past day 7: " + ground);

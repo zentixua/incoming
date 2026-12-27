@@ -192,7 +192,8 @@ public record FalloutModel(double yieldKt, double hobM, double windDirRad, doubl
                 way += step;
                 double c = Math.cos(windDirRad), s = Math.sin(windDirRad);
                 double r1 = Math.hypot(x, z), angle1 = Math.atan2(z * c - x * s, x * c + z * s);
-                // a wind that carries back toward the epicenter ends the bend there: the axis goes on outward
+                // the wind keeps within 130° of the burst's (half the turn aloft and two swerves), so the angle never passes 180°;
+            // a wind that carries back toward the epicenter ends the bend there: the axis goes on outward
                 if (r1 <= r || way > 4e6) {
                     java.util.Arrays.fill(out, i, COUNT, angle);
                     break;
@@ -295,8 +296,8 @@ public record FalloutModel(double yieldKt, double hobM, double windDirRad, doubl
 
     /**
      * {@link #patches} of a burst at world ({@code x}, {@code z}), blocks, in the wind of period {@code day}: drawn from place and wind, not from
-     * the burst's own seed, so the map shows before launch the trace that will lie. A {@value #PLACE}-block cell: a few
-     * blocks' miss changes nothing.
+     * the burst's own seed, so the trace is known before launch. One draw to a {@value #PLACE}-block cell and a wind's day: a miss of
+     * a few blocks usually stays in it; across its border the patches are others, the trace's path is the same.
      */
     public static long patchesAt(double x, double z, long day) {
         long n = mix(mix(mix(day) + (long) Math.floor(x / PLACE)) + (long) Math.floor(z / PLACE));

@@ -398,8 +398,8 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
     }
 
     private FalloutModel falloutNow() {
-        // the wind around, turned as a whole so that the reference wind is this burst's own (a test or a command may give one)
-        double off = windDir - Wind.at(gameTime).direction();
+        // the wind around, turned as a whole so that at the burst it is the burst's own wind: the trace leaves the way the cloud drifts
+        double off = windDir - Wind.at(burst.x, 0, burst.z, gameTime).direction();
         return new FalloutModel(yieldKt, hobMetres(), windDir, windSpeed,
                 FalloutModel.Path.of(yieldKt, windDir, windSpeed, (x, z, height) ->
                         off + Wind.at(burst.x + blocks(x), height, burst.z + blocks(z), gameTime).direction()),
@@ -409,7 +409,8 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
     /**
      * The detonation a strike is expected to make, for its fallout on the map before launch ({@link #falloutH1},
      * {@link #falloutArrivalSeconds}, {@link #groundReach}): ground at the target, burst at game tick {@code tick}. The trace that will lie if the
-     * strike arrives there and then; no fires, no rain, no number.
+     * strike arrives there and then ({@link FalloutModel#patchesAt} says how near); no fires, no rain, no number. The world's
+     * switch for fallout and its limit of yield are the caller's to apply.
      *
      * @param target ground point, blocks
      * @param scale  the world's {@code effects_scale}

@@ -35,7 +35,7 @@ public record Wind(double direction, double speed) {
 
     /** Height, m, up to which the wind goes on turning. */
     public static final double ALOFT = 10_000;
-    /** Turn of the wind from {@link #REFERENCE} to {@link #ALOFT}, rad: 40–100 degrees to either side (est.: a marked but ordinary shear). */
+    /** Turn of the wind from {@link #REFERENCE} to {@link #ALOFT}, rad: 40–100 degrees to either side (est.: a marked but ordinary shear); less while one day's turn blends into the next. */
     static final double LEAST_TURN = Math.toRadians(40), MOST_TURN = Math.toRadians(100);
     /** Swerve of the wind from place to place: at most this, rad, over this many blocks (est.: hills, coasts and warm ground, tens of km). */
     static final double SWERVE = Math.toRadians(40);
@@ -48,7 +48,8 @@ public record Wind(double direction, double speed) {
      * the answer is the same on both sides and known for any moment ahead. The speed is the one at {@link #REFERENCE}
      * ({@link #at(double, double)} lowers it near the ground).
      * <p>
-     * Read by nuclear fallout. Smoke, clouds and flight still read one wind for all places and heights ({@link #at(long)}).
+     * For what falls through the whole height of the air over tens of kilometres. Smoke, clouds and flight still read one wind
+     * for all places and heights ({@link #at(long)}).
      *
      * @param x      world x, blocks
      * @param height height above ground, m
