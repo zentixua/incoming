@@ -1,0 +1,219 @@
+package ua.zentix.incoming.client.sodium;
+
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.caffeinemc.mods.sodium.client.render.chunk.ExtendedBlockEntityType;
+import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
+import net.caffeinemc.mods.sodium.client.render.chunk.compile.ChunkBuildOutput;
+import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkJobResult;
+import net.caffeinemc.mods.sodium.client.render.chunk.translucent_sorting.data.NoData;
+import net.caffeinemc.mods.sodium.client.world.cloned.ClonedChunkSection;
+import net.caffeinemc.mods.sodium.client.world.cloned.ClonedChunkSectionCache;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.RuinsAhead;
+import ua.zentix.incoming.mixin.sodium.BuiltSectionInfoAccess;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+/** Sodium's finished sections of the second version of the world, kept until the wave shows them. Render thread, but for the results coming in. */
+public final class SectionsAhead {
+    /** Memory the kept sections may take. */
+    private static final long MOST = 320L << 20;
+    /** A thread builds a section in about this, ns (est.); sections in the builder's hands at most: the world's own wait behind them. */
+    private static final long A_SECTION = 10_000_000L;
+    private static final int MOST_AT_ONCE = 64;
+    private static final DataLayer DARK = new DataLayer(0), BRIGHT = new DataLayer(15);
+
+    /** A task of ours is being made: its blocks come from {@link #copies}. */
+    public boolean building;
+    private final Long2ObjectOpenHashMap<ChunkBuildOutput> held = new Long2ObjectOpenHashMap<>();
+    private final ConcurrentLinkedQueue<Done> done = new ConcurrentLinkedQueue<>();
+    private final AtomicInteger running = new AtomicInteger();
+    /** Grows when all is dropped; read where a result comes in. */
+    private volatile int generation;
+    private long bytes, made, shown;
+    @Nullable
+    private Copies copies;
+
+    @Nullable
+    private static LodLight reading;
+
+    private record Done(@Nullable RuinsAhead.Source of, ChunkJobResult<ChunkBuildOutput> result) {}
+
+    private record LodLight(@Nullable DataLayer block, @Nullable DataLayer sky) {}
+
+    /** The light of the section being copied from the second version; null: the world's. */
+    @Nullable
+    public static DataLayer light(LightLayer type) {
+        LodLight l = reading;
+        if (l == null) return null;
+        DataLayer layer = type == LightLayer.BLOCK ? l.block : l.sky;
+        return layer != null ? layer : DARK;
+    }
+
+    /** Copies of the ruined chunks, and of the world where there is none. */
+    private static final class Copies extends ClonedChunkSectionCache {
+        private final ClientLevel level;
+        private final ClonedChunkSectionCache world;
+
+        Copies(ClientLevel level, ClonedChunkSectionCache world) {
+            super(level);
+            this.level = level;
+            this.world = world;
+        }
+
+        @Override
+        public ClonedChunkSection acquire(int x, int y, int z) {
+            RuinsAhead.Twin twin = RuinsAhead.twin(x, z);
+            int i = y - level.getMinSection();
+            if (twin == null || i < 0 || i >= twin.sections.length) return world.acquire(x, y, z);
+            var s = twin.sections[i];
+            reading = s == null ? new LodLight(null, BRIGHT) : new LodLight(s.blockLight(), s.skyLight());
+            try {
+                return new ClonedChunkSection(level, twin.chunk, twin.chunk.getSection(i), SectionPos.of(x, y, z));
+            } finally {
+                reading = null;
+            }
+        }
+    }
+
+    public ClonedChunkSectionCache copies(ClientLevel level, ClonedChunkSectionCache world) {
+        if (copies == null || copies.level != level || copies.world != world) copies = new Copies(level, world);
+        return copies;
+    }
+
+    /** Blocks drawn by data of their block entity (pipes, covers): the ruined copy has no block entities, so such a section is built when it comes. */
+    public static boolean modelData(ClientLevel level, int x, int y, int z) {
+        LevelChunk chunk = level.getChunk(x, z);
+        for (BlockEntity e : chunk.getBlockEntities().values()) {
+            if (e.getBlockPos().getY() >> 4 == y && e.getModelData() != ModelData.EMPTY) return true;
+        }
+        return false;
+    }
+
+    /** @param threads of the builder that may work on this */
+    public boolean room(int threads) {
+        // as many in its hands as they build in a frame: on a slow picture a pair a frame would leave them idle
+        return running.get() < Math.min(MOST_AT_ONCE, (int) (threads * Math.max(1, RuinsAhead.frameTime() / A_SECTION))) && bytes < MOST;
+    }
+
+    /** Takes what a task just made from {@code source} gives. */
+    public Consumer<ChunkJobResult<ChunkBuildOutput>> start(RuinsAhead.Source source) {
+        running.incrementAndGet();
+        int of = generation;
+        return result -> {
+            running.decrementAndGet();
+            done.add(new Done(of == generation ? source : null, result));
+        };
+    }
+
+    public void collect() {
+        for (Done d; (d = done.poll()) != null; ) {
+            ChunkBuildOutput out = output(d.result);
+            if (out == null) continue;
+            // glass and water are sorted by the eye that sees them: built when they come
+            boolean seeThrough = out.translucentData != null && !(out.translucentData instanceof NoData);
+            if (seeThrough || d.of == null || !d.of.current()) {
+                free(out);
+                continue;
+            }
+            bytes += out.getResultSize();
+            made++;
+            ChunkBuildOutput old = held.put(out.render.getPosition().asLong(), out);
+            if (old != null) forget(old);
+        }
+    }
+
+    /** A model that fails on the copy (its block entity is not there) only costs the section: it is built when it comes. */
+    @Nullable
+    private static ChunkBuildOutput output(ChunkJobResult<ChunkBuildOutput> result) {
+        try {
+            return result.unwrap();
+        } catch (RuntimeException e) {
+            Incoming.LOG.debug("A section could not be built ahead", e);
+            return null;
+        }
+    }
+
+    public boolean holds(long section) {
+        return held.containsKey(section);
+    }
+
+    public void forget(long section) {
+        ChunkBuildOutput out = held.remove(section);
+        if (out != null) forget(out);
+    }
+
+    /** The finished section, if its time has come. */
+    @Nullable
+    public ChunkBuildOutput take(ClientLevel level, RenderSection section, int frame) {
+        if (held.isEmpty()) return null;
+        long key = section.getPosition().asLong();
+        ChunkBuildOutput out = held.get(key);
+        if (out == null || !RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ())) return null;
+        held.remove(key);
+        bytes -= out.getResultSize();
+        // the renderer made the section anew since, or the ground got other colours than foreseen
+        if (out.render != section || RuinsAhead.repainted(level, section.getChunkX(), section.getChunkY(), section.getChunkZ())) {
+            free(out);
+            return null;
+        }
+        blockEntities(level, section, out);
+        shown++;
+        RuinsAhead.shown(key);
+        return new ChunkBuildOutput(section, frame, out.translucentData, out.info, out.meshes);
+    }
+
+    /** As Sodium's own task lists them. */
+    private static void blockEntities(ClientLevel level, RenderSection section, ChunkBuildOutput out) {
+        List<BlockEntity> global = new ArrayList<>(), culled = new ArrayList<>();
+        for (BlockEntity e : level.getChunk(section.getChunkX(), section.getChunkZ()).getBlockEntities().values()) {
+            if (e.getBlockPos().getY() >> 4 == section.getChunkY()) list(level, e, global, culled);
+        }
+        BuiltSectionInfoAccess info = (BuiltSectionInfoAccess) out.info;
+        info.incoming$global(global.isEmpty() ? null : global.toArray(BlockEntity[]::new));
+        info.incoming$culled(culled.isEmpty() ? null : culled.toArray(BlockEntity[]::new));
+        info.incoming$flags(culled.isEmpty() ? out.info.flags & ~2 : out.info.flags | 2);
+    }
+
+    private static <E extends BlockEntity> void list(ClientLevel level, E e, List<BlockEntity> global, List<BlockEntity> culled) {
+        BlockEntityRenderer<E> renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(e);
+        if (renderer == null || !ExtendedBlockEntityType.shouldRender(e.getType(), level, e.getBlockPos(), e)) return;
+        (renderer.shouldRenderOffScreen(e) ? global : culled).add(e);
+    }
+
+    private void forget(ChunkBuildOutput out) {
+        bytes -= out.getResultSize();
+        free(out);
+    }
+
+    private static void free(@Nullable ChunkBuildOutput out) {
+        if (out != null) out.destroy();
+    }
+
+    public void drop() {
+        generation++;
+        for (ChunkBuildOutput out : held.values()) free(out);
+        held.clear();
+        for (Done d; (d = done.poll()) != null; ) free(output(d.result));
+        bytes = made = shown = 0;
+    }
+
+    @Override
+    public String toString() {
+        return made + " sections built, " + shown + " shown";
+    }
+}

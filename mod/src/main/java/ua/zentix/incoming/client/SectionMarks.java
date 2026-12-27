@@ -200,7 +200,7 @@ public final class SectionMarks {
         return all;
     }
 
-    private static boolean sameBiomes(PalettedContainerRO<Holder<Biome>> was, PalettedContainerRO<Holder<Biome>> now) {
+    static boolean sameBiomes(PalettedContainerRO<Holder<Biome>> was, PalettedContainerRO<Holder<Biome>> now) {
         if (was == now) return true;
         for (int y = 0; y < 4; y++) {
             for (int z = 0; z < 4; z++) for (int x = 0; x < 4; x++) if (was.get(x, y, z) != now.get(x, y, z)) return false;
@@ -239,6 +239,7 @@ public final class SectionMarks {
                 for (int dx = -1; dx <= 1; dx++) {
                     boolean own = dx == 0 && dy == 0 && dz == 0;
                     if ((mask & bit(dx, dy, dz)) != 0 || coloured != null && coloured.redrawn(x + dx, y + dy, z + dz, own)) {
+                        if (RuinsAhead.later(x + dx, y + dy, z + dz, x, y, z)) continue;
                         renderer.setSectionDirty(x + dx, y + dy, z + dz);
                     }
                 }

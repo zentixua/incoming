@@ -225,7 +225,7 @@ mod jar.
   `claims.md` (claim protection).
 - `nuclear.md` (nuke server side except ruins and fallout); `nuclear-client.md` (fireball, mushroom, `client/nuclear/`);
   `fallout.md`; `nuclear-world.md` (ruins, zone behind the wave, player chunk delivery); `nuclear-settle.md` (ruin
-  settling); `grid.md` (blackout, lamps, chunk light).
+  settling); `ruins-ahead.md` (ruins built before the wave); `grid.md` (blackout, lamps, chunk light).
 - `libraries.md` (the libraries' projects, jars and runs); `destruction.md` (what breaks, falls and lies: laws, running fall, pieces);
   `blast.md` (explosions: laws, takeover of ordinary ones, look and sound); `fire.md` (fires: the law of burning blocks).
 - `settings.md` (settings kinds, map scale); `server-chunks.md` (chunks, tickets, world exit, entities, ground);

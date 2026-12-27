@@ -178,12 +178,20 @@ public final class ChunkLoadPace {
         gapCount = Math.min(GAPS, gapCount + 1);
     }
 
+    /** When this tick began, by {@link Util#getNanos}; 0 before the first. */
+    private long began;
+
+    long began() {
+        return began;
+    }
+
     /**
      * A new tick starts: the gap's decodes are over; decodes still not seen stay requested only partly. {@code scheduled}:
      * the start vanilla scheduled for this tick (0 unknown), counted for the report with the interval since the last start.
      */
     void tickStarted(long scheduled) {
         long now = time.getAsLong();
+        began = now;
         if (cpuAtEnd != 0 && gapDecodes > 0) {
             cost += WEIGHT * ((double) (cpu.getAsLong() - cpuAtEnd) / gapDecodes - cost);
             samples++;
