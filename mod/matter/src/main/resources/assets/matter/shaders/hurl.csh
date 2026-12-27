@@ -22,7 +22,7 @@ vec3 slope(int seed, vec3 p) {
 }
 // Whirls about 1 strong, most of them nearly as wide as the crest is high: they turn whole billows over, where smaller ones only smear them. Without a source of their own, or the pressure would undo them
 vec3 eddies(vec3 x, float top, float cell) {
-    vec3 p = x / (.8 * top), o = x / (.3 * top); vec2 told = 1. - smoothstep(1., 2., cell / (vec2(.8, .3) * top));      // cells wider than a whirl cannot tell it
+    vec3 p = x / (.8 * top), o = x / (.3 * top); vec2 told = 1. - smoothstep(.2, .45, cell / (vec2(.8, .3) * top));      // cells near half a whirl wide cannot tell it: there it only mixed
     return 3.8 * told.x * cross(slope(97, p), slope(98, p)) + 1.4 * told.y * cross(slope(99, o), slope(100, o));
 }
 // The wind of a pressure wave (Friedlander's), in parts of its speed at the front, from when it has the air
@@ -49,7 +49,8 @@ void main() {
         float lies = (1. - smoothstep(.2, .55, at)) * step(0., s) * step(s, .4), thrust = lies * smoothstep(0., .05, s) * (1. - smoothstep(.18, .4, s));
         // the front itself sets the air going and whirling, all at once; from then on it is held to it
         float starts = smoothstep(0., .25, then) - smoothstep(0., .25, s), deep = 1. - smoothstep(1.2, 1.8, at); vec3 e = vec3(0);
-        if (deep > 0. && (starts > 0. || held > 0.)) { e = deep * STIRS * min(th.x, WILD) * eddies(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), th.z, h.x); e.y = min(e.y, abs(e.y) * (1. - crest)); }
+        // the whirls go on while its wind drives them, from .5 of its time on at a tenth: kept for good they mixed the hollows full, and the dust was an even wool a second later
+        if (deep > 0. && (starts > 0. || held > 0.)) { e = deep * mix(1., .1, smoothstep(.25, .5, s)) * STIRS * min(th.x, WILD) * eddies(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), th.z, h.x); e.y = min(e.y, abs(e.y) * (1. - crest)); }
         vec3 kick = e * starts + vec3(dir.x, 0, dir.y) * force * max(wind - blows(even.x), 0.);
         for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += kick[a];
         vec2 to = dir * max(th.x * thrust, force * wind) + e.xz * held; float hold = min(DT * max(HOLDS * lies, KEEPS * held) / cs.y, 1.);
