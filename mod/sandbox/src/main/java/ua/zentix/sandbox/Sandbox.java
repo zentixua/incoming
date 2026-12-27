@@ -270,7 +270,8 @@ public final class Sandbox {
                 if (came) i--;
                 else java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
             }
-            behind++;
+            // ticks a busy server missed are not made up for: it would run ahead of the picture at the first long frame
+            behind = Math.max(behind + 1, clientTicks - 4);
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> leaving = true);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn e) -> leaving = false);
