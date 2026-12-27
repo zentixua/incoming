@@ -8,6 +8,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
 import net.minecraft.world.level.ChunkPos;
@@ -25,6 +26,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ua.zentix.incoming.client.RuinsAhead;
 import ua.zentix.incoming.client.SectionMarks;
+import ua.zentix.incoming.client.VoxyIngest;
 
 /**
  * A chunk the client already has, sent again whole, is drawn anew only where it changed ({@link SectionMarks}). Vanilla marks
@@ -77,7 +79,13 @@ public abstract class ChunkMarksMixin {
         if (held != null) {
             incoming$changed = before.changed(held);
             RuinsAhead.arrived(held);
+            VoxyIngest.changed(held, incoming$changed);
         }
+    }
+
+    @Inject(method = "handleForgetLevelChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientChunkCache;drop(Lnet/minecraft/world/level/ChunkPos;)V"))
+    private void incoming$leaving(ClientboundForgetLevelChunkPacket packet, CallbackInfo ci) {
+        VoxyIngest.leaving(level, packet.pos());
     }
 
     @ModifyArg(method = "handleLevelChunkWithLight", at = @At(value = "INVOKE",
