@@ -119,8 +119,12 @@ public final class Mushroom {
      * at 2 s, fire in cells between dark smoke at 5, only in the cracks at 7, embers at 9, none at 12; of Grable (15 kt at 160 m) a slit of it to 12 s. By the law's own core it was dark from the third second.
      */
     private static final double GLOWS = 6100, EMBERS = 1000, SOON = .47, OUT = .65;
-    /** That gas has the buoyancy that a body so wide and so fast needs, so many times over: it is but a part of the cap (est., by the lab, 3 to 12 s of 15 kt). And how much hotter than the cap the bell is, K: it burns brightest and longest. */
-    private static final double CORED = 2.5, SKIRT = 100;
+    /**
+     * That gas has the buoyancy that a body so wide and so fast needs, so many times over: it is but a part of the cap (est., by the lab, 3 to 12 s of 15 kt). And how much hotter than the cap the bell is, K: it burns brightest and longest.
+     * Under a high burst there is no bell, and its cap shines from as little heat by itself: by its own need alone its lower half went dark at 3 s, along a level line. LIFTED over its middle and so much WIDER than it, of
+     * its radius: the hot dust of the stem's top stays dark as it comes near.
+     */
+    private static final double CORED = 2.5, SKIRT = 100, LIFTED = .35, WIDER = 1.15;
     /**
      * While the drawn ball gives way (OPENED to OPEN of the roll-up, within and a little past {@code NukeBall.GIVES} to {@code GIVEN}) and before, the gas shines within WHOLE of the ball's radius round a place so far, RAISED, over its middle, cap and bell alike:
      * all of the ball's top and sides, for that gas is what shows as the ball gives way, but not what is thrown out along the ground, which beside a ball still whole stood as hard white scraps with a gap between. A ball whose middle is CLEAR of its radii over the ground throws out none, and from LOW_BALL on less.
@@ -134,10 +138,11 @@ public final class Mushroom {
     /** The gas of the cap and of the bell that shines at an age, s of the engine, for {@link ua.zentix.matter.Matter.Event#hot}; {@code pace}: seconds of the law in one of them. */
     public static float[] hot(double age, double kt, boolean surface, double scale, double pace, DoubleFunction<Shape> cap, DoubleFunction<Shape> bell) {
         double rolled = age * pace / MushroomModel.rollUpSeconds(kt, surface), kelvin = EMBERS * (1 - .5 * MushroomModel.smooth(OUT, OUT + .3, rolled)) + GLOWS * Math.exp(-rolled * rolled / SOON / SOON); if (age < 0 || kelvin <= SMOKE) return new float[0];
-        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.15, .45, rolled); float[] of = new float[b.radius() > 0 ? 14 : 7];
-        double open = Math.max(MushroomModel.smooth(OPENED, OPEN, rolled), MushroomModel.smooth(LOW_BALL, CLEAR, c.y() / c.radius())), high = c.y() + RAISED * c.radius(), whole = WHOLE * c.radius();
+        Shape c = cap.apply(age), b = bell.apply(age); double step = .25 / pace, up = (cap.apply(age + step).y() - c.y()) / step; double torn = MushroomModel.smooth(.15, .45, rolled); boolean none = b.radius() <= 0 && age * pace >= PARTS; float[] of = new float[b.radius() > 0 || none ? 14 : 7];
+        double open = Math.max(MushroomModel.smooth(OPENED, OPEN, rolled), MushroomModel.smooth(LOW_BALL, CLEAR, c.y() / c.radius())), high = c.y() + RAISED * c.radius(), whole = WHOLE * c.radius(), warm = .35 * WARM * scale * pace * pace;
         body(c, high + (c.y() - high) * open, whole + (OUTER * c.radius() - whole) * open, kelvin, CORED * up * up / c.radius(), torn, of, 0);
-        if (b.radius() > 0) body(b, high + (b.y() - high) * open, whole + (OUTER * b.radius() - whole) * open, kelvin + SKIRT, .35 * WARM * scale * pace * pace, MushroomModel.smooth(.2, .5, rolled), of, 7); return of;
+        if (b.radius() > 0) body(b, high + (b.y() - high) * open, whole + (OUTER * b.radius() - whole) * open, kelvin + SKIRT, warm, MushroomModel.smooth(.2, .5, rolled), of, 7);
+        else if (none) body(c, c.y() + LIFTED * c.radius(), WIDER * c.radius(), kelvin + SKIRT, warm, torn, of, 7); return of;
     }
 
     private static void body(Shape s, double y, double radius, double kelvin, double heat, double torn, float[] to, int at) {
