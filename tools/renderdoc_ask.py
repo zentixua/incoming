@@ -74,16 +74,16 @@ class Capture:
             self.at = event
 
     def frame(self):
-        """The picture of the frame: of the targets as large as the window, the one most draws go to."""
-        windows = {(t.width, t.height) for t in self.textures.values() if t.creationFlags & rd.TextureCategory.SwapBuffer}
-        votes = {}
-        for a in self.actions:
-            t = self.textures.get(a.outputs[0]) if a.flags & rd.ActionFlags.Drawcall else None
-            if t and (t.width, t.height) in windows:
-                votes[t.resourceId] = votes.get(t.resourceId, 0) + 1
-        if not votes:
-            sys.exit("no draws as large as the window")
-        return max(votes, key=votes.get)
+        """The picture of the frame: what the game puts on the window at the end, by a draw that reads it or by a copy."""
+        window = {t.resourceId: (t.width, t.height) for t in self.textures.values() if t.creationFlags & rd.TextureCategory.SwapBuffer}
+        for a in reversed(self.actions):
+            if a.copyDestination in window and a.copySource in self.textures and a.copySource not in window:
+                return a.copySource
+            if a.flags & rd.ActionFlags.Drawcall and a.outputs[0] in window:
+                for _, t, _ in self.bound(*self.shader(a.eventId)):
+                    if (t.width, t.height) == window[a.outputs[0]]:
+                        return t.resourceId
+        sys.exit("nothing as large as the window is put on it: name the texture")
 
     def texture(self, number):
         for t in self.textures.values():

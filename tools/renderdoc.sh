@@ -29,21 +29,22 @@ install() {
   rm -rf "$tmp"
 }
 
-# the script in RenderDoc's Python, on a display nobody sees
+# the script in RenderDoc's Python, on a display nobody sees; RD_INTO: the process whose network it enters (a nested display does not start in there)
 run() {
   install
   local missing; missing=$(ldd "$RD/bin/qrenderdoc" | awk '/not found/ { print $1 }')
   [ -z "$missing" ] || { echo "RenderDoc needs $missing (Debian and Ubuntu: apt-get install libproxy1v5)" >&2; exit 1; }
-  local script dir out rc; script=$(realpath "$1"); shift
+  local script dir out rc into=; script=$(realpath "$1"); shift
   dir=$(mktemp -d "$HOME_DIR/.run-XXXXXX"); trap "rm -rf '$dir' '$ROOT/mod/run/kwin/'*'-renderdoc-$$'" EXIT
   # its settings: no questions at the first start, nothing sent, no look for updates
   mkdir -p "$dir/qrenderdoc"
   echo '{"rdocConfigData":1,"Analytics_TotalOptOut":true,"CheckUpdate_AllowChecks":false}' > "$dir/qrenderdoc/UI.config"
+  [ -z "${RD_INTO:-}" ] || into="nsenter -t $RD_INTO --user --net --preserve-credentials"
   RD_ARGS=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@") RD_SCRIPT=$script RD_OUT="$dir/out" RD_RC="$dir/rc" RD_SHELL=$$
   export RD_ARGS RD_SCRIPT RD_OUT RD_RC RD_SHELL
   : > "$RD_OUT"; tail --pid=$$ -n +1 -f "$RD_OUT" & out=$!
   source "$ROOT/tools/soft_gl.sh"
-  vanilla_display "renderdoc-$$" 640 480 "env XDG_DATA_HOME='$dir' XDG_CONFIG_HOME='$dir' '$RD/bin/qrenderdoc' --python '$ROOT/tools/renderdoc_run.py'" > "$dir/log" 2>&1 || true
+  vanilla_display "renderdoc-$$" 640 480 "$into env XDG_DATA_HOME='$dir' XDG_CONFIG_HOME='$dir' '$RD/bin/qrenderdoc' --python '$ROOT/tools/renderdoc_run.py'" > "$dir/log" 2>&1 || true
   sleep 0.3; kill $out 2>/dev/null; wait $out 2>/dev/null || true
   rc=$(cat "$dir/rc" 2>/dev/null) || { cat "$dir/log" >&2; echo "RenderDoc ended without an answer" >&2; rc=1; }
   return "$rc"
@@ -60,10 +61,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' "$@" ;;
   wrap) install; mkdir -p "$HOME_DIR/captures"; # -d: it starts a program in its own folder otherwise; the launch script expands $PWD
     echo "'$ROOT/tools/renderdoc.sh' alone $RD/bin/renderdoccmd capture -w -d \"\$PWD\" -c $HOME_DIR/captures/frame" ;;
   take) [ $# = 2 ] || [ $# = 3 ] || { echo "take <out.rdc> [frames]" >&2; exit 2; }
-    if [ -z "${RD_INSIDE:-}" ]; then # into the client's network
-      pid=$(cat "$HOME_DIR/client.pid" 2>/dev/null) && [ -d "/proc/$pid" ] || { echo "no client under RenderDoc: export INCOMING_JAVA_WRAP before its start" >&2; exit 1; }
-      RD_INSIDE=1 exec nsenter -t "$pid" --user --net --preserve-credentials "$0" "$@"
-    fi
+    RD_INTO=$(cat "$HOME_DIR/client.pid" 2>/dev/null) && [ -d "/proc/$RD_INTO" ] || { echo "no client under RenderDoc: export INCOMING_JAVA_WRAP before its start" >&2; exit 1; }
     run "$ROOT/tools/renderdoc_ask.py" take "$(realpath -m "$2")" "${@:3}" ;;
   ask) [ $# -ge 3 ] || { echo "ask <in.rdc> layers|at|save …" >&2; exit 2; }
     file=$(realpath "$2"); what=$3; shift 3
