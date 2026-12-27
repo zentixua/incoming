@@ -64,7 +64,7 @@ jobs:
       rig: ${{ steps.diff.outputs.rig }}
       sandbox: ${{ steps.diff.outputs.sandbox }}
       replayscan: ${{ steps.diff.outputs.replayscan }}
-      lookgate: ${{ steps.diff.outputs.lookgate }}
+      media: ${{ steps.diff.outputs.media }}
       stand: ${{ steps.diff.outputs.stand }}
       amd: ${{ steps.diff.outputs.amd }}
     steps:
@@ -87,18 +87,16 @@ jobs:
             *) base= ;;
           esac
           if [ -z "$base" ]; then
-            mod=true; rig=true; sandbox=true; replayscan=true; lookgate=true; stand=true; store=true; amd=true
+            mod=true; rig=true; sandbox=true; replayscan=true; media=true; stand=true; store=true; amd=true
             echo "Full checks ($GITHUB_EVENT_NAME)" >> "$GITHUB_STEP_SUMMARY"
           else
-            mod=false; rig=false; sandbox=false; replayscan=false; lookgate=false; stand=false; store=false; amd=false
+            mod=false; rig=false; sandbox=false; replayscan=false; media=false; stand=false; store=false; amd=false
             # --no-renames: moving out of mod/ is also deletion within mod/.
             files=$(git diff --name-only --no-renames "$base" HEAD)
             while IFS= read -r f; do
               case "$f" in
                 '') ;;
                 mod/gradlew|mod/gradle/*) mod=true; replayscan=true; stand=true ;;
-                # Probe log lines parsed by tools/look_gate/check.py.
-                mod/src/devtest/java/ua/zentix/incoming/scenario/ProbeScenario.java) mod=true; lookgate=true ;;
                 tools/check_libraries.py) mod=true ;;
                 tools/release_checks.py|tools/prepare_publish.py|tools/test_release_checks.py|tools/ci_reuse.py|tools/test_ci_reuse.py) mod=true; rig=true ;;
                 # Shaders also go through AMD's compiler (tools/amd_shader_check.py).
@@ -110,26 +108,24 @@ jobs:
                 tools/clip_check.py|tools/test_clip_check.py|tools/x11_record.py|tools/headless_mods.py|tools/test_headless_mods.py) rig=true ;;
                 tools/rig_procs.sh|tools/test_rig_procs.sh|tools/test_gpu_lease.sh|tools/laptop_job.sh|tools/power_mode.sh|tools/test_power_mode.sh|tools/dev_client.sh|tools/test_sandbox.sh|tools/stray_clients.sh|tools/test_stray_clients.sh|tools/nested_kwin.sh|tools/stress.sh|tools/mp_scenario.sh|tools/client_scenario.sh|tools/probes/*) rig=true ;;
                 tools/replayscan/*) replayscan=true ;;
-                # prod_client.py prepares look-gate client instance copy (no Dynamic FPS idle; tested there too).
-                tools/look_gate/*|tools/media/*) lookgate=true ;;
-                # prod_client.py is also checked by the rig job (test_headless_mods.py).
-                tools/prod_client.py) lookgate=true; rig=true ;;
+                tools/media/*) media=true ;;
+                tools/prod_client.py|tools/test_prod_client_idle.py) rig=true ;;
                 tools/stand/*) stand=true ;;
                 # Store publishing (publish.yml) and the pages and gallery it uploads (guide images too): test_store*.py only.
                 .github/scripts/*|.github/workflows/publish.yml|.github/workflows/store-listing.yml|docs/store/*|docs/media/*|docs/guide/*|README.md|README.ru.md) store=true ;;
-                .github/*) mod=true; rig=true; sandbox=true; replayscan=true; lookgate=true; stand=true; store=true; amd=true ;;
+                .github/*) mod=true; rig=true; sandbox=true; replayscan=true; media=true; stand=true; store=true; amd=true ;;
                 tools/*|docs/*|*.md|.claude/*|.claude-plugin/*|.gitignore) ;;
                 *) mod=true ;;
               esac
             done <<< "$files"
             [ "$mod" = true ] && sandbox=true
-            { echo "Mod (build, unit tests, GameTest): $mod; rig shutdown: $rig; sandbox start: $sandbox; replay analysis: $replayscan; look gate: $lookgate; scene bench: $stand; store pages: $store; AMD compiler: $amd"; echo; echo '```'; echo "$files"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            { echo "Mod (build, unit tests, GameTest): $mod; rig shutdown: $rig; sandbox start: $sandbox; replay analysis: $replayscan; page media: $media; scene bench: $stand; store pages: $store; AMD compiler: $amd"; echo; echo '```'; echo "$files"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "mod=$mod" >> "$GITHUB_OUTPUT"
           echo "rig=$rig" >> "$GITHUB_OUTPUT"
           echo "sandbox=$sandbox" >> "$GITHUB_OUTPUT"
           echo "replayscan=$replayscan" >> "$GITHUB_OUTPUT"
-          echo "lookgate=$lookgate" >> "$GITHUB_OUTPUT"
+          echo "media=$media" >> "$GITHUB_OUTPUT"
           echo "stand=$stand" >> "$GITHUB_OUTPUT"
           echo "store=$store" >> "$GITHUB_OUTPUT"
           echo "amd=$amd" >> "$GITHUB_OUTPUT"
@@ -619,7 +615,7 @@ jobs:
       - name: Release workflow regression checks
         run: python3 -m unittest discover -s tools -p 'test_release_checks.py' -v
       - name: Excluded mods stay out of launched copies
-        run: python3 -m unittest discover -s tools -p 'test_headless_mods.py' -v
+        run: python3 -m unittest discover -s tools -p 'test_headless_mods.py' -v && python3 -m unittest discover -s tools -p 'test_prod_client_idle.py' -v
       - name: Checked-tree reuse
         run: python3 -m unittest discover -s tools -p 'test_ci_reuse.py' -v
       - name: Delivered clip frames
@@ -646,18 +642,15 @@ jobs:
       - name: Build and unit tests
         run: mod/gradlew -p tools/replayscan build --console=plain
 
-  # Visual/audio look-gate run valid only with undeafened hearing and scenes at reference game time
-  # (tools/look_gate/check.py, from client log); no Java/game, seconds.
-  lookgate:
-    name: Шлагбаум
+  # Content checks of clips and page media (tools/media); no Java or game, seconds.
+  media:
+    name: Медиа
     needs: changes
-    if: needs.changes.outputs.lookgate == 'true'
+    if: needs.changes.outputs.media == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - name: Look-gate run validity
-        run: python3 -m unittest discover -s tools/look_gate -p 'test_*.py' -v
       - name: Page-media content regressions
         run: python3 -m unittest discover -s tools/media -p 'test_*.py' -v
 
@@ -765,7 +758,7 @@ jobs:
   # One status per commit: everything required passed; unnecessary checks skipped.
   ci:
     name: Итог
-    needs: [changes, knowledge, build, unit, gametest, libraries, lss_gametest, clean_install, sandbox, reuse, store, rig, replayscan, lookgate, stand, amd_shaders]
+    needs: [changes, knowledge, build, unit, gametest, libraries, lss_gametest, clean_install, sandbox, reuse, store, rig, replayscan, media, stand, amd_shaders]
     # Runs after failed/skipped/canceled jobs too: skipped jobs count as success, so “Итог” skipped
     # in a canceled run would be green without build/GameTest — instead it runs and fails in canceled runs.
     if: always()
@@ -774,11 +767,11 @@ jobs:
     steps:
       - name: Required checks passed
         run: |
-          echo 'changes: ${{ needs.changes.result }}; knowledge: ${{ needs.knowledge.result }}; build: ${{ needs.build.result }}; unit tests: ${{ needs.unit.result }}; GameTest: ${{ needs.gametest.result }}; libraries alone: ${{ needs.libraries.result }}; LSS integration: ${{ needs.lss_gametest.result }}; clean install: ${{ needs.clean_install.result }}; sandbox start: ${{ needs.sandbox.result }}; reused checked run: ${{ needs.reuse.result }}; store pages: ${{ needs.store.result }}; rig shutdown: ${{ needs.rig.result }}; replay analysis: ${{ needs.replayscan.result }}; look gate: ${{ needs.lookgate.result }}; scene bench: ${{ needs.stand.result }}; AMD compiler: ${{ needs.amd_shaders.result }}'
+          echo 'changes: ${{ needs.changes.result }}; knowledge: ${{ needs.knowledge.result }}; build: ${{ needs.build.result }}; unit tests: ${{ needs.unit.result }}; GameTest: ${{ needs.gametest.result }}; libraries alone: ${{ needs.libraries.result }}; LSS integration: ${{ needs.lss_gametest.result }}; clean install: ${{ needs.clean_install.result }}; sandbox start: ${{ needs.sandbox.result }}; reused checked run: ${{ needs.reuse.result }}; store pages: ${{ needs.store.result }}; rig shutdown: ${{ needs.rig.result }}; replay analysis: ${{ needs.replayscan.result }}; page media: ${{ needs.media.result }}; scene bench: ${{ needs.stand.result }}; AMD compiler: ${{ needs.amd_shaders.result }}'
           [ '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}' = false ]
           # Release: every check ran here, except mod checks reused from the run that passed them on this very tree.
           if [ '${{ github.event_name == 'workflow_dispatch' && inputs.release }}' = true ]; then
-            for result in '${{ needs.knowledge.result }}' '${{ needs.store.result }}' '${{ needs.rig.result }}' '${{ needs.replayscan.result }}' '${{ needs.lookgate.result }}' '${{ needs.stand.result }}' '${{ needs.amd_shaders.result }}'; do
+            for result in '${{ needs.knowledge.result }}' '${{ needs.store.result }}' '${{ needs.rig.result }}' '${{ needs.replayscan.result }}' '${{ needs.media.result }}' '${{ needs.stand.result }}' '${{ needs.amd_shaders.result }}'; do
               [ "$result" != skipped ]
             done
             [ '${{ needs.reuse.result }}' = success ] || \

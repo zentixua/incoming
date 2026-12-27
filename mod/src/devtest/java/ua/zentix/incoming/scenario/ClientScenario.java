@@ -226,7 +226,7 @@ public final class ClientScenario {
             return;
         }
         if ("probe".equals(scenario)) {
-            new ProbeScenario(); // look gate of pictures and sound: same scenes in any version (tools/look_gate)
+            new ProbeScenario(); // pictures and sound: the same scenes in any version
             return;
         }
         if ("guide".equals(scenario)) {
