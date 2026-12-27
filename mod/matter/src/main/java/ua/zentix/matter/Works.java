@@ -27,6 +27,9 @@ final class Works {
     /** The rest of a work that prepares: the first of the next frame. */
     void later(Runnable rest) { left.addFirst(new Work(-1, 0, rest, true)); }
 
+    /** What is left is not to be done. */
+    void drop() { left.clear(); thread = 0; }
+
     /** All of a step is there; {@code more}: the share of what comes in its frames besides. */
     void begun(double more) { taken = before = 0; passes = false; planned = more; for (Work w : left) planned += w.share; }
 

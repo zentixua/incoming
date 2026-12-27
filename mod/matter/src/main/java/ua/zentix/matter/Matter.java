@@ -363,11 +363,22 @@ public final class Matter {
     /** An event will come within seconds: the engine's memory is made for it now, a piece a tick. In the burst's own frame the driver takes 15 to 100 ms for it. Said again every tick until it comes. */
     public void expect() { expects = true; expected = System.nanoTime(); }
 
-    /** The same of a great burst at ({@code x}, {@code z}): the ground round it is looked at beforehand too. */
-    public void expect(double x, double z) { expect(); comes = new double[] {x, z}; }
+    /**
+     * The same of a great burst, whose first event {@code coming} ({@link #plan}) would be: the ground round it is looked at beforehand, and its first half second has its bricks when it comes.
+     * The more ticks there are the more of that is done; a burst nobody knew of does the rest, or all of it, in its own frames.
+     */
+    public void expect(List<Event> coming) { expect(); comes = coming; }
 
-    /** Where a great burst is expected. */
-    private double @Nullable [] comes;
+    /** An event that is not there yet, for {@link #expect(List)}: as {@link #add} would make it. */
+    public Event plan(MatterSource source, Vec3 at, double ground, long seed) { return new Event(source, at, ground, 0, seed); }
+
+    /** A great burst that is expected. */
+    private @Nullable List<Event> comes;
+    /** The one bricks are made for, and where the eye was. */
+    private @Nullable List<Event> foreseen; private Vec3 seenFrom = Vec3.ZERO;
+
+    /** What it gives within so many seconds has its bricks beforehand: the steps after have the time to make theirs. */
+    private static final float AHEAD = .5f;
 
     /** The engine made ahead has the memory of its first steps too. */
     private boolean ample = true;
@@ -388,8 +399,34 @@ public final class Matter {
     /** The ground of the burst to come, from the origin the engine will have then. */
     private void look() {
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(); originX = origin(eye.x); originZ = origin(eye.z);
-        long until = System.nanoTime() + LOOKS; blocks.frame(world, originX, originZ, eye); blocks.await(comes[0] - originX, comes[1] - originZ, () -> System.nanoTime() > until);
+        long until = System.nanoTime() + LOOKS; blocks.frame(world, originX, originZ, eye); Vec3 at = comes.getFirst().at; blocks.await(at.x - originX, at.z - originZ, () -> System.nanoTime() > until);
+        // the cells go by the distance from the eye
+        if (foreseen != null && (foreseen != comes || eye.distanceTo(seenFrom) > .1 * eye.distanceTo(at) + 8)) forgo();
+        if (engine.foreseen() == MatterEngine.Foreseen.DONE) return;
+        MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
+        try {
+            if (foreseen == null) { foreseen = comes; seenFrom = eye; engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ)); }
+            List<Front> fronts = new ArrayList<>(); for (Event s : comes) if (s.source.wave() != null) fronts.add(s.source.wave());
+            engine.foresee(() -> gives(foreseen), fronts, (float) (at.x - originX), (float) (at.z - originZ), comes.getFirst().seed, AHEAD, 2 * LOOKS);
+        } finally { keep.restore(); GL20C.glUseProgram(program); MatterCalls.mark("ahead"); MatterCalls.end(l -> LOG.info("[matter] ahead: {}", l)); }
+        if (engine.foreseen() == MatterEngine.Foreseen.DONE) LOG.info("[matter] ready ahead of a burst: {} bricks {}, cells {} times coarser", engine.bricksInUse(), java.util.Arrays.toString(engine.bricksByLevel()), engine.tight());
     }
+
+    /** What events that are not there yet give within {@link #AHEAD}, moment by moment, in the engine's coordinates. */
+    private List<Release> gives(List<Event> coming) {
+        events.addAll(coming); try { whole(AHEAD, AHEAD); engine.thin = thin(AHEAD, AHEAD); } finally { events.removeAll(coming); }
+        List<Release> all = new ArrayList<>();
+        for (Event s : coming) for (Emitter e : s.source.emitters()) for (float t : new float[] {0, .1f, .25f, AHEAD - STEP}) {
+            Release r = Release.of(e, s.at.x - originX, s.at.y, s.at.z - originZ, t, t + STEP); if (r != null) all.add(r);
+        }
+        return all;
+    }
+
+    /** The bricks made for a burst that does not come so go. */
+    private void forgo() { if (engine != null) engine.unforesee(true); foreseen = null; }
+
+    /** Whether the burst that has come is the expected one: great, and at its place. */
+    private boolean met() { return foreseen != null && events.stream().anyMatch(s -> s.vast && s.at.distanceTo(foreseen.getFirst().at) < 16); }
 
     /** What a tick gives to that, ns. */
     private static final long LOOKS = 2_000_000;
@@ -408,6 +445,7 @@ public final class Matter {
         boolean none = off && !any(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
         if (none) free("nothing is seen with the effects off");
         expects &= System.nanoTime() - expected < 2_000_000_000L; if (expects && !barred && !none && level != null && !around.waits() && (engine == null || !ample || idle && comes != null) && events.isEmpty() && pass.ready() && !EXACT && around.live()) { world = level; ahead(); }
+        if (comes == null && foreseen != null && idle && events.isEmpty()) forgo();
         comes = null;
         if (clean.over(any() || expects, engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
@@ -713,7 +751,8 @@ public final class Matter {
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
             if (engine != null && bricks != asked()) { room(); engine.close(); engine = null; anew(); }
-            originX = origin(eye.x); originZ = origin(eye.z);
+            boolean moved = originX != origin(eye.x) || originZ != origin(eye.z); originX = origin(eye.x); originZ = origin(eye.z);
+            if (moved || !met()) forgo();
             if (engine == null && !EXACT && around.live() && !begun.afresh) {
                 // where frames are long the smoke would come late: the rest at once
                 long t = System.nanoTime(); if (t - stocked > 2_000_000_000 || bricks != asked()) { stocking = t; viewing = 0; } stocked = t;      // not since one given up, or the rehearsal's
@@ -725,6 +764,7 @@ public final class Matter {
             }
             if (engine == null) { blocks = new GameBlocks(EXACT); if (room == 0 || bricks != asked()) room(); engine = new MatterEngine(room, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
             else if (begun.waits()) return;
+            foreseen = null;
             double first = now;
             long seed = 0; for (Event s : events) { double born = now - s.age(now, now); if (born <= first) { first = born; seed = s.seed; } }
             if (gone) first = now;
