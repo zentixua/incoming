@@ -65,6 +65,15 @@ class MushroomTest {
         }
     }
 
+    /** The cap of the smallest burst hardly widens as it rises: its ring keeps under it all the same. */
+    @Test
+    void noRingIsWiderThanItsCap() {
+        for (double kt : new double[]{.1, 1, 2, 15, 100, 1000}) for (boolean surface : new boolean[]{true, false}) {
+            double hob = surface ? 0 : 60 * Math.pow(kt, .4), seconds = ua.zentix.incoming.nuclear.model.MushroomModel.rollUpSeconds(kt, surface); var cap = Mushroom.cap(kt, hob, surface, 1, 1, 0, 0); var bell = Mushroom.bell(kt, hob, surface, 1, cap);
+            for (double t = seconds; t < 6 * seconds; t += .1 * seconds) assertTrue(bell.apply(t).radius() <= .89 * cap.apply(t).radius(), kt + " kt, " + t + " s: " + bell.apply(t).radius() + " under " + cap.apply(t).radius());
+        }
+    }
+
     /** Dust far away is lit by what comes out of the cloud, not by the core inside it: at night, to an eye that adapts to the same light, it got brighter from 5 s to 9 s beside a cloud that had gone dark. */
     @Test
     void theCoreInsideTheCloudLightsNoFarDust() {

@@ -327,6 +327,8 @@ public final class Mushroom {
      * the ground, its radius, of the ball's, and its half height, of the cap's (est., by film of Fizeau at 9 to 30 s: some 620 m across all that time while the cap widens; its middle at .42 of the whole height to 18 s, then at half).
      */
     private static final double UNDER = .66, KEEPS = .95, FLAT = .6;
+    /** The grown ring is no wider than this share of its cap: that of 1 kt hardly widens as it rises, and its ring stood out under it. */
+    private static final double INSIDE = .88;
     /** Its NO₂ over the ball's own (est.: one does not see through it), and how long it gathers, of the cap's roll-up. */
     private static final double SHELL = 4, GATHERS = 3;
 
@@ -339,7 +341,7 @@ public final class Mushroom {
     /** Where the bell is at an age, as {@link #cap}, {@code pace} seconds of the law in one of the engine's; radius 0 until the ball begins to part. */
     public static DoubleFunction<Shape> bell(double kt, double hob, boolean surface, double pace, DoubleFunction<Shape> cap) {
         boolean none = touches(kt, hob, surface) <= 0; double seconds = MushroomModel.rollUpSeconds(kt, surface), ball = KEEPS * MushroomModel.shape(1, kt, Math.max(0, hob), surface).capR() / pace;
-        return age -> { Shape c = cap.apply(age); double old = MushroomModel.smooth(.4, 1, age * pace / seconds), up = UNDER_YOUNG + (UNDER - UNDER_YOUNG) * MushroomModel.smooth(1.1, 1.9, age * pace / seconds), wide = WIDE_YOUNG * c.radius() * (1 - old) + ball * old, flat = FLAT_YOUNG + (FLAT - FLAT_YOUNG) * old;
+        return age -> { Shape c = cap.apply(age); double old = MushroomModel.smooth(.4, 1, age * pace / seconds), up = UNDER_YOUNG + (UNDER - UNDER_YOUNG) * MushroomModel.smooth(1.1, 1.9, age * pace / seconds), wide = WIDE_YOUNG * c.radius() * (1 - old) + Math.min(ball, INSIDE * c.radius()) * old, flat = FLAT_YOUNG + (FLAT - FLAT_YOUNG) * old;
             return new Shape(Shape.Kind.BALL, up * c.x(), up * c.y(), up * c.z(), 0, 0, 0, !none && age * pace >= PARTS ? wide : 0, 0, flat * c.height()); };
     }
 
