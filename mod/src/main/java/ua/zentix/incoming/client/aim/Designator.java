@@ -210,6 +210,13 @@ public final class Designator {
     public static void renderWorld(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || pick == null || !isScoping()) return;
         if (ua.zentix.scene.view.FxViews.secondary(e.getCamera())) return;
+        int spread = loadout().spread();
+        if (spread > 0 && pick.kind() == TargetPicker.Kind.SURFACE) {
+            MultiBufferSource.BufferSource zone = Minecraft.getInstance().renderBuffers().bufferSource();
+            SpreadZone.draw(Minecraft.getInstance().level, e.getPoseStack().last().pose(), zone.getBuffer(RenderType.debugQuads()),
+                    e.getCamera().getPosition(), pick.point(), spread, 0.0028);
+            zone.endBatch(RenderType.debugQuads());
+        }
         AABB box = null;
         if (pick.entity() != null) {
             box = pick.entity().getBoundingBox().inflate(0.25);
