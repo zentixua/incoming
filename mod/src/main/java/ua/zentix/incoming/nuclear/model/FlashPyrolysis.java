@@ -66,4 +66,15 @@ public final class FlashPyrolysis {
         double left = ABSORB * Math.max(0, q) * CAL_CM2 - bed.moisture * load * DRYING;
         return left <= 0 ? 0 : Math.min(VOLATILE * load, left / GASIFY);
     }
+
+    /**
+     * What is left of {@code volatiles}, kg/m² by the light in clear air, once the smoke over the bed takes its own light away: each layer driven
+     * out dims the rest by exp(−τ / cos), so τ = cos · ln(1 + smoke · volatiles / cos). Light scattered by the smoke counts as lost (est.).
+     *
+     * @param smoke extinction area of the smoke of one kg of volatiles, m²/kg
+     * @param cos cosine between the light and the surface's normal
+     */
+    public static double veiled(double volatiles, double smoke, double cos) {
+        return cos <= 0 ? 0 : cos / smoke * Math.log1p(smoke * volatiles / cos);
+    }
 }
