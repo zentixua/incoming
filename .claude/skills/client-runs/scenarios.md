@@ -156,4 +156,4 @@ pack into `run/scenario/shaderpacks`, `iris.properties` with `enableShaders=true
   review, nuclear weapons off, binoculars 5° above the horizon (looking higher marks the surface under the ray's end;
   `TargetPicker`: only a ray ending past the loaded chunks has nothing under it). A missed state
   logs `FIRSTUSE FAIL`; `FIRSTUSE <lang> done, N failures` ends the run.
-- `nuke-profile`, `strike-profile`, `leak`, `replay`: `prod_client.py` (SKILL.md).
+- `leak`, `replay`: `prod_client.py` (SKILL.md).

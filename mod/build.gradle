@@ -226,10 +226,6 @@ neoForge {
             if (System.getenv('INCOMING_VIEWFX_STRIKES')) systemProperty 'incoming.viewfx.strikes', System.getenv('INCOMING_VIEWFX_STRIKES')
             if (System.getenv('INCOMING_VIEWFX_FIRE')) systemProperty 'incoming.viewfx.fire', 'true'
             if (System.getenv('INCOMING_VIEWFX_FEEDS')) systemProperty 'incoming.viewfx.feeds', System.getenv('INCOMING_VIEWFX_FEEDS')
-            // strike profile in the cloud without prod_client.py: steps and interval — as --prop
-            // incoming.profile.steps/gap
-            if (System.getenv('INCOMING_PROFILE_STEPS')) systemProperty 'incoming.profile.steps', System.getenv('INCOMING_PROFILE_STEPS')
-            if (System.getenv('INCOMING_PROFILE_GAP')) systemProperty 'incoming.profile.gap', System.getenv('INCOMING_PROFILE_GAP')
             // commands scenario in the cloud without prod_client.py: steps separated by “;”, as --prop
             // incoming.commands
             if (System.getenv('INCOMING_COMMANDS')) systemProperty 'incoming.commands', System.getenv('INCOMING_COMMANDS')

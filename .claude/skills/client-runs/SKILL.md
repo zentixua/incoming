@@ -101,8 +101,7 @@ slot N of 3` or `renderer: CPU (llvmpipe): <reason>`; `sandbox.sh start` repeats
 To repeat a reported fault, or to film or read a recording made with the pack; never to judge the mod.
 A copy of the instance in `mod/run/prod` (`--copy-only`, `--no-copy`, `--dir D`; `headless_mods.py` prunes Essential),
 Prism's libraries and ForgeWrapper; scenarios from `./gradlew scenarioJar` (`build/scenario-libs`). Constraints:
-`rigs.md`. Scenarios: `nuke-profile` (a detonation measured), `strike-profile` (server ticks around strikes and
-teleports, `--prop incoming.profile.steps=…`), `leak` (who holds the world after leaving to the menu: entries with
+`rigs.md`. Scenarios: `leak` (who holds the world after leaving to the menu: entries with
 `incoming.leak.*` commands, a class histogram and a JFR sample with paths to roots, needing
 `-XX:VMThreadStackSize=8192`; log lines `SCENARIO leak … holder`), `replay` (a Flashback replay in a game
 directory made by open-skies-friends' `tools/pack_dir.py`, with the recording mods and quicksave: saved, opened, played

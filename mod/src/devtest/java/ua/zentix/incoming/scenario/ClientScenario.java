@@ -175,7 +175,6 @@ public final class ClientScenario {
         String scenario = System.getProperty("incoming.scenario");
         if (scenario == null) return;
         ua.zentix.incoming.gametest.TestScale.realWaveOnStart();
-        FrameTimes.startIfRequested();
         HitchProbe.startIfRequested();
         // script lines, sandbox and samples write the layer time on the GPU in parts: the sample is always running
         ua.zentix.incoming.client.fx.layer.LayerTimes.always();
@@ -214,10 +213,6 @@ public final class ClientScenario {
         NeoForge.EVENT_BUS.addListener(this::onScreen);
         if ("trailer".equals(scenario)) {
             new ua.zentix.incoming.scenario.trailer.Trailer(); // your script and recording (tools/trailer)
-            return;
-        }
-        if ("strike-profile".equals(scenario)) {
-            new StrikeProfile(); // steps and server tick measurement - your own (StrikeProfile); world - player copy (onScreen)
             return;
         }
         if ("wreck-rest".equals(scenario)) {
@@ -277,9 +272,7 @@ public final class ClientScenario {
         else if ("route-map".equals(mode)) planRouteMap(false);
         else if ("launch-map".equals(mode)) planRouteMap(true);
         else if ("occlusion".equals(mode)) planOcclusion();
-        else if ("nuke-profile".equals(mode)) planNukeProfile();
         else if ("onboard".equals(mode)) planOnboard();
-        else if ("salvo-bench".equals(mode)) planSalvoBench();
         else if ("flyby".equals(mode)) planFlyby();
         else if ("commands".equals(mode)) planCommands();
         else plan();
@@ -2574,79 +2567,6 @@ public final class ClientScenario {
 
     private int smokeBlastTick = -1;
     private boolean smokeArmed, smokeShotsPlanned;
-
-    /**
-     * Measurement of an explosion on a copy of the player's world (tools/prod_client.py nuke-profile --world ...): 15 kt in the air in 300 blocks
-     *  from the player, then the second one in 600 on the other side. The detonation line in the log gives a breakdown of the time; next - how many
-     *  chunks are loaded and entities in the world at this moment.
-     */
-    private void planNukeProfile() {
-        for (int[] shot : new int[][]{{600, 300}, {1800, -600}}) {
-            at(shot[0], () -> {
-                var server = Minecraft.getInstance().getSingleplayerServer();
-                var player = Minecraft.getInstance().player;
-                double x = player.getX(), z = player.getZ() + shot[1];
-                server.execute(() -> {
-                    var level = server.overworld();
-                    int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) x, (int) z);
-                    int entities = 0;
-                    for (var ignored : level.getAllEntities()) entities++;
-                    Incoming.LOG.info("SCENARIO nuke-profile before: chunks={} entities={} players={}", level.getChunkSource().getLoadedChunksCount(),
-                            entities, level.players().size());
-                    ua.zentix.incoming.nuclear.NuclearWarhead.detonate(level, new Vec3(x, y, z), 15, true, null);
-                });
-            });
-        }
-        at(2400, () -> {
-            Incoming.LOG.info("SCENARIO done");
-            Minecraft.getInstance().stop();
-        });
-    }
-
-    /**
-     * Loading large volleys onto copies of the player's world (tools/prod_client.py salvo-bench --world ... --prop
-     * incoming.frametimes=true): MLRS 30 pieces with scatter 150 at a point in 500 blocks ahead, then 30 Shahed there.
-     *  Commands - on behalf of the player with server rights (cheats can be turned off in the player’s world). Once per second in the log —
-     * average server tick time (mspt); frame time - in logs/frametimes.txt.
-     */
-    private void planSalvoBench() {
-        String[] salvo = {"rocket", "drone"};
-        for (int i = 0; i < salvo.length; i++) {
-            String weapon = salvo[i];
-            at(600 + i * 2400, () -> {
-                var mc = Minecraft.getInstance();
-                var p = mc.player;
-                String c = String.format(java.util.Locale.ROOT, "execute as %s at @s run incoming salvo %s 30 150 at %.1f ~ %.1f",
-                        p.getGameProfile().getName(), weapon, p.getX(), p.getZ() + 500);
-                var server = mc.getSingleplayerServer();
-                server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), c));
-                Incoming.LOG.info("SCENARIO salvo-bench fire {}", weapon);
-            });
-        }
-        for (int t = 20; t <= 6000; t += 20) {
-            at(t, () -> {
-                var server = Minecraft.getInstance().getSingleplayerServer();
-                int fps = Minecraft.getInstance().getFps();
-                // entities, items and chunks - in the server stream: what its tick is doing (volleys drop blocks with objects)
-                server.execute(() -> {
-                    int entities = 0, items = 0, chunks = 0;
-                    for (var level : server.getAllLevels()) {
-                        chunks += level.getChunkSource().getLoadedChunksCount();
-                        for (var e : level.getAllEntities()) {
-                            entities++;
-                            if (e instanceof net.minecraft.world.entity.item.ItemEntity) items++;
-                        }
-                    }
-                    Incoming.LOG.info("SCENARIO salvo-bench mspt={} fps={} entities={} items={} chunks={}",
-                            String.format(java.util.Locale.ROOT, "%.1f", server.getAverageTickTimeNanos() / 1e6), fps, entities, items, chunks);
-                });
-            });
-        }
-        at(6000, () -> {
-            Incoming.LOG.info("SCENARIO done");
-            Minecraft.getInstance().stop();
-        });
-    }
 
     /**
      * Effects at specified points in the player's world ({@code tools/prod_client.py fx --world … --prop incoming.fx.targets=…}):
