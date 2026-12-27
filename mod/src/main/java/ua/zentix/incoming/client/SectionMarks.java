@@ -239,7 +239,7 @@ public final class SectionMarks {
                 for (int dx = -1; dx <= 1; dx++) {
                     boolean own = dx == 0 && dy == 0 && dz == 0;
                     if ((mask & bit(dx, dy, dz)) != 0 || coloured != null && coloured.redrawn(x + dx, y + dy, z + dz, own)) {
-                        if (RuinsAhead.later(x + dx, y + dy, z + dz)) continue;
+                        if (RuinsAhead.later(x + dx, y + dy, z + dz, x, y, z)) continue;
                         renderer.setSectionDirty(x + dx, y + dy, z + dz);
                     }
                 }

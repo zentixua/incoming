@@ -31,7 +31,7 @@ import ua.zentix.incoming.client.sodium.SectionsAhead;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 /**
- * Sections of the ruins are built while the missile flies ({@code client/RuinsAhead}), by Sodium's own task on its own threads: the task is
+ * Sections of the ruins are built before the wave brings them ({@code client/RuinsAhead}), by Sodium's own task on its own threads: the task is
  * given copies of the ruined blocks, and its result is kept. When Sodium asks for such a section after its chunk came, it gets the
  * result at once.
  */
@@ -84,9 +84,10 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     }
 
     @Override
-    public boolean incoming$ahead(int x, int y, int z) {
+    public void incoming$ahead(int x, int y, int z) {
         RenderSection section = sectionByPosition.get(SectionPos.asLong(x, y, z));
-        if (section == null || !section.isBuilt() || SectionsAhead.modelData(level, x, y, z)) return false;
+        RuinsAhead.Source source = RuinsAhead.source(x, y, z);
+        if (source == null || section == null || !section.isBuilt() || SectionsAhead.modelData(level, x, y, z)) return;
         incoming$store.building = true;
         @Nullable ChunkBuilderMeshingTask task;
         try {
@@ -94,9 +95,7 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
         } finally {
             incoming$store.building = false;
         }
-        if (task == null) return false;
-        builder.scheduleTask(task, false, incoming$store.start(), false);
-        return true;
+        if (task != null) builder.scheduleTask(task, false, incoming$store.start(source), false);
     }
 
     @Override

@@ -328,6 +328,7 @@ public final class IncomingClient {
      */
     private static void login(ClientPlayerNetworkEvent.LoggingIn e) {
         VoxyIngest.login();
+        RuinsAhead.login();
         if (!nukeWarmed) {
             nukeWarmed = true;
             net.minecraft.Util.backgroundExecutor().execute(ClientNuclear::warm);
@@ -551,7 +552,7 @@ public final class IncomingClient {
         @Override
         public void nukeDetonation(S2C.NukeDetonation p) {
             Replay.event("nuke", live -> ClientNuclear.detonation(p, live));
-            RuinsAhead.burst(p.strikeId());
+            RuinsAhead.burst(p.strikeId(), p.detonation());
             WaveFalls.burst(p.strikeId(), p.detonation());
         }
 
@@ -570,7 +571,7 @@ public final class IncomingClient {
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
             // the whole state anew (join, an operator's clear): what was made ready belongs to the state before it
-            RuinsAhead.clear("new state");
+            RuinsAhead.clear();
             WaveFalls.clear();
         }
 

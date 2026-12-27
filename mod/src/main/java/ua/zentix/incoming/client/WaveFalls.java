@@ -67,6 +67,11 @@ public final class WaveFalls {
         return comes - Math.min(AHEAD, comes * .3);
     }
 
+    /** Pieces ready later than this after their moment are not shown: their house would stand up again, s. */
+    private static final double LATE = .3;
+    /** So long after a burst chunks may still come, s. */
+    private static final double OPEN = 20;
+
     private record Warned(BlockPos ground, Vec3 burst) {}
 
     /** One chunk: its pieces, and what it is changed to. {@code far} is null near by. */
@@ -90,7 +95,7 @@ public final class WaveFalls {
         final List<Standing> waiting = new ArrayList<>();
         final ConcurrentLinkedQueue<Part> cut = new ConcurrentLinkedQueue<>();
         @Nullable Detonation d;
-        int near, far;
+        int near, far, late;
 
         Event(Warned at) {
             this.at = at;
@@ -109,7 +114,6 @@ public final class WaveFalls {
         return t;
     });
     private static long report;
-    private static double said;
     /** For the lab: the pieces again from this moment after the burst, s; null: the game's own time. Kept as long as {@code keep}. */
     public static java.util.function.@Nullable DoubleSupplier labClock;
     public static boolean keep;
@@ -144,23 +148,21 @@ public final class WaveFalls {
     }
 
     static void burst(int strike, Detonation d) {
-        Event e = EVENTS.get(strike);
-        if (e == null) return;
-        e.d = d;
+        if (!ON || Replay.active()) return;
+        // bursts without a flight have no number of their own: the one before keeps its pieces under another
+        Event old = EVENTS.get(strike);
+        if (old != null && old.d != null) EVENTS.put(Integer.MIN_VALUE + d.id(), EVENTS.remove(strike));
         Vec3 b = d.burst();
+        // unforeseen, or nothing came yet: the chunks sent from now on take the same way, those the wave reaches first go first
+        Event e = EVENTS.computeIfAbsent(strike, k -> new Event(WARNED.computeIfAbsent(k, n -> new Warned(BlockPos.containing(b.x, d.groundY(), b.z), b))));
+        e.d = d;
+        WARNED.put(strike, e.at);
         double low = b.y - d.groundY();
         e.sweep.burst(Law.of(b, 3200, r -> {
             Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);
             return new Law.At(breaks(d, r), d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
         }));
-        StringBuilder when = new StringBuilder();
-        for (int r = 100; r <= 1500; r += 200) when.append(' ').append(r).append(':').append(Math.round(d.arrivalTicks(r) * 5) / 100.);
-        Incoming.LOG.info("Wave falls: warned of {}, burst at {}, arrival by distance{}", e.at.burst, b, when);
         e.waiting.sort((x, y) -> Double.compare(x.distance, y.distance));
-        for (int i = 0; i < e.waiting.size(); i += 1 + e.waiting.size() / 12) {
-            Standing w = e.waiting.get(i);
-            Incoming.LOG.info("Wave falls: chunk {} {} {} at {} blocks, front {} s", w.part.x, w.part.z, w.part.far == null ? "near" : "far", Math.round(w.distance), Math.round(d.arrivalTicks(w.distance) * 5) / 100.);
-        }
         Incoming.LOG.info("Wave falls: burst #{}, chunks near {}, far {}; {}", strike, e.near, e.far, e.sweep);
     }
 
@@ -178,8 +180,11 @@ public final class WaveFalls {
             // what is cut goes to the card a little a frame
             long until = System.nanoTime() + 1_500_000;
             for (Part p; System.nanoTime() < until && (p = e.cut.poll()) != null; ) {
-                Sweep.Batch b = p.cut == null ? null : e.sweep.add(p.cut);
-                e.waiting.add(new Standing(p, b, p.cut == null ? distance(e, p.x, p.z) : p.cut.near()));
+                double away = p.cut == null ? distance(e, p.x, p.z) : p.cut.near();
+                // too late: the wave's own chunk is about to come or came
+                boolean late = e.d != null && seconds(e, partial) > breaks(e.d, away) + LATE;
+                e.waiting.add(new Standing(p, p.cut == null || late ? null : e.sweep.add(p.cut), away));
+                if (late) e.late++;
             }
             if (e.d == null) continue;
             double now = seconds(e, partial);
@@ -189,16 +194,15 @@ public final class WaveFalls {
                 all.remove();
                 continue;
             }
-            if (now > said + .2 || now < said) { said = now; Incoming.LOG.info("Wave falls: at {} s, game time {}, waiting {}", Math.round(now * 100) / 100., level.getGameTime(), e.waiting.size()); }
             e.waiting.removeIf(s -> due(level, e, s, now));
-            if (!keep && e.waiting.isEmpty() && e.cut.isEmpty() && e.sweep.batches().stream().allMatch(b -> now > b.to() + Sweep.LASTS)) {
+            if (!keep && now > OPEN && e.waiting.isEmpty() && e.cut.isEmpty() && e.sweep.batches().stream().allMatch(b -> now > b.to() + Sweep.LASTS)) {
                 e.sweep.free();
                 all.remove();
             }
         }
         if (System.nanoTime() - report > 5_000_000_000L && !EVENTS.isEmpty()) {
             report = System.nanoTime();
-            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, waiting {}, to cut {}; {}", e.near, e.far, e.waiting.size(), TODO.size(), e.sweep);
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}; {}", e.near, e.far, e.late, e.waiting.size(), TODO.size(), e.sweep);
         }
     }
 
@@ -269,7 +273,8 @@ public final class WaveFalls {
                 continue;
             }
             if (RuinsAhead.twin(p.x(), p.z()) == null) {
-                TODO.add(p);
+                // read in the same frame or the next; dropped there, it is of no use here either
+                if (e.d == null || !(seconds(e, 0) > breaks(e.d, distance(e, p.x(), p.z())))) TODO.add(p);
                 continue;
             }
             e.near++;

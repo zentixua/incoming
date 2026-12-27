@@ -34,6 +34,9 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   our visuals draw in `AFTER_LEVEL` (check `tools/client_scenario.sh nuke shaders`). There Iris leaves depth writes off
   (`FinalPassRenderer`) and clears respect write masks: enable masks before clearing own buffers, then restore
   (`FarModels`; else atlas depth accumulates and tears distant models).
+- A pack's blending of one buffer (`blend.<program>.<buffer>`) passes the game's cache by: after any particle under Photon OpenGL blends "one, one minus alpha" while the cache says "alpha", and
+  every later call for the usual way is skipped. `FrameBlend.agree` puts both right before all else at `AFTER_LEVEL`. A veil that suddenly adds its whole colour is this fault: compare
+  `glGetInteger(GL_BLEND_SRC_RGB)` with what was asked.
 - `Camera.getLookVector/getLeftVector/getUpVector` are live fields: JOML `rotate`/`mul`/`cross` without `dest`
   corrupt them for later readers (effects-layer quads then face away: flat flame pancakes, dots in salvo trails).
 - Camera rotation about a world axis (`CameraShake.leaned`) composes a matrix and decomposes it back to heading,
@@ -83,3 +86,12 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   marks all of it with all neighbours four times over (a city at .6: 7 FPS in seconds 1-3). A chunk new to the client
   goes the vanilla way. Block entities are new objects after a resend: their sections are always built. `LightSourcesMixin` looks for
   the sky's reach in such a chunk from each column's highest block (by the blocks: a packet's heightmap is the server's live one in single player).
+- **Ruins built ahead** (`client/RuinsAhead`, with Sodium `client/sodium/SectionsAhead` and `mixin/sodium`; the server's side in
+  `nuclear-world.md`). A chunk as the wave will leave it is a `Twin`; Sodium's own task builds its sections from copies of the twin, the results
+  are held, and `submitSectionTask` hands one over when the real section came with the same blocks. One way for a flight and a sudden burst,
+  only the time differs. Off: `-Dincoming.ahead.off=true`. One log line a strike: built, shown, came as foreseen, different. Pitfalls:
+  - A twin or a neighbour that comes later puts out of date what was built with the older one (`Twin.version`, `Source.current`).
+  - A mark is put off only when what changed is the ruins as foreseen. After `SETTLE` a shown section is drawn again if something marked it, or if a
+    neighbour it was built with did not come (else a hole could stay at the edge).
+  - See-through sections and those with model data of block entities are not held: they are built when they come.
+  - The server's lag stretches the wave's way: twins are dropped by the last chunk that came, not by the wave's time alone.

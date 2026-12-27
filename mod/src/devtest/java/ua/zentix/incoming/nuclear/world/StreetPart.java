@@ -157,7 +157,7 @@ final class StreetPart implements SandboxPart {
                 ChunkPos at = eye;
                 WaveFalls.labClock = null;
                 ua.zentix.incoming.client.nuclear.ClientNuclear.filmed = true;
-                box.onServer(server -> NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, flight));
+                box.onServer(server -> { if (flight == 0) NuclearStrikes.detonateNow(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), kt, false, null); else NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, flight); });
                 box.await(() -> {
                     for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) if (!known.contains(a.d.id())) {
                         box.begin(box.tick() - (int) Math.round(a.airTicks(1)));

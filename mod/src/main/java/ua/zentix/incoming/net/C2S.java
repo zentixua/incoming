@@ -191,6 +191,17 @@ public final class C2S {
         }
     }
 
+    /** On world entry: this client can build the picture of ruins before their wave comes ({@code client/RuinsAhead}); others are not sent them. */
+    public record BuildsAhead() implements CustomPacketPayload {
+        public static final Type<BuildsAhead> TYPE = new Type<>(Incoming.id("builds_ahead"));
+        public static final StreamCodec<ByteBuf, BuildsAhead> CODEC = StreamCodec.unit(new BuildsAhead());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /**
      * LOD Server Support overwrote mod-sent chunks in client Voxy (initial reconciliation sends server-disk chunks,
      * but distant ruins are absent on disk): server resends if they still differ from disk
