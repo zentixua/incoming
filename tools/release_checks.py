@@ -44,13 +44,16 @@ def bundled(jar, expected):
 # What META-INF/CONTENTS.txt says the mod does not do: names from the constants of a class file
 CLOSED = re.compile(rb"java/net/http/|java/net/(?:\w*Socket|\w*URLConnection|InetAddress)|java/nio/channels/\w*SocketChannel|java/lang/Process"
                     rb"|java/io/ObjectInputStream|sun/misc/Unsafe|java/lang/instrument/|javax/script/|java/util/Base64"
-                    rb"|(?<![A-Za-z])define(?:Hidden)?Class(?![A-Za-z])")
+                    rb"|io/netty/bootstrap/|(?<![A-Za-z])(?:define(?:Hidden)?Class|openStream|openConnection)(?![A-Za-z])")
+# Private fields by reflection: only those two of other mods; the game's go through an access transformer
+PRIVATE = re.compile(rb"setAccessible|ObfuscationReflectionHelper|privateLookupIn")
+PRIVATE_OF_MODS = re.compile(r"ua/zentix/scene/(view/VoxyDepth|sound/SoundFilters)(\$\w+)?\.class")
 JOLT = "META-INF/jolt/"
 NATIVE, PACKED = (".so", ".dll", ".dylib"), (".jar", ".zip", ".gz", ".7z", ".xz", ".tar", ".exe", ".bat", ".cmd", ".jnilib")
 
 
 def open_contents(jar, where=""):
-    """The jar, with the jars inside it, holds what META-INF/CONTENTS.txt says and no more."""
+    """The jar, with the jars inside it, holds what META-INF/CONTENTS.txt of Incoming says and no more."""
     for name in jar.namelist():
         low = name.lower()
         if name.startswith("META-INF/jarjar/") and low.endswith(".jar"):
@@ -61,14 +64,17 @@ def open_contents(jar, where=""):
         elif re.search(r"ua/zentix/(lab|sandbox|hotswap|matter/lab)/", name):
             raise ValueError(f"Development class in production jar: {where}{name}")
         elif low.endswith(".class") and not name.startswith(JOLT):
-            found = CLOSED.search(jar.read(name))
+            data = jar.read(name)
+            found = CLOSED.search(data) or not PRIVATE_OF_MODS.fullmatch(name) and PRIVATE.search(data)
             if found:
                 raise ValueError(f"CONTENTS.txt says the mod does not do it: {found[0].decode()} in {where}{name}")
-    if any(name.startswith(JOLT) for name in jar.namelist()):
-        for line in jar.read(JOLT + "SHA256SUMS.txt").decode().splitlines():
-            total, _, file = line.partition("  ")
-            if "/" in file and not line.startswith("#") and hashlib.sha256(jar.read(JOLT + file)).hexdigest() != total:
-                raise ValueError(f"Changed since it was summed: {where}{JOLT}{file}")
+    code = {name[len(JOLT):] for name in jar.namelist() if name.startswith(JOLT) and name.endswith((".class", *NATIVE))}
+    if code:
+        lines = [line.partition("  ") for line in jar.read(JOLT + "SHA256SUMS.txt").decode().splitlines() if not line.startswith("#")]
+        summed = {file: total for total, _, file in lines}
+        wrong = [file for file in sorted(code) if summed.get(file) != hashlib.sha256(jar.read(JOLT + file)).hexdigest()]
+        if wrong:
+            raise ValueError(f"Not as SHA256SUMS.txt says: {where}{JOLT} {wrong}")
 
 
 def check_jar(path, version=None):

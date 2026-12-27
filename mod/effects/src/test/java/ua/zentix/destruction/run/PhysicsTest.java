@@ -3,7 +3,9 @@ package ua.zentix.destruction.run;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -15,11 +17,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class PhysicsTest {
+    /** With another copy of the library on the class path ({@code test/com/github/stephengold/joltjni/Jolt}), as beside a mod that carries it. */
     @Test
-    void runsHereAndLivesApart() {
+    void runsHereAndLivesApart() throws ReflectiveOperationException {
         assertTrue(Physics.load(Path.of(System.getProperty("jolt"))), () -> "no physics: " + Physics.why());
         Motion m = Physics.make((x, y, z) -> y < 0, 10, 16);
-        assertTrue(m.getClass().getClassLoader() != Physics.class.getClassLoader());
+        ClassLoader game = Physics.class.getClassLoader(), apart = m.getClass().getClassLoader();
+        assertNotSame(game, apart);
+        String name = "com.github.stephengold.joltjni.Jolt";
+        assertSame(game, Class.forName(name, false, game).getClassLoader());
+        assertSame(apart, Class.forName(name, false, apart).getClassLoader());
         Piece p = new Piece(1, 0, new int[]{0}, new int[1], new int[1], new int[1], 0, 0, 0, 1000, 1, 0);
         p.at.set(.5f, 3, .5f);
         m.add(p);

@@ -89,7 +89,7 @@ def joltData = tasks.register('joltData', Sync) {
         def sum = { File f -> java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
         def dir = folder.get().asFile
         def lines = ['# https://repo1.maven.org/maven2/com/github/stephengold/'] + originals.files.collect { "${sum(it)}  ${it.name}" }.toSorted { it.substring(66) }
-        lines += ['# in this folder'] + machines.keySet().collectMany { m -> new File(dir, m).listFiles().toList().collect { "${sum(it)}  $m/${it.name}" } }
+        lines += ['# in this folder'] + project.fileTree(dir).matching { exclude 'SHA256SUMS.txt' }.files.collect { "${sum(it)}  ${dir.toPath().relativize(it.toPath()).toString().replace('\\', '/')}" }.toSorted { it.substring(66) }
         new File(dir, 'SHA256SUMS.txt').text = lines.join('\n') + '\n'
     }
 }

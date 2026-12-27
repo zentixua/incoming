@@ -18,12 +18,17 @@ Binary data
                    int32 width, int32 frames, a float32 for each frame, then uint16 texels. Read as numbers, never run.
 
 What the mod does outside the game's own data
-  Network          nothing: no connections, only Minecraft's own packets between the game's server and players
+  Network          opens no connections; its own packets go through the game's connection between server and players
   Processes        starts none
-  Files            only in the game folder: the physics library (zentix_effects/), a cache of far terrain beside the client's
-                   other data when LOD Server Support is installed, and the mod's data in the world's folder
+  Files            only in the game folder: its settings (config/, serverconfig/ of a world), its data in the world's folder,
+                   the physics library (zentix_effects/), and, when LOD Server Support is installed, a cache of far
+                   terrain (incoming/lss-terrain/)
 
 Reflection
-  Only to work with optional mods that have no open interface for it: Voxy, Flashback, Iris, Sound Physics Remastered,
-  LambDynamicLights. It reads their state; without the mod it is not used. The game's own closed fields are listed
-  openly in META-INF/accesstransformer.cfg, each with its reason.
+  Other mods       optional ones without an open interface for what is needed, only when they are installed. It reads the state of
+                   Voxy, Flashback, Iris, Sound Physics Remastered and LambDynamicLights, and hands Voxy the changed
+                   chunks for its far terrain. Private fields of theirs: one of Voxy, one of Sound Physics Remastered.
+  The game         none of its closed fields; those the mod uses are listed openly in META-INF/accesstransformer.cfg here and in
+                   zentix_effects, each with its reason
+  Classes          whether a block or an explosion of any mod answers explosions or fire by code of its own (a look for
+                   the method, nothing is changed); classes of the mod itself loaded ahead of the first strike

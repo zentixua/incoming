@@ -83,16 +83,19 @@ class OpenContentsTests(unittest.TestCase):
     def test_what_is_told_passes(self):
         library = b"native"
         self.check({"ua/zentix/A.class": b"java/net/URLClassLoader findClass",
-                    "META-INF/jolt/linux64/libjoltjni.so": library, "META-INF/jolt/classes/B.class": b"defineClass",
+                    "ua/zentix/scene/view/VoxyDepth.class": b"setAccessible",
+                    "META-INF/jolt/linux64/libjoltjni.so": library, "META-INF/jolt/classes/B.class": library,
                     "META-INF/jolt/SHA256SUMS.txt": "# originals\n" + "0" * 64 + "  a.jar\n# here\n"
-                                                    + hashlib.sha256(library).hexdigest() + "  linux64/libjoltjni.so\n"})
+                                                    + "".join(f"{hashlib.sha256(library).hexdigest()}  {file}\n"
+                                                              for file in ("linux64/libjoltjni.so", "classes/B.class"))})
 
     def test_what_is_not_told_is_found(self):
         for name, data in (("a/lib.so", b""), ("a/data.zip", b""), ("ua/zentix/lab/Film.class", b""), ("ua/A.class", b"\x00\x0bdefineClass\x01"),
                            ("ua/A.class", b"java/lang/ProcessBuilder"), ("ua/A.class", b"java/net/HttpURLConnection"),
+                           ("ua/A.class", b"\x00\x0aopenStream\x01"), ("ua/A.class", b"setAccessible"), ("META-INF/jolt/other.class", b""),
                            ("META-INF/jolt/SHA256SUMS.txt", "0" * 64 + "  linux64/x.so\n")):
             with self.subTest(name=name, data=data), self.assertRaises(ValueError):
-                self.check({name: data, "META-INF/jolt/linux64/x.so": b"x", "META-INF/jolt/SHA256SUMS.txt": "", **{name: data}})
+                self.check({"META-INF/jolt/SHA256SUMS.txt": "", **({"META-INF/jolt/linux64/x.so": b"x"} if "SHA256" in name else {}), name: data})
 
 
 class BuildProvenanceTests(unittest.TestCase):
