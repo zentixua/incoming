@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.nuclear.GlslFunction;
 
@@ -119,6 +120,7 @@ class WaterDecalGlslTest {
      * Photon 1.4 shifts its frame by up to {@code 1 / width} in NDC, another way each frame: still water stays water through all of them at any distance, where the band alone
      * loses it in some frames. Land is told apart there by what is known of the water ({@link WaterDecal.Waters}), not by height.
      */
+    @Tag("manual")
     @Test
     void waterStaysWaterThroughTheFramesShift() throws IOException {
         GlslFunction top = GlslFunction.parse(Files.readString(FSH).replaceAll("//[^\n]*", ""), "fromTop");

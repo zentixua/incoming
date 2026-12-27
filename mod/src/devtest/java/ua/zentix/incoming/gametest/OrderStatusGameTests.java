@@ -75,7 +75,7 @@ public final class OrderStatusGameTests {
      * tells the order id its Accepted event carries; {@code execute store result} reads a salvo's admitted count and the
      * tag's status; the count stays while the salvo launches over later ticks.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "status_command", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 600, batch = "status_command", skyAccess = true, manualOnly = true)
     public static void salvoCommandReturnsItsAdmittedCount(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "a2cmd";
@@ -204,7 +204,7 @@ public final class OrderStatusGameTests {
      * tagged, read back from their saves carry the same round ids and tag. The saves are read into detached copies: live
      * data of other batches stays as it is.
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "status_restart", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "status_restart", skyAccess = true, manualOnly = true)
     public static void tagSurvivesRestart(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "a2save";

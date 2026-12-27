@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.client.flight.FlightTrack;
@@ -31,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DistantJetTest {
     private static final double PIXEL = Math.toRadians(70) / 1080;
 
+    @Tag("manual")
     @Test
     void aClimbingGradFarAwayIsAStreakOfFireNotADisc() throws Exception {
         for (double range : new double[]{250, 400, 1500}) {

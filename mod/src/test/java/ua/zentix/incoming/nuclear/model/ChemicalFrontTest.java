@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.model;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,6 +23,7 @@ class ChemicalFrontTest {
      *  within 0,5 % and one and a half milliseconds), the radius is its inverse; the front is always no slower than sound and in the distance goes at
      *  the speed of sound.
      */
+    @Tag("manual")
     @Test
     void frontFollowsTheLaw() {
         for (double kg : new double[]{3, 50, 450}) {

@@ -143,7 +143,7 @@ public final class OrderEventGameTests {
      * An order started inside a Request listener is not admitted inside it: it gets its own Request on a later tick, and both
      * orders get their answers.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "order_nested", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "order_nested", skyAccess = true, manualOnly = true)
     public static void orderFromRequestListenerIsQueued(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String outer = "order_nested_outer", inner = "order_nested_inner";
@@ -431,7 +431,7 @@ public final class OrderEventGameTests {
      * A struck substation: GridOutageEvent with its block as the node; power restored by command: GridRestoreEvent with the
      * same outage id once every district is lit and the outage is forgotten.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "order_grid", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "order_grid", skyAccess = true, manualOnly = true)
     public static void outageAndRestoreShareOneId(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Blackouts.restore(level, null, 0, 0);

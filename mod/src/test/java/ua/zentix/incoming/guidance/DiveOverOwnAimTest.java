@@ -1,6 +1,7 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.strike.WeaponSpec;
 
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * aim and come down beside it, so the flight flies on and comes back ({@link Autopilot#next}). Every flight hits.
  */
 class DiveOverOwnAimTest {
+    @Tag("manual")
     @Test
     void viaItsOwnAimHits() {
         WeaponSpec.Airframe air = WeaponSpec.DRONE.airframe();

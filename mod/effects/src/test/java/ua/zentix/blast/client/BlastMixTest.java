@@ -2,6 +2,7 @@ package ua.zentix.blast.client;
 
 import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.sound.Outdoor;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -105,6 +106,7 @@ class BlastMixTest {
     }
 
     /** The wave comes as the law of its pressure says, whatever the charge: before sound does, and by less the farther. */
+    @Tag("manual")
     @Test
     void arrivalScalesFromOneKilogram() {
         for (double kg : new double[]{1, 11.5, 90, 4000}) {

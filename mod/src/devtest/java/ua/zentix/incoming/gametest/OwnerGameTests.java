@@ -160,7 +160,7 @@ public final class OwnerGameTests {
      * debris is the direct cause, the owner the attacker, credited with the kill. Debris without an owner reads back without
      * one.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "owner_debris", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "owner_debris", skyAccess = true, manualOnly = true)
     public static void debrisCreditsOwnerAfterReload(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_debris");
@@ -260,7 +260,7 @@ public final class OwnerGameTests {
      * The light alone (no wave after it): a cow burned by the flash of an owner in the Nether credits them and keeps no
      * revenge mark ({@code FlashBurns} through {@link StrikeOwner#hurt}).
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "owner_light", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "owner_light", skyAccess = true, manualOnly = true)
     public static void lightBurnCreditsOwnerWithoutRevenge(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_light");

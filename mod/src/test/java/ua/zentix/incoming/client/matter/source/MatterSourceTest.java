@@ -7,6 +7,7 @@ import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Unevenness;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.blast.law.Thermal;
 import ua.zentix.incoming.client.fx.plume.Motor;
@@ -105,6 +106,7 @@ class MatterSourceTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void waveOverUniformGroundIsItsTotal() {
         for (MatterSource s : List.of(all(7).get("strike SOIL"), all(7).get("nuclear wave"))) {

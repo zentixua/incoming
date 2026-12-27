@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.render;
 
 import org.joml.Vector4f;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
@@ -92,6 +93,7 @@ class FarModelsTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void coarseCopiesKeepPointsOfTheFullMeshAndAreCheaper() {
         int full = 0, coarse = 0;

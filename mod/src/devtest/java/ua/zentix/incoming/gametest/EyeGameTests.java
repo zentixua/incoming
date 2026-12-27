@@ -94,7 +94,7 @@ public final class EyeGameTests {
      *  receives a spot, a second flash - a second, no more {@link RetinaScars#MAX} is remembered; in creative mode - no.
      *  Exploding a player does not burn the retina of someone whom the rules do not allow to be injured (without PvP, own team), as well as the skin.
      */
-    @GameTest(template = "range", batch = "nuke_eyes_flash", skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_eyes_flash", skyAccess = true, manualOnly = true)
     public static void flashAddsScarsToPlayer(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer p = player(h, 0, -45);

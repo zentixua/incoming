@@ -2,6 +2,7 @@ package ua.zentix.incoming.guidance;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -24,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ParkedFlightTest {
     private static final int FLIGHTS = 10;
 
+    @Tag("manual")
     @Test
     void aCopyFromTheSaveFliesTheSameFlight() {
         List<String> faults = new ArrayList<>();

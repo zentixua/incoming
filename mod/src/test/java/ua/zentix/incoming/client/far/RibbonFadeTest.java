@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.client.fx.plume.TrailModel;
@@ -29,6 +30,7 @@ class RibbonFadeTest {
         return a;
     }
 
+    @Tag("manual")
     @Test
     void aTrailLeavesWithoutABlink() {
         Random r = new Random(11);

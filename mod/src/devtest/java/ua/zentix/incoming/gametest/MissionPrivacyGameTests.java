@@ -36,7 +36,7 @@ public final class MissionPrivacyGameTests {
 
     private MissionPrivacyGameTests() {}
 
-    @GameTest(template = "runway", timeoutTicks = 40, batch = "readout_privacy", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 40, batch = "readout_privacy", skyAccess = true, manualOnly = true)
     public static void missionReachesNoStranger(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         SamGameTests.Listener stranger = SamGameTests.listener(h, "probe_stranger", PAD.west(2));

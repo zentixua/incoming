@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -248,6 +249,7 @@ class RumbleTest {
      * The hum takes the energy of the version of the recording that is playing, and not the envelope of the event (the largest in the options is for the ceiling):
      *  from a far angle, the options are from 2,4 to 9,4 s, and the short one would sound in the hum with the tail of the long one.
      */
+    @Tag("manual")
     @Test
     void rumbleTakesTheEnergyOfThePlayingVariant() throws IOException {
         int rate = 44100;

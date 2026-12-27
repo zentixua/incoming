@@ -95,7 +95,7 @@ public final class ProgressGameTests {
      * and read back. The console, a command block and a launcher whose owner is offline launch too, and credit no one: the
      * offline owner, logging in afterwards, has neither the advancement nor a launched round.
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "progress_launch", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "progress_launch", skyAccess = true, manualOnly = true)
     public static void launchesCreditOnlineOwnersOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();

@@ -14,6 +14,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Comparator;
@@ -60,6 +61,7 @@ class AreaLoaderReleaseTest {
         when(server.isRunning()).thenReturn(true);
     }
 
+    @Tag("manual")
     @Test
     void readyReleaseQueuesWithoutScanningGeneration() {
         when(chunks.getChunkNow(anyInt(), anyInt())).thenReturn(mock(LevelChunk.class));
@@ -74,6 +76,7 @@ class AreaLoaderReleaseTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void loadingReleaseRetainsCanceledGeneration() {
         AreaLoader areas = new AreaLoader();

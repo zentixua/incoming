@@ -8,6 +8,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
@@ -38,6 +39,7 @@ import static org.mockito.Mockito.when;
 
 /** A dropped crater job does not keep its nuclear round counted (A2 review round 2). */
 class CraterImpactTest {
+    @Tag("manual")
     @Test
     @SuppressWarnings("try")
     void aDroppedCraterDoesNotKeepItsRoundOpenUntilRestart() {

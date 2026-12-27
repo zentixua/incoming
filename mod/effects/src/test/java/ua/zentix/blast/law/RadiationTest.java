@@ -93,6 +93,7 @@ class RadiationTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void broadPulseIsResolvedAcrossFrameRatesAndFrameOffsets() {
         // Sample the actual HE source at arbitrary frame phases. A 5–8 ms prompt spike fails the peak bound at

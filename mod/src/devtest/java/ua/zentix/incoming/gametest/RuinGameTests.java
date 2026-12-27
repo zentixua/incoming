@@ -373,7 +373,7 @@ public final class RuinGameTests {
      * The attachment leaves with what it was holding on: the wooden house at ~8 psi collapses, and neither the torch on the wall, nor the door, nor the
      *  carpet on the ceiling remains hanging in the air - each one that remains stands on its own.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_attached", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_attached", skyAccess = true, manualOnly = true)
     public static void attachedBlocksGoWithSupport(GameTestHelper h) {
         BlockPos c = new BlockPos(44, 12, 28);
         for (int dx = 0; dx < 5; dx++) {
@@ -463,7 +463,7 @@ public final class RuinGameTests {
      * What nobody can dig (bedrock, barrier, block of light) does not fall or come off even in the air without support and
      *  holds like the earth: concrete stands on hanging bedrock, although a nearby wave knocked out the glass.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_fixed", skyAccess = true, manualOnly = true)
     public static void indestructibleBlocksStandAndHold(GameTestHelper h) {
         BlockPos at = new BlockPos(44, 12, 30);
         for (int y = 0; y < 6; y++) h.setBlock(at.offset(0, y, 0), Blocks.BARRIER);

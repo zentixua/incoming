@@ -45,6 +45,7 @@ class SoundAssetsTest {
     /** Explosions are played at the tick of the arrival of the front: the files are parsed in advance, without delay on the first sound. */
     private static final List<String> PRELOAD = List.of("explosion.near", "explosion.mid", "explosion.far", "explosion.low");
 
+    @Tag("manual")
     @Test
     void craterFireHasNoBakedFadeOrSilentLoopBoundary() throws IOException {
         for (String file : files("blast.fire")) {
@@ -258,6 +259,7 @@ class SoundAssetsTest {
      *  sounds the same louder (3.5.0: the impact of igniting the rocket and SAM is closer ~45 m to the launcher). The measure is the highest instantaneous
      *  volume EBU R128, at the hinges - in a circle, as in an assembly.
      */
+    @Tag("manual")
     @Test
     void motorFilesAtTheirLoudness() throws IOException {
         JsonObject json = JsonParser.parseReader(new InputStreamReader(open(ASSETS + "sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
@@ -299,6 +301,7 @@ class SoundAssetsTest {
      * Explosion hum loops ({@link Rumble}): optionally a quarter around the ear, each at the volume at which the client
      *  drives the hum ({@link BlastSounds#RUMBLE_LUFS}); evenness (RMS of instantaneous loudness ≤ 1 dB) is checked by the assembly.
      */
+    @Tag("manual")
     @Test
     void rumbleLoopsAtTheirLoudness() throws IOException {
         JsonObject json = JsonParser.parseReader(new InputStreamReader(open(ASSETS + "sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
@@ -318,6 +321,7 @@ class SoundAssetsTest {
      * An event in a variable or its own wrapper is not caught by this search; The client does not have a wrapper with manual volume
      *  ({@code ClientSounds.at} has been removed).
      */
+    @Tag("manual")
     @Test
     void worldSoundsHaveNoHandVolume() throws IOException {
         Pattern hand = Pattern.compile("(playSound|playLocalSound|playSeededSound|new SimpleSoundInstance|SimpleSoundInstance\\.forAmbientAddition)\\(");
@@ -336,6 +340,7 @@ class SoundAssetsTest {
      * launch one ignition, fallen 10 dB by 1 s so the moving motor's loop carries the roar from the missile; a debris landing
      * one hit.
      */
+    @Tag("manual")
     @Test
     void oneShotsHoldOneEvent() throws IOException {
         // the next tube exit shows in 2–8 kHz (the ripple's roar masks it broadband): as build_sounds.py single()

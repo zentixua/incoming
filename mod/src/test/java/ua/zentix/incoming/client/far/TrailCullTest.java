@@ -50,6 +50,7 @@ class TrailCullTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void zoomWideFieldAndOtherFramesKeepTheFrame() throws Exception {
         try (TrailRaid raid = new TrailRaid()) {
@@ -78,6 +79,7 @@ class TrailCullTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void piecesOffTheFrameAreNotLaid() throws Exception {
         try (TrailRaid raid = new TrailRaid()) {

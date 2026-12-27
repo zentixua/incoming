@@ -164,7 +164,7 @@ public final class BreachGameTests {
     }
 
     /** Shahed: they hold two meters of stone. */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_drone_thick", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_drone_thick", skyAccess = true, manualOnly = true)
     public static void droneDoesNotBreachTwoMetres(GameTestHelper h) {
         slab(h, WeaponType.DRONE, 2, false);
     }

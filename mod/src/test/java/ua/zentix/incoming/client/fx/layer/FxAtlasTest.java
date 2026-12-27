@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.fx.layer;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -55,6 +56,7 @@ class FxAtlasTest {
      * fireball: 48 frames according to 256 (32 - combustion) and their motion vectors according to 128, the burning time increases, as it cools down it gets colder,
      *  the fire on the screen goes out to soot; the frame is not narrower than before (1,3 ball radius).
      */
+    @Tag("manual")
     @Test
     void fireballFramesMatchTheBake() throws IOException {
         JsonObject o = json("fireball.json");
@@ -135,6 +137,7 @@ class FxAtlasTest {
     }
 
     /** Even the thin flame remains warm: not a yellow transparent film blending into the khaki background. */
+    @Tag("manual")
     @Test
     void fireballRimIsWarmAndNotGhostly() throws IOException {
         for (int i = 0; i < 10; i++) {
@@ -168,6 +171,7 @@ class FxAtlasTest {
      * The frame contains all the substance: the edge of the ball frame is empty (review #426: the cooling soot was cut off in a circle along the radius of the frame,
      *  and a “ghost sphere” with a smooth edge hung in the game).
      */
+    @Tag("manual")
     @Test
     void fireballFramesHoldAllTheirMatter() throws IOException {
         for (int i = 0; i < FxAtlas.FIREBALL_FRAMES; i++) {

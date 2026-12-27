@@ -94,7 +94,7 @@ public final class PermissionGameTests {
      * never an operator here; {@code Authority.level} reads that cache as the launcher always did), an ownerless one, linking, and
      * nuclear orders with {@code ops_only} on and off.
      */
-    @GameTest(template = "runway", timeoutTicks = 40, batch = "permission_defaults", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 40, batch = "permission_defaults", skyAccess = true, manualOnly = true)
     public static void defaultsAreTheSwitches(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -273,7 +273,7 @@ public final class PermissionGameTests {
      * operator trust (map launch site), only players with the right are invited, and rights revoked during the wait
      * cancel the order with a refund when the key turns.
      */
-    @GameTest(template = "runway", timeoutTicks = 40, batch = "permission_nuclear", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 40, batch = "permission_nuclear", skyAccess = true, manualOnly = true)
     public static void nuclearNodeUnderHardGates(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();

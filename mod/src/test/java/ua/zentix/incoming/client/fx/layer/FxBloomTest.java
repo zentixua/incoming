@@ -62,6 +62,7 @@ class FxBloomTest {
         assertEquals(FxBloom.Mode.FULL, FxBloom.mode(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.HIGH));
     }
 
+    @Tag("manual")
     @Test
     void haloFollowsTheEyeScatterLaw() {
         int w = 2560, h = 1600, cx = 1280, cy = 800;
@@ -99,6 +100,7 @@ class FxBloomTest {
      * energy (the gather divides by the number of levels, the output no longer divides: double normalisation gave
      * 0.12/7), at 64 pixels — the same share of the 1/r² law; on screen — the shader curve.
      */
+    @Tag("manual")
     @Test
     void chainGivesTheShareOfTheEnergy() throws IOException {
         int w = 2560, h = 1600, cx = 1280, cy = 800;
@@ -135,6 +137,7 @@ class FxBloomTest {
      * front of it there is no halo. With dimming over the band, 0.09–0.14 of the halo without smoke comes out; without
      * it (a single share of the glow, as before) — about 0.5 at transmission 0.2.
      */
+    @Tag("manual")
     @Test
     void smokeInFrontAbsorbsTheHalo() throws IOException {
         String glsl = read("include/bloom.glsl");

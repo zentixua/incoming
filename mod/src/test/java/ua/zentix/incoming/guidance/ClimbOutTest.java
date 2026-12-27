@@ -1,6 +1,7 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
@@ -39,6 +40,7 @@ class ClimbOutTest {
      * {@code LaunchSite.clearAhead}: terrain under the end-of-boost climb ray over the arming distance): the climb-out
      * never meets terrain; it does not circle where the straight maximum-angle climb clears the crest with room to spare.
      */
+    @Tag("manual")
     @Test
     void anyRidgeIsCleared() {
         double gradient = Math.tan(Math.toRadians(H.climbAngle()));

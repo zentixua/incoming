@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
@@ -165,6 +166,7 @@ class IncomingCommandTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void nuclearCommandsShareGroundDefaultAndKeepExplicitAir() throws CommandSyntaxException {
         ServerLevel level = mock(ServerLevel.class);

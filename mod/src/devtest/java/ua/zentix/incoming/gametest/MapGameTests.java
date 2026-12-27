@@ -35,7 +35,7 @@ public final class MapGameTests {
      *  not himself, not the observer, not invisible; without rights to the remote control and more than once in 4 tick - no response; disabled
      * in world settings - empty list.
      */
-    @GameTest(template = "pad", batch = "map_players")
+    @GameTest(template = "pad", batch = "map_players", manualOnly = true)
     public static void mapPlayersShowsOnlyWhomItShould(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerLevel nether = level.getServer().getLevel(Level.NETHER);

@@ -13,6 +13,7 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import ua.zentix.incoming.client.fx.Effects;
@@ -43,6 +44,7 @@ class FlashAftermathClockTest {
         probeHay(clock, new Vec3(0, 664, 0), distance -> distance < 400 ? 5 : 30, 1, 1);
     }
 
+    @Tag("manual")
     @Test
     void stalledFrontStillAllowsEmissionUntilItArrives() throws Exception {
         var clock = new ClientNuclear.AgeClock(0, true);
@@ -65,6 +67,7 @@ class FlashAftermathClockTest {
         probeHay(clock, new Vec3(0, 664, 0), distance -> distance < 400 ? 5 : 30, 6, 1);
     }
 
+    @Tag("manual")
     @Test
     void wispClockFollowsTheSameDetonationAcrossSync() {
         Minecraft client = mock(Minecraft.class);

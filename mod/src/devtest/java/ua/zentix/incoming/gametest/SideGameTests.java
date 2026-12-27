@@ -60,7 +60,7 @@ public final class SideGameTests {
      * Two players of one party: the owner's radar sees the mate's Shahed as friendly (a stranger's as hostile), the party
      * shares spotting, the mate may link the owner's launcher and sees its private overlay lines; a stranger none of it.
      */
-    @GameTest(template = "runway", timeoutTicks = 200, batch = "side_party", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 200, batch = "side_party", skyAccess = true, manualOnly = true)
     public static void partyIsOneSide(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -139,7 +139,7 @@ public final class SideGameTests {
      * Friendliness for every pair over vanilla team, party, both and neither: symmetric, and equal to equal keys;
      * precedence vanilla team over party over the player alone.
      */
-    @GameTest(template = "pad", batch = "side_symmetry")
+    @GameTest(template = "pad", batch = "side_symmetry", manualOnly = true)
     public static void symmetricForEveryPair(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();

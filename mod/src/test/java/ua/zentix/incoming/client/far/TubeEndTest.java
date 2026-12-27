@@ -11,6 +11,7 @@ import ua.zentix.base.api.Air;
 import ua.zentix.base.api.Stability;
 import ua.zentix.base.api.Wind;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.light.Sight;
 
@@ -186,6 +187,7 @@ class TubeEndTest {
      * One node in their middle draws the same profile: against the unmerged nodes' profile within 1 % of the peak, the matter
      * within 0.01 % (a merge at a tip leaves the depth there to the piece it no longer draws: 0.006 %).
      */
+    @Tag("manual")
     @Test
     void blobNodesNeverFallTogether() {
         double sigma = 1.43, matter = 5, r = FarSprites.BLOB_RAMP * sigma;

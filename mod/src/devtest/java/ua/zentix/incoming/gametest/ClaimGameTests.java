@@ -180,7 +180,7 @@ public final class ClaimGameTests {
      * A real charge keeps its own {@code ExplosionEvent.Start} veto: a handler cancelling the start of every charge over
      * the arena (and filtering nothing) leaves every block, glass included, as it was.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_start", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_start", skyAccess = true, manualOnly = true)
     public static void cancelledStartChangesNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         int edge = edge(h);

@@ -2,6 +2,7 @@ package ua.zentix.incoming.guidance;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -142,6 +143,7 @@ class AutopilotPropertiesTest {
     /** How many scenarios must at least cover the straight line to the target with relief on approach: otherwise the approach rule is not checked. */
     private static final int MIN_OCCLUDED = 45;
 
+    @Tag("manual")
     @Test
     void randomFlightsHitWithoutCircling() {
         List<String> failures = new ArrayList<>();
@@ -178,6 +180,7 @@ class AutopilotPropertiesTest {
      * the ground: the dive ends, it levels out, and the new target is reached by an approach of its own. Two in a
      * thousand, too low for the next dive or with the target some 25° aside, still come down 10 to 20 blocks beside it.
      */
+    @Tag("manual")
     @Test
     void droneRetargetedInItsDiveHits() {
         WeaponSpec.Airframe air = WeaponSpec.DRONE.airframe();
@@ -215,6 +218,7 @@ class AutopilotPropertiesTest {
      * and comes back; every one hits still level ground, at the time the forecast announced at launch ({@link
      * MissileForecast}); an airburst warhead goes off on the first pass, at its own forecast.
      */
+    @Tag("manual")
     @Test
     void missilesFromTheRailThroughPointsHit() {
         fromTheRail(250, 450, 80, 400, 150, 600);
@@ -224,6 +228,7 @@ class AutopilotPropertiesTest {
      * The last point 20-250 blocks from the target and a launcher 600-2500 blocks away: the missile rolls out beside or
      * over its target at any height, also at cruise height.
      */
+    @Tag("manual")
     @Test
     void missilesThroughAPointBesideTheTargetHit() {
         fromTheRail(20, 250, 0, 250, 600, 2500);

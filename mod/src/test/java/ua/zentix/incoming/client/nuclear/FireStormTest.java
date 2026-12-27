@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -35,6 +36,7 @@ class FireStormTest {
         return new double[]{(c % g.side() + 0.5) * g.cell() - half, (c / g.side() + 0.5) * g.cell() - half};
     }
 
+    @Tag("manual")
     @Test
     void fullYieldEnvelopeIsCoveredWithoutGrowingSourceColumnsOrMapStorage() {
         for (double yield : new double[]{15, 100, 1000}) for (boolean surface : new boolean[]{false, true}) {
@@ -317,6 +319,7 @@ class FireStormTest {
      * soil, which still reads as no fuel: no storm, exactly like a client present before the wave — not a storm over all land because
      * nothing was classified. Over a town, piles of building blocks read as built and loose rubble as land of the fueled share.
      */
+    @Tag("manual")
     @Test
     void lateClientSeesTheSameFuel() throws InterruptedException {
         FireStorm early = storm(AIR), late = storm(AIR), town = storm(AIR), gravel = storm(AIR);

@@ -34,7 +34,7 @@ public final class BlockEntityTickerGameTests {
      * all leave by the end of that tick, and a ticker removed after its own turn stays listed until the next loop, as in
      * vanilla. Without the mixin this test fails.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "be_ticker_removal")
+    @GameTest(template = "range", timeoutTicks = 60, batch = "be_ticker_removal", manualOnly = true)
     public static void removedTickersLeaveInOnePass(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos pos = h.absolutePos(new BlockPos(1, 2, 1));

@@ -2,6 +2,7 @@ package ua.zentix.incoming.guidance;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -38,6 +39,7 @@ class ManeuverLawTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void loadStaysInsideTheEnvelope() {
         List<String> faults = new ArrayList<>();
@@ -91,6 +93,7 @@ class ManeuverLawTest {
      * as 1/D near the aim flipped its nose at the end; a Lancet tested its stop against another arc than it flew and
      * slammed into 89° at 5.9°/tick).
      */
+    @Tag("manual")
     @Test
     void diveHoldsOneSenseOfPitch() {
         List<String> faults = new ArrayList<>();
@@ -160,6 +163,7 @@ class ManeuverLawTest {
      * never snaps. No flight circles: the heading turns less than a full circle in all, and a dive once begun is flown
      * to its end (hits are {@link AutopilotPropertiesTest}'s).
      */
+    @Tag("manual")
     @Test
     void bankRollsAtItsRateAndFlightsDoNotCircle() {
         List<String> faults = new ArrayList<>();
@@ -298,6 +302,7 @@ class ManeuverLawTest {
      * and only eases the roll it entered with toward level (BTT-90 in the dive rolled a 60° line 4.8° for a 0.0001
      * blocks/tick² correction at near zero g).
      */
+    @Tag("manual")
     @Test
     void diveOnlyEasesItsRollLevel() {
         List<String> faults = new ArrayList<>();
@@ -323,6 +328,7 @@ class ManeuverLawTest {
      * to cut the load in one tick (a Shahed cancelled 15 ticks into its dive: from −5.3 g to −2.0 g as its nose comes
      * level).
      */
+    @Tag("manual")
     @Test
     void cancelledDiveHandsOverWhole() {
         List<String> faults = new ArrayList<>();

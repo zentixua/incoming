@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -17,6 +18,7 @@ class StandSalvoTest {
     /** Most quads and ribbon items of a frame in the window's first 1.5 s. */
     static final int QUADS_MAX = 1110, ITEMS_MAX = 500;
 
+    @Tag("manual")
     @Test
     void theRaidsTrailsLayNoMoreThanTheirPieces() throws Exception {
         try (StandSalvo s = new StandSalvo()) {

@@ -55,6 +55,34 @@ class MushroomTest {
         }
     }
 
+    /** While the ball is drawn whole its gas shines to its top and sides, but not what is thrown out along the ground beside its foot: that stood there as white scraps. Once the ball has given way cap and bell shine in all their width. */
+    @Test
+    void gasBesideTheFootOfAWholeBallIsDark() {
+        var cap = Mushroom.cap(15, 0, true, 1, 1, 0, 0); var bell = Mushroom.bell(15, 0, true, 1, cap); double seconds = ua.zentix.incoming.nuclear.model.MushroomModel.rollUpSeconds(15, true);
+        for (double t = 1.8; t < .2 * seconds; t += .1) {
+            float[] hot = Mushroom.hot(t, 15, true, 1, 1, cap, bell); var ball = cap.apply(t); double r = ball.radius();
+            for (double up = 0; up < .28; up += .05) assertTrue(far(hot, 1.07 * r, up * r) > Mushroom.EDGE, "scraps at " + t + ", " + up); assertTrue(far(hot, 0, ball.y() + 1.1 * r) < Mushroom.FULL, "top at " + t); assertTrue(far(hot, 1.05 * r, ball.y()) < Mushroom.EDGE, "side at " + t);
+        }
+        for (double hob : new double[]{160, 600}) {
+            var high = Mushroom.cap(15, hob, false, 1, 1, 0, 0); assertEquals(high.apply(2.6).y(), Mushroom.hot(2.6, 15, false, 1, 1, high, Mushroom.bell(15, hob, false, 1, high))[1], .05 * high.apply(2.6).radius(), "a ball clear of the ground shines all round, burst at " + hob);
+        }
+        float[] open = Mushroom.hot(.35 * seconds, 15, true, 1, 1, cap, bell); assertTrue(open[3] > 1.2 * cap.apply(.35 * seconds).radius()); assertTrue(open[10] > 1.2 * bell.apply(.35 * seconds).radius());
+    }
+
+    /** Under a high burst there is no bell to shine from little heat: its whole ball does, down to its lower side, but not the stem's top that comes up to it. */
+    @Test
+    void highBallShinesAllRoundAndItsStemDoesNot() {
+        var cap = Mushroom.cap(15, 590, false, 1, 1, 0, 0); var bell = Mushroom.bell(15, 590, false, 1, cap);
+        for (double t = 1.5; t < 9; t += .5) {
+            float[] hot = Mushroom.hot(t, 15, false, 1, 1, cap, bell); var ball = cap.apply(t); float[] warm = java.util.Arrays.copyOfRange(hot, 7, 14); double r = ball.radius();
+            assertTrue(warm[5] < .2 * hot[5], "little heat at " + t); assertTrue(far(warm, 0, ball.y() - .9 * r) < Mushroom.FULL, "lower side at " + t); assertTrue(far(warm, 1.1 * r, ball.y()) < Mushroom.FULL, "sides at " + t);
+            assertTrue(far(warm, 0, ball.y() - 1.1 * r) > Mushroom.EDGE, "stem at " + t);
+        }
+    }
+
+    /** How far a place {@code out} of the axis is from the nearest hot body, of its radius. */
+    private static double far(float[] hot, double out, double y) { double d = 1e9; for (int i = 0; i < hot.length; i += 7) d = Math.min(d, Math.hypot(out - hot[i], y - hot[i + 1]) / hot[i + 3]); return d; }
+
     /** By film: under a cloud from near the ground a second, smaller cap hangs apart from the first; under one from high up there is none, and its stem is the thinner. */
     @Test
     void lowBurstHasASecondCapAndAHighOneAThinnerStem() {
