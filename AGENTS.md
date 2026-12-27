@@ -169,8 +169,16 @@ like the best real footage, and the world remembers it.
   each effect holds a frame-cost limit at any strike count; optimize what is visibly slow, by measurement. Target the
   majority of players' hardware, not every machine, where "everyone" would hold the picture back; macOS support is
   not required.
-- **One phenomenon, one model:** fix the producing model, not its output; no glue or look patches on top of a law. A
-  handoff between models is a crossfade; no condition returns to an older model without Artem's agreement.
+- **No limits of our own making.** The hardware is the limit: any technique and all the resources of the server and of the
+  player's machine are open when they give a result that is seen or felt. The cost is known by measurement, not guessed;
+  "players would not like it" without a number is no reason to hold back. On weaker hardware the mod takes less by itself.
+- **Steady frames before record ones,** for one missile as for a raid or the nuke: a steady 50 FPS is better than 90 with
+  hitches.
+- **What is known ahead is prepared ahead,** little by little (a missile in flight: its target area); what is not known
+  goes through the same code at once.
+- **One task, one solution:** no second way to do the same thing while the first can be tuned. For what is seen:
+  fix the producing model, not its output; no glue or look patches on top of a law. A handoff between models is a
+  crossfade; no condition returns to an older model without Artem's agreement.
 - **Every weapon, the nuke included,** has a realistic launch, flight and impact; effects at the target follow the
   weapon's published specs and physical laws; numbers come from `WeaponSpec` or a sourced law, missing data marked
   `(est.)`.
@@ -198,8 +206,10 @@ like the best real footage, and the world remembers it.
   wrong law, and the law is fixed.
 - **Proven on strikes first:** a new part becomes good on strikes in Incoming before it ships as a mod of its own.
 - Compatibility through loader channels (NeoForge events, tags, data maps, configs, vanilla identity). Integrations are
-  optional `compat/` modules on public APIs, loaded only with that mod. Never disable other mods' mechanics; only the
-  explosions and fires mods take over what is theirs by name.
+  optional `compat/` modules, loaded only with that mod: its open interface where it has one, else reflection or a narrow
+  mixin with its reason, made so that after that mod's update the game runs on without our part. Mixins into the game
+  itself follow the same rule. Never disable other mods' mechanics; only the explosions and fires mods take over what is
+  theirs by name.
 - A conflicting mod: its settings or the pack's choice first; its bug goes to its author; a crash without API gets a
   narrow guard with its reason; a fundamental incompatibility is declared in `mods.toml`.
 
