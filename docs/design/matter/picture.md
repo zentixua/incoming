@@ -122,7 +122,8 @@ the roof, then held in; from inside, the burning pieces fall and go out: ![game]
 A mushroom's gas shines by its temperature. The engine carries heat with the air already (`e.m`, w: buoyancy); an event names at most a few bodies of gas so hot (`Matter.Event.hot`: middle, radius, temperature where
 no air is mixed in yet, its buoyancy there, how far the skin has come apart), four in all (`HOT`, `CORE` in `hot.glsl`).
 - `light.csh` turns a cell's heat over its extinction, a mean over the cells round it, into a temperature, and inside such a body writes it to `LIGHT.w` in place of the ground's light. Heat by density alone showed the cells
-  as steps at the edge of the matter. Dust in the gas takes its share of the heat (`LOADED`). While the skin is whole a body shines through what cold air its edge has taken in (`YOUNG`).
+  as steps at the edge of the matter. Dust in the gas takes its share of the heat (`LOADED`). In the rim of a body `LIGHT.w` is part temperature, part the light of the ground: only the place
+  inside it shines (`shines`), or every lump that stood out through the rim wore a ring of fire. While the skin is whole a body shines through what cold air its edge has taken in (`YOUNG`).
 - `march.csh` (`VAST`) gives each sample light by its temperature on a film curve (`burns`, presentation), the knobs cooler and the creases hotter as the skin comes apart (`TORN`), and lets burning gas hide more than its
   smoke does (`BLINDS`), or the sky stands in its thin places.
   Each body comes apart by its own share: by that of the hottest one, the bell, the cap stayed smooth. Haze dims the fire and never shows before it, and thin mist does not dim what is many times white.
