@@ -333,7 +333,7 @@ public final class Mushroom {
      * into cells four times as large and was a flat slab over it, until the law's edge was there a third of a second later. */
     private static final double ROOM = .3;
 
-    /** A stem no wider than this share of the ball has cells by its own width: of the ball's its knobs would be steps. */
+    /** A stem no wider than this share of the ball has only its own width finer, a wide one, from a third on, more round it; and its cells go by its own width: by the ball's its knobs would be steps. */
     private static final double SLENDER = .2;
 
     /**
@@ -343,8 +343,8 @@ public final class Mushroom {
     public static float[] fine(double kt, double hob, boolean surface, double scale, Shape cap, Shape bell) {
         double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * Math.max(ball * scale, cap.radius()), low = bell.radius() > 0 ? bell.y() : cap.y() - cap.height(), under = bell.radius() > 0 ? Math.max(1, bell.y() - 1.1 * bell.height()) : low; float x = (float) cap.x(), z = (float) cap.z();
         DoubleUnaryOperator cell = cell(kt, hob, surface, scale); float widest = (float) (.95 * cell.applyAsDouble(cap.radius())); double by = ROOM * cap.radius(), of = ROOM * bell.radius();
-        boolean slender = wide < SLENDER * ball * scale;
-        return new float[]{.3f * x, .3f * z, -1, (float) under, (float) ((slender ? 2.2 : 3) * wide), (float) (slender ? .3 * wide : .1 * ball * scale),
+        double slender = Math.clamp((1 / 3. - wide / (ball * scale)) / (1 / 3. - SLENDER), 0, 1);     // little by little, for it widens with the cap: at once, its cells jumped
+        return new float[]{.3f * x, .3f * z, -1, (float) under, (float) ((3 - .8 * slender) * wide), (float) Math.min(.3 * wide, .1 * ball * scale),
                 x, z, (float) (low - by), (float) (cap.y() + cap.height() + by), (float) (cap.radius() + by), widest,
                 (float) bell.x(), (float) bell.z(), (float) (bell.y() - bell.height() - of), (float) (bell.y() + bell.height() + of), (float) (bell.radius() + of), widest};
     }
@@ -427,7 +427,7 @@ public final class Mushroom {
         java.util.Random random = new java.util.Random(47); double from = r.hob * r.scale, end = MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace, step = end / 200, next = 0; int n = 0;
         Shape grown = cap.apply(end); double tall = grown.y() - .5 * grown.height();
         for (double t = step; t < end; t += step) {
-            Shape c = cap.apply(t), b = bell.apply(t); double wide = slim * c.radius(), head = Math.min(CLIMBS * (c.y() - from), b.radius() > 0 ? b.y() - .7 * b.height() : c.y() - .5 * c.height());
+            Shape c = cap.apply(t), b = bell.apply(t); double wide = Math.max(slim * c.radius(), tall / 400), head = Math.min(CLIMBS * (c.y() - from), b.radius() > 0 ? b.y() - .7 * b.height() : c.y() - .5 * c.height());
             while (head > next + wide && next < tall) {
                 double turn = 2.4 * n + random.nextDouble(), of = wide * (.9 + .8 * random.nextDouble()), out = wide * (.3 + .6 * random.nextDouble()), y = next + .4 * of, lean = y / Math.max(c.y(), 1), x = lean * c.x() + out * Math.cos(turn), z = lean * c.z() + out * Math.sin(turn);
                 List<Emitter.Key> keys = new ArrayList<>();

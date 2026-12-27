@@ -158,7 +158,12 @@ public final class FxParticle {
         lead(air);
         if (dead) got = DONE;
         else if (!open(level)) got = MEETS;
-        else { go(xd, yd, zd); after(level); got = DONE; }
+        else {
+            if (!stopped) onGround = false;
+            go(xd, yd, zd);
+            after(level);
+            got = DONE;
+        }
     }
 
     /** Tick: age, rise, wind, movement with collisions; spark tail. What {@link #ahead} has done of it is not done again. */
