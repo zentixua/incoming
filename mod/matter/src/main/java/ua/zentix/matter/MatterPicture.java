@@ -646,7 +646,7 @@ public final class MatterPicture {
         int[] o = both(part, s.held[is]); s.held[is] = part; GL20C.glUniform4iv(resolve.at("AREA"), part); GL20C.glUniform2i(resolve.at("FROM"), o[0], o[1]);
         if (o[2] > o[0] && o[3] > o[1]) MatterGl.run((o[2] - o[0] + 7) / 8, (o[3] - o[1] + 7) / 8, 1);
         MatterGl.barrier(); MatterGl.mark("resolve");
-        composite.use(); half(composite, s); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); composite.f("LOWER", e.great() ? 13 : 0); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
+        composite.use(); half(composite, s); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); composite.f("LOWER", e.great() ? 20 : 0); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
         GL20C.glUniform4fv(composite.at("AT"), squares); GL20C.glUniform1fv(composite.at("ON"), on); GL20C.glUniform1fv(composite.at("AHEAD"), ahead); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), across); GL20C.glUniform3fv(composite.at("SV"), upward); GL20C.glUniform2f(composite.at("SHARE"), late == 1 ? 1 - share : share, late == 1 ? share : 1 - share); composite.f("SUNSHARE", sunShare); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
         tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
         Open open = behind.open; composite.f4("OPENAT", open == null ? 0 : open.x, open == null ? 0 : open.y, open == null ? 0 : open.z, open == null ? 0 : 1);
