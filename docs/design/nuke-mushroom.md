@@ -38,13 +38,13 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 
 ## The fireball
 - `NukeBall` (law) and `fx/layer/NukePass` (`fx_nuke_ball`, `fx_nuke`): the smooth white ball of the first two seconds or so, then only its light. The cloud is in the engine from the first
-  second, and the ball gives way to it while both are still white (`NukeBall.stands`: `GIVES` .08 to `GIVEN` .21 of the roll-up).
+  second, and the ball gives way to it while both are still white (`NukeBall.stands`: `GIVES` .17 to `GIVEN` .26 of the roll-up: sooner the smoke is not yet hot to its top, and the ball stood as grey glass).
 - **All fire after that is the smoke itself**: the engine's gas shines by the heat it carries (`Mushroom.hot`, `Matter.Event.hot`, `matter/picture.md` "Fire of a great cloud"). So the crust grows where cold air is
   drawn in, the folds let the fire out, and it goes out by mixing; nothing is drawn over the smoke. The gas at first has the temperature `GLOWS`, falls to `EMBERS`, slowly to the fourth second and then fast, and goes out. The bell (`Mushroom.bell`),
   the lower half of the ball that stays behind as the upper one goes up, burns hottest and comes apart latest. By film of Fizeau (11 kt on a tower): white lumps at 2 to 3 s, fire in cells between
   dark smoke at 5, in the cracks at 7, embers at 9, none at 12. A body of fire of its own over the smoke, however it is shaped, reads as a sticker: smooth, with an edge, and it ends at once.
 - A burst counts as one on the ground when its ball touches it (`NuclearWarhead.geometry`): its ball is larger and its clock slower. Compare with film by that law, in the lab too (`LabMushroom`, `surface=`).
-- The stem is strands of dust under every burst near the ground, one on the ground included, .7 of the cap across at 14 s and .4 at 28 (Fizeau). Its cells stay those of the young stem (16 m at 15 kt): in
+- The stem is strands of dust under every burst near the ground, one on the ground included, .7 of the cap across at 14 s and .4 at 28 (Fizeau). Its dust (`STEM`) is no more than hides what is behind the whole stem: were one cell of it enough, its outline would be the steps of the cells and its face flat. Its cells stay those of the young stem (16 m at 15 kt): in
   32 m it was a square tower with one straight line between light and shade. Bent strands were tried: a heap of boulders.
 - Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.bin`, `tools/bake_fx`: Mantaflow hot-gas bubble); it
   follows the rise in ball radii (`surfaceRise`, one pattern for all yields). The bake uses a 1 m sphere: Mantaflow buoyancy
