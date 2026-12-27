@@ -575,7 +575,7 @@ public final class MatterEngine {
         if (from == 0 && !again && grid.freeSlots() == grid.slots) { given = dust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
-            Release s = now.get(i); if (!cramped()) room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
+            Release s = now.get(i); if (cramped()) { cut = false; placed = 0; } else room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
             if (again) continue; given += s.amounts().soot(); dust += s.amounts().fine();
         }
         MatterCalls.mark("room");

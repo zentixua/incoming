@@ -372,10 +372,10 @@ public final class Matter {
     /** One piece more of an engine for the event to come. */
     private void ahead() {
         if (!MatterWarm.over() || !MatterWarm.anew()) return;
+        if (engine != null && ample) { look(); return; }
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         try {
-            if (engine != null && !ample) { ample = engine.stock() && pass.sight(); return; }
-            if (engine != null) { look(); return; }
+            if (engine != null) { ample = engine.stock() && pass.sight(); return; }
             if (room == 0 || bricks != asked()) room();
             if (MatterEngine.stock(room, 1) && pass.stock(1)) { blocks = new GameBlocks(EXACT); engine = new MatterEngine(room, blocks); idle = true; past = false; ample = false; begun.made(true); LOG.info("[matter] made ahead of an event: {} bricks", room); }
         } catch (RuntimeException | OutOfMemoryError x) { LOG.warn("[matter] nothing is made ahead", x); barred = true; free("not made ahead"); MatterGl.freeMemory(); }        // the event itself tries again, and says what is wrong
@@ -405,7 +405,7 @@ public final class Matter {
         boolean none = off && !any(); if (!none) { pass.prepare(); if (pass.ready() && !EXACT && engine == null) { if (events.isEmpty()) MatterWarm.rehearse(level, around); } else MatterWarm.stop(); } else MatterWarm.stop();
         if (none) free("nothing is seen with the effects off");
         expects &= System.nanoTime() - expected < 2_000_000_000L; if (expects && !barred && !none && level != null && !around.waits() && (engine == null || !ample || idle && comes != null) && events.isEmpty() && pass.ready() && !EXACT && around.live()) { world = level; ahead(); }
-        if (!expects) comes = null;
+        comes = null;
         if (clean.over(any() || expects, engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
 
