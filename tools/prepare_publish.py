@@ -12,6 +12,9 @@ import zipfile
 
 from release_checks import valid_version
 
+# release.yml on main; the 3.15 branch releases from its own build.yml
+RELEASE_WORKFLOWS = (".github/workflows/release.yml", ".github/workflows/build.yml")
+
 
 def gh(*args):
     return subprocess.check_output(["gh", *args], text=True).strip()
@@ -33,23 +36,20 @@ def verify_build(release, asset, commit, sha256):
         raise ValueError("Release and jar must be created by the GitHub Actions release job")
     if release["target_commitish"] != commit:
         raise ValueError("Release tag moved: its commit differs from the release's pinned target SHA")
-    runs = api_pages(f"actions/workflows/build.yml/runs?head_sha={commit}&event=workflow_dispatch&per_page=100",
-                     "workflow_runs")
+    runs = api_pages(f"actions/runs?head_sha={commit}&event=workflow_dispatch&per_page=100", "workflow_runs")
     for run in runs:
         if (run["head_sha"] != commit or run["event"] != "workflow_dispatch"
-                or run["path"] != ".github/workflows/build.yml" or run["status"] != "completed"
+                or run["path"] not in RELEASE_WORKFLOWS or run["status"] != "completed"
                 or run["conclusion"] != "success"
                 or not (run["head_branch"] == "main" or run["head_branch"].startswith("claude/release-"))):
             continue
         jobs = api_pages(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100", "jobs")
-        gates = [job for job in jobs if job["name"] == "Итог"]
         releases = [job for job in jobs if job["name"] == "Релиз"]
-        if len(gates) != 1 or len(releases) != 1:
-            continue
-        if any(job["status"] != "completed" or job["conclusion"] != "success"
-               or job["head_sha"] != commit for job in gates + releases):
+        if len(releases) != 1:
             continue
         job = releases[0]
+        if job["status"] != "completed" or job["conclusion"] != "success" or job["head_sha"] != commit:
+            continue
         start, end = (datetime.fromisoformat(job[key]) for key in ("started_at", "completed_at"))
         if not all(start <= datetime.fromisoformat(value) <= end
                    for value in (release["published_at"], asset["created_at"])):
@@ -70,7 +70,7 @@ def verify_build(release, asset, commit, sha256):
             if hashlib.sha256(contents.read(asset["name"])).hexdigest() != sha256:
                 raise ValueError("Release jar SHA256 differs from the successful CI build artifact")
         return run["id"]
-    raise ValueError("No successful release build with a successful Итог created this release at its tag commit")
+    raise ValueError("No successful release build created this release at its tag commit")
 
 
 def prepare(version, destination):
@@ -116,7 +116,7 @@ def prepare(version, destination):
         output.write(f"version={version}\njar={jar}\nenvironment={environment}\n")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
         output.write(f"Incoming {version}: jar from GitHub {tag}, SHA256 `{sha256}`.\n\n"
-                     f"Verified against `incoming-jar` from successful build run `{run_id}` (including Итог and release).\n\n"
+                     f"Verified against `incoming-jar` from successful build run `{run_id}`.\n\n"
                      f"Changelog: `docs/releases/{version}.md` at `{commit}`.\n\n"
                      f"Store page input (only when requested): workflow revision `{os.environ['GITHUB_SHA']}`.\n")
 

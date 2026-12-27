@@ -75,7 +75,7 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Explosions, falls and fires
 - Conventional strikes light fire only through the library (`StrikeWiring`); with `doFireTick` off
   none (`FireTickGameTests`). A GameTest server runs with it off: a test of fire calls `BlastGameTests.fireTicks`; the nuke's
   own choice is `StrikeRules.lightFrozenFireForTest`
-  (`GameTestShards`).
+  (`GameTestSelection`).
 
 ## Casing fragments
 - `FragmentModel` (Minecraft-free): Gurney, Mott, Taylor angle; thresholds (DDESB 79 J) the game applies to a hit mob or

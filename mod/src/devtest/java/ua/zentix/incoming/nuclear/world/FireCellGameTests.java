@@ -13,7 +13,7 @@ import ua.zentix.incoming.Incoming;
 public final class FireCellGameTests {
     private FireCellGameTests() {}
 
-    @GameTest(template = "pad", batch = "nuke_flash_kindling")
+    @GameTest(template = "pad", batch = "nuke_flash_kindling", manualOnly = true)
     public static void waysToOnePlaceCombine(GameTestHelper h) {
         BlockPos at = h.absolutePos(new BlockPos(1, 2, 1));
         for (boolean flash : new boolean[]{true, false}) {

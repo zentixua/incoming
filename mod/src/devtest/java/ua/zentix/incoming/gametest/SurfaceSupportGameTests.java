@@ -38,12 +38,12 @@ public final class SurfaceSupportGameTests {
 
     private SurfaceSupportGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional", skyAccess = true, manualOnly = true)
     public static void lancetDoesNotOpenAStoneSlab(GameTestHelper h) {
         fractional(h, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional_ground", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional_ground", skyAccess = true, manualOnly = true)
     public static void shahedDigsRockOverGroundByItsCrater(GameTestHelper h) {
         fractional(h, true);
     }
@@ -83,7 +83,7 @@ public final class SurfaceSupportGameTests {
     }
 
     /** The world's own random draws, taken by everything that ticks, do not shape a crater: the same strike at the same place digs the same one. */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_crater_seed", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_crater_seed", skyAccess = true, manualOnly = true)
     public static void craterSamplingDoesNotDependOnOtherWorldRandomDraws(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean debris = IncomingConfig.SERVER.debrisStay.get(), fire = IncomingConfig.SERVER.fire.get();
@@ -114,7 +114,7 @@ public final class SurfaceSupportGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 80, batch = "blast_surface_rubble", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 80, batch = "blast_surface_rubble", skyAccess = true, manualOnly = true)
     public static void surfaceRubbleIsTransientRebuiltAndClearedWithTheBlock(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos top = h.absolutePos(C.above(3));
@@ -145,7 +145,7 @@ public final class SurfaceSupportGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 80, batch = "blast_surface_cap", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 80, batch = "blast_surface_cap", skyAccess = true, manualOnly = true)
     public static void surfaceBudgetDoesNotLimitSavedDamageOrDuplicateColumns(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // The budget is per world, while batches share that world. Retire preceding test presentation first.
@@ -183,7 +183,7 @@ public final class SurfaceSupportGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_chip", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_chip", skyAccess = true, manualOnly = true)
     public static void conventionalChipDoesNotPlantAMetreBlockOnIntactPaving(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos top = h.absolutePos(C.above(3));
@@ -202,12 +202,12 @@ public final class SurfaceSupportGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_debris_stay", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_debris_stay", skyAccess = true, manualOnly = true)
     public static void debrisStayRetainsClodsAirframePartsAndBurningDebris(GameTestHelper h) {
         debrisLanding(h, true);
     }
 
-    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_debris_off", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_debris_off", skyAccess = true, manualOnly = true)
     public static void debrisStayOffDispersesAllLandingKinds(GameTestHelper h) {
         debrisLanding(h, false);
     }
@@ -253,7 +253,7 @@ public final class SurfaceSupportGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_debris_source", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_debris_source", skyAccess = true, manualOnly = true)
     public static void spawnersKeepLargeGroundClodsAndAircraftWreckage(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos earth = h.absolutePos(new BlockPos(20, C.getY() + 3, 32));
@@ -310,7 +310,7 @@ public final class SurfaceSupportGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_depth", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 90, batch = "blast_surface_depth", skyAccess = true, manualOnly = true)
     public static void savedDepthChangesTheNativeSyncedDisplayTransformation(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos top = h.absolutePos(C.above(3));

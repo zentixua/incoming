@@ -17,7 +17,7 @@ Code and scratch are exact for a given source; seconds depend on the machine and
 
 Compiler memory is the peak resident size of the compiler process tree (wait4). Memory pressure on the host lowers it
 (pages reclaimed: three parallel 5 GB compiles on a loaded laptop read 4.5–4.7 GB against 4.97 GB alone), so a budget
-is recorded with --jobs 1 on an idle machine; CI's numbers (the job summary) are the reference.
+is recorded with --jobs 1 on an idle machine.
 
 Sources are expanded as Minecraft's GlslPreprocessor does: each #moj_import <ns:file> once per stage, no namespace is
 minecraft. Vanilla stages and includes come from the Minecraft 1.21.1 client jar (Gradle's copy, else Mojang's server,
@@ -334,7 +334,7 @@ def main():
     ap.add_argument("--record", action="store_true", help="write the measured values as the new budget (use --jobs 1)")
     ap.add_argument("--jobs", type=int, default=max(1, min(4, (os.cpu_count() or 2) // 2)))
     ap.add_argument("--json", type=Path, help="write all measurements here")
-    ap.add_argument("--deadline", type=float, default=900, help="seconds for the whole run (CI job limit 20 min)")
+    ap.add_argument("--deadline", type=float, default=900, help="seconds for the whole run")
     args = ap.parse_args()
     exe, mc = glc(), vanilla()
     todo = programs(args.tree)

@@ -213,7 +213,7 @@ public final class StrikeGameTests {
      * above the target and begun 145 blocks from it, would hit a wall 25 high 30 blocks before the target; the Shahed
      * waits for a clear line and explodes at the target, and the wall stays intact.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "drone_dive_wall", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "drone_dive_wall", skyAccess = true, manualOnly = true)
     public static void droneDivesOverWallOnDiveLine(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         int wallZ = RUNWAY_TARGET.getZ() - 30, wallTop = RUNWAY_TARGET.getY() + 25;
@@ -248,7 +248,7 @@ public final class StrikeGameTests {
      * three points up to 45 blocks would see it too late: a climb no steeper than 15° does not make it in time, and the
      * Shahed hits the mast. The Shahed passes over it, the mast is intact, the impact is at the target.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "drone_dive_mast", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "drone_dive_mast", skyAccess = true, manualOnly = true)
     public static void droneWaitingForLineClimbsOverMast(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         int wallZ = RUNWAY_TARGET.getZ() - 30, wallTop = RUNWAY_TARGET.getY() + 25;
@@ -283,7 +283,7 @@ public final class StrikeGameTests {
      * it: the mast is intact, the missile did not crash. The target is far beyond the pad (its chunk is generated at
      * once); after passing the mast, the missile is removed.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "missile_mast", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "missile_mast", skyAccess = true, manualOnly = true)
     public static void missileClimbsOverFenceMast(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos mastBase = new BlockPos(16, 4, 230);
@@ -343,7 +343,7 @@ public final class StrikeGameTests {
      * the same UUID at the start of the strip. The Shahed does not follow it: its endurance after the loss covers only
      * the flight to the point of death, and it strikes there.
      */
-    @GameTest(template = "runway", timeoutTicks = 600, batch = "drone_lost", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "drone_lost", skyAccess = true, manualOnly = true)
     public static void droneStrikesWhereTargetDied(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 alive = top(h, RUNWAY_TARGET).add(0, 15, 0);
@@ -409,7 +409,7 @@ public final class StrikeGameTests {
      * the same UUID — it is no longer that target; tracking does not pick it up, even if the projectile never saw it
      * dead.
      */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true, manualOnly = true)
     public static void respawnedTargetIsLost(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Cow cow = h.spawn(EntityType.COW, RANGE_CENTER.above());
@@ -434,7 +434,7 @@ public final class StrikeGameTests {
      * height and comes back. All of it is above the pad's barrier wall (template 8 blocks): the Shahed's turn circle is
      * wider than the strip.
      */
-    @GameTest(template = "runway", timeoutTicks = 700, batch = "drone_reattack", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 700, batch = "drone_reattack", skyAccess = true, manualOnly = true)
     public static void droneReattacksInsteadOfCircling(GameTestHelper h) {
         droneReattacks(h, false);
     }
@@ -444,7 +444,7 @@ public final class StrikeGameTests {
      * inside the circle of the turn, and the repeat approach must fit within the time after the target is lost (flight
      * to the point ×1.5 and 10 s).
      */
-    @GameTest(template = "runway", timeoutTicks = 700, batch = "drone_reattack_lost", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 700, batch = "drone_reattack_lost", skyAccess = true, manualOnly = true)
     public static void droneReattacksLostTargetInTime(GameTestHelper h) {
         droneReattacks(h, true);
     }
@@ -593,7 +593,7 @@ public final class StrikeGameTests {
      * visible in the log as a {@link FlightLog.Event#CRASHED} line. Without it, a salvo that crashed entirely into a
      * house at the launcher looks like it vanished: no impact, no error, no lifetime.
      */
-    @GameTest(template = "runway", timeoutTicks = 300, batch = "launcher_wall", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 300, batch = "launcher_wall", skyAccess = true, manualOnly = true)
     public static void droneCrashIntoWallIsLogged(GameTestHelper h) {
         crashIntoWallIsLogged(h, WeaponType.DRONE);
     }
@@ -679,7 +679,7 @@ public final class StrikeGameTests {
      * sector. Course — +Z, the launcher — above the grid of pads ({@link #laneSite}): the climb reads only its own
      * strip.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_climb_out", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_climb_out", skyAccess = true, manualOnly = true)
     public static void launchSectorNeedsClimbOut(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 site = laneSite(h);
@@ -708,7 +708,7 @@ public final class StrikeGameTests {
      * of a salvo of 20 missiles on the run-up exactly every second one crashes — all from one container, into the same
      * block.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_cells", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_cells", skyAccess = true, manualOnly = true)
     public static void launchSectorCoversEveryCellAndBoost(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 site = laneSite(h);
@@ -738,7 +738,7 @@ public final class StrikeGameTests {
      * spending hundreds of milliseconds in a tick; if the budget sufficed, the answer is unchanged, and a blocked
      * sector is blocked by blocks, not by the limit. Cells are counted, not time: CI does not measure wall-clock time.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_budget", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_budget", skyAccess = true, manualOnly = true)
     public static void launchSectorStopsAtBudget(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 site = laneSite(h);
@@ -772,7 +772,7 @@ public final class StrikeGameTests {
      * checked by rays from all 40 tubes) for a target 400 blocks away fits the default limit: an MLRS launcher in town
      * is not rejected by the limit.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_budget_tubes", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_budget_tubes", skyAccess = true, manualOnly = true)
     public static void rocketSectorFitsBudget(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 8)));
@@ -802,7 +802,7 @@ public final class StrikeGameTests {
      * Launch sector for other pods — by their run-up path from the spec: the Lancet catapult — a line at its angle, the
      * MLRS tubes — an arc from the tube (the canopy over the pod blocks it).
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_other", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_other", skyAccess = true, manualOnly = true)
     public static void launchSectorOfCatapultAndTubes(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 120)));
@@ -826,7 +826,7 @@ public final class StrikeGameTests {
      * one), blocks the sector only for the near target. A line at cruise speed (≈23 blocks over 20 blocks) would pass
      * over the tower and let the pod through, and the missile would crash into it unarmed.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_tubes", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_sector_tubes", skyAccess = true, manualOnly = true)
     public static void rocketSectorFollowsArc(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 40)));
@@ -849,7 +849,7 @@ public final class StrikeGameTests {
      * ICBM from a table under a canopy: the run-up does not count collisions (it has no {@code advance}), goes up
      * without crashing.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "icbm_roof", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "icbm_roof", skyAccess = true, manualOnly = true)
     public static void icbmUnderRoofStillClimbs(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 pad = Vec3.atBottomCenterOf(h.absolutePos(RANGE_CENTER));
@@ -928,7 +928,7 @@ public final class StrikeGameTests {
      * chunks downrange and flies on outside the world, then ends at burnout. The table is in the air above the pad:
      * there are no collisions on the run-up, and the GameTest pad height is not that of the world surface.
      */
-    @GameTest(template = "range", timeoutTicks = 1400, batch = "icbm_sky", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1400, batch = "icbm_sky", skyAccess = true, manualOnly = true)
     public static void icbmBurnsForTheWholeFirstStage(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos c = h.absolutePos(RANGE_CENTER);
@@ -978,7 +978,7 @@ public final class StrikeGameTests {
      * within the arming range (up to it the projectile goes through the checked sector). There is no launcher spot (an
      * uneven canopy over the whole surroundings) — the approach from afar, without a launcher.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_gate", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_gate", skyAccess = true, manualOnly = true)
     public static void launcherRouteStartsOnCheckedSector(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer shooter = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "incoming_launch_gate"));
@@ -1181,7 +1181,7 @@ public final class StrikeGameTests {
      * operator (or the host) chooses it, no farther than {@code map_range} from themselves, within the world's bounds. An operator's order from the remote follows the rules
      * (munition taken); the launcher stands at his launch site, and his “Stand down” removes it.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_from_map", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "launch_from_map", skyAccess = true, manualOnly = true)
     public static void designatorLaunchSite(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = top(h, RUNWAY_TARGET);
@@ -1280,7 +1280,7 @@ public final class StrikeGameTests {
      * of a projectile takes the height as soon as its chunk is ready. The area loads after the first projectile — the others hit the ground anyway:
      * whether the centre is in the air or not is decided by the first projectile, and the salvo does not split.
      */
-    @GameTest(template = "range", timeoutTicks = 120, batch = "spread_far_ground", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 120, batch = "spread_far_ground", skyAccess = true, manualOnly = true)
     public static void salvoSpreadAtFarPointLandsOnGround(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         java.util.UUID owner = java.util.UUID.randomUUID();
@@ -1377,7 +1377,7 @@ public final class StrikeGameTests {
      * the launch in the world (visible from afar). GameTest may have no flat place next to it in the world's random terrain — then
      * the start is without a launcher, as at a site in loaded chunks; this is a log line, not a failure.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "launch_place", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "launch_place", skyAccess = true, manualOnly = true)
     public static void farLaunchPlaceLoadsThenLaunches(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // the mod measures the wait for a site in ticks, while a fresh area generates at its own pace: the test runs at game pace
@@ -1456,7 +1456,7 @@ public final class StrikeGameTests {
      * flies at the present cruise speed, and its range is 11.5 blocks per tick of what is left: the path does not depend on speed. A save
      * with the {@code mission} key — unchanged.
      */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true, manualOnly = true)
     public static void legacyFlightKeepsRange(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 aim = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER));
@@ -1499,7 +1499,7 @@ public final class StrikeGameTests {
      * runs out halfway. After loading, the range is the remaining arc from the saved time plus the overshoot; the usage is the distance covered,
      * so it is enough to reach the impact point. Without carrying over along the arc the range is less than the arc (checked below).
      */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true, manualOnly = true)
     public static void legacyRocketKeepsArc(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER));
@@ -1542,7 +1542,7 @@ public final class StrikeGameTests {
      * (with GameTest in parts, the neighbour can be any). The row behind (north) may hold a “range” too: the launch stands far enough
      * from the strip's north end that the boost is above its wall there.
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_launcher", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_launcher", skyAccess = true, manualOnly = true)
     public static void missileFromLauncherKeepsSpeedAndEta(GameTestHelper h) {
         gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -1630,7 +1630,7 @@ public final class StrikeGameTests {
      * a missile from afar outside the world (no player at the target — no approach strip) takes the area without ticking from launch (to the target less than
      * {@code PRELOAD_TICKS} of flight), ticking when no more than this is left before impact, and releases everything after impact.
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_area_late_tick", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_area_late_tick", skyAccess = true, manualOnly = true)
     public static void targetAreaTicksOnlyNearArrival(GameTestHelper h) {
         areaTicksOnlyNearArrival(h, APPROACH_TICKS * WeaponSpec.MISSILE.airframe().cruiseSpeed());
     }
@@ -1640,7 +1640,7 @@ public final class StrikeGameTests {
      * StrikeProjectile#AREA_TICK_LEAD} ticks — the approach time is computed from the real cruise, not the game one (otherwise
      * the area would tick three times earlier, or the missile would arrive at a non-ticking one).
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "flight_scale_area", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "flight_scale_area", skyAccess = true, manualOnly = true)
     public static void targetAreaTicksOnlyNearArrivalAtRealSpeed(GameTestHelper h) {
         flightScale(h, 1);
         areaTicksOnlyNearArrival(h, APPROACH_TICKS * WeaponSpec.MISSILE.airframe().cruiseSpeed(1));
@@ -1688,7 +1688,7 @@ public final class StrikeGameTests {
      * the ticket on it would load the square around, and the projectile would drag ticking chunks along to the target. A missile with a launcher without
      * players: at the start — its own and the one ahead; in flight — no more than one; and beyond the pad it goes into flight outside the world.
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_unseen_chunks", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_unseen_chunks", skyAccess = true, manualOnly = true)
     public static void unseenMissileHoldsOnlyItsChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // beyond the area's tick lead (StrikeProjectile.AREA_TICK_LEAD) at cruise: the target area never ticks during the test
@@ -1731,7 +1731,7 @@ public final class StrikeGameTests {
      * The strip's chunks are generated in advance: the bench, not GameTest, measures the background generation time. At game pace: areas
      * grow by ticks. Without the strip the missile enters the world at 38 blocks. Impact — and all areas are released.
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_approach", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "missile_approach", skyAccess = true, manualOnly = true)
     public static void missileEntersWorldAtApproachEdge(GameTestHelper h) {
         gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -1771,7 +1771,7 @@ public final class StrikeGameTests {
      * Two missiles to one point from one direction hold one set of areas; the player left — the strip is released; a strip
      * that does not fit in the world is not taken.
      */
-    @GameTest(template = "runway", timeoutTicks = 200, batch = "missile_approach_shared", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 200, batch = "missile_approach_shared", skyAccess = true, manualOnly = true)
     public static void missileApproachOnlyWatchedSharedAndCapped(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = top(h, RUNWAY_TARGET);
@@ -1840,7 +1840,7 @@ public final class StrikeGameTests {
      * wedge are generated beforehand (the bench measures background generation); chunks load between ticks as on a
      * dedicated server ({@link RealTicks}): at game pace without it they become ready at under a chunk a tick.
      */
-    @GameTest(template = "runway", timeoutTicks = 2400, batch = "missile_approach_salvo", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2400, batch = "missile_approach_salvo", skyAccess = true, manualOnly = true)
     public static void missileSalvoEntersWorldAtApproachEdge(GameTestHelper h) {
         RealTicks ticks = RealTicks.install();
         afterTest(h, ticks::remove);
@@ -1915,7 +1915,7 @@ public final class StrikeGameTests {
      * MLRS: three rockets from the tubes of one rack — a queue, not at once (even when ordered while the rack rises), a
      * ballistic arc above fifty blocks and a hit on the target at the end of the strip.
      */
-    @GameTest(template = "runway", timeoutTicks = 600, batch = "rocket", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "rocket", skyAccess = true, manualOnly = true)
     public static void rocketsRippleFromLauncher(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = top(h, RUNWAY_TARGET);
@@ -1977,7 +1977,7 @@ public final class StrikeGameTests {
      * exit at the real 683 m/s (±3 %) with real drag and the Mach curve, flight outside the world for more than a
      * minute and a hit.
      */
-    @GameTest(template = "runway", timeoutTicks = 2400, batch = "flight_scale_rocket", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2400, batch = "flight_scale_rocket", skyAccess = true, manualOnly = true)
     public static void rocketFromAfarAtRealSpeed(GameTestHelper h) {
         flightScale(h, 1);
         ServerLevel level = h.getLevel();
@@ -2012,7 +2012,7 @@ public final class StrikeGameTests {
      * one and a half it is not heard but seen (the path goes out only with the packet of visible ones, without an
      * “audible” mark); beyond {@code far_range} — not at all.
      */
-    @GameTest(template = "runway", timeoutTicks = 100, batch = "heard", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 100, batch = "heard", skyAccess = true, manualOnly = true)
     public static void virtualFlightReachesOnlyThoseWhoHearOrSeeIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = top(h, RUNWAY_TARGET);
@@ -2058,7 +2058,7 @@ public final class StrikeGameTests {
      * out, and is removed hundreds of blocks from the target. Range and time cover the fly-out, a half turn and the way
      * back (about 7.5 turn radii).
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "missile_reattack", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "missile_reattack", skyAccess = true, manualOnly = true)
     public static void missileReattacksTargetInsideTurn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 target = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(0, 60, 0);
@@ -2137,7 +2137,7 @@ public final class StrikeGameTests {
      * Loitering munition: approach, circles over the target the whole loiter time (from settings, ±20%) at its own
      * radius, then a dive and a detonation at the target.
      */
-    @GameTest(template = "runway", timeoutTicks = 1400, batch = "loiter", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1400, batch = "loiter", skyAccess = true, manualOnly = true)
     public static void loiterCirclesThenDives(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = airTarget(h);
@@ -2185,7 +2185,7 @@ public final class StrikeGameTests {
      * insufficient. Check the dive alone, excluding approach slack: it consumes more than the planned
      * {@link WeaponSpec.Loiter#diveTicks()} times cruise speed and no more than those ticks times dive speed.
      */
-    @GameTest(template = "runway", timeoutTicks = 1600, batch = "loiter_range", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1600, batch = "loiter_range", skyAccess = true, manualOnly = true)
     public static void loiterFullCircleWithinRange(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = airTarget(h);
@@ -2232,7 +2232,7 @@ public final class StrikeGameTests {
      * Target set from the camera during the loiter: dive at once, without waiting for the end of the circle,
      * and detonation at the new target.
      */
-    @GameTest(template = "runway", timeoutTicks = 700, batch = "loiter", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 700, batch = "loiter", skyAccess = true, manualOnly = true)
     public static void loiterStrikesOnRetarget(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = airTarget(h);
@@ -2311,7 +2311,7 @@ public final class StrikeGameTests {
      * air at the target's height (otherwise the Lancet dives on a point 64 blocks above the ground and weaves until its
      * lifetime ends).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "spread_ground", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "spread_ground", skyAccess = true, manualOnly = true)
     public static void salvoSpreadAroundEntityLandsOnGround(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos base = RANGE_CENTER.below();
@@ -2335,7 +2335,7 @@ public final class StrikeGameTests {
      * Map target: the height from the client is only an estimate (here 40 blocks underground), but the Shahed still
      * strikes the surface of this spot as soon as it knows it.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "map_target", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "map_target", skyAccess = true, manualOnly = true)
     public static void mapTargetHitsSurface(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         DroneEntity drone = ModEntities.DRONE.get().create(level);
@@ -2354,7 +2354,7 @@ public final class StrikeGameTests {
      * A map target takes the ground height in its own column: both at the center and for a salvo munition
      * offset (on a pillar).
      */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true, manualOnly = true)
     public static void groundTargetTakesSurface(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos pillar = RANGE_CENTER.offset(12, 0, 0);
@@ -2373,7 +2373,7 @@ public final class StrikeGameTests {
      * Map target: only the server knows the height. For a ready chunk — the top of the ground; for an unloaded one —
      * the generator's terrain, not the bottom of the world, and the chunk is not loaded.
      */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true, manualOnly = true)
     public static void groundAtFindsHeightWithoutLoading(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 here = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER));
@@ -2396,7 +2396,7 @@ public final class StrikeGameTests {
      * of 107); a top whose block is outside the world's heights does not count. For a ready chunk — its surface,
      * whatever the map shows.
      */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true, manualOnly = true)
     public static void groundAimPrefersMapHeightOverGenerator(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 here = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER));
@@ -2429,7 +2429,7 @@ public final class StrikeGameTests {
      * answer loads the chunk. In the Nether the height map is the ceiling: in the world the answer is “ceiling”, for
      * flight outside the world — sea.
      */
-    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, skyAccess = true, manualOnly = true)
     public static void terrainSourcesAnswerWithoutLoading(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos here = h.absolutePos(RANGE_CENTER); // top ground block of the pad
@@ -2477,7 +2477,7 @@ public final class StrikeGameTests {
      * rocket's aim) is there too, not at the unspread spot: the target's area follows the mark, and at the spot it
      * would have pulled the load away from the impact point — the rocket would wait for it until it was removed.
      */
-    @GameTest(template = "runway", timeoutTicks = 800, batch = "rocket_map_target", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 800, batch = "rocket_map_target", skyAccess = true, manualOnly = true)
     public static void rocketMapTargetSettlesOnSurface(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 guess = top(h, RUNWAY_TARGET).add(0, 30, 0);
@@ -2519,7 +2519,7 @@ public final class StrikeGameTests {
      * — the same number of ticks in flight outside the world, a return to the world at the target and a detonation at
      * the point.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "flight_scale_virtual", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "flight_scale_virtual", skyAccess = true, manualOnly = true)
     public static void missileFliesThroughUnloadedWorldAtRealSpeed(GameTestHelper h) {
         flightScale(h, 1);
         missileThroughUnloadedWorld(h, 1500 * WeaponSpec.MISSILE.airframe().stretch(1));
@@ -2563,7 +2563,7 @@ public final class StrikeGameTests {
      * while the camera waits for chunks to load). The frozen world also stops the test itself (its clock is world
      * time), so the server thaws it after one second: in that second the server makes ~20 ticks with the frozen world.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "frozen", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "frozen", skyAccess = true, manualOnly = true)
     public static void virtualFlightStopsWhileFrozen(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = top(h, RUNWAY_TARGET);
@@ -2679,7 +2679,7 @@ public final class StrikeGameTests {
      * projectile's cleanup — still carries the same projectile. The test loads the area itself after the tick in which
      * the blast was already waiting (as {@link #blastWaitsForUnreadyChunks}).
      */
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "deferred_blast_owner", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "deferred_blast_owner", skyAccess = true, manualOnly = true)
     public static void deferredBlastKeepsItsProjectile(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atCenterOf(FarSite.DEFERRED_BLAST.at(h));
@@ -2720,7 +2720,7 @@ public final class StrikeGameTests {
      * the B-2's speed has no time to lower its nose (from 140 at 126, from 170 at 118, from 200 at 110, from 100 at
      * 60).
      */
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker_predict", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker_predict", skyAccess = true, manualOnly = true)
     public static void bunkerBusterFallsWhereBombDropPredicts(GameTestHelper h) {
         double[][] drops = {{170, 145}, {140, 126}, {170, 118}, {200, 110}, {100, 60}};
         Vec3[] releases = new Vec3[drops.length];
@@ -2825,7 +2825,7 @@ public final class StrikeGameTests {
      * the shelf collapsed), and when the fall is over, no loose block hangs over a void or water. Without {@link
      * CraterFalls}, falling blocks at once: 1384.
      */
-    @GameTest(template = "range", timeoutTicks = 12000, batch = "crater_falls", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "crater_falls", skyAccess = true, manualOnly = true)
     public static void craterFallsStayUnderCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // only chunks whose neighbors are also on the pad (x and z from 16 to 47): they need not wait for background
@@ -2894,7 +2894,7 @@ public final class StrikeGameTests {
      * across all of them are no more than {@link CraterFalls#TOTAL_CAP}, although each area would let out its own
      * {@link CraterFalls#LIVE_CAP}, and more than one area limit at once.
      */
-    @GameTest(template = "runway", timeoutTicks = 12000, batch = "crater_falls_salvo", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 12000, batch = "crater_falls_salvo", skyAccess = true, manualOnly = true)
     public static void craterFallsShareWorldCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         List<BlockPos> shelves = new ArrayList<>();
@@ -2949,7 +2949,7 @@ public final class StrikeGameTests {
      * the area, hung until the end of {@link #craterFallsShareWorldCap} — where the blast area had not yet grown to the
      * edge, and was then released).
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "crater_falls_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "crater_falls_edge", skyAccess = true, manualOnly = true)
     public static void craterFallWithoutEntityTicksLandsAtOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // column beyond the pad's edge toward +X (there are no pads there yet): the first whose chunk ticks blocks but
@@ -3031,7 +3031,7 @@ public final class StrikeGameTests {
      * straight, comes back in and drops the bomb, rather than circling at the limit of its turn around a point 300–480
      * blocks away until “Abort”.
      */
-    @GameTest(template = "runway", timeoutTicks = 2000, batch = "bomber_reattack", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2000, batch = "bomber_reattack", skyAccess = true, manualOnly = true)
     public static void bomberReattacksAimInsideItsTurn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 start = top(h, RUNWAY_TARGET);
@@ -3051,7 +3051,7 @@ public final class StrikeGameTests {
      * dropped so falls steeply down its heading (it does not level out or steer when the target is behind) and goes
      * into the ground ~150 blocks from the point. It leaves, comes back in, and the bomb hits.
      */
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_behind", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_behind", skyAccess = true, manualOnly = true)
     public static void bomberRetargetedJustBehindHitsOnReattack(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         // heading +z; drop point 60 blocks behind, closer than RELEASE_DISTANCE
@@ -3066,28 +3066,28 @@ public final class StrikeGameTests {
      * and drops only from it (or re-attacks).
      */
 
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_lower", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_lower", skyAccess = true, manualOnly = true)
     public static void bomberRetargetedLowerHits(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         Vec3 behind = start.add(0, 0, -60);
         bomberEntersNear(h, start, start.add(0, 43, 3000), behind, behind);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_higher", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_higher", skyAccess = true, manualOnly = true)
     public static void bomberRetargetedHigherHits(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         Vec3 behind = start.add(0, 0, -60);
         bomberEntersNear(h, start, start.add(0, -43, 3000), behind, behind);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 2000, batch = "bomber_much_lower", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2000, batch = "bomber_much_lower", skyAccess = true, manualOnly = true)
     public static void bomberRetargetedMuchLowerHits(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         Vec3 behind = start.add(0, 0, -60);
         bomberEntersNear(h, start, start.add(0, 100, 3000), behind, behind);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 2000, batch = "bomber_much_higher", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2000, batch = "bomber_much_higher", skyAccess = true, manualOnly = true)
     public static void bomberRetargetedMuchHigherHits(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         Vec3 behind = start.add(0, 0, -60);
@@ -3102,13 +3102,13 @@ public final class StrikeGameTests {
      * would overshoot the point by tens of blocks.
      */
 
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_level_650", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_level_650", skyAccess = true, manualOnly = true)
     public static void bomberAboveLevelAtReleaseDistanceHitsOnFirstPass(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         bomberEntersNear(h, start.add(0, 0, -650), start.add(0, 43, 0), null, start, true);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_level_690", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_level_690", skyAccess = true, manualOnly = true)
     public static void bomberReachingLevelInsideReleaseDistanceHitsOnFirstPass(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         bomberEntersNear(h, start.add(0, 0, -690), start.add(0, 43, 0), null, start, true);
@@ -3117,7 +3117,7 @@ public final class StrikeGameTests {
     /* Retargeted to a point 40 blocks ahead, dropping at once, it would miss by ~150:
      * the bomb would not hit from there — re-attack. */
 
-    @GameTest(template = "runway", timeoutTicks = 2500, batch = "bomber_ahead_40", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2500, batch = "bomber_ahead_40", skyAccess = true, manualOnly = true)
     public static void bomberRetargetedJustAheadReattacks(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         Vec3 ahead = start.add(0, 0, 40);
@@ -3130,7 +3130,7 @@ public final class StrikeGameTests {
      * remaining ~230 blocks it would not have had time to descend and would go around for a second pass. The bomb is in
      * the ground on the first pass, without a second.
      */
-    @GameTest(template = "runway", timeoutTicks = 2500, batch = "bomber_tall_entry", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2500, batch = "bomber_tall_entry", skyAccess = true, manualOnly = true)
     public static void bomberEnteringWorldOverTallBuildingHitsOnFirstPass(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 start = top(h, RUNWAY_TARGET);
@@ -3165,7 +3165,7 @@ public final class StrikeGameTests {
      * unloaded with the chunk”). The check is two chunks from the release point and beyond: the chunk ahead on the
      * heading, taken in the release tick, holds even without its own ticket.
      */
-    @GameTest(template = "runway", timeoutTicks = 200, batch = "bomber_egress", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 200, batch = "bomber_egress", skyAccess = true, manualOnly = true)
     public static void bomberHoldsChunkAfterRelease(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BomberEntity bomber = ModEntities.BOMBER.get().create(level);
@@ -3226,7 +3226,7 @@ public final class StrikeGameTests {
      * A player who stays at the target watches the B-2 depart: it flies on in the world and then off-world past its egress, and is never
      * removed while that player could still see it (horizontally within {@code far_range}) or hear it.
      */
-    @GameTest(template = "runway", timeoutTicks = 1400, batch = "bomber_stays", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1400, batch = "bomber_stays", skyAccess = true, manualOnly = true)
     public static void bomberIsNeverRemovedInSightOfAPlayerWhoStays(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var watcher = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "stayer"));
@@ -3269,7 +3269,7 @@ public final class StrikeGameTests {
      * Without a retarget: a tower 40 blocks above the target that was not in the surface estimate at launch
      * (roof, chunk not ready).
      */
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_tower", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_tower", skyAccess = true, manualOnly = true)
     public static void bomberHitsTowerTopMissingFromFirstEstimate(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         for (int i = 1; i <= 40; i++) h.setBlock(RUNWAY_TARGET.above(i), Blocks.STONE);
@@ -3277,7 +3277,7 @@ public final class StrikeGameTests {
     }
 
     /** Airborne point (a player in flight) behind: the bomb — into the ground under it, flight level — above the ground. */
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_airborne", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "bomber_airborne", skyAccess = true, manualOnly = true)
     public static void bomberRetargetedAtAirbornePointHitsGroundUnder(GameTestHelper h) {
         Vec3 start = top(h, RUNWAY_TARGET);
         Vec3 behind = start.add(0, 0, -60);
@@ -3355,7 +3355,7 @@ public final class StrikeGameTests {
      * directly under the B-2 gets its path for the distant view: the 12 km of height does not eat into the visibility
      * range.
      */
-    @GameTest(template = "runway", timeoutTicks = 1600, batch = "flight_scale_bomber", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1600, batch = "flight_scale_bomber", skyAccess = true, manualOnly = true)
     public static void bomberAtRealEchelonDropsAtPassportSpeed(GameTestHelper h) {
         flightScale(h, 1);
         ServerLevel level = h.getLevel();
@@ -3412,7 +3412,7 @@ public final class StrikeGameTests {
      * it from the target by the passport's miss (SD 3 m along the axis, {@code WeaponSpec.Route#miss}), and with the
      * target the test diverged in e⁻² ≈ 13 % of launches (CI 22.10); the miss itself — no more than 5 SD.
      */
-    @GameTest(template = "runway", timeoutTicks = 1600, batch = "flight_scale_drone", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1600, batch = "flight_scale_drone", skyAccess = true, manualOnly = true)
     public static void droneFromRealEchelonDivesIntoTarget(GameTestHelper h) {
         flightScale(h, 1);
         int time = IncomingConfig.SERVER.droneFlightTime.get();
@@ -3456,7 +3456,7 @@ public final class StrikeGameTests {
      * behind the heading: the pitch hits 89°, and before the correction over the target ({@code Dive.steer}) the
      * residual drift took the Lancet 10 m off (CI 22.10, 2 seeds out of 40).
      */
-    @GameTest(template = "runway", timeoutTicks = 1600, batch = "flight_scale_loiter", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1600, batch = "flight_scale_loiter", skyAccess = true, manualOnly = true)
     public static void loiterLosingTargetAtRealHeightStillDives(GameTestHelper h) {
         flightScale(h, 1);
         int time = IncomingConfig.SERVER.loiterTime.get();
@@ -3515,7 +3515,7 @@ public final class StrikeGameTests {
      * lifetime, rather than stretching to the point, passing under it and going to a circle of radius ~240 blocks until
      * the end of its lifetime.
      */
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker_air", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "bunker_air", skyAccess = true, manualOnly = true)
     public static void bunkerBusterFallsUnderAirborneAim(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BunkerBusterEntity bomb = ModEntities.BUNKER_BUSTER.get().create(level);
@@ -3547,7 +3547,7 @@ public final class StrikeGameTests {
      * load, returns to the world on the surface and detonates on an ordinary hit. A bomb at a point behind itself does
      * not steer and falls steeply down its heading — it must enter the ground where its path meets the terrain.
      */
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "virtual_ground", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "virtual_ground", skyAccess = true, manualOnly = true)
     public static void virtualMissNeverFallsBelowGround(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // the impact place is not known in advance; it loads in the background while the bomb waits: the waiting time
@@ -3594,7 +3594,7 @@ public final class StrikeGameTests {
      * surface it is already in the ground, and it hits the surface above it: the floor has “risen” above it, there is
      * no top-down crossing, and otherwise it would fall under the world.
      */
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "virtual_risen_ground", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "virtual_risen_ground", skyAccess = true, manualOnly = true)
     public static void virtualBombUnderRisenSurfaceHitsIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // the impact place loads in the background while the bomb waits: the waiting time is game time
@@ -3665,7 +3665,7 @@ public final class StrikeGameTests {
      * it flies on. Here above the launch place is a “terrain” from a ready but unticked chunk, 60 blocks above the
      * target; otherwise the very first step outside the world ends on it, and the blast is 1500 blocks from the target.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_deep_missile", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_deep_missile", skyAccess = true, manualOnly = true)
     public static void virtualMissileUnderTerrainReachesDeepTarget(GameTestHelper h) {
         Vec3 aim = top(h, RUNWAY_TARGET);
         CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(h.getLevel());
@@ -3676,7 +3676,7 @@ public final class StrikeGameTests {
         reachesUnderTerrain(h, missile, start, aim);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_deep_rocket", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_deep_rocket", skyAccess = true, manualOnly = true)
     public static void virtualRocketUnderTerrainReachesDeepTarget(GameTestHelper h) {
         Vec3 aim = top(h, RUNWAY_TARGET);
         RocketEntity rocket = ModEntities.ROCKET.get().create(h.getLevel());
@@ -3696,7 +3696,7 @@ public final class StrikeGameTests {
      * behind the target and hits it. The terrain rises only then: in advance, the rocket would see it with its sensor
      * ({@code StrikeProjectile.relief}) and would fly over it, never being below the floor.
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_rising_aim", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_rising_aim", skyAccess = true, manualOnly = true)
     public static void virtualMissileClimbsAfterRisingAim(GameTestHelper h) {
         // the missile descended under the “terrain” to its height over the target (+12)
         climbsAfterRisingAim(h, 0, (y, floor, dy) -> y < floor - 11);
@@ -3707,7 +3707,7 @@ public final class StrikeGameTests {
      * which a missile step would pass through the new floor: the floor rose above it by itself; this is not a top-down
      * crossing.
      */
-    @GameTest(template = "runway", timeoutTicks = 3000, batch = "virtual_rising_aim_descent", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 3000, batch = "virtual_rising_aim_descent", skyAccess = true, manualOnly = true)
     public static void virtualMissileClimbsAfterAimRisesMidDescent(GameTestHelper h) {
         climbsAfterRisingAim(h, 64, (y, floor, dy) -> dy > 0 && y >= floor && y - dy < floor);
     }
@@ -3956,7 +3956,7 @@ public final class StrikeGameTests {
      * area only loads while the missile flies past, some 600 ticks before impact: it must not stop there to wait for an
      * area that ticks only shortly before impact, or it stands in the air until it is removed. Nobody is near the target.
      */
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "virtual_missile_flies_past", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "virtual_missile_flies_past", skyAccess = true, manualOnly = true)
     public static void virtualMissileFliesPastAndComesBack(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos chunk = new ChunkPos(FarSite.MISSILE_FLIES_PAST.at(h));
@@ -3994,7 +3994,7 @@ public final class StrikeGameTests {
      * the cliff, and it would burst in the air or on the slope next to the target (10 blocks from the target — with y
      * 51 above 95).
      */
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_rocket_hill_beyond", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_rocket_hill_beyond", skyAccess = true, manualOnly = true)
     public static void virtualRocketIgnoresTerrainBeyondAim(GameTestHelper h) {
         returnsUnderOwnTerrain(h, 4, 6, FarSite.ROCKET_HILL_BEYOND, (level, aim) -> {
             RocketEntity rocket = ModEntities.ROCKET.get().create(level);
@@ -4003,7 +4003,7 @@ public final class StrikeGameTests {
         });
     }
 
-    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_missile_hill_beyond", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "virtual_missile_hill_beyond", skyAccess = true, manualOnly = true)
     public static void virtualMissileIgnoresTerrainBeyondAim(GameTestHelper h) {
         // the cliff is farther than for the rocket: the cruise missile in a dive overshoots the target by about 10
         // blocks
@@ -4097,7 +4097,7 @@ public final class StrikeGameTests {
      * ticks, and the projectile would stop at the edge; the stretch over its whole length, until the area is ready, is
      * checked by the test holding the area ({@link #rocketStretchesFlightWhileAimAreaLoads}).
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "rocket_fresh_near", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "rocket_fresh_near", skyAccess = true, manualOnly = true)
     public static void rocketToFreshNearAreaNeverFreezes(GameTestHelper h) {
         gameSpeed(h);
         rocketLaunchesAtOnceAndNeverFreezes(h, 250, 0);
@@ -4108,7 +4108,7 @@ public final class StrikeGameTests {
      * projectile leaves at once, outside the world it approaches the target ever more slowly, never stands still for a
      * tick, and when the area is ready, explodes at the target.
      */
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "rocket_slow_area", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "rocket_slow_area", skyAccess = true, manualOnly = true)
     public static void rocketStretchesFlightWhileAimAreaLoads(GameTestHelper h) {
         rocketLaunchesAtOnceAndNeverFreezes(h, 250, 300);
     }
@@ -4119,7 +4119,7 @@ public final class StrikeGameTests {
      * in it — a step in the pitch and loudness of the whine. The step into the target itself on the last tick is not
      * counted.
      */
-    @GameTest(template = "runway", timeoutTicks = 1500, batch = "rocket_stretch_end", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1500, batch = "rocket_stretch_end", skyAccess = true, manualOnly = true)
     public static void rocketStretchEndsWithoutSpeedStep(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 rail = Vec3.atCenterOf(h.absolutePos(RUNWAY_TARGET)).add(0, 3, 0);
@@ -4179,7 +4179,7 @@ public final class StrikeGameTests {
      * Far fresh area: the flight is longer than the area loading — departure at the order's tick, without stretching
      * and stops.
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "rocket_fresh_far", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "rocket_fresh_far", skyAccess = true, manualOnly = true)
     public static void rocketToFreshFarAreaLaunchesAtOnce(GameTestHelper h) {
         // “flight longer than the area loading” — in game time: without a pause, 1200 ticks of the limit pass faster
         // than generation
@@ -4337,7 +4337,7 @@ public final class StrikeGameTests {
      * PickHints#MIN_INTERVAL} ticks, the last click is taken (deferred), and after {@link PickHints#LIFESPAN} ticks the
      * area is released on its own — no region ticket and no load ticket remains.
      */
-    @GameTest(template = "runway", timeoutTicks = 1000, batch = "pick_spam", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1000, batch = "pick_spam", skyAccess = true, manualOnly = true)
     public static void mapPickSpamHoldsOneAreaPerPlayer(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos origin = h.absolutePos(RUNWAY_TARGET);
@@ -4391,7 +4391,7 @@ public final class StrikeGameTests {
         return TicketProbe.count(level, "incoming_area_load", who);
     }
 
-    @GameTest(template = "runway", timeoutTicks = 2400, batch = "salvo", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 2400, batch = "salvo", skyAccess = true, manualOnly = true)
     public static void salvoFiresEveryShot(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 c = top(h, RUNWAY_TARGET);
@@ -4475,7 +4475,7 @@ public final class StrikeGameTests {
      * player respawns as a new {@code ServerPlayer} with the same UUID — otherwise the salvo would switch to the
      * respawn place).
      */
-    @GameTest(template = "range", timeoutTicks = 120, batch = "salvo_target_died", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 120, batch = "salvo_target_died", skyAccess = true, manualOnly = true)
     public static void salvoKeepsLastPointOfDeadTarget(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         java.util.UUID owner = java.util.UUID.randomUUID();
@@ -4525,7 +4525,7 @@ public final class StrikeGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 20)
+    @GameTest(template = "range", timeoutTicks = 20, manualOnly = true)
     public static void pickerSeesBlockAndEntity(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ArmorStand viewer = h.spawn(EntityType.ARMOR_STAND, new BlockPos(32, 12, 4));
@@ -4544,7 +4544,7 @@ public final class StrikeGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "pad", timeoutTicks = 5)
+    @GameTest(template = "pad", timeoutTicks = 5, manualOnly = true)
     public static void dataSurvivesSaving(GameTestHelper h) {
         Loadout l = new Loadout(WeaponType.BUNKER, 7, 33, TargetMode.PLAYER, "Steve", new Loadout.Nuke(100, false, true));
         h.assertTrue(l.nuclear(), "B-2 with a nuclear warhead");
@@ -4566,7 +4566,7 @@ public final class StrikeGameTests {
     /**
      * Sable craft split wrapper is in place (CI runs GameTest with Sable): otherwise splitting drops the world tick.
      */
-    @GameTest(template = "pad", timeoutTicks = 5)
+    @GameTest(template = "pad", timeoutTicks = 5, manualOnly = true)
     public static void sableSplitGuardApplied(GameTestHelper h) throws ClassNotFoundException {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();
@@ -4582,7 +4582,7 @@ public final class StrikeGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 200, batch = "debris", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "debris", skyAccess = true, manualOnly = true)
     public static void debrisLandsAsBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 20, 32)));
@@ -4603,7 +4603,7 @@ public final class StrikeGameTests {
      * loaded chunks (entities tick only in them); there is nothing at +Z of it — the chunk past the edge does not tick
      * entities.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "debris", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "debris", skyAccess = true, manualOnly = true)
     public static void debrisCrumblesBeyondTickingChunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // above the wall of barriers (pad height 40), toward +Z — beyond the pad's edge
@@ -4618,7 +4618,7 @@ public final class StrikeGameTests {
     }
 
     /** Debris and boosters live for seconds: they are not written to the world (chunk unload, save). */
-    @GameTest(template = "pad", timeoutTicks = 5, batch = "debris")
+    @GameTest(template = "pad", timeoutTicks = 5, batch = "debris", manualOnly = true)
     public static void shortLivedEffectsNotSaved(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         DebrisEntity d = DebrisEntity.create(level, Vec3.atCenterOf(h.absolutePos(BlockPos.ZERO)), Blocks.GRAVEL.defaultBlockState(), false, false, Vec3.ZERO);

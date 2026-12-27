@@ -17,7 +17,7 @@ import ua.zentix.incoming.util.SoundWeather;
 public final class SpecBoundaryGameTests {
     private SpecBoundaryGameTests() {}
 
-    @GameTest(template = "range", batch = "spec_weather")
+    @GameTest(template = "range", batch = "spec_weather", manualOnly = true)
     public static void weatherMatchesThePreviousWorldSampling(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         long time = level.getDayTime();

@@ -46,7 +46,7 @@ public final class ClearAftermathGameTests {
 
     private ClearAftermathGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "clear_aftermath", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "clear_aftermath", skyAccess = true, manualOnly = true)
     public static void hostClearEndsPastDetonationForEveryone(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
@@ -115,7 +115,7 @@ public final class ClearAftermathGameTests {
      * hit still waited for the budget (held here), is hit after the clear; the front travels no farther. Own batch: the
      * clear is world-wide.
      */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "nuke_clear_hits", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 600, batch = "nuke_clear_hits", skyAccess = true, manualOnly = true)
     public static void clearKeepsHitsTheFrontAlreadyCaused(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearWorld w = NuclearWorld.get(level);

@@ -55,7 +55,7 @@ public final class LateExposureGameTests {
                 false, Detonation.OLD_WAVE);
     }
 
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_late_bodies", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_late_bodies", skyAccess = true, manualOnly = true)
     public static void bodiesLoadedAfterTheDetonationReceiveIt(GameTestHelper h) {
         // Saved-zone settlement can lay ordinary ground fire under the herd while exposure is queued.
         // This fixture tests past pulse/wave damage, independently of aftermath fire (inFire).
@@ -128,7 +128,7 @@ public final class LateExposureGameTests {
      * A body queued twice (its chunk unloaded and loaded again before the queue reached it) receives the detonation once:
      * its dose equals that of a twin at the same distance queued once.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_late_once", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_late_once", skyAccess = true, manualOnly = true)
     public static void bodyQueuedTwiceReceivesItOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearWorld world = NuclearWorld.get(level);

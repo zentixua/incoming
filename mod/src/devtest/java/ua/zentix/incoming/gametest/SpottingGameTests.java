@@ -86,7 +86,7 @@ public final class SpottingGameTests {
     }
 
     /** The camera of its projectile: while the player is looking through his eyes, the projectile notices someone whom the player himself cannot see from behind the wall. */
-    @GameTest(template = "pad", batch = "spotting")
+    @GameTest(template = "pad", batch = "spotting", manualOnly = true)
     public static void projectileCameraSpots(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer a = player(h, "spot_cam", A), b = player(h, "spot_cam_b", B);
@@ -123,7 +123,7 @@ public final class SpottingGameTests {
      * Remote control at someone else's player, whom the shooter himself cannot see now: unnoticed by the party - refusal; noticed only
      * that - he himself, as a noticed target; seen before - place where seen; your own and mobs - without reconnaissance rules.
      */
-    @GameTest(template = "pad", batch = "spotting", timeoutTicks = 60)
+    @GameTest(template = "pad", batch = "spotting", timeoutTicks = 60, manualOnly = true)
     public static void strikesOnlyAtSpotted(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer a = player(h, "scout_a", A), b = player(h, "scout_b", B);
@@ -169,7 +169,7 @@ public final class SpottingGameTests {
     }
 
     /** Forgotten: through {@code sight_memory} there is nothing noticed either for the remote control or for the map. */
-    @GameTest(template = "pad", batch = "spotting_memory", timeoutTicks = 60)
+    @GameTest(template = "pad", batch = "spotting_memory", timeoutTicks = 60, manualOnly = true)
     public static void spottedIsForgotten(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         int memory = IncomingConfig.SERVER.sightMemory.get();
@@ -189,7 +189,7 @@ public final class SpottingGameTests {
      * Map with reconnaissance: your own on command - where they are now; stranger - only noticed and where he was seen; without
      * intelligence in the settings - that's it.
      */
-    @GameTest(template = "pad", batch = "spotting_map")
+    @GameTest(template = "pad", batch = "spotting_map", manualOnly = true)
     public static void mapShowsTeamAndSpotted(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean everyone = IncomingConfig.SERVER.designatorForEveryone.get(), rules = IncomingConfig.SERVER.sightRules.get();

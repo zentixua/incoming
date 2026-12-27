@@ -72,7 +72,7 @@ public final class LaunchPreparationGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "launch_preparation_cancel", skyAccess = true)
+    @GameTest(template = "runway", batch = "launch_preparation_cancel", skyAccess = true, manualOnly = true)
     public static void ownerStandsDownBeforeLiftOffAndGetsTheMissileBack(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);
@@ -88,7 +88,7 @@ public final class LaunchPreparationGameTests {
     }
 
     /** Nuclear weapons switched off while a paid missile waits: it stays for its absent owner, and leaves with a full flight once allowed again. */
-    @GameTest(template = "runway", batch = "launch_preparation_off", skyAccess = true, timeoutTicks = 200)
+    @GameTest(template = "runway", batch = "launch_preparation_off", skyAccess = true, timeoutTicks = 200, manualOnly = true)
     public static void switchedOffKeepsPaidMissileForAbsentOwner(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);
@@ -109,7 +109,7 @@ public final class LaunchPreparationGameTests {
     }
 
     /** Another mod's handler throws as the missile joins the world: the server goes on, and the paid missile keeps waiting for its absent owner. */
-    @GameTest(template = "runway", batch = "launch_preparation_refused", skyAccess = true, timeoutTicks = 100)
+    @GameTest(template = "runway", batch = "launch_preparation_refused", skyAccess = true, timeoutTicks = 100, manualOnly = true)
     public static void refusedMissileWaitsForAbsentOwner(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);

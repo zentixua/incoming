@@ -62,7 +62,7 @@ import java.util.function.Consumer;
 public final class PermissionRoundTwoGameTests {
     private PermissionRoundTwoGameTests() {}
 
-    @GameTest(template = "runway", batch = "permission_r2_nonplayer_executor", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r2_nonplayer_executor", skyAccess = true, manualOnly = true)
     public static void playerRemainsAskerWithNonplayerExecutor(GameTestHelper h) throws Exception {
         switches(h);
         var player = new MunitionGameTests.Listener(h.getLevel(), "TesterSource", 2);
@@ -78,7 +78,7 @@ public final class PermissionRoundTwoGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "runway", batch = "permission_r2_deferred_now_deop", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r2_deferred_now_deop", skyAccess = true, manualOnly = true)
     public static void deferredInstantCommandChecksLiveOperatorRequirement(GameTestHelper h) throws Exception {
         switches(h);
         class Operator extends FakePlayer {
@@ -122,7 +122,7 @@ public final class PermissionRoundTwoGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "permission_r2_deferred_now_replacement", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r2_deferred_now_replacement", skyAccess = true, manualOnly = true)
     public static void deferredInstantCommandQueriesReplacementPlayer(GameTestHelper h) throws Exception {
         switches(h);
         GameProfile profile = new GameProfile(UUID.randomUUID(), "TesterReplaced");
@@ -170,7 +170,7 @@ public final class PermissionRoundTwoGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "permission_r2_now_default", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r2_now_default", skyAccess = true, manualOnly = true)
     public static void defaultKeepsConsoleInstantCommandAsPlayer(GameTestHelper h) throws Exception {
         switches(h);
         IncomingConfig.SERVER.nukeOpsOnly.set(true);
@@ -183,7 +183,7 @@ public final class PermissionRoundTwoGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "runway", batch = "permission_r2_offline_denial", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r2_offline_denial", skyAccess = true, manualOnly = true)
     public static void offlineLauncherFallsBackFromContextualLogoutDenial(GameTestHelper h) {
         switches(h);
         var world = h.getLevel();
@@ -215,7 +215,7 @@ public final class PermissionRoundTwoGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "runway", batch = "permission_r2_offline_warning", timeoutTicks = 1900, skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r2_offline_warning", timeoutTicks = 1900, skyAccess = true, manualOnly = true)
     public static void disablingAfterWarningReturnsPaidMunitionsToOfflineOwner(GameTestHelper h) {
         switches(h);
         var owner = new MunitionGameTests.Listener(h.getLevel(), "TesterPaid", 0);

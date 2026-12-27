@@ -84,7 +84,7 @@ public final class RecipeGameTests {
      * A datapack tags a foreign item (a brick) {@code c:ingots/iron}: the designator crafts with bricks for its iron, and
      * holding a brick unlocks its recipe. Without the pack the same grid crafts nothing.
      */
-    @GameTest(template = "range", batch = "recipe_tags_pack")
+    @GameTest(template = "range", batch = "recipe_tags_pack", manualOnly = true)
     public static void foreignIronCrafts(GameTestHelper h) {
         ResourceLocation designator = Incoming.id("strike_designator");
         Function<Ingredient, ItemStack> bricks = i -> i.test(new ItemStack(Items.IRON_INGOT)) ? new ItemStack(Items.BRICK) : i.getItems()[0];

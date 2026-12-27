@@ -24,6 +24,7 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
 - One package belongs to one jar: the game refuses to start when two mods share one. Hence `src/strikeLab` (package of the engine, uses Incoming) runs in the engine's
   group and goes into the nested engine of the scenario jar.
 - Incoming takes the libraries as class folders (`libraries` in `build.gradle`), so hot swap and the sandbox see their changes.
+- GameTests of the libraries and of the two mods run by hand, by whoever changes them, and before a release (`release.yml`).
 - Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes; `-PwithSable` adds Sable, else the tests of craft pass over), `runPartsClient`;
   Look loop of every part: the live sandbox, `lab <scene>` (skill `sandbox`).
   Without Incoming, to see that a part lives alone: `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.

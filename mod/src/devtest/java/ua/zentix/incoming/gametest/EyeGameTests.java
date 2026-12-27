@@ -30,7 +30,7 @@ public final class EyeGameTests {
     private static final BlockPos CENTER = NuclearGameTests.CENTER;
 
     /** Real propagated skylight, including a torch-lit sealed chamber and a side opening. */
-    @GameTest(template = "range", batch = "nuke_eyes_shelter", skyAccess = true, timeoutTicks = 400)
+    @GameTest(template = "range", batch = "nuke_eyes_shelter", skyAccess = true, timeoutTicks = 400, manualOnly = true)
     public static void openingsAdmitFlashButLampsDoNot(GameTestHelper h) {
         // Vanilla light propagation runs off-thread; unthrottled GameTest ticks can exhaust its deadline first.
         StrikeGameTests.gameSpeed(h);
@@ -69,7 +69,7 @@ public final class EyeGameTests {
      *  to the right and higher; the ball behind the back or further 60° from the view - no. In 40 km (1 block = 1 km) - between the burn ranges of
      *  during the day (~31 km) and at night (~53 km): no during the day, but for those accustomed to darkness, yes.
      */
-    @GameTest(template = "range", batch = "nuke_eyes", skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_eyes", skyAccess = true, manualOnly = true)
     public static void retinaBurnWhereFireballWas(GameTestHelper h) {
         FakePlayer p = player(h, 0, 0);
         Vec3 eye = p.getEyePosition();
@@ -126,7 +126,7 @@ public final class EyeGameTests {
      *  would be stepped over, a close check of the eye sees it. The ridge is behind the platform to +X, with its own blocks (chunks load the test),
      *  is removed after checking.
      */
-    @GameTest(template = "range", batch = "nuke_eyes_terrain", skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_eyes_terrain", skyAccess = true, manualOnly = true)
     public static void ridgeNearFarPlayerHidesFireball(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer p = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "incoming_ridge"));

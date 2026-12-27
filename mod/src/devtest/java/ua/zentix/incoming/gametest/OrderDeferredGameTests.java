@@ -37,7 +37,7 @@ import java.util.function.Consumer;
 public final class OrderDeferredGameTests {
     private OrderDeferredGameTests() {}
 
-    @GameTest(template = "range", batch = "order_probe_deferred_launcher", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_deferred_launcher", skyAccess = true, manualOnly = true)
     public static void deferredLauncherSignalRechecksBusyAndStock(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos launcherPos = new BlockPos(32, 12, 24);
@@ -79,7 +79,7 @@ public final class OrderDeferredGameTests {
         });
     }
 
-    @GameTest(template = "range", batch = "order_probe_deferred_logout", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_deferred_logout", skyAccess = true, manualOnly = true)
     public static void deferredPlayerOrderCannotPayFromAnAlreadySavedPlayer(GameTestHelper h) {
         var level = h.getLevel();
         var payer = MunitionGameTests.player(h, "probe_deferred_logout");

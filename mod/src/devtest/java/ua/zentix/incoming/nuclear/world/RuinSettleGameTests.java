@@ -52,14 +52,14 @@ public final class RuinSettleGameTests {
     }
 
     /** Real disk-only chunk outside 5 psi: neither a player nor a LOD client ever brings it into memory. */
-    @GameTest(template = "range", batch = "nuke_settle_disk", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_disk", timeoutTicks = 2400, skyAccess = true, manualOnly = true)
     public static void oldDiskChunkGetsPlannedRuinsWithoutPlayers(GameTestHelper h) {
         coldPatchFixtureMovesOn(h);
         diskPass(h, false);
     }
 
     /** Restart while the scan cursor has advanced but the chunk's new scar has not reached disk. */
-    @GameTest(template = "range", batch = "nuke_settle_restart", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_restart", timeoutTicks = 2400, skyAccess = true, manualOnly = true)
     public static void restartRetainsUnconfirmedChunks(GameTestHelper h) {
         diskPass(h, true);
     }
@@ -226,12 +226,12 @@ public final class RuinSettleGameTests {
      * not reached stays as it was, also when loaded later. With {@code restart}, the server restarts mid-pass and the cut
      * comes back from the save.
      */
-    @GameTest(template = "range", batch = "nuke_clear_settle", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_clear_settle", timeoutTicks = 2400, skyAccess = true, manualOnly = true)
     public static void clearKeepsReachedRuinsSettling(GameTestHelper h) {
         clearedPass(h, false);
     }
 
-    @GameTest(template = "range", batch = "nuke_clear_settle_restart", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_clear_settle_restart", timeoutTicks = 2400, skyAccess = true, manualOnly = true)
     public static void clearedRuinsSettleAfterRestart(GameTestHelper h) {
         clearedPass(h, true);
     }
@@ -377,7 +377,7 @@ public final class RuinSettleGameTests {
     }
 
     /** Unchanged neighbors are finished too: they must not pin old city plans for the whole zone. */
-    @GameTest(template = "range", batch = "nuke_settle_empty", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_empty", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void emptyPlansReleaseSurroundingOldBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos center = new ChunkPos(10000, 10000);
@@ -403,7 +403,7 @@ public final class RuinSettleGameTests {
     }
 
     /** Evicting a re-readable snapshot preserves the old-world data needed to reconstruct neighboring ruins. */
-    @GameTest(template = "range", batch = "nuke_settle_cache", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_cache", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void snapshotTrimKeepsOriginalBlocksAndUsesWorkClock(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos center = new ChunkPos(12000, 12000);
@@ -437,7 +437,7 @@ public final class RuinSettleGameTests {
     }
 
     /** Disk windows arrive in batches; eviction must preserve them before a worker can be submitted. */
-    @GameTest(template = "range", batch = "nuke_settle_window", timeoutTicks = 400, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_window", timeoutTicks = 400, skyAccess = true, manualOnly = true)
     public static void snapshotTrimProtectsIncompleteDiskWindows(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -487,7 +487,7 @@ public final class RuinSettleGameTests {
     }
 
     /** Sustained, saved-world pass across a 10 by 10 field with glass structures, with bounded I/O and tickets. */
-    @GameTest(template = "range", batch = "nuke_settle_many", timeoutTicks = 3000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_many", timeoutTicks = 3000, skyAccess = true, manualOnly = true)
     public static void wholeSavedAreaSettles(GameTestHelper h) {
         wholeSavedAreaSettles(h, false);
     }
@@ -563,7 +563,7 @@ public final class RuinSettleGameTests {
     }
 
     /** A final disk chunk is requested only with a non-ticking ticket; partial disk chunks are never requested. */
-    @GameTest(template = "range", batch = "nuke_settle_load", timeoutTicks = 400, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_load", timeoutTicks = 400, skyAccess = true, manualOnly = true)
     public static void diskAdmissionNeverLoadsSynchronouslyOrGeneratesPartialChunks(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -617,7 +617,7 @@ public final class RuinSettleGameTests {
      * Chunks waiting for a load slot cost no visits: a 250 kt pass keeps 2048 of them, and visiting all every tick spent
      * the lane, so the load window was cut for budget while the server thread idled (Zearth 07.11.2026).
      */
-    @GameTest(template = "range", batch = "nuke_settle_visits", timeoutTicks = 600, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_visits", timeoutTicks = 600, skyAccess = true, manualOnly = true)
     public static void waitingChunksAreNotVisited(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -664,7 +664,7 @@ public final class RuinSettleGameTests {
     }
 
     /** Admission and polling share the counting deadline; even an exhausted lane performs no unbounded scan. */
-    @GameTest(template = "range", batch = "nuke_settle_budget", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_budget", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void admissionUsesSharedBudgetAndStopsCleanly(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -697,7 +697,7 @@ public final class RuinSettleGameTests {
      * 250 kt over Zearth stalled for good at 30 % when they filled the settlement's half of the plan cap (07.11.2026).
      * The heap guard bounds them instead.
      */
-    @GameTest(template = "range", batch = "nuke_settle_marks", timeoutTicks = 20, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_marks", timeoutTicks = 20, skyAccess = true, manualOnly = true)
     public static void durableMarksLeaveSettlementRoom(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearWorld world = NuclearWorld.get(level);

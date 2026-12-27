@@ -43,7 +43,7 @@ public final class NuclearCarrierGameTests {
                 "Carrier changed yield, burst mode or event time");
     }
 
-    @GameTest(template = "range", batch = "nuke_carrier_collision", timeoutTicks = 40, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_carrier_collision", timeoutTicks = 40, skyAccess = true, manualOnly = true)
     public static void armedCruiseCollisionUsesActualObstacleWithoutPostponingFlash(GameTestHelper h) {
         var level = h.getLevel();
         NuclearStrikes.resetForTest(level);
@@ -105,7 +105,7 @@ public final class NuclearCarrierGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "nuke_carrier_retarget", timeoutTicks = 40, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_carrier_retarget", timeoutTicks = 40, skyAccess = true, manualOnly = true)
     public static void movingTargetRetargetAndReloadDoNotTeleportEarlyBurst(GameTestHelper h) {
         var level = h.getLevel();
         NuclearStrikes.resetForTest(level);

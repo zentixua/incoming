@@ -80,7 +80,7 @@ public final class ShieldingGameTests {
         return Double.NaN;
     }
 
-    @GameTest(template = "range", batch = "radiation_shielding", skyAccess = true, timeoutTicks = 600)
+    @GameTest(template = "range", batch = "radiation_shielding", skyAccess = true, timeoutTicks = 600, manualOnly = true)
     public static void wornShieldingStopsNewExposureOnly(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         WornShielding.Source[] before = new WornShielding.Source[1];
@@ -126,7 +126,7 @@ public final class ShieldingGameTests {
      * A value outside [0, 1] is not clamped: the loader rejects the file (an error in the log), its valid entries with it,
      * so a pack maker sees the mistake instead of a suit that silently protects less or more.
      */
-    @GameTest(template = "range", batch = "radiation_shielding_invalid", timeoutTicks = 400)
+    @GameTest(template = "range", batch = "radiation_shielding_invalid", timeoutTicks = 400, manualOnly = true)
     public static void valueOutsideTheRangeRejectsTheFile(GameTestHelper h) {
         String json = """
                 {

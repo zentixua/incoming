@@ -17,7 +17,7 @@ import java.util.Optional;
 public final class IcbmArrivalGameTests {
     private IcbmArrivalGameTests() {}
 
-    @GameTest(template = "range", batch = "icbm_arrival", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "icbm_arrival", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void committedEndpointSurvivesTerrainEditAndEndsOnTime(GameTestHelper h) {
         var level = h.getLevel();
         var c = IncomingConfig.SERVER;

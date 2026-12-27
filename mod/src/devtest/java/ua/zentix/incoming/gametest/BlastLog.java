@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * Explosions of warheads by charge ({@code ExplosionEvent.Start} with charge, {@link Warheads#chargeOf}) for the entire run
  * GameTest: the flight test checks that the projectile exploded at the target, without being tied to the size of the crater (it is according to the law of
- *  charge and soil, Shahed does not have it on the stone), and that the source explosion - the projectile itself. The listener puts {@link GameTestShards}.
+ *  charge and soil, Shahed does not have it on the stone), and that the source explosion - the projectile itself. The listener puts {@link GameTestSelection}.
  */
 public final class BlastLog {
     /** {@code source} - type of explosion source entity ({@code getDirectSourceEntity}), null - without source. */

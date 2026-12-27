@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.DustModel;
@@ -206,6 +207,7 @@ class PallFieldTest {
     }
 
     /** Vertical thickness ({@link PallField#tau}) - the integral of the attenuation along the height: above the eye and below it to the ground, and on the hill. */
+    @Tag("manual")
     @Test
     void verticalDepthIsTheIntegral() {
         PallField p = new PallField(GROUND);

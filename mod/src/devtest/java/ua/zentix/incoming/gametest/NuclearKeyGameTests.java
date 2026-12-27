@@ -129,7 +129,7 @@ public final class NuclearKeyGameTests {
     }
 
     /** There is no second key within the period (5 s): no launch, ICBM returned, the launcher gets a line. */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "nuclear_keys_expiry", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuclear_keys_expiry", skyAccess = true, manualOnly = true)
     public static void keyWindowExpiresAndRefunds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);
@@ -159,7 +159,7 @@ public final class NuclearKeyGameTests {
      * launch through 90 s. A normal shutdown (not by an operator) does not remove it and does not remove anything nuclear; nuclear release
      * (operator, host) removes and returns the missile and warhead. Not an operator - not “one of us” for a nuclear shutdown.
      */
-    @GameTest(template = "range", batch = "nuclear_keys_carrier", skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_keys_carrier", skyAccess = true, manualOnly = true)
     public static void carrierWaitsOutAlarmAndOnlyNuclearClearStopsIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);

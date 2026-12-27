@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tools/rig_procs.sh check (CI and manual): all check processes stop, leaving no orphans.
+# tools/rig_procs.sh check (by hand): all check processes stop, leaving no orphans.
 #   tools/test_rig_procs.sh → ok/FAIL lines, exit 1 for any error
 # Replace JVM with uniquely numbered sleep processes under a bash wrapper (grandchildren like JVM under xvfb-run/nested_kwin), including
 # a TERM-ignoring process; KILL timeout is RIG_GRACE=2 instead of 20 s.

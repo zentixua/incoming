@@ -59,7 +59,7 @@ public final class ClaimGameTests {
      * hay, grass, stone bricks and a plank shed across the claim edge; the unclaimed side right beside it loses blocks,
      * glass included.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_strikes", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_strikes", skyAccess = true, manualOnly = true)
     public static void claimedChunksKeepTheirBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         int edge = edge(h);
@@ -128,7 +128,7 @@ public final class ClaimGameTests {
      * Nobody owns the strikes and the handler lets through what has no source, as FTB Chunks without
      * {@code protect_unknown_explosions}: every question names the projectile, long after it is gone too.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_followups", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_followups", skyAccess = true, manualOnly = true)
     public static void followUpsAskByThemselves(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         int edge = edge(h);
@@ -206,7 +206,7 @@ public final class ClaimGameTests {
      * carries no entities and zero radius, and a position in a chunk not in memory is refused without any handler seeing it
      * and without loading the chunk.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "claim_query", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "claim_query", skyAccess = true, manualOnly = true)
     public static void claimQueryIsNoExplosion(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos substation = new BlockPos(32, 12, 32);
@@ -303,7 +303,7 @@ public final class ClaimGameTests {
      * A stored denial (taken for a LOD copy before a restart, saved with the world) answers without asking and survives a
      * save and load of the record.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "claim_nuke_change", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "claim_nuke_change", skyAccess = true, manualOnly = true)
     public static void claimChangeBetweenFlashAndWave(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Handler handler = Handler.install(h, new LongOpenHashSet());

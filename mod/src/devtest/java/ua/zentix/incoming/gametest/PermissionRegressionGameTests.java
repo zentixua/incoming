@@ -55,7 +55,7 @@ import java.util.function.Consumer;
 public final class PermissionRegressionGameTests {
     private PermissionRegressionGameTests() {}
 
-    @GameTest(template = "runway", batch = "permission_r_op_execute_as", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r_op_execute_as", skyAccess = true, manualOnly = true)
     public static void playerSourceSurvivesExecuteAs(GameTestHelper h) throws Exception {
         switches(h);
         var op = player(h, "ReviewOp", 2);
@@ -73,7 +73,7 @@ public final class PermissionRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "runway", batch = "permission_r_deferred_deop", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r_deferred_deop", skyAccess = true, manualOnly = true)
     public static void deferredPlayerDoesNotBecomeAutomation(GameTestHelper h) throws Exception {
         switches(h);
         class Operator extends FakePlayer {
@@ -112,7 +112,7 @@ public final class PermissionRegressionGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "permission_r_nuke_now_as", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r_nuke_now_as", skyAccess = true, manualOnly = true)
     public static void nuclearCommandsAskWhoGaveThem(GameTestHelper h) throws Exception {
         switches(h);
         var guest = player(h, "ReviewGuest", 0);
@@ -133,7 +133,7 @@ public final class PermissionRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "runway", batch = "permission_r_key_line", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r_key_line", skyAccess = true, manualOnly = true)
     public static void noEligibleOrderKeepsItsLine(GameTestHelper h) {
         switches(h);
         IncomingConfig.SERVER.nukeOpsOnly.set(true);
@@ -143,7 +143,7 @@ public final class PermissionRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "runway", batch = "permission_r_key_wait", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r_key_wait", skyAccess = true, manualOnly = true)
     public static void paidDefaultKeyWaitKeepsItsCarrier(GameTestHelper h) {
         switches(h);
         var owner = player(h, "ReviewOwner", 0);
@@ -166,7 +166,7 @@ public final class PermissionRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "runway", batch = "permission_r_warning", timeoutTicks = 1900, skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r_warning", timeoutTicks = 1900, skyAccess = true, manualOnly = true)
     public static void nuclearFlagStillAppliesBeforeCarrierRelease(GameTestHelper h) {
         switches(h);
         var owner = player(h, "ReviewOwner", 0);
@@ -204,7 +204,7 @@ public final class PermissionRegressionGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "permission_r_unregistered", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r_unregistered", skyAccess = true, manualOnly = true)
     public static void incompleteHandlerCannotBreakCommandTreeOrLogout(GameTestHelper h) {
         switches(h);
         var guest = player(h, "ReviewGuest", 0);
@@ -225,7 +225,7 @@ public final class PermissionRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "runway", batch = "permission_r_offline_grant", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r_offline_grant", skyAccess = true, manualOnly = true)
     public static void offlineOwnerGetsNoGrantBeyondDefault(GameTestHelper h) {
         switches(h);
         var owner = player(h, "ReviewOwner", 0);
@@ -253,7 +253,7 @@ public final class PermissionRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "runway", batch = "permission_r_null_handler", skyAccess = true)
+    @GameTest(template = "runway", batch = "permission_r_null_handler", skyAccess = true, manualOnly = true)
     public static void absentHandlerUsesVanillaDefaults(GameTestHelper h) {
         switches(h);
         var guest = player(h, "ReviewGuest", 0);

@@ -83,7 +83,7 @@ How to run: skill `client-runs`; scene words: skill `sandbox`; the card, jobs, i
 
 ## Sandbox constraints
 - The sandbox runs `devtest` without Create and Sable: a GameTest holder that calls them directly stops it at launch
-  (`gametest.md`, optional mods); CI "Песочница" catches it.
+  (`gametest.md`, optional mods); `tools/sandbox.sh check` catches it.
 - Server ruins and client matter accumulate with each nuclear take: the default heap runs out on the second one
   (`INCOMING_SOFT_HEAP=4g`, restart between nuclear takes). A cold Mesa cache (`~/.cache/incoming-mesa-shaders`,
   shared by every tree) compiles the nuclear volume shaders for 140 s (laptop) or 74 s (netcup) before `ready`.

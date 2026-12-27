@@ -68,13 +68,13 @@ public final class OrderStatusRegressionGameTests {
     private OrderStatusRegressionGameTests() {}
 
     /** The world reads its functions before the server's settings: every weapon's line must parse there too ({@code data/incoming/function/every_weapon.mcfunction}). */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "world_functions")
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "world_functions", manualOnly = true)
     public static void functionsWithOrdersLoadWithTheWorld(GameTestHelper h) {
         h.assertTrue(h.getLevel().getServer().getFunctions().get(Incoming.id("every_weapon")).isPresent(), "a function with /incoming lines did not load at the start");
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_accepted", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_accepted", skyAccess = true, manualOnly = true)
     public static void commandReadsSingleRoundDuringItsAcceptedEvent(GameTestHelper h) {
         String tag = "reviewAccepted";
         int[] observed = {-1};
@@ -94,7 +94,7 @@ public final class OrderStatusRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_world_entry", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_world_entry", skyAccess = true, manualOnly = true)
     public static void statusDuringWorldEntryFindsBothOffWorldFlights(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "reviewWorldEntry";
@@ -134,7 +134,7 @@ public final class OrderStatusRegressionGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_deferred", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_deferred", skyAccess = true, manualOnly = true)
     public static void deferredCommandReportsItsOrderIdOnAdmission(GameTestHelper h) {
         String outer = "reviewOuter", inner = "reviewDeferred";
         List<Component> feedback = new ArrayList<>();
@@ -164,7 +164,7 @@ public final class OrderStatusRegressionGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_launcher", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_launcher", skyAccess = true, manualOnly = true)
     public static void clearTagLeavesTheUnrelatedOrderedLauncher(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         UUID owner = UUID.randomUUID();
@@ -191,7 +191,7 @@ public final class OrderStatusRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_booster", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_booster", skyAccess = true, manualOnly = true)
     public static void clearTagCancelsTheBoostingIcbmEntity(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var operator = new MunitionGameTests.Listener(level, "review_a2_booster", 2);
@@ -214,7 +214,7 @@ public final class OrderStatusRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_immediate", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_immediate", skyAccess = true, manualOnly = true)
     public static void nukeNowWaitingForGroundIsQueued(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "reviewImmediate";
@@ -235,7 +235,7 @@ public final class OrderStatusRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_fixed_fire", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_fixed_fire", skyAccess = true, manualOnly = true)
     public static void fixedLauncherFireReturnsTheAdmittedRounds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         UUID owner = UUID.randomUUID();
@@ -257,7 +257,7 @@ public final class OrderStatusRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_crater", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r_crater", skyAccess = true, manualOnly = true)
     public static void aCraterWaitingOnBudgetKeepsNuclearImpactOpen(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearEvents events = NuclearEvents.get(level);
@@ -294,7 +294,7 @@ public final class OrderStatusRegressionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r2_accepted_clear", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "status_r2_accepted_clear", skyAccess = true, manualOnly = true)
     public static void statusInsideAcceptedReflectsAnImmediatelyClearedSalvo(GameTestHelper h) {
         String tag = "reviewAcceptedClear";
         BlockPos target = h.absolutePos(CENTER);
@@ -325,7 +325,7 @@ public final class OrderStatusRegressionGameTests {
      * {@code launcher … fire} whose release fails after admission (launch sector walled in, as in {@code
      * OrderEventGameTests.launcherShotFailingAfterAdmissionEndsItsRound}): returns the admitted round and names its order.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "status_r2_fixed_report", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "status_r2_fixed_report", skyAccess = true, manualOnly = true)
     public static void fixedFireNamesTheAcceptedOrderEvenIfReleaseFails(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos rel = new BlockPos(16, 4, 8);

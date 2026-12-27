@@ -47,12 +47,12 @@ import java.util.concurrent.TimeUnit;
 public final class ChunkDeliveryRevisionGameTests {
     private ChunkDeliveryRevisionGameTests() {}
 
-    @GameTest(template = "range", batch = "nuke_delivery_revision", timeoutTicks = 250, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_delivery_revision", timeoutTicks = 250, skyAccess = true, manualOnly = true)
     public static void firstFenceCannotSendSecondWritesWithUnprocessedLight(GameTestHelper h) {
         overlappingWrites(h, false);
     }
 
-    @GameTest(template = "range", batch = "nuke_delivery_revision_expiry", timeoutTicks = 350, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_delivery_revision_expiry", timeoutTicks = 350, skyAccess = true, manualOnly = true)
     public static void lightHoldExpiresBeforeALaterWriteRestartsIt(GameTestHelper h) {
         overlappingWrites(h, true);
     }

@@ -115,7 +115,7 @@ public final class OrderStatusGameTests {
      * status tag} never grows, counts the failed round until the salvo settles, and an operator's {@code clear tag} takes it
      * to 0 at once; by then each of the three rounds has ended exactly once, one as failed.
      */
-    @GameTest(template = "runway", timeoutTicks = 1200, batch = "status_countdown", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "status_countdown", skyAccess = true, manualOnly = true)
     public static void statusCountsDownThroughFailedLaunchAndRecall(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "a2count";
@@ -170,7 +170,7 @@ public final class OrderStatusGameTests {
     }
 
     /** A nuclear order waiting for its second key: one queued round, its arrival unknown; {@code clear tag} cancels it. */
-    @GameTest(template = "runway", timeoutTicks = 40, batch = "status_key", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 40, batch = "status_key", skyAccess = true, manualOnly = true)
     public static void secondKeyOrderIsQueuedWithArrivalUnknown(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "a2key";
@@ -257,7 +257,7 @@ public final class OrderStatusGameTests {
      * A non-operator's {@code clear tag} recalls only their own rounds: another player's tagged salvo stays, counted; each
      * sees only their own rounds in {@code status}; {@code status <player>} is for operators; the owner recalls their own.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "status_clear", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "status_clear", skyAccess = true, manualOnly = true)
     public static void clearTagLeavesOtherOwnersRounds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "a2clear";
@@ -293,7 +293,7 @@ public final class OrderStatusGameTests {
      * A conventional round's impact work: counted, as impact, from the hit until the last job of its blast (crater,
      * collapse, fuel, debris, fragments, glass) is done; when the count reaches 0 nothing of it is queued.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "status_impact", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "status_impact", skyAccess = true, manualOnly = true)
     public static void impactWorkCountsUntilItsJobsFinish(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "a2impact";
@@ -314,7 +314,7 @@ public final class OrderStatusGameTests {
      * A tagged {@code nuke now}: one round in impact from the burst (its save keeps it mid-front) until the front has passed
      * its last hit reach; then 0, and it stays 0.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "status_nuke", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "status_nuke", skyAccess = true, manualOnly = true)
     public static void nuclearImpactEndsWithItsFront(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "a2nuke";

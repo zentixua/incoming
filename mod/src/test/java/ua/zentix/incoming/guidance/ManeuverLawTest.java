@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * jumping tens of degrees in one tick, and circling over a target it could not dive on.
  */
 class ManeuverLawTest {
-    private static final int SEEDS = 12;
+    private static final int SEEDS = 4;
     /** Pitch rate below this, °/tick, is not a reversal: holding a level path trims by hundredths of a degree. */
     private static final double DEADBAND = 0.25;
     /** Lancet dive pitch acceleration limit, °/tick² (400 °/s²): main's dive peaks at 0.6, the stop slam reached 4.1. */

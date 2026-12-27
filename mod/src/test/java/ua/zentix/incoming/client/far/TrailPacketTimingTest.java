@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.fx.layer.RibbonNoise;
@@ -336,6 +337,7 @@ class TrailPacketTimingTest {
      * from end to end (the root, σ 12.6 → 35.5 m over 159 m) drew its dense core along its quad's diagonal: optical depth 2.1 where the
      * law gives 0.3, a lump of opacity +0.6 beside the axis, the same from 1.5 km off.
      */
+    @Tag("manual")
     @Test
     void theColumnDrawsTheLawsDepth() {
         int ticks = 55 * 20;

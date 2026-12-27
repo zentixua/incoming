@@ -81,7 +81,7 @@ public final class HiddenLaunchGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "hidden_icbm_keys", skyAccess = true, timeoutTicks = 3000)
+    @GameTest(template = "runway", batch = "hidden_icbm_keys", skyAccess = true, timeoutTicks = 3000, manualOnly = true)
     public static void keyedIcbmRetainsSiteAndMinimumFlight(GameTestHelper h) {
         cleanup(h);
         ServerLevel level = h.getLevel();
@@ -108,7 +108,7 @@ public final class HiddenLaunchGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "hidden_warning_off", skyAccess = true)
+    @GameTest(template = "runway", batch = "hidden_warning_off", skyAccess = true, manualOnly = true)
     public static void disabledNetworkHidesWarningsButKeepsOwnerData(GameTestHelper h) { warnings(h, false); }
 
     @GameTest(template = "runway", batch = "hidden_warning_on", skyAccess = true)
@@ -152,10 +152,10 @@ public final class HiddenLaunchGameTests {
         });
     }
 
-    @GameTest(template = "runway", batch = "hidden_key_warning_off", skyAccess = true, timeoutTicks = 2100)
+    @GameTest(template = "runway", batch = "hidden_key_warning_off", skyAccess = true, timeoutTicks = 2100, manualOnly = true)
     public static void hiddenKeyedLaunchesSendNoChatOrAlarm(GameTestHelper h) { keyWarnings(h, false); }
 
-    @GameTest(template = "runway", batch = "hidden_key_warning_on", skyAccess = true, timeoutTicks = 2100)
+    @GameTest(template = "runway", batch = "hidden_key_warning_on", skyAccess = true, timeoutTicks = 2100, manualOnly = true)
     public static void keyedLaunchesStillWarnByDefault(GameTestHelper h) { keyWarnings(h, true); }
 
     private static void keyWarnings(GameTestHelper h, boolean enabled) {

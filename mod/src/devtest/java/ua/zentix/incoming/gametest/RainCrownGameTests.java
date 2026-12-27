@@ -27,7 +27,7 @@ import java.util.Locale;
 public final class RainCrownGameTests {
     private static final BlockPos TRUNK = new BlockPos(32, 12, 32);
 
-    @GameTest(template = "range", timeoutTicks = 400, batch = "fuel_fire_rain_crown", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "fuel_fire_rain_crown", skyAccess = true, manualOnly = true)
     public static void rainSoaksTheWholeCrown(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos base = h.absolutePos(TRUNK);

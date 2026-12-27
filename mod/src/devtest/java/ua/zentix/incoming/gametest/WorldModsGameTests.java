@@ -39,7 +39,7 @@ public final class WorldModsGameTests {
     private WorldModsGameTests() {}
 
     /** A strike's own explosions are Incoming's: a round that is not on the list would go off twice as strong by the world's laws. */
-    @GameTest(template = "pad", batch = "world_mods_list")
+    @GameTest(template = "pad", batch = "world_mods_list", manualOnly = true)
     public static void everyRoundKeepsItsExplosion(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         TagKey<EntityType<?>> kept = TagKey.create(Registries.ENTITY_TYPE, KEPT);
@@ -55,7 +55,7 @@ public final class WorldModsGameTests {
     }
 
     /** An explosion whose author lights, in a wooden house: the game's fire it leaves on the floor becomes ours. */
-    @GameTest(template = "runway", batch = "world_mods_house", timeoutTicks = 4000, skyAccess = true)
+    @GameTest(template = "runway", batch = "world_mods_house", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
     public static void aBlastSetsAWoodenHouseOnFire(GameTestHelper h) {
         if (!ModList.get().isLoaded("zentix_explosions") || !ModList.get().isLoaded("zentix_fires")) {
             h.succeed();
@@ -84,7 +84,7 @@ public final class WorldModsGameTests {
     }
 
     /** TNT beside an assembled craft: it breaks, by the game's law or by ours. */
-    @GameTest(template = "runway", batch = "world_mods_craft", timeoutTicks = 4000, skyAccess = true)
+    @GameTest(template = "runway", batch = "world_mods_craft", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
     public static void tntBreaksACraft(GameTestHelper h) {
         craft(h, (level, craft) -> {
             Vec3 at = Craft.center(craft).add(0, 1, 0);
@@ -96,7 +96,7 @@ public final class WorldModsGameTests {
     }
 
     /** Fire on a craft stays the game's, which burns it. */
-    @GameTest(template = "runway", batch = "world_mods_craft_fire", timeoutTicks = 40000, skyAccess = true)
+    @GameTest(template = "runway", batch = "world_mods_craft_fire", timeoutTicks = 40000, skyAccess = true, manualOnly = true)
     public static void fireBurnsACraft(GameTestHelper h) {
         GameRules.BooleanValue tick = h.getLevel().getGameRules().getRule(GameRules.RULE_DOFIRETICK);
         boolean ticked = tick.get();

@@ -28,7 +28,7 @@ import java.util.UUID;
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AirAwakeJumpProbeGameTests {
-    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_air_awake", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_air_awake", skyAccess = true, manualOnly = true)
     public static void aNightHeldByTheFrontNeverJumpsTheAirInFrontOfAWokenPlayer(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -70,7 +70,7 @@ public final class AirAwakeJumpProbeGameTests {
      * seen, that strike drops it too: its show runs on, its motion age stays, and a later night nobody saw moves it by
      * exactly that later night, never short by the seen one.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_air_born_held", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_air_born_held", skyAccess = true, manualOnly = true)
     public static void aStrikeBornDuringAHeldNightKeepsItsLaterNights(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();

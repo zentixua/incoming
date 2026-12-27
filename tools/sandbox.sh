@@ -32,7 +32,7 @@
 #   tools/sandbox.sh clip <name> '<effect>' <seconds> [--fps 30] [--cam …] [--time …]   <name>.mp4 with sound, at true speed however slow
 #                                          the machine is
 #   tools/sandbox.sh restart [start options] stop and start again (after a change that hot swap cannot apply)
-#   tools/sandbox.sh check                 start check (CI): the vanilla client on a CPU display (the client in its own
+#   tools/sandbox.sh check                 start check: the vanilla client on a CPU display (the client in its own
 #                                          laptop job where a systemd user manager exists), its world and one frame, then stop; code 1 with the
 #                                          log tail and crash report if it does not start, 75 while this tree's sandbox runs
 #   tools/sandbox.sh stop | status          done with visuals: stop, then tools/gpu_lease.sh release
@@ -482,7 +482,7 @@ clip() {
   echo "clip: $out/$name.mp4"
 }
 
-# Start check (CI "Песочница"): the client `start` runs in vanilla mode, prepared the same way, on a CPU display
+# Start check: the client `start` runs in vanilla mode, prepared the same way, on a CPU display
 # (soft_gl.sh: nested KWin or xvfb-run), until its world is ready and a `blast drone` frame is on disk; then stopped.
 # As with `start`, Gradle prepares outside any ceiling and the client alone goes into a `tools/laptop_job.sh --soft` job
 # (memory admission and ceiling) wherever a systemd user manager exists (laptop, netcup), unless the

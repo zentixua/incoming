@@ -10,19 +10,18 @@ paths:
 Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `ClimbOutTest` named here): `unit-tests.md`.
 
 ## Running
-- `runGameTestServer` says BUILD SUCCESSFUL even when mod loading failed: read the log for "All N required tests
-  passed". S2C and C2S payloads may not share an id (loading fails); `PayloadIdsTest` checks uniqueness.
-- Subset: `-PgametestOnly='<batch regex>'` (`GameTestShards.only`, combines with `-PgametestShard`). Nuclear ground
+- S2C and C2S payloads may not share an id (loading fails); `PayloadIdsTest` checks uniqueness.
+- `runGameTestServer`, as in CI, takes only what a player would notice at once if it broke, a few quick tests per area, about a minute and a half. A new test is
+  marked `manualOnly = true` (`GameTestSelection`) unless it is one of those: whoever changes a part runs its batches with `-PgametestOnly`, which takes the marked
+  ones too.
+  `-PgametestOnly='.*'`: all, about 20 minutes. Flights: `runScenarioSweep` (`-PscenarioSeeds=1`: each scenario once).
+- Subset: `-PgametestOnly='<batch regex>'` (`GameTestSelection`). Nuclear ground
   traces: batch `nuke_scorch`.
 - A flake's rate: `-PgametestOnly=… -PgametestRepeat=N` runs each selected batch N times in one server (copies are
   batches `<batch>#k` on fresh platforms); grep `failed at` in the log.
-- CI runs six shards (`-PgametestShard=i/n`, `GameTestShards`): a batch stays in one shard, balanced by
-  `gametest-durations.json` (refresh with `tools/gametest_durations.py` when durations drift). A red in one shard only
-  usually means order, neighbours or a cold JVM; adding a batch reshuffles shards, so it surfaces on unrelated PRs.
-  Reproduce with the same `-PgametestShard=i/6` on `origin/main` (deterministic split), run the batch alone a few times,
-  name the shared state by number; never skip the test. Level-wide ledgers are such state (256 earlier clouds filled a
-  joiner's capped list: `strike_clouds_join`, `StrikeClouds.clearForTest`).
-- CI runs without Lithium; `-PwithLithium` adds it. A change to the ticker-removal mixin reruns `be_ticker_.*` with it
+- A red test among others that passes alone usually means order, neighbours or a cold JVM: name the shared state by number, never skip the test.
+  Level-wide ledgers are such state (256 earlier clouds filled a joiner's capped list: `strike_clouds_join`, `StrikeClouds.clearForTest`).
+- The runs have no Lithium; `-PwithLithium` adds it. A change to the ticker-removal mixin reruns `be_ticker_.*` with it
   (Lithium wraps `shouldTickBlocksAt` in the same method).
 - LSS: `./gradlew runGameTestServer -PwithLss '-PgametestOnly=lss_.*'`; `-PlssTestVersion=<Modrinth version ID>` tests
   another runtime; the flag sets `lss.test.integratedServer=true`. SQLite and the 200-tick broadcaster run in wall time:
@@ -31,8 +30,8 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - Optional mods (LSS, Sable beyond `SubLevelAccess`, Create, Aeronautics): every call into them sits in an unannotated
   nested class loaded only after the test found the mod (`CraftLauncherGameTests.Physics`,
   `DisplayLinkGameTests.Board`). NeoForge loads every `@GameTestHolder` (dev clients too) and the verifier loads every
-  type passed, even in lambdas: one direct call stops a client lacking the mod (`NoClassDefFoundError`). CI "Песочница"
-  (`tools/sandbox.sh check`) starts the mod-alone client.
+  type passed, even in lambdas: one direct call stops a client lacking the mod (`NoClassDefFoundError`). `tools/sandbox.sh check`
+  starts the mod-alone client.
 
 ## Test world layout
 - Without `skyAccess = true` a barrier ceiling covers the template (flight terrain); a barrier wall always surrounds it
@@ -142,7 +141,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 ## Strike checks
 - `SurfaceGameTests` (batches `surface_<weapon>`, `surface_<weapon>_nearby`, `surface_bomb`) runs the real strike path
   (`Warheads.detonate` with a weapon entity, axis from the spec impact angle; the bomb dropped by a B-2) over seven
-  surfaces against sourced laws and data spread; `grep SURFACEBENCH` in the shard log; each row prints once. Sub-block
+  surfaces against sourced laws and data spread; `grep SURFACEBENCH` in the log; each row prints once. Sub-block
   craters (Lancet, Grad) sum grid strikes with 2σ of random whole-block addition (`lawBlocks`); slabs over void follow
   `BreachModel` (table B-3). Fixed seeds and `blast_crater_seed`: see `warhead.md`.
 - Strike completion is `StrikeWorld.idle()`, not empty `impacts()`: the strike holds its ground until all that fell near it lies.
@@ -163,7 +162,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 
 ## Flight scenarios (`gametest/scenario`)
 - Exact repeat: own grid location, projectile seed (`StrikeProjectile.seed`, test-only; also pins projectile air, since
-  world wind follows game time and shards run batches at different times; the bomb shares its B-2's air via `shareAir`).
+  world wind follows game time and batches run at different times; the bomb shares its B-2's air via `shareAir`).
   Chunk readiness is a function of tickets: `InstantChunks` finishes at tick end everything tickets require and brings
   entity-ticking grants to that state. `ChunkChurn` (each tick takes/releases a distant area and recomputes chunk levels
   before the mod and each entity) guards it: baseline recorded without it (`runScenarioRecord`), checked with it; code

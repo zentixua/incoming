@@ -43,7 +43,7 @@ import java.util.function.Consumer;
 public final class OrderShutdownGameTests {
     private OrderShutdownGameTests() {}
 
-    @GameTest(template = "range", batch = "order_probe_shutdown_outage", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_shutdown_outage", skyAccess = true, manualOnly = true)
     public static void shutdownDeliversOutageFromFinishingImpactWork(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = point(h);
@@ -78,7 +78,7 @@ public final class OrderShutdownGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_shutdown_debit", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_shutdown_debit", skyAccess = true, manualOnly = true)
     public static void shutdownDoesNotStrandPaidWorkStartedByAnAcceptedListener(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var server = level.getServer();

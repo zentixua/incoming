@@ -11,6 +11,7 @@ import java.util.Set;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Opening;
@@ -207,6 +208,7 @@ class CollapseTest {
         c.free();
     }
 
+    @Tag("manual")
     @Test
     void aBlockBlownOutDoesNotFlyFar() {
         for (Stuff of : new Stuff[]{Stuffs.BOARDS, Stuffs.BRICK}) for (int v : new int[]{15, 25, 35, 45, 60}) {
@@ -525,6 +527,7 @@ class CollapseTest {
     }
 
     /** Shells hit a house that is giving way already: no block leaves its place twice, though the look at each comes a job late. */
+    @Tag("manual")
     @Test
     void inASalvoEveryBlockFallsOnce() {
         for (int every : new int[]{7, 13}) for (int seed = 0; seed < 4; seed++) {

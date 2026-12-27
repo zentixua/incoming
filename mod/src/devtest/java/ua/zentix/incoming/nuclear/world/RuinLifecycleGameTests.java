@@ -20,7 +20,7 @@ import java.util.concurrent.RejectedExecutionException;
 public final class RuinLifecycleGameTests {
     private RuinLifecycleGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_lifecycle_pool", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_lifecycle_pool", skyAccess = true, manualOnly = true)
     public static void resizeKeepsOnePoolAndShutdownTerminatesQueuedFutures(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         RuinWorkers.shutdown();
@@ -73,7 +73,7 @@ public final class RuinLifecycleGameTests {
         });
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_layout", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_layout", skyAccess = true, manualOnly = true)
     public static void detonationNeverJoinsUnfinishedLayout(GameTestHelper h) throws ReflectiveOperationException {
         var level = h.getLevel();
         var prep = new NuclearPrep();
@@ -94,7 +94,7 @@ public final class RuinLifecycleGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_memory", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_memory", skyAccess = true, manualOnly = true)
     public static void preparationAdmissionCountsOtherStrikesAndDimensions(GameTestHelper h) throws ReflectiveOperationException {
         var level = h.getLevel();
         var other = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
@@ -122,7 +122,7 @@ public final class RuinLifecycleGameTests {
      * Settlement yields to a strike still in flight (another dimension's too), not to a detonation's own zone behind
      * the wave: waiting for that stopped settlement for the zone's whole 10-minute hold (500 kt, Silo map, 12.11.2026).
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_settle_gate", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_settle_gate", skyAccess = true, manualOnly = true)
     public static void settlementRunsBesideZoneBehindTheWave(GameTestHelper h) throws ReflectiveOperationException {
         var level = h.getLevel();
         var other = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
@@ -145,7 +145,7 @@ public final class RuinLifecycleGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_detached", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_detached", skyAccess = true, manualOnly = true)
     @SuppressWarnings("unchecked")
     public static void removedPreparationKeepsUnfinishedReadsCharged(GameTestHelper h) throws ReflectiveOperationException {
         var level = h.getLevel();
@@ -182,7 +182,7 @@ public final class RuinLifecycleGameTests {
      * drops that detonation's prepared plan for it. A plan left behind would keep its zone square behind the wave loaded,
      * waiting for a ruin that never comes, until the zone's 12 000-tick hold ends.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_far", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_far", skyAccess = true, manualOnly = true)
     public static void refusedChunkDropsItsPreparedPlan(GameTestHelper h) {
         var level = h.getLevel();
         var chunk = level.getChunkAt(h.absolutePos(new net.minecraft.core.BlockPos(32, 12, 32)));
@@ -209,7 +209,7 @@ public final class RuinLifecycleGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_far", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_far", skyAccess = true, manualOnly = true)
     @SuppressWarnings("unchecked")
     public static void cancelledFarCopyCannotPublishAfterRefire(GameTestHelper h) throws ReflectiveOperationException {
         var level = h.getLevel();

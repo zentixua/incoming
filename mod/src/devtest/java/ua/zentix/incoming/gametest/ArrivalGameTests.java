@@ -69,7 +69,7 @@ public final class ArrivalGameTests {
      * A "less than half" fraction fails on a busy machine (774 of 888 with a neighboring build on the same 4 cores),
      * even though P goes first.
      */
-    @GameTest(template = "range", timeoutTicks = 3600, batch = "arrival", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3600, batch = "arrival", skyAccess = true, manualOnly = true)
     public static void arrivalLoadsBeforeSalvoAreas(GameTestHelper h) {
         arrivalDuringSalvo(h, FlightTickets.DISTANCE);
     }
@@ -78,7 +78,7 @@ public final class ArrivalGameTests {
      * The same during a Lancet salvo: its target area is larger ({@link FlightTickets#LOITER_DISTANCE}, center level 27).
      * A level-28 arrival ticket made the arrival site wait for the whole salvo: ready after 2276 ticks, after all 888 area chunks.
      */
-    @GameTest(template = "range", timeoutTicks = 3600, batch = "arrival_loiter", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3600, batch = "arrival_loiter", skyAccess = true, manualOnly = true)
     public static void arrivalLoadsBeforeLoiterAreas(GameTestHelper h) {
         arrivalDuringSalvo(h, FlightTickets.LOITER_DISTANCE);
     }
@@ -161,7 +161,7 @@ public final class ArrivalGameTests {
      * held by player tickets creates no ticket; a jump to an unheld site creates one, replacing the previous ticket;
      * the first tick in the world only remembers position.
      */
-    @GameTest(template = "range", batch = "arrival_jump")
+    @GameTest(template = "range", batch = "arrival_jump", manualOnly = true)
     public static void jumpHoldsArrivalTicket(GameTestHelper h) {
         holdWork(h);
         ServerLevel level = h.getLevel();
@@ -205,12 +205,12 @@ public final class ArrivalGameTests {
      * task until each tick ends ({@link ArrivalTickets}, rig: 50 ms/tick). The second check repeats without a ticket:
      * the ring enters unloading, otherwise the first check would prove nothing.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "arrival_teleport", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "arrival_teleport", skyAccess = true, manualOnly = true)
     public static void teleportRingStaysLoaded(GameTestHelper h) {
         teleportRing(h, 260, true);
     }
 
-    @GameTest(template = "range", timeoutTicks = 200, batch = "arrival_teleport_bare", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "arrival_teleport_bare", skyAccess = true, manualOnly = true)
     public static void teleportRingDropsWithoutArrival(GameTestHelper h) {
         teleportRing(h, -260, false);
     }
@@ -291,7 +291,7 @@ public final class ArrivalGameTests {
      * {@code DISTANCE − 2}, limited by view distance. Player tickets are installed manually without a player here:
      * mock players fail on Create packets.
      */
-    @GameTest(template = "range", batch = "arrival_players")
+    @GameTest(template = "range", batch = "arrival_players", manualOnly = true)
     public static void arrivalReleasedWhenPlayersHoldPlace(GameTestHelper h) {
         holdWork(h);
         ServerLevel level = h.getLevel();
@@ -337,7 +337,7 @@ public final class ArrivalGameTests {
      * lifespan and lease, even when player tickets hold the site. Respawn (arrival at the new site) replaces it, and
      * the arrival ticket is again removed according to player tickets.
      */
-    @GameTest(template = "range", timeoutTicks = ArrivalTickets.LIFESPAN + 100, batch = "arrival_respawn")
+    @GameTest(template = "range", timeoutTicks = ArrivalTickets.LIFESPAN + 100, batch = "arrival_respawn", manualOnly = true)
     public static void respawnTicketWaitsForRespawn(GameTestHelper h) {
         holdWork(h);
         ServerLevel level = h.getLevel();
@@ -379,7 +379,7 @@ public final class ArrivalGameTests {
     }
 
     /** An unrenewed respawn-site ticket (player no longer ticks) expires after its lease. */
-    @GameTest(template = "range", timeoutTicks = ArrivalTickets.LEASE + 100, batch = "arrival_respawn")
+    @GameTest(template = "range", timeoutTicks = ArrivalTickets.LEASE + 100, batch = "arrival_respawn", manualOnly = true)
     public static void respawnTicketLeaseExpires(GameTestHelper h) {
         holdWork(h);
         ServerLevel level = h.getLevel();
@@ -408,7 +408,7 @@ public final class ArrivalGameTests {
      * to the new object, respawn moves it to the spawn site, logout removes it; logout while dead and a revived player
      * tick remove it too. No respawn point means no ticket: vanilla {@code START} holds the world spawn.
      */
-    @GameTest(template = "range", batch = "arrival_respawn_events")
+    @GameTest(template = "range", batch = "arrival_respawn_events", manualOnly = true)
     public static void respawnEventsMoveTicket(GameTestHelper h) {
         holdWork(h);
         ServerLevel level = h.getLevel();
@@ -462,7 +462,7 @@ public final class ArrivalGameTests {
      * Bed on a Sable craft: respawn point lies in the plot grid (Sable respawns at its own world point); no ticket
      * there. Otherwise a level-26 ticket would enter the plot grid, bypassing Sable's guard ({@code addRegionTicket}).
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "arrival_respawn_craft", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "arrival_respawn_craft", skyAccess = true, manualOnly = true)
     public static void respawnOnCraftNoTicket(GameTestHelper h) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();

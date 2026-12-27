@@ -76,7 +76,7 @@ import java.util.function.Consumer;
 public final class OrderReentryGameTests {
     private OrderReentryGameTests() {}
 
-    @GameTest(template = "range", batch = "order_probe_salvo_recall", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_salvo_recall", skyAccess = true, manualOnly = true)
     public static void releasedSalvoRoundCannotAlsoBeRefunded(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var owner = MunitionGameTests.player(h, "probe_salvo");
@@ -116,7 +116,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_orderevent_order", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_orderevent_order", skyAccess = true, manualOnly = true)
     public static void observerSeesReleaseBeforeReentrantRecall(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "probe_release_order";
@@ -137,7 +137,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_virtual_recall", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_virtual_recall", skyAccess = true, manualOnly = true)
     public static void recallingASecondVirtualRoundFromEndedKeepsBothRemovals(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "probe_virtual_recall";
@@ -166,7 +166,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_scheduled_clear", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_scheduled_clear", skyAccess = true, manualOnly = true)
     public static void nestedClearEndsScheduledRoundOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "probe_sched_clear";
@@ -185,7 +185,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_scheduled_due", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_scheduled_due", skyAccess = true, manualOnly = true)
     public static void strikesDueTogetherEachEndOnceDespiteAClearFromADetonation(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
@@ -208,7 +208,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_second_keys", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_second_keys", skyAccess = true, manualOnly = true)
     public static void nestedKeyCancelDoesNotRefundAnOrderTwice(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var owner = MunitionGameTests.player(h, "probe_key_owner");
@@ -241,7 +241,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_deferred_cap", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_deferred_cap", skyAccess = true, manualOnly = true)
     public static void deferredPlayerOrdersStillObeyTheActiveLimit(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var owner = MunitionGameTests.player(h, "probe_deferred");
@@ -272,7 +272,7 @@ public final class OrderReentryGameTests {
         });
     }
 
-    @GameTest(template = "range", batch = "order_probe_listener_error", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_listener_error", skyAccess = true, manualOnly = true)
     public static void assertionErrorFromListenerDoesNotInterruptRemoval(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeProjectile projectile = ModEntities.CRUISE_MISSILE.get().create(level);
@@ -295,7 +295,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_entity_set_removed", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_entity_set_removed", skyAccess = true, manualOnly = true)
     public static void directDestructiveEntityRemovalEndsRound(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "probe_set_removed";
@@ -320,7 +320,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_thread", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_thread", skyAccess = true, manualOnly = true)
     public static void workerDispatchCannotPostARequestOffThread(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String tag = "probe_thread";
@@ -341,7 +341,7 @@ public final class OrderReentryGameTests {
         });
     }
 
-    @GameTest(template = "range", batch = "order_probe_nuke_dimension", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_nuke_dimension", skyAccess = true, manualOnly = true)
     public static void nukeNowRequestNamesTheCommandDimension(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerLevel other = level.getServer().getLevel(Level.NETHER);
@@ -365,7 +365,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_shot_nuke", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_shot_nuke", skyAccess = true, manualOnly = true)
     public static void armedCarrierShotDownReportsCorrelatedBurstBeforeEnd(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
@@ -393,7 +393,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_bomb_join", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_bomb_join", skyAccess = true, manualOnly = true)
     public static void bombJoinExceptionSettlesTheTransferredRound(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 point = aim(h).point();
@@ -441,7 +441,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_legacy_nuclear", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_legacy_nuclear", skyAccess = true, manualOnly = true)
     public static void legacyScheduledStrikeIsReportedWithoutOrderIds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
@@ -464,7 +464,7 @@ public final class OrderReentryGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_legacy_grid", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_legacy_grid", skyAccess = true, manualOnly = true)
     public static void outageRecordedBeforeListenersStillReportsItsRestore(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         PowerGrid grid = PowerGrid.get(level);
@@ -480,7 +480,7 @@ public final class OrderReentryGameTests {
         });
     }
 
-    @GameTest(template = "range", batch = "order_probe_nuke_now_clear", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_nuke_now_clear", skyAccess = true, manualOnly = true)
     public static void clearFromUnloadedNukeNowReleaseCanRecallIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 far = aim(h).point().add(40_000, 0, 40_000);

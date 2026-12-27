@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tools/power_mode.sh check (CI and manual) with a stand-in for powerprofilesctl: ok/FAIL lines, exit 1 for any error
+# tools/power_mode.sh check (by hand) with a stand-in for powerprofilesctl: ok/FAIL lines, exit 1 for any error
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT

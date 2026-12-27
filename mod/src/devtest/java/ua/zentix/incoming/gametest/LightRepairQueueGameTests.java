@@ -36,7 +36,7 @@ public final class LightRepairQueueGameTests {
     private static final TicketType<ChunkPos> VIEW = TicketType.create("incoming_light_repair_view", Comparator.comparingLong(ChunkPos::toLong));
     private LightRepairQueueGameTests() {}
 
-    @GameTest(template = "range", batch = "light_repair_moving", timeoutTicks = 3000, skyAccess = true)
+    @GameTest(template = "range", batch = "light_repair_moving", timeoutTicks = 3000, skyAccess = true, manualOnly = true)
     public static void movingPlayerDoesNotRetainOldScars(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.END);
@@ -149,7 +149,7 @@ public final class LightRepairQueueGameTests {
 
     private static BlockPos ghost(ChunkPos p) { return new BlockPos(p.getMinBlockX() + 8, 100, p.getMinBlockZ() + 8); }
 
-    @GameTest(template = "range", batch = "light_repair_new", timeoutTicks = 1600, skyAccess = true)
+    @GameTest(template = "range", batch = "light_repair_new", timeoutTicks = 1600, skyAccess = true, manualOnly = true)
     public static void newChunkEditsDoNotBecomeLegacyRepairs(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -191,7 +191,7 @@ public final class LightRepairQueueGameTests {
      * loads synchronously; whole sections per unit queued 195,000 checks in a minute after a 1 Mt blackout and held such
      * loads 0.3–0.8 s (srvlag run 23.11).
      */
-    @GameTest(template = "range", batch = "light_repair_slices", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "light_repair_slices", timeoutTicks = 2400, skyAccess = true, manualOnly = true)
     public static void denseLegacyRepairFeedsLightInSlices(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.END);
@@ -265,7 +265,7 @@ public final class LightRepairQueueGameTests {
      * second. The unsupported peak in section 13's first row is cleared before the chunk is marked repaired, through
      * the stop's light drain and an actual unload and reload.
      */
-    @GameTest(template = "range", batch = "light_repair_cursor", timeoutTicks = 2400)
+    @GameTest(template = "range", batch = "light_repair_cursor", timeoutTicks = 2400, manualOnly = true)
     public static void emptiedSectionDoesNotSkipTheNextSectionsFirstCells(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.END);

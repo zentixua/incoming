@@ -28,7 +28,7 @@ sound): the [client-runs](../.claude/skills/client-runs/SKILL.md) and [sandbox](
 - `./gradlew build`: compiles without warnings, runs the unit tests (laws without Minecraft, codecs, data).
 - `./gradlew runGameTestServer`: behaviour in a loaded game; `-PgametestOnly=<regex>` a part of it
   ([gametest.md](../.claude/rules/gametest.md)). `./gradlew runServer`: a dedicated server.
-- CI picks checks by the changed paths; `Итог` is the one required result.
+- CI runs these two on one machine, as any mod's does; `Итог` is the required result.
 
 ## Speed
 

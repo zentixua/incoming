@@ -44,7 +44,7 @@ public final class PursuitGameTests {
      * The tracker tracks a noticed target only while it is visible: the invisible one remains where it was seen and is not lost;
      *  the missing one is lost, the dot is the last one seen. Saving and loading remembers that the target is spotted.
      */
-    @GameTest(template = "pad", batch = "pursuit")
+    @GameTest(template = "pad", batch = "pursuit", manualOnly = true)
     public static void sightedTargetMovesOnlyInSight(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 seen = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2, 1, 2)));
@@ -104,7 +104,7 @@ public final class PursuitGameTests {
      * The camera keeps the target: a fresh view from the side of this projectile, the target is in the frame and there are no blocks between them. The camera turned
      *  to the side, the old look, someone else's projectile and the target behind the wall - they don't hold.
      */
-    @GameTest(template = "pad", batch = "pursuit")
+    @GameTest(template = "pad", batch = "pursuit", manualOnly = true)
     public static void cameraHoldsOnlyWhatIsInFrame(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         FakePlayer operator = player(level, "camera_operator", Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 1, 1))));
@@ -147,7 +147,7 @@ public final class PursuitGameTests {
      * No one keeps the spotted cow in frame and it's gone: Shahed flies to where it was seen and the camera shows
      *  "target out of frame"; the cruise missile goes in the same direction and does not show pursuit - it does not follow the target at all.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "pursuit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "pursuit", skyAccess = true, manualOnly = true)
     public static void unheldTargetStaysWhereSeen(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // the far corner from the launches: a cruise missile at 8 blocks/tick still flies when checked on tick 5

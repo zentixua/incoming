@@ -101,7 +101,7 @@ public final class SideGameTests {
      * within {@link Sides#RECHECK} ticks without one (OPAC). Contacts stay with the side that recorded them: the leaver
      * takes nothing along, the party keeps them.
      */
-    @GameTest(template = "pad", timeoutTicks = 100, batch = "side_leave")
+    @GameTest(template = "pad", timeoutTicks = 100, batch = "side_leave", manualOnly = true)
     public static void leavingEndsFriendship(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -181,7 +181,7 @@ public final class SideGameTests {
      * An offline owner resolves from memory: the vanilla team by the name in the server's profile cache (whose profile
      * service fails on any lookup) and a party by UUID; no lookup reaches storage or the network.
      */
-    @GameTest(template = "pad", batch = "side_offline")
+    @GameTest(template = "pad", batch = "side_offline", manualOnly = true)
     public static void offlineOwnerFromMemory(GameTestHelper h) throws Exception {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -229,7 +229,7 @@ public final class SideGameTests {
      * Login forgets the player's cached side: an offline player unknown by name resolves to their party; on login their
      * vanilla team (joined while offline, by name) is their side at once, not after the age bound.
      */
-    @GameTest(template = "pad", batch = "side_login")
+    @GameTest(template = "pad", batch = "side_login", manualOnly = true)
     public static void loginForgetsTheSide(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -253,7 +253,7 @@ public final class SideGameTests {
      * after an invalidation however many tracks and sweeps, none for further sweeps while the cache lives; a track's
      * friend-or-foe is otherwise a cached lookup. Twelve Shaheds of three owners, a hundred sweeps.
      */
-    @GameTest(template = "runway", timeoutTicks = 200, batch = "side_radar_cost", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 200, batch = "side_radar_cost", skyAccess = true, manualOnly = true)
     public static void radarAsksOncePerOwner(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -286,7 +286,7 @@ public final class SideGameTests {
      * An interceptor already chasing a Shahed stands down when the Shahed's owner joins the SAM owner's party (friendly
      * rounds are not targets): it ends as {@code FRIENDLY}, the Shahed flies on, and no other missile is fired at it.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "side_pursuit", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "side_pursuit", skyAccess = true, manualOnly = true)
     public static void pursuitEndsForFriend(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         SamGameTests.air(h, 4, 0);

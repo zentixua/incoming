@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Effects sandbox check without a client (CI, "Остановка проверок"): `shot` sets time before the effect, not after
+# Effects sandbox check without a client (by hand): `shot` sets time before the effect, not after
 # (23.10: 0,1 and 0,5 s "night" frames were daytime), separately for each shot (without --time, day);
 # a frame take with sound records the sound in its own unslowed take (frames are paced on any renderer), `--at none` only
 # that take; CPU client memory ceiling, admission, GL environment

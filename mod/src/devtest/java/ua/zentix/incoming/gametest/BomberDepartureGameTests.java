@@ -27,7 +27,7 @@ public final class BomberDepartureGameTests {
 
     private BomberDepartureGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 100, batch = "bomber_departure", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "bomber_departure", skyAccess = true, manualOnly = true)
     public static void departedBomberStaysOffWorldOverTickingChunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 start = Vec3.atCenterOf(h.absolutePos(START));

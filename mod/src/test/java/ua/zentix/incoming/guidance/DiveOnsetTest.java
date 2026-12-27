@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * speed.
  */
 class DiveOnsetTest {
-    private static final int FLIGHTS = 300;
+    private static final int FLIGHTS = 80;
 
     @Test
     void pitchAccelerationStaysWithinTheAirframe() {

@@ -45,7 +45,7 @@ public final class PanicGameTests {
      * 8 s - CI 22.10, the parrot behind 10 did not move), this is a free cell above the support, and it is further from the epicenter by
      *  half the search radius adjusted for the cone. The cow has the same thing, according to her navigation.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "panic_place", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "panic_place", skyAccess = true, manualOnly = true)
     public static void flyerFindsItsOwnFleePlace(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 from = h.absoluteVec(new Vec3(-200, 12, 32.5));
@@ -75,7 +75,7 @@ public final class PanicGameTests {
      * tamed wolf and a horse with its rider. A cow in a 1×1 glass pen panics but searches less often
      * (when trapped, no more than {@link #PENNED_SEARCHES} times during all of panic).
      */
-    @GameTest(template = "range", timeoutTicks = 1400, batch = "nuke_panic", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1400, batch = "nuke_panic", skyAccess = true, manualOnly = true)
     public static void mobsFleeTheBlastAndCalmDown(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         List<Mob> mobs = new ArrayList<>();

@@ -33,7 +33,7 @@ public final class RuinLagGameTests {
 
     private static final int VIEW = 32, LIMIT = 600;
 
-    @GameTest(template = "range", batch = "nuke_city_lag", timeoutTicks = 60_000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_city_lag", timeoutTicks = 60_000, skyAccess = true, manualOnly = true)
     public static void cityFallsWithTheWave(GameTestHelper h) {
         if (!System.getProperty("incoming.gametest.only", "").equals("nuke_city_lag")) {
             h.succeed();
@@ -124,7 +124,7 @@ public final class RuinLagGameTests {
      * was solved anew for every plan, nine times the work of a city), and the neighbor's plan is the one made over the
      * untouched city.
      */
-    @GameTest(template = "range", batch = "nuke_ruins_keep_neighbours", timeoutTicks = 200, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_ruins_keep_neighbours", timeoutTicks = 200, skyAccess = true, manualOnly = true)
     public static void ruinsKeepNeighboursFractures(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
@@ -162,7 +162,7 @@ public final class RuinLagGameTests {
      * Bench (log only, runs only alone: {@code -PgametestOnly=nuke_city_cost}): one thread's cost of the ruins of dense
      * towers, ms a chunk, at three distances, with a digest of what they are: a faster solver must keep the digest.
      */
-    @GameTest(template = "range", batch = "nuke_city_cost", timeoutTicks = 60_000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_city_cost", timeoutTicks = 60_000, skyAccess = true, manualOnly = true)
     public static void cityRuinCost(GameTestHelper h) {
         if (!System.getProperty("incoming.gametest.only", "").equals("nuke_city_cost")) {
             h.succeed();
