@@ -1087,6 +1087,16 @@ public final class ScarQueue {
         return kept != null && kept.detonation() == d.id() || ctx.running(chunk);
     }
 
+    /** The chunk's ruins of {@code d} where they are planned and not yet placed; null: none. */
+    @Nullable
+    RuinPlan planned(RuinContext ctx, Detonation d, long chunk) {
+        Long2ObjectOpenHashMap<RuinPlan> plans = prepared.get(d.id());
+        RuinPlan plan = plans == null ? null : plans.get(chunk);
+        if (plan != null) return plan;
+        Parked kept = parked.get(chunk);
+        return kept != null && kept.detonation() == d.id() ? kept.plan() : ctx.finished(chunk);
+    }
+
     /** Ground epicenter range to nearest chunk point: {@link Detonation#ruinRadius} also ground range. */
     private static double nearest(ChunkPos p, Detonation d) {
         return NuclearPrep.horizontal(p, d);

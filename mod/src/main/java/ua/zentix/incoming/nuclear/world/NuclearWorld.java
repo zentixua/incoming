@@ -65,6 +65,22 @@ public final class NuclearWorld {
     private record GroundHold(int detonation, ChunkPos centre, int radius, Runnable release) {}
     private final List<GroundHold> groundHolds = new ArrayList<>();
     private long lastFrontNanos, lastPulseNanos, lastScorchNanos, lastCraterNanos, lastScarNanos, lastPrepNanos, lastFalloutNanos, lastSettleNanos;
+    /** Bursts whose wave is on its way: their ruins still go ahead of it to the players. */
+    private final List<Ahead> ahead = new ArrayList<>();
+
+    private static final class Ahead {
+        final Detonation d;
+        final AheadChunks chunks;
+        /** The wave leaves the last ruins, tick. */
+        final long last;
+
+        Ahead(Detonation d, AheadChunks chunks) {
+            this.d = d;
+            this.chunks = chunks;
+            this.last = d.gameTime() + (long) d.arrivalTicks(d.ruinRadius());
+        }
+    }
+
     /** Unfinished saved craters resumed (after world load). */
     private boolean restored;
     /** World game time of last slow-tick log. */
@@ -461,6 +477,8 @@ public final class NuclearWorld {
             scars.scanLoaded(d, ready.plans());
         }
         else scars.scanLoaded(d);
+        // a burst nobody saw coming takes the same way, in the time its wave leaves
+        ahead.add(new Ahead(d, ready != null ? ready.ahead() : new AheadChunks(-1)));
         if (NukeDiag.ON) Incoming.LOG.info("DIAG detonation #{}: scan loaded {} ms", d.id(), (System.nanoTime() - t0) / 100_000 / 10.0);
         // distant ground trace into DH LODs: beyond heavy zone (its LODs use ready-plan ruins), or all if unprepared
         FarLods.scorch(level, d, ready != null);
@@ -586,6 +604,7 @@ public final class NuclearWorld {
         prep.clear(level, scars);
         FarLods.get(level).clear(level);
         scars.clear(level);
+        ahead.clear();
         ruins.values().forEach(RuinContext::cancelTasks);
         ruins.clear();
         pulses.clear();
@@ -719,6 +738,7 @@ public final class NuclearWorld {
             Incoming.LOG.error("Ruin preparation failed with an exception; dropped", e);
             prep.clear(level, scars);
         }
+        sendAhead(level, now, clock);
         long falloutStart = System.nanoTime();
         lastPrepNanos = falloutStart - prepStart;
         try {
@@ -737,6 +757,15 @@ public final class NuclearWorld {
         boolean impacts = level.hasData(ua.zentix.incoming.registry.ModAttachments.STRIKE_WORLD)
                 && !ua.zentix.incoming.strike.StrikeWorld.get(level).idle();
         NuclearTickets.holdOrigin(level, ua.zentix.incoming.compat.SableTerrain.present() && (busy() || !events.scheduled().isEmpty() || impacts));
+    }
+
+    /** Chunks the waves have still to reach, to those who will see them ({@link AheadChunks}). */
+    private void sendAhead(ServerLevel level, long now, WorkClock clock) {
+        ahead.removeIf(a -> now > a.last);
+        for (Ahead a : ahead) {
+            RuinContext ctx = ruins.get(a.d.id());
+            if (ctx != null) a.chunks.tick(level, a.d, true, c -> scars.planned(ctx, a.d, c), now, clock);
+        }
     }
 
     /**

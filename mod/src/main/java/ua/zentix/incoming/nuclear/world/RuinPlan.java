@@ -546,15 +546,21 @@ public final class RuinPlan {
 
     /** Chunk flash layer for checking this ruin plan (null for layer itself). */
     @Nullable
-    private RuinPlan flashOf(LevelChunk chunk) {
+    RuinPlan flashOf(LevelChunk chunk) {
         RuinPlan f = ctx == null ? null : ctx.flashed(chunk.getPos().toLong());
         return f == this ? null : f;
     }
 
     private boolean current(LevelChunk chunk, @Nullable RuinPlan flash) {
-        LevelChunkSection[] now = chunk.getSections();
-        // a block a player removed changes the plan
-        boolean lit = Fires.touched(chunk) && !broken(chunk);
+        return current(chunk.getSections(), flash, lit(chunk));
+    }
+
+    /** Fire may have burnt blocks away here; a block a player removed changes the plan. */
+    static boolean lit(LevelChunk chunk) {
+        return Fires.touched(chunk) && !broken(chunk);
+    }
+
+    private boolean current(LevelChunkSection[] now, @Nullable RuinPlan flash, boolean lit) {
         int k = 0;
         while (k < cells.length) {
             int i = section(cells[k]);
@@ -576,7 +582,7 @@ public final class RuinPlan {
     @Nullable
     String staleCells(LevelChunk chunk, Detonation d) {
         RuinPlan flash = flashOf(chunk);
-        boolean lit = Fires.touched(chunk) && !broken(chunk);
+        boolean lit = lit(chunk);
         LevelChunkSection[] now = chunk.getSections();
         java.util.Map<String, Integer> diff = new java.util.TreeMap<>();
         for (int k = 0; k < cells.length; k++) {
@@ -648,6 +654,20 @@ public final class RuinPlan {
         }
         for (int c : cells) sections[section(c)].setBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15, states[(c >>> STATE_SHIFT) & STATE_MASK], false);
         return biomes == null ? 0 : ScorchedBiomes.write(biomeRegistry, sections, minSection, biomes);
+    }
+
+    /**
+     * These ruins in a copy of the live chunk ({@link AheadChunks}); what the flash has already done to it is no difference, as for the chunk itself ({@link #current}). Any thread.
+     *
+     * @param flash the detonation's flash layer in the chunk ({@link #flashOf}), null: none
+     * @param lit   fire has touched the chunk and no player broke a block in it
+     * @return false where the copy is not what the plan was made for; the copy is then untouched
+     */
+    boolean foresee(LevelChunkSection[] copy, @Nullable RuinPlan flash, boolean lit, net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> biomeRegistry, int minSection) {
+        if (!current(copy, flash, lit)) return false;
+        for (int c : cells) copy[section(c)].setBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15, states[(c >>> STATE_SHIFT) & STATE_MASK], false);
+        if (biomes != null) ScorchedBiomes.write(biomeRegistry, copy, minSection, biomes);
+        return true;
     }
 
     /**
@@ -1295,6 +1315,16 @@ public final class RuinPlan {
      */
     static LevelChunkSection copyOf(LevelChunkSection section) {
         return new LevelChunkSection(copyStates(section.getStates()), section.getBiomes());
+    }
+
+    /** The same with biomes of its own: for a copy that is written or packed off the server thread, while the world's own is sent or saved. */
+    static LevelChunkSection copyWhole(LevelChunkSection section, net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> registry) {
+        FriendlyByteBuf buf = COPY_BUFFER.get();
+        buf.clear();
+        section.getBiomes().write(buf);
+        var biomes = new PalettedContainer<>(registry.asHolderIdMap(), section.getNoiseBiome(0, 0, 0), PalettedContainer.Strategy.SECTION_BIOMES);
+        biomes.read(buf);
+        return new LevelChunkSection(copyStates(section.getStates()), biomes);
     }
 
     /** Independent editable section-block copy ({@link #copyOf}). */

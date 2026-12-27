@@ -13,12 +13,16 @@
     "defaultRequire": 0
   },
   "client": [
+    "client.BlockChangedMixin",
     "client.ChunkMarksMixin",
     "client.ClientTimerMixin",
     "client.LightSourcesMixin",
     "client.NeoServerTimeMixin",
     "client.ServerTimeMixin",
     "level.ClientBlockChangeMixin",
+    "sodium.ClonedChunkSectionMixin",
+    "sodium.BuiltSectionInfoAccess",
+    "sodium.RenderSectionManagerMixin",
     "xaero.BlockTextureColorLockMixin"
   ]
 }

@@ -398,7 +398,16 @@ tasks.register('matterLabClasspath') {
 // unit tests of code that holds data in Minecraft classes (Vec3, NBT), without starting the game
 neoForge.addModdingDependenciesTo(sourceSets.test)
 
+configurations { sodiumPublished { transitive = false } }
+tasks.register('sodiumClasses', Copy) {
+    from({ zipTree(configurations.sodiumPublished.singleFile) }) { include 'META-INF/jarjar/net.caffeinemc.sodium-*.jar'; eachFile { path = 'sodium.jar' } }
+    includeEmptyDirs = false
+    into layout.buildDirectory.dir('sodium')
+    // the jar itself, not the folder it lies in
+    outputs.file(layout.buildDirectory.file('sodium/sodium.jar'))
+}
 dependencies {
+    sodiumPublished "maven.modrinth:sodium:${sodium_version}"
     // Sable: only the API for compilation; during the game it is in the pack
     compileOnly "dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}"
     // sable-companion (MIT): soft dependency — without Sable the built-in stub works
@@ -409,6 +418,8 @@ dependencies {
     // LOD Server Support (MIT): only for compilation — far terrain from the server through its client API
     // (client/map/LssTerrain)
     compileOnly "maven.modrinth:lod-server-support:${lss_version}"
+    // Sodium: only for compilation (mixin/sodium, client/sodium): its classes lie in a jar inside the published one
+    compileOnly files(layout.buildDirectory.file('sodium/sodium.jar')) { builtBy 'sodiumClasses' }
     // Mekanism: only the API for compilation — worn radiation shielding from its item capability (compat/mekanism);
     // unit tests use it too (the adapter against a stand-in shielding)
     compileOnly "mekanism:Mekanism:${minecraft_version}-${mekanism_version}:api"
