@@ -38,8 +38,8 @@ def take(out):
         m = game.ReceiveMessage(None)
         if m.type == rd.TargetControlMessageType.NewCapture:
             shutil.move(m.newCapture.path, out)
+            print(f"{out}: process {game.GetPID()}, frame {m.newCapture.frameNumber}, {os.path.getsize(out) >> 20} MB")
             game.Shutdown()
-            print(f"{out}: frame {m.newCapture.frameNumber}, {os.path.getsize(out) >> 20} MB")
             return
     sys.exit("no frame in 300 s")
 
@@ -70,18 +70,27 @@ class Capture:
             self.at = event
 
     def frame(self):
-        """The picture of the frame: the largest target that most draws go to."""
+        """The picture of the frame: of the targets as large as the window, the one most draws go to."""
+        windows = {(t.width, t.height) for t in self.textures.values() if t.creationFlags & rd.TextureCategory.SwapBuffer}
         votes = {}
         for a in self.actions:
             t = self.textures.get(a.outputs[0]) if a.flags & rd.ActionFlags.Drawcall else None
-            if t:
+            if t and (t.width, t.height) in windows:
                 votes[t.resourceId] = votes.get(t.resourceId, 0) + 1
         if not votes:
-            sys.exit("no draws in this frame")
-        return max(votes, key=lambda i: (self.textures[i].width * self.textures[i].height, votes[i]))
+            sys.exit("no draws as large as the window")
+        return max(votes, key=votes.get)
+
+    def texture(self, number):
+        for t in self.textures.values():
+            if int(t.resourceId) == int(number):
+                return t
+        sys.exit(f"no texture {number}")
 
     def pick(self, texture, x, y):
-        return tuple(self.c.PickPixel(texture, x, y, WHOLE, RAW).floatValue)
+        v = self.c.PickPixel(texture, x, y, WHOLE, RAW)
+        kind = self.textures[texture].format.compType
+        return tuple(v.uintValue if kind == rd.CompType.UInt else v.intValue if kind == rd.CompType.SInt else v.floatValue)
 
     def shader(self, event):
         """Pipeline state, stage and reflection of the event's last stage."""
@@ -119,17 +128,19 @@ def title(r):
 
 
 def show(v):
-    return "(" + " ".join(f"{f:.4g}" for f in v) + ")"
+    return "(" + " ".join(str(f) if isinstance(f, int) else f"{f:.4g}" for f in v) + ")"
 
 
-def layers(cap, x, y):
+def layers(cap, x, y, texture=None):
     x, y = int(x), int(y)
-    target = cap.frame()
+    target = cap.texture(texture).resourceId if texture else cap.frame()
     t = cap.textures[target]
     if not (0 <= x < t.width and 0 <= y < t.height):
-        sys.exit(f"the frame is {t.width}x{t.height}")
-    draws = [a.eventId for a in cap.actions if target in list(a.outputs) and a.flags & (rd.ActionFlags.Drawcall | rd.ActionFlags.Clear)]
-    print(f"frame {t.width}x{t.height}, {len(draws)} draws into it; a change undone between two looks is not seen")
+        sys.exit(f"it is {about(t)}")
+    draws = [a.eventId for a in cap.actions if target == a.copyDestination or target in list(a.outputs) and a.flags & (rd.ActionFlags.Drawcall | rd.ActionFlags.Clear)]
+    if not draws:
+        sys.exit(f"nothing draws into {about(t)}")
+    print(f"{about(t)}: {len(draws)} draws, clears and copies into it; not seen: a change undone between two looks; a compute shader's write stands at the next draw")
     known = {}
 
     def value(i):
@@ -148,8 +159,8 @@ def layers(cap, x, y):
             return
         clear = cap.action(draws[b]).flags & rd.ActionFlags.Clear
         # shared code stands first in many shaders, so the names of what is read tell them apart
-        what = "clear"
-        if not clear:
+        what = "clear" if clear else "copy"
+        if cap.action(draws[b]).flags & rd.ActionFlags.Drawcall:
             r = cap.shader(draws[b])[2]
             what = f"{title(r)} [{', '.join(x.name for x in r.readOnlyResources)}]"
         print(f"{draws[b]}\t{show(value(a))} -> {show(value(b))}\t{what}")
@@ -159,8 +170,8 @@ def layers(cap, x, y):
 
 
 def at(cap, event, x, y):
-    event, x, y = int(event), int(x), int(y)
-    p, stage, r = cap.shader(event)
+    x, y = int(x), int(y)
+    p, stage, r = cap.shader(int(event))
     full = cap.textures[cap.frame()]
     print(title(r))
     pipe = p.GetComputePipelineObject() if stage == rd.ShaderStage.Compute else p.GetGraphicsPipelineObject()
@@ -174,6 +185,10 @@ def at(cap, event, x, y):
         if t.depth == 1 and t.arraysize == 1 and abs(t.width * full.height - t.height * full.width) <= full.width + full.height:
             line += " there " + show(cap.pick(t.resourceId, x * t.width // full.width, y * t.height // full.height))
         print(line)
+    if stage == rd.ShaderStage.Pixel:
+        for o in p.GetOutputTargets():
+            if o.resource in cap.textures:
+                print(f"  draws into {about(cap.textures[o.resource])}")
 
 
 def tell(v, indent):
@@ -191,22 +206,9 @@ def about(t):
     return f"texture {int(t.resourceId)}, {t.width}x{t.height}" + (f"x{t.depth}" if t.depth > 1 else "") + (f", {t.arraysize} layers" if t.arraysize > 1 else "") + f", {t.format.Name()}"
 
 
-def textures(cap, event):
-    p, stage, r = cap.shader(int(event))
-    print(title(r))
-    for name, t, written in cap.bound(p, stage, r):
-        print(f"  {'writes' if written else 'reads'} {name}: {about(t)}")
-    if stage == rd.ShaderStage.Pixel:
-        for o in p.GetOutputTargets():
-            if o.resource in cap.textures:
-                print(f"  draws into {about(cap.textures[o.resource])}")
-
-
 def save(cap, event, texture, out):
     cap.go(int(event))
-    t = next((t for t in cap.textures.values() if int(t.resourceId) == int(texture)), None)
-    if t is None:
-        sys.exit(f"no texture {texture}")
+    t = cap.texture(texture)
     if out.endswith(".png"):
         if t.depth > 1:
             sys.exit("a volume goes to .npy")
@@ -219,7 +221,7 @@ def save(cap, event, texture, out):
         f = t.format
         kind = {rd.CompType.Float: "f", rd.CompType.UInt: "u", rd.CompType.SInt: "i", rd.CompType.UNorm: "u", rd.CompType.SNorm: "i"}.get(f.compType)
         if f.type != rd.ResourceFormatType.Regular or kind is None:
-            sys.exit(f"{f.Name()} is packed: .png, or `at` for one place")
+            sys.exit(f"{f.Name()} has no plain numbers: .png, or `at` for one place")
         data = cap.c.GetTextureData(t.resourceId, WHOLE)
         shape = (t.depth, t.height, t.width, f.compCount)
         order = "|" if f.compByteWidth == 1 else "<"
@@ -227,20 +229,23 @@ def save(cap, event, texture, out):
         head += " " * (-(len(head) + 11) % 64) + "\n"
         if len(data) != t.depth * t.height * t.width * f.compCount * f.compByteWidth:
             sys.exit(f"{about(t)}: {len(data)} bytes, not the whole texture")
+        if t.depth == 1:  # OpenGL keeps a picture from its lowest row
+            row = len(data) // t.height
+            data = b"".join(data[i:i + row] for i in range(len(data) - row, -1, -row))
         with open(out, "wb") as o:
             o.write(b"\x93NUMPY\x01\x00" + struct.pack("<H", len(head)) + head.encode() + data)
     else:
         sys.exit("save to .png or .npy")
-    print(f"{out}: {about(t)}" + (", [z, y, x, channel]" if out.endswith(".npy") else ""))
+    print(f"{out}: {about(t)}" + (", [z, y, x, channel]" if out.endswith(".npy") else "") + (", its first layer" if t.arraysize > 1 else ""))
 
 
-QUESTIONS = {"layers": (layers, 2), "at": (at, 3), "textures": (textures, 1), "save": (save, 3)}
+QUESTIONS = {"layers": (layers, (2, 3)), "at": (at, (3,)), "save": (save, (3,))}
 
 if __name__ == "__main__":
     what, *args = json.loads(os.environ["RD_ARGS"])
     if what == "take":
         take(*args)
-    elif what not in QUESTIONS or len(args) != QUESTIONS[what][1] + 1:
-        sys.exit("layers <x> <y> | at <event> <x> <y> | textures <event> | save <event> <texture> <out>")
+    elif what not in QUESTIONS or len(args) - 1 not in QUESTIONS[what][1]:
+        sys.exit("layers <x> <y> [texture] | at <event> <x> <y> | save <event> <texture> <out>")
     else:
         QUESTIONS[what][0](Capture(args[0]), *args[1:])

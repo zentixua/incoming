@@ -4,13 +4,13 @@
 #
 #   export INCOMING_JAVA_WRAP="$(tools/renderdoc.sh wrap)"   then start sandbox.sh, dev_client.sh or prod_client.py
 #   tools/renderdoc.sh take <out.rdc>                 the next frame of the running client
-#   tools/renderdoc.sh ask <in.rdc> layers <x> <y>    draws into the frame that changed this pixel (from the left, from the top)
-#   tools/renderdoc.sh ask <in.rdc> at <event> <x> <y>            the draw's shader, uniforms and its textures' values there
-#   tools/renderdoc.sh ask <in.rdc> textures <event>              what the draw or dispatch reads and writes
-#   tools/renderdoc.sh ask <in.rdc> save <event> <texture> <out.png|out.npy>   a texture after this event; a volume only as .npy
+#   tools/renderdoc.sh ask <in.rdc> layers <x> <y> [texture]   what changed this pixel (from the left, from the top) of the frame, or of a texture
+#   tools/renderdoc.sh ask <in.rdc> at <event> <x> <y>  the draw's or dispatch's shader, uniforms, textures and their values there
+#   tools/renderdoc.sh ask <in.rdc> save <event> <texture> <out.png|out.npy>   a texture after this event, rows from the top; a volume only as .npy
 #   tools/renderdoc.sh run <script.py> [arguments]    a script of one's own: `import renderdoc`, arguments in RD_ARGS (JSON)
 #
 # A client under it listens on port 38920 of every interface (RenderDoc has no setting for that): for a capture, not for every day.
+# Its process in dev_client.sh is RenderDoc's, not java: no `probe` under it.
 # INCOMING_RENDERDOC_HOME: where it lives (~/.cache/incoming-renderdoc).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -34,13 +34,13 @@ run() {
   local missing; missing=$(ldd "$RD/bin/qrenderdoc" | awk '/not found/ { print $1 }')
   [ -z "$missing" ] || { echo "RenderDoc needs $missing (Debian and Ubuntu: apt-get install libproxy1v5)" >&2; exit 1; }
   local script dir out rc; script=$(realpath "$1"); shift
-  dir=$(mktemp -d "$HOME_DIR/.run-XXXXXX"); trap "rm -rf '$dir'" EXIT
+  dir=$(mktemp -d "$HOME_DIR/.run-XXXXXX"); trap "rm -rf '$dir' '$ROOT/mod/run/kwin/'*'-renderdoc-$$'" EXIT
   # its settings: no questions at the first start, nothing sent, no look for updates
   mkdir -p "$dir/qrenderdoc"
   echo '{"rdocConfigData":1,"Analytics_TotalOptOut":true,"CheckUpdate_AllowChecks":false}' > "$dir/qrenderdoc/UI.config"
-  RD_ARGS=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@") RD_SCRIPT=$script RD_OUT="$dir/out" RD_RC="$dir/rc"
-  export RD_ARGS RD_SCRIPT RD_OUT RD_RC
-  : > "$RD_OUT"; tail -n +1 -f "$RD_OUT" & out=$!
+  RD_ARGS=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@") RD_SCRIPT=$script RD_OUT="$dir/out" RD_RC="$dir/rc" RD_SHELL=$$
+  export RD_ARGS RD_SCRIPT RD_OUT RD_RC RD_SHELL
+  : > "$RD_OUT"; tail --pid=$$ -n +1 -f "$RD_OUT" & out=$!
   source "$ROOT/tools/soft_gl.sh"
   vanilla_display "renderdoc-$$" 640 480 "env XDG_DATA_HOME='$dir' XDG_CONFIG_HOME='$dir' '$RD/bin/qrenderdoc' --python '$ROOT/tools/renderdoc_run.py'" > "$dir/log" 2>&1 || true
   sleep 0.3; kill $out 2>/dev/null; wait $out 2>/dev/null || true
@@ -52,7 +52,7 @@ case "${1:-}" in
   wrap) install; mkdir -p "$HOME_DIR/captures"; # -d: it starts a program in its own folder otherwise; the launch script expands $PWD
     echo "$RD/bin/renderdoccmd capture -w -d \"\$PWD\" -c $HOME_DIR/captures/frame" ;;
   take) [ $# = 2 ] || { echo "take <out.rdc>" >&2; exit 2; }; run "$ROOT/tools/renderdoc_ask.py" take "$(realpath -m "$2")" ;;
-  ask) [ $# -ge 3 ] || { echo "ask <in.rdc> layers|at|textures|save …" >&2; exit 2; }
+  ask) [ $# -ge 3 ] || { echo "ask <in.rdc> layers|at|save …" >&2; exit 2; }
     file=$(realpath "$2"); what=$3; shift 3
     [ "$what" = save ] && [ $# = 3 ] && set -- "$1" "$2" "$(realpath -m "$3")"
     run "$ROOT/tools/renderdoc_ask.py" "$what" "$file" "$@" ;;

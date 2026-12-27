@@ -2,9 +2,21 @@
 import os
 import runpy
 import sys
+import threading
+import time
 import traceback
 
-sys.stdout = sys.stderr = open(os.environ["RD_OUT"], "a", buffering=1)
+sys.stdout = sys.stderr = open(os.environ["RD_OUT"], "a", buffering=1, encoding="utf-8")
+
+
+def follow(shell):
+    """The shell that asked was stopped: so is this, and its display with it."""
+    while os.path.exists(f"/proc/{shell}"):
+        time.sleep(1)
+    os._exit(1)
+
+
+threading.Thread(target=follow, args=(os.environ["RD_SHELL"],), daemon=True).start()
 code = 0
 try:
     runpy.run_path(os.environ["RD_SCRIPT"], run_name="__main__")
@@ -15,7 +27,9 @@ except SystemExit as e:
 except BaseException:
     traceback.print_exc()
     code = 1
-sys.stdout.flush()
-with open(os.environ["RD_RC"], "w") as f:
-    f.write(str(code))
-os._exit(0)
+try:
+    sys.stdout.flush()
+    with open(os.environ["RD_RC"], "w") as f:
+        f.write(str(code))
+finally:
+    os._exit(0)
