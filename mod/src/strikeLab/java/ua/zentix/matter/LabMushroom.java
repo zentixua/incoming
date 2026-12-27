@@ -62,12 +62,14 @@ final class LabMushroom {
             List<Release> old = new ArrayList<>(); if (e.time() < 2) for (int f = 0; f < 24; f++) { double turn = f * 2.4, away = LabScenes.f(set, "about", 900) * Math.sqrt((f + .5) / 24); old.add(new Release(X + (float) (away * Math.cos(turn)), base, Z + (float) (away * Math.sin(turn)), Shape.ball(0, 12, 0, 16), new Amounts(4 * dt / .1, 0, 0, 0, 0, 2e4 * dt / .1, 0, 0, 0, 0, 0), .5f, f, Dust.EARTH, false)); }
             e.step(dt, old); begun = e.time(); if (k % 20 == 0) lab.log("warm");
         }
+        // the burst is heard of so late: its first step gives what it owes
+        begun -= LabScenes.f(set, "owes", 0);
         if (wave != null) e.wave(wave, X, Z, 0, 5);
         while ((e.time() - begun) < end) {
             List<Release> now = new ArrayList<>(); float t = (e.time() - begun);
             // the wave's dust round zero, what the air drawn in takes up
             if (t < 2 - 1e-3) now.add(new Release(X, base, Z, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
-            for (Emitter o : all) { Release l = Release.of(o, X, base, Z, t, t + dt); if (l != null) now.add(l); }
+            for (Emitter o : all) { Release l = Release.of(o, X, base, Z, n == 0 ? 0 : t, t + dt); if (l != null) now.add(l); }
             if (storm != null) for (Emitter o : storm.give(t, dt, 7 + n)) { Release l = Release.of(o, X, base, Z, 0, dt); if (l != null) now.add(l); }
             e.law.stirred = (float) Mushroom.stirred(kt, hob, surface, size, pace, t) * LabScenes.f(set, "stirs", 1);
             Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius(), (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(cap.radius())} : new float[0]; e.rolls = new float[4]; if (e.whole.length > 0) MatterEngine.rolls(body, t, e.rolls, 0);

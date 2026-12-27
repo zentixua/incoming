@@ -108,7 +108,9 @@ public final class NukeDust {
             double cos = Math.cos(ang), sin = Math.sin(ang);
             double rr = r - RANDOM.nextDouble() * Math.min(12, w.height() * 0.3);
             double x = d.burst().x + cos * rr, z = d.burst().z + sin * rr;
-            if ((x - eye.x) * (x - eye.x) + (z - eye.z) * (z - eye.z) > NEAR * NEAR) continue;
+            // sparser at distance as debris() is: a scrap of a fifth of a block is a pixel from 100 blocks on, and costs as much as one beside the eye
+            double away = (x - eye.x) * (x - eye.x) + (z - eye.z) * (z - eye.z);
+            if (away > NEAR * NEAR || RANDOM.nextDouble() * away > DEBRIS_FULL * DEBRIS_FULL) continue;
             int bx = Mth.floor(x), bz = Mth.floor(z);
             LevelChunk chunk = level.getChunkSource().getChunk(bx >> 4, bz >> 4, false);
             if (chunk == null) continue;
