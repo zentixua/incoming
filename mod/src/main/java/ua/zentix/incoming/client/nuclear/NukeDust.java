@@ -56,6 +56,8 @@ public final class NukeDust {
      * otherwise occupy every fragment slot before the front reaches nearby ones).
      */
     private static final double DEBRIS_FULL = 48;
+    /** Most pieces a block of any material gives. */
+    private static final double MOST_PIECES = java.util.Arrays.stream(Fragments.Kind.values()).mapToDouble(k -> k.perBlock).max().orElse(0);
     /** Breach dust within {@link #DEBRIS_FULL}: one streak per cluster in a cell this many blocks wide; beyond — one per chunk. */
     private static final int CELL = 4;
     /**
@@ -106,7 +108,9 @@ public final class NukeDust {
             double cos = Math.cos(ang), sin = Math.sin(ang);
             double rr = r - RANDOM.nextDouble() * Math.min(12, w.height() * 0.3);
             double x = d.burst().x + cos * rr, z = d.burst().z + sin * rr;
-            if ((x - eye.x) * (x - eye.x) + (z - eye.z) * (z - eye.z) > NEAR * NEAR) continue;
+            // sparser at distance as debris() is: a scrap of a fifth of a block is a pixel from 100 blocks on, and costs as much as one beside the eye
+            double away = (x - eye.x) * (x - eye.x) + (z - eye.z) * (z - eye.z);
+            if (away > NEAR * NEAR || RANDOM.nextDouble() * away > DEBRIS_FULL * DEBRIS_FULL) continue;
             int bx = Mth.floor(x), bz = Mth.floor(z);
             LevelChunk chunk = level.getChunkSource().getChunk(bx >> 4, bz >> 4, false);
             if (chunk == null) continue;
@@ -157,12 +161,15 @@ public final class NukeDust {
         for (S2C.NukeDebris.Piece p : pieces) {
             Vec3 c = Vec3.atCenterOf(p.pos());
             if (ClientNuclear.DIAG) ClientNuclear.eventTrace(a, batch, d.arrivalTicks(c.distanceTo(d.burst())), "apply", "debris");
-            Fragments.Kind kind = Fragments.Kind.of(level, p.pos(), p.state());
             double dist = c.distanceTo(eye);
             // small pieces are invisible at distance: spawn fewer
-            double expect = kind.perBlock * Fx.density(c) * Math.min(1, DEBRIS_FULL * DEBRIS_FULL / (dist * dist));
-            int n = (int) expect + (RANDOM.nextDouble() < expect - (int) expect ? 1 : 0);
+            double share = Fx.density(c) * Math.min(1, DEBRIS_FULL * DEBRIS_FULL / (dist * dist)), luck = RANDOM.nextDouble();
             places++;
+            // a far place mostly gives nothing whatever its material: that is known before the world is asked for it
+            if (dist > NEAR && luck >= MOST_PIECES * share) continue;
+            Fragments.Kind kind = Fragments.Kind.of(level, p.pos(), p.state());
+            double expect = kind.perBlock * share;
+            int n = (int) expect + (luck < expect - (int) expect ? 1 : 0);
             // most places are too far for a piece to be seen, and a wind has its price
             BlastGust gust = n == 0 ? null : BlastGust.at(a, c);
             for (int i = 0; i < n; i++) {
