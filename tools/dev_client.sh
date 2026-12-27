@@ -15,7 +15,7 @@
 #                         the world, HUD hidden (F1). --sound: OpenAL Soft's wave driver writes mod/run/client/audio.wav
 #                         (about 0.7 GB an hour), else no sound. --sodium, --photon: the mod with Sodium alone, or with
 #                         Sodium, Iris and Photon, without Create and Sable, 2560x1600: for speed and the look under a
-#                         shader pack; the card alone (laptop_job.sh --gpu, balanced power), the owner's JVM flags, at rest
+#                         shader pack; the card alone (laptop_job.sh --gpu, balanced power), at rest
 #                         30 FPS so that the laptop stays quiet; ends by itself after 30 min without a command
 #   tools/dev_client.sh keep  save the world as it stands now (scene built, chunks made, the eye in place) as its kept copy
 #   tools/dev_client.sh again leave, put the kept copy back, open it: an untouched world in the same running game
@@ -27,6 +27,7 @@
 #                         <rate> ticks/s meanwhile, so it shows the look, never the speed
 #   tools/dev_client.sh cmd '<command>' …      chat commands in order (without the slash): tp @s 3514 73 -2298 55 -2
 #   tools/dev_client.sh hud on|off              F1
+#   tools/dev_client.sh ui '<words>' …          the map's console: the sandbox's `ui` words (devtest UiScene), places from the player
 #   tools/dev_client.sh smoke on|off            log every smoke source twice a second ("DEV smoke": kind, age, bounds,
 #                                               selected, sample age, clumps and their masses; the puff fill): a cloud's pop by source
 #   tools/dev_client.sh watch on|off            log every frame whose upper screen jumps in luminance ("DEV pop": a
@@ -70,7 +71,7 @@ need_running() { running || { echo "dev client is not running (tools/dev_client.
 # The java a rigLaunch script runs (its jdb redefines classes): the last quoted .../bin/java on its exec line
 rig_java() { sed -n "s/^exec env .* '\([^']*\/bin\/java\)' .*/\1/p" "$1"; }
 
-# One line to the dev client (DevHands: cmd, reload, shot, hud, press, diag, age, skip, watch, smoke), waits for its answer; prints it, code 1 on "error"
+# One line to the dev client (DevHands: cmd, ui, reload, shot, hud, press, diag, age, skip, watch, smoke), waits for its answer; prints it, code 1 on "error"
 hand() {
   local id done t=0 res limit=${2:-300}
   id=$(date +%s%N); mkdir -p "$DEV/inbox"; touch "$DEV/active"
@@ -358,6 +359,7 @@ case "$c" in
   again) need_running; again ;;
   probe) need_running; [ $# -ge 1 ] || { echo "probe '<command>'" >&2; exit 2; }; probe "$@" ;;
   film) need_running; [ $# -ge 3 ] || { echo "film <name> '<command>' <seconds>" >&2; exit 2; }; film "$@" ;;
+  ui) need_running; for a in "$@"; do hand "ui $a" || exit 1; done ;;
   hud) need_running; hand "hud ${1:-off}" ;;
   swap) need_running; swap ;;
   reload) need_running; reload ;;

@@ -6,6 +6,7 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.Bootstrap;
@@ -176,6 +177,7 @@ class S2CGoldenTest {
                 golden(S2C.GridDistrict.TYPE, S2C.GridDistrict.CODEC, new S2C.GridDistrict(P, true)),
                 golden(S2C.Quake.TYPE, S2C.Quake.CODEC, new S2C.Quake(300, true), new S2C.Quake(P, 2391.75, 14.5, 2, 123_456L)),
                 golden(S2C.Siren.TYPE, S2C.Siren.CODEC, new S2C.Siren(Q, S2C.Siren.MISSILE)),
+                golden(S2C.SecondKey.TYPE, S2C.SecondKey.CODEC, new S2C.SecondKey(Component.literal("Tester"), Component.translatable("incoming.nuke.key.at", 15, -120, 340), 540, 600, 812, false)),
                 golden(S2C.SalvoStatus.TYPE, S2C.SalvoStatus.CODEC, new S2C.SalvoStatus(6, 17, 40)),
                 golden(S2C.Cleared.TYPE, S2C.Cleared.CODEC, new S2C.Cleared(Optional.of(B), true, List.of(A, B))),
                 golden(S2C.NukeApproach.TYPE, S2C.NukeApproach.CODEC,

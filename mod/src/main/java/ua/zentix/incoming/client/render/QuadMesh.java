@@ -61,6 +61,18 @@ final class QuadMesh {
         return b;
     }
 
+    /** Widens {@code box} (min x, y, max x, y) by the vertices as {@code m} puts them. */
+    void extend(Matrix4f m, float[] box) {
+        Vector3f p = new Vector3f();
+        for (int i = 0; i < vertices.length; i += STRIDE) {
+            m.transformPosition(vertices[i], vertices[i + 1], vertices[i + 2], p);
+            box[0] = Math.min(box[0], p.x);
+            box[1] = Math.min(box[1], p.y);
+            box[2] = Math.max(box[2], p.x);
+            box[3] = Math.max(box[3], p.y);
+        }
+    }
+
     /**
      * Draw in current coordinate system.
      *

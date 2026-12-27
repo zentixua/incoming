@@ -47,6 +47,15 @@ public final class HudDraw {
         }
     }
 
+    /** Thin circle without an outline. */
+    public static void circle(GuiGraphics g, float cx, float cy, float r, int color) {
+        int n = (int) Math.max(24, Math.min(240, 2 * Math.PI * r / 5));
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n, b = 2 * Math.PI * (i + 1) / n;
+            line(g, cx + (float) (Math.cos(a) * r), cy + (float) (Math.sin(a) * r), cx + (float) (Math.cos(b) * r), cy + (float) (Math.sin(b) * r), 1, color);
+        }
+    }
+
     /** Outlined circle of thickness {@code width}: area boundary (salvo spread, video range). */
     public static void ring(GuiGraphics g, float cx, float cy, float r, int width, int color) {
         if (r < 1) return;
@@ -136,16 +145,16 @@ public final class HudDraw {
         g.pose().popPose();
     }
 
-    /** Frame corners (x0, y0)–(x1, y1): a quarter of the shorter side, at least 2 pixels. */
+    /** Frame corners (x0, y0)–(x1, y1), outlined black: a quarter of the shorter side, 2 to 9 pixels. */
     public static void corners(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
-        int len = Math.max(2, Math.min(x1 - x0, y1 - y0) / 4);
-        g.fill(x0, y0, x0 + len, y0 + 1, color);
-        g.fill(x0, y0, x0 + 1, y0 + len, color);
-        g.fill(x1 - len, y0, x1, y0 + 1, color);
-        g.fill(x1 - 1, y0, x1, y0 + len, color);
-        g.fill(x0, y1 - 1, x0 + len, y1, color);
-        g.fill(x0, y1 - len, x0 + 1, y1, color);
-        g.fill(x1 - len, y1 - 1, x1, y1, color);
-        g.fill(x1 - 1, y1 - len, x1, y1, color);
+        int len = Math.clamp(Math.min(x1 - x0, y1 - y0) / 4, 2, 9);
+        for (int pass = 0; pass < 2; pass++) {
+            int o = 1 - pass, c = pass == 0 ? 0xFF000000 : color;
+            for (int k = 0; k < 4; k++) {
+                int x = k % 2 == 0 ? x0 : x1 - len, y = k < 2 ? y0 : y1 - 1, vx = k % 2 == 0 ? x0 : x1 - 1, vy = k < 2 ? y0 : y1 - len;
+                g.fill(x - o, y - o, x + len + o, y + 1 + o, c);
+                g.fill(vx - o, vy - o, vx + 1 + o, vy + len + o, c);
+            }
+        }
     }
 }

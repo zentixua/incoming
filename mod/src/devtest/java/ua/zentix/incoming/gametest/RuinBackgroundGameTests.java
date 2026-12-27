@@ -1018,9 +1018,8 @@ public final class RuinBackgroundGameTests {
                 .thenWaitUntil(() -> neighboursUnloaded(chunks, x, "after leaving their ticket"))
                 .thenExecute(() -> {
                     LevelChunk chunk = chunks.getChunkNow(x.x, x.z);
-                    WorkClock clock = WorkClock.counting(1_000_000L);
-                    clock.start(10_000_000_000L);
-                    h.assertTrue(flash[0].work(level, now[0], clock), "the layer is not finished");
+                    // window neighbours read from disk are parsed in the same pool: while it is full the layer waits its turn
+                    h.assertTrue(flash[0].finishForTest(level, now[0]), "the layer is not finished");
                     h.assertTrue(flash[0].appliedChunks() == 0 && flash[0].waitingChunks() == 1, "recording a layer for craft without neighbors: stood in "
                             + flash[0].appliedChunks() + ", waited " + flash[0].waitingChunks());
                     h.assertTrue(java.util.Arrays.equals(blocks(chunk), before[0]), "recording a layer for craft without neighbors changed blocks: "
