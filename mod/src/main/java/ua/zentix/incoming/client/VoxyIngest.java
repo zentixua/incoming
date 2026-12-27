@@ -12,6 +12,7 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
@@ -188,10 +189,10 @@ public final class VoxyIngest {
 
     /** Chunks the client holds and Voxy is to be told of, the longest waiting first. */
     private static final Long2ObjectLinkedOpenHashMap<Held> HELD = new Long2ObjectLinkedOpenHashMap<>();
-    /** Such chunks handed over a tick, none while Voxy has this many sections waiting: it meshes each again, on cores a wave needs. */
-    private static final int HELD_A_TICK = 8, HELD_HALT = 256;
-    /** Ticks a chunk waits: its light is in by then, and a chunk sent twice in a row (lamps out, then ruins) goes once. */
-    private static final int HELD_WAIT = 20;
+    /** Sections of them handed over a tick, none while Voxy has this many waiting: it meshes each again, on cores a wave needs. */
+    private static final int HELD_A_TICK = 48, HELD_HALT = 256;
+    /** Ticks a chunk waits after it came last: sent twice in a row (lamps out, then ruins) it goes once. Its light is in by then, or is waited for up to so long. */
+    private static final int HELD_WAIT = 20, HELD_WAIT_LIGHT = 200;
 
     @Nullable
     private static ClientLevel heldIn;
@@ -210,41 +211,50 @@ public final class VoxyIngest {
         // the light over and under what fell is another too
         for (int i = 0; i < masks.length; i++) if ((masks[i] & ~SectionMarks.COLOURS) != 0) sections.set(Math.max(0, i - 1), Math.min(masks.length, i + 2));
         if (sections.isEmpty()) return;
-        Held had = HELD.get(chunk.getPos().toLong());
-        if (had != null) had.sections.or(sections);
-        else HELD.put(chunk.getPos().toLong(), new Held(sections, chunk.getLevel().getGameTime()));
+        Held had = HELD.remove(chunk.getPos().toLong());
+        if (had != null) sections.or(had.sections);
+        HELD.put(chunk.getPos().toLong(), new Held(sections, chunk.getLevel().getGameTime()));
+    }
+
+    /** A chunk leaves while it waits: now or never, Voxy itself takes a leaving chunk only beside Bobby. */
+    static void onChunkUnload(ChunkEvent.Unload event) {
+        if (HELD.isEmpty() || !(event.getChunk() instanceof LevelChunk chunk) || !(event.getLevel() instanceof ClientLevel level) || level != heldIn) return;
+        Held held = HELD.remove(chunk.getPos().toLong());
+        if (held != null) handOver(level, chunk, held.sections);
     }
 
     private static void held(ClientLevel level) {
-        MethodHandle of = worldOf, raw = rawIngest;
-        if (of == null || raw == null || broken) {
-            HELD.clear();
-            return;
+        for (int sent = 0; sent < HELD_A_TICK && !HELD.isEmpty(); ) {
+            long key = HELD.firstLongKey(), waited = level.getGameTime() - HELD.get(key).since;
+            if (waited < HELD_WAIT || waited < HELD_WAIT_LIGHT && !level.isLightUpdateQueueEmpty() || taskCount() > HELD_HALT) return;
+            BitSet sections = HELD.removeFirst().sections;
+            LevelChunk chunk = level.getChunkSource().getChunk(ChunkPos.getX(key), ChunkPos.getZ(key), false);
+            if (chunk == null) continue;
+            handOver(level, chunk, sections);
+            sent += sections.cardinality();
         }
+    }
+
+    private static void handOver(ClientLevel level, LevelChunk chunk, BitSet sections) {
+        MethodHandle of = worldOf, raw = rawIngest;
+        if (of == null || raw == null || broken) return;
         try {
-            for (int i = 0; i < HELD_A_TICK && !HELD.isEmpty(); i++) {
-                if (level.getGameTime() - HELD.get(HELD.firstLongKey()).since < HELD_WAIT || taskCount() > HELD_HALT) return;
-                long key = HELD.firstLongKey();
-                BitSet sections = HELD.removeFirst().sections;
-                // unloaded meanwhile: Voxy took it then
-                LevelChunk chunk = level.getChunkSource().getChunk(ChunkPos.getX(key), ChunkPos.getZ(key), false);
-                Object world = chunk == null ? null : of.invoke((Level) level);
-                if (world == null) continue;
-                int top = chunk.getHighestFilledSectionIndex();
-                for (int s = sections.nextSetBit(0); s >= 0; s = sections.nextSetBit(s + 1)) {
-                    LevelChunkSection live = chunk.getSection(s);
-                    SectionPos at = SectionPos.of(chunk.getPos(), chunk.getMinSection() + s);
-                    DataLayer sky = light(level, LightLayer.SKY, at);
-                    // over the ground the engine keeps no layer: full daylight
-                    if (sky == null && s > top && level.dimensionType().hasSkyLight()) sky = new DataLayer(15);
-                    raw.invoke(world, new LevelChunkSection(SectionMarks.copy(live.getStates()), live.getBiomes()), at.x(), at.y(), at.z(), light(level, LightLayer.BLOCK, at), sky);
-                }
+            Object world = of.invoke((Level) level);
+            if (world == null) return;
+            int top = chunk.getHighestFilledSectionIndex();
+            for (int s = sections.nextSetBit(0); s >= 0; s = sections.nextSetBit(s + 1)) {
+                LevelChunkSection live = chunk.getSection(s);
+                SectionPos at = SectionPos.of(chunk.getPos(), chunk.getMinSection() + s);
+                DataLayer sky = light(level, LightLayer.SKY, at);
+                // over the ground the engine keeps no layer: full daylight
+                if (sky == null && s > top && level.dimensionType().hasSkyLight()) sky = new DataLayer(15);
+                raw.invoke(world, new LevelChunkSection(SectionMarks.copy(live.getStates()), live.getBiomes()), at.x(), at.y(), at.z(), light(level, LightLayer.BLOCK, at), sky);
             }
         } catch (LinkageError e) {
             broken = true;
             Incoming.LOG.warn("Voxy: rawIngest no longer matches ({}) — ruins show in its far picture only after a rejoin", e.toString());
         } catch (Exception e) {
-            Incoming.LOG.warn("Voxy: a changed chunk not put into its LODs", e);
+            Incoming.LOG.warn("Voxy: changed chunk {} not put into its LODs", chunk.getPos(), e);
         } catch (Throwable e) {
             throw HandleFailures.propagate(e);
         }
