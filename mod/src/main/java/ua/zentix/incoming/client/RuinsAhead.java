@@ -420,7 +420,8 @@ public final class RuinsAhead {
         }
     }
 
-    private static int[] changed(ClientLevel level, Twin t) {
+    /** What the ruins of a chunk change in each of its sections ({@link SectionMarks#bit}), against the world's own as it was when first asked. */
+    static int[] changed(ClientLevel level, Twin t) {
         if (t.changed != null) return t.changed;
         int[] masks = new int[t.sections.length];
         LevelChunk live = live(level, t);

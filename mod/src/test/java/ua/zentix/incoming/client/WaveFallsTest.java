@@ -44,7 +44,7 @@ class WaveFallsTest {
     @Test
     void blocksThatComeLaterFindRoom() {
         for (int kinds : new int[] {1, 2, 15, 16, 17, 32, 64, 128, 256}) {
-            LevelChunkSection twin = section(kinds), own = WaveFalls.ruined(twin, section(1));
+            LevelChunkSection twin = section(kinds), own = WaveFalls.ruined(twin, section(1).getBiomes());
             for (int i = 0; i < 300; i++) own.setBlockState(i & 15, 8 + (i >> 8), i >> 4 & 15, Block.stateById(2000 + i));
             for (int i = 0; i < 300; i++) {
                 assertEquals(Block.stateById(2000 + i), own.getBlockState(i & 15, 8 + (i >> 8), i >> 4 & 15), "from " + kinds);

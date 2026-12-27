@@ -18,17 +18,22 @@ import java.util.zip.InflaterInputStream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
@@ -44,7 +49,6 @@ import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
-import ua.zentix.incoming.nuclear.world.RuinPlan;
 
 /**
  * Houses break as the nuclear wave reaches them, near and far alike. While the missile flies, what each chunk loses (the world as it stands less its ruins,
@@ -99,8 +103,11 @@ public final class WaveFalls {
 
     private record Warned(BlockPos ground, Vec3 burst) {}
 
-    /** One chunk: its pieces, and what it is changed to. {@code far} is null near by. */
-    private record Part(int x, int z, @Nullable Cut cut, byte @Nullable [] far) {}
+    /** One chunk: its pieces, and what it is changed to: far away for Voxy, near by the sections that change. */
+    private record Part(int x, int z, @Nullable Cut cut, byte @Nullable [] far, @Nullable Ruins near) {}
+
+    /** The sections of a held chunk that change, made ready in the background: hundreds of chunks change in the first frames after a burst. */
+    private record Ruins(int[] changed, @Nullable LevelChunkSection[] sections) {}
 
     private static final class Standing {
         final Part part;
@@ -239,7 +246,7 @@ public final class WaveFalls {
         }
         if (System.nanoTime() - report > 5_000_000_000L && !EVENTS.isEmpty()) {
             report = System.nanoTime();
-            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}; {}", e.near, e.far, e.late, e.waiting.size(), TODO.size(), e.sweep);
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms; {}", e.near, e.far, e.late, e.waiting.size(), TODO.size(), ruined, ruining / 1_000_000, e.sweep);
         }
     }
 
@@ -267,8 +274,8 @@ public final class WaveFalls {
     }
 
     private static boolean change(ClientLevel level, Standing s) {
-        if (s.part.far == null) {
-            ruin(level, s.part.x, s.part.z);
+        if (s.part.near != null) {
+            ruin(level, s.part);
         } else {
             CUTTER.execute(() -> VoxyIngest.accept(new S2C.VoxyChunk(level.dimension().location(), s.part.x, s.part.z, inflate(s.part.far))));
         }
@@ -277,27 +284,34 @@ public final class WaveFalls {
     }
 
     /** The chunk as the server will send it in a moment: its blocks now, so that its finished sections are shown in this very frame. */
-    private static void ruin(ClientLevel level, int x, int z) {
-        RuinsAhead.Twin twin = RuinsAhead.twin(x, z);
-        LevelChunk chunk = level.getChunkSource().getChunk(x, z, false);
-        if (twin == null || chunk == null) return;
+    private static void ruin(ClientLevel level, Part p) {
+        LevelChunk chunk = level.getChunkSource().getChunk(p.x, p.z, false);
+        if (RuinsAhead.twin(p.x, p.z) == null || chunk == null) return;
+        long began = System.nanoTime();
         LevelChunkSection[] live = chunk.getSections();
-        SectionMarks.Shot before = SectionMarks.Shot.of(chunk);
-        for (int i = 0; i < live.length; i++) {
-            LevelChunkSection to = twin.chunk.getSection(i);
-            if (live[i].hasOnlyAir() && to.hasOnlyAir()) continue;
-            live[i] = ruined(to, live[i]);
-        }
+        for (int i = 0; i < live.length; i++) if (p.near.sections[i] != null) live[i] = p.near.sections[i];
         // the packet with these ruins finds nothing changed any more: Voxy is told from here
-        VoxyIngest.changed(chunk, before.changed(chunk));
+        VoxyIngest.changed(chunk, p.near.changed);
         RuinsAhead.arrived(chunk);
+        ruined++;
+        ruining += System.nanoTime() - began;
     }
 
-    /** A section of the client's own with the twin's blocks: more blocks are set in it later, so not vanilla's copy, whose palette grows the twin instead. */
-    static LevelChunkSection ruined(LevelChunkSection to, LevelChunkSection live) {
-        LevelChunkSection own = new LevelChunkSection(RuinPlan.copyStates(to.getStates()), live.getBiomes());
-        own.recalcBlockCounts();
-        return own;
+    /** For the log: chunks changed, and how long the frame thread took over them, ns. */
+    private static int ruined;
+    private static long ruining;
+
+    /** A section of the client's own with the twin's blocks: more blocks are set in it later, so not vanilla's copy, whose palette grows the twin instead. Any thread. */
+    static LevelChunkSection ruined(LevelChunkSection to, PalettedContainerRO<Holder<Biome>> biomes) {
+        return new LevelChunkSection(own(to.getStates()), biomes);
+    }
+
+    private static PalettedContainer<BlockState> own(PalettedContainer<BlockState> of) {
+        var data = of.data;
+        List<BlockState> kinds = new ArrayList<>();
+        // the palette of all states is one for everybody
+        if (data.storage().getBits() <= 8) for (int i = 0; i < data.palette().getSize(); i++) kinds.add(data.palette().valueFor(i));
+        return new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, PalettedContainer.Strategy.SECTION_STATES, data.configuration(), data.storage().copy(), kinds);
     }
 
     private static void prepare(ClientLevel level) {
@@ -317,7 +331,7 @@ public final class WaveFalls {
                 boolean seen = away < VoxyCells.shown();
                 CUTTER.execute(() -> {
                     try {
-                        e.cut.add(new Part(p.x(), p.z(), !seen ? null : far(level, voxy, p, coarse(e, away), away, e.at.burst), deflate(p.sections())));
+                        e.cut.add(new Part(p.x(), p.z(), !seen ? null : far(level, voxy, p, coarse(e, away), away, e.at.burst), deflate(p.sections()), null));
                     } catch (RuntimeException ex) {
                         Incoming.LOG.warn("Wave falls: far chunk {} {} goes without pieces", p.x(), p.z(), ex);
                     }
@@ -330,14 +344,20 @@ public final class WaveFalls {
                 continue;
             }
             e.near++;
-            Cells c = near(level, p.x(), p.z());
+            LevelChunk then = RuinsAhead.twin(p.x(), p.z()).chunk;
+            int[] changed = RuinsAhead.changed(level, RuinsAhead.twin(p.x(), p.z()));
+            Cells c = near(level, p.x(), p.z(), changed);
             if (c == null) continue;
             double away = away(p.x(), p.z());
+            List<PalettedContainerRO<Holder<Biome>>> biomes = new ArrayList<>();
+            for (LevelChunkSection own : level.getChunk(p.x(), p.z()).getSections()) biomes.add(own.getBiomes());
             CUTTER.execute(() -> {
                 try {
+                    LevelChunkSection[] ruins = new LevelChunkSection[changed.length];
+                    for (int i = 0; i < ruins.length; i++) if (changed[i] != 0) ruins[i] = ruined(then.getSection(i), biomes.get(i));
                     Cells of = c;
                     for (int i = coarse(e, away); i > 0; i--) of = of.coarser();
-                    e.cut.add(new Part(p.x(), p.z(), Cut.of(of, e.at.burst), null));
+                    e.cut.add(new Part(p.x(), p.z(), Cut.of(of, e.at.burst), null, new Ruins(changed, ruins)));
                 } catch (RuntimeException ex) {
                     Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);
                 }
@@ -363,14 +383,14 @@ public final class WaveFalls {
     }
 
     /** What a loaded chunk loses. */
-    private static @Nullable Cells near(ClientLevel level, int x, int z) {
+    private static @Nullable Cells near(ClientLevel level, int x, int z, int[] changed) {
         LevelChunk[] round = new LevelChunk[9];
         for (int i = 0; i < 9; i++) round[i] = level.getChunkSource().getChunk(x + i % 3 - 1, z + i / 3 - 1, false);
         LevelChunk live = round[4], then = RuinsAhead.twin(x, z).chunk;
         int min = level.getMinBuildHeight(), low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
         for (int s = 0; s < live.getSections().length; s++) {
             LevelChunkSection a = live.getSection(s), b = then.getSection(s);
-            if (a.hasOnlyAir() || SectionMarks.blocks(a.getStates(), b.getStates()) == 0) continue;
+            if (a.hasOnlyAir() || changed[s] == 0) continue;
             for (int i = 0; i < 4096; i++) {
                 if (!taken(a.getBlockState(i & 15, i >> 8, i >> 4 & 15), b.getBlockState(i & 15, i >> 8, i >> 4 & 15))) continue;
                 int y = min + s * 16 + (i >> 8);
