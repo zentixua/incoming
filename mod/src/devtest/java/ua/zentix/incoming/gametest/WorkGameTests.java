@@ -257,7 +257,7 @@ public final class WorkGameTests {
     /**
      * Order: two Shaheds in one tick; both detonate (rays, damage) during the impact tick, before block batches.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_order", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_order", skyAccess = true, manualOnly = true)
     public static void impactUnitsKeepOrder(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         buildTown(h);
@@ -359,7 +359,7 @@ public final class WorkGameTests {
      * a neighbor, stairs change shape, leaves change distance), but they remain the same blocks, selected by rays
      * and therefore removed.
      */
-    @GameTest(template = "range", timeoutTicks = 12000, batch = "work_connected", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "work_connected", skyAccess = true, manualOnly = true)
     public static void portionTakesReshapedNeighbours(GameTestHelper h) {
         // the site is shared with earlier batches: their collapse rubble (queued or still falling) would land in this blast
         whenSettled(h, 150, () -> portionTakesReshapedNeighboursOnSettled(h));
@@ -414,7 +414,7 @@ public final class WorkGameTests {
      * The wave reaching the body is its blast-wind throw or its damage: whether a hit body loses health is the injury
      * law's per-body fate ({@code BlastBody.fate}, from the body's random UUID), and a lucky pig lost nothing (local repro).
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_craft", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_craft", skyAccess = true, manualOnly = true)
     public static void craftBlocksGoRightAfterDamage(GameTestHelper h) {
         if (!ModList.get().isLoaded("sable")) {
             h.succeed();
@@ -686,7 +686,7 @@ public final class WorkGameTests {
      * at most 2/3 of the total allowance plus one work unit, and blackout runs its own work units; the whole tick
      * uses at most the total allowance plus one work unit per lane.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_lanes", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "work_lanes", skyAccess = true, manualOnly = true)
     public static void lanesShareTick(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();

@@ -65,7 +65,7 @@ public final class RuinGameTests {
      * 21×21 - concrete (the middle is further than the bypass of the supports: the support was not visible before the impact, it falls in a cascade from the edges). Not a block remains from the roofs of
      * .
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_hall", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_hall", skyAccess = true, manualOnly = true)
     public static void glassHallRoofFalls(GameTestHelper h) {
         BlockPos small = new BlockPos(50, 12, 13), big = new BlockPos(50, 12, 44);
         Detonation d = atPsi(h, new BlockPos(32, 12, 28), true, small.above(5), 2);
@@ -139,7 +139,7 @@ public final class RuinGameTests {
      * , the chunks that loaded this ticket do not take the ticket themselves - otherwise the loading would spread from the edge to the entire radius.
      *  Each chunk holding a ticket was full in memory even before the detonation.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_hold_spread", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_hold_spread", skyAccess = true, manualOnly = true)
     public static void edgeHoldDoesNotSpread(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -201,7 +201,7 @@ public final class RuinGameTests {
      *  breaks, and not onto several blocks): the core overturns, the tower collapses - no more than 5% of the blocks above the rubble,
      *  nothing hangs.
      */
-    @GameTest(template = "range", timeoutTicks = 80, batch = "nuke_wide_tower", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 80, batch = "nuke_wide_tower", skyAccess = true, manualOnly = true)
     public static void wideTowerWithCoreFalls(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos c = CENTER;
@@ -248,7 +248,7 @@ public final class RuinGameTests {
      * Pier on the lake 20×20 (water is large, not a swimming pool): fence posts in the water (there is water in the block), flooring made of boards over the
      *  water. At ~7 psi the pier collapses, the water blocks do not hang over the lake, nothing hangs in the air, the lake is still there.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_dock", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_dock", skyAccess = true, manualOnly = true)
     public static void dockOverLakeFalls(GameTestHelper h) {
         BlockPos lake = new BlockPos(40, 9, 22); // bottom - y = 8, water - 9...11
         for (BlockPos p : BlockPos.betweenClosed(lake, lake.offset(19, 2, 19))) h.setBlock(p, Blocks.WATER);
@@ -293,7 +293,7 @@ public final class RuinGameTests {
      * A pool on the roof of a brick house 7×7×8 at ~15 psi: the house collapses, the pool water (small) goes with it - not a single
      *  block of water above the void.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_roof_pool", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_roof_pool", skyAccess = true, manualOnly = true)
     public static void rooftopPoolDrainsWithHouse(GameTestHelper h) {
         BlockPos c = new BlockPos(44, 12, 29);
         for (int dx = 0; dx < 7; dx++) {
@@ -542,7 +542,7 @@ public final class RuinGameTests {
      *  (50 ms a tick) the runner decides whether the preparation's disk plans are ready by the detonation, and with them
      *  what the zone has to do.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_prep_border", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_prep_border", skyAccess = true, manualOnly = true)
     public static void wallOnPrepTileBorderFalls(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // border of squares along x: chunk cx ≡ 0 (mod 5), the house is in it, the wall is in the last column of the chunk cx − 1

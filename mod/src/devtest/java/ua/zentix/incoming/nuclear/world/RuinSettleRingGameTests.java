@@ -43,7 +43,7 @@ public final class RuinSettleRingGameTests {
      * room the pass still loads and finishes, and above {@link NuclearWorld#KEPT_CAP} the oldest are dropped. Counted
      * as working memory they leave no room, admission stays at zero, and nothing that would free them can load.
      */
-    @GameTest(template = "range", batch = "nuke_settle_kept", timeoutTicks = 600, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_kept", timeoutTicks = 600, skyAccess = true, manualOnly = true)
     public static void keptOldBlocksNeverCloseAdmission(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -133,7 +133,7 @@ public final class RuinSettleRingGameTests {
      * and once both are done neither context keeps old blocks (the field is surrounded by chunks never saved: no plan
      * will ever read them).
      */
-    @GameTest(template = "range", batch = "nuke_settle_overlap", timeoutTicks = 4000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_overlap", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
     public static void overlappingZonesKeepNoOldBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
@@ -149,7 +149,7 @@ public final class RuinSettleRingGameTests {
      * A pass resumed after a restart: the chunks behind its cursor were settled before (scar on disk) and are never
      * visited again, so the chunks applied next to them keep no old blocks once the pass is done.
      */
-    @GameTest(template = "range", batch = "nuke_settle_resume", timeoutTicks = 4000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_resume", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
     public static void resumedPassKeepsNothingAlongItsRestartRing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));

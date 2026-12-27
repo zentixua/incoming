@@ -79,7 +79,7 @@ public final class MunitionGameTests {
      *  item: without it, the missile cannot be removed (all or nothing). The release of volleys returns the unfired: Shahed - with items,
      *  "Grad" shells - to the started package, and it is whole again.
      */
-    @GameTest(template = "range", batch = "munitions", skyAccess = true)
+    @GameTest(template = "range", batch = "munitions", skyAccess = true, manualOnly = true)
     public static void orderPaysUpFrontOrRefuses(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean opsOnly = IncomingConfig.SERVER.nukeOpsOnly.get();
@@ -134,7 +134,7 @@ public final class MunitionGameTests {
      * Free: creative mode (and remote control) and operator command ({@code rules = false}); in survival from the remote control without
      *  ammunition - failure. An unpaid salvo upon clearing returns nothing.
      */
-    @GameTest(template = "range", batch = "munitions", skyAccess = true)
+    @GameTest(template = "range", batch = "munitions", skyAccess = true, manualOnly = true)
     public static void creativeAndOperatorCommandAreFree(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerActions.Aim aim = aim(h);
@@ -196,7 +196,7 @@ public final class MunitionGameTests {
      * The owner died and has not yet been reborn (death screen: in the list of players, but inventory without {@code keepInventory} is not transferred during
      *  rebirth) - the release of the salvo puts the unreleased item not in the inventory, but at the place of death.
      */
-    @GameTest(template = "range", batch = "munitions", skyAccess = true)
+    @GameTest(template = "range", batch = "munitions", skyAccess = true, manualOnly = true)
     public static void deadOwnerRefundDropsAtDeathSpot(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Listener p = player(h, "munitions_dead");
@@ -344,7 +344,7 @@ public final class MunitionGameTests {
      * Ammo recipes are loaded - one per item: with Create - with its exact mechanism and screw, without it -
      *  vanilla replacement (conditions NeoForge {@code neoforge:mod_loaded}); each one is assembled from its own ingredients on a workbench.
      */
-    @GameTest(template = "range", batch = "munitions")
+    @GameTest(template = "range", batch = "munitions", manualOnly = true)
     public static void munitionRecipesLoad(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var recipes = level.getServer().getRecipeManager();

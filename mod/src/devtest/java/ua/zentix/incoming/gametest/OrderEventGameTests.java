@@ -78,7 +78,7 @@ public final class OrderEventGameTests {
      * line shown to the player. Without the veto the same salvo is Accepted (paid upfront, 3 rounds); cancelling it before
      * any launch ends each of the 3 rounds once as recalled, unreleased and refunded, with the order's round ids.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "order_veto", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "order_veto", skyAccess = true, manualOnly = true)
     public static void secondListenerVetoesBeforePayment(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MunitionGameTests.Listener p = MunitionGameTests.player(h, "order_veto");
@@ -236,7 +236,7 @@ public final class OrderEventGameTests {
      * off-world flight and was parked off-world once more in flight (a copy loaded from its save): the old entity's removal
      * ends nothing.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "order_projectile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "order_projectile", skyAccess = true, manualOnly = true)
     public static void roundIdSurvivesOffWorldFlightAndEndsOnce(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         String who = "order_projectile";
@@ -313,7 +313,7 @@ public final class OrderEventGameTests {
      * carries the round through the boost, after burnout and through a save and load of the strike (a restart); at the
      * burst, NuclearDetonationEvent with the order, round and tag, then one Ended(IMPACT) of the yield.
      */
-    @GameTest(template = "runway", timeoutTicks = 1400, batch = "order_icbm", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 1400, batch = "order_icbm", skyAccess = true, manualOnly = true)
     public static void taggedIcbmKeepsItsRoundToTheBurst(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         int flight = IncomingConfig.SERVER.nukeFlightTime.get();
@@ -388,7 +388,7 @@ public final class OrderEventGameTests {
      * {@code nuke now} at a spot whose chunk is not loaded: the order is Accepted and its round Released at once, but ends
      * only at the burst, once the ground is ready; the detonation event comes first.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "order_nuke_now", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "order_nuke_now", skyAccess = true, manualOnly = true)
     public static void nukeNowWaitingForItsChunkEndsAtTheBurst(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean enabled = IncomingConfig.SERVER.nukeEnabled.get();

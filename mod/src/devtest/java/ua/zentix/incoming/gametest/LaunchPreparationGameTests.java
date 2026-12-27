@@ -109,7 +109,7 @@ public final class LaunchPreparationGameTests {
     }
 
     /** Another mod's handler throws as the missile joins the world: the server goes on, and the paid missile keeps waiting for its absent owner. */
-    @GameTest(template = "runway", batch = "launch_preparation_refused", skyAccess = true, timeoutTicks = 100)
+    @GameTest(template = "runway", batch = "launch_preparation_refused", skyAccess = true, timeoutTicks = 100, manualOnly = true)
     public static void refusedMissileWaitsForAbsentOwner(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);

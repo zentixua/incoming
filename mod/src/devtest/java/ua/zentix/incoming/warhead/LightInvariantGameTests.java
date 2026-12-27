@@ -47,7 +47,7 @@ public final class LightInvariantGameTests {
         for (String path : List.of("setblock", "edge_flags", "ruins", "ruins_dark_snapshot", "ruins_pending_dark",
                 "blackout", "restore", "fragments", "staged", "crater_falls", "packets")) {
             tests.add(new TestFunction("light_invariant_" + path, "light_invariant." + path, "incoming:range", Rotation.NONE,
-                    1200, 0, true, false, 1, 1, true, h -> loaded(h, path)));
+                    1200, 0, true, true, 1, 1, true, h -> loaded(h, path)));
         }
         return tests;
     }

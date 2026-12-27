@@ -34,7 +34,7 @@ import java.util.function.Consumer;
 public final class OrderDimensionGameTests {
     private OrderDimensionGameTests() {}
 
-    @GameTest(template = "range", batch = "order_probe_dimension", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_dimension", skyAccess = true, manualOnly = true)
     public static void transferredRoundStillEndsAfterItsRelease(GameTestHelper h) {
         ServerLevel earlier = h.getLevel();
         ServerLevel later = earlier.getServer().getLevel(Level.NETHER);
@@ -71,7 +71,7 @@ public final class OrderDimensionGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "order_probe_dimension_answer", skyAccess = true)
+    @GameTest(template = "range", batch = "order_probe_dimension_answer", skyAccess = true, manualOnly = true)
     public static void crossDimensionCallbackGetsItsAnswerInTheSameTick(GameTestHelper h) {
         ServerLevel earlier = h.getLevel();
         ServerLevel later = earlier.getServer().getLevel(Level.NETHER);

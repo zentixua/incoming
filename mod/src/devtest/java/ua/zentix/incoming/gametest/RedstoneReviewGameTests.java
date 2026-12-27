@@ -39,7 +39,7 @@ import ua.zentix.incoming.util.Terrain;
 public final class RedstoneReviewGameTests {
     private RedstoneReviewGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 600, batch = "redstone_review_substation_dust_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 600, batch = "redstone_review_substation_dust_edge", skyAccess = true, manualOnly = true)
     public static void substationDustDoesNotLoadAnUnreadyChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -73,7 +73,7 @@ public final class RedstoneReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 600, batch = "redstone_review_substation_stale_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 600, batch = "redstone_review_substation_stale_edge", skyAccess = true, manualOnly = true)
     public static void loadedSubstationUpdatesWithUnreadyChunkAcrossItsBorder(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -112,7 +112,7 @@ public final class RedstoneReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 600, batch = "redstone_review_sam_dust_edge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 600, batch = "redstone_review_sam_dust_edge", skyAccess = true, manualOnly = true)
     public static void samDustDoesNotLoadBeyondTheFullChunkHalo(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos chunk = remote(h);
@@ -148,7 +148,7 @@ public final class RedstoneReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", batch = "redstone_review_substation_destroyed_placement", skyAccess = true)
+    @GameTest(template = "range", batch = "redstone_review_substation_destroyed_placement", skyAccess = true, manualOnly = true)
     public static void placementInDestroyedDistrictDoesNotPrimeTnt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -170,7 +170,7 @@ public final class RedstoneReviewGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "redstone_review_substation_observer", skyAccess = true)
+    @GameTest(template = "range", batch = "redstone_review_substation_observer", skyAccess = true, manualOnly = true)
     public static void observerSeesSubstationKnockout(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -194,7 +194,7 @@ public final class RedstoneReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "runway", timeoutTicks = 200, batch = "redstone_review_sam_observer", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 200, batch = "redstone_review_sam_observer", skyAccess = true, manualOnly = true)
     public static void observerSeesSamAlarmEdge(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos sam = SamGameTests.SAM;
@@ -214,7 +214,7 @@ public final class RedstoneReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "runway", timeoutTicks = 100, batch = "redstone_review_damage_removal", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 100, batch = "redstone_review_damage_removal", skyAccess = true, manualOnly = true)
     public static void damageRemovingSignalSourcesDepowersSurvivingDust(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -248,7 +248,7 @@ public final class RedstoneReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 1500, batch = "redstone_review_substation_lamp", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1500, batch = "redstone_review_substation_lamp", skyAccess = true, manualOnly = true)
     public static void blackoutLampObeysDistrictAndResamplesSubstationOnRestore(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         GridGameTests.quiet(level);

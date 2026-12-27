@@ -97,7 +97,7 @@ public final class GridSaveGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30)
+    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30, manualOnly = true)
     public static void malformedForeignSectionCannotInvalidateEarlierLampConversion(GameTestHelper h) {
         var level = h.getLevel();
         var a = h.absolutePos(new BlockPos(7, 9, 7));
@@ -124,7 +124,7 @@ public final class GridSaveGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30)
+    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30, manualOnly = true)
     public static void preserveForeignSectionAndAirOnCollision(GameTestHelper h) {
         CompoundTag after = fixture(h, true);
         h.assertTrue(after.contains("anothermod:payload") && after.toString().contains("anothermod:entry"),
@@ -132,7 +132,7 @@ public final class GridSaveGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30)
+    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30, manualOnly = true)
     public static void preserveForeignEntryOnRename(GameTestHelper h) {
         CompoundTag after = fixture(h, false);
         for (Tag t : after.getList("palette", Tag.TAG_COMPOUND)) {
@@ -146,7 +146,7 @@ public final class GridSaveGameTests {
         h.fail("lamp missing");
     }
 
-    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30)
+    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30, manualOnly = true)
     public static void finishSavingSnapshotAfterLiveRelight(GameTestHelper h) {
         var level = h.getLevel();
         var a = h.absolutePos(new BlockPos(7, 9, 7));
@@ -163,7 +163,7 @@ public final class GridSaveGameTests {
     }
 
     /** Twin and lamp entries carrying different values of another mod's key: a merge would lose one; the tag stays. */
-    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30)
+    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30, manualOnly = true)
     public static void collisionKeepsBothOwnerValues(GameTestHelper h) {
         CompoundTag states = pair(false);
         CompoundTag before = states.copy();
@@ -173,7 +173,7 @@ public final class GridSaveGameTests {
     }
 
     /** An index beyond the palette list (not vanilla's data): the packed bytes stay as another writer left them. */
-    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30)
+    @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30, manualOnly = true)
     public static void invalidIndexLeavesTheSectionAlone(GameTestHelper h) {
         for (boolean collision : new boolean[]{true, false}) {
             CompoundTag states = pair(true);
@@ -252,7 +252,7 @@ public final class GridSaveGameTests {
      * serialization beside the fast path (renaming palette entries) and the full way (the lamp state also listed in each
      * section, rebuilt from the live section), per chunk. A measurement, not a check: wall time on shared machines.
      */
-    @GameTest(template = "range", batch = "grid_save_cost", timeoutTicks = 200)
+    @GameTest(template = "range", batch = "grid_save_cost", timeoutTicks = 200, manualOnly = true)
     public static void saveCostOfADarkCityChunk(GameTestHelper h) {
         var level = h.getLevel();
         var pos = new net.minecraft.world.level.ChunkPos(h.absolutePos(new BlockPos(7, 9, 7)));

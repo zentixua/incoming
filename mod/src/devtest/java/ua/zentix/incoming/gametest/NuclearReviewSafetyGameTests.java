@@ -91,7 +91,7 @@ public final class NuclearReviewSafetyGameTests {
         return NuclearEvents.get(p.serverLevel()).scheduled().stream().filter(s -> s.owner().filter(p.getUUID()::equals).isPresent()).count();
     }
 
-    @GameTest(template = "range", batch = "nuclear_review_abort", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_abort", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void globalNuclearAbortInvalidatesAnAlreadyHeldReview(GameTestHelper h) {
         setup(h);
         Watcher watcher = Watcher.at(h);
@@ -111,7 +111,7 @@ public final class NuclearReviewSafetyGameTests {
         });
     }
 
-    @GameTest(template = "range", batch = "nuclear_review_death", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_death", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void actualDeathWithRetainedInventoryInvalidatesBeforeRespawn(GameTestHelper h) {
         setup(h);
         var level = h.getLevel();
@@ -143,7 +143,7 @@ public final class NuclearReviewSafetyGameTests {
 
     private record Excluded(Watcher viewer, Watcher target, boolean rules, boolean spectator) {}
 
-    @GameTest(template = "range", batch = "nuclear_review_disclosure", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_disclosure", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void unpaidReviewsSendNoCoordinatesForExcludedPlayers(GameTestHelper h) {
         setup(h);
         List<Excluded> cases = new ArrayList<>();
@@ -179,7 +179,7 @@ public final class NuclearReviewSafetyGameTests {
         });
     }
 
-    @GameTest(template = "range", batch = "nuclear_review_last_seen", skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_last_seen", skyAccess = true, manualOnly = true)
     public static void unseenHostileReviewUsesOnlyTheRememberedPositionEvenForAFreshContact(GameTestHelper h) {
         setup(h);
         IncomingConfig.SERVER.sightRules.set(true);
@@ -204,7 +204,7 @@ public final class NuclearReviewSafetyGameTests {
                 : Optional.empty(), Optional.empty(), Waypoints.NONE, Optional.empty());
     }
 
-    @GameTest(template = "range", batch = "nuclear_review_entity_disclosure", timeoutTicks = 80, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_entity_disclosure", timeoutTicks = 80, skyAccess = true, manualOnly = true)
     public static void entityHintsAndCrosshairsDoNotDiscloseInvisiblePlayersOrRiders(GameTestHelper h) {
         setup(h);
         var level = h.getLevel();

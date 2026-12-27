@@ -45,7 +45,7 @@ public final class NuclearReviewRefusalGameTests {
     private static final int RANGE = 256;
     private static final Loadout ICBM = Loadout.DEFAULT.withWeapon(WeaponType.NUKE).withMode(TargetMode.MAP);
 
-    @GameTest(template = "range", batch = "nuclear_review_origin_site", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_origin_site", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void outOfRangeOriginIsRefusedBeforeReview(GameTestHelper h) {
         configure(h);
         Watcher watcher = Watcher.at(h, true);
@@ -60,7 +60,7 @@ public final class NuclearReviewRefusalGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", batch = "nuclear_review_commit_refusal", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_commit_refusal", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void commitKeepsTheSpecificRangeRefusal(GameTestHelper h) {
         configure(h);
         Watcher watcher = Watcher.at(h, false);

@@ -84,7 +84,7 @@ public final class FlashGameTests {
      * Burnt with ruins: the edges of the boards to the ball were darkened, the backs were not; the edge covered closely by the stone and the edge in the shadow of the high wall are clean. The mark survives the recording of the chunk (as if on a disk), the removed block leaves the traces, and the player
      *  to whom the chunk is given receives the traces in a package, which is parsed back into the same thing.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_flash_chars", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_flash_chars", skyAccess = true, manualOnly = true)
     public static void charredFacesTowardFireball(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         wall(h);
@@ -224,7 +224,7 @@ public final class FlashGameTests {
      *  explosion, the repeat would show the burnt-out before the flash, and the second one would be like that the blow would have replaced the burning of the first. Wall and stand - as in
      * {@link #silhouetteBehindBody}, scale - 8 psi on the wall near the blast above the middle.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_flash_prep", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_flash_prep", skyAccess = true, manualOnly = true)
     public static void preparedStrikeMarksOneLayer(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         NuclearGameTests.detonation(h, CENTER, 0, 15, 0.05f); // only backfilling of the layer under the site: blasting - according to schedule

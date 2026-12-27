@@ -756,7 +756,7 @@ public final class ScorchGameTests {
      *  the wall, which was then demolished by a wave), the stages of the biome - no weaker than the layer. A chunk whose ruins are
      *  forgotten (after an idle time, a restart) gets them by a new plan, and nothing new is lit.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_unflash", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_unflash", skyAccess = true, manualOnly = true)
     public static void ruinsOverFlashWithoutShots(GameTestHelper h) {
         Burning.allow(h);
         ServerLevel level = h.getLevel();

@@ -53,7 +53,7 @@ public final class LateLightGameTests {
         List<TestFunction> result = new ArrayList<>();
         for (String path : PATHS) {
             result.add(new TestFunction("light_late_" + path, "light_late." + path, "incoming:range", Rotation.NONE,
-                    1600, 0, true, false, 1, 1, true, h -> run(h, path)));
+                    1600, 0, true, true, 1, 1, true, h -> run(h, path)));
         }
         return result;
     }

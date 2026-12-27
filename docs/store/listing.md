@@ -135,7 +135,7 @@ disabled without its token; `draft` requires Modrinth, and every mode requires a
 
 The version input selects an existing GitHub release without `v`; empty means latest. The release and jar uploader
 must be GitHub Actions, and the resolved tag commit must match the release's pinned target SHA. A completed,
-successful `build.yml` release dispatch for that exact commit must have successful `Итог` and `Релиз` jobs. The
+successful `release.yml` run for that exact commit must have a successful `Релиз` job. The
 publication and asset-upload timestamps must fall within that release job. The downloaded jar must match its release
 SHA256 digest, embedded version and the jar inside that run's `incoming-jar` artifact; the artifact archive digest
 and run/commit association are also checked. Hand-made releases, replaced jars, moved tags, and missing or expired

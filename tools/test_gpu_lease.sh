@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPU lease checks (CI, "Остановка проверок"): one session holds the GPU; another is refused with its owner and
+# GPU lease checks (by hand): one session holds the GPU; another is refused with its owner and
 # start time, or waits with --wait; the owner reacquires without waiting; abandoned leases expire; another session cannot
 # renew or release it; owner comes from the tree; laptop_job.sh --gpu and sandbox.sh start from another session refuse before
 # starting anything; jobs without GPU take no lease; a client without a lock (pre-lease script) also means a busy

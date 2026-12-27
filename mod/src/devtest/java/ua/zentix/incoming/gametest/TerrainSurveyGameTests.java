@@ -91,7 +91,7 @@ public final class TerrainSurveyGameTests {
      * post-column height exactly matches the saved chunk heightmap; neighboring column has its own surface;
      * the first query has no answer within that tick. The query does not load the chunk.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "survey_disk", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "survey_disk", skyAccess = true, manualOnly = true)
     public static void diskHeightOfUnloadedChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos c = new ChunkPos(Site.DISK.at(h));
@@ -155,7 +155,7 @@ public final class TerrainSurveyGameTests {
     }
 
     /** Beyond a gap in ready chunks, the Nether ceiling must not become a heightmap obstacle. */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "survey_nether_gap", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "survey_nether_gap", skyAccess = true, manualOnly = true)
     public static void netherCeilingBeyondUnreadyGapDoesNotBlockSightline(GameTestHelper h) {
         ServerLevel nether = h.getLevel().getServer().getLevel(Level.NETHER);
         h.assertTrue(nether != null, "no Nether");
@@ -325,7 +325,7 @@ public final class TerrainSurveyGameTests {
      * target, through the hill. Now it sees disk terrain, clears the ridge with margin and dives behind it: explosion
      * at the target. Flight runs at game speed: disk answers arrive between ticks, as on a server.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "survey_missile_hill", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "survey_missile_hill", skyAccess = true, manualOnly = true)
     public static void missileDivesOverHillFromDisk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos aimChunk = new ChunkPos(Site.HILL.at(h));

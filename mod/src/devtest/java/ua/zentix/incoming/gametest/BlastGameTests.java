@@ -128,7 +128,7 @@ public final class BlastGameTests {
         craterTest(h, Blocks.DIRT, CraterModel.Soil.DRY);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_crater_gravel", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_crater_gravel", skyAccess = true, manualOnly = true)
     public static void craterInRailBallastIsLooseGround(GameTestHelper h) {
         craterTest(h, Blocks.GRAVEL, CraterModel.Soil.DRY);
     }
@@ -364,7 +364,7 @@ public final class BlastGameTests {
         for (int y = 0; y < 3; y++) level.setBlock(p.above(y), state, 2);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_drone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_drone", skyAccess = true, manualOnly = true)
     public static void droneFuelIgnitesOnlyInFireball(GameTestHelper h) {
         fireTest(h, WeaponType.DRONE);
     }

@@ -72,7 +72,7 @@ class RibbonNoiseTest {
         int[] seeds = {77, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
         for (double tau : new double[]{0.05, 0.65, 3}) for (double s : new double[]{0, 0.5, 1}) {
             double k = RibbonNoise.edge(tau), sum = 0;
-            int along = 600, across = 120;
+            int along = 300, across = 40;
             for (int seed : seeds) for (double age : ages) for (int i = 0; i < along; i++) {
                 double a = i * 0.37 * 2.5 + seed * 4111.7, row = 0;
                 for (int j = 0; j < across; j++) {

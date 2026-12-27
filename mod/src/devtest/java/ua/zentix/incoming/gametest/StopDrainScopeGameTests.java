@@ -21,7 +21,7 @@ public final class StopDrainScopeGameTests {
     private StopDrainScopeGameTests() {}
 
     /** A busy vanilla/other-mod load alone must not make Incoming poll tasks or wait at shutdown. */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "stop_drain_scope", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "stop_drain_scope", skyAccess = true, manualOnly = true)
     public static void unrelatedGenerationIsNotDrained(GameTestHelper h) {
         var level = h.getLevel().getServer().getLevel(Level.END);
         h.assertTrue(level != null, "no End");

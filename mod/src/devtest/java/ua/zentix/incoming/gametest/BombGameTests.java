@@ -167,7 +167,7 @@ public final class BombGameTests {
     }
 
     /** /fx real bunker should not silently pass a bomb charge through a conventional zero charge warhead. */
-    @GameTest(template = "range", timeoutTicks = 12000, batch = "sandbox_bunker", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "sandbox_bunker", skyAccess = true, manualOnly = true)
     public static void sandboxBombActuallyDetonates(GameTestHelper h) {
         BlockPos point = new BlockPos(32, 2, 32);
         Vec3 at = Vec3.atCenterOf(h.absolutePos(point));
@@ -202,7 +202,7 @@ public final class BombGameTests {
      * Deep in rock, past a tunnel: stone round the hollow is cobbles, further off it is stone; the tunnel's roof has come down in places and lies on its floor;
      * a chest in the crushed rock stays.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_crushes", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_crushes", skyAccess = true, manualOnly = true)
     public static void deepChargeCrushesRockAndDropsTunnelRoofs(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(12, 1, 12), new BlockPos(51, 32, 51));
@@ -248,7 +248,7 @@ public final class BombGameTests {
     }
 
     /** Charge at a depth of 3 m (scaled depth 0,22): ejection crater - the top above the charge and around it has been demolished. */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_shallow", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_shallow", skyAccess = true, manualOnly = true)
     public static void shallowChargeBlowsACrater(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 22, 47));

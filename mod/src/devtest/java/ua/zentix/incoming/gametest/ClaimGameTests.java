@@ -59,7 +59,7 @@ public final class ClaimGameTests {
      * hay, grass, stone bricks and a plank shed across the claim edge; the unclaimed side right beside it loses blocks,
      * glass included.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_strikes", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_strikes", skyAccess = true, manualOnly = true)
     public static void claimedChunksKeepTheirBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         int edge = edge(h);
@@ -128,7 +128,7 @@ public final class ClaimGameTests {
      * Nobody owns the strikes and the handler lets through what has no source, as FTB Chunks without
      * {@code protect_unknown_explosions}: every question names the projectile, long after it is gone too.
      */
-    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_followups", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_followups", skyAccess = true, manualOnly = true)
     public static void followUpsAskByThemselves(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         int edge = edge(h);

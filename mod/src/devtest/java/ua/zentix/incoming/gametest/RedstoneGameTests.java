@@ -173,7 +173,7 @@ public final class RedstoneGameTests {
      * its leaving, while it still flies. A second one flies in from beyond the range: no signal until it crosses into it,
      * then on within one sweep. Toward +Z, high enough to clear the platform wall.
      */
-    @GameTest(template = "runway", timeoutTicks = 600, batch = "redstone_sam_range", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "redstone_sam_range", skyAccess = true, manualOnly = true)
     public static void samSignalFollowsRadarRange(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         SamGameTests.air(h, 1, 600);
@@ -291,7 +291,7 @@ public final class RedstoneGameTests {
      * few clock ticks away: back on by time, within the once-a-second sync. A blackout of its area by command does not
      * knock it out: it stays on in a dark district. A nuclear outage over it: off on that tick; a command restore turns it on.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "redstone_substation", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "redstone_substation", skyAccess = true, manualOnly = true)
     public static void substationSignalFollowsGrid(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         GridGameTests.quiet(level);

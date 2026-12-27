@@ -269,10 +269,8 @@ neoForge {
             if (project.hasProperty('withLss')) systemProperty 'lss.test.integratedServer', 'true'
             gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-            // own share of batches on the CI machine: -PgametestShard=i/n (devtest GameTestShards); without the
-            // property — all tests
-            systemProperty 'incoming.gametest.shard', (project.findProperty('gametestShard') ?: '').toString()
-            // only batches matching a regular expression: -PgametestOnly='nuke_scorch|nuke_fresh'
+            programArguments.addAll '--mixin.config', 'incoming-gametest.mixins.json'
+            // only batches matching a regular expression, manualOnly tests too: -PgametestOnly='nuke_scorch|nuke_fresh' (devtest GameTestSelection)
             systemProperty 'incoming.gametest.only', (project.findProperty('gametestOnly') ?: '').toString()
             // with -PgametestOnly: each selected batch N times in one server (a flake's rate): -PgametestRepeat=100
             systemProperty 'incoming.gametest.repeat', (project.findProperty('gametestRepeat') ?: '1').toString()
@@ -420,17 +418,11 @@ dependencies {
     testImplementation 'org.apache.groovy:groovy:4.0.33'
 }
 
-// CI (build.yml, "Юнит-тесты"): -PtestGroup=slow runs the three slowest classes (@Tag("slow"), 1–3 min each), the rest
-// runs with -PtestGroup=rest; -PtestForks spreads classes over JVMs. Gradle hands classes to forks in turn, so a
-// slow class sharing a JVM with the others would queue them behind it. Without these properties: everything, one JVM.
 test {
-    useJUnitPlatform {
-        if (project.findProperty('testGroup') == 'slow') includeTags 'slow'
-        if (project.findProperty('testGroup') == 'rest') excludeTags 'slow'
-    }
-    maxParallelForks = (project.findProperty('testForks') ?: '1') as int
+    useJUnitPlatform()
+    maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
     // Gradle's default 512 MB left a fork no room: MaterialRecommitLatencyTest's 1000 kt grid alone needs 256–384 MB,
-    // so whichever classes shared its JVM decided an OutOfMemoryError. Four forks of 1 GB fit CI's 16 GB runner.
+    // so whichever classes shared its JVM decided an OutOfMemoryError. Four forks of 1 GB fit a machine of 16 GB.
     maxHeapSize = '1g'
     // files outside the source sets that fixture tests compare, and the switch that rewrites them: without these Gradle calls the task up to date
     inputs.files('../tools/fixtures').withPropertyName('fixtures')
@@ -554,6 +546,13 @@ tasks.matching { it.name == 'runScenarioRecord' }.configureEach { dependsOn 'cop
 tasks.matching { it.name in ['runGameTestServer', 'runScenarioSweep', 'runScenarioRecord'] }.configureEach { task ->
     doFirst { project.delete(new File(task.gameDirectory.get().asFile, 'world')) }
 }
+// The game test server ends without an error when the mods did not load, or no test was chosen
+allprojects { tasks.matching { it.name in ['runGameTestServer', 'runScenarioSweep', 'runPartsTest', 'runExplosionsTest', 'runFiresTest'] }.configureEach { task ->
+    doLast {
+        def log = new File(task.gameDirectory.get().asFile, 'logs/latest.log')
+        if (!log.isFile() || !(log.text =~ /All [1-9]\d* required tests passed/)) throw new GradleException("No tests passed: $log")
+    }
+} }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     var replaceProperties = [

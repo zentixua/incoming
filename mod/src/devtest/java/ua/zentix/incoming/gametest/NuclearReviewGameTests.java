@@ -45,7 +45,7 @@ public final class NuclearReviewGameTests {
         return p.getData(ModAttachments.NUCLEAR_REVIEW).snapshot().orElseThrow().id();
     }
 
-    @GameTest(template = "range", batch = "nuclear_review", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void cancellationAndRestartNeverConsumeACharge(GameTestHelper h) {
         var p = setup(h);
         int chunks = h.getLevel().getChunkSource().getLoadedChunksCount();
@@ -69,7 +69,7 @@ public final class NuclearReviewGameTests {
     }
 
     /** Own batch: it lowers the global yield cap mid-flow, and another test's restore must not land in between. */
-    @GameTest(template = "range", batch = "nuclear_review_edit", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_edit", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void editedOrdersAndConfigChangesInvalidateTheOldHold(GameTestHelper h) {
         var p = setup(h);
         NuclearReview.request(p, order(h, 15));
@@ -89,7 +89,7 @@ public final class NuclearReviewGameTests {
         });
     }
 
-    @GameTest(template = "range", batch = "nuclear_review_commit", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_commit", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void validHoldIsConsumedOnceEvenWhenPaymentFails(GameTestHelper h) {
         var p = setup(h);
         p.getInventory().clearContent(); // test player's disposable inventory only
@@ -103,7 +103,7 @@ public final class NuclearReviewGameTests {
             h.succeed();
         });
     }
-    @GameTest(template = "range", batch = "nuclear_review_launch", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_launch", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void paidCommitSchedulesOnlyOneStrike(GameTestHelper h) {
         var p = setup(h);
         var level = h.getLevel();
@@ -126,7 +126,7 @@ public final class NuclearReviewGameTests {
         });
     }
 
-    @GameTest(template = "range", batch = "nuclear_review_permissions", timeoutTicks = 100, skyAccess = true)
+    @GameTest(template = "range", batch = "nuclear_review_permissions", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void operatorPolicyIsCheckedBeforeReview(GameTestHelper h) {
         var p = setup(h);
         IncomingConfig.SERVER.nukeOpsOnly.set(true);

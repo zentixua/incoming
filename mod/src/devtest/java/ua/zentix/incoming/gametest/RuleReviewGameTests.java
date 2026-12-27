@@ -38,7 +38,7 @@ public final class RuleReviewGameTests {
 
     private RuleReviewGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 600, batch = "rule_review_bomber_wreck", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 600, batch = "rule_review_bomber_wreck", skyAccess = true, manualOnly = true)
     public static void bomberWreckAfterReleaseKeepsTheOrderRules(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         List<ModConfigSpec.BooleanValue> arena = List.of(IncomingConfig.SERVER.blockDamage, IncomingConfig.SERVER.shatterGlass,

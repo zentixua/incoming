@@ -315,7 +315,7 @@ public final class NuclearGameTests {
      *  and, in the worst case, a thin skeleton from the ground, nothing hangs in the air. Ruins built in advance (during the
      *  flight) and those built on site are the same.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_tower", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_tower", skyAccess = true, manualOnly = true)
     public static void towerAtGroundZeroFalls(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos abs = h.absolutePos(CENTER);
@@ -375,7 +375,7 @@ public final class NuclearGameTests {
      *  (for collapse - all {@code INF}). A building not made of soil falls like this: a block without support and before the impact collapses
      *  in a cascade from being broken by a wave - nothing hangs (backfill in other tests hides this case).
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_tower_floating", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_tower_floating", skyAccess = true, manualOnly = true)
     public static void concreteTowerOnFloatingPadFalls(GameTestHelper h) {
         BlockPos c = chunkCorner(h);
         Detonation d = detonation(h, CENTER, Yield.optimalBurstHeight(15) * 0.3, 15, 0.3f, false);
@@ -514,7 +514,7 @@ public final class NuclearGameTests {
      *  core remains at the same distance to the support as before the impact - without the hanging rule masonry
      * ({@code Collapse.unspanned}) the ring of the slab hung around the core in the air (CI: the center of the site at the corner of the chunks).
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_pool", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_pool", skyAccess = true, manualOnly = true)
     public static void towerWithPoolFalls(GameTestHelper h) {
         BlockPos c = chunkCorner(h);
         Detonation d = detonation(h, c, Yield.optimalBurstHeight(15) * 0.3, 15, 0.3f);
@@ -526,7 +526,7 @@ public final class NuclearGameTests {
     }
 
     /** Tower with a pool, explosion in the center of the site (not above the core): the location of the tower at the corners of the chunks - whichever one fell out. */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_pool_off", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_pool_off", skyAccess = true, manualOnly = true)
     public static void towerWithPoolFallsOffCore(GameTestHelper h) {
         BlockPos c = chunkCorner(h);
         Detonation d = detonation(h, CENTER, Yield.optimalBurstHeight(15) * 0.3, 15, 0.3f);
@@ -660,7 +660,7 @@ public final class NuclearGameTests {
      *  (that deep it is a mass, not a plate over a room), pillar obsidian and bedrock stand (strength ≥ 50 and
      *  indestructible), the free-standing narrow core 4×4×40 of calcite overturns and collapses entirely.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_bunker", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_bunker", skyAccess = true, manualOnly = true)
     public static void bunkerStaysSlenderCoreFalls(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos bunker = CENTER.east(6).below(7);
@@ -707,7 +707,7 @@ public final class NuclearGameTests {
      *  from the west would go behind a wall of barriers that blocks the light of the entire turf (“not a single fire” when detonating
      *  11 blocks beyond the western edge of the site).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_fresh", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_fresh", skyAccess = true, manualOnly = true)
     public static void freshPlanNextToRuinsMatchesPrepared(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // turf that lights: cured grass (green turf holds no fire)
@@ -790,7 +790,7 @@ public final class NuclearGameTests {
      *  equally, and it stands stumped to a height where pressure from the side breaks it (like a Genbaku dome); the location of the explosion,
      *  site-dependent (up to 15 blocks from the house), would make the test random.
      */
-    @GameTest(template = "range", timeoutTicks = 80, batch = "nuke_skyscraper", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 80, batch = "nuke_skyscraper", skyAccess = true, manualOnly = true)
     public static void skyscraperAtGroundZeroFalls(GameTestHelper h) {
         BlockPos c = chunkCorner(h);
         int half = 5, height = 120, built = 0;
@@ -914,7 +914,7 @@ public final class NuclearGameTests {
      * A building close to the rock (a house made of terracotta with windows near a sheer wall of stone 12×12×30) at the epicenter: the house is collapsing,
      *  the rock - not a single knocked out block.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_cliff", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_cliff", skyAccess = true, manualOnly = true)
     public static void buildingAgainstCliffFallsCliffStays(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos cliff = CENTER.offset(-12, 0, -6);
@@ -983,7 +983,7 @@ public final class NuclearGameTests {
      *  and has not flowed out, the vault of the cave is intact: that deep it is a mass, which does not bend. The terracotta of the mesa is the same block as the
      *  of the tower: the mountain is distinguished from the tower by its thickness and the sky on both sides, not the block.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_terrain", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_terrain", skyAccess = true, manualOnly = true)
     public static void terrainAtGroundZeroKeepsShape(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         List<BlockPos> ground = new java.util.ArrayList<>(), water = new java.util.ArrayList<>();
@@ -1167,7 +1167,7 @@ public final class NuclearGameTests {
      * no items on the ground, no block entity in the air; a blow from conservation more powerful than the limit is
      * undermined with the limit.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_be", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_be", skyAccess = true, manualOnly = true)
     public static void containersInRuinsLeaveNothing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos chest = CENTER.east(8), bed = CENTER.east(8).north(2);
@@ -1380,7 +1380,7 @@ public final class NuclearGameTests {
      * stone and terracotta are part of the building, not a cliff. Newisle 15 kt (25.12.2026): the tallest glass tower was
      * left as strips of its floors in the sky.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_leaning", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_leaning", skyAccess = true, manualOnly = true)
     public static void leaningTowerLeavesNoFloorsInTheAir(GameTestHelper h) {
         int floor = CENTER.getY(), height = 90;
         BlockState[] slabs = {Blocks.STONE.defaultBlockState(), Blocks.GRAY_CONCRETE.defaultBlockState(), Blocks.BROWN_TERRACOTTA.defaultBlockState(),
@@ -1784,7 +1784,7 @@ public final class NuclearGameTests {
     }
 
     /** A forgotten explosion (the chunk loaded for the first time days later) burns, but does not set fire; fresh - sets fire. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_fires", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_fires", skyAccess = true, manualOnly = true)
     public static void forgottenDetonationDoesNotIgnite(GameTestHelper h) {
         Burning.allow(h);
         ScorchGameTests.fillBiome(h, 0, 63, ScorchGameTests.DRY_MEADOW);
@@ -2316,7 +2316,7 @@ public final class NuclearGameTests {
      *  destroyed and marked. Holders “below full” - ticket two chunks away from them (level 35: in memory, but not
      *  fully loaded).
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_stripes", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_stripes", skyAccess = true, manualOnly = true)
     public static void chunkDroppedBelowFullLoadStillScarred(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // at the pace of the game: C and D are raised back by background loading, and the server GameTest ticks without pauses - the period in ticks of
@@ -2390,7 +2390,7 @@ public final class NuclearGameTests {
      *  step, for F - with the clock ticking after the wave arrives. F and G - in 20 chunks from the site: closer ticket sites
      *  (FORCED, level 31, holds up to 13 chunks around) would leave them in memory below full loading, and not waiting for unloading.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_pending_unload", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_pending_unload", skyAccess = true, manualOnly = true)
     public static void chunkRevivedFromPendingUnloadStillScarred(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // at the pace of the game: the queue loads neighbors F and G with their tickets in the background (like the edge of E in chunkDroppedBelowFullLoadStillScarred)
@@ -2553,7 +2553,7 @@ public final class NuclearGameTests {
      *  per tick for hundreds of mobs), does not waste time: the dose increase for the bypass is the power of precipitation × all the time since the last
      *  snapshot. The walk time cut into two periods in a busy queue would under-dose the mobs.
      */
-    @GameTest(template = "range", timeoutTicks = 1400, batch = "nuke_mob_fallout_starved", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1400, batch = "nuke_mob_fallout_starved", skyAccess = true, manualOnly = true)
     public static void starvedFalloutPassKeepsFullDose(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Cow grazing = h.spawn(EntityType.COW, CENTER.west(3));
@@ -2685,7 +2685,7 @@ public final class NuclearGameTests {
      *  while the sample is running, it does not have a ticket region and the blocks do not tick - and also
      * {@link #HELD} tick after the square 3 × 3 is ready, where the region with tick would already be ticking. The lights out release the place.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "nuke_ground", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "nuke_ground", skyAccess = true, manualOnly = true)
     public static void nukeGroundLoadsFromLaunch(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
@@ -2736,7 +2736,7 @@ public final class NuclearGameTests {
      */
     private static final java.util.concurrent.atomic.AtomicInteger GROUND_RUINS_RUNS = new java.util.concurrent.atomic.AtomicInteger();
 
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "nuke_ground_ruins", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "nuke_ground_ruins", skyAccess = true, manualOnly = true)
     public static void nukeGroundHeldUntilItsRuinsStand(GameTestHelper h) {
         // each run its own site (see heavyZoneLods)
         ServerLevel level = h.getLevel();

@@ -21,9 +21,9 @@ only: no caps, stems or outlines.
   So the front leaves a wind behind it, a pressure wave's stretched in time, and whirls as wide as the crest. That wind is of pressed air: without its own divergence (`u.w`) the pressure undid it, and the dust stood still .3 s after the edge.
   It drives the whirls (`eddies`) for half its time, or they mixed the hollows full and the dust was even a second later; then they turn on and die by the air's own law, for held down the dust crept at half the speed for seconds. From then on only the wind along its way is held, by both level parts of the speed together: held part by part, the whirls lived only where the front went along an axis of the world (across its way 1.2 m/s on a diagonal, now 4-5, 5-7 on an axis; `run.sh surge turn=45`). In cells as wide as the crest is high no ridge is told from a hollow, and the dust ended in a line as straight
   as the horizon: there it lies in heaps four crests wide, some of them over the eye of who stands high (`far` in `wave.csh`).
-  CI holds the order and the speeds (`run.sh surge check=1`).
+  `tools/matter_lab/check.sh` holds the order and the speeds (`run.sh surge check=1`).
   The swell that lifts the dust is less where walls stand beside it (`roomy`): held to that of open ground, a yard's air left through its slits and windows at 420 m/s, of 240 in the open, and each step was cut in parts
-  for it. CI: `run.sh surge town=1 check=1 law=1`.
+  for it. Check: `run.sh surge town=1 check=1 law=1`.
 - **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. Where
   a ball throws more it reaches farther, not denser (radius × weight^⅓): a denser patch inside opaque matter is not seen. On the ground more is
   denser. presentation.

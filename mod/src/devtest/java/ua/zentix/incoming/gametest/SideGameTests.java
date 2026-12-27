@@ -229,7 +229,7 @@ public final class SideGameTests {
      * Login forgets the player's cached side: an offline player unknown by name resolves to their party; on login their
      * vanilla team (joined while offline, by name) is their side at once, not after the age bound.
      */
-    @GameTest(template = "pad", batch = "side_login")
+    @GameTest(template = "pad", batch = "side_login", manualOnly = true)
     public static void loginForgetsTheSide(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();
@@ -286,7 +286,7 @@ public final class SideGameTests {
      * An interceptor already chasing a Shahed stands down when the Shahed's owner joins the SAM owner's party (friendly
      * rounds are not targets): it ends as {@code FRIENDLY}, the Shahed flies on, and no other missile is fired at it.
      */
-    @GameTest(template = "runway", timeoutTicks = 400, batch = "side_pursuit", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 400, batch = "side_pursuit", skyAccess = true, manualOnly = true)
     public static void pursuitEndsForFriend(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         SamGameTests.air(h, 4, 0);

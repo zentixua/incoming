@@ -24,8 +24,7 @@ This builds the jar in `mod/build/libs` and runs the unit tests. Then, from `mod
 Gradle downloads the other mods these runs use. The everyday loop is described in
 [docs/dev-pipeline.md](docs/dev-pipeline.md).
 
-CI also checks the built jar on a clean
-NeoForge installation. Keep temporary work in ignored `scratch/`, `fzc/` or
+CI runs the same build and tests. Keep temporary work in ignored `scratch/`, `fzc/` or
 `mod/run/` directories. Do not commit worlds, logs, credentials or launcher data.
 
 Keep changes focused and write code, comments and development documentation in

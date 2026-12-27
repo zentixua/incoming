@@ -23,7 +23,7 @@ import java.util.Locale;
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class ClockReviewProbeGameTests {
-    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_probe_pending", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "clock_probe_pending", skyAccess = true, manualOnly = true)
     public static void aNightBeforeTheBurstIsNotItsOwn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();

@@ -63,7 +63,7 @@ public final class ProgressReviewGameTests {
 
     private ProgressReviewGameTests() {}
 
-    @GameTest(template = "range", timeoutTicks = 40, batch = "progress_review_death_callback", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "progress_review_death_callback", skyAccess = true, manualOnly = true)
     public static void deathDuringAdvancementGrantDoesNotCrashThePlayerTick(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer p = ProgressGameTests.Credited.online(h, "review_callback", 0, CENTRE);
@@ -87,7 +87,7 @@ public final class ProgressReviewGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "progress_review_bomber", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "progress_review_bomber", skyAccess = true, manualOnly = true)
     public static void cameraCreditFollowsBomberRoundIntoBomb(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer pilot = ProgressGameTests.Credited.online(h, "review_bomber", 2, CENTRE);
@@ -123,7 +123,7 @@ public final class ProgressReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 200, batch = "progress_review_escape", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "progress_review_escape", skyAccess = true, manualOnly = true)
     public static void leavingBeforeFrontDoesNotCountAsSurvival(GameTestHelper h) {
         Detonation d = burst(h);
         ServerPlayer p = near(h, d);
@@ -136,7 +136,7 @@ public final class ProgressReviewGameTests {
         checkAtDue(h, p, due, "A player who left the blast before the front arrived got Still Standing");
     }
 
-    @GameTest(template = "range", timeoutTicks = 200, batch = "progress_review_dimension", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "progress_review_dimension", skyAccess = true, manualOnly = true)
     public static void changingDimensionBeforeTheFrontDoesNotCountAsSurvival(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerLevel nether = level.getServer().getLevel(Level.NETHER);
@@ -153,7 +153,7 @@ public final class ProgressReviewGameTests {
         checkAtDue(h, p, due, "The Overworld blast granted Still Standing to a player who left for the Nether");
     }
 
-    @GameTest(template = "range", timeoutTicks = 200, batch = "progress_review_creative", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "progress_review_creative", skyAccess = true, manualOnly = true)
     public static void switchingToCreativeBeforeTheFrontDoesNotCountAsSurvival(GameTestHelper h) {
         Detonation d = burst(h);
         ServerPlayer p = near(h, d);
@@ -164,7 +164,7 @@ public final class ProgressReviewGameTests {
         checkAtDue(h, p, due, "A player in creative when the wave arrived got Still Standing");
     }
 
-    @GameTest(template = "range", timeoutTicks = 200, batch = "progress_review_cancel_watch", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "progress_review_cancel_watch", skyAccess = true, manualOnly = true)
     public static void stoppingTheFrontCancelsSurvival(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Detonation d = burst(h);
@@ -176,7 +176,7 @@ public final class ProgressReviewGameTests {
         checkAtDue(h, p, due, "A wave cancelled before it hit still awarded Still Standing");
     }
 
-    @GameTest(template = "range", timeoutTicks = 40, batch = "progress_review_cancel_witness", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "progress_review_cancel_witness", skyAccess = true, manualOnly = true)
     public static void aCompletedBurstCountsEvenIfClearedBeforeEventDelivery(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // the witness stands there before the burst, as a player who sees it does
@@ -192,7 +192,7 @@ public final class ProgressReviewGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 400, batch = "progress_review_grid_district", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "progress_review_grid_district", skyAccess = true, manualOnly = true)
     public static void actualDistrictReceivesRestoreCreditOutsideCircle(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTRE));
@@ -219,7 +219,7 @@ public final class ProgressReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 400, batch = "progress_review_grid_overlap", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "progress_review_grid_overlap", skyAccess = true, manualOnly = true)
     public static void districtStillDarkFromAnotherOutageDoesNotGetCredit(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTRE));
@@ -246,7 +246,7 @@ public final class ProgressReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 40, batch = "progress_review_root", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "progress_review_root", skyAccess = true, manualOnly = true)
     public static void pickingUpTrinititeUnlocksTheIncomingTab(GameTestHelper h) {
         ServerPlayer p = ProgressGameTests.Credited.online(h, "review_trinitite", 0, CENTRE);
         ItemStack trinitite = new ItemStack(ModItems.TRINITITE.get());

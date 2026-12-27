@@ -47,7 +47,7 @@ public final class PackExampleGameTests {
      * 4 blocks) instead of the unlisted brick (S 1), and a cruise missile's charge breaches it with the reinforced-concrete
      * radius: 2 blocks over a void are breached, 3 hold.
      */
-    @GameTest(template = "range", batch = "pack_penetration", skyAccess = true)
+    @GameTest(template = "range", batch = "pack_penetration", skyAccess = true, manualOnly = true)
     public static void reinforcedConcreteEntry(GameTestHelper h) {
         BlockState block = Blocks.PACKED_MUD.defaultBlockState();
         Penetration.Body mop = BunkerBusterEntity.body();
@@ -79,7 +79,7 @@ public final class PackExampleGameTests {
      * Sheet metal by its material ({@link PackExamples#MATERIAL}, packed mud standing in): the waves, the holding up and the rubble
      * of every blast read it from the entry. The step before fills the cache of facts: the reload must clear it.
      */
-    @GameTest(template = "range", batch = "pack_block_class")
+    @GameTest(template = "range", batch = "pack_block_class", manualOnly = true)
     public static void materialEntry(GameTestHelper h) {
         BlockState block = Blocks.PACKED_MUD.defaultBlockState();
         Material own = BlockFacts.of(block).material();
@@ -95,7 +95,7 @@ public final class PackExampleGameTests {
      * fireball needs, and slow-burning, so untagged it counts as wood): the nuclear flash's fuel classes ({@link Kindling})
      * and the fuel fireball's ({@code Craters.fuel}, through {@code pulse_grass}) take it as dry grass.
      */
-    @GameTest(template = "range", batch = "pack_ignition")
+    @GameTest(template = "range", batch = "pack_ignition", manualOnly = true)
     public static void dryFuelTag(GameTestHelper h) {
         BlockState block = Blocks.TARGET.defaultBlockState();
         ServerLevel level = h.getLevel();

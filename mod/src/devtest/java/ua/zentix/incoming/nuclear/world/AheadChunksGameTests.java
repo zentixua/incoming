@@ -22,7 +22,7 @@ public final class AheadChunksGameTests {
     private AheadChunksGameTests() {}
 
     /** A chunk is sent ahead as its ruins and the blackout will leave it, whether its lamps are still lit or already out, and not at all once it was rebuilt. */
-    @GameTest(template = "range", batch = "nuke_ahead")
+    @GameTest(template = "range", batch = "nuke_ahead", manualOnly = true)
     public static void sentAheadAsTheWaveLeavesIt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos pos = new ChunkPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO).offset(40000, 0, 0));

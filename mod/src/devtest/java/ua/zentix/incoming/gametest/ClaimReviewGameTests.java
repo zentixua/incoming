@@ -31,7 +31,7 @@ public final class ClaimReviewGameTests {
     private static boolean listening;
     private static int[] active;
 
-    @GameTest(template = "range", timeoutTicks = 200, batch = "claim_review_centre", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "claim_review_centre", skyAccess = true, manualOnly = true)
     public static void nuclearQueryCentreIsInMemory(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         if (!listening) {

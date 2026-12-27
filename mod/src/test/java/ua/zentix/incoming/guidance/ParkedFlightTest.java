@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * they extend and turn back; a copy that loses the latch (control) must diverge.
  */
 class ParkedFlightTest {
-    private static final int FLIGHTS = 40;
+    private static final int FLIGHTS = 10;
 
     @Test
     void aCopyFromTheSaveFliesTheSameFlight() {

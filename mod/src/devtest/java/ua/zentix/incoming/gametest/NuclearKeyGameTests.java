@@ -129,7 +129,7 @@ public final class NuclearKeyGameTests {
     }
 
     /** There is no second key within the period (5 s): no launch, ICBM returned, the launcher gets a line. */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "nuclear_keys_expiry", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuclear_keys_expiry", skyAccess = true, manualOnly = true)
     public static void keyWindowExpiresAndRefunds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);

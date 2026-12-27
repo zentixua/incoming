@@ -261,7 +261,7 @@ public final class SamGameTests {
      *  "Grad" is not worth a missile (spec: {@code Signature.intercept}). Seen, not engaged, the ICBM still sounds the SAM's
      *  redstone alarm while it is the only hostile track (A4 contract).
      */
-    @GameTest(template = "range", timeoutTicks = 800, batch = "sam_skip", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 800, batch = "sam_skip", skyAccess = true, manualOnly = true)
     public static void skipsIcbmAndGrad(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         air(h, 4, 0);

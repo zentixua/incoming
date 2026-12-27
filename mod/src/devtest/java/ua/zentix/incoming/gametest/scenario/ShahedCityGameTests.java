@@ -27,12 +27,12 @@ import java.util.function.Consumer;
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class ShahedCityGameTests {
-    @GameTest(template = "pad", batch = "shahed_city_gap", timeoutTicks = 1100, skyAccess = true)
+    @GameTest(template = "pad", batch = "shahed_city_gap", timeoutTicks = 1100, skyAccess = true, manualOnly = true)
     public static void openPointBeyondBrickBuilding(GameTestHelper h) {
         checkBuilding(h, 12110, 60, 12);
     }
 
-    @GameTest(template = "pad", batch = "shahed_city_tall", timeoutTicks = 1500, skyAccess = true)
+    @GameTest(template = "pad", batch = "shahed_city_tall", timeoutTicks = 1500, skyAccess = true, manualOnly = true)
     public static void openPointBeyondTallerBrickBuilding(GameTestHelper h) {
         checkBuilding(h, 12111, 160, 45);
     }

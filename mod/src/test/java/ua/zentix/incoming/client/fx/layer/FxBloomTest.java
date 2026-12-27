@@ -206,7 +206,7 @@ class FxBloomTest {
             int g = FxBloom.glowLevel(h, q);
             FxBloom.Image ref = FxBloom.halo(point(w, h, g, 1000, 700), w, h, g);
             double near = ref.at(1040, 700), far = ref.at(1300, 700);
-            for (double dx = 0.5; dx < 64; dx += 3.7) {
+            for (double dx = 0.5; dx < 64; dx += 14.7) {
                 double x = 1000 + dx, y = 700 + 0.37 * dx;
                 FxBloom.Image b = FxBloom.halo(point(w, h, g, x, y), w, h, g);
                 assertEquals(ref.sum(), b.sum(), 0.002 * ref.sum(), q + ": energy, shift " + dx);

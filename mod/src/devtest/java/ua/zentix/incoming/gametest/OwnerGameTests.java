@@ -89,7 +89,7 @@ public final class OwnerGameTests {
      * killer vanilla credits, also when the fuel fire gives the last blow), and the owner's kill statistic counts each.
      * Every damage naming the owner (blast, fragments, whatever reached a cow) leaves no revenge mark on them.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_blast", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_blast", skyAccess = true, manualOnly = true)
     public static void blastCreditsOwnerInAnotherLevel(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_blast");
@@ -280,7 +280,7 @@ public final class OwnerGameTests {
      * target but with the owner as its killer to be; the same damage from an owner in its own level makes the owner its
      * revenge target, as vanilla does.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "owner_revenge", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "owner_revenge", skyAccess = true, manualOnly = true)
     public static void ownerElsewhereIsCreditedNotPursued(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer far = elsewhere(h, UUID.randomUUID(), "owner_far");
@@ -365,7 +365,7 @@ public final class OwnerGameTests {
      * Claim questions with the owner online elsewhere: all that a strike changes, by its own follow-ups and by the
      * libraries, is asked with its projectile as the direct source and never names the owner.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_claims", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "owner_claims", skyAccess = true, manualOnly = true)
     public static void claimQueriesKeepTheirAttribution(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer owner = elsewhere(h, UUID.randomUUID(), "owner_claims");

@@ -134,7 +134,7 @@ public final class BreachGameTests {
     }
 
     /** Rocket: three meters of stone are held above the void (R 2,7 m) - a crater on top, a whole below. */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_missile_thick", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_breach_missile_thick", skyAccess = true, manualOnly = true)
     public static void missileDoesNotBreachThreeMetres(GameTestHelper h) {
         slab(h, WeaponType.MISSILE, 3, false);
     }

@@ -88,12 +88,12 @@ public final class GroundShockGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 12000, batch = "ground_shock_buried", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "ground_shock_buried", skyAccess = true, manualOnly = true)
     public static void buriedSourceRetainsOriginalMaterialDepthAndTime(GameTestHelper h) {
         buriedSource(h, 28);
     }
 
-    @GameTest(template = "range", timeoutTicks = 12000, batch = "ground_shock_shallow", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 12000, batch = "ground_shock_shallow", skyAccess = true, manualOnly = true)
     public static void shallowSourceDoesNotSubtractVentingBeforeTmCoupling(GameTestHelper h) {
         // The range template's turf is at y=11; put the shallow cover above it so it defines the heightmap.
         buriedSource(h, 12);

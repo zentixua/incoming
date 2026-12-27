@@ -39,7 +39,7 @@ import ua.zentix.incoming.util.Terrain;
 public final class RedstoneQueueReviewGameTests {
     private RedstoneQueueReviewGameTests() {}
 
-    @GameTest(template = "range", batch = "redstone_queue_review_replacement", skyAccess = true)
+    @GameTest(template = "range", batch = "redstone_queue_review_replacement", skyAccess = true, manualOnly = true)
     public static void replacingRepeaterWithDeadStationDoesNotPrimeTnt(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -69,7 +69,7 @@ public final class RedstoneQueueReviewGameTests {
         h.succeed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_queue_review_restart", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_queue_review_restart", skyAccess = true, manualOnly = true)
     public static void removedSourceStillDepowersWireAfterRestart(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid
@@ -120,7 +120,7 @@ public final class RedstoneQueueReviewGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_queue_review_stale_shape", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "redstone_queue_review_stale_shape", skyAccess = true, manualOnly = true)
     public static void deferredEdgeDoesNotPulseAnObserverInstalledFacingAir(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // other batches leave outages and destroyed zones (a CI shard's nuclear tests): start from a quiet grid

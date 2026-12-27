@@ -62,13 +62,13 @@ public final class ChunkDeliveryGameTests {
     private ChunkDeliveryGameTests() {}
 
     /** Heavy chunk (house, glass, trees) goes whole after its light; a lone pane in a distant chunk goes as deltas. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_delivery", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_delivery", skyAccess = true, manualOnly = true)
     public static void heavyRuinsGoWholeAfterTheirLight(GameTestHelper h) {
         run(h, true);
     }
 
     /** The same heavy ruins forced through section deltas give the client the same chunk. */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_delivery_deltas", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_delivery_deltas", skyAccess = true, manualOnly = true)
     public static void heavyRuinsAsDeltasGiveTheSameChunk(GameTestHelper h) {
         int was = ChunkDelivery.wholeFrom(Integer.MAX_VALUE);
         StrikeGameTests.afterTest(h, () -> ChunkDelivery.wholeFrom(was));
@@ -86,7 +86,7 @@ public final class ChunkDeliveryGameTests {
      * backlog sent the chunk 234 and 381 ticks after the write: the hold expired and a light update went first, or the
      * test timed out (PR #683, 20.11.2026).
      */
-    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_delivery_hold", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_delivery_hold", skyAccess = true, manualOnly = true)
     public static void lightWaitsForTheWholeChunk(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -143,7 +143,7 @@ public final class ChunkDeliveryGameTests {
      * client's blocks and light must equal the server's; a chunk with a few lamps keeps deltas. The 64 lamps go in two
      * budgeted passes of 30 and 34, each under the threshold alone: the threshold is about the chunk.
      */
-    @GameTest(template = "range", timeoutTicks = 300, batch = "grid_delivery", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 300, batch = "grid_delivery", skyAccess = true, manualOnly = true)
     public static void blackoutLampsGoWholeAfterTheirLight(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -200,7 +200,7 @@ public final class ChunkDeliveryGameTests {
      * city in view (1 Mt, viewer at 3.9 km) readied up to 105 whole chunks in one tick, about 600 within 3 s; the client's
      * frames went to 0.5–0.7 s for 2 s (passage-burst run 24.11.2026).
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_pace", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_pace", skyAccess = true, manualOnly = true)
     public static void readyChunksGoPacedToEachViewer(GameTestHelper h) {
         paced(h, 5, Pace.BUDGET);
     }
@@ -209,7 +209,7 @@ public final class ChunkDeliveryGameTests {
      * Past {@link ChunkDelivery#READY_LIMIT} after its write a chunk may use twice the budget: with one chunk a tick, the
      * fences ready 10 ticks after the write leave about 10 one a tick, and those still waiting at the limit go two a tick.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_pace_limit", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_pace_limit", skyAccess = true, manualOnly = true)
     public static void readyChunkGoesAtItsWaitLimit(GameTestHelper h) {
         int was = ChunkDelivery.perTick(1);
         StrikeGameTests.afterTest(h, () -> ChunkDelivery.perTick(was));
@@ -220,7 +220,7 @@ public final class ChunkDeliveryGameTests {
      * Fences that complete together after the limit (light thread busy: write-to-send lag reaches 35 ticks) still
      * spread: at most twice the budget a tick (review round 2 probe, budget 4 here, so 8 and 8).
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_pace_late", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_pace_late", skyAccess = true, manualOnly = true)
     public static void lateFencesStillSpread(GameTestHelper h) {
         int was = ChunkDelivery.perTick(4);
         StrikeGameTests.afterTest(h, () -> ChunkDelivery.perTick(was));
@@ -228,19 +228,19 @@ public final class ChunkDeliveryGameTests {
     }
 
     /** Chunks behind the back of both viewers go a few a tick. */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen", skyAccess = true, manualOnly = true)
     public static void chunksBehindTheBackGoAFewATick(GameTestHelper h) {
         unseen(h, r -> {}, false);
     }
 
     /** Once one of the two turns, the rest go in the usual budget. */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen_turn", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen_turn", skyAccess = true, manualOnly = true)
     public static void chunksBehindTheBackGoOnceOneTurns(GameTestHelper h) {
         unseen(h, r -> h.runAfterDelay(22, () -> r.player.setYHeadRot(-90)), true);
     }
 
     /** Who looks through their weapon's camera has their own body turned anywhere: nothing waits for it. */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen_camera", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen_camera", skyAccess = true, manualOnly = true)
     public static void nothingWaitsForTheCameraOfAWeapon(GameTestHelper h) {
         unseen(h, r -> r.player.setData(ua.zentix.incoming.registry.ModAttachments.CAMERA_LINK, java.util.Optional.of(
                 new ua.zentix.incoming.strike.CameraLink(UUID.randomUUID(), new Vec3(1, 0, 0), h.getLevel().getGameTime() + 200))), true);

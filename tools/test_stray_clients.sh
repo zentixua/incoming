@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check of tools/stray_clients.sh without systemd or clients (CI, "Остановка проверок"): job units whose caller is gone,
+# Check of tools/stray_clients.sh without systemd or clients (by hand): job units whose caller is gone,
 # sandboxes idle past the limit and over-age jobs are listed, live work is not; exit 1 only with strays.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

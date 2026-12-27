@@ -1,0 +1,44 @@
+# By hand on main (or on a claude/release-* branch, to release exactly a tested commit): the same build and tests, then the
+# GitHub release v<mod_version> with this jar and the notes docs/releases/<mod_version>.md. publish.yml takes it to the stores.
+name: release
+
+on:
+  workflow_dispatch:
+
+concurrency: release
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Релиз
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/claude/release-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version and notes
+        run: python3 tools/release_checks.py preflight
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build, unit tests, GameTest of the mod and of its libraries
+        working-directory: mod
+        run: ./gradlew build runGameTestServer runPartsTest runExplosionsTest runFiresTest --console=plain
+      - name: Contents of the jar
+        run: python3 tools/release_checks.py jar mod/build/libs/incoming-*.jar
+      - uses: actions/upload-artifact@v6
+        with:
+          name: incoming-jar
+          path: mod/build/libs/*.jar
+          if-no-files-found: error
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^mod_version=//p' mod/gradle.properties)
+          gh release create "v$v" "mod/build/libs/incoming-$v.jar" --target "$GITHUB_SHA" \
+            --title "Incoming $v" --notes-file "docs/releases/$v.md"

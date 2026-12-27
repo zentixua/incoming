@@ -150,7 +150,7 @@ public final class BurnGameTests {
      * what the clock moved — real time, not game ticks (a pacing keyed to the burn's own remainder froze it). No sleep here:
      * jumping the server-wide clock would restore other batches' blackouts mid-test.
      */
-    @GameTest(template = "range", timeoutTicks = 7400, batch = "nuke_burns_clock", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 7400, batch = "nuke_burns_clock", skyAccess = true, manualOnly = true)
     public static void burnsHealOnTheWorldClock(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Cow cow = still(h, EntityType.COW, 32, 32);

@@ -43,7 +43,7 @@ public final class SurfaceSupportGameTests {
         fractional(h, false);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional_ground", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fractional_ground", skyAccess = true, manualOnly = true)
     public static void shahedDigsRockOverGroundByItsCrater(GameTestHelper h) {
         fractional(h, true);
     }

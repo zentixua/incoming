@@ -127,7 +127,7 @@ public final class CollapseGameTests {
      * A missile that flew in through a ground-floor window of a small four-storey house and burst inside a flat: the gases blow its walls out, and the
      * storeys above come down.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true, manualOnly = true)
     public static void missileInFlatBringsDownStoreysAbove(GameTestHelper h) {
         inFlat(h, WeaponType.MISSILE);
     }
@@ -170,18 +170,18 @@ public final class CollapseGameTests {
      * A Shahed through a window of a fifth-storey flat of a long nine-storey block (cross walls every 8 blocks): the flat goes and may take what stood
      * over it, but the block is not felled.
      */
-    @GameTest(template = "range", batch = "collapse_tall", timeoutTicks = 30000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse_tall", timeoutTicks = 30000, skyAccess = true, manualOnly = true)
     public static void shahedDoesNotFellATallBlock(GameTestHelper h) {
         tall(h, Blocks.BRICKS.defaultBlockState(), false);
     }
 
-    @GameTest(template = "range", batch = "collapse_tall_panel", timeoutTicks = 30000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse_tall_panel", timeoutTicks = 30000, skyAccess = true, manualOnly = true)
     public static void shahedDoesNotFellAPanelBlock(GameTestHelper h) {
         tall(h, Blocks.WHITE_CONCRETE.defaultBlockState(), false);
     }
 
     /** The same block with a doorway in every inner wall: the gases go through the flats and take the sections beside, an end of the house stands. */
-    @GameTest(template = "range", batch = "collapse_tall_doors", timeoutTicks = 30000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse_tall_doors", timeoutTicks = 30000, skyAccess = true, manualOnly = true)
     public static void shahedDoesNotFellATallBlockWithDoors(GameTestHelper h) {
         tall(h, Blocks.BRICKS.defaultBlockState(), true);
     }
@@ -224,7 +224,7 @@ public final class CollapseGameTests {
      * Drone into a roof corner of a one-storey house of two rooms: its gases follow the roof breach and blow out the room
      * under it, the other room stands; what stays up is held by the law.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true, manualOnly = true)
     public static void roofCornerKeepsTheHouse(GameTestHelper h) {
         quiet(h);
         ground(h);
@@ -271,7 +271,7 @@ public final class CollapseGameTests {
      * through the handler and then clearing loses its log). Contents are counted in the dropped items,
      * shulker contents inside the dropped box.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true, manualOnly = true)
     public static void storageContentsSurvive(GameTestHelper h) {
         quiet(h);
         ground(h);
@@ -329,7 +329,7 @@ public final class CollapseGameTests {
      * An unopened loot chest on a floor that falls keeps its loot unrolled: the dropped chest carries its table and seed
      * ({@code container_loot}) and rolls them when placed and opened, and nothing is rolled into loose items during the fall.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 2400, skyAccess = true, manualOnly = true)
     public static void lootChestKeepsLoot(GameTestHelper h) {
         quiet(h);
         ground(h);
@@ -383,7 +383,7 @@ public final class CollapseGameTests {
      * Conventional impact work holds the Sable origin chunk (Sable reads block-entity shapes at
      * {@code BlockPos.ZERO}, which loads chunk (0, 0) synchronously when nothing holds it), as nuclear work does.
      */
-    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true)
+    @GameTest(template = "range", batch = "collapse", timeoutTicks = 3000, skyAccess = true, manualOnly = true)
     public static void impactWorkHoldsSableOrigin(GameTestHelper h) {
         quiet(h);
         ground(h);

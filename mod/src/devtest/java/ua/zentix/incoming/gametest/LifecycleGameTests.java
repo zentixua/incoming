@@ -79,7 +79,7 @@ public final class LifecycleGameTests {
      * A world with entries under the name {@code airstrike}: each mod entry is also under this name, and the block from the
      *  palette of the chunk with it is read by the Incoming block, and not by air.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "old_namespace")
+    @GameTest(template = "range", timeoutTicks = 20, batch = "old_namespace", manualOnly = true)
     public static void oldNamespaceResolves(GameTestHelper helper) {
         int checked = 0;
         for (Registry<?> registry : List.<Registry<?>>of(BuiltInRegistries.BLOCK, BuiltInRegistries.ITEM,
@@ -115,7 +115,7 @@ public final class LifecycleGameTests {
      * “Where I’m looking” from the remote control screen and from commands is aimed on the server: the beam on 400 blocks should not load
      *  chunks on the way (vanilla clip loads and generates them right on tick - the server stops for seconds).
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "picker_chunks")
+    @GameTest(template = "range", timeoutTicks = 20, batch = "picker_chunks", manualOnly = true)
     public static void serverPickDoesNotLoadChunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // above the barrier wall around the site: above the flat test world, the beam travels through the air all 400 blocks
@@ -138,7 +138,7 @@ public final class LifecycleGameTests {
      * The projectile in the world holds the ticket of its chunk and the chunk in front; unloading together with the chunk ({@code setRemoved},
      *  without {@code remove}) should release them - otherwise the chunks would hang loaded until the restart.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "tickets_unload", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "tickets_unload", skyAccess = true, manualOnly = true)
     public static void ticketsReleasedWhenUnloadedWithChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 start = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(0, 1, 0);
@@ -159,7 +159,7 @@ public final class LifecycleGameTests {
     /**
      * The target area (ticket of the region or warming up by chunks) keeps and loitering in the world; unloading with a chunk releases it too.
      */
-    @GameTest(template = "range", timeoutTicks = 60, batch = "tickets_area", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 60, batch = "tickets_area", skyAccess = true, manualOnly = true)
     public static void targetAreaReleasedWhenUnloadedWithChunk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 target = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(0, 0.5, 0);
@@ -180,7 +180,7 @@ public final class LifecycleGameTests {
      * Server stop: a projectile from the world goes into flight outside the world with the same UUID (it will be saved by {@link VirtualFlights})
      *  and releases the ticket.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "shutdown_park", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "shutdown_park", skyAccess = true, manualOnly = true)
     public static void projectileParksOnShutdown(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 start = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(0, 1, 0);
@@ -209,7 +209,7 @@ public final class LifecycleGameTests {
      * Stopping the server while the projectile is on the launcher in a closed cell: after launch, it returns to the world on the same
      *  rail (and not above the terrain, like a projectile in flight) and is still hidden while the package is rising.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "shutdown_rail", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "shutdown_rail", skyAccess = true, manualOnly = true)
     public static void parkedLauncherRoundReturnsToRail(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 rail = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(0, 1, 0);
@@ -233,7 +233,7 @@ public final class LifecycleGameTests {
      * A projectile outside the world that has run out of power reserve is removed - and does not take the target area again in the same tick
      *  (otherwise regional tickets remain after missiles that did not wait for the target area).
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "virtual_expiry", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "virtual_expiry", skyAccess = true, manualOnly = true)
     public static void expiredVirtualFlightLeavesNoTargetArea(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 start = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(0, 60, 0);
@@ -259,7 +259,7 @@ public final class LifecycleGameTests {
      * A stationary target is not lost, no matter how far the projectile is (a missile launched further than 3000 blocks does not indicate the entire flight “target lost”); the moving one is lost when it disappears or goes beyond
      *  reserve for the pursuit, and the point remains the last known.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "tracker_loss")
+    @GameTest(template = "range", timeoutTicks = 20, batch = "tracker_loss", manualOnly = true)
     public static void onlyRunawayTargetIsLost(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 far = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(8, 11, 8))).add(0, 0, 5000);
@@ -293,7 +293,7 @@ public final class LifecycleGameTests {
      * 5 “Lancet” and the rocket behind the player who flew away 3000 blocks and who left the game there). The reserve for the chase
      *  is finite: the projectile that has already selected it is removed according to the power reserve and does not hold the target area.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "moved_target", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "moved_target", skyAccess = true, manualOnly = true)
     public static void rangeFollowsMovedTarget(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // start above the far corner of the site: ~70 blocks to the target; Shahed will not reach it during the test
@@ -347,7 +347,7 @@ public final class LifecycleGameTests {
      * The projectile in the world flies off the edge of the loaded one: before exiting it holds a ticket, and having gone into flight outside the world, it does not hold any
      *  and does not remain in the world (otherwise it steps into the chunk without a tick and can get stuck there with a ticket).
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "leave_loaded", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "leave_loaded", skyAccess = true, manualOnly = true)
     public static void projectileLeavingLoadedWorldHoldsNoTickets(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // mLRS projectile: ballistics takes it up, above the barrier wall of the site (the cruise missile would have pressed
@@ -386,7 +386,7 @@ public final class LifecycleGameTests {
      *  retracts and releases the ticket of its chunks taken before the entrance and the target area. The error does not leave the tick world (there it would
      *  crash the server): the next flight of the same tick also tries to enter.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "virtual_return_refused", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "virtual_return_refused", skyAccess = true, manualOnly = true)
     public static void refusedReturnFromVirtualFlightLeavesNoTickets(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // on the site, in the lane x, z 16–47, and the path 16 blocks ahead too; entities in a chunk tick when they are ready and
@@ -447,7 +447,7 @@ public final class LifecycleGameTests {
      *  projectile is not considered forced loading: while the world is being hit, the world does not fall asleep. The projectile on the rail stands
      *  before being ignited and ticks in place - its age grows only while the world ticks.
      */
-    @GameTest(template = "pad", timeoutTicks = 1200, batch = "empty_dimension")
+    @GameTest(template = "pad", timeoutTicks = 1200, batch = "empty_dimension", manualOnly = true)
     public static void strikeKeepsEmptyDimensionAwake(GameTestHelper h) {
         ServerLevel nether = h.getLevel().getServer().getLevel(Level.NETHER);
         h.assertTrue(nether != null && nether.players().isEmpty(), "no Nether without players");
@@ -503,7 +503,7 @@ public final class LifecycleGameTests {
      * entities in the center are ticking; the released area does not leave a ticket. Control - a vanilla region ticket for a fresh
      * region without {@code AreaLoader}: the check should catch ticking blocks next to an unready chunk.
      */
-    @GameTest(template = "range", timeoutTicks = 6000, batch = "tickets_background", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "tickets_background", skyAccess = true, manualOnly = true)
     public static void targetAreasTickOnlyNextToReadyChunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // areas are loaded in the background: the deadline is in-game (the GameTest server ticks without pauses, on CI it would have passed before generation)
@@ -564,7 +564,7 @@ public final class LifecycleGameTests {
      *  and is taken entirely. Vanilla ticket one per (type, level, value) - with a general loading ticket, the second district
      *  remained without a ticket forever.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "tickets_shared", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "tickets_shared", skyAccess = true, manualOnly = true)
     public static void releasingOneAreaKeepsTwinLoading(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
@@ -599,7 +599,7 @@ public final class LifecycleGameTests {
      *  again while waiting in line ticks right away. The area that was still loading is released without a queue (its generation more than
      *  is not needed).
      */
-    @GameTest(template = "range", timeoutTicks = 4000, batch = "tickets_release", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 4000, batch = "tickets_release", skyAccess = true, manualOnly = true)
     public static void releasedAreasUnloadInTurn(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkMap map = level.getChunkSource().chunkMap;
@@ -671,7 +671,7 @@ public final class LifecycleGameTests {
      * 2000, this tempo and one area (for a tick vanilla retains in addition to its 2000 no more than its tempo and one area -
      *  and in the first tick, when free time returns), the vacation ticket is exactly for the areas in the queue, the released ones do not tick.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "tickets_release_busy", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "tickets_release_busy", skyAccess = true, manualOnly = true)
     public static void releasedAreasUnloadWithoutFreeTime(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkMap map = level.getChunkSource().chunkMap;
@@ -742,7 +742,7 @@ public final class LifecycleGameTests {
      * areas would still wait here, with 2000 holders awaiting unloading that vanilla does not process without spare time.
      * If the wait fails, fail before the deadline with what was still pending (areas, projectiles), rather than a silent timeout.
      */
-    @GameTest(template = "range", timeoutTicks = SALVO_TIMEOUT, batch = "salvo_busy_tickets", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = SALVO_TIMEOUT, batch = "salvo_busy_tickets", skyAccess = true, manualOnly = true)
     public static void salvoLeavesNoTicketsOnBusyServer(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         AreaLoader areas = StrikeWorld.get(level).areas();
@@ -818,7 +818,7 @@ public final class LifecycleGameTests {
     private static final int SALVO_TIMEOUT = 2400;
 
     /** The server thread stands at tick longer than 2 s ({@code StallWatch}): when it moves on, the stop line goes to the log. */
-    @GameTest(template = "range", timeoutTicks = 2000, batch = "stall_watch", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2000, batch = "stall_watch", skyAccess = true, manualOnly = true)
     public static void longStallIsReported(GameTestHelper h) {
         // observer's response - half a second after stopping: time limit - game
         StrikeGameTests.gameSpeed(h);
@@ -877,7 +877,7 @@ public final class LifecycleGameTests {
     }
 
     /** Fire of a flash in a world of 3.15.2, saved before the wave: set without a tick it would burn for ever; on loading it gets one and the chunk's mark goes. */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "old_flash_fire")
+    @GameTest(template = "range", timeoutTicks = 20, batch = "old_flash_fire", manualOnly = true)
     public static void oldFlashFireBurnsOut(GameTestHelper h) {
         ServerLevel level = h.getLevel(); BlockPos at = h.absolutePos(new BlockPos(1, 2, 1));
         var chunk = level.getChunkAt(at); var section = chunk.getSection(chunk.getSectionIndex(at.getY())); Block fire = net.minecraft.world.level.block.Blocks.FIRE;

@@ -44,7 +44,7 @@ public final class RuinSettleScaleGameTests {
     /** Bench wall limit, ticks: 60 minutes of game time. */
     private static final int LIMIT = 72_000, STALL = 1200, REPORT = 200;
 
-    @GameTest(template = "range", batch = "nuke_settle_scale", timeoutTicks = LIMIT + 6000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_scale", timeoutTicks = LIMIT + 6000, skyAccess = true, manualOnly = true)
     public static void oneMegatonZoneSettles(GameTestHelper h) {
         if (!System.getProperty("incoming.gametest.only", "").equals("nuke_settle_scale")) {
             h.succeed();
@@ -54,7 +54,7 @@ public final class RuinSettleScaleGameTests {
     }
 
     /** The same with towers five times taller (40–240 blocks), as plans of a dense high city. */
-    @GameTest(template = "range", batch = "nuke_settle_dense", timeoutTicks = LIMIT + 6000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_dense", timeoutTicks = LIMIT + 6000, skyAccess = true, manualOnly = true)
     public static void oneMegatonDenseZoneSettles(GameTestHelper h) {
         if (!System.getProperty("incoming.gametest.only", "").equals("nuke_settle_dense")) {
             h.succeed();
@@ -68,7 +68,7 @@ public final class RuinSettleScaleGameTests {
      * layout shrunk to a quarter: centres 67–80 chunks apart, a city disc of radius 30 chunks around each. Every burst's
      * ruin radius covers all four discs, as every zone covered the whole saved map there.
      */
-    @GameTest(template = "range", batch = "nuke_settle_scale4", timeoutTicks = LIMIT + 6000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_scale4", timeoutTicks = LIMIT + 6000, skyAccess = true, manualOnly = true)
     public static void fourMegatonZonesSettle(GameTestHelper h) {
         if (!System.getProperty("incoming.gametest.only", "").equals("nuke_settle_scale4")) {
             h.succeed();
@@ -82,7 +82,7 @@ public final class RuinSettleScaleGameTests {
      * {@code RESUME} chunks were settled before (the last three rings saved with the detonation's scar, the rest absent),
      * the cursor stands behind them, and the city ring beyond is unsettled.
      */
-    @GameTest(template = "range", batch = "nuke_settle_resume_dense", timeoutTicks = LIMIT + 6000, skyAccess = true)
+    @GameTest(template = "range", batch = "nuke_settle_resume_dense", timeoutTicks = LIMIT + 6000, skyAccess = true, manualOnly = true)
     public static void resumedDenseZoneSettles(GameTestHelper h) {
         if (!System.getProperty("incoming.gametest.only", "").equals("nuke_settle_resume_dense")) {
             h.succeed();

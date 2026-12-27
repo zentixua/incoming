@@ -172,7 +172,7 @@ public final class WorldClockGameTests {
      * {@code /execute … run}) only sets the light; with the day running, {@code /execute run time set} 7 hours ahead is a
      * night skip, counted (nobody awake in the test world), and ends a show.
      */
-    @GameTest(template = "range", timeoutTicks = 1600, batch = "clock_time_set", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1600, batch = "clock_time_set", skyAccess = true, manualOnly = true)
     public static void timeSetSkipsTheNightOnlyWhileTheDayRuns(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MinecraftServer server = level.getServer();

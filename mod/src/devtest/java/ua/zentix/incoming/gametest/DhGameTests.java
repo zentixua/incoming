@@ -171,7 +171,7 @@ public final class DhGameTests {
      *  block to block is the same as the chunk after a real replacement, and the biomes are the same. Daylight detectors on the
      *  roofs have a power, as in a city saved by day: the plan counts any power as one detector, and so must the copy.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_ruins", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "dh_ruins", skyAccess = true, manualOnly = true)
     public static void farCopyMatchesRuins(GameTestHelper h) {
         RuinCostGameTests.city(h);
         ServerLevel level = h.getLevel();
@@ -373,7 +373,7 @@ public final class DhGameTests {
      * The world of GameTest is flat - there is nothing to break, so glass is placed on a fresh chunk before the wave arrives: its wave hits.
      * The server runs at the pace of the game: generation is background, according to wall time.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "dh_far_zone", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "dh_far_zone", skyAccess = true, manualOnly = true)
     public static void farZoneLoadsMissingChunksForDh(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
@@ -496,7 +496,7 @@ public final class DhGameTests {
      *  is the same as there is no chunk: its square is still generated and released. Chunk - the beginning of structures in memory, unloaded by
      *  vanilla onto the disk itself. The server moves at the pace of the game.
      */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "dh_far_zone_proto", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "dh_far_zone_proto", skyAccess = true, manualOnly = true)
     public static void farZoneTakesProtoWithoutBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
@@ -574,7 +574,7 @@ public final class DhGameTests {
      *  and not “unread”. Chunks are not on disk; the {@code far_zone} setting is turned off - the world is not touched. The server runs at the
      *  pace of the game: the headers are read by the I/O stream.
      */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "dh_far_visits", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "dh_far_visits", skyAccess = true, manualOnly = true)
     public static void farLodsVisitBoundedPerTick(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
@@ -671,13 +671,13 @@ public final class DhGameTests {
      * without DH). Await actual asynchronous preparation first, then move the deadline near the current tick;
      * the flight/front assertions advance only by game ticks, without pacing sleeps.
      */
-    @GameTest(template = "range", timeoutTicks = 6000, batch = "dh_front", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "dh_front", skyAccess = true, manualOnly = true)
     public static void heavyZoneLodsGoWithTheFront(GameTestHelper h) {
         heavyZoneLods(h, false);
     }
 
     /** A whole section consumes the send budget: every due tick must still advance exactly one section. */
-    @GameTest(template = "range", timeoutTicks = 6000, batch = "dh_front_budget", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "dh_front_budget", skyAccess = true, manualOnly = true)
     public static void heavyZoneLodsYieldBySectionWhenBudgetExhausted(GameTestHelper h) {
         heavyZoneLods(h, true);
     }

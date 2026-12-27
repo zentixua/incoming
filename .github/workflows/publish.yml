@@ -1,8 +1,8 @@
-# Store publishing. A successful build release run (build.yml with release=true on main or claude/release-*,
-# job “Релиз” green) triggers step=release for that version by itself, so one release command reaches GitHub,
-# Modrinth and CurseForge. Manual runs: draft creates/updates the private Modrinth page; submit requests review;
-# release re-sends a version. submit and release upload the selected version only if its jar is missing, so a repeat
-# after an automatic run changes nothing. Pages/media use the workflow revision only when explicitly requested
+# Store publishing. A successful release run (release.yml; on the 3.15 branch its own build.yml with release=true)
+# triggers step=release for that version by itself, so one release command reaches GitHub, Modrinth and CurseForge.
+# Manual runs: draft creates/updates the private Modrinth page; submit requests review; release re-sends a version.
+# submit and release upload the selected version only if its jar is missing, so a repeat after an automatic run
+# changes nothing. Pages/media use the workflow revision only when explicitly requested
 # (always for draft). The jar, changelog and environment come from the selected GitHub release tag;
 # the jar must also match the artifact of a successful release build for that exact tag commit.
 # No CURSEFORGE_ID disables CurseForge with a warning. A set ID requires both the upload token and
@@ -11,12 +11,12 @@
 name: publish
 run-name: >-
   publish ${{ inputs.step || 'release' }}
-  ${{ inputs.version || (github.event_name == 'workflow_run' && format('after build #{0}', github.event.workflow_run.run_number)) || '(latest release)' }}
+  ${{ inputs.version || (github.event_name == 'workflow_run' && format('after run #{0}', github.event.workflow_run.run_number)) || '(latest release)' }}
 
 on:
-  # After the build run finishes, so prepare_publish.py finds it completed and successful.
+  # After the release run finishes, so prepare_publish.py finds it completed and successful.
   workflow_run:
-    workflows: [build]
+    workflows: [release, build]
     types: [completed]
     branches: [main, 'claude/release-*']
   workflow_dispatch:
@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   # Automatic run: only a successful manual release build of this repository whose “Релиз” job created a release.
-  # Other build runs (pushes, PRs, flake reruns, failed or canceled releases) skip publishing without an error.
+  # Other runs (pushes, PRs, failed or canceled releases) skip publishing without an error.
   release_build:
     name: Release build
     if: >-

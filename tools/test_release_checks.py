@@ -11,7 +11,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import textwrap
 import threading
 import unittest
 from unittest.mock import patch
@@ -38,10 +37,10 @@ class BuildFixture:
         self.asset = {"name": "incoming-1.2.3.jar", "uploader": {"login": "github-actions[bot]"},
                       "created_at": "2026-10-26T04:35:32Z"}
         self.runs = [{"id": 42, "head_sha": self.sha, "event": "workflow_dispatch", "head_branch": "main",
-                      "path": ".github/workflows/build.yml", "status": "completed", "conclusion": "success"}]
+                      "path": ".github/workflows/release.yml", "status": "completed", "conclusion": "success"}]
         self.jobs = [{"name": name, "head_sha": self.sha, "status": "completed", "conclusion": "success",
                       "started_at": "2026-10-26T04:35:23Z", "completed_at": "2026-10-26T04:35:36Z"}
-                     for name in ("Итог", "Релиз")]
+                     for name in ("Релиз",)]
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w") as zipped:
             zipped.writestr(self.asset["name"], jar)
@@ -52,7 +51,7 @@ class BuildFixture:
 
     @staticmethod
     def key(path):
-        return "workflow_runs" if "/workflows/" in path else "jobs" if "/jobs?" in path else "artifacts"
+        return "jobs" if "/jobs?" in path else "artifacts" if "/artifacts?" in path else "workflow_runs"
 
     def items(self, path):
         return {"workflow_runs": self.runs, "jobs": self.jobs, "artifacts": self.artifacts}[self.key(path)]
@@ -120,12 +119,12 @@ class BuildProvenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tag moved"):
             fixture.verify()
 
-    def test_run_and_both_jobs_must_be_successful_and_for_the_tag_commit(self):
-        for part, field, value in itertools.product(("run", "gate", "release"), ("status", "conclusion", "head_sha"),
+    def test_run_and_job_must_be_successful_and_for_the_tag_commit(self):
+        for part, field, value in itertools.product(("run", "release"), ("status", "conclusion", "head_sha"),
                                                     ("failure", "cancelled", "skipped", "in_progress", "b" * 40)):
             with self.subTest(part=part, field=field, value=value):
                 fixture = BuildFixture()
-                target = {"run": fixture.runs[0], "gate": fixture.jobs[0], "release": fixture.jobs[1]}[part]
+                target = {"run": fixture.runs[0], "release": fixture.jobs[0]}[part]
                 target[field] = value
                 with self.assertRaisesRegex(ValueError, "No successful release build"):
                     fixture.verify()
@@ -138,11 +137,10 @@ class BuildProvenanceTests(unittest.TestCase):
                 fixture.runs[0][field] = value
                 with self.assertRaisesRegex(ValueError, "No successful release build"):
                     fixture.verify()
-        for removed in (0, 1):
-            fixture = BuildFixture()
-            fixture.jobs.pop(removed)
-            with self.assertRaisesRegex(ValueError, "No successful release build"):
-                fixture.verify()
+        fixture = BuildFixture()
+        fixture.jobs.clear()
+        with self.assertRaisesRegex(ValueError, "No successful release build"):
+            fixture.verify()
 
     def test_bot_release_or_asset_created_outside_the_release_job_is_rejected(self):
         for part, field in (("release", "published_at"), ("asset", "created_at")):
@@ -223,72 +221,6 @@ class ReleaseTests(unittest.TestCase):
                 (root / "mod/gradle.properties").write_text(f"mod_version={version}\n")
                 with self.assertRaisesRegex(ValueError, "test build"):
                     release_checks.release_preflight(root)
-
-    def test_released_version_never_labels_changed_sources(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            origin, root = Path(tmp) / "origin.git", Path(tmp) / "work"
-            run = lambda *a, cwd=root: subprocess.run(a, cwd=cwd, check=True, capture_output=True)
-            run("git", "init", "-q", "--bare", str(origin), cwd=tmp)
-            run("git", "init", "-q", str(root), cwd=tmp)
-            run("git", "remote", "add", "origin", str(origin))
-            (root / "mod/src/main").mkdir(parents=True)
-            src, props = root / "mod/src/main/A.java", root / "mod/gradle.properties"
-            def commit(version, code, tag=None):
-                props.write_text(f"mod_version={version}\n")
-                src.write_text(code)
-                run("git", "add", "-A")
-                run("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", version)
-                if tag:
-                    run("git", "tag", tag)
-                run("git", "push", "-q", "origin", "HEAD:refs/heads/main", "--tags")
-            commit("3.14.0", "a", tag="v3.14.0")
-            release_checks.version_label(root)              # the release itself
-            commit("3.14.0", "b")
-            with self.assertRaisesRegex(ValueError, "next X.Y.Z-dev"):
-                release_checks.version_label(root)          # changed sources under the released label
-            commit("3.14.1-dev", "b")
-            release_checks.version_label(root)
-            commit("3.14.1", "c")
-            release_checks.version_label(root)              # a release not tagged yet
-
-    def test_release_inherits_every_aggregate_dependency(self):
-        workflow = (ROOT / ".github/workflows/build.yml").read_text().split("\njobs:\n", 1)[1]
-        jobs = dict(re.findall(r"^  (\w+):\n(.*?)(?=^  \w+:\n|\Z)", workflow, re.M | re.S))
-        self.assertRegex(jobs["ci"], r"needs: \[[^\]]*clean_install")
-        self.assertRegex(jobs["release"], r"needs: ci\n")
-        self.assertIn("needs.ci.result == 'success'", jobs["release"])
-        # Implicit success() also sees the build/unit/GameTest jobs a reused release skips (3.10.3 run 41404224487).
-        self.assertRegex(jobs["release"], r"\n    if: \$\{\{ !cancelled\(\) && ")
-        needs = re.search(r"needs: \[([^\]]*)\]", jobs["ci"])[1].split(", ")
-        self.assertEqual(set(needs) - {"changes"}, set(jobs) - {"changes", "ci", "release"})
-        script = textwrap.dedent(jobs["ci"].split("run: |\n", 1)[1])
-        mod = ("build", "unit", "gametest", "libraries", "lss_gametest", "clean_install", "sandbox")
-
-        def passes(release, results):
-            def expression(match):
-                value = match[1].strip()
-                if "'failure'" in value:
-                    return str(any(r in ("failure", "cancelled") for r in results.values())).lower()
-                if "inputs.release" in value:
-                    return str(release).lower()
-                job = re.fullmatch(r"needs\.(\w+)\.result", value)
-                return results[job[1]] if job else "unknown"
-            expanded = re.sub(r"\$\{\{(.*?)\}\}", expression, script)
-            return subprocess.run(["bash", "-e", "-c", expanded], capture_output=True).returncode == 0
-
-        checked = {job: "success" for job in needs} | {"reuse": "skipped"}
-        reused = checked | {job: "skipped" for job in mod} | {"reuse": "success"}
-        for release in (False, True):
-            self.assertTrue(passes(release, checked), release)
-            self.assertTrue(passes(release, reused), release)
-            for job in needs:
-                for outcome in ("failure", "cancelled"):
-                    self.assertFalse(passes(release, checked | {job: outcome}), (release, job, outcome))
-        for job in needs:
-            if job not in ("changes", "reuse"):
-                # Outside a release any check may be unnecessary; a release skips only mod checks it reused.
-                self.assertTrue(passes(False, checked | {job: "skipped"}), job)
-                self.assertFalse(passes(True, (reused if job not in mod else checked) | {job: "skipped"}), job)
 
     def test_local_client_is_rejected_before_touching_files(self):
         with patch.dict(os.environ, {"GITHUB_ACTIONS": "false", "CLAUDE_CODE_REMOTE": "false"}):

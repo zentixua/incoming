@@ -70,7 +70,7 @@ matter has no structure left at its scale (measured difference from its average)
 Within about 48 m of the eye, matter among blocks is kept at 1 m so walls and doors hold where the player can see them.
 When the budget is full, the bricks with the smallest value on screen coarsen first. The budget is a number of cells, so
 the memory and the time of a step have a ceiling whatever the raid. The cells grow by a tenth a step, too slowly for a great burst, whose first step may ask for ten times the bricks there are: what was
-asked first then had them all, and the fireball's smoke stood as a square in its middle. Such a step asks again in larger cells before it reads anything (`MatterEngine.fit`; CI: `run.sh surge crowd=1`).
+asked first then had them all, and the fireball's smoke stood as a square in its middle. Such a step asks again in larger cells before it reads anything (`MatterEngine.fit`; check: `run.sh surge crowd=1`).
 Its ground is the most of what the render thread has to do for it. Where a great burst is known to come (`Matter.expect` with its events, `Matter.plan`), the surfaces under the widest cells are asked for in flight (`GameBlocks.await`),
 and then the bricks of its first half second are made, by the same pieces that prepare any step (`MatterEngine.foresee`): made in the burst's first step, some 300 at once, they left the smoke up to .7 s behind. The burst's own steps
 find them there; what is not ready, or all of it for a burst nobody knew of, comes with those steps. They go when the eye moves far, the origin changes, or another burst comes or none.

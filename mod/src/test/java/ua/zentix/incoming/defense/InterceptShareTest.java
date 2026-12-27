@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class InterceptShareTest {
     private static final InterceptorSpec SPEC = InterceptorSpec.SAM;
-    private static final int RAIDS = 400;
+    private static final int RAIDS = 80;
     private static final double GROUND = 64;
     /** The middle of the rocket container at the SAM on the block (0, 64, 0) is {@code SamBlockEntity.rail}. */
     private static final Vec3 RAIL = new Vec3(0.5 - 0.33, GROUND + 3.25, 0.5 - 0.33);

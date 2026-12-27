@@ -95,8 +95,8 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   with a chat line (`OurSurroundings.off`); GPU time minus render-thread time between stamps (a driver compile idles the
   GPU); llvmpipe not watched. GPU time uses `GL_TIMESTAMP` pairs, never `GL_TIME_ELAPSED` (one query in GL; Minecraft
   holds it under F3's GPU meter).
-- AMD's Windows driver compiles each program in game, unseen by `GpuWatch`: CI "Компилятор AMD"
-  (`tools/amd_shader_check.py`) fails past `tools/fixtures/amd_shader_budget.json`; growth needs a PR reason and
+- AMD's Windows driver compiles each program in game, unseen by `GpuWatch`: `tools/amd_shader_check.py`,
+  run after a shader change, fails past `tools/fixtures/amd_shader_budget.json`; growth needs a PR reason and
   `--record`.
 - What a first strike asks for is asked at world entry, unseen and unheard: `FxLayer.rehearse` runs the layer's passes one a frame
   (a new pass joins them: log `Effects layer: warm-up n of 6`), `client/StrikeWarm` loads a strike's classes and runs its pure

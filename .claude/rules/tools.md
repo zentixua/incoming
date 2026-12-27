@@ -24,12 +24,10 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
 
 ## Scripts worth knowing
 - `logscan.py`: digest of `logs/latest.log` after play (`--since`); `logtime.py` the shared log-time parser.
-- `check_knowledge.py`: CI job "Знания" (every run), the knowledge layout gate; `test_check_knowledge.py` also tests the
+- `check_knowledge.py`: the layout of AGENTS.md, rules and skills, run after changing them; `test_check_knowledge.py` also tests the
   plugin's `hooks/knowledge.py`. `pr_ci.sh <PR>`: waits for a PR's `Итог` in one background command; a task hanging as
   "running" is judged by its completedAt; exit 3 is a conflict with the base (GitHub then runs no checks, and `gh pr
   checks --watch` would wait forever).
-- `gametest_durations.py <log>…`: GameTest batch times → `mod/src/devtest/resources/gametest-durations.json`, by which
-  CI splits GameTest into shards.
 - `clip_metrics.py change|flicker|period`: motion and repetition of a look take or reference footage, measured the same
   way (look skill). `clip_check.py`: every frame of a delivered clip (`rigs.md`).
 - `nuke_survey.py <untouched> <blasted> <gz x> <gz z>`: nuclear ruins against the untouched world block by block from
@@ -37,8 +35,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
 - Shader checks without a game (Mesa llvmpipe, each header states its gate): `amd_shader_check.py` runs every program
   through AMD's offline compiler (RGA 2.13 glc, gfx1032 = RX 6600 XT; vanilla stages from the 1.21.1 jar, both
   hash-checked into `mod/run/rga`) against `tools/fixtures/amd_shader_budget.json`; re-record (`--record --jobs 1`) only
-  on an idle machine after a deliberate change, with the reason in the PR. CI "Компилятор AMD" runs on shader changes
-  (and changes to these scripts, their tests and the budget): `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
+  on an idle machine after a deliberate change, with the reason in the PR. Run after a shader change: `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
   16 samplers per stage: macOS has exactly 16), `ribbon_noise_gl.py` (fixture written by `RibbonFixtureTest` with
   `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
@@ -68,16 +65,12 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.
 
 ## CI (`.github/workflows/build.yml`)
-- `Что изменилось` picks checks by changed paths: only `tools/` (except `paths.py`), `docs/`,
-  `*.md` build no mod and run no GameTest (`tools/replayscan` has its own build and unit tests, `tools/media` its
-  content tests); store pages (`docs/store`,
-  `docs/media`, `docs/guide`, README, `.github/scripts`, `publish.yml`) only `test_store*.py`; `mod/`, CI and unknown
-  paths get the full check; a manual run (release) runs everything. The mod's checks and changes to `sandbox.sh`,
-  `soft_gl.sh` or `gpu_lease.sh` also start "Песочница" (`sandbox.sh check`). The jar is the artifact `incoming-jar`.
-- A push to `main` and a release do not recheck a tree that already fully passed a successful run of this repository:
-  `Что изменилось` finds the tag `tested-tree-<tree>` (`tools/ci_reuse.py`) and "Сборка из проверенного прогона" takes
-  that run's jar; if `main` moved, the full check runs.
-- `publish.yml`: Modrinth and CurseForge; runs by itself after a release build; manual `draft` (hidden Modrinth draft),
+- **CI is that of any mod, and stays so (Artem, 27.12.2026):** one machine, one Gradle command (build, unit tests, GameTest), a few minutes. Useful
+  checks added one at a time make every change wait for all of them, so nothing is added: no job, no script of ours, no check of a look. A check of
+  one part is run by hand by whoever changes that part, and its area rule names it. When CI becomes slow, the slow tests are cured or marked `manualOnly`.
+- The one required check is the job `Итог`. The jar is the artifact `incoming-jar`.
+- `release.yml`, by hand (skill `release`): the same build and tests, then the GitHub release.
+- `publish.yml`: Modrinth and CurseForge; runs by itself after a release; manual `draft` (hidden Modrinth draft),
   `submit`, `release` (re-send). PR template `.github/PULL_REQUEST_TEMPLATE.md`.
 - `store-listing.yml` (daily): the latest release must be public on CurseForge within 48 h; an upload only enters
   moderation, and a file held in Under Manual Review is invisible to players. It opens one issue per missing version

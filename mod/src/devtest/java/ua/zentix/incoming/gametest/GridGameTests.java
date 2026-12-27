@@ -546,7 +546,7 @@ public final class GridGameTests {
      *  is incomplete; with a separate idle passage at the end of the chunk - half a chunk). Then the same cascade on a real blackout clock - log chunks for tick and the longest tick, and time
      *  for the lamp (not a check: the wall time on CI floats).
      */
-    @GameTest(template = "range", timeoutTicks = 4800, batch = "grid_city", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 4800, batch = "grid_city", skyAccess = true, manualOnly = true)
     public static void cityQueueRunsManyChunksPerTick(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 cityCenter = Vec3.atCenterOf(h.absolutePos(CENTER));
@@ -687,7 +687,7 @@ public final class GridGameTests {
      *  After unload/reload in the dark district no lamp is lit, and restoration returns all light. At game pace: saving runs in the background, and the
      *  server GameTest would pass the tower without pauses earlier.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_tower", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_tower", skyAccess = true, manualOnly = true)
     public static void lampTowerConvertsAcrossPassesAndUnload(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
@@ -761,7 +761,7 @@ public final class GridGameTests {
      *  queue transfers them no more expensive than {@code UNIT_WORK} lamps per unit of work (via {@code setBlock} - 32),
      *  both ways to the end; the light in the middle of the cube goes out and comes back.
      */
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_dense", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "grid_dense", skyAccess = true, manualOnly = true)
     public static void denseLightChunksConvertInBoundedUnits(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
@@ -1251,7 +1251,7 @@ public final class GridGameTests {
     @GameTest(template = "range", timeoutTicks = 4800, batch = "grid_disk", skyAccess = true)
     // outage times are on the grid clock (Blackouts.now, the world clock): with the day stopped it advances at the real
     // floor and jumps with the time of day, so it parts from game time by however long and how the shard ran before
-    // (CI shard 2/6 of #664: "the block is already bright" with the district dark on the grid clock)
+    // (CI shard 2/6 of #664: "the block is already bright" with the district dark on the grid clock, manualOnly = true)
     public static void darkChunkRoundTripsThroughDisk(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         quiet(level);
