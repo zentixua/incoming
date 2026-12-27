@@ -133,6 +133,20 @@ public final class VoxyIngest {
         return diagIngestNanos;
     }
 
+    /** Game thread: a loaded section that waited ({@link VoxySections}) goes into Voxy now. */
+    static void give(Object world, LevelChunkSection section, int x, int y, int z, @Nullable DataLayer block, @Nullable DataLayer sky) {
+        MethodHandle raw = rawIngest;
+        if (raw == null || broken) return;
+        try {
+            boolean ok = (boolean) raw.invoke(world, section, x, y, z, block, sky);
+        } catch (LinkageError | Exception e) {
+            broken = true;
+            Incoming.LOG.warn("Voxy: rawIngest no longer matches ({})", e.toString());
+        } catch (Throwable e) {
+            throw HandleFailures.propagate(e);
+        }
+    }
+
     /** World login: tell the server whether to send chunks. */
     static void login() {
         reset();
@@ -183,12 +197,14 @@ public final class VoxyIngest {
 
     /** Release the previous world immediately on logout/reset, even if the next session has no LOD packets. */
     static void reset() {
+        VoxySections.clear();
         ingested = null;
         HINTS.reset();
     }
 
     /** Client tick: report overwritten chunks at the server's bounded request rate. */
     static void tick() {
+        VoxySections.tick();
         var minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
         if (level == null || minecraft.getConnection() == null) return;

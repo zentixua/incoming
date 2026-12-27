@@ -395,6 +395,7 @@ public final class IncomingClient {
             Replay.event("blast", live -> {
                 if (!live) return;
                 p.projectile().ifPresent(id -> FlightTracks.impact(id, p.pos()));
+                Quiet.strike(p.pos());
                 if (ownBlasts()) BlastEffects.blast(p);
                 ClientStrikeClouds.live(p);
             });
@@ -562,6 +563,8 @@ public final class IncomingClient {
         @Override
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
+            // the whole state anew (join, an operator's clear): what was made ready belongs to the state before it
+            RuinsAhead.clear("new state");
         }
 
         @Override
