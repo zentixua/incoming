@@ -465,6 +465,7 @@ public final class ClientNuclear {
      * is shown live again.
      */
     public static void detonation(S2C.NukeDetonation p, boolean live) {
+        Incoming.LOG.info("swap trial: the change from the cloud is in the game");
         Detonation d = p.detonation();
         ClientLevel level = Minecraft.getInstance().level;
         live = Replay.born(d.id(), d.gameTime(), live);
