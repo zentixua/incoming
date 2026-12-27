@@ -31,21 +31,26 @@ import java.util.function.Consumer;
 public final class SectionsAhead {
     /** Memory the kept sections may take. */
     private static final long MOST = 320L << 20;
+    /** A thread builds a section in about this, ns (est.); sections in the builder's hands at most: the world's own wait behind them. */
+    private static final long A_SECTION = 10_000_000L;
+    private static final int MOST_AT_ONCE = 64;
     private static final DataLayer DARK = new DataLayer(0), BRIGHT = new DataLayer(15);
 
     /** A task of ours is being made: its blocks come from {@link #copies}. */
     public boolean building;
     private final Long2ObjectOpenHashMap<ChunkBuildOutput> held = new Long2ObjectOpenHashMap<>();
-    private final ConcurrentLinkedQueue<ChunkJobResult<ChunkBuildOutput>> done = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<Done> done = new ConcurrentLinkedQueue<>();
     private final AtomicInteger running = new AtomicInteger();
-    private int generation;
-    private long asked, early, other;
-    private long bytes, made, shown, seeThrough, failed;
+    /** Grows when all is dropped; read where a result comes in. */
+    private volatile int generation;
+    private long bytes, made, shown;
     @Nullable
     private Copies copies;
 
     @Nullable
     private static LodLight reading;
+
+    private record Done(@Nullable RuinsAhead.Source of, ChunkJobResult<ChunkBuildOutput> result) {}
 
     private record LodLight(@Nullable DataLayer block, @Nullable DataLayer sky) {}
 
@@ -98,42 +103,35 @@ public final class SectionsAhead {
         return false;
     }
 
-    /** @param atOnce sections in Sodium's hands at once */
-    public boolean room(int atOnce) {
-        return running.get() < atOnce && bytes < MOST;
+    /** @param threads of the builder that may work on this */
+    public boolean room(int threads) {
+        // as many in its hands as they build in a frame: on a slow picture a pair a frame would leave them idle
+        return running.get() < Math.min(MOST_AT_ONCE, (int) (threads * Math.max(1, RuinsAhead.frameTime() / A_SECTION))) && bytes < MOST;
     }
 
-    public Consumer<ChunkJobResult<ChunkBuildOutput>> start() {
+    /** Takes what a task just made from {@code source} gives. */
+    public Consumer<ChunkJobResult<ChunkBuildOutput>> start(RuinsAhead.Source source) {
         running.incrementAndGet();
         int of = generation;
         return result -> {
             running.decrementAndGet();
-            if (of == generation) done.add(result);
-            else free(result.unwrap());
+            done.add(new Done(of == generation ? source : null, result));
         };
     }
 
     public void collect() {
-        for (ChunkJobResult<ChunkBuildOutput> r; (r = done.poll()) != null; ) {
-            ChunkBuildOutput out = r.unwrap();
-            if (out == null) {
-                failed++;
-                continue;
-            }
+        for (Done d; (d = done.poll()) != null; ) {
+            ChunkBuildOutput out = d.result.unwrap();
+            if (out == null) continue;
             // glass and water are sorted by the eye that sees them: built when they come
-            if (out.translucentData != null && !(out.translucentData instanceof NoData)) {
-                seeThrough++;
-                free(out);
-                continue;
-            }
-            long key = out.render.getPosition().asLong();
-            if (RuinsAhead.twin(out.render.getChunkX(), out.render.getChunkZ()) == null) {
+            boolean seeThrough = out.translucentData != null && !(out.translucentData instanceof NoData);
+            if (seeThrough || d.of == null || !d.of.current()) {
                 free(out);
                 continue;
             }
             bytes += out.getResultSize();
             made++;
-            ChunkBuildOutput old = held.put(key, out);
+            ChunkBuildOutput old = held.put(out.render.getPosition().asLong(), out);
             if (old != null) forget(old);
         }
     }
@@ -153,16 +151,11 @@ public final class SectionsAhead {
         if (held.isEmpty()) return null;
         long key = section.getPosition().asLong();
         ChunkBuildOutput out = held.get(key);
-        asked++;
-        if (out == null) return null;
-        if (!RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ())) {
-            early++;
-            return null;
-        }
+        if (out == null || !RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ())) return null;
         held.remove(key);
         bytes -= out.getResultSize();
+        // the renderer made the section anew since
         if (out.render != section) {
-            other++;
             free(out);
             return null;
         }
@@ -203,12 +196,12 @@ public final class SectionsAhead {
         generation++;
         for (ChunkBuildOutput out : held.values()) free(out);
         held.clear();
-        for (ChunkJobResult<ChunkBuildOutput> r; (r = done.poll()) != null; ) free(r.unwrap());
-        bytes = made = shown = seeThrough = failed = 0;
+        for (Done d; (d = done.poll()) != null; ) free(d.result.unwrap());
+        bytes = made = shown = 0;
     }
 
     @Override
     public String toString() {
-        return "asked " + asked + " early " + early + " other " + other + ", built " + made + ", see-through " + seeThrough + ", failed " + failed + ", kept " + held.size() + " (" + (bytes >> 20) + " MB), shown " + shown;
+        return made + " sections built, " + shown + " shown";
     }
 }

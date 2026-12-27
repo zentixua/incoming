@@ -129,7 +129,7 @@ public abstract class ChunkMarksMixin {
     @WrapWithCondition(method = "handleChunksBiomes", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/LevelRenderer;setSectionDirty(III)V"))
     private boolean incoming$coloured(LevelRenderer renderer, int x, int y, int z) {
-        return (incoming$coloured == null || incoming$coloured.redrawn(x, y, z, incoming$repainted.contains(ChunkPos.asLong(x, z)))) && !RuinsAhead.later(x, y, z);
+        return (incoming$coloured == null || incoming$coloured.redrawn(x, y, z, incoming$repainted.contains(ChunkPos.asLong(x, z)))) && !RuinsAhead.later(x, y, z, x, y, z);
     }
 
     @Inject(method = "handleChunksBiomes", at = @At("RETURN"))

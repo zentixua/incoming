@@ -461,7 +461,7 @@ public final class NuclearPrep {
         if (!p.heapStop && !p.capped) submit(level, p, shared);
         far(level, p, shared);
         frontLods(level, p, now);
-        p.ahead.tick(level, p.plans, now);
+        p.ahead.tick(level, p.geometry, false, p.plans::get, now);
         if (!p.announced && p.nextTodo >= p.todo.size() && p.submitted.isEmpty() && p.nextFar >= p.order.length && p.farRunning.isEmpty()) {
             p.announced = true;
             // line for tests/recording: strike ruins prebuilt (later-loaded chunks still picked up)
@@ -1258,12 +1258,12 @@ public final class NuclearPrep {
             p.lods.handOff(level, d);
             if (NukeDiag.ON) Incoming.LOG.info("DIAG hand-off #{}: far at detonation {} ms ({} chunks), log {} ms, LODs and order {} ms", d.id(),
                     (t1 - t0) / 100_000 / 10.0, p.order.length, (t2 - t1) / 100_000 / 10.0, (System.nanoTime() - t2) / 100_000 / 10.0);
-            return new Handoff(p.plans, p.ruins);
+            return new Handoff(p.plans, p.ruins, p.ahead);
         }
         return null;
     }
 
-    record Handoff(Long2ObjectOpenHashMap<RuinPlan> plans, RuinContext ruins) {}
+    record Handoff(Long2ObjectOpenHashMap<RuinPlan> plans, RuinContext ruins, AheadChunks ahead) {}
 
     /**
      * Prepared detonation geometry if detonation matches preparation, otherwise {@code fresh}. Detonation
