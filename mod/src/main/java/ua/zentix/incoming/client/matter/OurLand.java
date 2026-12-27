@@ -39,7 +39,7 @@ public class OurLand implements Land {
         return top.isPresent() ? top.getAsInt() : Double.NaN;
     }
 
-    @Override public Dust farKind(int x, int z) { return kind(TerrainTiles.color(x, z)).dust; }
+    @Override public Dust farKind(int x, int z) { return far(TerrainTiles::color, x, z).dust; }
     @Override public Dust kind(BlockState block) { return ground(block).dust; }
     @Override public int sea(ClientLevel level) { return Sea.of(level); }
     @Override public long changes() { return GroundChanges.head(); }
@@ -55,6 +55,18 @@ public class OurLand implements Land {
         if (color == MapColor.DIRT.id || color == MapColor.CLAY.id) return Ground.SOIL;
         if (color < 0 || color == MapColor.NONE.id || color == MapColor.GRASS.id || color == MapColor.PLANT.id || color == MapColor.PODZOL.id || color == MapColor.COLOR_GREEN.id) return Ground.TURF;
         return color == MapColor.STONE.id || color == MapColor.DEEPSLATE.id || color == MapColor.ICE.id ? Ground.STONE : Ground.TOWN;
+    }
+
+    /** Snow lies on the land, not on one roof: so many m from a place most of it is as white (est.). White concrete and wool have snow's colour on the map, and the wave blew white clouds off roofs. */
+    private static final int LIES = 32;
+
+    /** Ground by the map there, with what lies round it. */
+    static Ground far(java.util.function.IntBinaryOperator map, int x, int z) {
+        Ground g = kind(map.applyAsInt(x, z));
+        if (g != Ground.SNOW) return g;
+        int white = 0;
+        for (int i = 0; i < 8; i++) if (map.applyAsInt(x + (int) Math.round(LIES * Math.cos(i * Math.PI / 4)), z + (int) Math.round(LIES * Math.sin(i * Math.PI / 4))) == MapColor.SNOW.id) white++;
+        return white >= 5 ? g : Ground.TOWN;
     }
 
     /** Rings round a strike where the land is looked at, m (est.): past the hole and the crater, whose earth is bare whatever grew there. */
@@ -89,7 +101,7 @@ public class OurLand implements Land {
     /** What lies on top there; beyond the chunks, by the map's colour. */
     static Ground surface(ClientLevel level, int x, int z) {
         LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-        return c == null ? kind(TerrainTiles.color(x, z)) : ground(c.getBlockState(new net.minecraft.core.BlockPos(x, DustTop.top(c, x, z), z)));
+        return c == null ? far(TerrainTiles::color, x, z) : ground(c.getBlockState(new net.minecraft.core.BlockPos(x, DustTop.top(c, x, z), z)));
     }
 
     static Ground ground(BlockState b) {

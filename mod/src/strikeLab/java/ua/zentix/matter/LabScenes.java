@@ -335,7 +335,7 @@ final class LabScenes {
 
     /** A great burst's front as a camera 28 m high sees it come over a wood: throws of {@code ahead} and {@code up} m/s. */
     static void surge(File out, Map<String, String> set) throws Exception {
-        int half = 160, tall = (int) f(set, "tall", 1); LabWorld w = new LabWorld(-half, -2 * half, 2 * half, 2 * half + 32, -16, 34 + 14 * tall); w.ground = Ground.TURF.dust; java.util.Random z = new java.util.Random(3);
+        int half = 160, tall = (int) f(set, "tall", 1); LabWorld w = new LabWorld(-half, -2 * half, 2 * half, 2 * half + 32, -16, Math.max(34 + 14 * tall, 20 + (int) f(set, "tower", 0))); w.ground = Ground.TURF.dust; java.util.Random z = new java.util.Random(3);
         for (int i = 0; i < f(set, "trees", 90); i++) { int x = z.nextInt(2 * half - 12) - half + 6, y = -z.nextInt(2 * half - 40) - 34, h = 11 + z.nextInt(6); w.box(x, 0, y, x + 1, h - 6, y + 1, 2); w.box(x - 3, h - 7, y - 3, x + 4, h, y + 4, 1); }
         // uneven ground, slopes up to a third of {@code rough}
         double rough = f(set, "rough", 0); if (rough > 0) for (int x = -half; x < half; x++) for (int y = -2 * half; y < 32; y++) w.box(x, 0, y, x + 1, (int) Math.round(rough * (1 + Math.sin(x / 7.) * Math.cos(y / 9.))), y + 1, 1);
@@ -345,9 +345,11 @@ final class LabScenes {
             w.box(hx, 0, hz, hx + wx, h, hz + wz, 1); w.box(hx + 1, 0, hz + 1, hx + wx - 1, h, hz + wz - 1, 0); if (roof) w.box(hx, h, hz, hx + wx, h + 1, hz + wz, 1);
             for (int q = 2; q < wx - 2; q += 3) w.box(hx + q, 1, hz, hx + q + 1, 3, hz + wz, 0); w.box(hx, 1, hz + 3, hx + wx, 3, hz + 4, 0);
         }
+        // a tower between the eye and the burst
+        int tower = (int) f(set, "tower", 0); if (tower > 0) { w.box(-24, 0, -250, 24, 8, -190, 0); w.box(-12, 0, -240, 12, tower, -216, 1); }
         MatterLab lab = new MatterLab(w, (int) f(set, "slots", 448), out); MatterEngine e = lab.engine; lab.width = (int) f(set, "w", 960); lab.height = lab.width * 9 / 16; e.vast = f(set, "vast", 0) > 0; e.law.angle = f(set, "angle", .011f); e.law.finest = (int) f(set, "finest", 1); e.law.windX = f(set, "wind", 2);
         float far = f(set, "dist", 1500), v = f(set, "v", 200), eye = f(set, "stand", 28), dt = f(set, "dt", .05f), from = f(set, "from", 2.5f); int n = 40; double[] r = new double[n], at = new double[n], one = new double[n], top = new double[n], none = new double[n], fine = new double[n], ahead = new double[n], up = new double[n];
-        for (int i = 0; i < n; i++) { r[i] = 50 + i * (far + 600) / n; at[i] = r[i] / v; one[i] = f(set, "lasts", .86f); top[i] = f(set, "top", 25); fine[i] = i == n - 1 ? 0 : f(set, "dust", 8); ahead[i] = f(set, "ahead", 50); up[i] = f(set, "up", 50); }
+        for (int i = 0; i < n; i++) { r[i] = 50 + i * (far + f(set, "beyond", 600)) / n; at[i] = r[i] / v; one[i] = f(set, "lasts", .86f); top[i] = f(set, "top", 25); fine[i] = i == n - 1 ? 0 : f(set, "dust", 8); ahead[i] = f(set, "ahead", 50); up[i] = f(set, "up", 50); }
         // as a detonation's front: from 700 m on, weaker and slower with the distance
         if (f(set, "law", 0) > 0) for (int i = 0; i < n; i++) { r[i] = 700 + i * 1900. / n; at[i] = (r[i] - 700) / v + 3; double q = far / Math.max(r[i], 900); top[i] *= Math.pow(q, .87); ahead[i] *= Math.pow(q, 1.3); up[i] *= Math.pow(q, 1.3); one[i] *= Math.pow(q, -.4); }
         e.eye(0, eye, 0); lab.light = MatterLab.Light.make("fire", -.45f, f(set, "sun", .2f), -1, new float[]{2.6f, 1.15f, .3f}, new float[]{.13f, .115f, .1f}, new float[]{.45f, .33f, .2f}, f(set, "bright", 1)); if (set.containsKey("light")) lab.light = MatterLab.Light.of(set.get("light"));

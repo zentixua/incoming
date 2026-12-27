@@ -54,8 +54,25 @@ class WavesTest {
                 @Override public boolean fill(int level, int bx, int by, int bz, java.nio.ByteBuffer out) { return true; }
                 @Override public boolean full(int x, int y, int z) { return false; }
             }, law, 0, 0, 36, 50);
-            assertEquals(9. * 100 / (36 * 36), p.fine(), .4, "house " + off + " m off"); assertEquals(64.8, p.height(), .5); assertEquals(Dust.EARTH, p.kind());
+            assertEquals(9. * 100 / (36 * 36), p.fine(), .4, "house " + off + " m off"); assertEquals(Dust.EARTH, p.kind());
+            assertEquals(64 + 10. * 100 / (36 * 36), p.height(), 1); assertEquals(p.height(), p.low(), "a house is no tower");
         }
         assertEquals(Dust.GREY, law.of(List.of(Dust.SAND, Dust.GREY)).scaled(.5, at -> at).dust(Dust.EARTH)); assertEquals(Dust.SNOW, law.dust(Dust.SNOW));
+    }
+
+    /** At the foot of a tower the dust was born at the height of its cell's mean, tens of metres over a square left bare. */
+    @Test
+    void aTowerDoesNotRaiseTheGroundBesideIt() {
+        double[] r = {0, 100}, none = {0, 0}, one = {1, 1}; double[][] nothing = {none}; Front law = new Front(r, none, one, one, List.of(Dust.SAND), new double[][]{one}, nothing, nothing, none, 1);
+        for (float wide : new float[]{12, 30}) {
+            Waves.Patch p = Waves.patch(new MatterBlocks() {
+                @Override public float height(float x, float z) { return Math.abs(x) <= .5f * wide ? 164 : 64; }
+                @Override public Dust kind(float x, float z) { return Dust.SAND; }
+                @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+                @Override public boolean fill(int level, int bx, int by, int bz, java.nio.ByteBuffer out) { return true; }
+                @Override public boolean full(int x, int y, int z) { return false; }
+            }, law, 0, 0, 40, 50);
+            if (wide < 20) { assertTrue(p.height() < 64 + 12, "lifted to " + p.height()); assertEquals(p.height(), p.low(), 12); } else assertEquals(64, p.low(), "the square before a tower that fills the cell");
+        }
     }
 }

@@ -1230,7 +1230,7 @@ public final class MatterEngine {
         float dx = clamp(eyeX, x, x + s) - eyeX, dy = clamp(eyeY, y, y + t) - eyeY, dz = clamp(eyeZ, z, z + s) - eyeZ; return dx * dx + dy * dy + dz * dz < s * s / 4;
     }
 
-    /** A brick over its parent's detail goes to its own lumps, one that says no more than its parent to the parent's, a fourth at a reading ({@link Brick#grain}). */
+    /** A brick over its parent's detail goes to its own lumps, one that says no more than its parent to the parent's, little by little ({@link Brick#grain}). */
     private void grains(Brick[] of) {
         for (Brick b : of) {
             if (b == null || grid.at[b.slot] != b) continue;

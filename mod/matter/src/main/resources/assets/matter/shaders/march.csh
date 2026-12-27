@@ -100,6 +100,8 @@ vec3 within(int b, bool walls, vec3 c, out bool apart) {
 // high: the half of the volumes the ray sees.
 vec3 cellsOf(int b, vec3 x) { return x / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.; }          // a place in the brick's cells
 vec3 nodeOf(int b, int high) { return vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1.; }
+// Whether the air there is a room's, apart from that outside.
+bool roomAt(int b, vec3 x) { if (!walled(b)) return false; float o = texelFetch(A, tex(b, clamp(ivec3(floor(cellsOf(b, x))), ivec3(-1), ivec3(16))), 0).w; READ(1); return o > 0. && (int(o * 255. + .5) & 1) == 0; }
 vec4 cellAt(int b, vec3 c, int high, out bool apart) { bool w = walled(b); return textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + within(b, w, c, apart)) / SZ, high), 0.); }
 // The sky's light on matter that a fire lights too. The blue of a night is what the eye makes of light too weak for colour: beside a fire it sees the
 // flame's own hue, and what the sky adds is faint and grey; so it is wherever the eye looks, once the fire's light reaches it. Added as it is, the
@@ -228,9 +230,10 @@ void main() {
 #endif
             // no compiler knows that these stay the same from sample to sample: it would read them once a brick and keep a dozen numbers through the loop, a block of registers more (NIL is 0)
             int h = b + int(NIL) * i;
-            // a brick that begins or ends is seen as its parent, by as many samples as fourths of the way: its matter, light and densest neighbourhood at once, or thin edges leapt when it went.
-            // Not beside walls, where the coarse cell leaves out a room's matter: there only the level it is spread over goes with it
-            bool as_ = fract(j + float(i) * .41421) < .25 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
+            // a brick that begins or ends is seen as its parent, by as many samples as sixteenths of the way: its matter, light and densest neighbourhood at once, or thin edges leapt when it went.
+            // Not in a room, whose matter the coarse cell leaves out: there only the level it is spread over goes with it. By the brick, not by the cell, all of a town's dust was left out of this, and
+            // it leapt wherever a brick with a house in it went
+            bool as_ = fract(j + float(i) * .41421) < .0625 * float(br[h].grain) && br[h].par >= 0; if (as_ && !roomAt(h, EYE + d * s)) { h = br[h].par; as_ = false; }
             vec3 lc = (nodeOf(h, high) + cellsOf(h, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[h].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
             float cell = CELL[br[h].org.w].x; bool empty_ = fl.w * cell < 1e-5 && room > 1.;
