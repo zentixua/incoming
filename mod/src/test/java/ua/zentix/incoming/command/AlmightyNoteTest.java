@@ -23,6 +23,7 @@ import net.neoforged.bus.api.Event;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.invocation.InvocationOnMock;
@@ -225,6 +226,7 @@ class AlmightyNoteTest {
     }
 
     /** {@code grid node add} and {@code grid blackout} without x y z act at the game master's own position (world spawn). */
+    @Tag("manual")
     @Test
     void gridFormsWithoutAPositionActAtTheGameMastersPosition() throws IOException, CommandSyntaxException {
         assertTrue(note().replaceAll("\\s+", " ").contains("grid node add and grid blackout without x y z act there"));
@@ -453,6 +455,7 @@ class AlmightyNoteTest {
      * run's tagged rounds still flying) the same id gets new tags; a refused wave (result 0) reports its errors and stops
      * only its own raid.
      */
+    @Tag("manual")
     @Test
     void raidRecipeStartsTheNextWaveWhenStatusReturnsZero() throws IOException {
         String code = recipes().get("raid").script();
@@ -541,6 +544,7 @@ class AlmightyNoteTest {
     }
 
     /** The detonation recipe: one feed entry with the burst and the online players within 3000 blocks in its dimension. */
+    @Tag("manual")
     @Test
     void detonationRecipeEmitsTheBurstAndThePlayersNearIt() throws IOException {
         String code = recipes().get("nuke-watch").script();

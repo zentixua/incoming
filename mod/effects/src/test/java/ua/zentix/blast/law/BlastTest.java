@@ -85,6 +85,7 @@ class BlastTest {
     }
 
     /** The same house turned and mirrored breaks the same way, but for the unevenness of its material. */
+    @Tag("manual")
     @Test
     void sameOnEverySide() {
         int[] side = new int[4];
@@ -157,6 +158,7 @@ class BlastTest {
     }
 
     /** A house beside the charge gets no less for the larger crater: its wall is not the ground's. */
+    @Tag("manual")
     @Test
     void largerCraterSparesNoHouse() {
         for (Stuff wall : new Stuff[]{Stuffs.BRICK, Stuff.of(Material.CONCRETE, 1), Stuff.of(Material.ROCK, 1)}) for (double kg : new double[]{TNT, 50, 150}) for (int gap = 1; gap <= 2; gap++) {
@@ -270,6 +272,7 @@ class BlastTest {
     }
 
     /** From touching the front to a metre off it the gases that get in only grow less, without a leap. */
+    @Tag("manual")
     @Test
     void nextToAWallIsNearlyOnIt() {
         Yard y = doors();
@@ -284,6 +287,7 @@ class BlastTest {
     }
 
     /** What it costs where it costs most, for a look: a warm machine, the wave and all. Ordinary TNT is counted in the tick. */
+    @Tag("manual")
     @Test
     void gasesInNarrowPlaces() {
         Cells cave = (x, y, z) -> y > 6 || y < -6 || Math.floorMod(x * 73856093 ^ y * 19349663 ^ z * 83492791, 100) < 45 ? Stuffs.ROCK : Stuff.AIR;
@@ -556,6 +560,7 @@ class BlastTest {
     }
 
     /** Gone into a floor a metre thick a charge opens as wide a hole as on it; less of the floor bends, for it is pushed from both sides. */
+    @Tag("manual")
     @Test
     void chargeInAPlateOpensNoLessThanOnIt() {
         for (Material m : new Material[]{Material.BOARDS, Material.BRICK, Material.CONCRETE}) for (double kg : new double[]{3, 10, 30, 100}) {

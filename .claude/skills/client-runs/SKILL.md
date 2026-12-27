@@ -42,7 +42,7 @@ On the laptop's card, balanced power, without the debugger, the same scene befor
 ```sh
 tools/dev_client.sh start city --sodium                  # or --photon, --voxy
 tools/dev_client.sh probe '<strike>' --profile           # FPS, longest frame and tick by second; what the threads did in long frames
-tools/dev_client.sh cmd 'spark profiler start --timeout 30'      # the server; 'sparkc profiler …' the client; `stop --save-to-file` keeps it local
+tools/dev_client.sh cmd 'spark profiler cancel' 'spark profiler start --timeout 30'   # spark's own background profile first; 'sparkc …' the client; `stop --save-to-file` keeps it local
 ```
 - The first strike after a start is cold: play one, `again`, then measure. Tries differ by 2-4 FPS: old and new in turn, one session.
 - For a cure, `stop` and `start`: a client that measures has no debugger. With `--debug` it swaps, and its numbers are only a hint.

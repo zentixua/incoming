@@ -11,6 +11,7 @@ import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.nuclear.model.FuelPool;
@@ -143,6 +144,45 @@ final class LabScenes {
         for (double share = 0; e.busy(); share += .1, frames++) { e.work(share); between |= e.grid.deep > MatterGrid.SHALLOW && e.grid.changed; least = Math.min(least, cover(lab)); }
         boolean good = before > .02 && between && least > .8 * before && e.bricksByLevel().length == MatterGrid.LEVELS && e.bricksByLevel()[MatterGrid.LEVELS - 1] > 0;
         System.out.printf(Locale.ROOT, "%s: cover %.4f before, at least %.4f in %d frames, bricks %s%n", good ? "vast" : "FAILED vast", before, least, frames, Arrays.toString(e.bricksByLevel())); if (!good) System.exit(1);
+    }
+
+    /**
+     * A great burst comes while smoke of a launch hangs in the air: known of beforehand ({@link MatterEngine#soon}), it finds the bricks of its first half second there; one that is withdrawn, or whose place is told anew
+     * again and again, leaves no fine ones behind (the coarsest levels stay while there is smoke). Fails where its first steps make more than {@code left} of the bricks they make for a burst nobody knew of, or bricks stay. {@code smoke=0}: in clear air.
+     */
+    static void foretold(Map<String, String> set) throws Exception {
+        float dt = .05f, far = f(set, "dist", 1800); double kt = f(set, "nuke", 15), hob = f(set, "hob", 0), size = f(set, "size", 1); int before = (int) f(set, "before", 40), smoke = (int) f(set, "smoke", 300), slots = (int) f(set, "slots", 448); boolean surface = hob == 0; float[] none = {}; int[] born = new int[2], stay = new int[2], most = new int[2];
+        MatterSource source = Mushroom.of(kt, hob, surface, size, 1 / size, 3, 0, Ground.TURF); var cap = Mushroom.cap(kt, hob, surface, size, 1 / size, 3, 0); var front = ua.zentix.incoming.client.matter.source.NuclearHaze.wave(kt, hob, surface, 20000, 60).wave();
+        java.util.function.BiFunction<Float, float[], List<Release>> of = (x, ages) -> { List<Release> all = new ArrayList<>(); for (Emitter m : source.emitters()) for (float a : ages) { Release r = Release.of(m, x, 0, far, a, a + dt); if (r != null) all.add(r); } return all; };
+        java.util.function.BiFunction<Float, Double, float[]> whole = (x, age) -> { Shape c = cap.apply(age); return c.radius() <= 0 ? new float[0] : new float[]{x + (float) c.x(), (float) c.y(), far + (float) c.z(), (float) c.radius(), (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(c.radius())}; };
+        for (int known = 0; known < 2; known++) for (int gone = 0; gone < 2; gone++) {      // gone: it never comes
+            LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, slots, new File(".")); MatterEngine e = lab.engine; e.law.windX = 3; e.law.angle = f(set, "angle", .011f); e.eye(0, 20, 0);
+            for (int k = 0; k < before + 40; k++) {
+                int at = k - before; if (known == 1 && (gone == 0 && k == 0 || gone == 1 && k < before && k % 8 == 0)) { float x = gone * 150f * (k / 8); e.soon(List.of(new MatterEngine.Moment(0, .1f, of.apply(x, new float[]{0}), whole.apply(x, .1), none), new MatterEngine.Moment(.1f, .25f, of.apply(x, new float[]{.1f}), whole.apply(x, .25), none), new MatterEngine.Moment(.25f, .5f, of.apply(x, new float[]{.25f, .45f}), whole.apply(x, .5), none)), v -> v.expect(front, x, far, 7), true); }
+                if (at == 0) e.soon(List.of(), v -> {}, false);
+                boolean burst = at >= 0 && gone == 0; e.vast = burst; e.whole = burst ? whole.apply(0f, (double) at * dt) : new float[0]; List<Release> now = burst ? of.apply(0f, new float[]{at * dt}) : new ArrayList<>(); if (burst && at == 0) e.wave(front, 0, far, 0, 7);
+                if (smoke > 0 && k < before && k % 2 == 0) now.add(new Release(20 + k % 11, 4 + k % 7 * 3, 60 - k % 13, Shape.ball(0, 0, 0, 5), new Amounts(smoke, smoke, 0, 0, 0, 0, 0, 6000, 0, 0, 0), 0, 7 + k, w.ground, false));
+                int was = e.grid.births, refused = e.grid.refused; if (smoke > 0 || at >= 0) e.step(dt, now); else if (known == 1) e.ahead(); int more = e.grid.births - was; if (burst && at < 10) born[known] += more; if (gone == 1 && k == before + 39) stay[known] = e.bricksInUse(); most[known] = Math.max(most[known], e.bricksInUse());
+                if (at > -3 && at < 14 || k % 8 == 0) System.out.printf(Locale.ROOT, "foretold known=%d gone=%d t=%.2f: %d born, %d ahead, in use %d %s, cells %.2f times coarser, refused %d, prepared in %.1f ms%n", known, gone, at * dt, more, e.grid.ahead(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.tight(), e.grid.refused - refused, e.prepared() / 1e6);
+            }
+            e.close();
+        }
+        boolean good = born[0] > 50 && born[1] < f(set, "left", .35f) * born[0] && stay[1] <= stay[0] + 100; System.out.printf(Locale.ROOT, "%s: %d bricks born in the first half second, %d for a burst nobody knew of; %d stay after one that never came, %d without it%n", good ? "foretold" : "FAILED foretold", born[1], born[0], stay[1], stay[0]); if (!good) System.exit(1);
+    }
+
+    /**
+     * Matter in fast air, after a step cut into short parts, goes through a whole one: the blocks it comes to are awake by the length of the step it goes in, not of the one its speed was found in.
+     * Fails where more than {@code off} of it is lost or made.
+     */
+    static void leap(Map<String, String> set) throws Exception {
+        MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 200), new File(".")); MatterEngine e = lab.engine; double worst = 0, fast = 0, r = f(set, "wide", 40), v = f(set, "push", 160) * 4 / 3. * Math.PI * r * r * r / 4;
+        e.law.finest = 1; e.law.angle = .03f; e.law.windX = 0; e.law.windZ = 0; e.eye(0, 60, -30); for (double[] a : e.gusts.a) Arrays.fill(a, 0);
+        e.step(.05f, List.of(new Release(0, 60, 0, Shape.ball(0, 0, 0, 5), new Amounts(50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TOWN.dust, false))); double given = e.held(null)[0];
+        for (int n = 0; n < 7; n++) {
+            boolean push = n < 4; e.step(push ? .0125f : .05f, push ? List.of(new Release(0, 60, 0, Shape.ball(0, 0, 0, r), new Amounts(0, 0, 0, 0, 0, 0, 0, v, 0, 0, 0), 0, 7, Ground.TOWN.dust, false)) : List.of());
+            double held = e.held(null)[0] / given; worst = Math.max(worst, Math.abs(held - 1)); fast = Math.max(fast, e.race); System.out.printf(Locale.ROOT, "leap t=%.3f %.4f of the matter there, it goes %.0f m/s %s%n", e.time(), held, e.race, Arrays.toString(e.bricksByLevel()));
+        }
+        boolean good = fast > f(set, "least", 90) && worst < f(set, "off", .005f); System.out.printf(Locale.ROOT, "%s: %.4f of the matter lost or made at %.0f m/s%n", good ? "leap" : "FAILED leap", worst, fast); if (!good) System.exit(1);
     }
 
     /**

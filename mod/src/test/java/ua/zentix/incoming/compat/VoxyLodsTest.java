@@ -8,6 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.net.S2C;
 
@@ -175,6 +176,7 @@ class VoxyLodsTest {
      * The LTE case measured on the rig (26.11.2026): 4.5 MB/s, 54 ms round trip, ruin chunks as sent
      * ({@link VoxyLods#WIRE_RATIO} section bytes per wire byte). A tick-paced sender with one acknowledged batch at a time delivered 0.07 MB/s of that line.
      */
+    @Tag("manual")
     @Test
     void acknowledgementsKeepAnLteLineFullWithoutAStandingQueue() {
         double[] lte = line(4500, 27, VoxyLods.WIRE_RATIO);
@@ -531,6 +533,7 @@ class VoxyLodsTest {
     }
 
     /** Review probe (PR #774, round 2): a trickle between strikes must not open the window for the next burst. */
+    @Tag("manual")
     @Test
     void aTrickleDoesNotOpenTheWindowForTheNextBurst() {
         StringBuilder report = new StringBuilder();

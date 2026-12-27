@@ -499,10 +499,12 @@ tasks.register('rigLaunch') {
         def quote = { String v -> "'" + v.replace("'", "'\\''") + "'" }
         File gameDir = run.gameDirectory.get().asFile
         if (run.project == project) writeFmlOverrides(gameDir) // a library runs without Create
+        // a command in front of the client's java: a frame debugger (tools/renderdoc.sh wrap)
+        def wrap = (runName as String).contains('Client') && System.getenv('INCOMING_JAVA_WRAP') ? System.getenv('INCOMING_JAVA_WRAP') + ' ' : ''
         File script = new File(dir, "${out}.sh")
         script.text = "#!/usr/bin/env bash\n# ${runName} without Gradle: written by ./gradlew rigLaunch (build.gradle)\n" +
                 "mkdir -p ${quote(gameDir.absolutePath)}/logs && cd ${quote(gameDir.absolutePath)} || exit 1\n" +
-                "exec env ${run.environmentProperty.get().collect { k, v -> quote("${k}=${v}") }.join(' ')} ${cmd.collect(quote).join(' ')}\n"
+                "exec env ${run.environmentProperty.get().collect { k, v -> quote("${k}=${v}") }.join(' ')} ${wrap}${cmd.collect(quote).join(' ')}\n"
         script.setExecutable(true)
     }
 }

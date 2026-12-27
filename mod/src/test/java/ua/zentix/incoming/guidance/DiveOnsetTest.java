@@ -1,6 +1,7 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -21,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DiveOnsetTest {
     private static final int FLIGHTS = 80;
 
+    @Tag("manual")
     @Test
     void pitchAccelerationStaysWithinTheAirframe() {
         WeaponSpec.Airframe air = WeaponSpec.DRONE.airframe();

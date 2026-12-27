@@ -224,7 +224,7 @@ public final class MunitionGameTests {
      *  (here is a handler for the same event), was also unsuccessful: Shahed returns. ticket chunks taken by the projectile before entering
      *  into the world, those who did not enter are released in both cases.
      */
-    @GameTest(template = "runway", timeoutTicks = 20, batch = "munitions_failed", skyAccess = true)
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "munitions_failed", skyAccess = true, manualOnly = true)
     public static void failedLaunchRefunds(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         boolean opsOnly = IncomingConfig.SERVER.nukeOpsOnly.get();

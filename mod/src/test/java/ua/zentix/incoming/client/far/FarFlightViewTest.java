@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.ClientWeaponSpec.FarLook;
@@ -465,6 +466,7 @@ class FarFlightViewTest {
      * ground: off by under 3 % of the bend's swing, continuous at every knot (the law's own kinks, where an eddy octave fades in,
      * put a knot every tick 0.6 % off), at a seventeenth of a knot every tick's calls.
      */
+    @Tag("manual")
     @Test
     void bendKnotsFollowTheLaw() {
         double[] tick = new double[2], knots = new double[2];

@@ -283,7 +283,7 @@ public final class SurfaceSupportGameTests {
      * Debris by law and capped: a 3 kg Lancet keeps fewer clods than a 150 kg Tomahawk; no blast throws more than its cap, a 40-rocket Grad
      * salvo on one spot stays within the area cap, and no debris is a campfire, fire or ember block.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "blast_surface_debris_caps", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "blast_surface_debris_caps", skyAccess = true, manualOnly = true)
     public static void debrisFollowsTheChargeAndStaysCapped(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos a = h.absolutePos(new BlockPos(16, C.getY() + 3, 16)), b = a.east(20);

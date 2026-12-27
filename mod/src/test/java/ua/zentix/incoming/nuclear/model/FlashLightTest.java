@@ -1,6 +1,7 @@
 package ua.zentix.incoming.nuclear.model;
 
 import ua.zentix.base.api.BlackBody;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.nuclear.NukeExposure;
@@ -118,6 +119,7 @@ class FlashLightTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void interiorCoolsThroughRollupWithoutASecondNightFlash() {
         for (double y : new double[]{1, 2, 5, 10, 15, 100, 1000}) for (boolean surface : new boolean[]{false, true}) {

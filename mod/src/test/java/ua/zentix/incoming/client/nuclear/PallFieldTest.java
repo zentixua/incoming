@@ -328,6 +328,7 @@ class PallFieldTest {
      * ({@link Detonation#blackRainAt}) and the pall's haze read the same parcels from the same clock. A 15 kt airburst, wind
      * 2.5 m/s, at a 24-hour day and a vanilla day: wherever and whenever it rains the haze stands over the point.
      */
+    @Tag("manual")
     @Test
     void blackRainFallsOnlyUnderTheHaze() {
         Detonation air = new Detonation(5, new Vec3(0, 664, 0), 64, 15, false, 0, 0.3f, 2.5f, 20_000, 0, 1f, true, 0.25f, 0L, true);

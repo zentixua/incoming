@@ -4,6 +4,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.gametest.PackExamples;
@@ -38,6 +39,7 @@ class PackDocsTest {
         Bootstrap.bootStrap();
     }
 
+    @Tag("manual")
     @Test
     void guideShowsTheTestedFiles() throws Exception {
         for (Path page : PAGES) {

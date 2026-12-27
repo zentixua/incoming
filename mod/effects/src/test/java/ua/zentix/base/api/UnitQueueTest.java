@@ -1,6 +1,7 @@
 package ua.zentix.base.api;
 
 import net.minecraft.server.level.ServerLevel;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -124,6 +125,7 @@ class UnitQueueTest {
     }
 
     /** An unready job waits until {@link UnitQueue#GIVE_UP_TICKS}, then is canceled: released once, without work units. */
+    @Tag("manual")
     @Test
     void unreadyJobGivesUpOnce() {
         List<String> log = new ArrayList<>();
@@ -269,6 +271,7 @@ class UnitQueueTest {
      * Started work is never cut short at a stop: three worlds' drains of 30,001 units of 1 ms each all complete (90 s in
      * total); a drain past {@link UnitQueue#SLOW_DRAIN_NANOS} only logs.
      */
+    @Tag("manual")
     @Test
     void finishCompletesStartedWorkAndOnlyLogsWhenSlow() {
         long[] nanos = {0};

@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.fx.layer;
 
 import ua.zentix.base.api.SiteAir;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.fx.BlastSource;
@@ -151,6 +152,7 @@ class HazeTest {
     }
 
     /** A ray in a truncated cone ({@link HeatPass#coneSpan}) is the same as sampling ray points along the cone itself. */
+    @Tag("manual")
     @Test
     void coneSpanIsWhereTheRayIsInside() {
         java.util.Random rnd = new java.util.Random(11);

@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.compat.FlashbackReplay;
@@ -70,6 +71,7 @@ class WaveEventsTest {
         assertTrue(taken.getFirst() < 100, "a busy tick takes a share: " + taken);
     }
 
+    @Tag("manual")
     @Test
     @SuppressWarnings("try")
     void scatterAndLiveClatterShareTheDrawnWindowAndSeekDiscardsPendingWork() throws ReflectiveOperationException {

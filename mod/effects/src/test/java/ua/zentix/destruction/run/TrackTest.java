@@ -12,6 +12,7 @@ import java.util.Set;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Town;
@@ -30,6 +31,7 @@ class TrackTest {
         return c;
     }
 
+    @Tag("manual")
     @Test
     void playersSeeWhatTheServerDoes() {
         Collapse c = flats();

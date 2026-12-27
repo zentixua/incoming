@@ -46,7 +46,7 @@ public final class LaunchPreparationGameTests {
 
     private LaunchPreparationGameTests() {}
 
-    @GameTest(template = "runway", batch = "launch_preparation", skyAccess = true, timeoutTicks = 200)
+    @GameTest(template = "runway", batch = "launch_preparation", skyAccess = true, timeoutTicks = 200, manualOnly = true)
     public static void missileLeavesAfterPreparationAndFliesItsUsualTime(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);
@@ -133,7 +133,7 @@ public final class LaunchPreparationGameTests {
     }
 
     /** The waiting state is saved: after a restart the missile still leaves, and its payment can still be returned. */
-    @GameTest(template = "runway", batch = "launch_preparation_save", skyAccess = true)
+    @GameTest(template = "runway", batch = "launch_preparation_save", skyAccess = true, manualOnly = true)
     public static void preparationIsSaved(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         setUp(h);

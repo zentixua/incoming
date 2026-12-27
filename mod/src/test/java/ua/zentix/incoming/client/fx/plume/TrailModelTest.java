@@ -4,6 +4,7 @@ import ua.zentix.base.api.Stability;
 
 import ua.zentix.base.api.Air;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
@@ -215,6 +216,7 @@ class TrailModelTest {
      * The shaking of the axis and the blurring of the trail together is the average Briggs trail: Var(displacement) = σ_y² − σ_r²
      * (σ_z² − σ_r² in height), at every drawn node step, past the largest eddy's own length too.
      */
+    @Tag("manual")
     @Test
     void bendsMakeUpTheAveragedPlume() {
         double[] out = new double[3];

@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.far;
 
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
@@ -12,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * law from the view that laid it first ({@link FarFlightView#share}) and draw what they drew working it out themselves, to the byte.
  */
 class TrailViewsTest {
+    @Tag("manual")
     @Test
     void feedsDrawTheSameWithTheFramesLaw() throws Exception {
         try (TrailRaid raid = new TrailRaid()) {

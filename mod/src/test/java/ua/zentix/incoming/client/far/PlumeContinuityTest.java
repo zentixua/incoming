@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.SmokeOptics;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
@@ -147,6 +148,7 @@ class PlumeContinuityTest {
      * (centre depth across from ~0.01 to ~24) through the sink's strip pieces of 4 m, seen across from 50 m to 3 km: no gap along
      * its axis at the pieces' joints, the end-on blend or the pixel floor, and its axis opacity the law's where resolved.
      */
+    @Tag("manual")
     @Test
     void trailIsOneLineFromAnyDistance() throws IOException {
         float albedo = 0.8f;

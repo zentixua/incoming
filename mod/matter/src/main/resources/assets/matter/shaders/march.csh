@@ -61,7 +61,11 @@ const float LONG = .35, SHORT = .08;     // steps in cells
 // dust lies far round every cloud, and rays through it and nothing else took half of all samples. The longest step of the eighth says it all: one value more in the loop, or
 // that depth kept from walk(), takes 96 registers to 112.
 const float LEAST = .001;               // cover and light that no display shows
-const vec3 LAST = vec3(.030, .024, .017);  // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye
+// presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye.
+// LUMPS: in the dust a great burst's wave throws up it lies on the lumps, on their backs and not in their folds: an even light left a street under the wave one dark screen, in which nothing was seen to move:
+// no sun comes there and next to no sky, and a ray passes several lumps, so that of their shade a fiftieth was left. The ninth power brings a tenth of the light back as shape.
+// Weaker right at the eye: a lump that flew past it lit a third of the picture for one frame; even there, all was a smooth veil, for one sees no further than a few m
+const vec3 LAST = vec3(.030, .024, .017), LUMPS = vec3(.49, .385, .262);
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 // presentation: light of the sky away from a low sun, share of the mean one: .6 to .8 on a wall under a clear sky (est.), less here, for the depth of a wave of dust at sunset
 const float AWAY = .4;
@@ -107,6 +111,7 @@ vec3 beside(vec3 sky, vec3 fire, float night) {
 }
 #endif
 float acrossOf(vec3 d, int l) { d = abs(d) / CELL[l]; return 1. / max(d.x, max(d.y, d.z)); }
+const float NEARLY = 2.;                                         // the longest piece at the eye, m; farther off one is as long as half its way
 float foot(float t) { return max(t * PIX.z, .002) * 1.2; }        // of the detail's finest lumps on their way in the eighth that begins at t, m
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 // The pixel of this ray, and its place in the frame. Asked for again at the end: what a ray keeps through its loop costs registers all the way.
@@ -199,12 +204,16 @@ void main() {
         bool any_ = walk(p, L, 2e-5, b, l, lo, size);
         float te = min(ahead((lo + step(0., d) * size - EYE) / d, t), stop);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
+#ifndef FRONT
+        // the detail's finest waves are chosen once a piece: one that begins at the eye had those of a hand's breadth all its way, and its side stood as an upright edge in the dust
+        te = min(te, 1.5 * t + NEARLY); float mid = mix(t, te, j);
+#endif
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
         float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
 #ifndef FRONT
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
-        float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mix(t, te, j)) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
-        Octaves wa = spread(great(size_, EYE + d * t), size_, foot(t), T < .35 ? size_ * .4 : 0., got);
+        float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
+        Octaves wa = spread(great(size_, EYE + d * t), size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FLAMES
@@ -279,7 +288,7 @@ void main() {
 #else
                 const float vast = 0.; vec3 to = SUN * cell * .18;
 #endif
-                float nz = billow(x0, wa, size_, foot(t)), e0 = broken(e, fl.w, nz, got, k);
+                float nz = billow(x0, wa, size_, foot(mid)), e0 = broken(e, fl.w, nz, got, k);
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
                 nz = mix(nz, knobs, vast); heat = -nz;
@@ -295,7 +304,7 @@ void main() {
 #else
                 if (T * e0 * st > .03)
 #endif
-                { float n1 = billow(x0 + to, wa, size_, foot(t)); more = (broken(e, fl.w, n1, got, k) - e) * min(cell * 1.6, HELD / fl.w);
+                { float n1 = billow(x0 + to, wa, size_, foot(mid)); more = (broken(e, fl.w, n1, got, k) - e) * min(cell * 1.6, HELD / fl.w);
 #ifdef VAST
                   slope = KNOB * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
@@ -313,19 +322,19 @@ void main() {
                 // what little light dark dust passes on does not fill its folds: its share of the sky's light there is less, as on the way through it (`pale`, light.csh)
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
 #endif
-                fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); fold = min(fold, 1.); e = e0;
+                fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); e = e0;
             }
 #endif
             vec3 al = a.rgb / a.w, fire = vec3(0);
 #if defined(VAST) && !defined(FRONT)
-            float out_ = 1., torn = 0.; for (int b = 0; b < 4 && HOT[b].w > 0.; b++) { float in_ = inHot(b, EYE + d * s); out_ *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
-            if (out_ < 1.) { fire = (1. - out_) * burns(HOTTEST * clamp((li.w - out_) / (1. - out_), 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
+            float out_ = 1., cold = 1., torn = 0.; for (int b = 0; b < 4 && HOT[b].w > 0.; b++) { float r = afar(b, EYE + d * s), in_ = shines(r); out_ *= 1. - inHot(r); cold *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
+            if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
 #endif
 #if defined(VAST) && !defined(FRONT)
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1., 1.3, distance((EYE + d * s).xz, SKIN[b].xz) / SKIN[b].w)));
 #endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
-            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * fold * fold; /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
+            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * min(fold * fold, 1.); /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
             vec4 ph = whole(phases);
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
@@ -334,11 +343,13 @@ void main() {
             vec3 fade = sqrt((1.001 - al) * (1. - .6 * al)), sky = SKYC * pow(vec3(max(li.y, 1e-3)), 3. * fade / (fade.r + fade.g + fade.b));
             // a low sun leaves the half of the sky behind it bright and the other dim, and matter in the shade of its own body looks at the dim one. By an even sky it was lit from every side alike: flat, and four fifths of all its light
             sky *= 1. - (1. - AWAY) * clamp(1.2 - 2. * SUN.y, 0., 1.) * smoothstep(0., .05, SUN.y) * SUNC.g / (SUNC.g + SKYC.g + 1e-4) * (1. - exp(-li.x));
-            vec3 up = vec3(.20, .19, .14);
+            vec3 up = vec3(.20, .19, .14), last = LAST;
 #ifdef VAST
             up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
+            // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
+            last = mix(last, LUMPS * mix(mix(.8, min(pow(fold, 9.), 6.), mix(.6, 1., smoothstep(0., 1.5, s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * (1. - smoothstep(.5, .66, al.b / max(al.r, 1e-3))));
 #endif
-            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + LAST * AIRC.w)); vec3 plain = ms;
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms;
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }

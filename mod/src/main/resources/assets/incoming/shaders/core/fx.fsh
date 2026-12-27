@@ -50,6 +50,7 @@ uniform float FxSee;
 // the matter engine in front of a depth (MatterPass.bindFront: own texture unit); MatterFrontOn — how far it is shown, 0 none
 uniform sampler3D MatterFront;
 uniform sampler2D MatterSeen;   // the matter as the frame shows it
+uniform sampler2D MatterOthers; // and its light where other clouds stand among it
 uniform float MatterFrontOn;
 
 in vec2 texCoord0;
@@ -527,13 +528,15 @@ void main() {
     } else if (FxGlowPass.x > 0.5 && emitGain > 0.0) {
         glow = bloomLight(vec4(color.rgb - vertexColor.rgb * lit * cut, color.a), cover, emitGain);
     }
+    vec4 clouds = vec4(0.0);      // their light, and how much of them stands before the square
     if (NukeOn > 0.5) {
         // a ball or a shell in front of the square dims it, and what the square covers is already their light: by the square's share of all they cover on the
         // frame, which reaches up to the world
         vec4 frame = texture(Sampler6, frag / ScreenSize);
         if (!pallValid(frame)) frame = vec4(0.0, 0.0, 0.0, 1.0);
         float front = max(nukeFront, frame.a);
-        color.rgb = color.rgb * front + color.a * frame.rgb * ((1.0 - front) / max(1.0 - frame.a, 1e-3));
+        clouds = vec4(frame.rgb, (1.0 - front) / max(1.0 - frame.a, 1e-3));
+        color.rgb = color.rgb * front + color.a * clouds.rgb * clouds.a;
         glow *= front;
     }
     if (MatterFrontOn > 0.0) {
@@ -541,7 +544,7 @@ void main() {
         vec4 matter = vec4(0.0);
         if (FxScene > 0.5) {
             float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * eyeWay / max(viewDistance, 1e-3);
-            matter = matterFrontSeen(MatterFront, MatterSeen, frag / ScreenSize, eyeWay, min(world, 15600.0));
+            matter = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, clouds, frag / ScreenSize, eyeWay, min(world, 15600.0));
         } else {
             matter = matterFront(MatterFront, frag / ScreenSize, eyeWay);
         }

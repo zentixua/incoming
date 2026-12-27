@@ -369,7 +369,7 @@ public final class BlastGameTests {
         fireTest(h, WeaponType.DRONE);
     }
 
-    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_missile", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "blast_fire_missile", skyAccess = true, manualOnly = true)
     public static void missileFireballSparesSolidWood(GameTestHelper h) {
         fireTest(h, WeaponType.MISSILE);
     }

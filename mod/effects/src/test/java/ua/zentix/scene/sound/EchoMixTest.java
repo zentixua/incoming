@@ -2,6 +2,7 @@ package ua.zentix.scene.sound;
 
 import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.Sightline;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -145,6 +146,7 @@ class EchoMixTest {
      * F. E. Toole, "The detection of reflections in typical rooms", JAES 37, 1989); the 3.5.0 comb (10 ms windows)
      * gave 0,4–0,5 at 10–50 ms (probe P, Shahed WAV at 300 m).
      */
+    @Tag("manual")
     @Test
     void terrainEchoHasNoComb() {
         // hills around the ear, Shahed explosion in 300 blocks

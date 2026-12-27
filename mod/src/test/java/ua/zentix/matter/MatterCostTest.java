@@ -75,10 +75,17 @@ class MatterCostTest {
     /** A slow game gets its larger cells as soon as a fast one, not after as many frames; a few frames alone tell nothing. */
     @Test
     void aSlowGameIsRelievedAsSoonAsAFastOne() {
-        for (double fps : new double[] {10, 20, 30, 60, 75}) {
+        for (double fps : new double[] {4, 10, 20, 30, 60, 75}) {
             int n = 1; while (!MatterCost.weighs(n, n * 1000 / fps)) n++;
-            assertTrue(n >= 8 && n / fps <= Math.max(.45, 8 / fps), "at " + fps + " a second after " + n / fps + " s");
+            assertTrue(n >= 3 && n / fps <= Math.max(.45, 3 / fps), "at " + fps + " a second after " + n / fps + " s");
         }
-        assertFalse(MatterCost.weighs(7, 700));
+        assertFalse(MatterCost.weighs(2, 700));
+    }
+
+    /** A megaton's first second: steps of 130 ms at four frames a second. Two windows bring them near the coarsest there are. */
+    @Test
+    void aCrawlingGameGetsLargeCellsInTwoWindows() {
+        double c = 1.4; for (int i = 0; i < 2; i++) { double step = 130 * 1.4 / c; c = MatterCost.next(c, 4 + step, step, 100, 7); }
+        assertTrue(c > 3.4, "cells " + c); assertTrue(MatterCost.next(1, 134, 130, 50, 7) <= 1.4);
     }
 }

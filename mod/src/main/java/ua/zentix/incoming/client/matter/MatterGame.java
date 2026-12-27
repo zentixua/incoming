@@ -35,6 +35,7 @@ import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.IcbmArrival;
 import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.util.Terrain;
@@ -305,7 +306,7 @@ public final class MatterGame {
         add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }
 
-    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); coming = null; comingOf = null; MATTER.reset(); }
+    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); MATTER.reset(); }
 
     /** A jump of the air's clock shorter than this is caught up in place, ticks. */
     private static final long LONG = 1200;
@@ -334,17 +335,17 @@ public final class MatterGame {
                 MATTER.plan(NuclearHaze.wave(d, earth == Ground.WATER), at, d.groundY(), d.seed()));
     }
 
-    private static @Nullable List<Matter.Event> coming; private static @Nullable Object comingOf;
+    /** The same by the flight that ends in it. */
+    private static final Map<IcbmArrival, List<Matter.Event>> COMING = new java.util.IdentityHashMap<>();
 
     /** Every client tick, paused or not. */
     public static void tick(@Nullable ClientLevel level) {
         NUCLEAR.values().removeIf(l -> l != level);
         if (level != null) {
             if (ClientFlights.near(400)) MATTER.expect();
-            boolean head = false;
-            for (var e : ClientNuclear.approaches().entries()) if (e.head()) { if (coming == null || comingOf != e.path) { comingOf = e.path; coming = coming(level, e.path.geometry()); } MATTER.expect(coming); head = true; break; }
-            if (!head) { coming = null; comingOf = null; }
-        }
+            var tracks = ClientNuclear.approaches(); double now = tracks.time(1); COMING.keySet().removeIf(p -> tracks.entries().stream().noneMatch(e -> e.head() && e.path == p));
+            for (var e : tracks.entries()) if (e.head()) MATTER.expect(COMING.computeIfAbsent(e.path, p -> coming(level, p.geometry())), Math.max(e.path.end() - now, 0) / 20);
+        } else COMING.clear();
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires
         boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }

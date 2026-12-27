@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.far;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
 
@@ -66,6 +67,7 @@ class FarSpritesTest {
      *  contains all the matter): in each frame of combustion ({@code tools/bake_fx/pack.py} frames the ball) a circle of the same area,
      *  is the opaque part - the radius of the ball. Otherwise, the ball near and far is of different sizes, and the glare and light on the smoke is not due to what is visible.
      */
+    @Tag("manual")
     @Test
     void fireballFramesMatchItsRadius() throws IOException {
         com.google.gson.JsonArray half;

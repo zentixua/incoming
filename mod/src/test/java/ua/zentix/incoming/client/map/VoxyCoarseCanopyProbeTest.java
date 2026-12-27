@@ -5,6 +5,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.DustTop;
 
@@ -129,6 +130,7 @@ class VoxyCoarseCanopyProbeTest {
         return LssColumns.column(s.finish()[0]);
     }
 
+    @Tag("manual")
     @Test
     void coarseCanopyGroundStaysWithinTheVoxelError() {
         List<String> bad = new ArrayList<>();

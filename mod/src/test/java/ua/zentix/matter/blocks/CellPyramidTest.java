@@ -24,6 +24,7 @@ class CellPyramidTest {
         return axis == 0 ? x : axis == 1 ? y : z;
     }
 
+    @Tag("manual")
     @Test
     void openAirAndSolidGroundShareTheirBytes() {
         BlockWorld w = new BlockWorld((x, y, z) -> y < 0 ? STONE : AIR);
@@ -39,6 +40,7 @@ class CellPyramidTest {
     }
 
     /** One wall one block thick, at every place in a cell and across every axis: a shut face in each row of cells, wherever it stands. */
+    @Tag("manual")
     @Test
     void wallsHoldAtEveryOffset() {
         for (int level = 0; level < LEVELS; level++)
@@ -64,6 +66,7 @@ class CellPyramidTest {
     }
 
     /** A 1 × 2 opening in a wall at a cell's side, across every axis and off the middle: its share of that one face, no other. */
+    @Tag("manual")
     @Test
     void openingsKeepTheirShareWhereTheyAre() {
         for (int axis = 0; axis < 3; axis++)
@@ -88,6 +91,7 @@ class CellPyramidTest {
      * The law the solver relies on: a face is the mean of the finer faces under it wherever the finer cells on both its sides are
      * whole air, and never more than that mean. Town, all levels.
      */
+    @Tag("manual")
     @Test
     void aFaceIsTheMeanOfTheFinerOnes() {
         BlockWorld w = town();
@@ -155,6 +159,7 @@ class CellPyramidTest {
      * Closed boxes of random size and place (the two coarsest levels: {@link #aHallIsClosedToTheCoarsestCells}), each wall of doors, panes, trapdoors or stone inside a stone frame: at no level
      * does gas get from a cell all of whose air is outside to one all of whose air is inside.
      */
+    @Tag("manual")
     @Test
     void closedBoxesNeverLeak() {
         SplittableRandom r = new SplittableRandom(7);
@@ -346,6 +351,7 @@ class CellPyramidTest {
     }
 
     /** A 7 × 7 pit 5 deep in flat ground: gas gets to its floor from above and not through its walls. */
+    @Tag("manual")
     @Test
     void pitIsOpenFromAbove() {
         BlockWorld w = new BlockWorld((x, y, z) -> y >= 64 || x >= 40 && x < 47 && z >= 40 && z < 47 && y >= 59 ? AIR : STONE);
@@ -361,6 +367,7 @@ class CellPyramidTest {
     }
 
     /** A floor of bottom slabs shuts downward at once and leaves half of its layer at the sides. */
+    @Tag("manual")
     @Test
     void slabsKeepTheirHalf() {
         short[] slab = new short[1];

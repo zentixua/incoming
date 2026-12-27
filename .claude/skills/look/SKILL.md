@@ -1,6 +1,6 @@
 ---
 name: look
-description: "Work on how an effect looks, moves or sounds: a new effect, a look or sound complaint, matching reference footage or recordings. How to set the target, choose the mechanism and technique, try it in the running game and judge in motion."
+description: "Work on how an effect looks, moves or sounds: a new effect, a look or sound complaint, comparison with a reference or without one. How to set the target, choose the mechanism and technique, try it in the running game and judge in motion."
 ---
 
 # Look work
@@ -14,7 +14,8 @@ an accepted look (colour, size, level, timing) needs only a before/after beside 
   the nuke), its area rule, the tests guarding earlier complaints. Write the agreed traits as a short list; his later
   corrections amend it. A new model of the same phenomenon keeps the earlier complaints' tests.
 - An approved sketch or prototype shows traits, not a specification: build the traits, don't port it one to one.
-- Reference: real footage or recordings first, then plausible film VFX; never another renderer's look. Reference frames
+- Reference: whatever is chosen as the model of this phenomenon: footage or a recording, a film, a simulation, another mod. Take
+  the most trustworthy one, as a rule real footage; it is for comparison, not a source of code or files. Its frames
   are copyrighted: keep them out of the repository.
 - Match the reference scene (distance, camera height, framing, time of day) before judging a change.
 
@@ -36,19 +37,31 @@ so a change there needs a new burst. Numbers tuned by eye live in the config fil
 (`tools/see_through_gl.py`). Photon beside Iris is the final check.
 
 ## Judge in motion
-- Compare frames at fixed times and a clip beside the reference and the version Artem last saw. Stills don't judge
-  motion; `tools/clip_metrics.py` (`change`, `flicker`, `period --edge`) measures our take and the reference alike.
+One way for every look, with a reference or without: **the fingerprint, then the eye.** `uv run tools/fingerprint.py` puts the whole
+picture and the whole clip into numbers, because the eye finds only what it already suspects.
+- **A reference exists:** the take against it (`--ref`). The same phenomenon from another side is still a reference for texture,
+  colour, motion and pace.
+- **None exists:** look first for the nearest real phenomenon. Then the take against the one before the change (`--before`: did only
+  what we meant change?) and by itself: flicker, jumps, vanishing, straight borders, copied pieces, holes are faults without any reference.
+- **When:** the whole effect at the start (all faults, heaviest first, each to its cause), again when a fix has worked, and before
+  "done". After each change a short take of the seconds it touches, but the whole frame, also against the take before it (`--before`):
+  a cure in one place spoils its neighbour, and the tool measures everything anyway.
+- **The eye, last and in motion:** the clip beside what it is compared with. Numbers know only what they were taught and never say
+  "beautiful". A fault only the eye found adds one number to the tool, not ten. The aim is that nothing stands out, not zero differences.
 - A fresh Claude session that did not build it judges the result against the traits.
+- **Artem sees only a finished take:** fingerprint passed, no fault left to the eye, none named by the fresh judge. With a reference he is
+  shown it for information and the work does not wait; without one he is asked once, with one question. Earlier only for a choice of
+  taste (beauty against FPS), two variants side by side.
 - Show the conditions the change touches (sizes, water, several at once, the effect's whole life, server settings).
   Quality presets scale the model, never swap in an older one. Under a shader pack the effect works and looks at least
   as good.
 
 ## Sound
 A sandbox WAV (`tools/sandbox.sh shot … --at none`) beside the state before the change at the same distance;
-reference: a real recording at a stated distance. Compare loudness over time (`ffmpeg -af ebur128`) and spectrograms
+reference: a recording at a stated distance. Compare loudness over time (`ffmpeg -af ebur128`) and spectrograms
 (`sox … spectrogram`); `tools/audition_sounds.py` for near/far and small speakers. Reach comes from `strike/Hearing`
 and the recording spectra of `tools/build_sounds.py`, never a tuned gain.
 
 ## When it does not converge
-If a few rounds bring no measured progress, stop tweaking and find the cause with data (deep-debug skill); the
+If a few rounds bring no measured progress, stop tweaking and find the cause with data (deep-debug skill; a wrong picture: a captured frame first); the
 mechanism (something moving where the real thing stays) is the usual suspect.

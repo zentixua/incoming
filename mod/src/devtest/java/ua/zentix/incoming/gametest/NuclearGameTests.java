@@ -1214,7 +1214,7 @@ public final class NuclearGameTests {
      * Debris#repose, RuinPlan moves the block entity): one chest at the base, lower than it stood, the same items,
      * nothing on the ground.
      */
-    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_chest_falls", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_ruins_chest_falls", skyAccess = true, manualOnly = true)
     public static void chestFallsWithContents(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos base = CENTER.east(10);
@@ -1358,7 +1358,7 @@ public final class NuclearGameTests {
      * floated in one-block bands up to 180 blocks above the rubble, because a window under one roof took the roof for
      * the ground (Collapse#surface).
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_floating", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_floating", skyAccess = true, manualOnly = true)
     public static void nothingHangsAfterTheWave(GameTestHelper h) {
         int floor = CENTER.getY(), top = floor + 19;
         Detonation d = atPsi(h, new BlockPos(-60, floor, 32), false, new BlockPos(32, floor + 3, 32), 12);
@@ -1493,7 +1493,7 @@ public final class NuclearGameTests {
      * Blast wind takes objects by one law (BlastBody#blow, BlastBody#object): an item, a boat and a minecart move away
      * from the burst, the light item faster than the boat; living entities and item frames are left to their own paths.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_wind_objects", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_wind_objects", skyAccess = true, manualOnly = true)
     public static void blastWindMovesObjects(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Detonation d = detonation(h, CENTER, 0, 15, 0.025f);
@@ -1622,7 +1622,7 @@ public final class NuclearGameTests {
      *  and preparation tickets are released. The detonation takes place and the appearance of preparation, and when the weather has changed (the ruins of chunks,
      * , uploaded later - by detonation, and they are the same). Counting clock: budget does not depend on the machine CI.
      */
-    @GameTest(template = "range", timeoutTicks = 900, batch = "nuke_prep", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 900, batch = "nuke_prep", skyAccess = true, manualOnly = true)
     public static void ruinsPreparedDuringFlightFallWithFront(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         // zone-by-wave diagnostics without -Dincoming.nukeDiag=true is silent: no line “DIAG”, no stream of stack snapshots
@@ -2025,7 +2025,7 @@ public final class NuclearGameTests {
      * edge loaded a neighbour synchronously, a 3.7 s tick (300 kt over Zearth, 08.11). A chunk 20 km away is loaded
      * alone, the dispenser one block from its west edge behind stone; the west neighbour must stay below full loading.
      */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_be_neighbour", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_be_neighbour", skyAccess = true, manualOnly = true)
     public static void landedContainerLoadsNoNeighbour(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos cp = new ChunkPos(h.absolutePos(CENTER).offset(20_000, 0, 0));
@@ -2623,7 +2623,7 @@ public final class NuclearGameTests {
      * Precipitation lies on everything that is open to the sky, and shines through the roof and walls: in a stone house (walls and roof in a block) -
      *  less than a thousandth of the open space, near the wall of the house outside - noticeably less than in the field, but more than half.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_fallout_shielding", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_fallout_shielding", skyAccess = true, manualOnly = true)
     public static void houseShieldsFallout(GameTestHelper h) {
         BlockPos hut = CENTER.east(10);
         for (int dx = -3; dx <= 3; dx++) {
@@ -2818,7 +2818,7 @@ public final class NuclearGameTests {
     }
 
     /** ICBM starts at the launcher (30 blocks behind) and goes up; the strike is recorded in the timer. */
-    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_icbm", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_icbm", skyAccess = true, manualOnly = true)
     public static void icbmLiftsOffBehindLauncher(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 launcher = Vec3.atBottomCenterOf(h.absolutePos(CENTER.west(28)));

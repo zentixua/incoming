@@ -1,6 +1,7 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,6 +46,7 @@ class BombDropTest {
      *  above the indentation) does not have time - then the approach is again. That the bomb from there comes to a point in the world is checked by GameTest
      * {@code bomberReleasePointsHitInWorld}.
      */
+    @Tag("manual")
     @Test
     void releasesFromAnyHeight() {
         for (int h = 20; h <= 490; h += 10) {

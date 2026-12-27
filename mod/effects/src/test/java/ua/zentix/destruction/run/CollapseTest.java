@@ -64,6 +64,7 @@ class CollapseTest {
         return w;
     }
 
+    @Tag("manual")
     @Test
     void theEndOfABlockComesDown() {
         Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
@@ -86,6 +87,7 @@ class CollapseTest {
         return new Hull((x, y, z) -> x > 100 && x < 104 && y > 0 && y < 4 && z > 0 && z < 4 ? Stuff.AIR : of, 100, 0, 0, 5, 5, 5, 1);
     }
 
+    @Tag("manual")
     @Test
     void aCraftUnderASlabIsCrushed() {
         int boards = crushed(Stuffs.BOARDS), metal = crushed(Stuffs.METAL);
@@ -145,6 +147,7 @@ class CollapseTest {
     }
 
     /** A craft under way takes a block along on its deck, and one that cannot get on drags it: the block comes to rest on it all the same. */
+    @Tag("manual")
     @Test
     void aBlockOnACraftUnderWayComesToRest() {
         for (boolean held : new boolean[]{false, true}) for (float speed : new float[]{.3f, 1, 2, 3, 6}) for (float up : new float[]{0, .5f}) for (int in = 0; in < 2; in++) {
@@ -238,6 +241,7 @@ class CollapseTest {
     }
 
     /** A brick block that skips over the grass and stays whole draws no trail of dust; the same block that goes to bits gives all it has. */
+    @Tag("manual")
     @Test
     void aBlockThatStaysWholeMakesLittleDust() {
         for (boolean crushed : new boolean[]{false, true}) {
@@ -284,6 +288,7 @@ class CollapseTest {
         assertTrue(sum[0] < 20 && sum[1] > sum[0] && sum[1] < 25 && sum[2] > 100 && sum[3] >= sum[2] && sum[3] <= 240.1, Arrays.toString(sum));
     }
 
+    @Tag("manual")
     @Test
     void theTowerFallsOver() {
         Collapse c = new Collapse(Buildings.tower(), 0, 0, 0, 48, 3000, 1);
@@ -310,6 +315,7 @@ class CollapseTest {
         c.free();
     }
 
+    @Tag("manual")
     @Test
     void aSecondEventJoins() {
         Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
@@ -331,6 +337,7 @@ class CollapseTest {
         c.free();
     }
 
+    @Tag("manual")
     @Test
     void aStopGivesTheEnd() {
         Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
@@ -350,6 +357,7 @@ class CollapseTest {
         c.free();
     }
 
+    @Tag("manual")
     @Test
     void aFarPlaceIsTheSame() {
         Town t = Buildings.tower();
@@ -401,6 +409,7 @@ class CollapseTest {
     }
 
     /** A charge deep in the ground: near the surface a crater, deeper the ground sinks in with the house on it, deeper still nothing is seen. */
+    @Tag("manual")
     @Test
     void aDeepChargeLetsTheGroundSink() {
         double was = -60;
@@ -436,6 +445,7 @@ class CollapseTest {
     }
 
     /** The second charge in the same place, while the first fall still runs, finds the ground that has settled, and sinks it again. */
+    @Tag("manual")
     @Test
     void aSecondDeepChargeSinksTheGroundAgain() {
         Town t = new Town();
@@ -548,6 +558,7 @@ class CollapseTest {
     }
 
     /** A new look at the world while the floor under a heap gives way does not leave the heap in the air. */
+    @Tag("manual")
     @Test
     void rubbleFallsOnAfterANewLookAtTheWorld() {
         for (int late = 0; late < 5; late++) {
@@ -583,6 +594,7 @@ class CollapseTest {
     }
 
     /** What stands in the cell is known to the fall and to the world alike: rubble over a fence would be nowhere, and the fence would stay in the air when its own floor goes. */
+    @Tag("manual")
     @Test
     void rubbleCrushesGrassAndLeavesAFence() {
         Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || x == -1 && z == 4 && y <= 16 ? Stuffs.BRICK

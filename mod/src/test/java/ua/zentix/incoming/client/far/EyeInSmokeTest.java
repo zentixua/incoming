@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.far;
 import ua.zentix.incoming.client.fx.smoke.SmokeOptics;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -36,6 +37,7 @@ class EyeInSmokeTest {
      * <li>In a step, no part changes more than on 0,12: the strip changes into the veil without a jump.</li>
      * </ul>
      */
+    @Tag("manual")
     @Test
     void tubeThroughTheEyeIsSeenRayByRay() throws IOException {
         for (double pitch : new double[]{0, 40}) {

@@ -67,7 +67,7 @@ public final class GroundFieldGameTests {
      * is the law's at its landing age plus the ground clock since; beyond its reach a field reads nothing; saved and loaded
      * it reads the same; cleared, it is gone.
      */
-    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_ground_field", skyAccess = true)
+    @GameTest(template = "range", timeoutTicks = 20, batch = "nuke_ground_field", skyAccess = true, manualOnly = true)
     public static void falloutOutlivesItsDetonation(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(SPOT));

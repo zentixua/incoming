@@ -28,7 +28,8 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   plugin's `hooks/knowledge.py`. `pr_ci.sh <PR>`: waits for a PR's `Итог` in one background command; a task hanging as
   "running" is judged by its completedAt; exit 3 is a conflict with the base (GitHub then runs no checks, and `gh pr
   checks --watch` would wait forever).
-- `clip_metrics.py change|flicker|period`: motion and repetition of a look take or reference footage, measured the same
+- `fingerprint.py`: the look and motion of a take in numbers, by itself, against a reference or against the take before the change
+  (when: look skill). `clip_metrics.py change|flicker|period`: motion and repetition of a look take or reference footage, measured the same
   way (look skill). `clip_check.py`: every frame of a delivered clip (`rigs.md`).
 - `nuke_survey.py <untouched> <blasted> <gz x> <gz z>`: nuclear ruins against the untouched world block by block from
   region files only (safe on a live server's world).
@@ -38,6 +39,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   on an idle machine after a deliberate change, with the reason in the PR. Run after a shader change: `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
   16 samplers per stage: macOS has exactly 16), `ribbon_noise_gl.py` (fixture written by `RibbonFixtureTest` with
   `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
+- `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,

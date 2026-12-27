@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.nuclear.GlslFunction;
 
@@ -128,6 +129,7 @@ class RibbonLookTest {
      * The light follows the sun without a step as it turns from the trail's axis to straight across: 10⁴ steps of f, none moving it
      * by 0.005 (a law switched at an angle jumps there; the steepest ramp, at 20° where the clumps' averaging begins, moves 0.003).
      */
+    @Tag("manual")
     @Test
     void theLightHasNoStepAtAnySunAngle() {
         for (double s : new double[]{WHITE, 0.914})

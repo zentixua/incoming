@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.sound;
 import ua.zentix.blast.client.BlastMix;
 import ua.zentix.scene.sound.BlastEchoes;
 import ua.zentix.scene.sound.EchoMix;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.sound.Envelope;
 import ua.zentix.scene.sound.Envelopes;
@@ -182,6 +183,7 @@ class MixTest {
      * blasts above and below 1 psi, each heard with and without the ones that start after it; the first case is a
      * blast 12 dB over the ceiling, 9 dB into its tail, then one at 0.5.
      */
+    @Tag("manual")
     @Test
     void aLaterBlastNeverRaisesAnEarlierOne() {
         Random r = new Random(10_12_2026L);
@@ -492,6 +494,7 @@ class MixTest {
      *  ({@link BlastMix#at}), multiplier of each explosion - once per tick, like the engine. The sum is in K-weighted instantaneous loudness
      *  not higher than the ceiling (with a tick step tolerance), and without a mixture it would be higher by dB.
      */
+    @Tag("manual")
     @Test
     void gradSalvoStaysUnderTheCeiling() throws IOException {
         int rate = 44100;

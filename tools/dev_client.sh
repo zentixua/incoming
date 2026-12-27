@@ -128,13 +128,18 @@ shot() {
 # (the kept worlds are shared by every checkout: a copy of its own name until it is whole)
 copy_world() { local new="${2:?}.new$$"; mkdir -p "$(dirname "$2")" && cp -a --reflink=auto "$1" "$new" && rm -f "$new/session.lock" && rm -rf "$2" && mv -T "$new" "$2"; }
 
+# Voxy holds its database in the world's folder open for as long as the game runs: a copy taken or put back meanwhile is corrupt
+world_free() { [ "$(cat "$DEV/asked" 2>/dev/null)" != voxy ] || { echo "with Voxy the world is copied only while the game is off: $1" >&2; return 1; }; }
+
 keep() {
+  world_free "stop, start <save> without --voxy, keep" || return 1
   local save t0; save=$(cat "$DEV/save"); t0=$(date +%s.%N)
   hand leave && copy_world "$RUN/saves/$save" "$WORLDS/$save" && hand "open $save" 900 || return 1
   echo "kept: $WORLDS/$save ($(since "$t0") s)"
 }
 
 again() {
+  world_free "stop, start (it opens the kept copy)" || return 1
   local save t0; save=$(cat "$DEV/save"); t0=$(date +%s.%N)
   [ -d "$WORLDS/$save" ] || { echo "no kept copy of $save: tools/dev_client.sh keep" >&2; return 1; }
   hand leave && copy_world "$WORLDS/$save" "$RUN/saves/$save" && hand "open $save" 900 || return 1
@@ -240,7 +245,9 @@ start() {
   echo "$view" > "$DEV/asked"
   echo "${view:-Create, Sable and Aeronautics} beside the mod, $size" > "$DEV/view"
   if [ -n "$view" ]; then
-    local o; for o in renderDistance:12 maxFps:30 enableVsync:false particles:0 fullscreen:false; do set_option "${o%%:*}" "${o#*:}"; done
+    # the game's clouds drift by the time since the start and hide much of a strike's smoke below the eye: they would set the FPS (Photon has its own)
+    local o clouds='"false"'; [ "$view" = photon ] && clouds='"true"'
+    for o in renderDistance:12 maxFps:30 enableVsync:false particles:0 fullscreen:false "renderClouds:$clouds"; do set_option "${o%%:*}" "${o#*:}"; done
     mkdir -p "$RUN/config"
     # (Photon.zip comes from Gradle with the mods)
     printf 'enableShaders=%s\nshaderPack=Photon.zip\ndisableUpdateMessage=true\n' "$([ "$view" = photon ] && echo true || echo false)" > "$RUN/config/iris.properties"
@@ -279,6 +286,8 @@ EOF
   # a window with its title bar does not fit a screen of its own size
   [ -n "$gpu" ] && mode=(--gpu --wait) run=_run_gpu w=$((w + 64)) h=$((h + 160))
   touch "$DEV/active"
+  # a game that ended by itself, by a crash too, leaves the card to the next one at once
+  [ -z "$gpu" ] || export INCOMING_GPU_DROP=1
   nohup "${own[@]}" "$ROOT/tools/laptop_job.sh" "${mode[@]}" "devclient-$TREE_ID" -- "$ROOT/tools/dev_client.sh" $run "$w" "$h" > "$DEV/job.log" 2>&1 &
   local job=$!; echo $job > "$DEV/queued"
   no_user_manager && job_pid_write "$DEV/job.pid" $job
@@ -341,10 +350,7 @@ run_gpu() {
     fi
     sleep 5
   done
-  wait $pc; local code=$?
-  # a game that ended by itself leaves the card to the next one at once
-  rm -f "$DEV/lease"; "$ROOT/tools/gpu_lease.sh" release >/dev/null 2>&1
-  return $code
+  wait $pc
 }
 
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0

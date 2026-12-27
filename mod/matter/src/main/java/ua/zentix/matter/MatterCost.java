@@ -15,9 +15,9 @@ final class MatterCost {
 
     /**
      * The frames weighed and their time, ms, at which they are enough all the same: thirty frames are a quarter of a second at 120 a second and one and a half at 20, so where the card needed relief most it came
-     * last, and a great burst ran at 20 for its first four seconds, each slow frame putting off the cure.
+last, and a great burst ran at 20 for its first four seconds, each slow frame putting off the cure. Eight of them were still two seconds where a megaton's took 230 ms each.
      */
-    private static final int LEAST = 8;
+    private static final int LEAST = 3;
     private static final double WAITS = 400;
 
     /** Whether {@code frames} measured ones that took {@code ms} together are enough to weigh the cells by. */
@@ -99,6 +99,8 @@ final class MatterCost {
     private static final double STEPS = .6;
     /** Budgets the steps may take of a long frame, times. A house's at 30 frames a second take 7.2 ms of 33: a fifth of the card as at 120, but over the whole of a budget of 7. */
     private static final double SLOWEST = 1.5;
+    /** Cells grow by no more than so many times at once, and where a frame takes over {@link #CRAWLS} ms by so many: there the next window is far off. */
+    private static final double GROWS = 1.4, LEAPS = 2, CRAWLS = 66;
     /** The frame a budget is meant for, ms, and the longest that tells how fast the game runs: a longer one is a pause. */
     private static final double SIXTY = 1000 / 60., PAUSE = 100;
 
@@ -111,7 +113,7 @@ final class MatterCost {
      */
     static double next(double coarser, double ms, double step, double frame, double budget) {
         double may = Math.max(budget - (ms - step), STEPS * budget); step *= Math.max(Math.min(SIXTY / frame, 1), may / (SLOWEST * budget));
-        return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), 1.4) : step < .85 * may ? coarser * .96 : coarser, 1, MOST);
+        return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), frame > CRAWLS ? LEAPS : GROWS) : step < .85 * may ? coarser * .96 : coarser, 1, MOST);
     }
 
     void close() { GL15.glDeleteQueries(queries); }

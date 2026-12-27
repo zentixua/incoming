@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.sound;
 
 import ua.zentix.base.api.SiteAir;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.sound.Loudness;
 import ua.zentix.scene.sound.PowerMix;
@@ -56,6 +57,7 @@ class CraterFireTest {
      * maps once ({@link PowerMix}): n fires play as one fire n times as powerful, not n times its game power. Above
      * the ceiling the ceiling holds for all quarters' sum, not for each. On a quarter's axis and between two.
      */
+    @Tag("manual")
     @Test
     void summedFiresPlayAsComputedUpToTheCeiling() throws java.io.IOException {
         double file = SoundAssetsTest.loopMean("blast.fire");
@@ -91,6 +93,7 @@ class CraterFireTest {
      *  volume that the client gives; for 6763a1c8 - its spec (spectrum, −21,6 LUFS) and the average of its files according to the measurement
      *  (−21,726, −21,704, −21,718, −21,712 - circle review 5; for power −21,715).
      */
+    @Tag("manual")
     @Test
     void aSingleFireSoundsAsWithThe6763a1c8File() throws java.io.IOException {
         Spectrum before = Spectrum.of(-24.1, -6.5, -6.2, -7.6, -6.3, 0.0, -3.8, -18.7);

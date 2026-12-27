@@ -41,6 +41,8 @@ final class Brick {
     float clear = Float.POSITIVE_INFINITY;
     /** Its blocks were read ({@link MatterGrid#read}) and leave no air in it, nor in a finer brick there: it need not be kept. */
     boolean full;
+    /** Made for what is to come ({@link MatterEngine#ahead}): no step has asked for it yet, and no matter has come. */
+    boolean ahead;
 
     Brick(int slot, int level, int x, int y, int z, int born) {
         this.slot = slot; this.level = level; this.x = x; this.y = y; this.z = z; this.born = born;

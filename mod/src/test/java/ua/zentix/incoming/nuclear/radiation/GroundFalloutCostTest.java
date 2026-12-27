@@ -1,6 +1,7 @@
 package ua.zentix.incoming.nuclear.radiation;
 
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.FalloutModel;
@@ -49,6 +50,7 @@ class GroundFalloutCostTest {
      * at 50 µs each (the laptop measures 0.4 and 0.9 µs): beyond its reach a source costs one distance check, within it
      * this, so 20 players within reach of 100 fields cost under a millisecond a second.
      */
+    @Tag("manual")
     @Test
     void aSourceCostsMicroseconds() {
         StrikeHistory h = new StrikeHistory();
