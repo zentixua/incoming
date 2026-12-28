@@ -204,4 +204,40 @@ class OpeningTest {
             assertTrue(wall > 0, "the cellar beside stays shut");
         }
     }
+
+    /** What a charge opens lying on a floor it opens gone into it as well; one that has gone on into the room below has left that floor. */
+    @Test
+    void aChargeInAFloorOpensNoLessThanOnIt() {
+        for (Stuff s : new Stuff[]{Stuffs.BRICK, Stuffs.CONCRETE, Stuffs.ROCK}) for (double kg : new double[]{30, 1000}) for (int thick : new int[]{1, 3}) {
+            Town t = new Town();
+            t.ground = Stuff.AIR;
+            t.box(-12, -thick, -12, 12, -1, 12, s);
+            int on = cut(hit(t, .5, 0, .5, 0, -1, 0, 0, kg));
+            if (thick == 1) assertTrue(on >= 5, "no hole");
+            for (double deep : new double[]{.1, .5, .9}) {
+                int in = cut(hit(t, .5, 0, .5, 0, -1, 0, deep, kg));
+                System.out.printf("%.0f kg %.1f m in %d m of %s: %d blocks, on it %d%n", kg, deep, thick, s.name(), in, on);
+                assertTrue(in >= on, "a narrower hole");
+            }
+        }
+        // from every side, wherever in the struck block the point has come to lie
+        for (int axis = 0; axis < 3; axis++) for (int way = -1; way <= 1; way += 2) for (double off : new double[]{-.05, 0, .25, .5}) for (double deep : new double[]{0, .1, .5}) {
+            int a = axis;
+            Cells wall = (x, y, z) -> new int[]{x, y, z}[a] == 0 ? Stuffs.BRICK : Stuff.AIR;
+            double[] p = {.5, .5, .5}, into = new double[3];
+            into[a] = way;
+            p[a] = (way > 0 ? 0 : 1) + way * off;
+            assertEquals(69, cut(Opening.contact(wall, p[0], p[1], p[2], into[0], into[1], into[2], deep, 1000, 1, new Removals())), "axis " + a + " " + way + ", " + off + " in the block, " + deep + " m in");
+        }
+        // the cellar's own floor, the ceiling four metres over it
+        Town cellar = new Town().box(-9, -1, -9, 9, -1, 9, Stuffs.BRICK).box(-9, -5, -9, 9, -2, 9, Stuff.AIR);
+        Removals r = hit(cellar, .5, 0, .5, 0, -1, 0, 5.5, 100);
+        for (int i = 0; i < r.size; i++) assertTrue(r.y[i] != -1 || Math.hypot(r.x[i], r.z[i]) < 2, "the ceiling is opened from its upper face");
+    }
+
+    private static int cut(Removals r) {
+        int n = 0;
+        for (int i = 0; i < r.size; i++) if (!r.crater[i]) n++;
+        return n;
+    }
 }
