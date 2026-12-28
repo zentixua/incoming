@@ -127,7 +127,7 @@ final class LabBench {
     private static void play(MatterLab lab, String scene, LabStrikes strikes, String name, Map<String, String> set) {
         MatterEngine e = lab.engine; MatterGl.Watch watch = MatterGl.watch; float fps = LabScenes.f(set, "fps", 60); int frames = Math.round(LabScenes.f(set, "play", 2) * fps), early = Math.round(fps / 4); float calm = LabScenes.f(set, "calm", (float) Matter.EARLY);
         String v = set.getOrDefault("view", "near"), move = set.getOrDefault("move", "still"); float[] c = LabScenes.camera(scene, v, 0); e.eye(c[0], c[1], c[2]); e.wait = false;
-        double start = e.end() == 0 ? e.time() : e.end(), shown = start; LabScenes.Clock clock = new LabScenes.Clock(lab, dt -> strikes.now(e, e.end() == 0 ? e.time() : e.end(), dt)); java.util.ArrayDeque<Long> ahead = new java.util.ArrayDeque<>(); int busy = (int) LabScenes.f(set, "busy", 0); MatterCalls.on = LabScenes.f(set, "calls", 1) > 0; MatterCalls.every = 1e9; long cpu = 0; int bricks = 0;
+        double start = e.end(), shown = start; Clock clock = new Clock(lab, dt -> strikes.now(e, e.end(), dt)); java.util.ArrayDeque<Long> ahead = new java.util.ArrayDeque<>(); int busy = (int) LabScenes.f(set, "busy", 0); MatterCalls.on = LabScenes.f(set, "calls", 1) > 0; MatterCalls.every = 1e9; long cpu = 0; int bricks = 0;
         for (int k = 0; k < frames + early; k++) {
             if (k == early) MatterCalls.clear();
             MatterCalls.begin(); long t0 = System.nanoTime(); double now = start + k / (double) fps; MatterGl.mark(null);
@@ -223,5 +223,24 @@ final class LabBench {
             System.out.println(l);
         }
         org.lwjgl.system.MemoryUtil.memFree(all); if (was != null) org.lwjgl.system.MemoryUtil.memFree(was);
+    }
+
+    /** Moves a lab's matter to each frame's moment as {@code Matter.advance} and {@code MatterDraw.draw} do where the frames share a step: what is measured here is the card, and the game's own clock would lengthen the steps of one that is slow. */
+    static final class Clock {
+        private final MatterLab lab; private final java.util.function.Function<Float, List<Release>> gives; private double begun;
+        Clock(MatterLab lab, java.util.function.Function<Float, List<Release>> gives) { this.lab = lab; this.gives = gives; if (Double.isNaN(lab.engine.picture.to())) { if (lab.engine.time() == 0) lab.engine.picture.rest(0); else shine(); } }
+
+        private void shine() { float[] s = lab.light.to(); lab.engine.picture.shine(s[0], s[1], s[2], List.of()); }
+
+        /** A step nobody sees, but the picture has it. */
+        void unseen(float step) { MatterEngine e = lab.engine; e.step(step, gives.apply(step)); shine(); begun = e.end(); e.picture.at(e.end()); }
+
+        /** To {@code t}, engine time, in a frame of {@code frame} s with steps of {@code step}; true: another solution came. */
+        boolean frame(double t, float frame, float step) {
+            MatterEngine e = lab.engine; MatterPicture p = e.picture; boolean single = frame < step; lab.relight = false;
+            if (Pairs.free(single, e.busy(), e.time() != p.to() && e.bricksInUse() > 0)) while (Pairs.begins(t, e.end(), Pairs.lead(single, frame, step))) { begun = t; List<Release> now = gives.apply(step); e.begin(step, now); if (single) break; }
+            e.work(single ? Pairs.worked(t, frame, begun, e.end() - step) : 1);
+            boolean due = !e.busy() && Pairs.due(t, p.to(), e.time()); if (due) shine(); p.at(Math.min(t, p.to() + 2 * step)); return due;
+        }
     }
 }

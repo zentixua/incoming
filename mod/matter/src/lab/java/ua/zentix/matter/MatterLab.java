@@ -92,6 +92,9 @@ public final class MatterLab {
         GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR); GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR); return t;
     }
 
+    /** The last solution becomes the later one of the picture, lit by this light and these lamps. */
+    void shine(List<MatterPicture.Ball> among) { engine.picture.shine(light.to[0], light.to[1], light.to[2], among); }
+
     /** Eye, point it looks at, field of view: a still picture of still matter gathered over {@link #frames}. */
     BufferedImage shoot(float ex, float ey, float ez, float tx, float ty, float tz, float fov) {
         screen().forget(); BufferedImage i = null;
