@@ -15,7 +15,6 @@ import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.LdcInsnNode;
@@ -23,14 +22,15 @@ import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 
 /**
- * Our mixins are not required: any of them may be absent while the game runs on. What a class of another has only through a mixin of ours (an accessor, an interface
- * of ours the mixin implements) must therefore be asked for ({@code instanceof}) in the method that takes it; a bare cast stops the game.
+ * Most of our mixins are not required: one may be absent while the game runs on. An interface of ours that a class of another has only through a mixin must therefore be
+ * asked for ({@code instanceof}) in the method that takes it; a bare cast stops the game. An accessor lends its type even when its field was not found and its methods
+ * are missing: there a method is asked for.
  */
 class MixinBorrowTest {
     private static final String MIXIN = "Lorg/spongepowered/asm/mixin/Mixin;";
     private static final String BUILT = "ua/zentix/incoming/mixin/sodium/BuiltSectionInfoAccess";
     /** Casts asked for elsewhere, and where: nothing is built ahead unless the accessor is there. */
-    private static final String ASKED_BEFORE = "ua/zentix/incoming/client/sodium/SectionsAhead takes " + BUILT, ASKS = "ua/zentix/incoming/mixin/sodium/RenderSectionManagerMixin";
+    private static final String ASKED_BEFORE = "ua/zentix/incoming/client/sodium/SectionsAhead takes " + BUILT, ASKS = "ua/zentix/incoming/mixin/sodium/RenderSectionManagerMixin", METHOD = "incoming$flags";
 
     @Test
     void whatOnlyAMixinGivesIsAskedForFirst() throws IOException {
@@ -52,13 +52,13 @@ class MixinBorrowTest {
                     if (t.getOpcode() == Opcodes.CHECKCAST) cast.add(t.desc);
                     if (t.getOpcode() == Opcodes.INSTANCEOF) asked.add(t.desc);
                 }
-                asks |= c.name.equals(ASKS) && i instanceof LdcInsnNode l && Type.getObjectType(BUILT).equals(l.cst);
+                asks |= c.name.equals(ASKS) && i instanceof LdcInsnNode l && METHOD.equals(l.cst);
             }
             cast.removeAll(asked);
             for (String t : cast) bare.add(c.name + " takes " + t);
         }
         assertEquals(Set.of(ASKED_BEFORE), bare);
-        assertEquals(true, asks, ASKS + " no longer asks for " + BUILT);
+        assertEquals(true, asks, ASKS + " no longer asks for " + METHOD);
     }
 
     private static boolean mixin(ClassNode c) {

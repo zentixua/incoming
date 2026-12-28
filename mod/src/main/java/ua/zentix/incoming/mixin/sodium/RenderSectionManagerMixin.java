@@ -54,8 +54,21 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void incoming$begin(CallbackInfo ci) {
-        // a section built ahead is shown with the block entities of its moment, set through the accessor: without it nothing is built ahead
-        if (BuiltSectionInfoAccess.class.isAssignableFrom(BuiltSectionInfo.class)) RuinsAhead.builder(this);
+        if (incoming$settable()) RuinsAhead.builder(this);
+    }
+
+    /**
+     * A section built ahead is shown with the block entities of its moment, set through {@link BuiltSectionInfoAccess}: without it nothing is built ahead. An accessor whose
+     * field Sodium has renamed still lends its type, only its methods are missing, so they are asked for; all are made or none.
+     */
+    @Unique
+    private static boolean incoming$settable() {
+        try {
+            BuiltSectionInfo.class.getDeclaredMethod("incoming$flags", int.class);
+            return true;
+        } catch (NoSuchMethodException | LinkageError e) {
+            return false;
+        }
     }
 
     @Inject(method = "destroy", at = @At("HEAD"))

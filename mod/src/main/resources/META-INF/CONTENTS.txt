@@ -33,4 +33,4 @@ Reflection
                    zentix_effects, each with its reason
   Classes          whether a block, an entity or an explosion of any mod answers explosions or fire by code of its own (a look for
                    the method, nothing is changed); whether another mod has written the game's own look along a line anew;
-                   classes of the mod itself loaded ahead of the first strike
+                   whether the mod's own hook into Sodium's built sections has taken hold; classes of the mod itself loaded ahead of the first strike
