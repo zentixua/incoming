@@ -51,8 +51,16 @@ Ruins in general: `nuclear-world.md`. Without `NuclearStrikes.resetForTest` a re
 - `RuinProgress` saves cursor and unconfirmed positions; confirm a chunk only after an async storage read sees its scar;
   a restart retries them even behind the cursor. Shutdown releases settlement tickets before `StopDrain`; storage reads
   return only detached headers.
+- A pass always ends: a chunk that cannot be read, does not finish under its ticket, whose ruins throw (`ScarQueue.queued`: no job left) or were lost by the storage (`Entry.written`: a read begun
+  after the game's save shows no scar) starts over after a growing pause and is given up after `TRIES`, out of `pending` for good; loaded or made anew
+  later it gets its ruins on load. A failed write does not stop the layout; a failed layout starts the pass again after `LAYOUT_RETRY`
+  (`nuke_settle_unwritable`, `_unreadable`, `_lost_write`, `_lost_writes`, `_throws`).
 - The report line names each stall's limit (`NuclearWorld.workingReport`). Progress (`NuclearWorld.settling`) feeds
   `/incoming status` and the clear report; completion posts `NuclearRuinsSettledEvent`.
+- A finished plan of a chunk that dropped below full loading is parked (`ScarQueue.work`), never left a task: `RuinContext.takesTask` counts it,
+  and a view's edge of such chunks stopped the pass for as long as the player stood still (`nuke_memory_view_edge`).
+- What a burst held is let go: after the settling (its context `RUINS_IDLE` later), after a clear, with the server's stop (`nuke_memory_*`). A
+  wait at the world's edge is no use of a context (`ScarQueue.waitNeighbours`), else one chunk keeps the zone's data for hours.
 - Tests: `nuke_settle_*`, `RuinSettleTest`. Benches log `SETTLESCALE`/`SETTLESERIES`, run alone on the dedicated-server
   tick loop `gametest/RealTicks` (`nuke_settle_scale`, `_dense`, `_scale4`, `_resume_dense`, `_series`); measure dense
   city, where plans are largest.

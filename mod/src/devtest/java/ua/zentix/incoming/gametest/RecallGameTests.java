@@ -35,6 +35,27 @@ public final class RecallGameTests {
 
     private RecallGameTests() {}
 
+    /** What takes a new target says so on the client as well, which has only the entity's synced data: the projectile camera offers none for the rest. */
+    @GameTest(template = "range", timeoutTicks = 20, batch = "recall_steering", skyAccess = true)
+    public static void clientKnowsWhatCanBeSteered(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Vec3 c = Vec3.atCenterOf(h.absolutePos(CENTER));
+        BomberEntity bomber = ModEntities.BOMBER.get().create(level), shown = ModEntities.BOMBER.get().create(level);
+        bomber.launch(c.add(0, 40, -20), c.add(0, 0, 3000), null, UUID.randomUUID());
+        shown.getEntityData().assignValues(bomber.getEntityData().getNonDefaultValues());
+        h.assertTrue(bomber.acceptsRetarget() && shown.acceptsRetarget(), "a B-2 with its bomb takes no target");
+        h.assertTrue(bomber.recall(level), "not recalled");
+        shown.getEntityData().assignValues(bomber.getEntityData().getNonDefaultValues());
+        h.assertTrue(!bomber.acceptsRetarget() && !shown.acceptsRetarget(), "a B-2 without its bomb takes a target: on the client " + shown.acceptsRetarget());
+        for (StrikeProjectile p : List.of(ModEntities.ROCKET.get().create(level), ModEntities.BUNKER_BUSTER.get().create(level), ModEntities.ICBM.get().create(level))) {
+            h.assertFalse(p.acceptsRetarget(), p + " takes a target");
+        }
+        for (StrikeProjectile p : List.of(ModEntities.DRONE.get().create(level), ModEntities.CRUISE_MISSILE.get().create(level), ModEntities.LOITER.get().create(level))) {
+            h.assertTrue(p.acceptsRetarget(), p + " takes no target");
+        }
+        h.succeed();
+    }
+
     /**
      * Player A cancels: his rocket self-destructs in flight, B-2 turns away before release, the rocket on the rail is removed
      *  along with his launcher, the off-world rocket disappears, his salvo is cancelled. A missile with a nuclear warhead from the same player, strikes by

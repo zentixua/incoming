@@ -2,6 +2,8 @@ package ua.zentix.incoming.gametest;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -146,6 +148,68 @@ public final class FixedLauncherGameTests {
         h.assertValueEqual(key(LauncherOrders.fire(level, be)), "incoming.fixed_launcher.sector", "draw launcher in the walls");
         h.assertTrue(be.stockCount() == 2 && ours(level, be, null).isEmpty(), "failure spent reserve or launched a projectile");
         h.succeed();
+    }
+
+    /** The right button held on a launcher is one link, however long: the game repeats the click every 4 ticks. A new press unlinks. */
+    @GameTest(template = "runway", timeoutTicks = 100, batch = "fixed_link_held", skyAccess = true, manualOnly = true)
+    public static void heldButtonLinksOnce(GameTestHelper h) {
+        FakePlayer player = player(h.getLevel(), "Holder", Vec3.atBottomCenterOf(h.absolutePos(PAD)).add(2, 0, 0));
+        launcher(h, PAD, player.getUUID());
+        ItemStack designator = new ItemStack(ModItems.DESIGNATOR.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, designator);
+        for (int t = 1; t <= 21; t += 4) {
+            int at = t;
+            h.runAfterDelay(at, () -> {
+                click(h, player);
+                h.assertValueEqual(LauncherLinks.of(designator).size(), 1, "links while the button is held, tick " + at);
+            });
+        }
+        h.runAfterDelay(50, () -> {
+            click(h, player);
+            h.assertValueEqual(LauncherLinks.of(designator).size(), 0, "links after a second press");
+            h.succeed();
+        });
+    }
+
+    /** Two launchers side by side clicked one right after the other are both linked. */
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "fixed_link_row", skyAccess = true, manualOnly = true)
+    public static void neighboursLinkAtOnce(GameTestHelper h) {
+        FakePlayer player = player(h.getLevel(), "Row", Vec3.atBottomCenterOf(h.absolutePos(PAD)).add(2, 0, 0));
+        launcher(h, PAD, player.getUUID());
+        launcher(h, PAD.south(), player.getUUID());
+        ItemStack designator = new ItemStack(ModItems.DESIGNATOR.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, designator);
+        click(h, player, PAD);
+        click(h, player, PAD.south());
+        h.assertValueEqual(LauncherLinks.of(designator).size(), 2, "links");
+        h.succeed();
+    }
+
+    /** The reason a signal did not fire it is shown while it holds: not after it was loaded, nor over a target given since. */
+    @GameTest(template = "runway", timeoutTicks = 20, batch = "fixed_reason", skyAccess = true, manualOnly = true)
+    public static void reasonGoesWhenCured(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        FakePlayer owner = player(level, "Reader", Vec3.atBottomCenterOf(h.absolutePos(PAD)).add(2, 0, 0));
+        FixedLauncherBlockEntity be = launcher(h, PAD, owner.getUUID());
+        Vec3 far = Vec3.atBottomCenterOf(h.absolutePos(PAD)).add(0, -1, 1000);
+        be.fire(level);
+        be.setMission(new Mission(WeaponType.DRONE, 2, 0, new Target.Point(far), far, Waypoints.NONE));
+        h.assertValueEqual(key(be.shown(owner)), "incoming.fixed_launcher.status", "a target given after a signal without one");
+        be.fire(level);
+        h.assertValueEqual(key(be.shown(owner)), "incoming.fixed_launcher.status.refused", "nothing loaded");
+        load(h, be, new ItemStack(ModItems.SHAHED.get(), 2));
+        h.assertValueEqual(key(be.shown(owner)), "incoming.fixed_launcher.status", "loaded since");
+        h.succeed();
+    }
+
+    private static void click(GameTestHelper h, FakePlayer player) {
+        click(h, player, PAD);
+    }
+
+    private static void click(GameTestHelper h, FakePlayer player, BlockPos pad) {
+        BlockPos at = h.absolutePos(pad);
+        player.gameMode.useItemOn(player, h.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(at), Direction.EAST, at, false));
     }
 
     /**

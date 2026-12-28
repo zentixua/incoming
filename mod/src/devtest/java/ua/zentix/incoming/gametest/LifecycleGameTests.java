@@ -893,4 +893,32 @@ public final class LifecycleGameTests {
         }
         h.succeed();
     }
+
+    /**
+     * Fuel of a strike that burned when 3.15.2 saved the world: its fire is put out on loading, for with {@code doFireTick} off (as here) the game
+     * never would; fire that is not in the list and cells already burnt out are left alone, and the list goes.
+     */
+    @GameTest(template = "range", timeoutTicks = 60, batch = "old_fuel_fire")
+    public static void oldFuelFireGoesOut(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Block fire = net.minecraft.world.level.block.Blocks.FIRE;
+        List<BlockPos> at = List.of(h.absolutePos(new BlockPos(1, 2, 1)), h.absolutePos(new BlockPos(3, 2, 1)), h.absolutePos(new BlockPos(5, 2, 1)));
+        for (BlockPos p : at) {
+            level.setBlockAndUpdate(p.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(p, fire.defaultBlockState());
+        }
+        CompoundTag pool = new CompoundTag(), old = new CompoundTag();
+        pool.putLongArray("cells", new long[]{at.get(0).asLong(), at.get(1).asLong()});
+        pool.putLong("done", 2);
+        net.minecraft.nbt.ListTag pools = new net.minecraft.nbt.ListTag();
+        pools.add(pool);
+        old.put("pools", pools);
+        level.setData(ua.zentix.incoming.registry.ModAttachments.FUEL_FIRES, old);
+        h.succeedWhen(() -> {
+            h.assertFalse(level.hasData(ua.zentix.incoming.registry.ModAttachments.FUEL_FIRES), "the old list is still there");
+            h.assertFalse(level.getBlockState(at.get(0)).is(fire), "the old fuel's fire still burns");
+            h.assertTrue(level.getBlockState(at.get(1)).is(fire) && level.getBlockState(at.get(2)).is(fire), "a fire that was not the fuel's went out");
+            for (BlockPos p : at) level.removeBlock(p, false);
+        });
+    }
 }

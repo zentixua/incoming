@@ -145,6 +145,11 @@ public final class Order {
 
     /** Operator or world host may pick the launch place, as the server checks ({@code ServerActions.launchSiteProblem}). */
     static boolean mayPickLaunchSite() {
+        return trusted();
+    }
+
+    /** Operator or world host, as the server tells them ({@code NuclearKeys.trusted}). */
+    public static boolean trusted() {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null && (mc.player.hasPermissions(2) || mc.hasSingleplayerServer());
     }
@@ -253,7 +258,7 @@ public final class Order {
             return Component.translatable("incoming.map.problem.no_target");
         if (pays()) {
             Munitions.Bill bill = Munitions.Bill.of(ServerActions.clamp(loadout));
-            if (stock() < bill.shots()) return Component.translatable("incoming.map.problem.no_rounds");
+            if (stock() < bill.shots()) return Component.translatable("incoming.map.problem.no_rounds", spec().munition().item().get().getDescription());
             if (held(Munitions.warhead(), 1) < bill.warheads()) return Component.translatable("incoming.map.problem.no_warhead");
         }
         if (aim == null) return null;
