@@ -25,7 +25,7 @@ ingots, gunpowder and iron blocks from other mods work as well when those mods g
 | **Shahed-238** | ![Shahed-238](img/recipe-shahed_238.png) | 2 iron ingots, 1 redstone dust, 2 copper ingots, 1 gunpowder, 2 blaze powder, 1 encased fan |
 | **Lancet Loitering Munition** | ![Lancet Loitering Munition](img/recipe-lancet.png) | 2 iron ingots, 1 precision mechanism, 2 copper ingots, 1 gunpowder, 2 redstone dust, 1 propeller |
 | **Tomahawk** | ![Tomahawk](img/recipe-cruise_missile.png) | 4 iron ingots, 2 precision mechanisms, 2 blaze powder, 1 TNT |
-| **Kh-101** | ![Kh-101](img/recipe-kh_101.png) | 2 iron ingots, 3 precision mechanisms, 2 TNT, 2 blaze powder, 1 encased fan |
+| **Kh-101** | ![Kh-101](img/recipe-kh_101.png) | 2 iron ingots, 2 precision mechanisms, 2 TNT, 2 blaze powder, 1 encased fan |
 | **Grad Rocket Pack** (40 rockets) | ![Grad Rocket Pack](img/recipe-grad_rockets.png) | 4 gunpowder, 4 iron ingots, 1 iron block |
 | **Bunker Buster** | ![Bunker Buster](img/recipe-bunker_buster.png) | 6 iron ingots, 1 netherite ingot, 2 TNT |
 | **Nuclear Warhead** | ![Nuclear Warhead](img/recipe-nuclear_warhead.png) | 4 TNT, 2 iron blocks, 2 netherite ingots, 1 nether star |

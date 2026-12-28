@@ -51,8 +51,8 @@ set on yourself is the place where you stand.
 
 **How do I get rid of the smoke?** After a nuclear blast the host or an operator runs `/incoming clear`
 ([what it ends](nuke.md#ending-the-aftermath)). The smoke of an ordinary strike comes from fuel burning in the crater
-or from a knocked-out substation's oil, and stops by itself when it burns out: about 2.5 minutes after a Shahed, about
-a quarter of an hour after a Tomahawk ([burning craters](weapons.md#what-a-blast-looks-like)).
+or from a knocked-out substation's oil, and stops by itself when it burns out: about 2.5 minutes after a Shahed-136, nearly 5 after a Shahed-238, about
+a quarter of an hour after a cruise missile ([burning craters](weapons.md#what-a-blast-looks-like)).
 
 **The crater fire won't go out.** It is the fuel left in the crater; it burns out by itself in the time given
 above. Neither rain nor punching it out helps:

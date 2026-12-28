@@ -64,7 +64,7 @@ and a half blocks tall. An interceptor is thrown out of its canister straight up
 the canister, small side jets near its nose fire in short white puffs: the first swings the nose over toward the target as it
 rises, and on a larger turn a second on the other side stops the swing; about 30 m up its motor lights in the air, and it curves
 onto its course toward the point where it will meet the target. The motor lights 1.35 s after
-launch, so the SAM has a minimum range: a Shahed it first fires on when the Shahed is already within about 50 blocks (popping up from
+launch, so the SAM has a minimum range: a Shahed-136 it first fires on when it is already within about 50 blocks (popping up from
 behind a hill straight at it) gets through.
 
 ![A SAM launches interceptors from a city square](img/sam.webp)
@@ -81,7 +81,7 @@ behind a hill straight at it) gets through.
   falls as its own broken model, on its own momentum: its parts tumble down and, with debris persistence on, stay where
   they land as a wreck; an airframe that still holds fuel burns on the way down and on the ground until the fuel is gone. This happens
   only over land the server is simulating near players; a target shot down farther out just disappears in the burst.
-- A Kh-101 drops flares on its way to the target: the first interceptor that comes near goes for a flare and is lost, and the SAM can fire the
+- A Kh-101 drops flares from 1200 to 150 blocks before its target: the first interceptor that comes near it there goes for a flare and is lost, and the SAM can fire the
   next one at once; the second is not fooled (a game rule, not physical).
 - It does not shoot down ICBMs or Grad rockets. It does not see players, mobs or aircraft.
 - It needs open sky above it (leaves block it too) and a player nearby: it does not work in an unloaded chunk.
@@ -90,9 +90,9 @@ behind a hill straight at it) gets through.
   already fired at yellow, your side's rounds and interceptors blue.
 - RMB on it with an empty hand shows how many missiles are ready and how many are in stock.
 
-How often it shoots targets down follows from the game model; nothing is tuned. In a batch of 400 simulated raids per
+How often it shoots targets down follows from the game model; nothing is tuned. In a batch of 80 to 400 simulated raids per
 target over flat ground, with the target point up to 600 blocks from the SAM, all Shaheds, cruise missiles and Lancets
-were shot down, each by its first interceptor (a Kh-101 by its second, because of the flares, which these raids leave out), and 70 % of B-2s. Nine in ten interceptors fired at a B-2 hit; most of the
+were shot down, each by its first interceptor (these raids leave out the Kh-101's flares, which cost one more), and 70 % of B-2s. Nine in ten interceptors fired at a B-2 hit; most of the
 B-2s that got through never came within the 450 blocks at which the radar sees them. With real flight speeds (`REAL`) the same raids
 bring down all Shaheds, Lancets and cruise missiles; the B-2 then flies at 12 km, out of the radar's sight. In a real game targets get
 through behind hills, in salvos larger than its four rails while it reloads, and when it runs out of missiles.

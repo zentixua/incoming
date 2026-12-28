@@ -102,8 +102,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   lands only where claims let the strike change blocks; with `world.debris_stay` off no rubble lands.
 - **The crater** follows the law for a charge on the ground, 0.65·∛W metres across and a quarter of that deep, made twice as large (not
   physical: by the law a block of TNT digs a single block of a metre), the same for every explosion of the game: about 1.3·∛W metres across. Only ground is dug so wide; what people build loses what the law takes. It is
-  smaller in rock; dry sand and the gravel of a rail bed dig like soil. A charge that goes off in water breaks no blocks. A crater is only dug where the blast is at the ground. A missile crater is a pit up to seven blocks across
-  and two deep at this charge. A bomb that goes off under the ground digs by the law alone.
+  smaller in rock; dry sand and the gravel of a rail bed dig like soil. A charge that goes off in water breaks no blocks. A crater is only dug where the blast is at the ground. A Tomahawk crater is a pit up to seven blocks across
+  and two deep at this charge, a Kh-101 crater about eight across. A bomb that goes off under the ground digs by the law alone.
 - **Paving on solid ground** cannot bend like a free wall. It is dug by the crater law for its material, without the doubling:
   the harder the material, the smaller the hole. Blocks that bent but held show cracks near you, stay cracked when you come back,
   and give way sooner to the next blast. With `world.debris_stay` on, ground clods remain on loose ground, and the weapon's own
@@ -111,7 +111,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
 - **Debris** follows the crater and the charge. Most of what a blast throws (soil, clods, chips, fragment hits) is drawn
   and gone; what the world keeps is the crater's clods and the weapon's own parts. A Lancet or a Grad keeps no clods, a
   Shahed about one, a Tomahawk about two. The parts that survive a weapon's own blast fly out whole, as far as
-  their share of its energy throws them: the Shahed's engine and propeller, the Lancet's wings and propeller. A hit on a
+  their share of its energy throws them: the Shahed-136's engine and propeller, the engines of the Shahed-238 and the Kh-101, the Lancet's wings and propeller. A hit on a
   craft throws the craft's own blocks. Debris falls under real gravity and air drag; a light wing flutters down, an engine
   flies far. Nothing becomes a campfire or a block of embers. A wreck lying in the world is saved with it; hit it by hand
   to clear it away (not inside a claim that protects against you; blasts never clear it). Near each new blast at most 128 wrecks are kept, the oldest go first.
@@ -121,8 +121,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   touches it and the slab is thinner than the breaching radius of the US Army demolition manual (FM 5-250): everything
   between the charge and the void within that radius is blown out, and the blast carries on into the void. This works
   the same for every block, natural or built; what matters is the material and how thick it is down to the void. A
-  missile breaches about 2.7 m of stone or masonry and 4.2 m of earth: a 1 m stone bridge deck gets a hole about five
-  blocks across, 3 m of stone holds. A Shahed breaches about 1.75 m of stone, a Grad rocket less than a metre. The
+  Tomahawk breaches about 2.7 m of stone or masonry and 4.2 m of earth, a Kh-101 about 3.2 m and 5 m: a 1 m stone bridge deck gets a hole about five
+  blocks across from a Tomahawk, 3 m of stone holds against it. A Shahed breaches about 1.75 m of stone, a Grad rocket less than a metre. The
   bomb, which explodes deep in the ground, breaches into a bunker or cave up to about 8 m of rock away. The manual's
   rule is meant to be sure of a breach, so a real charge may break somewhat more. What the hole leaves without support
   falls (next point).
@@ -152,7 +152,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   earth, metal and rails never burn, and no flames from it are left standing on them. So a Shahed in a town leaves a
   few fires on dry plants near the impact, not a burning circle.
 - **Fuel in the crater**: the last quarter of the fuel stays in the crater and burns there:
-  about 5 blocks for the Shahed for about 2.5 minutes, about 9 blocks for the missile for about a quarter of
+  about 5 blocks for the Shaheds, for about 2.5 minutes (Shahed-136) or nearly 5 (Shahed-238), about 9 blocks for the Tomahawk and 13 for the Kh-101, for about a quarter of
   an hour. The fuel falls to the first solid surface under the impact (the bottom of the crater, the floor under a
   broken roof). The initial spill favors lower surfaces and can splash onto an adjacent one-block step; it does not
   pass through walls. Fuel drains down over edges and does not burn on water. On bare earth
@@ -234,7 +234,7 @@ the game values, 1 is true to life, and in between every weapon goes the same sh
 
 | | Game (0) | Real (1) |
 |---|---|---|
-| Shahed | 50 m/s, dive 70 m/s, 45 blocks up | 51 m/s, dive 105 m/s, 2 km up |
+| Shahed-136 | 50 m/s, dive 70 m/s, 45 blocks up | 51 m/s, dive 105 m/s, 2 km up |
 | Shahed-238 | 150 m/s, dive 170 m/s, 135 blocks up | 153 m/s, dive 235 m/s, 3 km up |
 | Lancet | 32 m/s, dive 80 m/s, circles 45 blocks up | 31 m/s, dive 83 m/s, circles 700 m up |
 | Tomahawk | 160 m/s, dive 200 m/s, 12 blocks over the terrain | 250 m/s, 40 m over the terrain |
@@ -256,13 +256,13 @@ further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it
   roll rate and banks as steeply as the turn needs, a Shahed-136 up to about 63°, a Shahed-238 and a missile up to about 77° in its
   tightest level turn; on a straight path and in a straight dive the wings stay level. Over a crest it eases its nose
   down gently rather than pushing hard. A Lancet's cross-shaped wings turn it without banking. Its nose holds steady over the terrain and follows the shape of the hills.
-- **Climbs and dives** trade height for speed: a drone climbing at 15° loses about 13 % of its speed, a dive speeds it up
+- **Climbs and dives** trade height for speed: a Shahed-136 climbing at 15° loses about 13 % of its speed, a dive speeds it up
   faster than the engine alone, and afterwards it settles back to its cruising speed.
 - **A salvo flies as a wave**, not a string. Shaheds, missiles and Lancets leave the launcher one after another, and
   each takes its own lane beside the path: up to 32 blocks to either side for the Shahed-136 and the Lancet, 64 for the Shahed-238, 96 for the
   Tomahawk and the Kh-101 (not physical: about the gap between rounds, so the salvo reads as a wave). A round moves into its lane over
-  the first 180 blocks of the route (missile about 660, Lancet 90) and comes back to its own aim point over the last 300
-  (missile about 1400, Lancet 150), so accuracy does not change. A route on the map is shared by the whole salvo, each round
+  the first 180 blocks of the route (Shahed-238 about 540, a cruise missile 660, Lancet 90) and comes back to its own aim point over the last 300
+  (Shahed-238 at least 600, a cruise missile about 1400, Lancet 150), so accuracy does not change. A route on the map is shared by the whole salvo, each round
   in its lane. The rounds still arrive a second or two apart.
 - **Grad rockets** fly by gravity and air drag: the way down is steeper than the way up. The fire control knows only the
   wind at the ground; higher up it blows harder, so a salvo lands a little downwind. Each rocket leaves its tube with a
@@ -328,9 +328,9 @@ height (not physical); it unfolds its wings, lowers its engine from the body and
 the [Tomahawk](#tomahawk), with the same speed, turns and dive, and carries more: about 250 kg of TNT against 150. It is for a target that does not
 move. A launch point set on the map only decides which side it comes from. It has no nuclear warhead.
 
-From 1200 to 150 blocks before the target it drops pairs of burning flares. The first interceptor that comes near goes for
-a flare, the second does not: a game rule without dice (not physical). So against a Kh-101 a [SAM](defense.md#surface-to-air-missile-system-sam) needs two
-interceptors and the time to launch both.
+From 1200 to 150 blocks before the target it drops pairs of burning flares. The first interceptor that comes near there goes for
+a flare, the second does not: a game rule without dice (not physical). So near the target a [SAM](defense.md#surface-to-air-missile-system-sam) needs two
+interceptors and the time to launch both; farther out on the route one is enough.
 
 ## Grad
 
@@ -448,7 +448,7 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
 
 - **Shahed-136 and -238**: a short flash, then a ball of burning fuel about 16 blocks across (18 for the Shahed-238) that burns for about 1.3 seconds and
   glows for about another second as it cools. About a quarter of the fuel stays in the crater, soaked into the soil, and
-  burns for about 2.5 minutes on about five blocks of the crater floor; at night it lights the ground
+  burns for about 2.5 minutes (nearly 5 for the Shahed-238) on about five blocks of the crater floor; at night it lights the ground
   around with an orange glow. Far away, where the fire blocks fade out, the fire is a glowing spot of the same colour
   and brightness, with a glare at night. Its black smoke rises from the fire the whole time and leans downwind. The smoke of the ball, with the dust
   torn up under it, rises well over a hundred blocks as a grey-brown cloud on a column of dust from the ground.
@@ -456,7 +456,7 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
   in the crater burns for about a quarter of an hour on about nine blocks. Its own charge gives little soot, so the smoke is mostly from the burning fuel,
   with a lot of dust. The cloud is grey-brown, as in footage of such strikes: the soot that stays in it is a
   tenth of what a pool of the same fuel would give (an estimate, listed among the deviations).
-- **Kh-101**: the same as the Tomahawk but larger, with a fuel ball about 39 blocks across that burns for about 3 seconds.
+- **Kh-101**: the same as the Tomahawk but larger, with a fuel ball about 39 blocks across that burns for about 3 seconds, and a crater fire on about 13 blocks.
 - **Grad**: a flash and a small grey-brown puff, no fuel ball: mostly dust, a little darker from the charge's smoke (an
   open blast burns nearly all its carbon; measured detonations leave about 1.5 % of it as soot). A salvo leaves a
   field of puffs that merge and drift downwind over the dust from all the hits.
