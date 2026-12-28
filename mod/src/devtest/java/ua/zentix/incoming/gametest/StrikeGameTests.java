@@ -2928,7 +2928,8 @@ public final class StrikeGameTests {
         long[] settledBefore = {0};
         int[] max = {0};
         h.onEachTick(() -> {
-            struck.removeIf(p -> level.getBlockState(p).isAir());
+            // not "is it air": a crater is a block deep here, and there may be fire in it at once
+            struck.removeIf(p -> !loose(level.getBlockState(p)));
             if (!dropped[0] && struck.isEmpty()) {
                 dropped[0] = true;
                 settledBefore[0] = CraterFalls.get(level).settled();
