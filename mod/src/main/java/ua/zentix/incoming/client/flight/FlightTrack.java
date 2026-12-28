@@ -321,11 +321,19 @@ public final class FlightTrack implements Acoustics.Path {
     /**
      * Projectile at t, possibly after last sample (next packet still in transit): last point plus its velocity
      * ({@link #at}) while data covers time ({@link #covers}), never past target — projectile hitting this tick
-     * does not fly through it. False — no data for this time.
+     * does not fly through it. Within the tick before the first packet: back from it by its velocity. False — no data for this time.
      */
     public boolean predict(double t, double[] out) {
         if (last < 0 || !covers(t)) return false;
         at(t, out);
+        double early = Math.min(1, first - t);
+        if (early > 0 && servers[(int) (first % CAPACITY)]) {
+            // a path that begins with a packet in mid-flight: it was flying in the tick before it, drawn now, too
+            int i = (int) (first % CAPACITY);
+            out[0] -= vxs[i] * early;
+            out[1] -= vys[i] * early;
+            out[2] -= vzs[i] * early;
+        }
         return true;
     }
 

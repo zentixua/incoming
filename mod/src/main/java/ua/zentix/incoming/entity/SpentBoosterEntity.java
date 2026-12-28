@@ -11,6 +11,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.strike.Article;
@@ -26,8 +27,17 @@ public class SpentBoosterEntity extends Entity {
     private static final EntityDataAccessor<Byte> DATA_WEAPON = SynchedEntityData.defineId(SpentBoosterEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Long> DATA_BORN_AT = SynchedEntityData.defineId(SpentBoosterEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> DATA_REMOVE_AT = SynchedEntityData.defineId(SpentBoosterEntity.class, EntityDataSerializers.LONG);
+    /** How it left its projectile, for clients ({@link Release}). Last: replays name entity data by its order. */
+    private static final EntityDataAccessor<CompoundTag> DATA_RELEASE = SynchedEntityData.defineId(SpentBoosterEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
     private int landedAt = -1;
+    /** Client: server positions one per tick, played out as a projectile's: it leaves one shown the same way. */
+    private final ArrivalQueue arrivals = new ArrivalQueue();
+    /** Client: how it left its projectile, while shown from there ({@link Release}). */
+    @Nullable
+    private Release released;
+    /** Client: server tick ({@link ArrivalQueue#newest}) it reached the ground at; {@link Long#MAX_VALUE} — in the air. */
+    private long groundTick = Long.MAX_VALUE;
     /** Client: tumbling, degrees per tick. */
     public final float spin;
 
@@ -45,6 +55,9 @@ public class SpentBoosterEntity extends Entity {
         b.moveTo(at.x, at.y, at.z, from.getYRot(), from.getXRot());
         b.setDeltaMovement(v);
         b.entityData.set(DATA_WEAPON, (byte) from.weapon().id());
+        // the projectile has made this tick's step already
+        Vec3 step = from.position().subtract(from.xo, from.yo, from.zo);
+        b.entityData.set(DATA_RELEASE, new Release(from.getId(), at, from.position(), step, Vec3.ZERO).save());
         level.addFreshEntity(b);
     }
 
@@ -75,13 +88,63 @@ public class SpentBoosterEntity extends Entity {
         entityData.set(DATA_REMOVE_AT, level().getGameTime() + remaining);
     }
 
+    /** On the ground; on a client, as shown. */
     public boolean landed() {
-        return onGround();
+        return onGround() && (!level().isClientSide || !(arrivals.shown() < groundTick));
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (!DATA_RELEASE.equals(key) || !level().isClientSide) return;
+        Release r = Release.load(entityData.get(DATA_RELEASE));
+        if (r != null) released = r.begin(this, arrivals);
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        arrivals.add(new ArrivalQueue.Sample(x, y, z, yRot, xRot));
+    }
+
+    @Override
+    public double lerpTargetX() {
+        ArrivalQueue.Sample s = arrivals.latest();
+        return s != null ? s.x() : getX();
+    }
+
+    @Override
+    public double lerpTargetY() {
+        ArrivalQueue.Sample s = arrivals.latest();
+        return s != null ? s.y() : getY();
+    }
+
+    @Override
+    public double lerpTargetZ() {
+        ArrivalQueue.Sample s = arrivals.latest();
+        return s != null ? s.z() : getZ();
+    }
+
+    /** The server flies it; the client shows its positions, on the ground never past the last one (its step would sink it). */
+    private void clientTick() {
+        ArrivalQueue.Sample s = arrivals.next(getX(), getY(), getZ(), getYRot(), getXRot());
+        // got lying (no position until the server's next one of a still entity): the ground under it tells
+        if (s == null && arrivals.latest() == null) move(MoverType.SELF, new Vec3(0, -0.06, 0));
+        if (!onGround()) groundTick = Long.MAX_VALUE;
+        else if (groundTick == Long.MAX_VALUE) groundTick = arrivals.newest();
+        if (s == null) return;
+        if (onGround() && arrivals.shown() > arrivals.newest()) s = arrivals.latest();
+        Vec3 off = released == null ? Vec3.ZERO : released.offset(arrivals);
+        lerpPositionAndRotationStep(1, s.x() + off.x, s.y() + off.y, s.z() + off.z, s.yRot(), s.xRot());
     }
 
     @Override
     public void tick() {
         super.tick();
+        // Client smoke and hot nozzle use the effects layer (Exhaust.spent, NozzleGlow).
+        if (level().isClientSide) {
+            clientTick();
+            return;
+        }
         Vec3 v = getDeltaMovement();
         if (!onGround()) {
             // Heavy casing: gravity stronger than for items, weak drag.
@@ -93,8 +156,6 @@ public class SpentBoosterEntity extends Entity {
         }
         setDeltaMovement(v);
         move(MoverType.SELF, v);
-        // Client smoke and hot nozzle use the effects layer (Exhaust.spent, NozzleGlow).
-        if (level().isClientSide) return;
         if (onGround() && landedAt < 0) {
             landedAt = age();
             entityData.set(DATA_REMOVE_AT, Math.min(entityData.get(DATA_REMOVE_AT), level().getGameTime() + BoosterLifetime.LIE_TICKS));
@@ -121,6 +182,7 @@ public class SpentBoosterEntity extends Entity {
         builder.define(DATA_WEAPON, (byte) 0);
         builder.define(DATA_BORN_AT, 0L);
         builder.define(DATA_REMOVE_AT, 0L);
+        builder.define(DATA_RELEASE, new CompoundTag());
     }
 
     @Override
