@@ -493,8 +493,8 @@ public final class NukeSounds {
             Outdoor.Path path = path(ear, dist);
             float v = path == null ? 1 : Outdoor.pressureVolume(pa, FULL_PA, path);
             float highs = path == null ? 1 : BlastSound.highs(path);
-            // the front, the push and the rush of a near one meet: room for them under the ceiling
-            v *= (float) (1 - ROOM * WaveShape.smooth((psi - 3) / 4));
+            // its parts meet under the ceiling, a near one's most: room for them
+            v *= (float) (0.93 - ROOM * WaveShape.smooth((psi - 3) / 4));
             heard = v;
             long boom = echoes == null ? d.seed() : echoes.seed;
             boolean dense = WaveCrowd.dense();
