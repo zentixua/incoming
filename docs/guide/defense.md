@@ -112,6 +112,8 @@ Without Create, use a clock in the SAM and a comparator in the interceptor inste
 
 1. Place the SAM under open sky and keep its chunk ticking by staying nearby.
 2. Load interceptors with RMB or a hopper. Stock has two slots of 16 missiles each, separate from the four ready rails.
+   A hopper touching the SAM stops while its radar sees a hostile target: the alarm is a [redstone signal](#redstone), and
+   the signal locks hoppers. Fill the stock before a raid, or by hand during it.
 3. Wait for loading: by default one missile moves from stock to a free rail every 8 seconds, including the first one.
    Filling four empty rails takes 32 seconds if nothing fires (`air_defense.reload_seconds` and `air_defense.rails` change this).
 4. RMB with an empty hand checks ready missiles and stock. If the SAM is covered, it shows only "blocked from above";
