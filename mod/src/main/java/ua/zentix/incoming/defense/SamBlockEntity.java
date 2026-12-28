@@ -178,6 +178,7 @@ public class SamBlockEntity extends BlockEntity {
     /** Status line for the player looking at the SAM. */
     public Component status() {
         if (covered) return Component.translatable("incoming.sam.covered").withStyle(ChatFormatting.GOLD);
+        if (ready == 0 && stockCount() == 0) return Component.translatable("incoming.sam.empty").withStyle(ChatFormatting.GOLD);
         return Component.translatable("incoming.sam.status", String.valueOf(ready), String.valueOf(IncomingConfig.SERVER.samRails.get()),
                 String.valueOf(stockCount()), String.valueOf(lastHostile), String.valueOf(lastTracks));
     }
