@@ -25,16 +25,16 @@ vec3 eddies(vec3 x, float top, float cell) {
     vec3 p = x / (.8 * top), o = x / (.3 * top); vec2 told = 1. - smoothstep(.2, .45, cell / (vec2(.8, .3) * top));      // cells near half a whirl wide cannot tell it: there it only mixed
     return 3.8 * told.x * cross(slope(97, p), slope(98, p)) + 1.4 * told.y * cross(slope(99, o), slope(100, o));
 }
-// presentation: the great rolls the fast air under turns up against the still air over it, about 1 strong, their axes across its way but no two alike: 2.5, 5 and 10 crests wide, so cells of any size far off hold some. By the whirls
+// presentation: the great rolls the fast air under turns up against the still air over it, about 1 strong, their axes across its way but no two alike: 2.5 and 5 crests wide, so cells far off hold some; ten wide
+// they stood over the layer as draughts of their own, and one hill of dust grew on them for half a minute. By the whirls
 // alone, which such cells cannot tell, the air behind the front stood within a second and the dust lay as a flat cake, its lumps 2 m on 21. ROLLS: how strong, in parts of the front's speed; they lift the dust's top to SWOLLEN crests more
 const float ROLLS = .8, SWOLLEN = 1.;
 vec3 rolls(vec3 x, vec2 dir, float top, float cell) {
-    vec3 a = vec3(-dir.y, 0, dir.x), p = x * vec3(1, 1.5, 1) / (2.5 * top), o = x * vec3(1, 1.5, 1) / (5. * top), w = x * vec3(1, 1.5, 1) / (10. * top); vec3 told = 1. - smoothstep(.2, .45, cell / (vec3(2.5, 5., 10.) * top));
-    return .8 * told.x * cross(slope(101, p), a) + 1.4 * told.y * cross(slope(102, o), a + .5 * vec3(dir.x, 0, dir.y)) + 1.8 * told.z * cross(slope(103, w), a - .5 * vec3(dir.x, 0, dir.y));
+    vec3 a = vec3(-dir.y, 0, dir.x), p = x * vec3(1, 1.5, 1) / (2.5 * top), o = x * vec3(1, 1.5, 1) / (5. * top); vec2 told = 1. - smoothstep(.2, .45, cell / (vec2(2.5, 5.) * top));
+    return 1.1 * told.x * cross(slope(101, p), a) + .7 * told.y * cross(slope(102, o), a + .5 * vec3(dir.x, 0, dir.y));
 }
 // The wind of a pressure wave (Friedlander's), in parts of its speed at the front, from when it has the air
 float blows(float s) { float x = s / BLOWS; return max(1. - x, 0.) * exp(-FADES * x) * smoothstep(0., .12, s); }
-const float EDGE = .02;
 // How far it has carried the air by then, in the same parts
 float carried(float s) { float x = min(s / BLOWS, 1.); return BLOWS * (exp(-FADES * x) * (FADES * x - FADES + 1.) + FADES - 1.) / (FADES * FADES); }
 // How open the four sides of a cell are, and so how freely the air there swells aside as over open ground: beside walls it had only slits to leave by and shot out of a yard at 420 m/s, of 240 in the open
@@ -52,7 +52,12 @@ void main() {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 th = thrown(k, r), cs = course(k, r); if (th.y <= 0.) continue;
         // the wind comes evenly, for so does the pressure that makes it; the throw and the whirls later in places. Age now and at the end of the step this speed is for, in parts of the time it blows
-        vec2 even = (WAGE[k].xy - cs.x) / cs.y; if (even.y <= -EDGE) continue;
+        vec2 even = (WAGE[k].xy - cs.x) / cs.y; vec2 side = vec2(.5 * h.x, 0);
+        // the wind of each level side of the cell is that of the place where the side is. Taken from the cell's middle the wave stood half a cell too near on one side of the burst and too far on the other: in cells of 32 m air
+        // rose for half a minute south and east of it and sank north and west, and lifted the dust into a tower. in_: of the lower sides at the step's end, was: at its start; out_: of the upper ones
+        vec2 at_ = vec2(course(k, length(q - side)).x, course(k, length(q - side.yx)).x), off = vec2(course(k, length(q + side)).x, course(k, length(q + side.yx)).x);
+        if (WAGE[k].y <= min(min(at_.x, at_.y), min(off.x, off.y))) continue;
+        vec2 in_ = vec2(blows((WAGE[k].y - at_.x) / cs.y), blows((WAGE[k].y - at_.y) / cs.y)), was = vec2(blows((WAGE[k].x - at_.x) / cs.y), blows((WAGE[k].x - at_.y) / cs.y)), out_ = vec2(blows((WAGE[k].y - off.x) / cs.y), blows((WAGE[k].y - off.y) / cs.y));
         float s = even.x - late(q, th.z), then = s + even.y - even.x; if (s > max(STANDS, BLOWS)) continue;
         int n; float y = ground(k, q, n).x; y = over(x.y, y); float low = max(.25 * th.z, h.y); if (y > 3. * th.z + h.y || y < -h.y) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
@@ -60,7 +65,7 @@ void main() {
         if ((only < 0 || only == 1) && open.y > 0. && u.y > 0. && s > 0.) u.y -= u.y * min(DT * STOPS / cs.y, 1.) * max(crest * (1. - smoothstep(1.2, STANDS, s)), HELD * smoothstep(1.4, 2.4, at));
         if (s > BLOWS) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;
-        vec2 dir = q / max(r, 1.); float force = th.x * mix(DRAG, 1., smoothstep(0., .8, at)), wind = blows(even.y), held = smoothstep(.1, .3, s) * (1. - smoothstep(.9, BLOWS, s));
+        vec2 dir = q / max(r, 1.); float force = th.x * mix(DRAG, 1., smoothstep(0., .8, at)), held = smoothstep(.1, .3, s) * (1. - smoothstep(.9, BLOWS, s));
         float lies = (1. - smoothstep(.2, .55, at)) * step(0., s) * step(s, .4), thrust = lies * smoothstep(0., .05, s) * (1. - smoothstep(.18, .4, s));
         // the front itself sets the air going and whirling, all at once; from then on it is held to it
         float starts = smoothstep(0., .25, then) - smoothstep(0., .25, s), deep = 1. - smoothstep(1.2, 1.8, at); vec3 e = vec3(0);
@@ -68,19 +73,19 @@ void main() {
         // the dust was an even wool a second later; held down to a tenth they left it standing: it crept at half the speed for seconds
         float free = smoothstep(.25, .5, s);
         if (deep > 0. && (starts > 0. || held > 0.)) { e = deep * mix(1., .1, free) * STIRS * min(th.x, WILD) * eddies(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), th.z, h.x); e.y = min(e.y, abs(e.y) * (1. - crest)); }
-        vec3 kick = e * starts + vec3(dir.x, 0, dir.y) * force * max(wind - blows(even.x), 0.);
+        vec2 come = dir * force * max(in_ - was, 0.); vec3 kick = e * starts + vec3(come.x, 0, come.y);
         for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += kick[a];
-        vec2 to = dir * max(th.x * thrust, force * wind) + e.xz * held; float hold = min(DT * max(HOLDS * lies, KEEPS * held) / cs.y, 1.);
+        float hold = min(DT * max(HOLDS * lies, KEEPS * held) / cs.y, 1.);
         for (int a = 0; a < 3; a += 2) if (open[a] > 0. && (only < 0 || a == only)) {
-            int i = a >> 1, o = 1 - i; float lacks = to[i] - u[a], along = lacks * dir[i];
+            int i = a >> 1, o = 1 - i; vec2 to = e.xz * held + dir * max(th.x * thrust, force * in_[i]); float lacks = to[i] - u[a], along = lacks * dir[i];
             if (free > 0. && hold > 0.) along += (to[o] - beside(a)) * dir[o];
             u[a] += mix(lacks, along * dir[i], free) * hold;
         }
         // from the crest up, down only over it and up only as far as it stands, or its tops were torn off and hung over it in rags: air sent down to the ground swept it bare
         float turns = smoothstep(.15, .6, s) * (1. - smoothstep(2., BLOWS, s)) * (1. - smoothstep(1.5, 2.4, at)) * smoothstep(.3, 1., at);
         if (turns > 0.) { vec3 v = ROLLS * min(th.x, WILD) * rolls(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), dir, th.z, h.x) * turns * min(DT / cs.y, 1.); v.y *= v.y < 0. ? smoothstep(.5, 1.5, at) : 1. - smoothstep(.9, 1.7, at); for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += v[a]; }
-        // the air is pressed at the front and widens behind it: this much goes in and comes out where the wind changes, or the pressure would take the wind for a fault and undo it
-        if (only < 0) u.w += force * (blows(even.y - EDGE) - blows(even.y + EDGE)) / (2. * EDGE) * max(course(k, r + 8.).x - cs.x, 0.) / (8. * cs.y);
+        // the air is pressed at the front and widens behind it: just what the wind of its sides differs by goes in and comes out, or the pressure would take the wind for a fault and undo it
+        if (only < 0) u.w += force * dot(dir, out_ - in_) / h.x;
         if (open.y > 0. && (only < 0 || only == 1)) u.y += (e.y - u.y) * min(DT * KEEPS * held * deep / cs.y, 1.) * smoothstep(.1, .3, s) * (1. - free);
         if (only < 0 && y < low && s > 0. && s < .45) {
             u.w += roomy(t, open) * SWELLS * th.y / low * smoothstep(0., .1, s) * (1. - smoothstep(.25, .45, s)) * tongues(q, th.z, s);
