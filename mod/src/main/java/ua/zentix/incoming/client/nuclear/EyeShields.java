@@ -1,0 +1,231 @@
+package ua.zentix.incoming.client.nuclear;
+
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MapItem;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.InputEvent;
+import ua.zentix.incoming.Atmosphere.Length;
+import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.cam.ProjectileCamera;
+import ua.zentix.incoming.client.far.FarView;
+import ua.zentix.incoming.client.nuclear.moment.SceneClock;
+import ua.zentix.incoming.client.nuclear.moment.Weights;
+import ua.zentix.incoming.client.replay.Replay;
+import ua.zentix.incoming.nuclear.model.FlashLight;
+import ua.zentix.incoming.nuclear.model.MushroomModel;
+import ua.zentix.incoming.registry.ModDamageTypes;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Which players shield their eyes from a nuclear flash now, and with which arm ({@link EyeShield} is the movement). Each client decides for
+ * every player it draws from the places and gazes it already has, by one law with its own: no packet, and a replay shows it too. Only
+ * perception: the server's burns and eye injuries know nothing of it.
+ *
+ * <p>It never disturbs play: an attack, use, another item, a blow, a screen or a camera only take the arm away; nothing is asked of the input.
+ * Known limit: a replay sought into the movement does not know an interruption before that moment.
+ */
+public final class EyeShields {
+    private static final Int2ObjectOpenHashMap<Shield> SHIELDS = new Int2ObjectOpenHashMap<>();
+    private static final List<ResourceKey<DamageType>> OF_THE_FLASH = List.of(ModDamageTypes.NUCLEAR_THERMAL, ModDamageTypes.PLAYER_NUCLEAR_THERMAL,
+            ModDamageTypes.BURN_SHOCK, ModDamageTypes.PLAYER_BURN_SHOCK, ModDamageTypes.RADIATION, ModDamageTypes.PLAYER_RADIATION);
+    /** Client ticks: the body's clock, for interruptions; it goes on under {@code /tick freeze}, where players move. */
+    private static long ticks;
+
+    private EyeShields() {}
+
+    /** One flash taken by one player. */
+    private record Taken(ClientNuclear.Active of, double strength) {}
+
+    private static final class Shield {
+        /** Detonations this player has answered, by a movement or by none. */
+        final List<ClientNuclear.Active> answered = new ArrayList<>(2);
+        /** Those the arm is up for: one movement, however many. */
+        final List<Taken> taken = new ArrayList<>(2);
+        HumanoidArm arm = HumanoidArm.LEFT;
+        EyeShield.Gesture gesture = EyeShield.Gesture.BROW;
+        double phase;
+        /** When the movement was cut short (body's clock, ticks), and over how long, s. */
+        double cutAt = Double.NaN, cutOver;
+        ItemStack main = ItemStack.EMPTY, off = ItemStack.EMPTY;
+        int slot, hurt;
+
+        void cut(double now, double over) {
+            if (taken.isEmpty()) return;
+            if (Double.isNaN(cutAt) || cutOver > over && left(now) > 0) {
+                // a slow lowering already under way goes on from where it is, faster
+                double done = Double.isNaN(cutAt) ? 0 : Math.min(1, (now - cutAt) / 20 / cutOver);
+                cutAt = now - done * over * 20;
+                cutOver = over;
+            }
+        }
+
+        double left(double now) {
+            return Double.isNaN(cutAt) ? 1 : EyeShield.cut((now - cutAt) / 20, cutOver);
+        }
+    }
+
+    /** What a player's arm does in this frame. */
+    record Raised(HumanoidArm side, EyeShield.Arm arm, EyeShield.Gesture gesture, double phase) {}
+
+    static void reset() {
+        SHIELDS.clear();
+    }
+
+    static void tick(Minecraft mc, ClientLevel level) {
+        ticks++;
+        List<ClientNuclear.Active> now = List.of();
+        if (IncomingConfig.CLIENT.flashHand.get() != Length.OFF) {
+            for (ClientNuclear.Active a : ClientNuclear.detonations()) {
+                // a replay sought into the movement rebuilds the detonation as past: there the movement is shown all the same
+                if (!a.live && !Replay.active() || a.ticks(0) > EyeShield.LONGEST * 20) continue;
+                if (now.isEmpty()) now = new ArrayList<>(2);
+                now.add(a);
+            }
+        }
+        if (now.isEmpty() && SHIELDS.isEmpty()) return;
+        for (AbstractClientPlayer p : level.players()) {
+            Shield s = SHIELDS.get(p.getId());
+            if (s == null) {
+                if (now.isEmpty()) continue;
+                SHIELDS.put(p.getId(), s = new Shield());
+                look(mc, p, s);
+            }
+            interrupt(mc, p, s, now);
+            // a movement cut short stays so for the whole salvo
+            s.taken.removeIf(t -> t.of.ticks(0) / 20 > EyeShield.LONGEST);
+            if (s.taken.isEmpty()) s.cutAt = Double.NaN;
+            s.answered.retainAll(now);
+            for (ClientNuclear.Active a : now) if (!s.answered.contains(a)) answer(mc, level, p, s, a);
+        }
+        // done with it, or gone from here in the middle of it
+        SHIELDS.int2ObjectEntrySet().removeIf(e -> e.getValue().answered.isEmpty() && e.getValue().taken.isEmpty()
+                || !(level.getEntity(e.getIntKey()) instanceof AbstractClientPlayer));
+    }
+
+    /** The first sight of a detonation: whether this player flinches, how strongly, and with which arm. */
+    private static void answer(Minecraft mc, ClientLevel level, AbstractClientPlayer p, Shield s, ClientNuclear.Active a) {
+        s.answered.add(a);
+        // one that came into view with the arm long due does not start from nothing
+        if (!able(p) || busy(mc, p) || a.ticks(0) > EyeShield.LATE * 20 && !Replay.active()) return;
+        Vec3 eye = p.getEyePosition();
+        double angle = angle(p, eye, a);
+        if (EyeShield.aside(angle) <= 0) return;
+        FlashLight.Eye light = NukeLight.sample(level, a, eye, 0);
+        double strength = EyeShield.strength(light.peakLight(), NukeLight.dayShare(FarView.ambient(level, 0)), angle, light.seen());
+        if (strength <= 0) return;
+        if (s.taken.isEmpty()) {
+            s.arm = arm(p);
+            Vec3 to = a.d.burst().subtract(eye);
+            double right = Mth.wrapDegrees(Math.toDegrees(Math.atan2(-to.x, to.z)) - p.getYRot());
+            s.gesture = EyeShield.gesture(light.peakLight(), s.arm == HumanoidArm.RIGHT ? right : -right);
+            s.phase = Math.floorMod(p.getUUID().hashCode() * 31L + a.d.id(), 628) / 100.0;
+        }
+        s.taken.add(new Taken(a, strength));
+    }
+
+    /** The arm that holds nothing, the off hand first; both busy: the off hand, and what it holds goes with it. */
+    private static HumanoidArm arm(AbstractClientPlayer p) {
+        boolean main = !p.getOffhandItem().isEmpty() && p.getMainHandItem().isEmpty();
+        return main ? p.getMainArm() : p.getMainArm().getOpposite();
+    }
+
+    private static boolean able(AbstractClientPlayer p) {
+        return p.isAlive() && !p.isSpectator() && !p.isSleeping();
+    }
+
+    /** The hands or the eyes are at something else: no arm, and one already up goes away at once. */
+    private static boolean busy(Minecraft mc, AbstractClientPlayer p) {
+        if (p.swinging || p.isUsingItem() || p.isAutoSpinAttack()) return true;
+        // a map is held before the eyes by both hands
+        if (p.getMainHandItem().getItem() instanceof MapItem && p.getOffhandItem().isEmpty()) return true;
+        return p instanceof LocalPlayer && (mc.screen != null || ProjectileCamera.isActive() || mc.getCameraEntity() != p);
+    }
+
+    private static void interrupt(Minecraft mc, AbstractClientPlayer p, Shield s, List<ClientNuclear.Active> now) {
+        boolean other = look(mc, p, s);
+        if (s.taken.isEmpty()) return;
+        if (other || !able(p) || busy(mc, p)) s.cut(ticks, EyeShield.CUT);
+        Vec3 eye = p.getEyePosition();
+        // turned from every one of them, or they were taken away by /incoming clear, where their clock stands still
+        if (s.taken.stream().allMatch(t -> !now.contains(t.of) || EyeShield.aside(angle(p, eye, t.of)) <= 0)) s.cut(ticks, EyeShield.TURNED);
+    }
+
+    /** Remembers what the player holds and suffers; whether it is another item or a new blow since the last tick. */
+    private static boolean look(Minecraft mc, AbstractClientPlayer p, Shield s) {
+        ItemStack main = p.getMainHandItem(), off = p.getOffhandItem();
+        int slot = p.getInventory().selected;
+        boolean other = !ItemStack.isSameItem(main, s.main) || !ItemStack.isSameItem(off, s.off) || slot != s.slot
+                || p.hurtTime > s.hurt && !burnt(p.getLastDamageSource());
+        s.main = main.copy();
+        s.off = off.copy();
+        s.slot = slot;
+        s.hurt = p.hurtTime;
+        return other;
+    }
+
+    /** What the flash itself does to a body is no blow from aside: burns, their shock, the fire it sets, radiation leave the arm up. */
+    private static boolean burnt(DamageSource by) {
+        return by != null && (by.is(DamageTypeTags.IS_FIRE) || OF_THE_FLASH.stream().anyMatch(by::is));
+    }
+
+    private static double angle(AbstractClientPlayer p, Vec3 eye, ClientNuclear.Active a) {
+        return Math.toDegrees(Math.acos(Mth.clamp(p.getViewVector(1).dot(a.d.burst().subtract(eye).normalize()), -1, 1)));
+    }
+
+    /** The press itself, before its tick is over: the arm is on its way out in the same frame. */
+    public static void pressed(InputEvent.InteractionKeyMappingTriggered e) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        Shield s = SHIELDS.isEmpty() || p == null ? null : SHIELDS.get(p.getId());
+        // keys are read before this tick is counted
+        if (s != null) s.cut(ticks + 1, EyeShield.CUT);
+    }
+
+    /** Nobody's arm is up: the way out for every frame without a flash. */
+    static boolean none() {
+        return SHIELDS.isEmpty();
+    }
+
+    /** The player's arm in this frame; null: nothing to show. */
+    static Raised of(AbstractClientPlayer p) {
+        Shield s = SHIELDS.get(p.getId());
+        if (s == null || s.taken.isEmpty()) return null;
+        var timer = Minecraft.getInstance().getTimer();
+        float world = timer.getGameTimeDeltaPartialTick(false);
+        double body = ticks + (double) timer.getGameTimeDeltaPartialTick(true);
+        double left = s.left(body), age = s.taken.getFirst().of.ticks(world) / 20;
+        if (left <= 0) return null;
+        Weights w = own(p) ? NukeMoment.weights() : theirs(p, s, world);
+        EyeShield.Arm arm = EyeShield.arm(w.armUp(), w.armHeld(), age, s.phase).times(left);
+        return arm.down() ? null : new Raised(s.arm, arm, s.gesture, s.phase);
+    }
+
+    /** The eyes this picture is seen by: the scene's own weights hold for them. */
+    private static boolean own(AbstractClientPlayer p) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.getCameraEntity() == p && mc.options.getCameraType().isFirstPerson();
+    }
+
+    /** The same clock for a body somebody looks at: from where it stands. */
+    private static Weights theirs(AbstractClientPlayer p, Shield s, float partial) {
+        List<SceneClock.Flash> flashes = new ArrayList<>(s.taken.size());
+        for (Taken t : s.taken) {
+            var d = t.of.d;
+            flashes.add(new SceneClock.Flash(t.of.ticks(partial) / 20, d.arrivalTicks(p.getEyePosition(partial).distanceTo(d.burst())) / 20,
+                    MushroomModel.rollUpSeconds(d.yieldKt(), d.surface()) * d.scale(), t.strength));
+        }
+        return SceneClock.at(flashes, new SceneClock.Devices(Length.OFF, IncomingConfig.CLIENT.flashHand.get(), false, false));
+    }
+}

@@ -1,0 +1,36 @@
+package ua.zentix.incoming.client.nuclear;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class EyeLidsTest {
+    @Test
+    void openHalfOpenAndShut() {
+        for (float x = 0; x <= 1; x += .1f) for (float y = 0; y <= 1; y += .1f) {
+            assertEquals(0, EyeLids.cover(x, y, 0), .02, "open at " + x + " " + y);
+            assertEquals(1, EyeLids.cover(x, y, 1), .02, "shut at " + x + " " + y);
+        }
+        assertTrue(EyeLids.cover(.5f, .5f, .5f) < .02, "half open the middle is clear");
+        assertTrue(EyeLids.cover(.5f, 0, .5f) > .8 && EyeLids.cover(.5f, 1, .5f) > .5);
+    }
+
+    @Test
+    void theyCloseEvenlyAndNeverTurnBack() {
+        for (float x = 0; x <= 1; x += .25f) for (float y = 0; y <= 1; y += .1f) for (float s = 0; s < .995f; s += .01f) {
+            float a = EyeLids.cover(x, y, s), b = EyeLids.cover(x, y, s + .01f);
+            assertTrue(b >= a - 1e-5 && b - a < .2, x + " " + y + " at " + s + ": " + a + " " + b);
+        }
+    }
+
+    /** Lit skin, red and never black, white only while the flash is. */
+    @Test
+    void redNeverBlack() {
+        for (float near = 0; near <= 1; near += .25f) for (float glare = 0; glare <= 1; glare += .25f) {
+            float[] c = EyeLids.colour(near, glare, 0);
+            assertTrue(c[0] >= .12 && c[0] > 3 * c[1] && c[1] >= c[2]);
+        }
+        assertTrue(EyeLids.colour(1, 1, 1)[1] > .85);
+    }
+}

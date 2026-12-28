@@ -5,26 +5,27 @@ package ua.zentix.incoming.client.nuclear.moment;
  *
  * @param power    how strongly the flash took this person: light at the eye, less for one that is expected
  * @param eyesShut eyelids: 1 shut, .5 half open
- * @param armUp    arm before the eyes: 1 up
+ * @param armUp    arm before the eyes: 1 it hides the ball, 0 the view is free
+ * @param armHeld  the arm not yet down: up with {@code armUp}, but it sinks on for a while under the free view; never less than it
  * @param cutOff   deafness from the flash (not from the wave: {@code Deafness})
  * @param roar     the roar of the rising cloud
  * @param hush     the quiet just before the wave
  * @param reveal   the instant the ball is first seen, s after the flash: hearing and the roar swell towards it from a second before, the arm and the lids free the view at it; NaN: no flash
  */
-public record Weights(double power, double eyesShut, double armUp, double cutOff, double roar, double hush, double reveal) {
-    public static final Weights QUIET = new Weights(0, 0, 0, 0, 0, 0, Double.NaN);
+public record Weights(double power, double eyesShut, double armUp, double armHeld, double cutOff, double roar, double hush, double reveal) {
+    public static final Weights QUIET = new Weights(0, 0, 0, 0, 0, 0, 0, Double.NaN);
 
     /** Nothing is asked. */
-    public boolean quiet() { return power <= 0 && eyesShut <= 0 && armUp <= 0 && cutOff <= 0 && roar <= 0 && hush <= 0; }
+    public boolean quiet() { return power <= 0 && eyesShut <= 0 && armUp <= 0 && armHeld <= 0 && cutOff <= 0 && roar <= 0 && hush <= 0; }
 
     /** This, no further from {@code from} than {@code most} in each weight: a cut of the camera or a step out of cover moves the scene quickly, not at once. */
     public Weights near(Weights from, double most) {
-        return new Weights(near(power, from.power, most), near(eyesShut, from.eyesShut, most), near(armUp, from.armUp, most), near(cutOff, from.cutOff, most),
+        return new Weights(near(power, from.power, most), near(eyesShut, from.eyesShut, most), near(armUp, from.armUp, most), near(armHeld, from.armHeld, most), near(cutOff, from.cutOff, most),
                 near(roar, from.roar, most), near(hush, from.hush, most), reveal);
     }
 
     private static double near(double to, double from, double most) { return Math.clamp(to, from - most, from + most); }
 
     /** Without the parts of a body: a spectator, a sleeper and a camera away from the player have no lids and no arm. */
-    public Weights bodiless() { return new Weights(power, 0, 0, cutOff, roar, hush, reveal); }
+    public Weights bodiless() { return new Weights(power, 0, 0, 0, cutOff, roar, hush, reveal); }
 }

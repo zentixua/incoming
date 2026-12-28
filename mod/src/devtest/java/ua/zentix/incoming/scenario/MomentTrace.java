@@ -32,6 +32,8 @@ final class MomentTrace {
         var mod = ModList.get().getModContainerById(Incoming.MOD_ID).orElseThrow();
         switch (args.getFirst()) {
             case "off" -> on = false;
+            // the world as players have it: the sandbox starts with the real wave (TestScale)
+            case "world" -> IncomingConfig.SERVER.speed.choose(IncomingConfig.ScalePreset.GAME, MomentTrace::put);
             case "settings" -> mc.setScreen(new SettingsScreen(mod, null));
             case "page" -> SettingsScreen.flash(mod);
             case "all" -> mc.setScreen(new IncomingConfigScreen(mod, null));

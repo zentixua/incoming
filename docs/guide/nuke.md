@@ -114,6 +114,10 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   A sealed shelter blocks the new flash; windows and cave mouths admit scattered light according to the opening.
   Torches do not let the flash through rock. A fireball partly hidden by hills or trees lights you only by its visible
   part. Entering cover does not erase an acquired afterimage.
+- **Your arm comes up by itself.** When a bright flash is in front of you, your character shields the eyes with an arm, then slowly
+  lowers it and looks past it, about five seconds in all; the players around you do the same. It is the empty hand, the off hand
+  first or when both are full, and it protects from nothing. An attack, a use, another item, a blow or an open screen takes it away at once. Two switches
+  turn it off, for your own view and for the players you see ([settings](settings.md)).
 - **Leave the fallout trail, or wait it out indoors.** Fallout lies on everything open to the sky and shines through
   roofs and walls: a block of stone or earth stops nearly all of it, a block of wood about 95%, glass almost nothing,
   and an open doorway lets it in. Water washes the dust off you (rain does not); otherwise it fades only as slowly

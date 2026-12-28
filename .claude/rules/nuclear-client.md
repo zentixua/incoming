@@ -159,6 +159,12 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   `part(…, false)` in `IncomingConfig` to `true`: the screens show it from then on.
 - Check a take by `fx 'moment cinema'`: the weights of every frame, `fx/out/moment.csv` (skill `sandbox`).
 
+## Players shield their eyes (`EyeShield*`)
+- `EyeShield` is the movement and who makes it (a function of the detonation's age), `EyeShields` its state per player and what interrupts it, `EyeShieldHand` the own
+  arm, `EyeShieldBody` and `EyeShieldPose` the body. Each client decides for every player it draws, no packet. It only looks: no input is held back.
+- The body's numbers were found by search against the head's box, a change goes by `EyeShieldBodyTest`; the vanilla arm has no elbow, so the shoulder moves.
+- One player model draws the body and the bare hand: the pose goes in only between `RenderPlayerEvent.Pre` and `Post`, and `Post` puts back what vanilla's `setupAnim` never resets.
+
 ## Shared flash light
 - `NukeLight` is one exposure for all nuclear light (`NukeLight.adapt`; `daylight()`, `frameExposure()`, `flashVeil`).
   Not covered: quad daylight, vanilla hand; no ball shadows (screen-space ones move with view). Blindness never dims it.
