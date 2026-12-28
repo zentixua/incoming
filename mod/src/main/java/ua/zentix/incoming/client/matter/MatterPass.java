@@ -65,7 +65,7 @@ public final class MatterPass {
     /**
      * @param scene world distance behind each pixel, of the nearest see-through surface in green ({@code SceneDepth})
      * @param glass light and transmittance of that surface, 0 where the frame has none
-     * @param pall  the frame's fireballs and Wilson clouds, light and transmittance, 0: none
+     * @param pall  the frame's fireballs, light and transmittance, 0: none
      * @param exposure the eye's adaptation, for fires ({@link FarView#exposure()}); the sun and the sky come adapted
      * @param far   colour of the world's fog: what distance fades to
      * @param fog   that fog's reach where it is thick ({@code FxFrame.Fog#thick})

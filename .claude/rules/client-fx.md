@@ -99,7 +99,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   run after a shader change, fails past `tools/fixtures/amd_shader_budget.json`; growth needs a PR reason and
   `--record`.
 - What a first strike asks for is asked at world entry, unseen and unheard: `FxLayer.rehearse` runs the layer's passes one a frame
-  (a new pass joins them: log `Effects layer: warm-up n of 6`), `client/StrikeWarm` loads a strike's classes and runs its pure
+  (a new pass joins them: log `Effects layer: warm-up n of 7`), `client/StrikeWarm` loads a strike's classes and runs its pure
   laws in the background, `fx/StrikeRehearsal` runs what asks the world (fragments, litter, echoes, trails) 1 ms a frame and
   lets pieces without size or light fly in the game's own particle list, where other mods take part. Vary what it plays (ages, ways, materials): Java
   throws away code compiled for the one case it has seen, and `jfr print --events jdk.Deoptimization` of a first hit names what is missing. New

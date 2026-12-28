@@ -724,6 +724,7 @@ public final class ClientNuclear {
             // each round another one: a detonation's own tables are kept
             Detonation d = new Detonation(-1 - i, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
             new BlastWall(d);
+            if (i == 0) CondensationRings.warm();
             new CondensationRings(d, 63);
             PallGround.warm(d, new PallField(d));
             NuclearHaze.wave(d, false);

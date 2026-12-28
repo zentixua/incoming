@@ -64,7 +64,7 @@ class CondensationRingsTest {
                     double best = 0;
                     // while the cloud is young, at the burst's own pace
                     for (double t = 3; t < 25; t += .5) best = Math.max(best, most(m, t * Math.cbrt(c[0] / 15)) * (m.layer == null ? 0 : m.layer.half()));
-                    if (best > .15) { plain++; heights.append(Math.round(m.height / 50)).append(' '); }
+                    if (best > .08) { plain++; heights.append(Math.round(m.height / 25)).append(' '); }
                 }
                 all++; if (plain >= 2) with++;
                 seen.add(heights.toString());
@@ -105,6 +105,7 @@ class CondensationRingsTest {
     /** No ring stands still for long: all of it is gone when it says so, and the middle opens before the edge. */
     @Test
     void theyOpenAndMelt() {
+        int seen = 0;
         for (long time = 0; time < 12 * DAY; time += DAY) {
             CondensationRings r = of(15, 0, time, CLEAR);
             assertTrue(r.until() < 90, "gone after " + r.until());
@@ -113,12 +114,14 @@ class CondensationRingsTest {
                 if (m.layer == null || m.height > 700 || m.layer.humidity() < .9) continue;
                 double t = 9;
                 if (most(m, t) < 1e-3) continue;
+                seen++;
                 assertTrue(m.extinction(0, t) < .5 * most(m, t), "hollow at " + m.height + " m: " + m.extinction(0, t) + " of " + most(m, t));
             }
         }
+        assertTrue(seen >= 3, "moist sheets still there at 9 s: " + seen);
     }
 
-    /** From one frame to the next at 50 a second the depth changes by little: mist closest to the burst, born behind the flash in strongly cooled air, takes five frames or more to stand whole, all else longer. */
+    /** From one frame to the next at 50 a second the depth changes by little: mist closest to the burst, born behind the flash in strongly cooled air, takes several frames to stand whole, all else longer. */
     @Test
     void noStepInTime() {
         for (double[] c : new double[][]{{15, 500}, {1000, 0}}) for (float v : new float[]{CLEAR, RAIN}) {
@@ -137,11 +140,37 @@ class CondensationRingsTest {
                     for (int i = 0; i < CondensationRings.NODES; i++) {
                         int n = at + 4 * (CondensationRings.HEAD + i);
                         double prior = old == null ? 0 : before[old * CondensationRings.TEXELS * 4 + 4 * (CondensationRings.HEAD + i)];
-                        assertEquals(prior * across, now[n] * across, .15, c[0] + " kt, node " + i + " at " + t);
+                        assertEquals(prior * across, now[n] * across, .08, c[0] + " kt, node " + i + " at " + t);
                         assertTrue(now[n] >= 0 && now[n] * across <= (now[at + 3] > 1.5 ? CondensationRings.DOME_IN_RAIN : CondensationRings.SHEET) + 1e-6 && now[n + 1] >= 0 && now[n + 1] <= 1);
                     }
                 }
                 float[] x = before; before = now; now = x;
+            }
+        }
+    }
+
+    /** Mist lies behind the front, never before it, and does not come and go as the wave passes from node to node, in rain too, where it reaches farthest. */
+    @Test
+    void behindTheFrontAndSteady() {
+        for (double[] c : new double[][]{{15, 500}, {15, 0}, {1000, 2000}}) for (float v : new float[]{CLEAR, RAIN}) {
+            CondensationRings r = of(c[0], c[1], 3 * DAY, v);
+            double pace = Math.cbrt(c[0] / 15);
+            for (CondensationRings.Mist m : r.mists) {
+                double step = m.reach / (CondensationRings.NODES - 1), most = 0, before = 0;
+                boolean falling = false;
+                assertTrue(step < 90 * pace, "nodes " + step + " m apart");
+                for (double t = .5 * pace; t < m.until; t += .1 * pace) {
+                    double front = r.d.metres(r.d.frontRadius(t * 20)), across = m.layer == null ? 0 : Math.abs(m.height - c[1]), sum = 0;
+                    for (int i = 0; i < CondensationRings.NODES; i++) {
+                        double e = m.extinction(i, t);
+                        sum += e * step;
+                        if (e > 0) assertTrue(Math.hypot(i * step, across) <= front + 1, "mist at " + i * step + ", front at " + front);
+                    }
+                    most = Math.max(most, sum);
+                    if (sum < .5 * most) falling = true;
+                    if (falling) assertTrue(sum <= Math.max(before, .6 * most), c[0] + " kt: mist comes again at " + t + ": " + before + " to " + sum + " of " + most);
+                    before = sum;
+                }
             }
         }
     }
@@ -152,6 +181,10 @@ class CondensationRingsTest {
         CondensationRings whole = new CondensationRings(burst(15, 500, 0, 0, 5000, CLEAR, 1), 64), half = new CondensationRings(burst(15, 500, 0, 0, 5000, CLEAR, .25f), 64);
         assertEquals(whole.mists.size(), half.mists.size());
         for (int i = 0; i < whole.mists.size(); i++) assertEquals(whole.mists.get(i).height, half.mists.get(i).height, 1);
+        // seconds of the model are the same, blocks are fewer
+        float[] a = new float[CondensationRings.ROWS * CondensationRings.TEXELS * 4], b = a.clone();
+        whole.write(4, Vec3.ZERO, 0, a, 0); half.write(4, Vec3.ZERO, 0, b, 0);
+        assertTrue(a[6] > 0); assertEquals(.25 * a[6], b[6], .05 * a[6], "reach in blocks");
     }
 
     /** Mist lit by a ball never shows brighter than the ball does, by any ball, exposure and place. */
@@ -167,7 +200,7 @@ class CondensationRingsTest {
         assertTrue(core.contains("l *= ringUnder(most, under) / max(most, 1e-6);"), "the light of the mist goes under the ball's");
         assertTrue(core.contains("under = RINGS_UNDER * max(top,") && s.contains("const float RINGS_UNDER = 0.7;"), "and under by a share of it");
         GlslFunction across = GlslFunction.parse(s, "ringAcross");
-        for (double tau = 0; tau < 50; tau += .1) assertTrue(across.call(Map.of("tau", tau)) <= Math.min(tau, .8) + 1e-9, "the ball and the stem are seen through a sheet from its edge");
+        for (double tau = 0; tau < 50; tau += .1) assertTrue(across.call(Map.of("tau", tau)) <= Math.min(tau, 1.1) + 1e-9, "the ball and the stem are seen through a sheet from its edge");
         for (double n = 0; n <= 1; n += .1) {
             double last = Double.MAX_VALUE, most = torn.call(Map.of("n", n, "dried", 0.0));
             for (int i = 0; i <= 50; i++) {

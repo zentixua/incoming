@@ -30,14 +30,23 @@ public final class CondensationRings {
     private static final int PHASES = 40;
     private static final double CALM = 9;
     /** Rows of the picture's table a detonation takes at most: its dome and its rings. */
-    public static final int ROWS = 9;
-    /** (est.) Turbulence mixes a sheet with the drier air round it in about this many seconds for a half-thickness of 30 m. */
-    private static final double MIXES = 28;
+    public static final int ROWS = 7;
+    /**
+     * (est.) The torn air behind the front mixes a sheet with the drier air over and under it in about this many seconds, for a half-thickness of 10 m of 15 kt. So the mist is
+     * youngest and thickest at the rim, and melts inward: on the photograph of Dominic Yeso the discs are bright at the rim and open in the middle.
+     */
+    private static final double MIXES = 5;
+    /** Sheets drawn in clear weather and in rain, at most: the moistest. */
+    private static final int CLEAR = 4, WET = ROWS - 1;
+    /** Farthest over the burst of 15 kt a sheet is still met by its cloud while there is mist, m: higher ones would stand as spots over it. */
+    private static final double OVER = 900;
+    /** (est.) A front weaker than this, kPa, leaves nothing to be seen, however wet the air: droplets have no time to grow (as {@link Condensation}'s 20 kPa for a small blast). */
+    private static final double WEAKEST = 5;
     /**
      * presentation: depth straight through a sheet, and through the dome, is no more than these. By the law mist close to the ball is as thick as a cloud for a second or two; on
      * the photographs of Dominic Sunset and Yeso higher rings and the sky show through the lower ones, and a thicker dome hides the burst by day (it nears its most as its own depth passes {@code DOME_FILLS}).
      */
-    static final double SHEET = .3, DOME = .12, DOME_IN_RAIN = .4, DOME_FILLS = 3;
+    static final double SHEET = .15, DOME = .025, DOME_IN_RAIN = .4, DOME_FILLS = 3;
 
     /** Extinction gained in a second at a supersaturation of 1, 1/m. */
     private static final double RATE = 4 * Math.PI * DROPLETS * GROWTH;
@@ -76,6 +85,8 @@ public final class CondensationRings {
                 calm[i] = humidity * Mth.lerp(w - q, Table.RATIO[q][PHASES], Table.RATIO[q + 1][PHASES]) - 1;
                 // no air is left where the ball was, only its own gas
                 double air = BlastWall.smooth(1, 1.7, slant / ball);
+                // presentation: a sheet over the burst is open there from its birth, where the cloud will break through it; whole, it began as a round spot in the sky
+                if (layer != null && up > 0) air *= BlastWall.smooth(.35, 1, r / up);
                 double sigma = 0, step = (CALM - 1) / PHASES * phase[i];
                 for (int k = 1; k <= PHASES; k++) {
                     double s = humidity * Mth.lerp(w - q, Table.RATIO[q][k - 1], Table.RATIO[q + 1][k - 1]) - 1;
@@ -92,7 +103,7 @@ public final class CondensationRings {
         }
 
         /** (est.) A thicker sheet, and a greater burst's, holds together longer. */
-        double mixes() { return MIXES * Math.sqrt((layer == null ? 30 : layer.half()) / 30 * ys); }
+        double mixes() { return MIXES * Math.sqrt((layer == null ? 10 : layer.half()) / 10 * ys); }
 
         /** Extinction at node {@code i}, 1/m, {@code t} s after the burst. */
         double extinction(int i, double t) {
@@ -126,9 +137,9 @@ public final class CondensationRings {
         double ground = d.metres(d.groundY() - sea);
         add(null, hob, humidity);
         for (MoistLayers.Layer l : MoistLayers.over(d.burst().x, d.burst().z, d.gameTime(), humidity))
-            if (l.height() - ground > 2.5 * l.half() + 20) add(l, l.height() - ground, l.humidity());
+            if (l.height() - ground > 2.5 * l.half() + 20 && l.height() - ground - hob < OVER * ys) add(l, l.height() - ground, l.humidity());
         // more than the picture takes: those of the least mist go, once for the burst's life
-        while (mists.size() > ROWS) mists.remove(mists.stream().skip(1).min(java.util.Comparator.comparingDouble(CondensationRings::weight)).orElseThrow());
+        while (mists.size() > 1 + (humidity > .99 ? WET : CLEAR)) mists.remove(mists.stream().filter(m -> m.layer != null).min(java.util.Comparator.comparingDouble(CondensationRings::weight)).orElseThrow());
         for (Mist m : mists) until = Math.max(until, m.until);
     }
 
@@ -137,7 +148,7 @@ public final class CondensationRings {
     private void add(MoistLayers.Layer layer, double height, double humidity) {
         if (humidity <= 0) return;
         // the weakest wave that still brings such air below its dew point says how far its mist reaches
-        double weak = weakest(humidity);
+        double weak = Math.max(WEAKEST, weakest(humidity));
         if (Double.isInfinite(weak)) return;
         double lo = 1, hi = 60_000 * ys;
         for (int i = 0; i < 24; i++) {

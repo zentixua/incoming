@@ -53,8 +53,8 @@ vec2 ringNode(int row, float share) {
 
 // Light of the mist at distance t from the sun and from the ball or the glowing cap it stands round
 vec3 ringLight(int ball, vec3 dir, float t) {
-    // presentation: the sun as if land and mist threw some of it back (.4 for the quarter of one scattering): with one scattering alone the rings are not seen at noon
-    vec3 l = PallSunLight * (0.4 * hg(PALL_MIST_G, dot(dir, PallSun)));
+    // presentation: the sun as in a mist of many scatterings with bright land under it (.9 for the quarter of one): with one alone the rings, white by day in life, are hardly seen at noon
+    vec3 l = PallSunLight * (0.9 * hg(PALL_MIST_G, dot(dir, PallSun)));
     float radius = RingBall[ball].w;
     if (radius > 0.0) {
         vec3 to = RingBall[ball].xyz - dir * t, light = RingLight[ball].rgb;
@@ -150,7 +150,8 @@ void main() {
             vec2 m = ringNode(row, off);
             place = vec2(along) + vec2(1.0, -1.0) * m.g * body.z;
             for (int side = 0; side < 2; side++) {
-                if (m.r < 2e-4 || place[side] <= 0.0) continue;
+                if (m.r < 2e-4) continue;
+                // mist the eye has just left behind is still partly round it: it goes out by nukeBetween, not at once
                 vec3 n = normalize(dir * place[side] - at.xyz);
                 tau[side] = m.r * nukeBetween(place[side], to, 0.06 * body.z) * (0.4 + 1.2 * nukeNoise(n * vec3(4.0, 10.0, 4.0) + own.x * 40.0));
             }
@@ -190,7 +191,7 @@ void main() {
             tau *= ringAcross(all) / max(all, 1e-6);
         }
         int ball = int(body.w + 0.5);
-        for (int side = 0; side < 2; side++) if (tau[side] > 2e-4) seen = ringLaid(seen, glow, ball, dir, place[side], tau[side], behind, uv, end, pixel, pane);
+        for (int side = 0; side < 2; side++) if (tau[side] > 2e-4) seen = ringLaid(seen, glow, ball, dir, max(place[side], 0.0), tau[side], behind, uv, end, pixel, pane);
     }
     // light adds up as light, not as what the screen shows of it: over a bright sky a little is little, and two rings one before another are no twice as white
     vec3 more = behind + glow;

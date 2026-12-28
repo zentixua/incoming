@@ -22,7 +22,7 @@ final class MoistLayers {
     /** The weather over one place reaches this far, blocks, and lasts this long, ticks: three days, so that minutes change nothing. */
     static final double REACH = 6000, LASTS = 72_000;
     /** (est.) Relative humidity of the moistest sheet in clear weather: moister ones are clouds already, and a blast's mist in them would reach the horizon. */
-    static final double MOISTEST = .975;
+    static final double MOISTEST = .95;
     /** Air drier than the first has no moist sheets at all (a desert's), from the second on it has them whole; clear weather is at .7. */
     private static final double DRY = .35, DAMP = .65;
 
@@ -38,11 +38,11 @@ final class MoistLayers {
         for (int k = 0; k < SHEETS; k++) {
             double place = spread(u, v, w, 3 * k + 1), thick = spread(u, v, w, 3 * k + 2);
             // the moistest sheet over the place is near its most whatever the day, and those much drier than it are none: a day without any ring at all is rare
-            double share = (1 - (most - moist[k]) / .6) * (.7 + .3 * most) * damp;
+            double share = (1 - (most - moist[k]) / .8) * (.7 + .3 * most) * damp;
             if (share <= .05) continue;
             double height = LOWEST * Math.pow(step, k + .7 * (place - .5));
-            // (est.) sheets of moisture in soundings are tens of metres thick, thicker aloft
-            double half = (14 + .009 * height) * (.6 + .9 * thick);
+            // (est.) sheets of moisture in soundings are metres to tens of metres thick, thicker aloft
+            double half = (7 + .006 * height) * (.6 + .9 * thick);
             out.add(new Layer(height, half, rh + (Math.max(MOISTEST, rh) - rh) * share, k));
         }
         return out;

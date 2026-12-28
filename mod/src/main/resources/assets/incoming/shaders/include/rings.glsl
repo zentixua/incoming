@@ -30,7 +30,7 @@ float ringUnder(float l, float cap) {
 const float RINGS_UNDER = 0.7;
 
 // presentation: depth along a sheet seen edge on is no more than this: it is ragged, and through its gaps the stem behind it is seen; whole, it cut the stem in two
-const float RINGS_EDGE = 0.8;
+const float RINGS_EDGE = 1.1;
 float ringAcross(float tau) {
     return RINGS_EDGE * (1.0 - exp(-tau / RINGS_EDGE));
 }

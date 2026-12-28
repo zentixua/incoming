@@ -28,21 +28,23 @@ public final class NukeRings {
         RingPass.Frame f = FRAME;
         f.rows = 0;
         double top = 0;
-        for (int column = 0; column < NukeBall.BALLS; column++) {
-            ClientNuclear.Active a = nearest(eye, partial, column);
-            if (a == null) break;
+        // the farthest of the nearest first: what comes later is laid over it
+        for (int column = 0, n = NukeBall.BALLS - 1; n >= 0; n--) {
+            ClientNuclear.Active a = nearest(eye, partial, n);
+            if (a == null) continue;
             double t = a.seconds(partial);
             int rows = a.rings().write(t, eye, column, f.table, f.rows);
             for (int i = 0; i < rows; i++) top = Math.max(top, f.table[(f.rows + i) * CondensationRings.TEXELS * 4 + 1]);
             f.rows += rows;
             f.balls.setColumn(column, COLUMN.zero()); f.light.setColumn(column, COLUMN);
+            int mine = column++;
             MushroomModel.Shape s = NukeBall.shape(a, partial);
             if (s == null) continue;
             // presentation: the mist is lit by the fire that is seen in the cloud, not by its dark skin, whose light is gone at 6 s of 15 kt while the cap still glows
             BlackBody.light(NukeBall.fire(s, a.d.yieldKt(), a.d.surface()), BALL);
             NukeBall.centre(a, s, CENTRE);
-            f.balls.setColumn(column, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) a.d.blocks(s.capR())));
-            f.light.setColumn(column, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], 0));
+            f.balls.setColumn(mine, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) a.d.blocks(s.capR())));
+            f.light.setColumn(mine, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], 0));
         }
         if (f.rows == 0) return null;
         double range = Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial));
