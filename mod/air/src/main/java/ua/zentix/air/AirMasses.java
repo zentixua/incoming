@@ -30,6 +30,8 @@ final class AirMasses {
     static final double HEAVY = -50, CHANCE = 900, REACH = 6_000;
     /** A front lies in a trough of this depth, Pa per K² between the masses squared and quartered, which fades with height, m (est.: the wind veers by 5 m/s to either side of a front of 10 K). */
     static final double TROUGH = 1.2, TROUGH_TOP = 2_000;
+    /** Up there warm masses lie under cold air and cold under warm, so the wind their warmth makes is strongest some 7 km up and gone at twice that, m (est.: the jet stream under the tropopause). */
+    static final double WARM_TOP = 11_000;
     /** Wind along the isobars at sea level, m/s per Pa/m: 1/(ρf) at 45 degrees, with f {@link #HASTE} times larger. */
     static final double ALONG = 1 / (StandardAtmosphere.density(0) * 1.03e-4 * HASTE);
     /** Steering wind: its steady part, m/s, and two slow swings of each component, m/s and s (est.). */
@@ -157,7 +159,7 @@ final class AirMasses {
             double spreadX = ttx / all - tt * ex - 2 * t * warmX, spreadZ = ttz / all - tt * ez - 2 * t * warmZ;
             // a warm column is taller: its pressure falls more slowly with height (hydrostatics)
             double usual = StandardAtmosphere.pressure(high), kelvin = StandardAtmosphere.temperature(high);
-            double thin = usual / StandardAtmosphere.P0, tall = usual * G * high / (StandardAtmosphere.R_AIR * kelvin * kelvin);
+            double thin = usual / StandardAtmosphere.P0, tall = usual * G * high * Math.exp(-Math.pow(high / WARM_TOP, 3)) / (StandardAtmosphere.R_AIR * kelvin * kelvin);
             double trough = -TROUGH * Math.exp(-high / TROUGH_TOP);
             double along = ALONG * StandardAtmosphere.density(0) / StandardAtmosphere.density(high);
             double slopeX = thin * px + tall * cx + trough * spreadX, slopeZ = thin * pz + tall * cz + trough * spreadZ;
@@ -177,7 +179,7 @@ final class AirMasses {
      * @param dry     dew point below the temperature, K
      * @param front   difference between the masses that meet here, K
      * @param warming what their passing does to the temperature, K/min
-     * @param pascal  pressure against the usual at this height, Pa
+     * @param pascal  pressure against the usual at this height, Pa, without the slope that drives the steering wind
      * @param windX   wind along x, m/s
      * @param windZ   wind along z, m/s
      */

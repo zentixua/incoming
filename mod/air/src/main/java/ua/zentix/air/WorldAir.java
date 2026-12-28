@@ -59,13 +59,11 @@ public final class WorldAir {
         /** The air at a point {@code altitude} m above sea level. */
         public AirAt at(double x, double altitude, double z) {
             AirAt air = ours(x, altitude, z);
-            double left = 1;
             double windX = 0, windZ = 0, windLeft = 1, kelvin = 0, kelvinLeft = 1, humidity = 0, humidityLeft = 1;
-            for (int i = 0; i < sources.size() && left > 0; i++) {
+            for (int i = 0; i < sources.size() && Math.max(windLeft, Math.max(kelvinLeft, humidityLeft)) > 0; i++) {
                 AirSource.Offer o = sources.get(i).at(x, altitude, z, moment);
                 if (o == null || !(o.trust() > 0)) continue;
                 double trust = Math.min(1, o.trust());
-                left *= 1 - trust;
                 if (Double.isFinite(o.windX()) && Double.isFinite(o.windZ())) {
                     windX += windLeft * trust * o.windX();
                     windZ += windLeft * trust * o.windZ();
@@ -80,7 +78,6 @@ public final class WorldAir {
                     humidityLeft *= 1 - trust;
                 }
             }
-            if (left == 1) return air;
             return new AirAt(kelvin + kelvinLeft * air.kelvin(), humidity + humidityLeft * air.humidity(), air.pascal(),
                     windX + windLeft * air.windX(), windZ + windLeft * air.windZ(), air.stability(), air.cloud(), air.rain(), air.front(), air.warming());
         }
@@ -102,15 +99,15 @@ public final class WorldAir {
             double climb = Math.max(0, slid.warm() - low.warm()) / SLIDE_WARMTH + Math.max(0, slid.windX() * upX + slid.windZ() * upZ);
             double damp = Math.min(low.dry(), slid.dry());
             double cloud = Math.max(.5 * step(8, 3, low.dry()), step(.1, .7, climb) * step(13, 7, damp)), rain = step(.4, 1.2, climb) * step(11, 6, damp);
-            // where the game says it rains, it does
-            double wet = Math.max(rain, moment.rain());
+            // the world's rain is the game's: the masses' own is told apart and wets and shades nothing
+            double wet = Math.clamp(moment.rain(), 0, 1);
             cloud = Math.max(cloud, wet);
 
             double windX = mix.windX(), windZ = mix.windZ(), speed = Math.hypot(windX, windZ), sun = moment.sun(), stability = Stability.D;
-            for (int i = 0; i < 2; i++) stability = Stability.of(speed * rubbed(10, stability), sun, cloud);
+            for (int i = 0; i < 2; i++) stability = Stability.of(speed * rubbed(10, stability), sun, wet);
             double slow = rubbed(height, stability), turn = -turn(stability) * Math.max(0, 1 - height / RUBBED);
             double cos = slow * Math.cos(turn), sin = slow * Math.sin(turn);
-            double clear = 1 - .6 * cloud, heat = moment.warmth() * clear;
+            double clear = 1 - .6 * wet, heat = moment.warmth() * clear;
             // by day the land is warmer than the sea and draws its air in; at night it is the other way round, more weakly
             double breeze = -BREEZE * (heat > 0 ? heat : heat / 2) * (1 - height / BREEZE_TOP) * Math.exp(-height / BREEZE_TOP);
             double day = heat * (DAY_LAND + (DAY_SEA - DAY_LAND) * here.sea()) * Math.exp(-height / DAY_TOP);

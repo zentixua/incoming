@@ -29,6 +29,8 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-Xlint:all', '-Werror']
 }
 
+tasks.named('check') { dependsOn 'mapClasses' }
+
 // ./gradlew :air:map [-Pseed=7]: 20 x 20 km over three days, into build/map
 tasks.register('map', JavaExec) {
     classpath = sourceSets.map.runtimeClasspath

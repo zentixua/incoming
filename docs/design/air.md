@@ -7,7 +7,7 @@ Today's air (`ua.zentix.base.api`: `Air`, `Wind`, `Stability`, `LocalWind`, `Sit
 
 `Wind.at(tick)`: one wind for the whole world, 5–15 m/s at 1 km, a new one every 24 000 game ticks, blended smoothly. `Air` adds the Pasquill class from sun, rain and wind,
 and a humidity of two values. `Wind.at(x, height, z, tick)` also turns by height and place; only the fallout trace reads it. `LocalWind` corrects for houses and hills near by. All of
-it is a function of the clock, so server and client agree without a packet.
+it follows from the clock, the game's rain and the height maps both sides have, so server and client agree without a packet.
 
 Missing: every world has the same winds on the same tick (the seed is not read); there is no temperature; weather does not come from anywhere; the wind has no reason to turn; another mod
 cannot say that it knows the wind better.
@@ -22,8 +22,9 @@ An air mass is a body of air of one kind: so warm, so dry, so heavy, some 16 km 
 3. **Fronts.** The masses share space by a soft choice of the nearest. Where two are equally near lies a front, about 1 km wide. How strong it is, is the spread of temperatures among the shares;
    whether it is warm or cold is whether it brings warmth or cold. Nobody marks a front, and three masses meeting need no case of their own.
 4. **Height.** The higher, the nearer warm air counts. So cold air lies under warm as a wedge, a front leans over the cold side, and a cold mass is smaller aloft.
-5. **Wind.** Pressure at a height follows from the centres and the warmth below (hydrostatics); the wind blows along the isobars with the low on its left. So it turns when a front passes and
-   turns with height, by the same law. Near the ground it slackens by the present profile (`Stability.alpha`) and turns towards the low.
+5. **Wind.** Pressure at a height follows from the centres and the warmth below (hydrostatics); the masses add to the steering wind one along their isobars, with the low on its left. So the wind turns when a front passes and
+   turns with height, by the same law, and is strongest some 7 km up. Near the ground it slackens by the present profile (`Stability.alpha`) and turns to the left. The even slope of pressure that drives the steering wind itself is not in the
+   pressure we report: whoever compares the two sees the difference.
 6. **Cloud and rain.** Air that climbs, over a front or up a slope the wind blows against, makes cloud if it is damp, then rain. So rain lies ahead of a warm front, behind a cold one and on the windward side of hills.
 7. **Day and night.** The ground warms and cools the air, less under cloud and over the sea. The dew point keeps, so afternoons are dry and clear nights damp. A coast draws the sea's air in by day and
    lets the land's out at night.
@@ -35,12 +36,13 @@ An air mass is a body of air of one kind: so warm, so dry, so heavy, some 16 km 
 
 Drawn by `cd mod && ./gradlew :air:map [-Pseed=7]` over a made-up land: hills in the west, sea in the east.
 
-**Sizes.** Real masses are 1000 km across and pass in days. The game's day is 72 times shorter, and the wind keeps its real speed, so masses are 72 times smaller: 16 km, a front 1.1 km wide, a front over a
-player about once a day or two. The turning of the planet, which bends the wind along the isobars, is 72 times faster by the same reasoning; with it the ordinary pressure differences of 5–13 hPa give ordinary winds. One number,
+**Sizes.** Real masses are 1000 km across and pass in days. The game's day is 72 times shorter, and the wind keeps its real speed, so masses are 72 times smaller: 16 km, a front 1.1 km wide, a front of over 2 K over a
+player every second day, a sharp one of over 5 K every third. The turning of the planet, which bends the wind along the isobars, is 72 times faster by the same reasoning; with it the ordinary pressure differences of 5–13 hPa give ordinary winds. One number,
 `AirMasses.HASTE`. Not physical, and to be listed as such.
 
 **Measured** (8 seeds, 8000 points and moments, `ordinaryWeather`): wind at 1 km 9 m/s on average, at most 27, under 3 m/s 7 % of the time, over 15 m/s 10 %; rain 14 % of the time (the game's own timers give about 16 %); a
-front of over 5 K 7 %. The drawing tool measures under 3 microseconds a point on a cloud processor: cheap for a cloud, a craft or a map; whoever moves thousands of particles asks once per cloud, as now.
+front of over 5 K 7 %. Aloft (`windAloftHasABound`): 14 m/s on average and at most 55 at 7.5 km, 9 and 30 at 14 km, 8 and 24 at 25 km.
+The drawing tool measures about 3 microseconds a point on a cloud processor, twice that for points that alternate between far places: cheap for a cloud, a craft or a map; whoever moves thousands of particles asks once per cloud, as now.
 
 **Left out,** because no screen would show it yet: cyclones that are born and die, bent fronts (ours are nearly straight between two masses), a difference of steepness between warm and cold fronts, air that
 changes its kind over sea or desert, valley winds, gusts. Each can be added where its law stands, without a change of the interface.
@@ -65,7 +67,7 @@ changes its kind over sea or desert, valley winds, gusts. Each can be added wher
 
 The game rains everywhere at once, by its own timers, which nobody can foretell. Two ways, in this order:
 
-1. **The air follows the game** (the prototype, and the default for good): where the game says rain, the air is damp and the sky covered; the masses' own rain is reported apart (`AirAt.rain`) and nothing in the world changes. A front may pass dry, and it may rain in the middle of a mass.
+1. **The air follows the game** (the prototype, and the default for good): where the game says rain, the air is damp and the sky covered; the masses' own cloud and rain are only reported (`AirAt.cloud`, `AirAt.rain`), they wet and shade nothing. A front may pass dry, and it may rain in the middle of a mass.
 2. **The game follows the air,** only as a mod or a setting a player chose for it: the server starts and stops the rain by the masses over its players (`ServerLevel.setWeatherParameters`). It is one rain for the world, so with players
    far apart it is wrong for some. Rain by place changes the game's drawing, crops and fire: a weather mod of its own, not a library.
 
@@ -90,18 +92,18 @@ Readers, and what each would take:
 | Smoke, fire, dust (`OurSurroundings`, `PlainScene`, `Field`, `Flames`, `Ember`) | `Wind.at(…).low()`, 45 % at every height | wind at its place and height |
 | Strike clouds and trails (`StrikeClouds`, `ClientAir`, `SiteAir`) | `Air` of the world | the same record, at the place |
 | Fallout (`Detonation.falloutNow`) | `Wind.at(x, height, z, tick)` with a drawn turn | the same question, the turn from the law |
-| Flight (`StrikeProjectile`, `Ballistics`) | `Air` pinned at launch | wind and air density at its height |
+| Flight (`StrikeProjectile`, `Ballistics`) | `Air` of the moment, wind and density at its height | the wind of the place, which turns with height; density by temperature |
 | Sound (`SoundWeather`, `Propagation`) | class, humidity, 20 °C | temperature too, so the speed of sound; wind along the path carries sound |
 | Sails and propellers of other mods | nothing | `at` by the open interface |
 | A map | nothing | fronts, wind and rain now and hours ahead |
 
 ## Other mods for 1.21.1 (NeoForge)
 
-Read from their sources or, where these are closed, from the public names in their jars, December 2026. Nothing is copied. Units and behaviour in a running game were not tried.
+Read in December 2026 from the public names in the NeoForge 1.21.1 jars on Modrinth, of the versions named; for Aerodynamics4MC, Simple Clouds, Sable and Atmos from their sources too, whose main branch may be of another version or loader (Atmos: Fabric 1.21.11, Simple Clouds: Forge 1.20.1). Nothing is copied. Units and behaviour in a running game were not tried.
 
 | Mod | What it offers others | Licence | We read it | It reads us |
 |---|---|---|---|---|
-| [Aerodynamics4MC](https://github.com/MozillaFiredoge/Aerodynamics4MC-Core) 1.1.0 | the best of them: `AeroMinecraftWindApi.sample` on the server and `AeroMinecraftClientWindApi.sample` on the client give wind, temperature, humidity, stability and a confidence; `AeroAtmosphereApi.registerBackgroundWindProvider` takes a wind from outside, `AeroTerrainApi` the land | MIT | yes, as an `AirSource`: its confidence is our `trust`, `Level.NONE` is no answer | yes, our wind as its background, at most 40 m/s, asked on its own thread |
+| [Aerodynamics4MC](https://github.com/MozillaFiredoge/Aerodynamics4MC-Core) 1.1.0 | the best of them: `AeroMinecraftWindApi.sample` on the server and `AeroMinecraftClientWindApi.sample` on the client give wind, temperature, humidity, stability and a confidence; `AeroAtmosphereApi.registerBackgroundWindProvider` takes a wind from outside, `AeroTerrainApi` the land | MIT | yes, as an `AirSource`: its confidence is our `trust`, `Level.NONE` is no answer | yes, our wind as its background: one for a column, without height, at most 40 m/s, asked on its own thread, one provider for a dimension (a second is an error) |
 | [Simple Clouds](https://github.com/nonamecrackers2/simple-clouds) 0.7.3 | an API of cloud regions: `getRainLevel(x, y, z)`, `calculateWindDirection`, region movement (`setMovementDirection`), `setExternalWeatherControl` | PolyForm Perimeter: no code | rain and cloud at a point; its wind is only a direction | regions placed and moved by the masses: clouds would show the fronts |
 | Weather, Storms & Tornadoes (Weather2) 2.8.7 | no API; public `WindReader.getWindSpeed/Angle(level, pos)`, the angle for the point too | all rights reserved | by reflection, its speed in units of its own | no |
 | ProtoManly's Weather 0.17.24 | no API; public `WindEngine.getWind(pos, level)`, on both sides; Sable itself reads it | all rights reserved | by reflection | no |
