@@ -336,7 +336,7 @@ public final class Mushroom {
      * 11 kt on a tower, at 3-9 s); from so many seconds of the law on, given within BEGINS more; its NO₂ over the ball's own, and its buoyancy, m/s² (est.). Without it a white ball stood on a dark stem. Owner's word: no second cap comes of it, as film
      * of Fizeau has; the cloud is one cap on one stem, as in Silo, and what is left of this gas hangs under the cap in torn strands.
      */
-    private static final double UNDER = .47, WIDE = 1.3, FLAT = .5, PARTS = 1.2, BEGINS = 3, LEFT = .15;
+    private static final double UNDER = .47, WIDE = .75, FLAT = .5, PARTS = 1.2, BEGINS = 3, LEFT = .15;
     static final double WARM = 10;
     /** Of a cloud that rolls up sooner than this, s, it is given so much sooner: at .1 kt it came as wide as a cap that had gone up, a second one under it. */
     private static final double YOUNG = 13;
@@ -382,9 +382,10 @@ public final class Mushroom {
 
     /**
      * Of a surface burst's soil, what the air rushing in under a ball that did not touch the ground draws up in the stem (est., by film of Grable: a stem one does not see through). No more than that: with a hundred times
-     * as much any cell with a trace of dust hid all behind it, and the stem was a pillar with a flat face whose sides were the steps of the cells, the squarer the slimmer it was.
+     * as much any cell with a trace of dust hid all behind it, and the stem was a pillar with a flat face whose sides were the steps of the cells, the squarer the slimmer it was;
+     * with little more, on strands that stood apart, what mixed out of them hung round the stem as a grey veil with the sky in its holes.
      */
-    private static final double STEM = .06;
+    private static final double STEM = .05;
 
     /** Lift of the stem's hot dust for each cubic metre of the ball, m/s² (est.: under a high burst it comes up to the cloud by itself in some ten seconds). */
     private static final double HOT = 1.5;
@@ -410,10 +411,11 @@ public final class Mushroom {
     /**
      * The stem is no pipe but some strands of dust that stand close: how many beside the middle one, how thick each and how far out it stands at the top and at the foot, where they part, of the stem's radius
      * (est., by film of Fizeau, 6 to 20 s: a dark core with paler strands beside it, wider at the ground, its edge never straight). SWAYS: a strand is now nearer and now farther out by this share, so that it rises uneven;
+     * They stand close, or between them and the soil the ball took up with it one sees the sky, and most of their dust comes at once (as the root of the time), or for ten seconds the stem is but that soil's thin trunk.
      * THICKENS: till then the stem widens with the cap, of its roll-up: .7 of the cap across at 14 s on that film, .4 at 28.
      */
-    private static final int STRANDS = 6; private static final double SWAYS = .5, THICKENS = .9;
-    private static final double HEART = .52, STRAND = .36, CLOSE = .6, PARTED = .85;
+    private static final int STRANDS = 6; private static final double SWAYS = .5, THICKENS = 1.4;
+    private static final double HEART = .52, STRAND = .36, CLOSE = .42, PARTED = .52;
 
     /**
      * Dust under a ball that passed over the ground, stirred up by its wave and drawn up after it: the stem. It grows from the ground into the wake, till it
@@ -432,7 +434,7 @@ public final class Mushroom {
             for (int i = 0; i <= n; i++) {
                 Shape c = cap.apply(until * i / n); double wide = slim(near) * Math.min(c.radius(), grown) * (1 + (STOUT - 1) * touches(r.kt, r.hob, r.surface) * (1 - MushroomModel.smooth(.7, 1.5, until * i / n * r.pace / MushroomModel.rollUpSeconds(r.kt, r.surface)))), top = late * Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
                 double narrow = 1 - WAIST * (1 - near), sway = narrow * out * (1 + SWAYS * Math.sin(1.7 * i + 2.4 * j)), x = sway * wide * Math.cos(turn), z = sway * wide * Math.sin(turn), foot = PARTED, in = CLOSE - PARTED;
-                keys.add(new Emitter.Key(until * i / n, (double) i / n, Shape.column(foot * x, 0, foot * z, lean * c.x() + in * x, top, lean * c.z() + in * z, narrow * thick * wide)));
+                keys.add(new Emitter.Key(until * i / n, Math.sqrt((double) i / n), Shape.column(foot * x, 0, foot * z, lean * c.x() + in * x, top, lean * c.z() + in * z, narrow * thick * wide)));
             }
             strands.add(new Emitter(all.times((core ? HEART * HEART : STRAND * STRAND) / whole), keys, earth.dust, .2, 6 + 70 * j));
         }
