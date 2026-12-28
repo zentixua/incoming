@@ -31,7 +31,7 @@ public final class FrightPart implements SandboxPart {
     private boolean listens;
     /** The burst waits for its tick. */
     private String burst;
-    private int at;
+    private int at, seen = -1;
     private boolean free, fast;
     private volatile ua.zentix.incoming.IncomingConfig.ScalePreset scale;
 
@@ -112,6 +112,12 @@ public final class FrightPart implements SandboxPart {
                 Sandbox.console(s, order);
             });
         }
+        // a server that works in real time may need a second to lay the burst's ground: sound and film are put together by this line
+        for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) {
+            if (a.d.id() == seen || Double.isNaN(box.age(0)) || box.age(0) < -0.5) continue;
+            seen = a.d.id();
+            ua.zentix.incoming.Incoming.LOG.info("SANDBOX flash at {} s", String.format(Locale.ROOT, "%.2f", box.age(0) - a.ticks(0) / 20));
+        }
         // the burst takes the scale with it when it comes, a few ticks after the order
         if (scale != null && box.age(0) > 1) {
             var was = scale;
@@ -143,9 +149,10 @@ public final class FrightPart implements SandboxPart {
                 level.getEntitiesOfClass(Villager.class, new AABB(o).inflate(96)).forEach(net.minecraft.world.entity.Entity::discard);
                 // they stroll into the camera, which has no body
                 for (String e : new String[]{"iron_golem", "cat"}) Sandbox.console(s, "kill @e[type=" + e + "]");
-                // under the camera, out of its sight: no way of a mob leads over it
+                // under the camera, out of its sight: no way of a mob leads over it (in a room, one cell)
                 BlockPos eye = s.getPlayerList().getPlayers().getFirst().blockPosition();
-                if (eye.getY() < o.getY() + 3) for (BlockPos p : BlockPos.betweenClosed(eye.offset(-1, 0, -1), eye.offset(1, 0, 1))) {
+                int wide = level.canSeeSky(eye.above(2)) ? 1 : 0;
+                if (eye.getY() < o.getY() + 3) for (BlockPos p : BlockPos.betweenClosed(eye.offset(-wide, 0, -wide), eye.offset(wide, 0, wide))) {
                     BlockPos g = new BlockPos(p.getX(), o.getY() - 1, p.getZ());
                     level.setBlock(g, net.minecraft.world.level.block.Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
                 }
@@ -153,7 +160,8 @@ public final class FrightPart implements SandboxPart {
                     double a = i * 2.4, r = 4 + 1.6 * Math.sqrt(i) * 1.6;
                     int x = (int) Math.floor(at.x + r * Math.cos(a)), z = (int) Math.floor(at.z + r * Math.sin(a));
                     int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                    if (y > o.getY() + 1 || !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) continue;
+                    // not on the camera
+                    if (eye.distSqr(new BlockPos(x, eye.getY(), z)) < 7 || y > o.getY() + 1 || !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) continue;
                     n++;
                     summon(s, "villager", x + 0.5, y, z + 0.5, i * 47, false);
                 }
