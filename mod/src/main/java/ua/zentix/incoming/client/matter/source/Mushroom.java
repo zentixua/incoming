@@ -156,7 +156,7 @@ public final class Mushroom {
 
     /** How far the small lobes of the cap have come at an age, 0 to 1 ({@code lobes.glsl}, SMALL): from GROWS of the roll-up, its fire but a glow in the cracks, to GROWN, when the last of it is out ({@link #hot}). */
     public static double grown(double age, double kt, boolean surface, double pace) { return MushroomModel.smooth(GROWS, GROWN, age * pace / MushroomModel.rollUpSeconds(kt, surface)); }
-    private static final double GROWS = .69, GROWN = .95;
+    private static final double GROWS = .69, GROWN = .8;
 
     private static void body(Shape s, double y, double radius, double kelvin, double heat, double torn, float[] to, int at) {
         to[at] = (float) s.x(); to[at + 1] = (float) y; to[at + 2] = (float) s.z(); to[at + 3] = (float) radius; to[at + 4] = (float) kelvin; to[at + 5] = (float) Math.max(heat, 1e-3); to[at + 6] = (float) torn;
