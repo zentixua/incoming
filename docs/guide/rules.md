@@ -6,7 +6,7 @@ By default the designator works for every player, and nuclear weapons only for o
 
 ## Spotting
 
-Places, mobs and your own side can always be struck. **Another player** and **another player's aircraft** can be
+Places, mobs and players of your side can always be struck. **Another player** and **any aircraft**, your own too, can be
 struck only if you or your team have spotted them: with your own eyes or through the camera of your projectile.
 
 - If you see the target now, the strike goes at it. If it was seen within the last 30 seconds, the strike goes to the
@@ -27,4 +27,4 @@ Only the Shahed and the Lancet follow a moving target, and only while you keep i
 ## Limits
 
 Up to 30 rounds in a salvo, spread up to 150 blocks, binoculars lock onto targets up to 400 blocks, the map up to 10,000 blocks. These
-are defaults that the world owner can change, also in the game with [`/incoming rule`](commands.md#world-rules). How many strikes you can make is limited by your munitions.
+are defaults that the world owner can change in the [world settings](settings.md#world-settings), the salvo and the spread also with [`/incoming rule`](commands.md#world-rules). How many strikes you can make is limited by your munitions.

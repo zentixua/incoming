@@ -3,7 +3,7 @@
 English · [Русский](ru/progress.md)
 
 Incoming adds its own tab, **Incoming**, to the advancement screen (`L`) and its own lines to Statistics → General.
-The tab appears once you hold any Incoming item or launch your first round.
+The tab appears once any Incoming item is in your inventory or you launch your first round.
 
 ## Advancements
 

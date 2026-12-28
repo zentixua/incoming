@@ -15,12 +15,12 @@ a nuclear launch that waits for a second key or warning, or `/incoming nuke now`
 |---|---|
 | `StrikeOrderEvent$Request` | The order passed Incoming's own checks (permissions, targeting rules, nuclear rules, the active-strike limit, a launcher's mission and stock). Cancel it to refuse the order; nothing is paid yet. |
 | `StrikeOrderEvent$Rejected` | The order was refused after its request: cancelled by a listener, or the player lacked munitions when paying. |
-| `StrikeOrderEvent$Accepted` | The order is recorded and paid. It says how many rounds it has and how they are paid: upfront from the player's inventory, one by one from a fixed launcher's magazine, or not at all (console, command blocks, operators, creative). |
+| `StrikeOrderEvent$Accepted` | The order is recorded and paid. It says how many rounds it has and how they are paid: upfront from the player's inventory, one by one from a fixed launcher's magazine, or not at all (console, command blocks, operators' commands, creative). |
 | `StrikeRoundEvent$Released` | A round leaves: a projectile takes its rail or starts from afar, an ICBM launches, a `nuke now` burst begins. |
 | `StrikeRoundEvent$Ended` | A round is over: its warhead went off, it was shot down, it failed (crashed before arming, a failed launch), or it was recalled or cancelled. It also says whether the round's munitions came back and whether its owner steered it through its camera. |
 | `NuclearDetonationEvent` | A nuclear warhead bursts: position, yield, air or ground burst, and the order and round it belongs to. |
 | `NuclearRuinsSettledEvent` | A nuclear blast's ruins are finished in the saved world: every saved chunk of its ruin zone (after an operator's `/incoming clear`, of the part its wave had reached) has them. Chunks generated later get theirs when they load. |
-| `GridOutageEvent` | A power outage begins: a substation was knocked out or a nuclear burst cut the grid. |
+| `GridOutageEvent` | A power outage begins: a substation was knocked out, a nuclear burst cut the grid, or an operator ran `/incoming grid blackout`. |
 | `GridRestoreEvent` | This outage no longer darkens any district (another outage may still darken some). An outage around a destroyed area ends only when power is restored by command. |
 
 Every request ends in exactly one `Rejected` or `Accepted`, and every round of an accepted order ends in exactly one
@@ -132,7 +132,7 @@ scoreboards, datapacks and a game master that follows advancements use them as t
 
 | Advancement | Criterion trigger | Granted when |
 |---|---|---|
-| `incoming:strikes/root` (the tab) | `minecraft:inventory_changed`, `incoming:round_released` | the player holds any Incoming item or launches a round |
+| `incoming:strikes/root` (the tab) | `minecraft:inventory_changed`, `incoming:round_released` | the player has any Incoming item in the inventory or launches a round |
 | `incoming:strikes/first_strike` | `incoming:round_released` | a round of the player's leaves |
 | `incoming:strikes/camera_strike` | `incoming:camera_guided_hit` | a round the player steered through its camera goes off |
 | `incoming:strikes/first_interception` | `incoming:round_intercepted` | the player's SAM or weapon shoots down a hostile round |
@@ -354,8 +354,8 @@ not:
 
 | Looking at | Everyone sees | The owner's side and operators also see |
 |---|---|---|
-| Fixed launcher | rounds of its mission's weapon in stock (munitions held, without a mission); ready to fire, or cannot fire, with the reason when it is about the launcher itself: no mission, busy, buildings in the way | the owner, the mission (weapon, count, target, spread) and every reason it cannot fire |
-| SAM | missiles on the rails and in stock; how many hostile targets its radar tracks, or that a roof blinds it | |
+| Fixed launcher | rounds of its mission's weapon in stock (munitions held, without a mission); ready to fire, or cannot fire, with the reason when it is about the launcher itself: no mission or busy; buildings in the way show only after a failed launch, in the launcher's own status line | the owner, the mission (weapon, count, target, spread) and every reason it cannot fire |
+| SAM | missiles on the rails and in stock; how many hostile targets its radar tracks, or that it is blocked from above and cannot fire | |
 | Transformer Substation | working; knocked out, and in how many hours of the world's day repairs start; or without power in a destroyed zone | |
 | Strike projectile | its weapon | its owner |
 
@@ -373,7 +373,7 @@ Fixed launcher, peripheral type `incoming_launcher`:
 
 | Method | Returns |
 |---|---|
-| `getStatus()` | a table: `weapon` (the mission's, as on the rack; absent without a mission), `ready` (a signal now would fire it), `busy`, and when it is not ready, `reason` (a code) and, for a reason about the launcher itself, `message` (the English text) |
+| `getStatus()` | a table: `weapon` (the mission's, as on the rack; absent without a mission), `ready` (a signal now would give the order; buildings in front of the rack are checked only at launch), `busy`, and when it is not ready, `reason` (a code) and, for a reason about the launcher itself, `message` (the English text) |
 | `getStock()` | rounds held per weapon: `drone` (Shahed-136), `missile`, `rocket` (Grad), `loiter` (Lancet) |
 | `fire()` | `true` when the order is given, otherwise `false, reason, message` (`false, "private"` for a reason about the owner or the mission) |
 
@@ -392,7 +392,7 @@ SAM, peripheral type `incoming_sam`:
 | Method | Returns |
 |---|---|
 | `getStock()` | `ready` (missiles on the rails), `rails`, `stored` |
-| `getTracking()` | from its radar's latest sweep: `tracking` (a hostile target, as the redstone signal), `hostile`, `tracks` (everything on the radar), `covered` (a roof blinds it) |
+| `getTracking()` | from its radar's latest sweep: `tracking` (a hostile target, as the redstone signal), `hostile`, `tracks` (everything on the radar), `covered` (something above it, leaves included: it cannot fire; a solid roof also blinds the radar) |
 | `isTracking()` | `true` while its radar tracks a hostile target |
 
 While its radar tracks a hostile target, every sweep (twice a second) sends the event `incoming_alert` to the computers
