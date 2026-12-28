@@ -35,7 +35,7 @@ public final class CondensationRings {
      * (est.) The torn air behind the front mixes a sheet with the drier air over and under it in about this many seconds, for a half-thickness of 10 m of 15 kt. So the mist is
      * youngest and thickest at the rim, and melts inward: on the photograph of Dominic Yeso the discs are bright at the rim and open in the middle.
      */
-    private static final double MIXES = 5;
+    private static final double MIXES = 7.5;
     /** Sheets drawn in clear weather and in rain, at most: the moistest. */
     private static final int CLEAR = 4, WET = ROWS - 1;
     /** Farthest over the burst of 15 kt a sheet is still met by its cloud while there is mist, m: higher ones would stand as spots over it. */
