@@ -48,7 +48,7 @@ vec4 weights(float tile, float up_, vec4 grow, float great, float cell, float fo
     vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * most || l.x < foot) return vec4(0);
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / most) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 #ifdef VAST
-    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)) : vec4(0.), min(great, 2. - great));
+    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)) : vec4(0.), tile < 2000. ? min(great, 2. - great) : min(great, 1.));
     w *= mix(vec4(1.), RELIEF / LAID * l / (cell * up_ * grow), max(lies, clamp(great - 1., 0., 1.)));       // as a share of the weight before: written as a mean of the two it takes 96 registers to 109 by night
 #endif
     float s = dot(w, w); if (s < 4e-4) return vec4(0);

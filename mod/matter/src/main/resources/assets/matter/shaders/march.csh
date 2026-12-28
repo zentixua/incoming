@@ -265,7 +265,11 @@ void main() {
         // through the gaps that dust has, its neighbour did not: a grid of bright dots. Everywhere it would cost a sixth of the frame's rate
         te = min(te, max(1.05 * t, dot(d, HEATED.xyz) > HEATS ? HEATED.w : 1e9) + PIECE);
 #endif
+#ifdef VAST
+        float mid = mix(t, te, .5);                                                             // one place for all rays: by one of chance neighbours took a piece for smoke and for dust, white grains before the dust
+#else
         float mid = mix(t, te, j);
+#endif
 #endif
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
         float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
