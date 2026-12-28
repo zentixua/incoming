@@ -1,0 +1,224 @@
+package ua.zentix.incoming.client.fx.layer;
+
+import com.mojang.blaze3d.platform.GlConst;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.decoration.HangingEntity;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.scene.view.FxViews;
+
+import java.util.Arrays;
+
+/**
+ * Shadows the nuclear balls cast on the world, for {@link NukePass}: how much of each ball's disc every point of the frame sees. Not from the frame's own depth (what is off the
+ * screen would cast nothing, and a shadow came and went with the turn of the head): rays go over the heights of the land ({@link BallGround}) and near the eye through the
+ * blocks themselves ({@link Solids}, {@link SolidShapes}), both of which stand in the world; mobs and players are boxes.
+ * <p>
+ * Three passes, all of OpenGL 3.2: {@code fx_nuke_shadow} at half resolution, four rays a texel in all however many balls shine, {@code fx_nuke_soft} lays four by four of
+ * them together, and the first again for the eye alone ({@link #eye}: the hand). Without the programs or their pictures the light has no shadows.
+ */
+final class BallShadow {
+    private BallShadow() {}
+
+    /** What reading the land may take of a frame while a ball shines, and while a missile is still on its way, ns; {@link Solids} has its own. */
+    private static final long SHINES = 500_000, FLIES = 300_000;
+    /** A slow frame reads for the several it stands for: this share of the time since the last. */
+    private static final double OWED = .03;
+    private static long lastFrame;
+    /** The land this far round, chunks, is there before shadows are whole. */
+    private static final int AT_ONCE = 8;
+    /** Bodies at most, parts of each, texels a body in the table, and how far from the eye they are looked for, blocks. */
+    static final int BODIES = 16, PARTS = 3, ROWS = 2 + 2 * PARTS, REACH = 96;
+
+    @Nullable static ShaderInstance rays, soft;
+    private static Targets targets = new Targets();
+    private static int bodies = -1, counted;
+    private static final float[] TABLE = new float[BODIES * ROWS * 4];
+    /** This frame has a picture of shadows; how much they are there. */
+    private static boolean drawn;
+    private static float strength;
+
+    private static final class Targets {
+        final int[] picture = {-1, -1, -1}, buffer = {-1, -1, -1};
+        int w, h;
+        boolean broken;
+
+        boolean ready(int w, int h) {
+            if (picture[0] >= 0 && w == this.w && h == this.h) return !broken;
+            this.w = w; this.h = h; broken = false;
+            int before = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+            for (int i = 0; i < 3; i++) {
+                if (picture[i] < 0) { picture[i] = NukePass.texture(GlConst.GL_NEAREST); buffer[i] = GlStateManager.glGenFramebuffers(); }
+                GlStateManager._bindTexture(picture[i]);
+                GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, i == 2 ? 4 : w, i == 2 ? 4 : h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
+                GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, buffer[i]);
+                GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, picture[i], 0);
+                broken |= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) != GlConst.GL_FRAMEBUFFER_COMPLETE;
+            }
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before);
+            if (broken) Incoming.LOG.error("Nuclear light: pictures of shadows {}×{} not created, the ball casts none", w, h);
+            return !broken;
+        }
+
+        void close() {
+            for (int i = 0; i < 3; i++) {
+                if (picture[i] >= 0) GlStateManager._deleteTexture(picture[i]);
+                if (buffer[i] >= 0) GlStateManager._glDeleteFramebuffers(buffer[i]);
+                picture[i] = buffer[i] = -1;
+            }
+        }
+    }
+
+    /** What a secondary view keeps of its own. */
+    static final class ViewState {
+        private Targets its = new Targets();
+
+        void swap() { Targets t = targets; targets = its; its = t; }
+
+        void close() { its.close(); }
+    }
+
+    static boolean on() { return IncomingConfig.CLIENT.ballShadows.get() && rays != null && soft != null; }
+
+    /**
+     * Before the layer's passes: the land and the blocks round the eye while a ball lights the world, and the land already while a warhead is on its way, so that at the flash
+     * it is there. Nothing at any other time. {@code blocks}: an ordinary fire has the blocks read for this frame already.
+     */
+    static void prepare(ClientLevel level, Vec3 eye, boolean lit, boolean blocks) {
+        // another view reads the player's maps: they are the world's
+        long now = System.nanoTime(), owed = FxViews.secondary() || lastFrame == 0 ? 0 : (long) (OWED * Math.min(now - lastFrame, 1_000_000_000L));
+        if (!FxViews.secondary()) lastFrame = now;
+        boolean read = !FxViews.secondary() && (lit || !ClientNuclear.approaches().entries().isEmpty()) && on();
+        if (read) BallGround.update(level, eye, Math.max(lit ? SHINES : FLIES, owed));
+        if (lit && !blocks && on()) Solids.update(level, eye, Math.max(Solids.FILL_NANOS, owed));
+    }
+
+    /** The frame's shadows; false: none, the light goes by the open sky alone. The caller puts its framebuffer and viewport back. */
+    static boolean draw(NukePass.Frame f, int scene, Matrix4f inverse, Vector3f forward, ClientLevel level, Vec3 eye, float partial, int w, int h) {
+        drawn = false;
+        strength = Mth.clamp(BallGround.read(AT_ONCE), 0, 1);
+        if (!on() || strength <= 0 || !targets.ready((w + 1) / 2, (h + 1) / 2)) return false;
+        ShaderInstance a = rays, b = soft;
+        int balls = 0;
+        Vector4f c = new Vector4f();
+        for (int i = 0; i < 4; i++) if (f.balls.getColumn(i, c).w > 0) balls++;
+        counted = bodies(level, eye, partial);
+        RenderSystem.disableBlend();
+
+        RenderSystem.setShaderTexture(1, scene);
+        RenderSystem.setShaderTexture(2, BallGround.texture(0)); RenderSystem.setShaderTexture(5, BallGround.texture(1)); RenderSystem.setShaderTexture(6, BallGround.texture(2));
+        RenderSystem.setShaderTexture(7, SolidShapes.texture());
+        view(a, f, inverse, forward);
+        a.safeGetUniform("BallUnder").set(f.ballUnder.x, f.ballUnder.y, f.ballUnder.z, f.ballUnder.w);
+        Vec3 mid = BallGround.middle();
+        a.safeGetUniform("BallMapAt").set((float) wrapped(eye.x), (float) eye.y, (float) wrapped(eye.z), (float) (BallGround.highest() - eye.y));
+        a.safeGetUniform("BallMapMid").set((float) (mid.x - eye.x), 0f, (float) (mid.z - eye.z), 0f);
+        Solids.bind(a);
+        for (int i = 2; i >= 0; i -= 2) {
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[i]);
+            RenderSystem.viewport(0, 0, i == 2 ? 4 : targets.w, i == 2 ? 4 : targets.h);
+            a.safeGetUniform("BallCount").set((float) balls, i == 2 ? 1f : 0f, 0f, 0f);
+            NukePass.quad(a, false);
+        }
+        Solids.unbind();
+
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[1]);
+        RenderSystem.setShaderTexture(1, scene); RenderSystem.setShaderTexture(2, targets.picture[0]); RenderSystem.setShaderTexture(5, bodies);
+        view(b, f, inverse, forward);
+        b.safeGetUniform("BallBodies").set((float) counted, 0f, 0f, 0f);
+        NukePass.quad(b, false);
+        return drawn = true;
+    }
+
+    private static double wrapped(double x) { return x - Math.floor(x / BallGround.PERIOD) * BallGround.PERIOD; }
+
+    private static void view(ShaderInstance s, NukePass.Frame f, Matrix4f inverse, Vector3f forward) {
+        s.safeGetUniform("InvViewProj").set(inverse); s.safeGetUniform("PallForward").set(forward.x, forward.y, forward.z); s.safeGetUniform("PallBalls").set(f.balls);
+    }
+
+    /** The shadows to the program that lights the world or the hand; {@code none}: a texture to stand in for them. */
+    static void bind(ShaderInstance s, int none) {
+        RenderSystem.setShaderTexture(5, drawn ? targets.picture[1] : none); RenderSystem.setShaderTexture(6, drawn ? targets.picture[2] : none);
+        s.safeGetUniform("BallShade").set(drawn ? 1f : 0f, strength, 0f, 0f);
+    }
+
+    static void none() { drawn = false; }
+
+    /**
+     * Mobs, players (the viewer's own body too), boats and the like nearest to the eye, into the table; how many. The last of a crowd fade in and out with their distance,
+     * so that none jumps in as another comes nearer.
+     */
+    private static int bodies(ClientLevel level, Vec3 eye, float partial) {
+        Entity[] all = new Entity[BODIES + 1];
+        double[] far = new double[BODIES + 1];
+        Arrays.fill(far, REACH * REACH);
+        for (Entity e : level.entitiesForRendering()) {
+            if (e.isInvisible() || e.isSpectator() || e instanceof HangingEntity || e.getBbWidth() < .3f && e.getBbHeight() < .3f) continue;
+            double d = e.distanceToSqr(eye);
+            if (d >= far[BODIES]) continue;
+            int i = BODIES;
+            for (; i > 0 && far[i - 1] > d; i--) { far[i] = far[i - 1]; all[i] = all[i - 1]; }
+            far[i] = d; all[i] = e;
+        }
+        int n = 0;
+        double last = Math.sqrt(far[BODIES]);
+        Arrays.fill(TABLE, 0);
+        for (int i = 0; i < BODIES && all[i] != null; i++) {
+            float there = (float) Mth.clamp((last - Math.sqrt(far[i])) / (.1 * last), 0, 1);
+            if (there > 0) body(all[i], eye, partial, there, n++);
+        }
+        if (n == 0) return 0;
+        if (bodies < 0) bodies = NukePass.texture(GlConst.GL_NEAREST);
+        GlStateManager._bindTexture(bodies);
+        BallGround.packed();
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, BODIES, ROWS, 0, GL11.GL_RGBA, GL11.GL_FLOAT, TABLE);
+        return n;
+    }
+
+    /** A body in up to three boxes: a standing man is legs, trunk with arms, and head; anything else its legs, half of whose width is air, and the rest. */
+    private static void body(Entity e, Vec3 eye, float partial, float there, int i) {
+        double x = Mth.lerp(partial, e.xOld, e.getX()) - eye.x, y = Mth.lerp(partial, e.yOld, e.getY()) - eye.y, z = Mth.lerp(partial, e.zOld, e.getZ()) - eye.z;
+        float w = e.getBbWidth() / 2, h = e.getBbHeight();
+        put(i, 0, x, y + h / 2, z, (float) Math.sqrt(2 * w * w + h * h / 4) + .3f);
+        // the point is on the body itself within this box
+        put(i, 7, w + .35f, h / 2 + .15f, 0, 0);
+        boolean stands = e instanceof LivingEntity && (e.getPose() == Pose.STANDING || e.getPose() == Pose.CROUCHING);
+        if (stands && h > 1.4f && h > 2.2f * w * 1.1f) {
+            part(i, 0, x, y, z, .42f * w * 2, 0, .4f * h, there);
+            part(i, 1, x, y, z, .8f * w * 2 * .85f, .4f * h, .78f * h, there);
+            part(i, 2, x, y, z, .42f * w * 2, .78f * h, 1.04f * h, there);
+        } else if (stands) {
+            part(i, 0, x, y, z, w, 0, .35f * h, .5f * there);
+            part(i, 1, x, y, z, w, .35f * h, h, there);
+        } else part(i, 0, x, y, z, w, 0, h, there);
+    }
+
+    private static void part(int i, int k, double x, double y, double z, float half, float from, float to, float there) {
+        put(i, 1 + 2 * k, x, y + (from + to) / 2, z, half);
+        put(i, 2 + 2 * k, (to - from) / 2, there, 0, 0);
+    }
+
+    private static void put(int i, int row, double a, double b, double c, float d) {
+        int at = 4 * (row * BODIES + i);
+        TABLE[at] = (float) a; TABLE[at + 1] = (float) b; TABLE[at + 2] = (float) c; TABLE[at + 3] = d;
+    }
+
+    static String describe() {
+        return String.format(java.util.Locale.ROOT, "shadows %s %.2f, bodies %d, %s", drawn ? "drawn" : "none", strength, counted, BallGround.describe());
+    }
+}

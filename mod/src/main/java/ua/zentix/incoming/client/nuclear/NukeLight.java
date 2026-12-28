@@ -252,7 +252,7 @@ public final class NukeLight {
             double[] centre = new double[3], rgb = new double[4];
             NukeBall.centre(a, shape, centre);
             source = new Vec3(centre[0], centre[1], centre[2]);
-            FlashLight.source(shape, d.yieldKt(), d.surface(), rgb);
+            FlashLight.world(shape, d.yieldKt(), d.surface(), rgb);
             light = rgb[3] * FlashLight.dilution(shape.capR(), d.metres(source.distanceTo(eye)));
         }
         double distance = d.metres(source.distanceTo(eye));

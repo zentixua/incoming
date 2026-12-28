@@ -1,0 +1,22 @@
+{
+    "vertex": "incoming:fx_depth",
+    "fragment": "incoming:fx_nuke_shadow",
+    "samplers": [
+        { "name": "Sampler1" },
+        { "name": "Sampler2" },
+        { "name": "Sampler5" },
+        { "name": "Sampler6" },
+        { "name": "Sampler7" }
+    ],
+    "uniforms": [
+        { "name": "InvViewProj", "type": "matrix4x4", "count": 16, "values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] },
+        { "name": "PallForward", "type": "float", "count": 3, "values": [0.0, 0.0, -1.0] },
+        { "name": "PallBalls", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+        { "name": "BallUnder", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] },
+        { "name": "BallCount", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] },
+        { "name": "BallMapAt", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] },
+        { "name": "BallMapMid", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] },
+        { "name": "HeatSolidsAt", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] },
+        { "name": "HeatSolidsWrap", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0] }
+    ]
+}

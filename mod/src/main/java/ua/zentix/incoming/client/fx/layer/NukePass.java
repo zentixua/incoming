@@ -25,6 +25,7 @@ import ua.zentix.incoming.client.nuclear.NukeBallSurface;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.SceneDepth;
+import ua.zentix.scene.view.ShaderPack;
 
 import java.nio.FloatBuffer;
 
@@ -58,6 +59,8 @@ public final class NukePass {
         public int drawn;
         /** Balls and caps that light the world: place from the eye and radius; light at the surface as the frame shows it, and the air's extinction, 1/block. */
         public final Matrix4f balls = new Matrix4f().zero(), ballLight = new Matrix4f().zero();
+        /** The ground under each of them, height from the eye. */
+        public final Vector4f ballUnder = new Vector4f();
         public boolean ballsLit;
         public final Fire fire0 = new Fire(), fire1 = new Fire();
         /** Exposure of the frame, and of a glowing body in it. */
@@ -76,7 +79,7 @@ public final class NukePass {
         public final Vector4f faceShade = new Vector4f(1, .5f, .8f, .6f);
 
         /** Nothing of detonations: what the pass is prepared with. */
-        public void clear() { drawn = 0; at.zero(); look.zero(); shell.zero(); glow.zero(); balls.zero(); ballLight.zero(); ballsLit = false; fire0.clear(); fire1.clear(); flash.set(1, 0, 0, 0); }
+        public void clear() { drawn = 0; at.zero(); look.zero(); shell.zero(); glow.zero(); balls.zero(); ballLight.zero(); ballUnder.zero(); ballsLit = false; fire0.clear(); fire1.clear(); flash.set(1, 0, 0, 0); }
     }
 
     static final Frame NONE = new Frame();
@@ -87,7 +90,10 @@ public final class NukePass {
     private static final Vector3f FORWARD = new Vector3f();
     private static final int[] VIEWPORT = new int[4];
     private static Targets targets = new Targets();
-    private static GpuTimer GPU = new GpuTimer();
+    private static GpuTimer GPU = new GpuTimer(), SHADE = new GpuTimer();
+    @Nullable static ShaderInstance hand;
+    /** This frame's lights for the hand, which the game draws after the layer; null: nothing lights it. */
+    @Nullable private static Frame forHand;
     private static final int[] FIRE = {-1, -1}, FIRE_VERSION = new int[2], FIRE_SIDE = new int[2], FIRE_NOW = {-1, -1};
     private static final Object[] FIRE_SOURCE = new Object[2];
     private static int blank = -1;
@@ -133,14 +139,15 @@ public final class NukePass {
     /** What a secondary view keeps of its own ({@link FxViews}). */
     public static final class ViewState {
         private Targets its = new Targets();
-        private GpuTimer time = new GpuTimer();
+        private GpuTimer time = new GpuTimer(), shade = new GpuTimer();
+        private final BallShadow.ViewState shadows = new BallShadow.ViewState();
 
-        void swap() { Targets t = targets; targets = its; its = t; GpuTimer g = GPU; GPU = time; time = g; }
+        void swap() { Targets t = targets; targets = its; its = t; GpuTimer g = GPU; GPU = time; time = g; g = SHADE; SHADE = shade; shade = g; shadows.swap(); }
 
-        void close() { its.close(); time.close(); }
+        void close() { its.close(); time.close(); shade.close(); shadows.close(); }
     }
 
-    private static int texture(int filter) {
+    static int texture(int filter) {
         int t = GlStateManager._genTexture(); GlStateManager._bindTexture(t);
         GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, filter);
         GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, filter);
@@ -162,15 +169,17 @@ public final class NukePass {
     /** The fire map of storm {@code k} in this frame, −1: none. */
     static int fire(int k) { return FIRE_NOW[k]; }
 
-    static void second() { GPU.second(); }
+    static void second() { GPU.second(); SHADE.second(); }
 
-    public static String describe() { return String.format(java.util.Locale.ROOT, "nuclear light %.3f ms (longest %.3f, %d frames)", GPU.lastMean, GPU.lastMax, GPU.lastFrames); }
+    public static String describe() { return String.format(java.util.Locale.ROOT, "nuclear light %.3f ms (longest %.3f, %d frames), of it shadows %.3f ms (longest %.3f), %s", GPU.lastMean, GPU.lastMax, GPU.lastFrames,
+            SHADE.lastMean, SHADE.lastMax, BallShadow.describe()); }
 
     /**
      * @param scene world distance behind each pixel ({@link SceneDepth})
      * @param haze  the air's extinction and the frame's fog
      */
-    static boolean draw(Frame f, int scene, Matrix4f view, Matrix4f projection, Vec3 eye, Vector4f haze) {
+    static boolean draw(Frame f, int scene, Matrix4f view, Matrix4f projection, Vec3 eye, float partial, Vector4f haze) {
+        forHand = null;
         ShaderInstance b = ball, c = frame; if (b == null || c == null || scene < 0) return false;
         Minecraft mc = Minecraft.getInstance();
         if (!targets.ready(FxViews.width(mc.getMainRenderTarget().width), FxViews.height(mc.getMainRenderTarget().height))) return false;
@@ -188,6 +197,13 @@ public final class NukePass {
         quad(b, true);
 
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+        BallShadow.none();
+        if (f.ballsLit && mc.level != null) {
+            int shade = SHADE.begin();
+            BallShadow.draw(f, scene, INVERSE, FORWARD, mc.level, eye, partial, targets.w, targets.h);
+            SHADE.end(shade);
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+        }
         // blending only attenuates: where a ball brightens the world the pass writes the whole pixel
         boolean lit = f.ballsLit && targets.copied(), open = lit && mc.level != null && OpenAir.update(mc.level, eye);
         RenderSystem.enableBlend();
@@ -201,10 +217,34 @@ public final class NukePass {
         c.safeGetUniform("PallBalls").set(lit ? f.balls : ZERO); c.safeGetUniform("PallBallLight").set(f.ballLight);
         c.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
-        PallAir.bind(c, open); SceneDepth.bindSee(c);
+        BallShadow.bind(c, none); PallAir.bind(c, open); SceneDepth.bindSee(c);
         quad(c, false);
+        forHand = lit && !FxViews.secondary() && !ShaderPack.on() ? f : null;
         RenderSystem.enableDepthTest(); GPU.end(timing);
         return true;
+    }
+
+    /**
+     * The balls' light on the first-person hand ({@code ItemInHandMixin}): vanilla draws it after the layer, alone in a cleared depth buffer; under a shader pack it is in the world and
+     * lit with it. {@code modelView} and {@code projection} are the hand's own.
+     */
+    public static void hand(Matrix4f modelView, Matrix4f projection) {
+        Frame f = forHand; ShaderInstance s = hand; forHand = null;
+        if (f == null || s == null) return;
+        int unit = GlStateManager._getActiveTexture();
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
+        if (!targets.copied()) return;
+        new Matrix4f(projection).mul(modelView).invert(INVERSE);
+        RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableBlend();
+        RenderSystem.setShaderTexture(1, Minecraft.getInstance().getMainRenderTarget().getDepthTextureId()); RenderSystem.setShaderTexture(9, targets.copy);
+        BallShadow.bind(s, blank());
+        s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallBalls").set(f.balls); s.safeGetUniform("PallBallLight").set(f.ballLight);
+        s.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); s.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
+        s.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w);
+        PallAir.bind(s, true);
+        quad(s, false);
+        PallAir.unbind(); GlStateManager._activeTexture(unit);
+        RenderSystem.depthMask(true); RenderSystem.enableDepthTest(); RenderSystem.defaultBlendFunc();
     }
 
     private static void rays(ShaderInstance s) { s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z); }
@@ -212,7 +252,7 @@ public final class NukePass {
     /** Balls and shells before the layer's quads and probes ({@code nuke.glsl}: nukeThrough). */
     static void places(ShaderInstance s, Frame f) { s.safeGetUniform("NukeAt").set(f.at); s.safeGetUniform("NukeLook").set(f.look); s.safeGetUniform("NukeShell").set(f.shell); }
 
-    private static void quad(ShaderInstance s, boolean surface) {
+    static void quad(ShaderInstance s, boolean surface) {
         RenderSystem.setShader(() -> s);
         BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
         b.addVertex(-1, -1, 0); b.addVertex(1, -1, 0); b.addVertex(1, 1, 0); b.addVertex(-1, 1, 0);

@@ -55,7 +55,8 @@ final class DiagSteps {
                     logHooked = true;
                     net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> {
                         if (logEvery > 0 && ++logTick % logEvery == 0)
-                            Incoming.LOG.info("SCENARIO layer {}; {}", ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(), ua.zentix.incoming.client.fx.layer.NukePass.describe());
+                            Incoming.LOG.info("SCENARIO layer {}; {}; nuclear camera: {}", ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(), ua.zentix.incoming.client.fx.layer.NukePass.describe(),
+                                    ua.zentix.incoming.client.nuclear.NukeLight.describe());
                     });
                 }
             }

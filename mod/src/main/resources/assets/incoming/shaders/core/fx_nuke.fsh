@@ -4,6 +4,7 @@
 #moj_import <incoming:nuke.glsl>
 #moj_import <incoming:scene.glsl>
 #moj_import <incoming:see.glsl>
+#moj_import <incoming:ball_light.glsl>
 
 // Nuclear light on the frame (client/fx/layer/NukePass), ONE, SRC_ALPHA over it: fireballs and Wilson clouds (fx_nuke_ball), flames of a burning city on its
 // surfaces, the balls' light on the world and in the eye, and the frame's one exposure under the flash. Blending can only attenuate: while a ball
@@ -29,15 +30,12 @@ uniform mat4 PallFire1;
 // ground zeros of the storms from the eye
 uniform vec3 PallFireAt0;
 uniform vec3 PallFireAt1;
-// outdoor air near the eye (client/fx/layer/OpenAir)
-uniform sampler3D PallOpen;
-uniform vec4 PallOpenAt;
-uniform vec3 PallOpenWrap;
 // air haze and the frame's fog: extinction, fog start and end, shape
 uniform vec4 Haze;
-// the strongest balls and caps at the eye: place from it and radius; light on a white wall at the surface, the frame's exposure in it, and the air's extinction
-uniform mat4 PallBalls;
-uniform mat4 PallBallLight;
+// how much of each ball a point sees (BallShadow): half resolution over the frame, and what the eye itself sees, 4 by 4; x: there is such a picture
+uniform sampler2D Sampler5;
+uniform sampler2D Sampler6;
+uniform vec4 BallShade;
 // light of the open sky on a white block, on screen, and Minecraft's shade of the faces
 uniform vec3 PallOpenSky;
 uniform vec4 PallFaceShade;
@@ -49,34 +47,30 @@ uniform vec3 PallAmber;
 
 out vec4 fragColor;
 
-// Share of outdoor air at p from the eye; past the window, where the ray to it leaves it: the ray goes through air, so a long adit stays closed
-float nukeOpen(vec3 p) {
-    if (PallOpenAt.w < 0.5) return 1.0;
-    vec3 e = -PallOpenAt.xyz, t = vec3(1e9);
-    if (abs(p.x) > 1e-6) t.x = (step(0.0, p.x) * PALL_OPEN_SIZE.x - e.x) / p.x;
-    if (abs(p.y) > 1e-6) t.y = (step(0.0, p.y) * PALL_OPEN_SIZE.y - e.y) / p.y;
-    if (abs(p.z) > 1e-6) t.z = (step(0.0, p.z) * PALL_OPEN_SIZE.z - e.z) / p.z;
-    vec3 q = clamp(e + p * clamp(min(min(t.x, t.y), t.z), 0.0, 1.0), vec3(0.5), PALL_OPEN_SIZE - 0.5);
-    return texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).r;
+// Shadows at full from the four nearest texels of the half picture that lie on this face: texel t is the middle of frame pixels 2t - 1
+vec4 ballShades(ivec2 full, ivec2 size, vec3 p, vec3 n) {
+    if (BallShade.x < 0.5) return vec4(1.0);
+    vec2 at = (vec2(full) + 1.0) * 0.5, part = fract(at);
+    ivec2 low = ivec2(floor(at)), last = textureSize(Sampler5, 0) - 1;
+    vec4 sum = vec4(0.0);
+    float weight = 0.0, fine = 0.05 + 2e-3 * length(p);
+    for (int i = 0; i < 4; i++) {
+        ivec2 o = ivec2(i & 1, i >> 1), t = min(low + o, last);
+        vec2 side = abs(1.0 - vec2(o) - part);
+        vec3 q = sceneAt(Sampler1, InvViewProj, PallForward, t * 2, size) - p;
+        float w = (side.x * side.y + 1e-3) * (1e-4 + clamp(2.0 - min(abs(dot(q, n)), 0.3 * length(q)) / fine, 0.0, 1.0));
+        sum += w * texelFetch(Sampler5, t, 0);
+        weight += w;
+    }
+    return mix(vec4(1.0), sum / weight, BallShade.y);
 }
 
-// Fireball world light at eye-relative p, normal n, linear, on white wall (like PallSunLight): Lambertian sphere
-// (MushroomModel.light) emits L·R²/max(d², R²), direct face-cosine beam, air-scattered light from surrounding sky,
-// and reflection from illuminated ground (nukeBallFace). No terrain/building
-// shadows: ball lights behind hills/houses equally (only slopes facing away are dark). A screen-space shadow was tried and
-// left out: it came and went as the head turned (a caster off screen casts nothing).
-vec3 ballLight(vec3 p, vec3 n) {
-    vec3 sum = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
-        vec4 b = PallBalls[i];
-        if (b.w <= 0.0) continue;
-        vec3 l = b.xyz - p;
-        float d2 = dot(l, l), d = sqrt(d2);
-        vec3 v = l / max(d, 1e-3);
-        float face = nukeBallFace(dot(n, v), v.y, n.y, PallBallLight[i].w * d, PALL_LAND, 1.0, 0.0);
-        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * face);
-    }
-    return sum;
+// What the eye sees of the balls: for the hand
+vec4 ballEye() {
+    if (BallShade.x < 0.5) return vec4(1.0);
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 16; i++) sum += texelFetch(Sampler6, ivec2(i & 3, i >> 2), 0);
+    return mix(vec4(1.0), sum / 16.0, BallShade.y);
 }
 
 // Burning-city surface flame at eye-relative p, dist to it, pixel width there (blocks): where burning, noise patches (houses, yards) at map-cell
@@ -201,7 +195,10 @@ void main() {
             air = vec3(0.0);
         }
         // OpenAir carries raw skylight separately from lamps; torches cannot admit ball light through rock
-        vec3 added = ballLight(p, n) * (seen * flashOpening(nukeOpen(air)));
+        vec4 shades = vec4(1.0);
+        if (hand) shades = ballEye();
+        else shades = ballShades(full, size, p, n);
+        vec3 added = ballLight(p, n, shades, flashOpening(nukeOpen(air)), BallShade.x * BallShade.y) * seen;
         if (dot(added, PALL_LUMA) > 1e-6) {
             ballLit = ballLitWorld(full, n, 1.0, added);
             whole = true;

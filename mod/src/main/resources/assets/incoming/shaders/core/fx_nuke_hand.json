@@ -1,0 +1,20 @@
+{
+    "vertex": "incoming:fx_depth",
+    "fragment": "incoming:fx_nuke_hand",
+    "samplers": [
+        { "name": "Sampler1" },
+        { "name": "Sampler6" },
+        { "name": "Sampler9" }
+    ],
+    "uniforms": [
+        { "name": "InvViewProj", "type": "matrix4x4", "count": 16, "values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] },
+        { "name": "PallBalls", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+        { "name": "PallBallLight", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
+        { "name": "PallOpenAt", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] },
+        { "name": "PallOpenWrap", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0] },
+        { "name": "PallOpenSky", "type": "float", "count": 3, "values": [1.0, 1.0, 1.0] },
+        { "name": "PallFaceShade", "type": "float", "count": 4, "values": [1.0, 0.5, 0.8, 0.6] },
+        { "name": "PallFlash", "type": "float", "count": 4, "values": [1.0, 0.0, 0.0, 0.0] },
+        { "name": "BallShade", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] }
+    ]
+}

@@ -107,6 +107,28 @@ public final class FlashLight {
         BlackBody.light(temperature(s.t(), yieldKt, surface, s.capR()), into);
     }
 
+    /**
+     * presentation: temperature the light on the world does not fall below, K, over the cloud's own roll-up time. By the law the skin's light is lost beside the sun two seconds after 15 kt,
+     * while its fire is plainly seen for ten: on film of a burst by day the field is lit as long as the fire burns. So the light goes with the seen fire: whole to about a third of the roll-up
+     * (4.5 s of 15 kt), a tenth of that at a half, nothing at three quarters. A megaton's own light is over this all its life.
+     */
+    private static final double HELD = 3050, HELD_END = 900, HELD_FOR = .58, HELD_FALL = 2.2;
+    /** How sharply the held light takes over from the law's: high, so that before it nothing changes. */
+    private static final double HELD_JOIN = 10;
+
+    /** Temperature of the light the ball throws on the world and into the eye, K: {@link #temperature}, held as above. One function for the land, bodies, the hand and the frame's exposure. */
+    public static double worldTemperature(double t, double yieldKt, boolean surface, double radius) {
+        double k = temperature(t, yieldKt, surface, radius);
+        if (t <= FireballModel.secondMaximumSeconds(yieldKt)) return k;
+        double held = HELD_END + (HELD - HELD_END) * Math.exp(-Math.pow(t / MushroomModel.rollUpSeconds(yieldKt, surface) / HELD_FOR, HELD_FALL));
+        return Math.pow(Math.pow(k, HELD_JOIN) + Math.pow(held, HELD_JOIN), 1 / HELD_JOIN);
+    }
+
+    /** {@link #source} of that light. */
+    public static void world(MushroomModel.Shape s, double yieldKt, boolean surface, double[] into) {
+        BlackBody.light(worldTemperature(s.t(), yieldKt, surface, s.capR()), into);
+    }
+
     /** Log-space camera follow. dt and lag are game seconds; repeated/paused samples do not advance it. */
     public static double follow(double previous, double target, double dt, double lag) {
         if (dt <= 0) return previous;

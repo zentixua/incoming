@@ -185,7 +185,7 @@ public final class NukePall {
         light(level, eye, partial, f);
         openSky(level, f.openSky, f.faceShade);
         double open = 0.2126 * PallLight.linear(f.openSky.x) + 0.7152 * PallLight.linear(f.openSky.y) + 0.0722 * PallLight.linear(f.openSky.z);
-        f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight);
+        f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight, f.ballUnder);
         flash(all, eye, partial, f);
         List<ClientNuclear.Active> near = new ArrayList<>(all);
         near.sort(Comparator.comparingDouble(a -> a.d.burst().distanceToSqr(eye)));
