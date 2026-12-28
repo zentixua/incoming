@@ -505,7 +505,7 @@ public final class Matter {
     /** Whether the engine cannot run here. */
     public boolean failed() { return pass.failed(); }
 
-    /** The largest cell a metre from the eye of matter that gives way ({@link Event#aside}) now, m; infinite where the engine cannot run, not yet, or the effects are off. */
+    /** The largest cell a metre from the eye of matter that gives way ({@link Event#aside}) now, m; infinite where the engine cannot run, not yet, or the effects are off. Checks make the engine without waiting for its programs: there it runs before they are ready. */
     public double cell() { return !pass.ready() && !EXACT || pass.failed() || off ? Double.POSITIVE_INFINITY : pass.cost().angle() * (engine == null ? 1 : engine.tight(true)); }
 
     /** For measurements: the card's time of the last measured frame and how much larger than set its cells are; "failed", "idle". */

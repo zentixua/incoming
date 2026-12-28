@@ -285,7 +285,7 @@ public final class MatterEngine {
     }
     /** Of its bricks, those as good as free for the others: all, while its cells can still grow. */
     static double gives(float aside, int more, double may) { return aside < COARSEST ? more : Math.max(more - may, 0) / 2; }
-    static final double ASIDE = .75, LEAST = .04;
+    static final double ASIDE = .4, LEAST = .04;
     /** Between the shares of free bricks at which {@link #tight} tightens and lets go. */
     private static final double RESERVE = .23;
     /** Its cells grow by so much a step at most: faster than others take its place. */
@@ -455,10 +455,15 @@ public final class MatterEngine {
         return dx * dx + dy * dy + dz * dz <= round[3] * round[3] && (round[5] <= 0 || fx * fx + fz * fz >= round[5] * round[5]);
     }
 
+    /** The widest cells a trail's jet is born in, in its radii, while bricks and the card's time are plenty (est.). */
+    private static final double JET = .7;
+
     /** Level a source is born in: cells of about a tenth of its size. */
     private int levelFor(Release s) {
         int l = levelFor(s.x(), s.y(), s.z(), s.aside()); float size = (float) Math.cbrt(s.volume()) * .6f;
         while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= size / 9) l++;
+        // a jet wider than its cells keeps its push: born in cells as wide as its half it lost it, and where the cells grow with the distance the trail below ran away from the one above
+        while (s.aside() && aside * dear <= 1 && l > law.finest && MatterGrid.ACROSS[l] > JET * s.shape().radius()) l--;
         return l;
     }
 
