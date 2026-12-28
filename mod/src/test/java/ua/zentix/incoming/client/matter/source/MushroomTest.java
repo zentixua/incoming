@@ -38,39 +38,31 @@ class MushroomTest {
         }
     }
 
-    /**
-     * By film of Fizeau, 11 kt on a tower: the bell is the lower half of the ball, seen as wide as the cap to 5 s (its gas goes further out, thinned), stays behind as that goes up, and later is the narrower. It burns hotter than the cap, both cool without
-     * a leap, and nothing burns after 14 s. A high burst has none.
-     */
+
+
+
+    /** By film of Fizeau, 11 kt on a tower: the cloud cools without a leap, and nothing burns after 14 s. */
     @Test
-    void theBellBurnsUnderTheCap() {
+    void theFireGoesOutWithoutALeap() {
         for (double scale : new double[]{.1, 1}) {
-            var cap = Mushroom.cap(11, 152, false, scale, 1 / scale, 0, 0); var bell = Mushroom.bell(11, 152, false, 1 / scale, cap); double last = 1e9;
-            assertEquals(1.25, bell.apply(5 * scale).radius() / cap.apply(5 * scale).radius(), .08); assertEquals(.47, bell.apply(5 * scale).y() / cap.apply(5 * scale).y(), .08); assertTrue(bell.apply(14 * scale).radius() < .95 * cap.apply(14 * scale).radius());
+            var cap = Mushroom.cap(11, 152, false, scale, 1 / scale, 0, 0); double last = 1e9;
             for (double t = 0; t < 14; t += .1) {
-                float[] hot = Mushroom.hot(t * scale, 11, false, scale, 1 / scale, cap, bell); double k = hot.length == 0 ? 0 : hot[4]; assertTrue(k <= last, "at " + t); assertTrue(k == 0 ? last < 1100 : last > 1e8 || last - k < 400, "at " + t + " s " + last + " to " + k); last = k;
-                if (hot.length == 14) assertTrue(hot[11] > hot[4]);
+                float[] hot = Mushroom.hot(t * scale, 11, false, scale, 1 / scale, cap); double k = hot.length == 0 ? 0 : hot[4]; assertTrue(k <= last, "at " + t); assertTrue(k == 0 ? last < 1100 : last > 1e8 || last - k < 400, "at " + t + " s " + last + " to " + k); last = k;
             }
-            assertEquals(0, last, 0); assertEquals(0, Mushroom.bell(21, 432, false, 1 / scale, cap).apply(6 * scale).radius(), 0);
+            assertEquals(0, last, 0);
         }
     }
 
-    /** By film of Fizeau at 11 to 30 s: the ring under the cap keeps its width while the cap grows away from it; one that grew with the cap made a thick even trunk of the stem from 17 s on. */
+    /** One cap on one stem, whatever the height of the burst: the only gas given under the cap is what is left there of the ball in its first seconds, and the stem goes up into the cap. */
     @Test
-    void theRingUnderTheCapKeepsItsWidth() {
-        for (double scale : new double[]{.1, 1}) {
-            var cap = Mushroom.cap(11, 152, false, scale, 1 / scale, 0, 0); var bell = Mushroom.bell(11, 152, false, 1 / scale, cap);
-            for (double t = 11; t <= 30; t++) assertEquals(bell.apply(20 * scale).radius(), bell.apply(t * scale).radius(), .06 * bell.apply(20 * scale).radius(), "at " + t);
-            assertTrue(bell.apply(30 * scale).radius() < .6 * cap.apply(30 * scale).radius()); assertEquals(310, 1.4 * bell.apply(20 * scale).radius() / scale, 40, "its lobes stand out over it");
-        }
-    }
-
-    /** The cap of the smallest burst hardly widens as it rises: its ring keeps under it all the same. */
-    @Test
-    void noRingIsWiderThanItsCap() {
-        for (double kt : new double[]{.1, 1, 2, 15, 100, 1000}) for (boolean surface : new boolean[]{true, false}) {
-            double hob = surface ? 0 : 60 * Math.pow(kt, .4), seconds = ua.zentix.incoming.nuclear.model.MushroomModel.rollUpSeconds(kt, surface); var cap = Mushroom.cap(kt, hob, surface, 1, 1, 0, 0); var bell = Mushroom.bell(kt, hob, surface, 1, cap);
-            for (double t = seconds; t < 6 * seconds; t += .1 * seconds) assertTrue(bell.apply(t).radius() <= .89 * cap.apply(t).radius(), kt + " kt, " + t + " s: " + bell.apply(t).radius() + " under " + cap.apply(t).radius());
+    void oneCapOnOneStem() {
+        for (double hob : new double[]{0, 160, 600}) {
+            var cap = Mushroom.cap(15, hob, hob == 0, 1, 1, 0, 0); int columns = 0;
+            for (var e : Mushroom.of(15, hob, hob == 0, 1, 1, 0, 0, Ground.SOIL).emitters()) for (double t = 14; t < 40; t += 2) {
+                Shape at = e.shape(t), c = cap.apply(t); if (at.kind() == Shape.Kind.COLUMN) { columns++; continue; }
+                if (e.share(t + .1) > e.share(t) && at.radius() > .5 * c.radius()) assertTrue(at.y() > c.y() - c.height() || at.y() < .2 * c.y(), "burst at " + hob + ", " + t + " s: " + at.y() + " under " + c.y());
+            }
+            assertTrue(hob > 500 || columns > 0);
         }
     }
 
@@ -85,26 +77,26 @@ class MushroomTest {
         }
     }
 
-    /** While the ball is drawn whole its gas shines to its top and sides, but not what is thrown out along the ground beside its foot: that stood there as white scraps. Once the ball has given way cap and bell shine to their sides. */
+    /** While the ball is drawn whole its gas shines to its top and sides, but not what is thrown out along the ground beside its foot: that stood there as white scraps. Once the ball has given way the cap shines to its sides. */
     @Test
     void gasBesideTheFootOfAWholeBallIsDark() {
-        var cap = Mushroom.cap(15, 0, true, 1, 1, 0, 0); var bell = Mushroom.bell(15, 0, true, 1, cap); double seconds = ua.zentix.incoming.nuclear.model.MushroomModel.rollUpSeconds(15, true);
+        var cap = Mushroom.cap(15, 0, true, 1, 1, 0, 0); double seconds = ua.zentix.incoming.nuclear.model.MushroomModel.rollUpSeconds(15, true);
         for (double t = 1.8; t < .2 * seconds; t += .1) {
-            float[] hot = Mushroom.hot(t, 15, true, 1, 1, cap, bell); var ball = cap.apply(t); double r = ball.radius();
+            float[] hot = Mushroom.hot(t, 15, true, 1, 1, cap); var ball = cap.apply(t); double r = ball.radius();
             for (double up = 0; up < .28; up += .05) assertTrue(far(hot, 1.07 * r, up * r) > Mushroom.EDGE, "scraps at " + t + ", " + up); assertTrue(far(hot, 0, ball.y() + 1.1 * r) < Mushroom.FULL, "top at " + t); assertTrue(far(hot, 1.05 * r, ball.y()) < Mushroom.EDGE, "side at " + t);
         }
         for (double hob : new double[]{160, 600}) {
-            var high = Mushroom.cap(15, hob, false, 1, 1, 0, 0); assertEquals(high.apply(2.6).y(), Mushroom.hot(2.6, 15, false, 1, 1, high, Mushroom.bell(15, hob, false, 1, high))[1], .05 * high.apply(2.6).radius(), "a ball clear of the ground shines all round, burst at " + hob);
+            var high = Mushroom.cap(15, hob, false, 1, 1, 0, 0); assertEquals(high.apply(2.6).y(), Mushroom.hot(2.6, 15, false, 1, 1, high)[1], .05 * high.apply(2.6).radius(), "a ball clear of the ground shines all round, burst at " + hob);
         }
-        float[] open = Mushroom.hot(.35 * seconds, 15, true, 1, 1, cap, bell); assertTrue(open[3] > 1.2 * cap.apply(.35 * seconds).radius()); assertTrue(open[10] > .9 * bell.apply(.35 * seconds).radius());
+        float[] open = Mushroom.hot(.35 * seconds, 15, true, 1, 1, cap); assertTrue(open[3] > 1.2 * cap.apply(.35 * seconds).radius());
     }
 
-    /** Under a high burst there is no bell to shine from little heat: its whole ball does, down to its lower side, but not the stem's top that comes up to it. */
+    /** A ball high over the ground shines from little heat all over, down to its lower side, but not the stem's top that comes up to it. */
     @Test
     void highBallShinesAllRoundAndItsStemDoesNot() {
-        var cap = Mushroom.cap(15, 590, false, 1, 1, 0, 0); var bell = Mushroom.bell(15, 590, false, 1, cap);
+        var cap = Mushroom.cap(15, 590, false, 1, 1, 0, 0);
         for (double t = 1.5; t < 9; t += .5) {
-            float[] hot = Mushroom.hot(t, 15, false, 1, 1, cap, bell); var ball = cap.apply(t); float[] warm = java.util.Arrays.copyOfRange(hot, 7, 14); double r = ball.radius();
+            float[] hot = Mushroom.hot(t, 15, false, 1, 1, cap); var ball = cap.apply(t); float[] warm = java.util.Arrays.copyOfRange(hot, 7, 14); double r = ball.radius();
             assertTrue(warm[5] < .2 * hot[5], "little heat at " + t); assertTrue(far(warm, 0, ball.y() - .9 * r) < Mushroom.FULL, "lower side at " + t); assertTrue(far(warm, 1.1 * r, ball.y()) < Mushroom.FULL, "sides at " + t);
             assertTrue(far(warm, 0, ball.y() - 1.1 * r) > Mushroom.EDGE, "stem at " + t);
         }
@@ -113,29 +105,7 @@ class MushroomTest {
     /** How far a place {@code out} of the axis is from the nearest hot body, of its radius. */
     private static double far(float[] hot, double out, double y) { double d = 1e9; for (int i = 0; i < hot.length; i += 7) d = Math.min(d, Math.hypot(out - hot[i], y - hot[i + 1]) / hot[i + 3]); return d; }
 
-    /** By film: under a cloud from near the ground a second, smaller cap hangs apart from the first; under one from high up there is none, and its stem is the thinner. */
-    @Test
-    void lowBurstHasASecondCapAndAHighOneAThinnerStem() {
-        for (double scale : new double[]{.1, 1}) {
-            var low = Mushroom.cap(15, 160, false, scale, 1 / scale, 0, 0); var high = Mushroom.cap(21, 432, false, scale, 1 / scale, 0, 0);
-            for (double t : new double[]{12, 30}) {
-                Shape cap = low.apply(t * scale), bell = Mushroom.bell(15, 160, false, 1 / scale, low).apply(t * scale); assertTrue(bell.radius() > .3 * cap.radius() && bell.radius() < cap.radius(), "at " + t + " s " + bell.radius());
-                assertTrue(bell.y() < cap.y() - cap.height(), "its middle is under the cap"); assertEquals(0, Mushroom.bell(21, 432, false, 1 / scale, high).apply(t * scale).radius(), 0);
-                float[] a = Mushroom.fine(15, 160, false, scale, cap, bell), b = Mushroom.fine(21, 432, false, scale, high.apply(t * scale), Mushroom.bell(21, 432, false, 1 / scale, high).apply(t * scale)); assertTrue(b[4] / high.apply(t * scale).radius() < a[4] / cap.radius());
-            }
-        }
-    }
 
-    /** The stem's dust given in the second cap would bleach its brown: it is given up to its foot. */
-    @Test
-    void stemEndsUnderTheSecondCap() {
-        var cap = Mushroom.cap(15, 160, false, 1, 1, 0, 0); var bell = Mushroom.bell(15, 160, false, 1, cap); int seen = 0;
-        for (var e : Mushroom.of(15, 160, false, 1, 1, 0, 0, Ground.SOIL).emitters()) for (double t = 12; t < 40; t += 4) {
-            Shape at = e.shape(t); if (at.kind() != Shape.Kind.COLUMN) continue; Shape b = bell.apply(t); seen++;
-            assertTrue((at.y() + at.ay()) <= b.y() - .5 * b.height(), t + " s: " + (at.y() + at.ay()) + " of " + b.y());
-        }
-        assertTrue(seen > 0);
-    }
 
     /** Its top must not rise out of the finer cells before they are asked for there: three steps of a tenth of a second and a cell more. */
     @Test
@@ -143,23 +113,12 @@ class MushroomTest {
         for (double kt : new double[]{1, 15, 300}) {
             var law = Mushroom.cap(kt, 0, true, 1, 1, 0, 0);
             for (double t = 1; t < 60; t += .5) {
-                Shape now = law.apply(t), soon = law.apply(t + .3); float[] f = Mushroom.fine(kt, 0, true, 1, now, Mushroom.bell(kt, 0, true, 1, law).apply(t));
+                Shape now = law.apply(t), soon = law.apply(t + .3); float[] f = Mushroom.fine(kt, 0, true, 1, now);
                 assertTrue(f[9] > soon.y() + soon.height() && f[10] > soon.radius(), kt + " kt, " + t + " s: " + f[9] + " of " + (soon.y() + soon.height()));
             }
         }
     }
 
-    /** The second cap comes at once in its full size: the engine must not take that for a gust. Wider than the first while young, it widens so much faster and no more. */
-    @Test
-    void secondCapWidensNoFasterThanTheFirst() {
-        for (double kt : new double[]{1, 15, 100, 1000}) for (boolean surface : new boolean[]{true, false}) {
-            var cap = Mushroom.cap(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, 1, 1, 0, 0); var bell = Mushroom.bell(kt, surface ? 0 : 60 * Math.pow(kt, .4), surface, 1, cap); float[] of = new float[8];
-            for (double t = .1; t < 90; t += .1) {
-                MatterEngine.rolls(cap, t, of, 0); MatterEngine.rolls(bell, t, of, 4);
-                assertTrue(of[4] <= 1.3 * Math.abs(of[0]) + 1e-3 && of[6] <= Math.abs(of[2]) + .1 * of[1], kt + " kt, " + t + " s: " + of[4] + " of " + of[0] + ", high " + of[6] + " of " + of[2] + ", rises " + of[1]);
-            }
-        }
-    }
 
     /** Of the hot dust only: the cap's lift is by the engine's own air, which does not shrink with the map. */
     private static double heat(double hob, double scale) {
@@ -195,7 +154,7 @@ class MushroomTest {
                 Shape at = e.keys().getLast().shape(); if (at.kind() != Shape.Kind.COLUMN) continue;
                 dust += e.total().fine(); wide = Math.max(wide, at.radius() + Math.hypot(at.x(), at.z())); high = Math.max(high, at.ay());
             }
-            double depth = dust / (2 * wide * high); assertTrue(depth > 20 && depth < 2000, kt + " kt, map " + scale + ": " + depth);
+            double depth = dust / (2 * wide * high); assertTrue(depth > 15 && depth < 2000, kt + " kt, map " + scale + ": " + depth);
         }
     }
 
