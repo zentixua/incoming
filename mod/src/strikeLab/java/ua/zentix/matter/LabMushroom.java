@@ -101,9 +101,10 @@ final class LabMushroom {
                 for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(eye, drawn == 0 ? null : eye, drawn, dt / per, last && k == per); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
             }
             if (shot < shots.length && (e.time() - begun) >= Float.parseFloat(shots[shot]) - 1e-3) {
-                if (LabScenes.f(set, "shine", 1) > 0) { var m = MushroomModel.shape((e.time() - begun) * pace, kt, hob, surface); Shape at = body.apply((e.time() - begun));
+                // shine=: how bright the eye sees the ball, which in the game goes by its adaptation (NukeLight.frameExposure)
+                float shine = LabScenes.f(set, "shine", 1); if (shine > 0) { var m = MushroomModel.shape((e.time() - begun) * pace, kt, hob, surface); Shape at = body.apply((e.time() - begun));
                     lab.relight = true; List<MatterPicture.Ball> lamps = new ArrayList<>(); double[] c = new double[8];
-                    { Mushroom.shine(m, kt, surface, at, size, c); if (c[3] > 0) lamps.add(new MatterPicture.Ball(X + (float) c[0], base + (float) c[1], Z + (float) c[2], (float) c[3], (float) c[4], (float) c[5], (float) c[6], (float) c[7])); }
+                    { Mushroom.shine(m, kt, surface, at, size, c); if (c[3] > 0) lamps.add(new MatterPicture.Ball(X + (float) c[0], base + (float) c[1], Z + (float) c[2], (float) c[3], (float) c[4] * shine, (float) c[5] * shine, (float) c[6] * shine, (float) c[7])); }
                     lab.lamps = lamps; }
                 shot++; profile(e, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape((e.time() - begun)).x()).average().orElse(0));
                 lab.frames = 4; float law = (float) CloudModel.top((e.time() - begun) * pace, hob, kt, surface) * size; if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); lab.shoot(X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])); }

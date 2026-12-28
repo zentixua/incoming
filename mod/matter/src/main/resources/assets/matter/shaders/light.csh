@@ -122,6 +122,7 @@ vec3 lamps(vec3 p, int L) {
     f *= 1.5; vec3 w = min(vec3(f, f * ((f * .6 + .4) * .6 + .4), f * (f * f * .6 + .4)), 1.), dark = 1. - w; dark *= dark;
     return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
+const float ROUND_ = .2;                     // of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too (est.: half of what ground of albedo .3 gives back, and the glowing air)
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
@@ -146,8 +147,8 @@ void main() {
     READ(16);
     meet(bi, c, m);
     // the air beside matter: the picture asks for its light between the nodes of the face behind it
-    bool lit = m > 1e-6;
-    for (int i = 0; i < 8 && !lit; i++) { int b = bi; vec3 x = c + (vec3(oct(i)) * 2. - 1.) * 3.5; if (locate(b, x)) lit = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.).w > 1e-6; READ(1); }
+    bool lit = m > 1e-6; vec4 near_ = look;
+    for (int i = 0; i < 8 && !lit; i++) { int b = bi; vec3 x = c + (vec3(oct(i)) * 2. - 1.) * 3.5; if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); lit = a.w > 1e-6; if (lit) near_ = a; } READ(1); }
     // a node inside blocks answers for the air beside it
     vec3 p = c;
     const vec3 SIDE[7] = vec3[7](vec3(.3), vec3(-.3), vec3(.3, 1.2, .3), vec3(1.3, .3, .3), vec3(-1.3, .3, .3), vec3(.3, .3, 1.3), vec3(.3, .3, -1.3));
@@ -185,15 +186,18 @@ void main() {
         }
         for (int i = 0; i < min(nBall.x, 64); i++) {
             vec3 e = ball[i].p.xyz - own; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
-            if (r < R) w = 1. - .5 * r / R; else w *= 1. - ball[i].c.w * smoothstep(1.5, 3., r / R);      // MatterPicture.Ball.leaves
+            if (DARK == 1) w = u * u;                // thick dust is a wall to it, not a ball lit on one side: as much falls on it as on the ground there (`nukeBallFalloff`)
+            if (r < R) w = DARK == 1 ? 1. : 1. - .5 * r / R; else w *= 1. - ball[i].c.w * smoothstep(1.5, 3., r / R);      // MatterPicture.Ball.leaves
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * w < 2e-3) continue;
-            glow += ball[i].c.rgb * w * exp(-.42 * depth(own, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
+            glow += ball[i].c.rgb * w * (exp(-.42 * depth(own, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.))) + (DARK == 1 ? ROUND_ * sky : 0.));
         }
         if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(own, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
+        // by a great burst it is what the matter gives back that is held back, not what falls on it: the ground there is as bright as its light, and dark dust beside it stood black before the ball
+        float gives = near_.w > 0. ? clamp(max(near_.r, near_.b) / near_.w, .03, 1.) : 1.;
         // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
-        float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
+        float lit = max(glow.x, max(glow.y, glow.z)); if (DARK == 1) lit *= gives; if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
     }
     float out_ = 1., of = 0., warm = 0.;
     for (int b = 0; b < 4 && HOT[b].w > 0.; b++) {
