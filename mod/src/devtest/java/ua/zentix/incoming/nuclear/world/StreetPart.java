@@ -146,7 +146,7 @@ final class StreetPart implements SandboxPart {
     private static int given, back, blocks, hang;
 
     /**
-     * Every tick between the blow and the ruins half of the chunks come from the server once more with their houses, and of the others some blocks of the walls: the worst order there can be.
+     * Every tick between the blow and the ruins half of the chunks come from the server once more (it sends in order, so not after the ruins themselves) with their houses, and of the others some blocks of the walls: the worst order there can be.
      * What stands then is asked of the blocks the client draws from.
      */
     private static void late(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
@@ -157,7 +157,7 @@ final class StreetPart implements SandboxPart {
             ChunkPos at = one.getKey();
             double left = ScarQueue.due(a.d, at) - a.d.gameTime() - a.airTicks(1);
             var walls = one.getValue().walls;
-            if (left < .5 || left > 4.5 || walls.isEmpty() || mc.level.getChunkSource().getChunk(at.x, at.z, false) == null) continue;
+            if (left < .5 || left > 4.5 || walls.isEmpty() || ua.zentix.incoming.client.RuinsAhead.delivered(at.x, at.z) || mc.level.getChunkSource().getChunk(at.x, at.z, false) == null) continue;
             if (Math.floorMod(at.z, 2) == 0) {
                 // what the ruins keep of a wall stands before and after
                 var down = walls.entrySet().stream().filter(w -> mc.level.getBlockState(w.getKey()) != w.getValue()).toList();

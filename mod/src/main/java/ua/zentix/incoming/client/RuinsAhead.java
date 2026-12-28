@@ -905,6 +905,12 @@ public final class RuinsAhead {
         t.owed.clear();
     }
 
+    /** For the lab: the ruins themselves are here, nothing older comes after them. */
+    public static boolean delivered(int x, int z) {
+        Twin t = twin(x, z);
+        return t != null && t.arrived;
+    }
+
     /** Whether the chunk's ruins came from the server. */
     static boolean delivered(int x, int z, int strike) {
         Twin t = of(x, z, strike);
