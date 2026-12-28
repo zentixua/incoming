@@ -648,9 +648,9 @@ final class LabScenes {
      * Its pattern may not change all at once: {@code tools/matter_lab/jumps.py} compares neighbouring frames.
      */
     static void fire(File out, Map<String, String> set) throws Exception {
-        words(set, "fire state scene slots width sparse from seconds view fps");
+        words(set, "fire state scene slots width sparse from seconds view fps ends blind");
         boolean camp = set.getOrDefault("fire", "oil").equals("campfire"), strike = set.containsKey("weapon"); LabState.Head h = set.containsKey("state") ? LabState.head(new File(set.get("state"))) : null; String scene = h != null ? h.scene() : set.getOrDefault("scene", "turf");
-        LabWorld w = h != null || strike ? world(scene) : new LabWorld(-64, -64, 128, 128, -8, 24); w.game = true; MatterLab lab = new MatterLab(w, h != null ? h.slots() : (int) f(set, "slots", MatterSettings.MEDIUM.bricks()), out);
+        LabWorld w = h != null || strike ? world(scene) : new LabWorld(-64, -64, 128, 128, -8, 24); w.game = true; MatterLab lab = new MatterLab(w, h != null ? h.slots() : (int) f(set, "slots", MatterSettings.MEDIUM.bricks()), out); lab.ends = f(set, "ends", 0); lab.blind = f(set, "blind", 0) > 0;
         lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; if (h != null) LabState.load(e, new File(set.get("state"))); e.picture.sparse = (int) f(set, "sparse", e.picture.sparse);
         double from = h != null ? e.time() : f(set, "from", 3), all = from + f(set, "seconds", 6); int fps = (int) f(set, "fps", 30);
         float[] c = strike ? camera(scene, set.getOrDefault("view", "mid"), 0) : camp ? new float[]{3, 1.7f, -13, 2, 5, 0, 65} : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40};
