@@ -547,4 +547,38 @@ class VoxyLodsTest {
         System.out.println("burst after trickle:" + report);
         assertTrue(ok, "burst after trickle:" + report);
     }
+
+    /** A client may name any chunk: one half the number range away is not near, though its distance overflows to a small number. */
+    @Test
+    void aChunkAcrossTheNumberRangeIsNotNear() {
+        assertTrue(VoxyLods.near(100, -7, 130, 20));
+        for (int far : new int[]{100 + Integer.MIN_VALUE, 90 + Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE}) {
+            assertFalse(VoxyLods.near(100, 0, far, 0), "x " + far);
+            assertFalse(VoxyLods.near(0, 100, 0, far), "z " + far);
+        }
+    }
+
+    /** A slow line that keeps taking chunks goes on setting the pace: what does not fit its queue would be lost to it. */
+    @Test
+    void aSlowLineIsNotTakenForASilentClient() {
+        EmbeddedChannel channel = new EmbeddedChannel();
+        try {
+            Receiver receiver = new Receiver();
+            VoxyLods.Viewer viewer = new VoxyLods.Viewer(channel, receiver);
+            byte[] data = new byte[40 * 1024];
+            int next = 0;
+            // four acknowledgements a second, each of a window of 128 KB or more: a very slow line
+            for (int tick = 0; tick < 4 * VoxyLods.JUDGE_TICKS; tick++) {
+                while (viewer.bytes < VoxyLods.ASKED_BYTES) viewer.offer(next, packet(next++, data));
+                if (tick % 5 == 0) {
+                    if (!receiver.marks.isEmpty()) receiver.ackAll(viewer);
+                    tick(viewer, channel);
+                }
+                viewer.judge(tick);
+                assertFalse(viewer.behind(), "tick " + tick);
+            }
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
 }
