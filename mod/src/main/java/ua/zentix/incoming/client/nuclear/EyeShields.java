@@ -107,6 +107,7 @@ public final class EyeShields {
             }
         }
         if (now.isEmpty() && SHIELDS.isEmpty()) return;
+        List<ClientNuclear.Active> known = now;
         for (AbstractClientPlayer p : level.players()) {
             Shield s = SHIELDS.get(p.getId());
             if (s == null) {
@@ -115,8 +116,9 @@ public final class EyeShields {
                 look(mc, p, s);
             }
             interrupt(mc, p, s, now);
-            // a movement cut short stays so for the whole salvo
-            s.taken.removeIf(t -> t.of.ticks(0) / 20 > EyeShield.LONGEST);
+            // a movement cut short stays so for the whole salvo; one whose flashes the world no longer has (/incoming clear, a respawn: their clocks stand still) ends with the cut
+            if (s.left(ticks) <= 0) s.taken.removeIf(t -> !known.contains(t.of));
+            if (s.taken.stream().allMatch(t -> t.of.ticks(0) / 20 > EyeShield.LONGEST)) s.taken.clear();
             if (s.taken.isEmpty()) s.cutAt = Double.NaN;
             s.answered.retainAll(now);
             for (ClientNuclear.Active a : now) if (!s.answered.contains(a)) answer(mc, level, p, s, a);
@@ -257,20 +259,23 @@ public final class EyeShields {
         if (s.taken.isEmpty()) return null;
         boolean own = own(p);
         List<SceneClock.Flash> mine = new ArrayList<>(s.taken.size()), all = new ArrayList<>();
-        for (Taken t : s.taken) mine.add(flash(p, t.of, t.strength, partial));
+        for (Taken t : s.taken) mine.add(flash(p, t.of, t.strength, partial, own));
         all.addAll(mine);
+        // what it remembers from before this movement: that does not change while the arm is up
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
-            if (s.taken.stream().anyMatch(t -> t.of == a)) continue;
-            double strength = own ? a.felt.strength : a.live && a.ticks(partial) / 20 > EyeShield.LONGEST ? 1 : 0;
-            if (strength > 0) all.add(flash(p, a, strength, partial));
+            double strength = own ? a.felt.strength : a.live ? 1 : 0;
+            if (strength > 0 && a.ticks(partial) > s.first.ticks(partial)) all.add(flash(p, a, strength, partial, own));
         }
         IncomingConfig.Client c = IncomingConfig.CLIENT;
         return EyeShieldPlan.of(mine, all, own ? new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get())
                 : new SceneClock.Devices(Length.OFF, c.flashHand.get(), false, false));
     }
 
-    private static SceneClock.Flash flash(AbstractClientPlayer p, ClientNuclear.Active a, double strength, float partial) {
-        return new SceneClock.Flash(a.ticks(partial) / 20, a.d.arrivalTicks(p.getEyePosition(partial).distanceTo(a.d.burst())) / 20,
+    private static SceneClock.Flash flash(AbstractClientPlayer p, ClientNuclear.Active a, double strength, float partial, boolean own) {
+        double wave = a.d.arrivalTicks(p.getEyePosition(partial).distanceTo(a.d.burst())) / 20;
+        // one's own has been met, whatever the law foretold
+        if (own && a.felt.met < wave) wave = a.felt.met;
+        return new SceneClock.Flash(a.ticks(partial) / 20, wave,
                 MushroomModel.rollUpSeconds(a.d.yieldKt(), a.d.surface()) * a.d.scale(), strength);
     }
 }

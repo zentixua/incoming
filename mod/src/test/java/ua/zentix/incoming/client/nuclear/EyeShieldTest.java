@@ -114,27 +114,48 @@ class EyeShieldTest {
         assertTrue(p.over() && p.much() == 0, p.toString());
     }
 
-    /** A salvo is one movement without a jump, whatever comes when and how strong; and a flash that finds the arm coming down brings it up again. */
+    /** A salvo is one movement without a jump, whatever comes when, how strong and how near; and a flash that finds the arm coming down brings it up again. */
     @Test
     void aSalvoIsOneMovement() {
+        for (var take : takes()) for (Length hand : LENGTHS) for (double first : new double[]{.3, 1}) for (double second : new double[]{.3, 1}) for (double gap = .3; gap < 7; gap += .2)
+            salvo(take, hand, first, second, gap, 20 + gap, 20);
+        // the second one is nearer: its wave ends the scene of both
+        var take = EyeShieldTakes.of(false).getFirst();
+        for (Length hand : LENGTHS) for (double second : new double[]{.6, 1}) for (double wave : new double[]{3, 4, 6}) for (double gap = .3; gap < 7; gap += .1) salvo(take, hand, 1, second, gap, 25, wave);
+    }
+
+    private static void salvo(EyeShieldTakes.Take take, Length hand, double first, double second, double gap, double wave1, double wave2) {
         double roll = MushroomModel.rollUpSeconds(15, true);
-        for (var take : takes()) for (Length hand : LENGTHS) for (double first : new double[]{.3, 1}) for (double second : new double[]{.3, 1}) for (double gap = .3; gap < 7; gap += .2) {
-            String here = hand + ", " + first + " then " + second + " after " + gap + ", met at " + take.met();
-            Vector3f before = null;
-            boolean over = false, covered = false;
-            for (double t = 0; t < gap + 5 && !over; t += DT) {
-                var a = new SceneClock.Flash(t, 20, roll, first);
-                var b = new SceneClock.Flash(t - gap, 20, roll, second);
-                EyeShieldPlan p = t < gap ? plan(hand, a) : plan(hand, a, b);
-                Vector3f tip = EyeShield.forearm(take.at(t, p.down(), false), p.much(), take.left(), new org.joml.Quaternionf())[1];
-                // the space before the eyes is twice the real one: 3.8 m/s, a hand in a reflex
-                if (before != null) assertTrue(tip.distance(before) < .038, here + ": a jump of " + tip.distance(before) + " at " + t);
-                before = tip;
-                over = p.over();
-                if (over && t < gap) covered = true; // the second gets a movement of its own
-                if (t > gap + .4 && t < gap + .9) covered |= p.hides() > (second < 1 ? .35 : .85); // a weak light raises less than the whole arm
+        String here = hand + ", " + first + " then " + second + " after " + gap + ", waves " + wave1 + " and " + wave2 + ", met at " + take.met();
+        Vector3f before = null;
+        boolean over = false, covered = false;
+        for (double t = 0; t < gap + 5 && !over; t += DT) {
+            var a = new SceneClock.Flash(t, wave1, roll, first);
+            var b = new SceneClock.Flash(t - gap, wave2, roll, second);
+            EyeShieldPlan p = t < gap ? plan(hand, a) : plan(hand, a, b);
+            Vector3f tip = EyeShield.forearm(take.at(t, p.down(), false), p.much(), take.left(), new org.joml.Quaternionf())[1];
+            // the space before the eyes is twice the real one: 3.8 m/s, a hand in a reflex
+            if (before != null) assertTrue(tip.distance(before) < (wave2 < 6 ? .05 : .038), here + ": a jump of " + tip.distance(before) + " at " + t);
+            before = tip;
+            over = p.over();
+            if (over && t < gap) covered = true; // the second gets a movement of its own
+            if (t > gap + .4 && t < gap + .9) covered |= p.hides() > (second < 1 ? .35 : .85); // a weak light raises less than the whole arm
+        }
+        if (wave2 >= 6) assertTrue(covered, here + ": the second flash finds no arm");
+    }
+
+    /** What a person remembers makes the movement shorter from its beginning, never in the middle of it. */
+    @Test
+    void anOldFlashShortensFromTheStart() {
+        double roll = MushroomModel.rollUpSeconds(15, true);
+        for (Length hand : LENGTHS) for (double gap = 5; gap < 12; gap += .5) {
+            double before = 0;
+            for (double t = 0; t < 8; t += DT) {
+                var b = new SceneClock.Flash(t, 20, roll, 1);
+                EyeShieldPlan p = EyeShieldPlan.of(List.of(b), List.of(b, new SceneClock.Flash(t + gap, 20, roll, 1)), new SceneClock.Devices(Length.OFF, hand, false, false));
+                assertTrue(p.down() >= before && p.down() - before < .02, hand + ", " + gap + " s after another: " + before + " to " + p.down() + " at " + t);
+                before = p.down();
             }
-            assertTrue(covered, here + ": the second flash finds no arm");
         }
     }
 

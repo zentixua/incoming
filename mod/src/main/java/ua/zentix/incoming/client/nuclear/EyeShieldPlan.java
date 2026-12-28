@@ -25,32 +25,39 @@ record EyeShieldPlan(float much, double down, float hides, boolean over) {
     @Nullable
     static EyeShieldPlan of(List<SceneClock.Flash> own, List<SceneClock.Flash> all, SceneClock.Devices on) {
         if (own.isEmpty()) return null;
-        double t = own.getFirst().age(), letGo = Double.NaN, gone = Double.NaN, held = 0, rest = 0;
-        for (SceneClock.Flash f : own) {
-            Weights w = SceneClock.of(f, all, on);
-            if (w == null) continue;
-            double at = t - f.age(), from = at + w.letGo(), to = at + w.gone();
+        double t = own.getFirst().age(), held = 0;
+        Way way = null;
+        int since = 0;
+        for (int i = 0; i < own.size(); i++) {
+            SceneClock.Flash f = own.get(i);
+            double at = t - f.age();
+            Weights now = SceneClock.of(f, all, on);
+            if (now == null) continue;
             // a stronger one lifts further an arm that is up, no quicker than a hand goes
-            held = Math.max(held, w.armHeld() * (at > 0 ? EyeShield.smooth(f.age() / .4) : 1));
-            if (Double.isNaN(letGo) || at >= letGo) {
-                // it was coming down when this flash came: from there up again
-                if (!Double.isNaN(letGo)) {
-                    double was = Math.max(part(at, letGo, gone), rest);
-                    rest = was * (1 - EyeShield.smooth((f.age() - REACTS) / (BACK + FAR * was)));
-                }
-                letGo = from;
-                gone = to;
-            } else if (from > letGo) {
-                letGo = from;
-                gone = to;
+            held = Math.max(held, now.armHeld() * (at > 0 ? EyeShield.smooth(f.age() / .4) : 1));
+            // where this flash found the arm say the flashes before it alone; it may bring a nearer wave, and that counts from now on
+            double was = way == null ? 0 : way.down(at);
+            if (was > 0) since = i;
+            List<SceneClock.Flash> known = i == own.size() - 1 ? all : all.stream().filter(g -> g.age() >= f.age()).toList();
+            double letGo = Double.NEGATIVE_INFINITY, gone = letGo;
+            for (SceneClock.Flash g : own.subList(since, i + 1)) {
+                Weights w = SceneClock.of(g, known, on);
+                if (w == null || t - g.age() + w.letGo() <= letGo) continue;
+                letGo = t - g.age() + w.letGo();
+                gone = t - g.age() + w.gone();
             }
+            way = new Way(letGo, gone, at, was);
         }
-        if (Double.isNaN(gone)) return new EyeShieldPlan(0, 1, 0, true);
-        double down = Math.max(part(t, letGo, gone), rest), much = held * EyeShield.captured(t, gone);
-        return new EyeShieldPlan((float) much, down, (float) (much * (1 - EyeShield.smooth((down - .3) / .2))), t >= gone);
+        if (way == null) return new EyeShieldPlan(0, 1, 0, true);
+        double down = way.down(t), much = held * EyeShield.captured(t, way.gone);
+        return new EyeShieldPlan((float) much, down, (float) (much * (1 - EyeShield.smooth((down - .3) / .2))), t >= way.gone);
     }
 
-    private static double part(double t, double from, double to) {
-        return Math.clamp((t - from) / Math.max(to - from, .1), 0, 1);
+    /** The way down from {@code letGo} to {@code gone}, after a flash at {@code at} found the arm {@code was} of the way down already; s of the movement. */
+    private record Way(double letGo, double gone, double at, double was) {
+        double down(double t) {
+            double sinks = Math.clamp((t - letGo) / Math.max(gone - letGo, .1), 0, 1);
+            return was <= 0 ? sinks : Math.max(sinks, was * (1 - EyeShield.smooth((t - at - REACTS) / (BACK + FAR * was))));
+        }
     }
 }

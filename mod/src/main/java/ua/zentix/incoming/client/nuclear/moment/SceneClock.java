@@ -116,7 +116,7 @@ public final class SceneClock {
 
         // the arm: up until the light can be borne, then slowly away, so that the ball is met at the reveal; a near wave begins it earlier and shortens it evenly
         double reflex = Math.min(r, REFLEX), sight = r, lowers = Math.min(Math.min(LOWERS, (r - .8) / SIGHT), .8 * (wave - r) / (1 - SIGHT));
-        if (on.hand == Length.SHORT) lowers = Math.min(REFLEX_LOWERS, .8 * (wave - reflex) / (1 - SIGHT));
+        if (on.hand == Length.SHORT) lowers = Math.min(REFLEX_LOWERS, .8 * (wave - reflex));
         lowers = Math.max(lowers, .5);
         double letGo = on.hand == Length.SHORT ? reflex : r - SIGHT * lowers, gone = letGo + lowers;
         if (on.hand == Length.SHORT) sight = letGo + SIGHT * lowers;
