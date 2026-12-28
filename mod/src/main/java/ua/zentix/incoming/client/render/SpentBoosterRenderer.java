@@ -33,8 +33,7 @@ public class SpentBoosterRenderer extends EntityRenderer<SpentBoosterEntity> {
             pose.mulPose(new Quaternionf().rotationYXZ(-e.getYRot() * Mth.DEG_TO_RAD, tumble * Mth.DEG_TO_RAD, 0));
             // Booster mesh in projectile axes: move its centre to origin.
             pose.translate(0, spent.dy(), spent.dz());
-            spent.mesh().get().draw(pose, buffers.getBuffer(visibility < 1 ? WeaponModels.TRANSLUCENT : WeaponModels.SOLID),
-                    packedLight, visibility, false);
+            spent.mesh().get().draw(pose, buffers, visibility < 1, packedLight, visibility, false);
             pose.popPose();
             glow(e, spent, tumble, t, visibility);
         }

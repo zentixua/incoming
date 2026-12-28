@@ -149,6 +149,12 @@ public final class VoxyLods {
      * the client itself reports at most {@link C2S.VoxyStale#PER_TICK} per tick; excess reports are dropped.
      */
     static final int STALE_PER_SECOND = 256;
+    /**
+     * A client with a waiting queue that acknowledges fewer section bytes than this in so many ticks no longer sets the pace
+     * for the others: 4 MiB in 30 s is 15 KB/s on the wire ({@link #WIRE_RATIO}), a line the game itself does not play on (est.).
+     */
+    static final long LEAST_TAKEN = 4L << 20;
+    static final int JUDGE_TICKS = 600;
 
     /**
      * Player with Voxy. The server thread keeps their chunks in order (chunk → packet; a fresh copy replaces a waiting one
@@ -407,7 +413,9 @@ public final class VoxyLods {
 
         /** Event loop: the client acknowledged marks up to {@code id}; send what the freed window allows. */
         void acknowledged(int id) {
+            long before = flow.inFlight();
             boolean accepted = flow.acknowledge(id, clock.getAsLong());
+            acknowledged.addAndGet(before - flow.inFlight());
             if (LodDiag.ON) {
                 long markedAt = 0;
                 while (!diagMarks.isEmpty() && diagMarks.peek()[0] <= id) markedAt = diagMarks.poll()[1];
@@ -434,10 +442,30 @@ public final class VoxyLods {
                     name, latencyMs, queue.size(), bytes >> 10, stockBytes.get() >> 10, diagInFlight >> 10, diagWindow >> 10, chunks, sentBytes >> 10, dropped);
         }
 
-        /** How many more LSS-overwritten chunks the player can report ({@link #stale}): {@link #STALE_PER_SECOND} per second. */
-        int staleBudget = STALE_PER_SECOND;
         @Nullable
         ResourceKey<Level> dimension;
+        /** Section bytes the client has acknowledged. Event loop writes, server thread reads. */
+        private final AtomicLong acknowledged = new AtomicLong();
+        /** {@link #acknowledged} and the server tick when the queue was last judged ({@link #judge}). */
+        private long judgedBytes, judgedAt = Long.MIN_VALUE;
+        private boolean behind;
+
+        /**
+         * Server thread, every tick: a client whose queue is half full ({@link #room} closes a little before {@link
+         * #ASKED_BYTES}) and that takes less than {@link #LEAST_TAKEN} in
+         * {@link #JUDGE_TICKS} holds up nobody else ({@link VoxyLods#room}). It still gets what its queue holds.
+         */
+        void judge(long tick) {
+            if (bytes < ASKED_BYTES / 2 || judgedAt == Long.MIN_VALUE) behind = false;
+            else if (tick - judgedAt < JUDGE_TICKS) return;
+            else behind = acknowledged.get() - judgedBytes < LEAST_TAKEN;
+            judgedAt = tick;
+            judgedBytes = acknowledged.get();
+        }
+
+        boolean behind() {
+            return behind;
+        }
     }
 
     /** Built copy: recipient and earliest world tick for delivery ({@code notBefore}). */
@@ -459,6 +487,8 @@ public final class VoxyLods {
     /** The last of each chunk's copies being built, by world. Server thread. */
     private final Map<ResourceKey<Level>, Map<Long, CompletableFuture<Void>>> last = new HashMap<>();
     private long nextReport;
+    /** Chunks each player has reported as overwritten this second ({@link #stale}): kept here, or announcing Voxy again would start the count anew. */
+    private final Map<UUID, Integer> staleReported = new HashMap<>();
 
     /** For {@link ModAttachments#VOXY_LODS}: on the main world, non-persistent. */
     public VoxyLods() {}
@@ -485,7 +515,8 @@ public final class VoxyLods {
 
     /**
      * How many more chunks can be delivered now: space in the fullest queue of this world's Voxy players, by the size of
-     * those waiting there, {@link #CHUNK_BYTES} while they are few; no players — {@link Integer#MAX_VALUE}.
+     * those waiting there, {@link #CHUNK_BYTES} while they are few; no players — {@link Integer#MAX_VALUE}. A client that
+     * takes nothing does not count ({@link Viewer#judge}), unless there is no other.
      */
     public static int room(ServerLevel level) {
         return room(level, ASKED_BYTES);
@@ -504,11 +535,15 @@ public final class VoxyLods {
 
     private static int room(ServerLevel level, long full) {
         VoxyLods v = get(level.getServer());
-        long free = Long.MAX_VALUE;
+        long free = Long.MAX_VALUE, stuck = Long.MAX_VALUE;
         for (Map.Entry<UUID, Viewer> e : v.viewers.entrySet()) {
             Viewer viewer = e.getValue();
-            if (viewer.dimension == level.dimension()) free = Math.min(free, (full - viewer.bytes - v.heldBytes - (long) v.building * CHUNK_BYTES) / (viewer.queue.size() < ENOUGH ? CHUNK_BYTES : viewer.bytes / viewer.queue.size()));
+            if (viewer.dimension != level.dimension()) continue;
+            long own = (full - viewer.bytes - v.heldBytes - (long) v.building * CHUNK_BYTES) / (viewer.queue.size() < ENOUGH ? CHUNK_BYTES : viewer.bytes / viewer.queue.size());
+            if (viewer.behind()) stuck = Math.min(stuck, own);
+            else free = Math.min(free, own);
         }
+        if (free == Long.MAX_VALUE) free = stuck;
         if (free == Long.MAX_VALUE) return Integer.MAX_VALUE;
         return (int) Math.max(0, Math.min(Integer.MAX_VALUE, free));
     }
@@ -599,7 +634,12 @@ public final class VoxyLods {
 
     private static boolean near(ServerPlayer p, ChunkPos pos) {
         ChunkPos at = p.chunkPosition();
-        return Math.max(Math.abs(at.x - pos.x), Math.abs(at.z - pos.z)) <= FarLods.FAR_CHUNKS;
+        return near(at.x, at.z, pos.x, pos.z);
+    }
+
+    /** In longs: a client may name any chunk, and the difference of two ints can overflow to a small one. */
+    static boolean near(long atX, long atZ, long x, long z) {
+        return Math.max(Math.abs(atX - x), Math.abs(atZ - z)) <= FarLods.FAR_CHUNKS;
     }
 
     private void enqueue(MinecraftServer server, Built b) {
@@ -638,6 +678,7 @@ public final class VoxyLods {
         }
         for (Map<Long, CompletableFuture<Void>> world : last.values()) world.values().removeIf(CompletableFuture::isDone);
         levels.clear();
+        if (server.getTickCount() % 20 == 0) staleReported.clear();
         for (Iterator<Map.Entry<UUID, Viewer>> it = viewers.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Viewer> entry = it.next();
             ServerPlayer p = server.getPlayerList().getPlayer(entry.getKey());
@@ -653,13 +694,11 @@ public final class VoxyLods {
                 viewer.clear();
             }
             levels.add(dim);
-            if (server.getTickCount() % 20 == 0) {
-                viewer.staleBudget = STALE_PER_SECOND;
-                if (LodDiag.ON) viewer.diagSecond(p.getGameProfile().getName(), p.connection.latency());
-            }
+            if (LodDiag.ON && server.getTickCount() % 20 == 0) viewer.diagSecond(p.getGameProfile().getName(), p.connection.latency());
             viewer.atX = p.chunkPosition().x;
             viewer.atZ = p.chunkPosition().z;
             viewer.drain();
+            viewer.judge(server.getTickCount());
         }
         long now = server.getTickCount();
         if (now >= nextReport) {
@@ -717,20 +756,31 @@ public final class VoxyLods {
      */
     public static void stale(C2S.VoxyStale packet, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer p)) return;
-        Viewer viewer = get(p.getServer()).viewers.get(p.getUUID());
+        VoxyLods v = get(p.getServer());
+        Viewer viewer = v.viewers.get(p.getUUID());
         if (viewer == null) return;
         ServerLevel level = p.serverLevel();
         // forgetting is free, the budget is for refreshes
         for (long chunk : packet.chunks()) viewer.forget(chunk);
-        int n = 0;
+        int n = 0, left = v.staleLeft(p.getUUID());
         for (long chunk : packet.chunks()) {
-            if (viewer.staleBudget <= 0) break;
+            if (n >= left) break;
             if (!near(p, new ChunkPos(chunk))) continue;
-            viewer.staleBudget--;
             FarLods.refresh(level, chunk, p.getUUID());
             n++;
         }
+        if (n > 0) v.staleReported.merge(p.getUUID(), n, Integer::sum);
         if (n > 0) Incoming.LOG.debug("Voxy LODs: {} chunks overwritten by LOD Server Support at {}, sent again if still changed", n, p.getGameProfile().getName());
+    }
+
+    /** How many more overwritten chunks the player can report this second ({@link #STALE_PER_SECOND}). */
+    private int staleLeft(UUID player) {
+        return STALE_PER_SECOND - staleReported.getOrDefault(player, 0);
+    }
+
+    /** Checks: the same for {@code player}. */
+    static int testStaleLeft(ServerPlayer player) {
+        return get(player.server).staleLeft(player.getUUID());
     }
 
     /** Checks: {@code viewer} stands for player {@code id} (null removes it). */

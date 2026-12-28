@@ -67,7 +67,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   in each, so it begins as long before as the work takes, measured (`leads`). A burst nobody knew of does it all in its own steps. Check: `run.sh foretold`.
 - `Matter.again` starts anew at the present ages: a counted jump (`CountedJump` → `MatterGame.jump`). There and after Effects OFF live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
-- A joiner's past (`Matter.PAST`: of 600 s at most, no older cloud comes back) runs unseen, then fades in: while a cloud is young (`Matter.YOUNG`) in the steps and cells of a live client, for a rise on
+- A joiner's past (`Matter.PAST`: of 600 s at most, no older cloud comes back) runs unseen, then is shown at once, or fades in where it took 3 s or longer (`atOnce`). It begins again only for an event that should have given matter before it (`missed`), never by an event's age alone: walls that a great burst breaks later go by its clock. While a cloud is young (`Matter.YOUNG`) in the steps and cells of a live client, for a rise on
   cells of 2 m ends 18 % higher; the rest on coarse cells. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
   whole step fine. Fine steps go on only while they run `PACE` times faster than the clock (`keepsUp`), and its frames take as many steps as fit in `FULL` ms of the card (`steps`), for at 250 ms `GpuWatch` coarsens the matter for the session: a card that cannot catch up gets the coarse past,
   and one that is `hopeless` even so lets it go and gives only what is left of the events. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
@@ -126,6 +126,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 ## Wind and small heat
 - `wind(p, h)` (`common.glsl`) is the mean wind with the eddies (`Gusts`) that cells of h metres can hold; every program that calls it needs `GUST` and `SWAY`
   (`MatterEngine.air`). They also stir large closed halls a little: the pressure takes out only what has no curl.
+- The air has one ground height (`WIND.y`): that of the last cloud that rises (`Matter.ground`), else of what gave last. The air drawn into the stem comes in along it; `run.sh grounds`.
 - A heat source narrower than its cell is given along its plume's way (`Release.fitted`), unless blocks stand over it.
 
 ## Checks
