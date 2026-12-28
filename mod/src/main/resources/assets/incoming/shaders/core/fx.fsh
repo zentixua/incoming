@@ -191,7 +191,7 @@ in float ribbonEdge;
 in vec3 ribbonSunAcross;
 const float RIBBON_MODE = 40.0 / 127.0;
 const float RIBBON_LENGTH = 4.0, RIBBON_STEP = 4.0, RIBBON_LEVELS = 4.0, RIBBON_BOIL = 0.2, RIBBON_ACROSS = 0.4246609, RIBBON_WOBBLE = 0.4;
-const float RIBBON_CONTRAST = 0.35, RIBBON_CONTRAST_AGE = 1.25, RIBBON_SHIFT = 1.0;
+const float RIBBON_CONTRAST = 0.35, RIBBON_CONTRAST_AGE = 1.25, RIBBON_SHIFT = 1.0, RIBBON_LEAST = 0.25, RIBBON_LEAST_AGE = 8.0;
 
 float ribbonHash(ivec3 p) {
     uint h = uint(p.x) * 0x8da6b343u ^ uint(p.y) * 0xd8163841u ^ uint(p.z) * 0xcb1ab31fu;
@@ -234,16 +234,6 @@ float ribbonValueCum(vec3 p) {
 // noise boils, so it fades to its mean
 float ribbonOctave(float cells) {
     return 1.0 - smoothstep(0.25, 0.5, cells);
-}
-
-// How far a field's lumps stay whole up close (RibbonNoise.whole)
-float ribbonWhole(float cells) {
-    return cells > 0.0 ? 1.0 - smoothstep(0.008, 0.03, cells) : 0.0;
-}
-
-// A clump's matter, never less than nothing; whole — ribbonWhole's share: there a rare gap of an unbroken trail fills in too (RibbonNoise.full)
-float ribbonFull(float x, float whole) {
-    return 0.5 * (x + sqrt(x * x + 0.16 * whole * whole));
 }
 
 // the noise lattice turned against the strip's axes by RibbonNoise.TURN (cos, sin): sampled along the axis, an axis-aligned
@@ -297,7 +287,6 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     float spread = 0.0;
     float cum = 0.0;
     float detail = 0.0;
-    float near = 0.0;
     int first = 0;
     int last = 2;
     if (coarse < 0.001) last = 1;
@@ -319,7 +308,6 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
         cum += s2 * s2 * (0.17850625 * ribbonValueCum(q) + 0.01500625 * f2 * f2 * ribbonValueCum(q2));
         w += share * ribbonValue(vec3(a * 1.3, t, 50.0 + 31.0 * kf));
         detail += share * ribbonOctave(cells) * ribbonThrough(across, r);
-        near += share * ribbonWhole(cells);
     }
     // a field left out carries a share under a thousandth: the kept one stands for the whole
     float kept = 1.0;
@@ -328,17 +316,36 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     n /= kept;
     w /= kept;
     detail /= kept;
-    near /= kept;
-    sparse *= 1.0 - near;
     float kurt = cum / (spread * spread);
     spread = sqrt(spread) / kept;
     float yw = y + RIBBON_WOBBLE * 2.0 * (w - 0.5);
     float e = clamp((1.0 - abs(uv.x)) / 0.25, 0.0, 1.0);
     float profile = exp(-0.5 * yw * yw) * e * e * (3.0 - 2.0 * e);
-    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse;
+    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, least = RIBBON_LEAST * max(1.0 - RIBBON_LEAST_AGE * sparse, 0.0);
     // the clumps where the first octave resolves; their mean, 1, where it is finer than the pixel
-    float clump = ribbonFull(mu + k * n / spread, near) / ribbonClumpMean(mu, k, kurt);
+    float clump = max(least, mu + k * n / spread) / ribbonClumpMean(mu, k, kurt);
     return 1.0 - exp(-tau * profile * mix(1.0, clump, detail));
+}
+
+// The billows on a wide trail, about −2.5…2.5 with a mean of 0, and their variance. ribbonAlpha's lumps are as wide as the trail: an ICBM's minute-old column, 80 m
+// across and 200 m off, had no pattern at all. Lengths from 32 m halving, each while it resolves; nothing on a narrow trail.
+const vec2 RIBBON_WIDE = vec2(16.0, 48.0);     // m of a trail's width over which they come in
+vec2 ribbonBillow(vec2 uv, float scale, vec3 look, float edge, vec2 px) {
+    float width = RIBBON_LENGTH * pow(RIBBON_STEP, scale * (RIBBON_LEVELS - 1.0)), wide = smoothstep(RIBBON_WIDE.x, RIBBON_WIDE.y, width);
+    if (wide <= 0.0) return vec2(0.0);
+    float metres = width * RIBBON_ACROSS, foot = max(px.x, px.y * metres), n = 0.0, spread = 0.0, weight = 1.0, span = 32.0, t = look.y * RIBBON_BOIL * 0.5 + look.z * 7.1;
+    vec2 at = vec2(uv.x * edge * metres, uv.y);
+    for (int i = 0; i < 6; i++) {
+        float seen = ribbonOctave(foot / span);
+        if (seen <= 0.0) break;
+        at = ribbonTurn(at);
+        n += weight * seen * (4.0 * ribbonValue(vec3(at / span + 7.7 * float(i), t + 13.0 * float(i))) - 2.0);
+        spread += 0.5 * weight * weight * seen * seen;
+        weight *= 0.62;
+        span *= 0.5;
+        t *= 1.6;
+    }
+    return vec2(n * wide, spread * wide * wide);
 }
 
 // The clump factor half a noise cell toward the direct light (RibbonNoise.sunLump, the same numbers): sun — the light's direction in
@@ -356,7 +363,6 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
     float cum = 0.0;
     float cumHere = 0.0;
     float detail = 0.0;
-    float near = 0.0;
     int first = 0;
     int last = 2;
     if (coarse < 0.001) last = 1;
@@ -378,7 +384,6 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
         spreadHere += share * share * 0.4225 * ribbonValueVar(q0);
         cumHere += s4 * ribbonValueCum(q0);
         detail += share * ribbonOctave(cells) * ribbonThrough(across, r);
-        near += share * ribbonWhole(cells);
     }
     float kept = 1.0;
     if (coarse < 0.001) kept = 1.0 - coarse;
@@ -386,14 +391,12 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
     n /= kept;
     here /= kept;
     detail /= kept;
-    near /= kept;
-    sparse *= 1.0 - near;
     float kurt = cum / (spread * spread), kurtHere = cumHere / (spreadHere * spreadHere);
     spread = sqrt(spread) / kept;
     spreadHere = sqrt(spreadHere) / kept;
-    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse;
-    float toward = mix(1.0, ribbonFull(mu + k * n / spread, near) / ribbonClumpMean(mu, k, kurt), detail);
-    float at = mix(1.0, ribbonFull(mu + k * here / spreadHere, near) / ribbonClumpMean(mu, k, kurtHere), detail);
+    float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse, least = RIBBON_LEAST * max(1.0 - RIBBON_LEAST_AGE * sparse, 0.0);
+    float toward = mix(1.0, max(least, mu + k * n / spread) / ribbonClumpMean(mu, k, kurt), detail);
+    float at = mix(1.0, max(least, mu + k * here / spreadHere) / ribbonClumpMean(mu, k, kurtHere), detail);
     return vec2(toward, toward - at);
 }
 
@@ -509,6 +512,12 @@ void main() {
             vec2 lump = ribbonSunLump(texCoord0, opacity, ribbonLook, ribbonEdge, vec2(ribbonSunAcross.x, ribbonSunAcross.z), px);
             vec2 side = f > 1e-4 ? ribbonSunAcross.xy / f : vec2(1.0, 0.0);
             lit = 1.0 - sunW + sunW * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, side.x, side.y, min(f, 1.0), fog, lump.x, lump.y);
+        }
+        // presentation: a hollow holds less matter and lies in its billows' shade, whatever lights them; the matter is the same in the mean
+        vec2 billow = ribbonBillow(texCoord0, opacity, ribbonLook, ribbonEdge, vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge));
+        if (billow.y > 0.0) {
+            alpha = 1.0 - pow(max(1.0 - alpha, 1e-6), exp(0.45 * billow.x - 0.10125 * billow.y));
+            lit *= clamp(1.0 + 0.17 * billow.x, 0.45, 1.5);
         }
         tex = vec4(vec3(alpha * lit), alpha);
     } else if (nearest > 0.68) {
