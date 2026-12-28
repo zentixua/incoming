@@ -26,17 +26,17 @@ public final class WeaponView {
     static {
         for (WeaponType w : WeaponType.values()) {
             LARGE.put(w, switch (w) {
-                case DRONE -> new View(w, 125, 40, 0, false);
+                case DRONE, SHAHED_238 -> new View(w, 125, 40, 0, false);
                 case LOITER -> new View(w, 125, 35, 0, false);
-                case MISSILE -> new View(w, 125, 25, 0, false);
+                case MISSILE, KH_101 -> new View(w, 125, 25, 0, false);
                 case ROCKET -> new View(w, 130, 20, 0, false);
                 case BUNKER -> new View(w, 140, 40, 0, true);
                 case NUKE -> new View(w, 95, 8, 0, false);
             });
             SMALL.put(w, switch (w) {
-                case DRONE -> new View(w, 125, 40, 0, true);
+                case DRONE, SHAHED_238 -> new View(w, 125, 40, 0, true);
                 case LOITER -> new View(w, 125, 35, 0, true);
-                case MISSILE -> new View(w, 125, 30, 28, true);
+                case MISSILE, KH_101 -> new View(w, 125, 30, 28, true);
                 case ROCKET -> new View(w, 130, 20, 0, false);
                 case BUNKER -> new View(w, 140, 40, 0, true);
                 case NUKE -> new View(w, 110, 25, 40, true);
@@ -98,9 +98,9 @@ public final class WeaponView {
             pose.mulPose(turn);
             RenderSystem.setShaderLights(KEY, FILL);
             // presentation: charcoal paint disappears on the dark panel, so the panel's lamp is stronger for it
-            float lamp = weapon == WeaponType.DRONE || weapon == WeaponType.BUNKER ? 1.7f : 1.1f;
+            float lamp = weapon == WeaponType.DRONE || weapon == WeaponType.SHAHED_238 || weapon == WeaponType.BUNKER ? 1.7f : 1.1f;
             RenderSystem.setShaderColor(lamp, lamp, lamp, 1);
-            parts(pose, new WeaponModels.Buffers().into(g.bufferSource(), LightTexture.FULL_BRIGHT));
+            parts(pose, (mesh, at, coarse, alpha) -> mesh.drawPlain(at, g.bufferSource(), LightTexture.FULL_BRIGHT, alpha, coarse));
             g.flush();
             RenderSystem.setShaderColor(1, 1, 1, 1);
             Lighting.setupFor3DItems();

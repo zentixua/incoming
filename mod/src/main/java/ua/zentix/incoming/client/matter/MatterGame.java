@@ -96,11 +96,11 @@ public final class MatterGame {
         double born = (BlastTime.ticks() - late) / 20.; return kept ? MATTER.keep(s, at, ground, born, seed) : MATTER.add(s, at, ground, born, seed);
     }
 
-    /** A strike's charge goes off at once, lit by its fireball. One the lab can repeat is said in the log; those of a raid are not. */
+    /** A strike's charge goes off at once, lit by its fireball. One the lab can repeat is said in the log; those of a raid are not, nor any the engine does not take. */
     private static void burst(Struck of, CloudModel model, Vec3 at, double ground, long late) {
         struck = BlastTime.ticks() - late;
         of.give((s, where, over, seed, kept) -> add(s, where, over, late, seed), at, ground, model); ClientLevel level = Minecraft.getInstance().level;
-        if (MATTER.events().size() >= 8 || level == null) return; int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
+        if (MATTER.events().isEmpty() || MATTER.events().size() >= 8 || level == null) return; int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
         LOG.info("[matter] in the lab: tools/matter_lab/run.sh strike <out> {}", of.words(at, ground, OurLand.most((dx, dz) -> OurLand.surface(level, x + dx, z + dz)), ua.zentix.base.api.Wind.at(level.getGameTime()), Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()));
     }
 
@@ -203,6 +203,7 @@ public final class MatterGame {
         // the ball's light by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
         Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9), m -> ClientNuclear.strikeAt(d.id(), m), a::overWater);
         HAZE.add(new Haze(d.id(), given.wave())); if (given.fires() != null) HAZE.add(new Haze(d.id(), given.fires()));
+        if (MATTER.failed()) return;
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         LOG.info("[matter] in the lab: tools/matter_lab/run.sh mushroom <out> {}", of.words(eye));
     }

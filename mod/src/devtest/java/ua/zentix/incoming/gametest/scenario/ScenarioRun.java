@@ -1,9 +1,11 @@
 package ua.zentix.incoming.gametest.scenario;
 
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -16,6 +18,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
@@ -145,7 +148,7 @@ final class ScenarioRun {
      * speed, nose angles), printed when a check fails or the flight never ends: one failing run names the cause without
      * a rerun. Raw numbers per tick, formatted only when printed.
      */
-    private final List<double[]> flightLog = new ArrayList<>();
+    private final ArrayList<double[]> flightLog = new ArrayList<>();
     private boolean flightLogPrinted;
     @Nullable
     private Outcome outcome;
@@ -321,8 +324,8 @@ final class ScenarioRun {
         aim = point;
         via = new Waypoints(p.waypoints().stream().map(targetBase::add).toList());
         StrikeProjectile proj = switch (s.launch()) {
-            case DRONE_FAR, MISSILE_FAR -> fromAfar(point);
-            case DRONE_RAIL, MISSILE_RAIL -> guidedFromRail(point);
+            case DRONE_FAR, SHAHED_238_FAR, MISSILE_FAR, KH_101_FAR -> fromAfar(point);
+            case DRONE_RAIL, SHAHED_238_RAIL, MISSILE_RAIL -> guidedFromRail(point);
             case LOITER_FAR -> loiterFromAfar(point);
             case LOITER_RAIL -> loiterFromRail(point);
             case ROCKET_FAR -> rocketFromAfar(point);
@@ -882,5 +885,20 @@ final class ScenarioRun {
         for (StrikeProjectile e : live()) e.discard();
         if (targetEntity != null) targetEntity.discard();
         site.release();
+        forget();
+    }
+
+    /**
+     * The server keeps every test until it stops, and with it this flight: its log by ticks, and what {@code onEachTick} scheduled ahead for each tick
+     * up to the time limit. 0.4 MB a flight, over 800 in a whole sweep.
+     */
+    private void forget() {
+        flightLog.clear();
+        flightLog.trimToSize();
+        blasted.clear();
+        offered.clear();
+        Object2LongOpenHashMap<Runnable> ahead = ObfuscationReflectionHelper.getPrivateValue(GameTestInfo.class, h.testInfo, "runAtTickTimeMap");
+        ahead.clear();
+        ahead.trim();
     }
 }

@@ -235,7 +235,7 @@ requirements it must meet:
   blackout listener, effect mods), and a listener can never make Incoming read an unloaded chunk on the tick;
 - `Detonate` filtering is position-level for an arbitrary listener; a per-chunk representative is valid only for the
   documented chunk policy of OPAC and FTB Chunks, and FTB Chunks protects against a sourceless explosion only with
-  its unknown-explosion protection on (operator `nuke now` has no source entity);
+  its unknown-explosion protection on, so every question of ours names one, `nuke now` too;
 - decisions are taken on the server thread inside the work budget and stored per detonation and chunk, durable across
   restart, shared by live, settlement, crater and LOD paths, so a disk-only chunk denied for a LOD copy is not ruined
   later on load, and another detonation is decided on its own.
@@ -382,7 +382,7 @@ round and detonation events with no Almighty change. Add to the note: the grid a
 
 Items 1–8 are the first wave (small or foundational, high value), 9–13 the second wave, "later" the items of
 section 5F; each is done in table order. A1's lifecycle comes first, since A2, D1 and E build on it. One item = one
-mission = one PR. When the item's PR opens, it links itself on the item's line in zentixua/incoming#739; the PR sets
+task = one PR. When the item's PR opens, it links itself on the item's line in zentixua/incoming#739; the PR sets
 its row here to done with its link and ticks the box when it merges. Status is planned or done. The second wave
 starts only after Artem's word.
 

@@ -271,6 +271,9 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** Client: server positions, one per tick ({@link ArrivalQueue}); server-tick packets arrive unevenly. */
     private final ArrivalQueue arrivals = new ArrivalQueue();
+    /** Client: how it left its carrier in flight, while shown from there ({@link Release}). */
+    @Nullable
+    private Release released;
 
     protected StrikeProjectile(EntityType<? extends StrikeProjectile> type, Level level) {
         super(type, level);
@@ -787,8 +790,8 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         return true;
     }
 
-    /** Retargeting allowed (not after bomb drop, nor for bomber). */
-    protected boolean acceptsRetarget() {
+    /** It can be given another target now: neither the ICBM, a rocket nor a dropped bomb, nor the B-2 without its bomb. Both sides. */
+    public boolean acceptsRetarget() {
         return true;
     }
 
@@ -1248,6 +1251,13 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         Vector3f cur = entityData.get(DATA_VELOCITY);
         Vec3 v = getDeltaMovement();
         if (v.distanceToSqr(cur.x, cur.y, cur.z) > 1.0e-6) entityData.set(DATA_VELOCITY, v.toVector3f());
+    }
+
+    /** Released at {@code velocity}: it flies from its first moment, for those who learn of it before its first tick too. */
+    final void flying(Vec3 velocity) {
+        setDeltaMovement(velocity);
+        entityData.set(DATA_VELOCITY, velocity.toVector3f());
+        syncSpeed();
     }
 
     private void syncSpeed() {
@@ -1755,6 +1765,11 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         crash(level, position());
     }
 
+    /** Its decoys draw the interceptor at {@code from} away from it, once per call that says so; no decoys: never. */
+    public boolean lures(Vec3 from) {
+        return false;
+    }
+
     /**
      * Shot down by SAM missile ({@code defense.Interceptor}): warhead does not detonate; body breaks and debris
      * falls along flight direction ({@link DebrisSpawner#wreck}); outside-world projectile simply removed — no world for debris
@@ -1845,7 +1860,25 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         arrivals.diving(flightPhase() == FlightPhase.TERMINAL);
         ArrivalQueue.Sample s = arrivals.next(getX(), getY(), getZ(), getYRot(), getXRot());
         if (clientRail()) return;
-        if (s != null) lerpPositionAndRotationStep(1, s.x(), s.y(), s.z(), s.yRot(), s.xRot());
+        if (s == null) return;
+        Vec3 seat = released == null ? Vec3.ZERO : released.offset(arrivals);
+        lerpPositionAndRotationStep(1, s.x() + seat.x, s.y() + seat.y, s.z() + seat.z, s.yRot(), s.xRot());
+    }
+
+    /** Client: server positions played out ({@link ArrivalQueue}). */
+    final ArrivalQueue arrivals() {
+        return arrivals;
+    }
+
+    /** Client: it came with the way it left its carrier ({@link Release}). */
+    final void showRelease(CompoundTag tag) {
+        Release r = Release.load(tag);
+        if (r != null) released = r.begin(this, arrivals);
+    }
+
+    /** Where players who have no entity of it see it ({@code strike.FarFlights}): its position, but for one just released from a carrier. */
+    public Vec3 seenPosition() {
+        return position();
     }
 
     /**

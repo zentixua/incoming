@@ -1,9 +1,11 @@
 package ua.zentix.incoming.client.render;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -54,7 +56,9 @@ public final class WeaponModels {
         /** SAM missile: not drawn at distance (short flight, visible only in world), no simplified copy. */
         INTERCEPTOR_BODY("interceptor_body", false),
         /** SAM container rack above its block: stationary, not drawn at distance, no simplified copy. */
-        SAM_PACK("sam_pack", false);
+        SAM_PACK("sam_pack", false),
+        SHAHED_238_BODY("shahed_238_body", true), SHAHED_238_ENGINE("shahed_238_engine", true), SHAHED_238_BOOSTER("shahed_238_booster", true),
+        KH_101_BODY("kh_101_body", true), KH_101_WING_L("kh_101_wing_l", true), KH_101_WING_R("kh_101_wing_r", true), KH_101_ENGINE("kh_101_engine", true);
 
         /** OBJ name (models/weapon/&lt;name&gt;.obj). */
         public final String file;
@@ -93,9 +97,19 @@ public final class WeaponModels {
             return (coarse ? this.coarse : mesh).get();
         }
 
-        /** Draw part in current coordinate system (nose +Z); coarse selects simplified copy if available. */
-        public void draw(PoseStack pose, VertexConsumer vc, int light, float alpha, boolean coarse) {
-            mesh(coarse).draw(pose.last(), vc, QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
+        /** Draw part of the world in current coordinate system (nose +Z); coarse selects simplified copy if available. */
+        public void draw(PoseStack pose, MultiBufferSource buffers, boolean translucent, int light, float alpha, boolean coarse) {
+            QuadMesh m = mesh(coarse);
+            if (translucent) m.draw(pose.last(), buffers.getBuffer(TRANSLUCENT), QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
+            else m.drawAlone(pose.last(), buffers.getBuffer(SOLID), QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
+        }
+
+        /**
+         * With the mesh's own normals under a shader pack too, vertex by vertex into the game's render types: where Iris leaves the normals alone (the
+         * interface) or the buffer is not only ours (a block's cracks).
+         */
+        void drawPlain(PoseStack pose, MultiBufferSource buffers, int light, float alpha, boolean coarse) {
+            mesh(coarse).draw(pose.last(), buffers.getBuffer(translucent ? TRANSLUCENT : PLAIN), QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
         }
 
         /** Bounds of the full mesh in its model axes (nose +Z): min x, y, z, max x, y, z. */
@@ -105,13 +119,23 @@ public final class WeaponModels {
 
         /** Full copy, opaque (launchers, spent booster). */
         public void draw(PoseStack pose, MultiBufferSource buffers, int light) {
-            draw(pose, buffers.getBuffer(SOLID), light, 1, false);
+            draw(pose, buffers, false, light, 1, false);
         }
     }
 
-    /** Render type for opaque and translucent parts (blurred propeller discs). */
-    static final RenderType SOLID = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
-    static final RenderType TRANSLUCENT = RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS);
+    /**
+     * Render type for opaque parts: {@code RenderType.entityCutoutNoCull} of the block atlas, state for state, but of our own, so that its buffer
+     * holds nothing but {@link QuadMesh#drawAlone}: other mods draw blocks and items with the game's one.
+     */
+    private static final RenderType SOLID = RenderType.create("incoming_model", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS,
+            RenderType.TRANSIENT_BUFFER_SIZE, true, false, RenderType.CompositeState.builder()
+                    .setShaderState(RenderType.RENDERTYPE_ENTITY_CUTOUT_NO_CULL_SHADER)
+                    .setTextureState(new RenderStateShard.TextureStateShard(InventoryMenu.BLOCK_ATLAS, false, false))
+                    .setTransparencyState(RenderType.NO_TRANSPARENCY).setCullState(RenderType.NO_CULL)
+                    .setLightmapState(RenderType.LIGHTMAP).setOverlayState(RenderType.OVERLAY).createCompositeState(true));
+    private static final RenderType PLAIN = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+    /** For translucent ones (blurred propeller discs, a vanishing booster). */
+    private static final RenderType TRANSLUCENT = RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS);
 
     public static void register(ModelEvent.RegisterAdditional e) {
         for (Mesh m : Mesh.values()) {
@@ -155,7 +179,7 @@ public final class WeaponModels {
 
         @Override
         public void part(Mesh mesh, PoseStack pose, boolean coarse, float alpha) {
-            mesh.draw(pose, buffers.getBuffer(mesh.translucent ? TRANSLUCENT : SOLID), light, alpha, coarse);
+            mesh.draw(pose, buffers, mesh.translucent, light, alpha, coarse);
         }
     }
 
@@ -189,6 +213,13 @@ public final class WeaponModels {
         parts.part(Mesh.DRONE_DISC, pose, p.coarse, Mth.clamp((rate - 0.6f) / 1.6f, 0, 1));
     }
 
+    /** Shahed-238: nothing on it turns; only the booster leaves it. */
+    public static void shahed238(ProjectilePose p, PoseStack pose, Parts parts) {
+        parts.part(Mesh.SHAHED_238_BODY, pose, p.coarse);
+        parts.part(Mesh.SHAHED_238_ENGINE, pose, p.coarse);
+        if (boosterAttached(p)) parts.part(Mesh.SHAHED_238_BOOSTER, pose, p.coarse);
+    }
+
     // ---------------------------------------------------------------- cruise missile
 
     /** Wing pivots: (±0.21, 0, 0.45), rotation around Y; folded wing lies backward along the body. */
@@ -211,6 +242,31 @@ public final class WeaponModels {
         pose.pushPose();
         pose.translate(0, 0.16f * (1 - intake), 0);
         parts.part(Mesh.MISSILE_INTAKE, pose, p.coarse);
+        pose.popPose();
+    }
+
+    // ---------------------------------------------------------------- Kh-101
+
+    /** Kh-101 wing pivots: (±0.24, −, 0.35), rotation around Y; folded wings lie back under the belly. */
+    private static final float KH_101_PIVOT_X = 0.24f, KH_101_PIVOT_Z = 0.35f;
+    /** How far the engine pod lowers out of the tail, blocks. */
+    private static final float KH_101_ENGINE_DROP = 0.42f;
+
+    /** Kh-101: after release the wings swing out, then the engine lowers from the tail ({@link FlightPhase#CLIMB}). */
+    public static void kh101(ProjectilePose p, PoseStack pose, Parts parts) {
+        parts.part(Mesh.KH_101_BODY, pose, p.coarse);
+        float wings = deployed(p, 6, 14);
+        for (int side = -1; side <= 1; side += 2) {
+            pose.pushPose();
+            pose.translate(side * KH_101_PIVOT_X, 0, KH_101_PIVOT_Z);
+            pose.mulPose(new Quaternionf().rotationY(side * Mth.HALF_PI * (1 - wings)));
+            pose.translate(-side * KH_101_PIVOT_X, 0, -KH_101_PIVOT_Z);
+            parts.part(side > 0 ? Mesh.KH_101_WING_L : Mesh.KH_101_WING_R, pose, p.coarse);
+            pose.popPose();
+        }
+        pose.pushPose();
+        pose.translate(0, KH_101_ENGINE_DROP * (1 - deployed(p, 20, 14)), 0);
+        parts.part(Mesh.KH_101_ENGINE, pose, p.coarse);
         pose.popPose();
     }
 

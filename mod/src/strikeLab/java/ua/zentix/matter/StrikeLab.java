@@ -44,6 +44,7 @@ public final class StrikeLab {
             case "calm" -> LabScenes.calm(set);
             case "eaves" -> LabScenes.eaves(set);
             case "sunny" -> LabScenes.sunny(out, set);
+            case "brink" -> LabScenes.brink(out, set);
             case "mirror" -> LabScenes.mirror(set);
             case "hills" -> LabScenes.hills();
             case "late" -> LabScenes.late(out, set);
@@ -51,6 +52,8 @@ public final class StrikeLab {
             case "check" -> LabScenes.check(set);
             case "seam" -> LabScenes.seam(out, set);
             case "mushroom" -> LabMushroom.run(out, set);
+            case "joined" -> LabMushroom.joined(set);
+            case "grounds" -> LabMushroom.grounds(set);
             case "same" -> LabSame.run(set);
             case "storm" -> LabMushroom.storm(out, set);
             case "film" -> LabScenes.film(out, set);

@@ -616,7 +616,8 @@ public final class DhGameTests {
     public static void farRuinsGoAheadOfBlackout(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         StrikeGameTests.gameSpeed(h);
-        ChunkPos at = farTile(h, 0, -12000);
+        // aside of the rows of platforms: back along Z a full run has its first ones 12,000 blocks behind, whole on disk
+        ChunkPos at = farTile(h, 15000, 0);
         long[] lods0 = FarLods.get(level).stats();
         boolean was = IncomingConfig.SERVER.nukeFarZone.get();
         IncomingConfig.SERVER.nukeFarZone.set(false);
@@ -708,6 +709,7 @@ public final class DhGameTests {
             DhUpdates.saved(l, chunk.getPos().x, chunk.getPos().z);
         });
         FarLods.testViewer(level, t);
+        GridGameTests.quiet(level);
         boolean[] prepared = {false};
         Runnable unwatch = NuclearGameTests.watchLog(line -> {
             if (line.startsWith("Ruins for strike #") && line.contains(" ready:")) prepared[0] = true;
@@ -733,6 +735,10 @@ public final class DhGameTests {
                     // generated was downloaded and written to disk
                     var map = level.getChunkSource().chunkMap;
                     for (ChunkPos c : area) if (map.getVisibleChunkIfPresent(c.toLong()) != null || map.pendingUnloads.containsKey(c.toLong())) return;
+                    // the outage of an earlier test's blast (600 blocks round 1 kt at this scale) asks for copies here as it spreads or ends
+                    if (!PowerGrid.get(level).outages().isEmpty()) return;
+                    NuclearStrikes.resetForTest(level);
+                    copies.clear();
                     IncomingConfig.SERVER.nukeEffectsScale.set(0.25);
                     strike[0] = events.nextId();
                     events.schedule(new NuclearEvents.ScheduledStrike(strike[0], target, 1, false, now, now + 10_000, target, java.util.Optional.empty(), true));
@@ -743,6 +749,8 @@ public final class DhGameTests {
                     det[0] = events.detonations().stream().filter(x -> x.burst().distanceTo(target) < 20).findFirst().orElse(null);
                     long[] s = w.frontLodStats(strike[0]);
                     if (det[0] != null) {
+                        h.assertTrue(IncomingConfig.SERVER.nukeEffectsScale.get() == 0.25, "the settings changed under the test (the file reread after an earlier one): effects scale "
+                                + IncomingConfig.SERVER.nukeEffectsScale.get());
                         h.assertTrue(prepared[0] && s != null && s[0] > 0 && s[12] == 0 && s[13] == 0, "copies are not ready to be detonated: "
                                 + (s == null ? "no preparation" : "collected " + s[0] + ", read " + s[12] + ", waiting to be read " + s[13]));
                         stage[0] = 2;

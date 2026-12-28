@@ -24,6 +24,8 @@ paths:
 - Speeds: game values in `WeaponSpec.Airframe` (blocks/tick at flight scale 0, blended toward real by
   `strike/FlightScale`), interceptor in `defense/InterceptorSpec`; MLRS and bombs are ballistic with drag
   (`Ballistics.GRAVITY`).
+- `DroneEntity` and `CruiseMissileEntity` each carry two weapons (Shahed-136/-238, Tomahawk/Kh-101): the weapon comes from the entity type, every number from its
+  spec. A faster airframe on the Shahed's law needs height and slow thrust in proportion (`WeaponSpec.SHAHED_238`): its dive arc is planned at cruise speed.
 - Shahed and missile have no moving-target lead; `Dive.intercept` only for the Lancet dive (Artem, 21.10).
 
 ## Flight law (`guidance/FlightController`, `docs/design/flight-control.md`)
@@ -129,5 +131,9 @@ paths:
   (`ArrivalQueueTest`). Predict from the last received position and its step: predicting from own position drifts
   hundreds of blocks below 20 TPS. First-frame rotation comes from the spawn packet (`recreateFromPacket`), or the model
   turns from south.
+- What a carrier releases in flight (B-2's bomb, spent booster) is shown on the carrier's clock and passes to its own (`Release`): a client learns of a new
+  entity at once but shows the carrier `LAG` ticks behind, so without it the bomb stands tens of blocks ahead of the nose. A new release from a moving
+  carrier sends its `Release` as entity data (defined last: recordings name entity data by order). A Flashback recording holds
+  places as the recording client drew them, seat and clock included: `ArrivalQueue.recorded` adds neither again. `ReleaseTest`, batch `release`.
 - Clients see an entity only within `min(clientTrackingRange, render distance)`; beyond it the projectile camera shows
   the telemetry map. Slow cloud generation can keep a projectile 90 blocks away off-world: not a bug.

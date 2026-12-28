@@ -545,7 +545,7 @@ ROCKET_LAUNCH_LUFS = MOTOR_LUFS - 2
 # pop and catapult use ENGINE_LUFS: the hit cannot reach ceiling without crushing (limiter at most
 # 6 dB deep), and neither exceeds Loudness.REF (≈115 dBA) where a player can stand: the catapult at a meter (~120 dBA sound
 # power: 112 dBA), the separation two meters away (~125: 111 dBA; it pops in flight, tens of meters out; LoudnessTest).
-MOTOR = {"drone.engine", "drone.engine.far", "missile.engine", "missile.engine.rear", "missile.dive", "missile.engine.far",
+MOTOR = {"drone.engine", "drone.engine.far", "shahed_238.engine", "shahed_238.engine.far", "kh_101.engine", "kh_101.engine.far", "missile.engine", "missile.engine.rear", "missile.dive", "missile.engine.far",
          "missile.whistle", "launch.booster", "booster.engine", "bomber.engine", "bomber.engine.far", "bomb.fall",
          "bomb.fall.far", "bomb.drill", "rocket.launch", "rocket.incoming", "loiter.engine", "loiter.engine.far", "loiter.dive",
          "sam.engine", "sam.launch"}
@@ -629,7 +629,7 @@ def write(name, x, event=None, subtitle=None, level=0.35):
 
 # Events whose octave spectra the sound spec needs (ua.zentix.incoming.sound.Spectra): the server computes projectile
 # audibility and the client volume from them; rebuilding a recording automatically rewrites its spectrum there.
-SPECTRA = {"drone.engine", "loiter.engine", "loiter.dive", "missile.engine", "missile.engine.rear", "bomber.engine",
+SPECTRA = {"drone.engine", "shahed_238.engine", "kh_101.engine", "loiter.engine", "loiter.dive", "missile.engine", "missile.engine.rear", "bomber.engine",
            "bomb.fall", "booster.engine", "rocket.incoming", "bomb.drill", "launch.booster", "rocket.launch",
            "loiter.launch", "booster.separate", "sam.engine", "sam.launch"}
 SPECTRA_GOT = {}
@@ -788,6 +788,33 @@ def missile():
     whistle = air(F(whine, lo=500, hi=12000), FAR_M)
     write("missile_whistle", engine(loop(whistle, 12.0), MOTOR_LUFS, "missile_whistle"), "missile.whistle",
           "subtitles.incoming.missile.whistle")
+
+
+# ================================================================ Shahed-238
+
+# Shaft speed of the PBS TJ100 class the Shahed-238's engine copies: about 60 000 rpm (est.; WeaponSpec.SHAHED_238_TURBOJET)
+SHAHED_238_SHAFT = 1000
+
+
+def shahed_238():
+    """Turbojet of the Shahed-238: synthesis (no steady CC0/CC BY recording of so small a turbojet): the shaft's whistle at
+    1 kHz with its orders over a thin tearing jet; the client raises it with RPM and Doppler. Far: the same through FAR_M air."""
+    x = syn.turbojet(8.0, SHAHED_238_SHAFT)
+    tone_at(x, SHAHED_238_SHAFT, "shahed_238_engine", lo=500, hi=3500)
+    write("shahed_238_engine", engine(x, MOTOR_LUFS, "shahed_238_engine"), "shahed_238.engine", "subtitles.incoming.shahed_238")
+    write("shahed_238_engine_far", engine(air(x, FAR_M), MOTOR_LUFS, "shahed_238_engine_far"), "shahed_238.engine.far",
+          "subtitles.incoming.shahed_238")
+
+
+# ================================================================ Kh-101
+
+def kh_101():
+    """Turbofan of the Kh-101 in the pod under its tail: synthesis, so that it is not the Tomahawk's whine from the same recordings:
+    a low droning fan (buzz-saw orders of a ~110 Hz fan shaft, est.: the TRDD-50's speeds are unpublished) over a broad soft jet.
+    Far: the same through FAR_M air."""
+    x = syn.fan_pod(8.0)
+    write("kh_101_engine", engine(x, MOTOR_LUFS, "kh_101_engine"), "kh_101.engine", "subtitles.incoming.kh_101")
+    write("kh_101_engine_far", engine(air(x, FAR_M), MOTOR_LUFS, "kh_101_engine_far"), "kh_101.engine.far", "subtitles.incoming.kh_101")
 
 
 # ================================================================ launch
@@ -1391,7 +1418,7 @@ def sonic():
 
 # ---------------------------------------------------------------- sounds.json and credits
 
-ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine", "booster.separate", "sam.engine", "sam.launch",
+ORDER = ["drone.engine", "drone.engine.far", "shahed_238.engine", "shahed_238.engine.far", "kh_101.engine", "kh_101.engine.far", "launch.booster", "booster.engine", "booster.separate", "sam.engine", "sam.launch",
          "missile.engine",
          "missile.engine.rear", "missile.dive", "missile.engine.far", "missile.whistle", "bomber.engine",
          "bomber.engine.far", "bomb.fall", "bomb.fall.far", "bomb.drill", "siren", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
@@ -1494,7 +1521,7 @@ def relevel():
 
 
 if __name__ == "__main__":
-    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, misc, sam, landing, rocket, loiter, grid,
+    PARTS = (drone, shahed_238, missile, kh_101, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, misc, sam, landing, rocket, loiter, grid,
              sonic)
     args = sys.argv[1:]
     if args == ["--measure"]:

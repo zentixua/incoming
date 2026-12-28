@@ -68,6 +68,8 @@ public final class CraterFalls {
 
     /** Blast {@code key} reaches {@code reach} from {@code centre}: open until {@link #close}. */
     void open(ServerLevel level, UUID key, Vec3 centre, double reach) {
+        // here too: over ground where nothing falls, no falling block comes to clear away the areas of earlier blasts
+        prune(level);
         zones.put(key, new Zone(Mth.floor(centre.x - reach), Mth.floor(centre.z - reach),
                 Mth.floor(centre.x + reach), Mth.floor(centre.z + reach), level.getGameTime() + OPEN_LIMIT));
     }
@@ -76,6 +78,17 @@ public final class CraterFalls {
     void close(ServerLevel level, UUID key) {
         Zone z = zones.get(key);
         if (z != null) z.until = Math.min(z.until, level.getGameTime() + GRACE);
+    }
+
+    /** Areas kept now; for tests. */
+    int areas() {
+        return zones.size();
+    }
+
+    /** For tests: a blast area is open over the column, so its falls are limited. */
+    public boolean covers(ServerLevel level, BlockPos at) {
+        for (Zone z : zones.values()) if (z.until >= level.getGameTime() && z.contains(at)) return true;
+        return false;
     }
 
     /** Blocks placed immediately without entities since world load. */

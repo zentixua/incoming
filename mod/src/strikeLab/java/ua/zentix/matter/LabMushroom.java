@@ -32,7 +32,7 @@ final class LabMushroom {
 
     /** What the scene understands. Another word is an error: one that is silently without effect was taken for a result. */
     private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes",       // the burst
-            "relief", "town", "map", "origin", "pit", "read", "view", "storm",                                                                                                                // the land, its fires
+            "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "end", "state", "states", "where", "since", "cost",
             "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define");
@@ -59,7 +59,7 @@ final class LabMushroom {
         if (set.containsKey("state")) { String[] kept = LabState.head(new File(set.get("state"))).scene().split("@"); if (kept.length < 2) throw new IllegalArgumentException("this state is of the lab before it ran the game's code: make it anew"); kept = kept[1].split(":"); ox = Integer.parseInt(kept[0]); oz = Integer.parseInt(kept[1]); burst = Double.parseDouble(kept[2]); }
         float X = (float) (x - ox), Z = (float) (z - oz);
 
-        MatterLab lab = new MatterLab(land(set, X, Z, ox, oz, base, kt, size, earth), (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine;
+        MatterLab lab = new MatterLab(land(set, X, Z, ox, oz, base, kt, size, earth), (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; lab.ends = LabScenes.f(set, "ends", 0); lab.blind = LabScenes.f(set, "blind", 0) > 0;
         e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); for (String k : new String[]{"stable", "rolls", "angle"}) if (set.containsKey(k)) System.out.println("NOT THE GAME'S: " + k + "=" + set.get(k));
         if (set.containsKey("state")) LabState.load(e, new File(set.get("state")));
         LabPlay play = new LabPlay(lab, eye); LabPlay.Air air = play.air; Matter matter = play.matter; MatterSettings m = air.settings; air.settings = new MatterSettings(m.bricks(), m.few(), LabScenes.f(set, "angle", m.angle()), m.budget());
@@ -96,7 +96,7 @@ final class LabMushroom {
             else if (set.containsKey("eye")) lab.shoot(X, up, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50));
             else if (set.containsKey("yaw")) { for (String y : set.get("yaw").split(":")) { double turn = Math.toRadians(Float.parseFloat(y)); lab.shoot(X + 6000 * (float) Math.sin(turn), base + 185, Z - 6000 * (float) Math.cos(turn), X, base + 1650, Z, 19); } }
             else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); }
-            lab.save("mushroom", 4);
+            lab.save("mushroom", 4); if (lab.ends > 0) javax.imageio.ImageIO.write(lab.sheet.get(lab.sheet.size() - 1), "png", new File(out, "edge.png"));
         }
     }
 
@@ -156,6 +156,52 @@ final class LabMushroom {
             }
         }
         lab.save("storm", 2);
+    }
+
+    /**
+     * A burst's cloud rises over its own ground whatever else gives its matter meanwhile at another height, a wall that falls or a charge: the air drawn into its stem is the same, step by step, as with nothing beside it.
+     * What is beside it is next to nothing, 300 m off, over ground {@code high=} m from the burst's, from second {@code from=} on.
+     */
+    static void grounds(Map<String, String> set) throws Exception {
+        LabPlay play = null; List<double[]> alone = new ArrayList<>(); boolean good = true; float from = LabScenes.f(set, "from", .8f), end = LabScenes.f(set, "end", 1.2f); set.putIfAbsent("size", ".1"); set.putIfAbsent("kt", "15"); set.putIfAbsent("seed", "5");
+        for (float high : new float[]{0, LabScenes.f(set, "high", 40)}) {
+            Detonated of = burst(set); Detonation d = of.d(); int base = (int) d.groundY(); MatterLab lab = new MatterLab(land(set, 0, 0, 0, 0, base, d.yieldKt(), d.scale(), of.earth()), (int) LabScenes.f(set, "slots", 192), new File(".")); Vec3 eye = new Vec3(0, base + 30, -400);
+            play = play == null ? new LabPlay(lab, eye) : new LabPlay(lab, eye, play.matter, play.air); LabPlay now = play; now.air.wind(new Wind(d.windDir(), d.windSpeed()));
+            of.give((s, at, ground, seed, kept) -> now.matter.add(s, at, ground, 0, seed), () -> 1, a -> a, () -> false);
+            if (high != 0) now.at(from, () -> now.matter.add(MatterSource.of(List.of(Emitter.steady(Amounts.matter(0, 1e-3, 0, 0), 0, 60, ua.zentix.matter.source.Shape.ball(0, 0, 0, 2), Dust.EARTH, 0, 1))), new Vec3(300, base + 5, 0), base + high, from, 7));
+            now.begin(0, 0, 0); double most = 0, off = 0; int k = 0;
+            for (float t = 0; t < end - 1e-3; k++) {
+                t += now.step(); ua.zentix.matter.source.Shape c = of.cap().apply(t); double r = c.radius() * .5, up = rises(lab.engine, c.x(), base, base + c.y() - .5 * c.height(), c.z(), r);
+                if (high == 0) alone.add(new double[]{t, up}); else { double was = alone.get(k)[1]; most = Math.max(most, Math.abs(was)); if (Math.abs(up - was) > Math.abs(off)) off = up - was; }
+                if (LabScenes.f(set, "log", 0) > 0) System.out.printf(Locale.ROOT, "%.2f s, beside it %+.0f m: the stem's air rises at %.2f m/s, ground %.0f%n", t, high, up, lab.engine.law.ground);
+            }
+            if (high != 0) { boolean fine = Math.abs(off) < .02 * most; good &= fine; System.out.printf(Locale.ROOT, "%s: beside it something over ground %+.0f m, the air under the cloud %+.2f m/s off at most, of %.2f%n", fine ? "grounds" : "FAILED grounds", high, off, most); }
+            now.matter.reset();
+        }
+        if (!good) System.exit(1);
+    }
+
+    /**
+     * A player who joins {@code late=} s after a small burst: its cloud is there whole in the frame after its past is done, and a wall that the wave breaks only then does not begin that past again (that makes a new engine, which the lab has no blocks for: it ends in an error).
+     */
+    static void joined(Map<String, String> set) throws Exception {
+        float late = LabScenes.f(set, "late", 4); set.putIfAbsent("size", ".1"); Detonated of = burst(set); Detonation d = of.d(); int base = (int) d.groundY();
+        MatterLab lab = new MatterLab(land(set, 0, 0, 0, 0, base, d.yieldKt(), d.scale(), of.earth()), (int) LabScenes.f(set, "slots", 64), new File(".")); LabPlay play = new LabPlay(lab, new Vec3(0, base + 30, -400)); Matter matter = play.matter; play.air.wind(new Wind(d.windDir(), d.windSpeed()));
+        of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed), () -> 1, a -> a, () -> false); play.join(late);
+        play.to(late + .025); boolean unseen = matter.past() && matter.shown == 0;
+        matter.add(MatterSource.of(List.of(Emitter.steady(Amounts.matter(0, 1, 0, 0), late + .1, late + 1, ua.zentix.matter.source.Shape.ball(0, 0, 0, 2), Dust.EARTH, 0, 1))), new Vec3(300, base + 5, 0), base, 0, 7);
+        play.to(late + .075); boolean good = unseen && matter.engine == lab.engine && !matter.past() && matter.shown == 1;
+        System.out.printf(Locale.ROOT, "%s: %.2f s after the join %.0f %% of the cloud is shown, the engine is %.2f s old, %s%n", good ? "joined" : "FAILED joined", .075, 100 * matter.shown, lab.engine.time(), matter.engine == lab.engine ? "its past was run once" : "its past began again"); if (!good) System.exit(1);
+    }
+
+    /** The mean speed up of the air in an upright column, m/s, over the cells no finer one holds. */
+    private static double rises(MatterEngine e, double x, double low, double high, double z, double r) {
+        java.nio.FloatBuffer u = volume(e.u); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; double sum = 0, all = 0;
+        for (Brick b : e.grid.at) if (b != null) for (int k = 0; k < 16; k++) for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) {
+            double c = MatterGrid.ACROSS[b.level], up = MatterGrid.UP[b.level], y = (b.y * 16 + j) * up; if (y < low || y > high || Math.hypot((b.x * 16 + i + .5) * c - x, (b.z * 16 + k + .5) * c - z) > r || held(b, i, j, k)) continue;
+            sum += c * c * up * u.get(4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + k + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + j + 1) * w + b.slot % e.ax * MatterEngine.PAD + i + 1) + 1); all += c * c * up;
+        }
+        return all == 0 ? 0 : sum / all;
     }
 
     /** A height map: a square of big-endian shorts, 16 m apart, its middle at 0 0; sea bed beyond it. */

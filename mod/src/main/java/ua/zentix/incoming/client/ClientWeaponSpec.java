@@ -285,6 +285,20 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
      */
     static final Motor DRONE_ENGINE = breathing("drone piston", 0.07, WeaponSpec.DRONE_PISTON.fuelFlow(), 50, 1_000, 1.35, 1e-3, 1.35, 43.5e6, 0.13);
     /**
+     * Kh-101 cruise turbofan ({@link WeaponSpec#KH_101_TURBOFAN}): mixed exhaust ~680 K (est.); kerosene-class T-10 fuel: 1.1 kg
+     * water per kg and 42.5 MJ/kg, soot ~0.03 g/kg (est.); efficiency 0.23 (2.44 kN × 200 m/s against fuel heat).
+     */
+    static final Motor KH_101_SUSTAINER = breathing("kh-101 turbofan", WeaponSpec.KH_101_TURBOFAN.airflow(),
+            WeaponSpec.KH_101_TURBOFAN.fuelFlow(), WeaponSpec.KH_101_TURBOFAN.jet(), 680, 1.38, 3e-5, 1.1, 42.5e6, 0.23);
+    /** Shahed-238 booster ({@link WeaponSpec#SHAHED_238_BOOSTER}): the Shahed-136's propellant ({@link #DRONE_BOOSTER}). */
+    static final Motor SHAHED_238_BOOSTER = solid("shahed-238 booster", WeaponSpec.SHAHED_238_BOOSTER, 3_000, 1.15, 0.027, 0, Smoke.ALUMINA, alumina(0.10), COMPOSITE_CO, COMPOSITE_H2, 0.09);
+    /**
+     * Shahed-238 turbojet ({@link WeaponSpec#SHAHED_238_TURBOJET}): undiluted exhaust ~950 K (est., small turbojets 900–1000 K);
+     * kerosene: 1.25 kg water per kg and 43.2 MJ/kg, soot ~0.05 g/kg (est.); efficiency 0.12 (1250 N × 153 m/s against fuel heat).
+     */
+    static final Motor SHAHED_238_JET = breathing("shahed-238 turbojet", WeaponSpec.SHAHED_238_TURBOJET.airflow(),
+            WeaponSpec.SHAHED_238_TURBOJET.fuelFlow(), WeaponSpec.SHAHED_238_TURBOJET.jet(), 950, 1.35, 5e-5, 1.25, 43.2e6, 0.12);
+    /**
      * Each of the B-2's four F118-GE-100 engines ({@link WeaponSpec#BOMBER_TURBOFANS}: static thrust, cruise fuel flow):
      * at cruise altitude ~60 kg/s exhaust at ~450 m/s and ~700 K (est.) (air is four times less dense than at
      * ground level, so flow and jet speed are below the static spec); kerosene: 1.25 kg water per kg and 43.2 MJ/kg
@@ -333,9 +347,16 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
      */
     private static final FarLook DRONE_FAR = new FarLook(3.6, 3.6, 0x3C3E42, null, Stage.burning(DRONE_BOOSTER, true, 2),
             new Stage(DRONE_ENGINE, false, null), null);
+    /** Shahed-238: 3.5 m, span 3; delta wing ~5 m² and body Ø 0.5. The booster's smoke is its trail, the turbojet leaves none in cruise. */
+    private static final FarLook SHAHED_238_FAR = new FarLook(3.6, 3.9, 0x1E1F22, null, Stage.burning(SHAHED_238_BOOSTER, true, 2),
+            new Stage(SHAHED_238_JET, false, null), null);
     /** Tomahawk: 5.9 m, with booster 6.2, Ø 0.52, span 2.7; the booster's smoke is its trail, the turbofan leaves none in cruise. */
     private static final FarLook MISSILE_FAR = new FarLook(6.2, 3.1, 0x6E7276, null, Stage.burning(MISSILE_BOOSTER, true, 2),
             new Stage(MISSILE_SUSTAINER, false, null), null);
+
+    /** Kh-101: 7.45 m, body 0.74 wide, span 3; air-launched without a booster, the turbofan leaves no trail in cruise. */
+    private static final FarLook KH_101_FAR = new FarLook(7.5, 4.9, 0x5E656B, null, new Stage(KH_101_SUSTAINER, false, null),
+            new Stage(KH_101_SUSTAINER, false, null), null);
 
     /** B-2: span 52 m, wing planform 478 m²; each of four engines leaves a contrail when conditions allow. */
     private static final FarLook BOMBER_FAR = new FarLook(52, 250, 0x2E3034, null, Stage.NONE, Stage.burning(BOMBER_ENGINE, false, 4), null);
@@ -346,7 +367,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
     private static final FarLook ICBM_FAR = new FarLook(18.3, 24, 0xD8D6D0, null, ICBM_BURN, ICBM_BURN, null);
     /**
      * Grad rocket: 2.9 m, Ø 0.12; ignition in the tube, trail from the front opening; no fire after burnout. Trail
-     * follows the real burn path (~650 m, {@code Article.burnPath}) at any flight speed: at game speed it is laid
+     * follows the real burn path (680 m, {@code Article.burnPath}) at any flight speed: at game speed it is laid
      * even after the plume ends, not physical.
      */
     private static final FarLook ROCKET_FAR = new FarLook(2.9, 0.28, 0x4E5446, new Stage(ROCKET_MOTOR, false, null),
@@ -360,6 +381,12 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
             null, BoosterVoice.SOLID, LaunchCue.BOOSTER, true,
             new SpentBooster(() -> WeaponModels.Mesh.DRONE_BOOSTER, 0.1f, 0.29f, 1.22f), Explosive.TNT, Loudness.Law.QUARTER);
 
+    public static final ClientWeaponSpec SHAHED_238 = new ClientWeaponSpec(
+            new ClientAirframe(WeaponModels::shahed238, List.of(EngineSound.Layer.SHAHED_238_NEAR, EngineSound.Layer.SHAHED_238_FAR, EngineSound.Layer.BOOSTER),
+                    List.of(new At(0, 0.02, -1.75)), new At(0, -0.36, -1.9), 0.6f, SHAHED_238_FAR),
+            null, BoosterVoice.SOLID, LaunchCue.BOOSTER, true,
+            new SpentBooster(() -> WeaponModels.Mesh.SHAHED_238_BOOSTER, 0.1f, 0.36f, 1.17f), Explosive.TNT, Loudness.Law.QUARTER);
+
     public static final ClientWeaponSpec MISSILE = new ClientWeaponSpec(
             new ClientAirframe(WeaponModels::missile, List.of(EngineSound.Layer.MISSILE_FRONT, EngineSound.Layer.MISSILE_REAR, EngineSound.Layer.MISSILE_DIVE,
                     EngineSound.Layer.MISSILE_FAR, EngineSound.Layer.MISSILE_WHISTLE, EngineSound.Layer.BOMB_NEAR,
@@ -367,6 +394,11 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
                     List.of(new At(0, 0, -3.2)), new At(0, 0, -3.45), 0.8f, MISSILE_FAR),
             null, BoosterVoice.SOLID_LOW, LaunchCue.BOOSTER_LOW, true,
             new SpentBooster(() -> WeaponModels.Mesh.MISSILE_BOOSTER, 0.24f, 0, 3.15f), Explosive.RDX, Loudness.Law.QUARTER);
+
+    public static final ClientWeaponSpec KH_101 = new ClientWeaponSpec(
+            new ClientAirframe(WeaponModels::kh101, List.of(EngineSound.Layer.KH_101_NEAR, EngineSound.Layer.KH_101_FAR, EngineSound.Layer.BOMB_NEAR,
+                    EngineSound.Layer.BOMB_FAR), List.of(new At(0, -0.52, -2.95)), null, 0, KH_101_FAR),
+            null, BoosterVoice.NONE, LaunchCue.NONE, false, null, Explosive.RDX, Loudness.Law.QUARTER);
 
     public static final ClientWeaponSpec BUNKER = new ClientWeaponSpec(
             new ClientAirframe(WeaponModels::bomber, List.of(EngineSound.Layer.BOMBER_NEAR, EngineSound.Layer.BOMBER_FAR),
@@ -396,7 +428,9 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
     public static ClientWeaponSpec of(WeaponType weapon) {
         return switch (weapon) {
             case DRONE -> DRONE;
+            case SHAHED_238 -> SHAHED_238;
             case MISSILE -> MISSILE;
+            case KH_101 -> KH_101;
             case BUNKER -> BUNKER;
             case NUKE -> NUKE;
             case ROCKET -> ROCKET;

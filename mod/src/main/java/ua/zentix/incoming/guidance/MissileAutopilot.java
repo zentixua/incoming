@@ -13,7 +13,7 @@ import ua.zentix.incoming.strike.WeaponSpec;
  * (behind a hill, quarry floor), the missile does not dive but keeps climbing until clear ({@link Autopilot.Sightline}). Launcher start, target, nuclear airburst, and flight
  * step belong to the entity; here only control commands ({@link Craft}).
  */
-public class MissileAutopilot {
+public class MissileAutopilot implements Pilot {
     /** During climb after booster, at least this many blocks above terrain ahead. */
     private static final double CLIMB_ABOVE_RELIEF = 25;
 
@@ -46,11 +46,13 @@ public class MissileAutopilot {
      * The decisions of this approach (reapproach latch, sightline, arrival angle): an off-world flight goes on as a copy
      * made from the save at every edge of ticking chunks ({@code VirtualFlights.park}).
      */
+    @Override
     public void save(CompoundTag tag) {
         Autopilot.saveApproach(tag, reapproach, sight);
         if (!Double.isNaN(arrival)) tag.putDouble("arrival", arrival);
     }
 
+    @Override
     public void load(CompoundTag tag) {
         Autopilot.loadApproach(tag, reapproach, sight);
         arrival = tag.contains("arrival") ? tag.getDouble("arrival") : Double.NaN;
@@ -99,6 +101,7 @@ public class MissileAutopilot {
      * @param nav heading destination: waypoint or target
      * @param finalLeg route complete: final leg toward target
      */
+    @Override
     public void fly(Craft c, Vec3 aim, Vec3 nav, boolean finalLeg) {
         Bearing b = Bearing.of(c.position(), aim);
         Bearing n = Bearing.of(c.position(), nav);
@@ -177,6 +180,16 @@ public class MissileAutopilot {
         double turn = c.speed() * c.flight().forward().horizontalDistance() * off / cruiseTurn.ticks();
         double left = Math.max(e.accel() * Autopilot.PULL_SHARE, Math.sqrt(Math.max(0, e.accel() * e.accel() - turn * turn)));
         return new WeaponSpec.Envelope(left, e.roll(), e.lag(), e.jerk(), e.steering(), e.floor());
+    }
+
+    @Override
+    public Pilot overLevelGround() {
+        return new MissileAutopilot(air) {
+            @Override
+            double terrain(Craft c, Vec3 aim, Vec3 nav, Autopilot.Turn turn, boolean finalLeg) {
+                return aim.y;
+            }
+        };
     }
 
     /** Terrain height to account for now ({@link Autopilot.ReliefSensor}); a forecast flies over level ground ({@link MissileForecast}). */

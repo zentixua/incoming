@@ -56,6 +56,13 @@ import java.util.UUID;
  */
 public class BunkerBusterEntity extends StrikeProjectile {
     private static final EntityDataAccessor<Vector3f> DATA_ENTRY = SynchedEntityData.defineId(BunkerBusterEntity.class, EntityDataSerializers.VECTOR3);
+    /** How it left the B-2, for clients ({@link Release}); empty — not from a carrier in the world. Last: replays name entity data by its order. */
+    private static final EntityDataAccessor<CompoundTag> DATA_RELEASE = SynchedEntityData.defineId(BunkerBusterEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    /**
+     * From where the server puts a dropped bomb ({@link BombDrop#DROP_BELOW}) up to the open bay: the bomb's centre 1.4 blocks below the
+     * B-2's, against the belly between the open doors (the model's belly at 0.93, the bomb's radius 0.4). Presentation.
+     */
+    private static final Vec3 BAY = new Vec3(0, BombDrop.DROP_BELOW - 1.4, 0);
     /** Void sensor arms after this many meters of solid medium behind the bomb (as before: 4 blocks). */
     public static final double SENSOR_SOLID = 4;
     /** A softer medium (S at least this value) does not arm the void sensor ({@link #arms}). */
@@ -116,7 +123,7 @@ public class BunkerBusterEntity extends StrikeProjectile {
     }
 
     @Override
-    protected boolean acceptsRetarget() {
+    public boolean acceptsRetarget() {
         return false;
     }
 
@@ -145,6 +152,29 @@ public class BunkerBusterEntity extends StrikeProjectile {
         // 1, 12 km) the bomb travels ~16 km to the point; spec range covers a fall from game altitude.
         setMission(Mission.of(Math.max(airframe().range(), pos.distanceTo(surface) * Mission.PATH_MARGIN)));
         setPhase(FlightPhase.TERMINAL);
+        flying(velocity);
+    }
+
+    /** Dropped by {@code carrier}, which has yet to make this tick's step ({@link #drop} before): shown leaving its bay. */
+    void leaves(StrikeProjectile carrier) {
+        entityData.set(DATA_RELEASE, new Release(carrier.getId(), position(), carrier.position(), getDeltaMovement(), BAY).save());
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (DATA_RELEASE.equals(key) && level().isClientSide) showRelease(entityData.get(DATA_RELEASE));
+    }
+
+    /**
+     * A falling bomb is a tick behind the B-2 that dropped it: it was put where the B-2 stood before that tick's step. Seen from
+     * afar, by positions of one moment, it leaves the bay too and passes to its own place as the near one does ({@link Release}).
+     */
+    @Override
+    public Vec3 seenPosition() {
+        if (flightPhase() != FlightPhase.TERMINAL) return position();
+        double ticks = phaseAge();
+        return position().add(velocity().scale(1 - Release.own(ticks))).add(Release.offset(BAY, ticks));
     }
 
     @Override
@@ -454,6 +484,7 @@ public class BunkerBusterEntity extends StrikeProjectile {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_ENTRY, new Vector3f());
+        builder.define(DATA_RELEASE, new CompoundTag());
     }
 
     @Override

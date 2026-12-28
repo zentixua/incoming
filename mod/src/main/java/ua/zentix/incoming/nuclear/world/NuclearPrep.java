@@ -3,8 +3,8 @@ package ua.zentix.incoming.nuclear.world;
 import ua.zentix.base.api.WorkClock;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
-import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongRBTreeSet;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -106,12 +106,23 @@ public final class NuclearPrep {
     /** Concurrent disk reads and estimated memory per read (parsed city chunk tens of KB). */
     static final int READS = 64;
     static final long READ_BYTES = 96L << 10;
+    /**
+     * Chunks past the heavy zone marked as never planned from disk: windows of its edge read {@link RuinPlanner#REACH} beyond it,
+     * and those snapshots go once all within the same reach of them is settled.
+     */
+    private static final int EDGE = 2 * RuinPlanner.REACH;
+    /** Windows the read-ahead looks through per tick: a zone mostly not generated has few to read, thousands to pass. */
+    private static final int LOOKS = 256;
+    /** Windows of given-up chunks ({@link Prep#left}) being read at once. */
+    private static final int LEFT_WINDOWS = 4;
     /** Allowed detonation-location difference from plan, blocks. */
     private static final double SAME_PLACE = 8;
 
     /** For {@link #heapTight}: previous heap sample number and consecutive above-limit samples. */
     private long lastMeasured;
     private int heapStrikes;
+    /** Chunks without a snapshot in the window last looked through ({@link #window}). */
+    private final LongArrayList missing = new LongArrayList();
 
     private enum TileState { SCAN, SKIP, WAIT, LOADING, READY }
 
@@ -219,7 +230,7 @@ public final class NuclearPrep {
         /** Zone report being counted, last finished one. */
         @Nullable
         Tally tally, lastTally;
-        /** Chunks beyond heavy-zone edge within {@link RuinPlanner#REACH}: no prebuilt plans. */
+        /** Chunks beyond heavy-zone edge within {@link #EDGE}: no prebuilt plans from disk. */
         long[] edge = new long[0];
         List<Tile> tiles = new ArrayList<>();
         /** Squares needing chunk result (own chunk or neighbor ring). */
@@ -256,17 +267,27 @@ public final class NuclearPrep {
         /** In-flight disk reads (submitted, result not yet parsed) and background results. */
         final LongOpenHashSet reading = new LongOpenHashSet();
         final RuinInbox<DiskShots.Read> reads;
-        /** Chunks absent as fully generated disk chunks: no preplans for them/neighbors. */
-        final LongOpenHashSet unreadable = new LongOpenHashSet();
-        /** Unread reasons ({@link DiskShots.Read#skip} before colon), for “ready” line. */
+        /**
+         * Chunks absent as fully generated disk chunks, with the reason ({@link DiskShots.Read#skip} before colon): no preplans for
+         * them/neighbors, until one is loaded or saved ({@link #arrived}).
+         */
+        final Long2ObjectOpenHashMap<String> unreadable = new Long2ObjectOpenHashMap<>();
+        /** Chunks loaded or saved while being read: a read that found nothing is out of date. */
+        final LongOpenHashSet outdated = new LongOpenHashSet();
+        /** {@link #unreadable} by reason, for “ready” line. */
         final Object2IntOpenHashMap<String> unreadWhy = new Object2IntOpenHashMap<>();
         /** {@link #order} cursors: submitted window reads and plans. */
         int nextRead, nextFar;
         /**
-         * Zone chunks the near preparation gave up ({@link #toDisk}): {@link #nextFar} may have passed them as its own.
-         * Planned from disk after {@link #order}.
+         * Zone chunks the near preparation gave up ({@link #toDisk}) or whose window has become whole ({@link #arrived}), nearest
+         * first: {@link #nextFar} may have passed them. Planned from disk in their place of the wave's order.
          */
-        final LongLinkedOpenHashSet left = new LongLinkedOpenHashSet();
+        final LongRBTreeSet left = new LongRBTreeSet((a, b) -> {
+            int byDistance = Double.compare(distance(a), distance(b));
+            return byDistance != 0 ? byDistance : Long.compare(a, b);
+        });
+        /** Chunks whose turn has come and whose windows are kept for it ({@link RuinContext#awaitWindow}). */
+        final LongOpenHashSet awaited = new LongOpenHashSet();
         /** Radius of {@link #order}, blocks; negative until the layout is there. */
         double zoneRadius = -1;
         /** Chunks whose disk-snapshot plans background threads build. */
@@ -297,20 +318,77 @@ public final class NuclearPrep {
             this.reads = new RuinInbox<>(accounting, READ_BYTES);
         }
 
+        double distance(long chunk) {
+            return horizontal(new ChunkPos(chunk), geometry);
+        }
+
         /** The near preparation gives this chunk up: it, or a neighbour, has left memory. */
         void toDisk(long chunk) {
-            if (detonation < 0 && !plans.containsKey(chunk) && horizontal(new ChunkPos(chunk), geometry) <= zoneRadius) left.add(chunk);
+            if (detonation >= 0 || ruins == null || zoneRadius < 0 || plans.containsKey(chunk)) return;
+            if (distance(chunk) > zoneRadius) {
+                // no plans from disk out there: snapshots round it wait for it no more. Past the ruins' reach none ever did, and
+                // every chunk the world unloads during a flight comes here
+                if (ScarQueue.inRange(new ChunkPos(chunk), geometry)) ruins.noPlan(chunk);
+                return;
+            }
+            if (ruins.planAgain(chunk)) farSkipped--;
+            left.add(chunk);
+        }
+
+        /** The chunk has a plan, or one in work, or will be planned on the spot. */
+        boolean settled(long chunk) {
+            return plans.containsKey(chunk) || ruins.running(chunk) || ruins.failed(chunk) || ruins.doneAt(chunk) >= 0;
+        }
+
+        /** The chunk's ruins will be built on the spot after the wave: the snapshots around it wait for it no more. */
+        void unplanned(long chunk) {
+            if (ruins.noPlan(chunk) && distance(chunk) <= zoneRadius) farSkipped++;
+        }
+
+        void unread(long chunk, String why) {
+            if (unreadable.put(chunk, why) == null) unreadWhy.addTo(why, 1);
+        }
+
+        /**
+         * The chunk is in memory now, or goes to disk with its blocks final. If it could not be read before, the windows skipped for it get
+         * another turn: one for each load or save, so a broken chunk is not read endlessly.
+         */
+        void arrived(long chunk) {
+            if (detonation >= 0 || ruins == null) return;
+            if (reading.contains(chunk)) outdated.add(chunk);
+            String why = unreadable.remove(chunk);
+            if (why == null) return;
+            if (unreadWhy.addTo(why, -1) == 1) unreadWhy.removeInt(why);
+            for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
+                for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) {
+                    long c = ChunkPos.asLong(ChunkPos.getX(chunk) + dx, ChunkPos.getZ(chunk) + dz);
+                    if (distance(c) > zoneRadius || !ruins.planAgain(c)) continue;
+                    farSkipped--;
+                    left.add(c);
+                }
+            }
+        }
+
+        /** The chunk's turn has come and it waits: its window's snapshots stay. */
+        void await(long chunk) {
+            awaited.add(chunk);
+            ruins.awaitWindow(chunk);
+        }
+
+        /** The chunk's turn is over. */
+        void passed(long chunk) {
+            if (awaited.remove(chunk)) ruins.abandonWindow(chunk);
+        }
+
+        /** No more plans from disk: no window is kept for them. */
+        void awaitNothing() {
+            for (long c : awaited) ruins.abandonWindow(c);
+            awaited.clear();
         }
 
         /** No zone chunk still waits to be submitted from disk. */
         boolean farSubmitted() {
             return nextFar >= order.length && left.isEmpty();
-        }
-
-        /** The chunk just looked at is done with: the next of {@link #order}, then of {@link #left}. */
-        void farPassed() {
-            if (nextFar < order.length) nextFar++;
-            else left.removeFirstLong();
         }
     }
 
@@ -345,7 +423,9 @@ public final class NuclearPrep {
     /** Chunk unloaded: background plan unnecessary. */
     void forget(long chunk) {
         for (Prep p : preps) {
-            if (p.submitted.rem(chunk)) p.toDisk(chunk);
+            p.submitted.rem(chunk);
+            // the disk cursor passes a chunk in memory as the near preparation's, which looks for new ones every REFRESH ticks only
+            p.toDisk(chunk);
             // before detonation preparation ruins outside NuclearWorld: preparation removes task itself
             if (p.ruins != null && p.detonation < 0) p.ruins.forget(chunk);
             p.considered.remove(chunk);
@@ -529,6 +609,8 @@ public final class NuclearPrep {
             if (p.considered.contains(c.toLong()) || horizontal(c, d) > radius || NuclearTickets.inMemory(level, c.toLong()) == null) continue;
             p.considered.add(c.toLong());
             p.everInMemory.add(c.toLong());
+            // past the heavy zone only chunks in memory get plans: this one is expected again
+            if (p.zoneRadius >= 0 && horizontal(c, d) > p.zoneRadius) p.ruins.planAgain(c.toLong());
             fresh.add(c.toLong());
         }
         if (fresh.isEmpty()) return;
@@ -554,8 +636,13 @@ public final class NuclearPrep {
         for (int i = 0; i < p.submitted.size() && clock.canStart() && shared.canStart(); ) {
             long c = p.submitted.getLong(i);
             if (!p.ruins.done(c)) {
-                if (!p.ruins.running(c)) p.submitted.removeLong(i); // task removed (chunk unloaded)
-                else i++;
+                if (p.ruins.running(c)) {
+                    i++;
+                    continue;
+                }
+                // task removed: chunk unloaded, or its plan hung
+                p.submitted.removeLong(i);
+                if (p.ruins.failed(c)) p.unplanned(c);
                 continue;
             }
             p.submitted.removeLong(i);
@@ -569,9 +656,12 @@ public final class NuclearPrep {
                     p.nearPlans++;
                 } else if (p.ruins.running(c)) {
                     p.submitted.add(c); // chunk reloaded: rebuild plan
+                } else {
+                    p.unplanned(c);
                 }
             } catch (RuntimeException e) {
                 Incoming.LOG.error("Pre-built ruins: plan for chunk {} failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+                if (!p.settled(c)) p.unplanned(c);
             } finally {
                 clock.record(shared.end(c0));
             }
@@ -583,6 +673,7 @@ public final class NuclearPrep {
         p.plans.put(c, plan);
         if (p.plans.bytes() + RuinWorkers.bufferBytes(level.getHeight()) > PLANS_CAP && !p.capped) {
             p.capped = true;
+            p.awaitNothing();
             Incoming.LOG.warn("Ruins for strike #{}: finished plans take {} MB — no more ruins are pre-built (plans {}, heavy zone chunks {})",
                     p.strike, p.plans.bytes() >> 20, p.plans.size(), p.order.length);
         }
@@ -599,23 +690,23 @@ public final class NuclearPrep {
         if (p.format == null) {
             p.format = DiskShots.Format.of(level);
             // no preplans beyond heavy-zone edge: neighbor snapshots do not await them
-            for (long k : p.edge) p.ruins.markNoPlan(k);
+            for (long k : p.edge) if (!p.considered.contains(k)) p.ruins.markNoPlan(k);
         }
         // disk results: snapshots into ruins (states into property table), one work unit per chunk
         for (DiskShots.Read r; clock.canStart() && shared.canStart() && (r = p.reads.poll()) != null; ) {
             long c = r.pos().toLong();
             p.reading.remove(c);
+            boolean outdated = p.outdated.remove(c);
             long c0 = shared.begin();
             try {
                 if (r.skip() != null) {
-                    p.unreadable.add(c);
-                    p.unreadWhy.addTo(r.skip().split(":", 2)[0], 1);
-                } else {
+                    if (!outdated) p.unread(c, r.skip().split(":", 2)[0]);
+                } else if (p.ruins.wanted(c)) {
                     p.ruins.putDisk(level, r);
                     p.diskShots++;
                 }
             } catch (RuntimeException e) {
-                p.unreadable.add(c);
+                p.unread(c, "snapshot failed");
                 Incoming.LOG.error("Pre-built ruins: snapshot of chunk {} from disk failed", r.pos(), e);
             } finally {
                 clock.record(shared.end(c0));
@@ -629,7 +720,11 @@ public final class NuclearPrep {
                 continue;
             }
             p.farRunning.removeLong(i);
-            if (!p.ruins.done(c)) continue; // collected elsewhere (ruin queue) or task abandoned
+            if (!p.ruins.done(c)) {
+                // collected elsewhere (ruin queue) or task abandoned
+                if (p.ruins.failed(c)) p.unplanned(c);
+                continue;
+            }
             long c0 = shared.begin();
             try {
                 RuinPlan plan = p.ruins.collect(new ChunkPos(c));
@@ -637,81 +732,124 @@ public final class NuclearPrep {
                     keep(level, p, c, plan);
                     p.farPlans++;
                     p.lods.offer(c);
+                } else {
+                    p.unplanned(c);
                 }
             } catch (RuntimeException e) {
                 Incoming.LOG.error("Pre-built ruins: plan for chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+                if (!p.settled(c)) p.unplanned(c);
             } finally {
                 clock.record(shared.end(c0));
             }
         }
-        // window read-ahead in wave order
-        int slots = READS - p.reading.size();
-        while (p.nextRead < p.order.length && slots > 0 && memory(level) + READ_BYTES <= PLANS_CAP) {
+        if (p.capped) return;
+        // window read-ahead in wave order; what the plans' cursor has passed needs no reading
+        p.nextRead = Math.max(p.nextRead, p.nextFar);
+        for (int looks = clock.canStart() && shared.canStart() ? LOOKS : READS; looks > 0 && p.nextRead < p.order.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
+            // a window that will be skipped is not read: nobody would take its snapshots
             long c = p.order[p.nextRead];
-            boolean all = true;
-            for (int dx = -RuinPlanner.REACH; all && dx <= RuinPlanner.REACH; dx++) {
-                for (int dz = -RuinPlanner.REACH; all && dz <= RuinPlanner.REACH; dz++) {
-                    long k = ChunkPos.asLong(ChunkPos.getX(c) + dx, ChunkPos.getZ(c) + dz);
-                    if (p.reading.contains(k) || p.unreadable.contains(k) || p.ruins.shotAvailable(level, k)) continue;
-                    if (slots == 0 || memory(level) + READ_BYTES > PLANS_CAP) {
-                        all = false;
-                        continue;
-                    }
-                    slots--;
-                    p.reading.add(k);
-                    DiskShots.read(p.format, new ChunkPos(k), RuinWorkers.Priority.FAR).thenAccept(p.reads.expect());
-                }
-            }
-            if (!all) break;
+            if (!p.settled(c) && window(level, p, c) && !read(level, p, false)) break;
             p.nextRead++;
         }
-        // plans in wave order: ready window goes to background threads; pending reads stop cursor
-        while (!p.farSubmitted() && !p.capped && clock.canStart() && shared.canStart()) {
-            boolean again = p.nextFar >= p.order.length;
-            long c = again ? p.left.firstLong() : p.order[p.nextFar];
-            if (p.plans.containsKey(c) || p.ruins.running(c) || p.ruins.failed(c) || p.ruins.doneAt(c) >= 0 || readyChunk(level, c) != null) {
-                // ready, building, or in-memory chunk with neighbors, preplanned by near preparation
-                p.farPassed();
+        // plans in wave order: a ready window goes to background threads, a pending one stops the cursor. Chunks given up
+        // by the near preparation go when the wave's order comes to them; the order does not wait for their reads
+        int waiting = 0;
+        for (var it = p.left.iterator(); it.hasNext() && waiting < LEFT_WINDOWS && !p.capped && clock.canStart() && shared.canStart(); ) {
+            long c = it.nextLong();
+            if (p.nextFar < p.order.length && p.distance(c) > p.distance(p.order[p.nextFar])) break;
+            Step step = plan(level, p, c, true, waiting == 0, shared);
+            if (step == Step.BUSY) return;
+            if (step == Step.READING) {
+                waiting++;
                 continue;
             }
-            int missing = 0;
-            boolean skip = false;
-            for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
-                for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) {
-                    long k = ChunkPos.asLong(ChunkPos.getX(c) + dx, ChunkPos.getZ(c) + dz);
-                    if (p.unreadable.contains(k) && !p.ruins.shotAvailable(level, k)) skip = true;
-                    else if (!p.ruins.shotAvailable(level, k)) {
-                        missing++;
-                        // the read-ahead has passed this window, but a snapshot is gone: the chunk was in memory then and
-                        // has left it since, or the property table was reset. Nothing else would read it, and the cursor
-                        // would wait for good, its read-ahead holding the memory cap; so this one window ignores the cap
-                        if ((again || p.nextFar < p.nextRead) && p.reading.add(k)) {
-                            DiskShots.read(p.format, new ChunkPos(k), RuinWorkers.Priority.FAR).thenAccept(p.reads.expect());
-                        }
-                    }
-                }
+            it.remove();
+            p.passed(c);
+        }
+        while (p.nextFar < p.order.length && !p.capped && clock.canStart() && shared.canStart()) {
+            long c = p.order[p.nextFar];
+            // the read-ahead has passed this window, but a snapshot is gone: the chunk was in memory then and has left it since, or
+            // the property table was reset. Nothing else would read it, and the cursor would wait for good, its read-ahead
+            // holding the memory cap; so this one window ignores the cap
+            boolean passed = p.nextFar < p.nextRead;
+            if (plan(level, p, c, passed, passed, shared) != Step.PASSED) break;
+            p.nextFar++;
+            p.passed(c);
+        }
+    }
+
+    /** What became of a zone chunk's turn: done with it, its window is being read, or the threads take no more now. */
+    private enum Step { PASSED, READING, BUSY }
+
+    /**
+     * A zone chunk's turn: its plan goes to background threads once its window is there.
+     *
+     * @param reads whether what the window lacks is read here (else the read-ahead does it)
+     * @param must  those reads ignore the read and memory limits
+     */
+    private Step plan(ServerLevel level, Prep p, long c, boolean reads, boolean must, WorkClock shared) {
+        // ready, building, or in-memory chunk with neighbors, preplanned by near preparation
+        if (p.ruins.failed(c)) {
+            // given back meanwhile ({@link Prep#toDisk}, {@link Prep#arrived}); still built on the spot
+            p.unplanned(c);
+            return Step.PASSED;
+        }
+        if (p.settled(c) || readyChunk(level, c) != null) return Step.PASSED;
+        if (!window(level, p, c)) {
+            // cannot read entire window: chunk ruins after wave
+            p.unplanned(c);
+            return Step.PASSED;
+        }
+        if (!missing.isEmpty()) {
+            p.await(c);
+            if (reads) read(level, p, must);
+            return Step.READING;
+        }
+        // after detonation reserve half pool for ruin queue: player chunks before distant rings
+        if (!RuinWorkers.admit(RuinWorkers.Priority.FAR) || p.detonation >= 0 && RuinWorkers.inFlight() >= RuinWorkers.capacity() / 2) {
+            p.await(c);
+            return Step.BUSY;
+        }
+        long c0 = shared.begin();
+        try {
+            if (!p.ruins.submitDisk(level, new ChunkPos(c))) {
+                p.await(c);
+                return Step.BUSY;
             }
-            if (skip) {
-                // cannot read entire window: chunk ruins after wave
-                if (!again) p.farSkipped++;
-                p.ruins.noPlan(c);
-                p.farPassed();
-                continue;
-            }
-            // after detonation reserve half pool for ruin queue: player chunks before distant rings
-            if (missing > 0 || !RuinWorkers.admit(RuinWorkers.Priority.FAR) || p.detonation >= 0 && RuinWorkers.inFlight() >= RuinWorkers.capacity() / 2) break;
-            long c0 = shared.begin();
-            try {
-                if (!p.ruins.submitDisk(level, new ChunkPos(c))) break;
-                p.farRunning.add(c);
-                p.farPassed();
-            } catch (RuntimeException e) {
-                p.farPassed();
-                Incoming.LOG.error("Pre-built ruins: snapshots of chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
-            } finally {
-                clock.record(shared.end(c0));
+            p.farRunning.add(c);
+        } catch (RuntimeException e) {
+            Incoming.LOG.error("Pre-built ruins: snapshots of chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+            p.unplanned(c);
+        } finally {
+            clock.record(shared.end(c0));
+        }
+        return Step.PASSED;
+    }
+
+    /** Looks through a chunk's window: false if it cannot be whole, else {@link #missing} has the chunks without a snapshot. */
+    private boolean window(ServerLevel level, Prep p, long c) {
+        missing.clear();
+        for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
+            for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) {
+                long k = ChunkPos.asLong(ChunkPos.getX(c) + dx, ChunkPos.getZ(c) + dz);
+                if (p.ruins.shotAvailable(level, k)) continue;
+                if (p.unreadable.containsKey(k)) return false;
+                missing.add(k);
             }
         }
+        return true;
+    }
+
+    /** Starts disk reads of {@link #missing}, within the limits unless {@code must}; whether all are started. */
+    private boolean read(ServerLevel level, Prep p, boolean must) {
+        for (int i = 0; i < missing.size(); i++) {
+            long k = missing.getLong(i);
+            if (p.reading.contains(k)) continue;
+            if (!must && (p.reading.size() >= READS || memory(level) + READ_BYTES > PLANS_CAP)) return false;
+            p.reading.add(k);
+            DiskShots.read(p.format, new ChunkPos(k), RuinWorkers.Priority.FAR).thenAccept(p.reads.expect());
+        }
+        return true;
     }
 
     /**
@@ -762,7 +900,15 @@ public final class NuclearPrep {
 
     /** Chunk loaded: front LOD copy unnecessary, world supplies ruins/LODs. */
     void loaded(long chunk) {
-        for (Prep p : preps) p.lods.loaded(chunk);
+        for (Prep p : preps) {
+            p.lods.loaded(chunk);
+            p.arrived(chunk);
+        }
+    }
+
+    /** Chunk saved with its blocks final: it can be read from disk. */
+    void arrived(long chunk) {
+        for (Prep p : preps) p.arrived(chunk);
     }
 
     /** For tests: strike {@code strike} preparation front LOD copies ({@link FrontLods#stats}); null without preparation. */
@@ -834,6 +980,7 @@ public final class NuclearPrep {
                 }
             } catch (RuntimeException e) {
                 Incoming.LOG.error("Pre-built ruins: snapshots of chunk {} failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+                p.unplanned(c);
             } finally {
                 clock.record(shared.end(c0));
             }
@@ -867,12 +1014,14 @@ public final class NuclearPrep {
     /** Zone chunks by distance, outside edge, load squares by distance; world-free background work. */
     private static Layout layout(Detonation d) {
         double radius = heavyRadius(d) + 16;
-        int cx = Mth.floor(d.burst().x) >> 4, cz = Mth.floor(d.burst().z) >> 4, r = Mth.ceil(radius / 16) + 1;
-        LongArrayList in = new LongArrayList();
+        int cx = Mth.floor(d.burst().x) >> 4, cz = Mth.floor(d.burst().z) >> 4, r = Mth.ceil(radius / 16) + 1 + EDGE;
+        LongArrayList in = new LongArrayList(), edge = new LongArrayList();
         for (int x = cx - r; x <= cx + r; x++) {
             for (int z = cz - r; z <= cz + r; z++) {
                 ChunkPos c = new ChunkPos(x, z);
-                if (horizontal(c, d) <= radius) in.add(c.toLong());
+                double at = horizontal(c, d);
+                if (at <= radius) in.add(c.toLong());
+                else if (at <= radius + EDGE * 16 * Mth.SQRT_OF_TWO) edge.add(c.toLong());
             }
         }
         // by distance: keys computed once (distance in sort comparator costs tens of ms for 15 thousand chunks)
@@ -880,15 +1029,6 @@ public final class NuclearPrep {
         long[] keyed = new long[order.length];
         for (int i = 0; i < order.length; i++) keyed[i] = (long) (horizontal(new ChunkPos(order[i]), d) * 16) << 20 | i;
         java.util.Arrays.sort(keyed);
-        LongOpenHashSet zone = new LongOpenHashSet(order), edge = new LongOpenHashSet();
-        for (long c : order) {
-            for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
-                for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) {
-                    long k = ChunkPos.asLong(ChunkPos.getX(c) + dx, ChunkPos.getZ(c) + dz);
-                    if (!zone.contains(k)) edge.add(k);
-                }
-            }
-        }
         Layout l = new Layout(new long[order.length], edge.toLongArray(), new ArrayList<>(), new Long2ObjectOpenHashMap<>(), new LongArrayList());
         for (int i = 0; i < order.length; i++) l.order[i] = order[(int) (keyed[i] & 0xFFFFF)];
         LongOpenHashSet seen = new LongOpenHashSet();
@@ -1168,7 +1308,7 @@ public final class NuclearPrep {
                     t.late++;
                     t.lateSum += at - wave;
                     t.lateMax = Math.max(t.lateMax, at - wave);
-                } else if (p.unreadable.contains(c)) {
+                } else if (p.unreadable.containsKey(c)) {
                     t.unreadable++;
                 } else {
                     t.none++;
@@ -1256,6 +1396,7 @@ public final class NuclearPrep {
         Incoming.LOG.warn("Ruins for strike #{}: heap after GC {} of {} MB — no more ruins are pre-built (plans {}, heavy zone chunks {})",
                 p.strike, HeapWatch.get().live() >> 20, rt.maxMemory() >> 20, p.plans.size(), p.order.length);
         p.heapStop = true;
+        p.awaitNothing();
     }
 
     /** Chunk if it and radius-{@link RuinPlanner#REACH} neighbors ready (ruins read them). */
@@ -1433,6 +1574,8 @@ public final class NuclearPrep {
         }
         p.reads.invalidate();
         p.reading.clear();
+        p.outdated.clear();
+        p.awaitNothing();
         p.plans.clear();
     }
 

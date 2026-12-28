@@ -29,7 +29,7 @@ public final class ClaimQuestion extends Explosion implements ClaimAsk {
 
     private ClaimQuestion(ServerLevel level, Cause cause, @Nullable Player asker, @Nullable Entity by, Vec3 at) {
         super(level, asker != null ? asker : by, level.damageSources().source(asker == null ? DamageTypes.EXPLOSION : DamageTypes.PLAYER_EXPLOSION, asker != null ? asker : by), null, at.x, at.y, at.z,
-                0, false, BlockInteraction.DESTROY_WITH_DECAY, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION, SoundEvents.GENERIC_EXPLODE);
+                0, false, BlockInteraction.KEEP, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION, SoundEvents.GENERIC_EXPLODE);
         this.cause = cause;
     }
 

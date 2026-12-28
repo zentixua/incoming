@@ -222,6 +222,8 @@ final class RuinContext {
     /** Same, parse read neighbors at ruin-pool {@code priority}. */
     int requestWindow(ServerLevel level, ChunkPos pos, RuinWorkers.Priority priority) {
         pendingWindows.add(pos.toLong());
+        // preparation may have given the chunk up (it left memory in flight): a neighbor's plan would drop this window's snapshots
+        planAgain(pos.toLong());
         // read results limited to window per call: server thread builds disk snapshot; while paused, background
         // reads continue, accumulating unlimited results, rest taken by subsequent windows. Only this thread takes them:
         // peeked chunk same as later polled chunk
@@ -256,13 +258,38 @@ final class RuinContext {
     /**
      * Chunk will have no plan (preparation: beyond heavy-zone edge or not from disk); neighbors release snapshots without awaiting its plan.
      * If later planned (post-wave ruin queue), snapshots retaken.
+     *
+     * @return whether a plan was still expected
      */
-    void noPlan(long chunk) {
-        if (planned.add(chunk)) {
-            ChunkPos pos = new ChunkPos(chunk);
-            forget(pos, 1, this::plannedOrNever, k -> blasts.remove(key(k)));
-            forget(pos, RuinPlanner.REACH, this::plannedOrNever, this::dropShot);
+    boolean noPlan(long chunk) {
+        boolean expected = planned.add(chunk);
+        ChunkPos pos = new ChunkPos(chunk);
+        // also when it was given up before: a second try has taken the window's snapshots anew
+        forget(pos, 1, this::plannedOrNever, k -> blasts.remove(key(k)));
+        forget(pos, RuinPlanner.REACH, this::plannedOrNever, this::dropShot);
+        return expected;
+    }
+
+    /** Takes {@link #noPlan} back: the chunk may have a plan after all, and its window's snapshots wait for it. False if nothing to take back. */
+    boolean planAgain(long chunk) {
+        return !doneAt.containsKey(chunk) && !stood.contains(chunk) && planned.remove(chunk);
+    }
+
+    /** Some plan still to come reads this chunk's snapshot; no one would ever drop the snapshot of any other. */
+    boolean wanted(long chunk) {
+        int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
+        for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
+            for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) {
+                long k = ChunkPos.asLong(x + dx, z + dz);
+                if (pendingWindows.contains(k) || !plannedOrNever(k)) return true;
+            }
         }
+        return false;
+    }
+
+    /** The chunk's plan waits for its window: {@link #trimShots} leaves the window's snapshots, until {@link #abandonWindow} or the plan. */
+    void awaitWindow(long chunk) {
+        pendingWindows.add(chunk);
     }
 
     /** Like {@link #noPlan} before surrounding snapshots exist (nothing to release). */
@@ -719,6 +746,13 @@ final class RuinContext {
     void jamForTest(int n) {
         for (int i = 0; i < n; i++)
             tasks.put(ChunkPos.asLong(1_000_000 + i, 1_000_000), new Task(java.util.concurrent.CompletableFuture.completedFuture(null), 0, now, RuinWorkers.Priority.NEAR));
+    }
+
+    /** For tests: the chunk's background plan ends with an exception. */
+    void failForTest(long chunk) {
+        Task t = tasks.get(chunk);
+        t.future.cancel(false);
+        tasks.put(chunk, new Task(java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("test: the plan fails")), t.chunkId, t.since, t.priority));
     }
 
     /** Chunk has running or ready background plan. */

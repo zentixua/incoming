@@ -122,6 +122,9 @@ neoForge {
             gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', 'zentix_effects'
             systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
+            // tests by name and how often each: lab/Repeats.java
+            systemProperty 'lab.only', (project.findProperty('partsOnly') ?: '').toString()
+            systemProperty 'lab.repeat', (project.findProperty('partsRepeat') ?: '1').toString()
         }
         // cost of falls in the game loop: lab/Bench.java
         partsServer {
@@ -162,12 +165,20 @@ neoForge {
         }
     }
 }
-// -PwithSable: GameTests with Sable's craft; without it they pass over them
+// -PwithSable: GameTests with Sable's craft; without it they pass over them. -PwithLithium: beside its own lines of sight
 configurations { partsTestMods { transitive = false } }
-if (project.hasProperty('withSable')) dependencies.add('partsTestMods', "maven.modrinth:${rootProject.otherMods.sable}")
-tasks.register('partsTestMods', Sync) {
-    from configurations.partsTestMods
-    into 'run/gametest/mods'
+[withSable: 'sable', withLithium: 'lithium'].each { flag, mod ->
+    if (project.hasProperty(flag)) dependencies.add('partsTestMods', "maven.modrinth:${rootProject.otherMods[mod]}")
+}
+// not a Sync task: with nothing to copy Gradle skips one, and the jar of the last run with a mod would stay
+tasks.register('partsTestMods') {
+    dependsOn configurations.partsTestMods
+    doLast {
+        project.sync {
+            from configurations.partsTestMods
+            into 'run/gametest/mods'
+        }
+    }
 }
 tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }
 // a new world each time, as in mod/build.gradle

@@ -50,11 +50,18 @@ import java.util.function.Supplier;
  * @param payload second flight entity: carrier-released bomb; null if absent
  * @param munition item launch deducts from shooter inventory ({@link Munitions})
  * @param ascent thrust/mass rocket-stage boost (ICBM); null if absent
+ * @param decoys flares dropped near the target against interceptors; null if absent
  */
 public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo salvo, Warhead warhead,
                          Launch launch, Route route, Tracking tracking, @Nullable LauncherRack rack,
                          Blast blast, boolean penetrates, float confirmPitch, Airframe airframe, @Nullable Airframe payload,
-                         Munition munition, @Nullable Ascent ascent) {
+                         Munition munition, @Nullable Ascent ascent, @Nullable Decoys decoys) {
+    /** Weapon without decoys. */
+    public WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo salvo, Warhead warhead, Launch launch, Route route, Tracking tracking,
+                      @Nullable LauncherRack rack, Blast blast, boolean penetrates, float confirmPitch, Airframe airframe, @Nullable Airframe payload,
+                      Munition munition, @Nullable Ascent ascent) {
+        this(siren, sirenSeconds, salvo, warhead, launch, route, tracking, rack, blast, penetrates, confirmPitch, airframe, payload, munition, ascent, null);
+    }
 
     /** How weapon launches. */
     public enum Launch {
@@ -172,6 +179,25 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public record Munition(Supplier<? extends Item> item, int rounds) {
         static Munition single(Supplier<? extends Item> item) {
             return new Munition(item, 1);
+        }
+    }
+
+    /**
+     * Decoy flares (game rule, not physical: neither seekers nor flares are modelled). While the weapon is between {@code from} and
+     * {@code to} blocks of its target it drops a pair of flares every {@code gap} ticks, and an interceptor that comes within
+     * {@code lure} blocks of it then goes for a flare instead; each weapon fools this way {@code fooled} interceptors, the next
+     * one is not fooled. No die roll, as everywhere in air defense ({@code defense.Interceptor}).
+     *
+     * @param from horizontal distance to the target where dropping starts, blocks
+     * @param to where it ends, blocks
+     * @param gap ticks between pairs
+     * @param lure distance within which a flare draws an interceptor away, blocks
+     * @param fooled interceptors one weapon fools
+     */
+    public record Decoys(double from, double to, int gap, double lure, int fooled) {
+        /** Flares are dropped at {@code horizontal} blocks from the target. */
+        public boolean dropping(double horizontal) {
+            return horizontal <= from && horizontal >= to;
         }
     }
 
@@ -485,6 +511,17 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             double delay = v * (cruise.delay(cruise.accel()) + cruise.lag() * ua.zentix.incoming.guidance.FlightController.PATH);
             return delay + r * Math.sin(gamma) + climb + commitX;
         }
+
+        /**
+         * Its time to impact is its autopilot flown ahead ({@code guidance.MissileForecast}), not the route's straight legs at cruise: a
+         * pop-up attacker, or a turn circle of the size of a route leg (Shahed-238), where one more loop doubles the flight.
+         */
+        public boolean flownAhead() {
+            return impactAngle > 0 || handling != null && handling.loiter() == null && handling.bombing() == null && handling.radius(gameCruise) > LEG;
+        }
+
+        /** Turn radius from which straight legs misjudge a flight, blocks: a route's final leg begins at 300 (Shahed-136). */
+        private static final double LEG = 300;
 
         /** Terrain sensor reach on world flight scale, blocks: {@link #reliefSeconds} at cruise. */
         public double reliefLookahead() {
@@ -918,7 +955,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * Launcher standoff without nearby shooter at {@code x}, blocks. Guided weapons cover same time, growing with
      * cruise. Unguided rack rocket (Grad) scales launch rail exit speed (spec cruise is launch rail exit speed):
      * place rack at its trajectory range for rack angle/speed ({@link #reach}), in same proportion to game
-     * standoff; at 1, real 683 m/s launch rail exit, like 9M22U at ~20 km.
+     * standoff; at 1, real 680 m/s launch rail exit, like 9M22U at ~20 km.
      */
     public double standoff(double x) {
         if (x == 0) return route.gameStandoff();
@@ -982,8 +1019,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     }
 
     /**
-     * Tank contents from article cruise engine: turbofan missile uses JP-10, piston propeller Shahed gasoline; no
-     * impact fuel means none.
+     * Tank contents from article cruise engine: a jet's kerosene or JP-10 ({@code JP10}: one burning law for both), piston
+     * propeller Shahed gasoline; no impact fuel means none.
      */
     public ua.zentix.incoming.nuclear.model.FuelPool.Fuel fuel() {
         Article a = striker().article();
@@ -1064,6 +1101,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public static final Article.Turbofan MISSILE_TURBOFAN = new Article.Turbofan(1, 3100, 6.1, 510, 3100 / Article.G * 0.683 / 3600);
 
     /**
+     * Kh-101 cruise turbofan TRDD-50A: 450 kgf = 4.41 kN (Wikipedia “Kh-101”); air flow and consumption are unpublished:
+     * (est.) 9.2 kg/s at ~480 m/s jet; 0.71 kg/(kgf·h) of the 2.44 kN that hold 200 m/s, 0.049 kg/s.
+     */
+    public static final Article.Turbofan KH_101_TURBOFAN = new Article.Turbofan(1, 4413, 9.2, 480, 2440 / Article.G * 0.71 / 3600);
+
+    /**
      * Tomahawk Atlantic Research Mk 106 booster: 26.7 kN for 12 s (designation-systems.net, “Raytheon BGM-109
      * Tomahawk”); exhaust ~2350 m/s (est.) (composite propellant ~240 s specific impulse), 136 kg propellant; the
      * whole booster ~270 kg (est.) (1.6 t with vs 1.3 t without, Wikipedia “Tomahawk (missile)”).
@@ -1077,11 +1120,11 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public static final Article.Turbofan BOMBER_TURBOFANS = new Article.Turbofan(4, 77_000, 135, 570, 0.25);
 
     /**
-     * Grad 9M22U motor: burn time, impulse, and propellant are unpublished. (est.) 20 kg propellant (66.6 → 46.6
-     * kg; modern replacement EDePro G-2000 uses 27 kg composite, 62.5 kN·s over 2.7 s), exhaust 2000 m/s (690 m/s
-     * burnout per Tsiolkovsky requires at least 1930; double-base 200–230 s), burn 1.9 s (1.5–2.5), giving 21 kN.
+     * Grad 9M22U motor: 20.45 kg of double-base propellant, 39.7 kN·s in 2.0 s (EDePro, "MLRS G-2000 122mm" data sheet,
+     * column 9M22U/M-21OF, https://www.edepro.com/pdf/G_2000_datasheet-1.pdf; the same mass and impulse in Yugoimport's
+     * "122 mm, GRAD 20 km GPS guidance"): 19.85 kN, exhaust 1941 m/s.
      */
-    public static final Article.SolidMotor ROCKET_MOTOR = new Article.SolidMotor(20 / 1.9 * 2000, 2000, 1.9, 0);
+    public static final Article.SolidMotor ROCKET_MOTOR = new Article.SolidMotor(39_700 / 2.0, 39_700 / 20.45, 2, 0);
 
     /**
      * Lancet-3: electric two-blade pusher motor; power is unpublished. (est.) drag at 110 km/h ~0.5 kW, shaft
@@ -1089,6 +1132,19 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * supplies power, so there is no fuel flow.
      */
     public static final Article.Propeller LOITER_MOTOR = new Article.Propeller(800, 9000, 2, 0.65, 0);
+
+    /**
+     * Shahed-238 turbojet: Tolou-10/13, an unlicensed copy of the PBS TJ100/TJ150 (CSIS Missile Threat, "Shahed-238";
+     * Russian builds use a Telefly JT80, unpublished). TJ100: 1250 N, at most 128 kg/h of kerosene (PBS brochure, PBS
+     * TJ100 listing); air flow is unpublished: (est.) 2.0 kg/s at ~620 m/s jet (thrust = flow × jet, no bypass).
+     */
+    public static final Article.Turbofan SHAHED_238_TURBOJET = new Article.Turbofan(1, 1250, 2.0, 620, 128.0 / 3600);
+
+    /**
+     * Shahed-238 booster: a solid booster on a stationary rail (CSIS Missile Threat), otherwise unpublished; the Shahed-136's
+     * ({@link #DRONE_BOOSTER}) grown with the launch mass (est.): 6.2 kN for the same 2.5 s, whole booster ~22 kg.
+     */
+    public static final Article.SolidMotor SHAHED_238_BOOSTER = new Article.SolidMotor(6200, 2100, 2.5, 22);
 
     /** Minuteman III first-stage boost ({@link Ascent}; values/sources in {@link #NUKE}). */
     static final Ascent ICBM_ASCENT = new Ascent(903_700, 36_030, 20_780, 61, 60, 85);
@@ -1154,6 +1210,16 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             new Article.Envelope(51.4, 105, 2000), new Article.Impact(99, 60), new Article.Charge(50, 40, 10, 0.4, CONTACT_FUZE, DRONE_NOSE, false), 30, null);
 
     /**
+     * Shahed-238: length 3.5 m, span 3 m, 250–370 kg at launch, up to 600 km/h, ceiling 9 km, payload 50 kg (CSIS Missile
+     * Threat, "Shahed-238"); taken 300 kg, dry 225 kg (est.), cruise 550 km/h = 153 m/s (Ukrainian intelligence for the
+     * Tolou engine: 550–600), route at 3 km (est.). Body Ø ~0.5 m (est., from photographs). CdA 0.087 m² (est.): full
+     * thrust holds the cruise at sea level. Dive (est.) with the engine idling: weight alone against drag, vertical
+     * 235 m/s, 60° 219 m/s. Warhead: the Shahed-136's 50 kg ({@link #DRONE_ARTICLE}). Impact fuel (est.) 40 kg.
+     */
+    static final Article SHAHED_238_ARTICLE = new Article(225, 300, 3.5, 0.5, 3, 0.087, SHAHED_238_TURBOJET, SHAHED_238_BOOSTER,
+            new Article.Envelope(153, 235, 3000), new Article.Impact(219, 60), new Article.Charge(50, 40, 10, 0.4, CONTACT_FUZE, DRONE_NOSE, false), 40, null);
+
+    /**
      * BGM-109 Tomahawk Block IV: 1.3 t without booster, 5.56 m, Ø 0.52 m, span 2.67 m, M0.74 ≈ 250 m/s (880
      * km/h), terrain-hugging 30–50 m (Wikipedia “Tomahawk (missile)”, designation-systems.net). Fuel (TH-dimer
      * like JP-10) unpublished; (est.) ~385 kg (1600 km × 0.060 kg/s ÷ 250 m/s). CdA 0.078 m² (est.) (3.1 kN
@@ -1165,6 +1231,22 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      */
     static final Article MISSILE_ARTICLE = new Article(925, 1310, 5.56, 0.52, 2.67, 0.078, MISSILE_TURBOFAN, MISSILE_BOOSTER,
             new Article.Envelope(250, 250, 40), new Article.Impact(250, 45), new Article.Charge(150, 120, 190, 0.5, CONTACT_FUZE, MISSILE_NOSE, false), 275, null);
+
+    /**
+     * Kh-101 nose tip to the front of its charge, m (est.): the guidance section fills the longer nose ahead of the warhead, as in
+     * the Tomahawk ({@link #MISSILE_NOSE}).
+     */
+    static final double KH_101_NOSE = 1.5;
+
+    /**
+     * Kh-101: 2.2–2.4 t, length 7.45 m, cruise 700–720 km/h = 200 m/s, at most 970 km/h = 269 m/s, 30–70 m above the ground,
+     * range ~3500 km, warhead 400 kg (Wikipedia “Kh-101”), body 0.74 m wide (Znanie.wiki “Х-101”: 74 cm); span ~3 m (est.,
+     * from photographs). Fuel ~1000 kg (est.: 3500 km at {@link #KH_101_TURBOFAN} needs ~860). CdA 0.10 m² (est.): full thrust holds
+     * the top speed. Explosive fraction unpublished: (est.) 200 kg × 1.25 = 250 kg TNT, casing 200 kg of Ø ~0.6 m. Impact (est.) 45° at
+     * top speed; impact fuel (est.) 400 kg.
+     */
+    static final Article KH_101_ARTICLE = new Article(1400, 2400, 7.45, 0.74, 3, 0.0995, KH_101_TURBOFAN, null,
+            new Article.Envelope(200, 269, 50), new Article.Impact(269, 45), new Article.Charge(250, 200, 200, 0.6, CONTACT_FUZE, KH_101_NOSE, false), 400, null);
 
     /**
      * B-2 Spirit: empty 71.7 t, takeoff up to 170.6 t, length 21 m, height 5.2 m, span 52.4 m, cruise M0.85 (~250
@@ -1204,12 +1286,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Grad 9M22U: 66.6 kg, 2.87 m, 122 mm, range 5–20.38 km, ~690 m/s (Wikipedia “BM-21 Grad”); motor {@link
      * #ROCKET_MOTOR}. Subsonic CdA (est.) 0.0034 m² (C<sub>d</sub> 0.29); with {@link Article#machFactor} curve,
-     * maximum range 20.4 km at 53°, burnout 683 m/s, flight 77 s, apogee 7.2 km, impact 337 m/s at 62° ({@code
-     * WeaponSpecTest}). Warhead 18.4 kg, including 6.4 kg explosive (Wikipedia, Russian “Grad (MLRS)”); TNT
+     * maximum range 20.1 km at 53°, burnout 680 m/s, flight 76 s, apogee 7.0 km, impact 335 m/s at 62° ({@code
+     * WeaponSpecTest}; the motor's data sheet: 20 km, 690.6 m/s, 76 s, 7.1 km). Warhead 18.4 kg, including 6.4 kg explosive (Wikipedia, Russian “Grad (MLRS)”); TNT
      * equals explosive mass (as before), casing 12 kg, Ø 122 mm caliber.
      */
-    static final Article ROCKET_ARTICLE = new Article(46.6, 66.6, 2.87, 0.122, 0.122, 0.0034, null, ROCKET_MOTOR,
-            new Article.Envelope(683, 683, 0), new Article.Impact(337, 62), new Article.Charge(6.4, 6.4, 12, 0.122, CONTACT_FUZE, ROCKET_NOSE, true), 0, null);
+    static final Article ROCKET_ARTICLE = new Article(46.15, 66.6, 2.87, 0.122, 0.122, 0.0034, null, ROCKET_MOTOR,
+            new Article.Envelope(680, 680, 0), new Article.Impact(335, 62), new Article.Charge(6.4, 6.4, 12, 0.122, CONTACT_FUZE, ROCKET_NOSE, true), 0, null);
 
     /**
      * Lancet-3: 12 kg, warhead 3 kg, 80–110 km/h, dive up to ~300 km/h from 600–800 m (Wikipedia “ZALA Lancet”,
@@ -1296,6 +1378,37 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             new Noise.Body(MISSILE_ARTICLE.diameter(), MISSILE_ARTICLE.length(), MISSILE_ARTICLE.real().cruise(), Spectra.BOMB_FALL,
                     MISSILE_ARTICLE.span(), MISSILE_WING_AREA), Double.NaN, Double.NaN, 125);
 
+    /**
+     * Kh-101 ({@link #KH_101_TURBOFAN}): level from the small-turbofan reference like the Tomahawk's ({@link #MISSILE_NOISE}), by thrust;
+     * its own recording: the low droning of an open fan pod under the tail, not the Tomahawk's whine. Full thrust holds its real top speed.
+     */
+    static final Noise KH_101_NOISE = new Noise(
+            new Noise.Jet(KH_101_TURBOFAN.thrust(), KH_101_TURBOFAN.jet(), KH_101_TURBOFAN.count(), 0.55, 50, KH_101_ARTICLE.real().dive(),
+                    Noise.fromMeasured(JET_REF_DBA, Spectra.KH_101_ENGINE, new Propagation.Path(JET_REF_M, JET_REF_M, JET_REF_MIC, Propagation.MEADOW,
+                            Propagation.Weather.NOON)) + 10 * Math.log10(KH_101_TURBOFAN.thrust() / JET_REF_THRUST) - 15 * Math.log10(JET_REF_SHARE),
+                    Spectra.KH_101_ENGINE),
+            null,
+            new Noise.Body(KH_101_ARTICLE.diameter(), KH_101_ARTICLE.length(), KH_101_ARTICLE.real().cruise(), Spectra.BOMB_FALL,
+                    KH_101_ARTICLE.span(), 3 * 0.35), Double.NaN, Double.NaN, Double.NaN);
+
+    /** Shahed-238 launcher start (game, not physical): the Shahed-136's with a stronger booster ({@link #SHAHED_238_BOOSTER}). */
+    static final LaunchProfile SHAHED_238_LAUNCH = new LaunchProfile(8, 38, 0.1, 8, -11);
+
+    /**
+     * Shahed-238 ({@link #SHAHED_238_TURBOJET}): idle 0.45, spools up over 3 s of the climb (est.): the whistle rises with it.
+     * Level from the small-turbofan reference as for the Tomahawk ({@link #JET_REF_DBA}), scaled by mechanical jet power
+     * (thrust × jet speed: no bypass air slows and hides the jet, so per newton it is louder). Full thrust holds its real
+     * top speed, 600 km/h. Body from {@link #SHAHED_238_ARTICLE}.
+     */
+    static final Noise SHAHED_238_NOISE = new Noise(
+            new Noise.Jet(SHAHED_238_TURBOJET.thrust(), SHAHED_238_TURBOJET.jet(), SHAHED_238_TURBOJET.count(), 0.45, 60, 600 / 3.6,
+                    Noise.fromMeasured(JET_REF_DBA, Spectra.SHAHED_238_ENGINE, new Propagation.Path(JET_REF_M, JET_REF_M, JET_REF_MIC, Propagation.MEADOW,
+                            Propagation.Weather.NOON)) + 10 * Math.log10(SHAHED_238_TURBOJET.thrust() * SHAHED_238_TURBOJET.jet() / (JET_REF_THRUST * MISSILE_TURBOFAN.jet()))
+                            - 15 * Math.log10(JET_REF_SHARE),
+                    Spectra.SHAHED_238_ENGINE),
+            new Noise.Rocket(SHAHED_238_BOOSTER.thrust(), SHAHED_238_BOOSTER.exhaust(), Spectra.BOOSTER_ENGINE, ThrustCurve.of(SHAHED_238_LAUNCH, SHAHED_238_BOOSTER)),
+            new Noise.Body(SHAHED_238_ARTICLE.diameter(), SHAHED_238_ARTICLE.length(), SHAHED_238_ARTICLE.real().cruise(), Spectra.BOMB_FALL), Double.NaN, Double.NaN, 125);
+
     /** B-2 ({@link #BOMBER_TURBOFANS}): static thrust, upper estimate (engines shielded at altitude). */
     static final Noise BOMBER_NOISE = new Noise(new Noise.Jet(BOMBER_TURBOFANS.thrust(), BOMBER_TURBOFANS.jet(), BOMBER_TURBOFANS.count(), 0.55, 50,
             BOMBER_ARTICLE.real().cruise(), Double.NaN, Spectra.BOMBER_ENGINE), null, null, Double.NaN, Double.NaN, Double.NaN);
@@ -1340,6 +1453,16 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * {@link Handling#TRADE}), acceleration capped at 0.057 blocks/tick².
      */
     static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 0.5, 190, 0.15, 25, 15, 12, 0.057, 0.05);
+
+    /**
+     * Shahed-238: the Shahed-136's delta, strengthened for its speed (est.: no load factor is published): 4 g sustained, so at
+     * three times the speed it still turns 4.5 times wider (~575 blocks); 14 g in the dive (game value, not physical); roll,
+     * response and load onset of the Shahed-136 ({@link #DRONE_HANDLING}). It climbs at up to 10° and pushes down to a quarter of its
+     * weight in lift (est.): levelling off at this speed takes a wide arc, and from the Shahed-136's 15° at half its weight it overshot
+     * its height by 120 blocks. The turbojet adds up to 0.08 blocks/tick² (game, not physical): it gathers speed over some three seconds
+     * of the climb, and slowly enough in a dive that the arc planned at cruise speed still holds.
+     */
+    static final Handling SHAHED_238_HANDLING = new Handling(4, 14, Steering.BANK, 0.25, 190, 0.15, 25, 10, 12, 0.08, 0.05);
 
     /**
      * Cruise missile: 4.5 g sustained, 10 g in the dive (chosen game values: no load factor of a Tomahawk or Kh-101 is
@@ -1409,6 +1532,22 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             null, Munition.single(() -> ModItems.SHAHED.get()), null);
 
     /**
+     * Shahed-238 jet drone ({@link #SHAHED_238_ARTICLE}). Game: 150 m/s (7.5 blocks/tick, near real 153), three times the
+     * Shahed-136, so a SAM has a third of the time; cruise 135 blocks above launch and target (not physical), three times
+     * the Shahed-136's as its speed is: the dive's wide arc then keeps the same seconds to find a clear line; dive to 8.5 blocks/tick (not physical). The last 480 blocks fly in
+     * the world, as the cruise missile's do. Flight time is the fast weapons' setting ({@code missile_flight_time}). Same
+     * rack, warhead, guidance error and camera guidance as the Shahed-136. Salvo wave ({@link Lanes}, game, not
+     * physical): ±64 blocks, entry over 300, convergence over the final leg.
+     */
+    public static final WeaponSpec SHAHED_238 = new WeaponSpec(WeaponType.SirenKind.AIR_RAID, 15, Salvo.gaps(20, 40).inLanes(64, 300, 600), Warhead.CONVENTIONAL,
+            Launch.GUIDED,
+            new Route(() -> IncomingConfig.SERVER.missileFlightTime, 1300, 0, 3, 30_000), Tracking.CAMERA, LauncherRack.DRONE, Blast.DRONE, false, 0.6f,
+            new Airframe(() -> ModEntities.SHAHED_238.get(), 7.5, 8.5, SHAHED_238_HANDLING, 135, 20, 3.2, 1.75, 12, 900 * 7.5, 6.3,
+                    SHAHED_238_LAUNCH, 480, 0,
+                    SHAHED_238_NOISE, new Signature(1.0, true), SHAHED_238_ARTICLE, null),
+            null, Munition.single(() -> ModItems.SHAHED_238.get()), null);
+
+    /**
      * Cruise missile arrival angle, degrees below the horizon (chosen game value: no Tomahawk terminal dive angle is
      * published; a pop-up and dive is its terminal manoeuvre): a building whose top is seen from the aim at up to this
      * angle does not take the hit.
@@ -1435,6 +1574,23 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
                     MISSILE_LAUNCH, 512, MISSILE_IMPACT,
                     MISSILE_NOISE, new Signature(0.7, true), MISSILE_ARTICLE, null),
             null, Munition.single(() -> ModItems.CRUISE_MISSILE.get()), null);
+
+    /**
+     * Kh-101 air-launched cruise missile ({@link #KH_101_ARTICLE}). Game (not physical): the Tomahawk's speeds, turns and attack ({@link
+     * #MISSILE}, {@link #MISSILE_HANDLING}: 160 m/s, pop-up, dive at 200 m/s), 16 blocks above the terrain. No launcher: a
+     * carrier nobody sees releases it beyond the loaded world ({@code entity.CruiseMissileEntity#RELEASE_ABOVE}), where it unfolds its wings
+     * and lowers its engine; an ordered launch site only gives the side it comes from, as for the B-2. Operator route up to 60 km,
+     * twice the Tomahawk's. Warhead 250 kg TNT. Per-axis miss standard deviation 2 blocks (est.). {@link Decoys Decoy flares} (not
+     * physical) from 1200 to 150 blocks from the target: the first interceptor goes for a flare, the second does not. No nuclear
+     * warhead: the nuclear Kh-102 is another missile, the Tomahawk stays the one that carries it.
+     */
+    public static final WeaponSpec KH_101 = new WeaponSpec(WeaponType.SirenKind.MISSILE, 15, Salvo.gaps(15, 30).inLanes(96, 300, 500), Warhead.CONVENTIONAL,
+            Launch.GUIDED,
+            new Route(() -> IncomingConfig.SERVER.missileFlightTime, 500, 0, 2, 60_000), Tracking.POINT, null, Blast.MISSILE, false, 0.5f,
+            new Airframe(() -> ModEntities.KH_101.get(), 8, 10, MISSILE_HANDLING, 16, 12, 3.2, 3.73, 10, 1400 * 8, 6.5,
+                    null, 512, MISSILE_IMPACT,
+                    KH_101_NOISE, new Signature(0.7, true), KH_101_ARTICLE, null),
+            null, Munition.single(() -> ModItems.KH_101.get()), null, new Decoys(1200, 150, 8, 80, 1));
 
     /**
      * B-2 ({@link #BOMBER_ARTICLE}) and GBU-57 ({@link #BOMB_ARTICLE}). Game (not physical): +170 altitude over

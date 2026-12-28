@@ -12,11 +12,13 @@ the sound of a weapon flying straight at the listener is first heard, R·(1/v �
 | Weapon | Game speed | Real | Heard night / noon | Real reference |
 |---|---|---|---|---|
 | Shahed-136 | 50, dive 70 | 51, dive ~105 | 5.8 / 3.2 km (warning 100 / 55 s) | heard up to 7–8 km (Operational Command "South"); acoustic sensors 3–5 km (Zvook); "more than 20 km in quiet weather" (Ukrainian C-UAS handbook, upper bound) |
+| Shahed-238 | 150, dive 170 | 153 (claims 300–600 km/h), dive ~235 | 4.1 / 3.3 km (warning 15 / 12 s) | no data; a small turbojet by the jet reference below |
 | Cruise missile | 160, dive 200 | 250 | 5.3 / 3.0 km (warning 18 / 10 s); at real speed 9.6 / 3.9 km, an upper bound | sensors detect jets at 5–7 km (Zvook); eyewitnesses: a continuous hum like a fast low plane, heard briefly, when close |
+| Kh-101 | 160, dive 200 | 200, at most 269 | 4.7 / 3.1 km (warning 16 / 10 s) | as the cruise missile |
 | Lancet | 32, dive 80 | 31, dive 83 | 0.3 / 0.2 km, dive 0.8 / 0.5 km | electric motor; no published range |
 | B-2 | 240 | 250 | ≥ 20.6 / 11.5 km | no data; turbofans at altitude |
 | GBU-57 falling | ballistic from 240 | ~510 at impact | 6.4 / 5.0 km | no data |
-| Grad 9M22U | fire solution: 80 from 600 blocks, 154 from 2 km | 683 | in flight 0.5 / 0.3 km from 600 blocks, 1.7 / 1.2 km from 2 km; launch ≥ 20.6 km | whistle with a rustle a few seconds before; a salvo heard far in good weather (ArmyInform); real rounds are supersonic, heard after they arrive |
+| Grad 9M22U | fire solution: 80 from 600 blocks, 154 from 2 km | 680 | in flight 0.5 / 0.3 km from 600 blocks, 1.7 / 1.2 km from 2 km; launch ≥ 20.6 km | whistle with a rustle a few seconds before; a salvo heard far in good weather (ArmyInform); real rounds are supersonic, heard after they arrive |
 | ICBM | 500 (25 blocks/tick cap) | thousands | launch ≥ 20.6 km (cap) | — |
 | SAM interceptor | 280 | ~1000 | own motor law | — |
 
@@ -39,6 +41,13 @@ sees ~200 blocks (12 chunks) of real blocks, more with Voxy LODs; a missile is i
   speed (`docs/design/flight-control.md`): the 4.5 g turn has a 580-block radius, the pop-up starts 813 blocks out
   and the final leg is 1486; the 10 g dive turns on 408 blocks and lies inside the 512-block in-world leg, while the
   pull-up before it is flown off-world, beyond any view.
+- **Shahed-238: 150 m/s, dive 170.** Three times the Shahed-136 and near the real figure. At 4 g it turns on 574 blocks against
+  128, so its route and final leg (1300 blocks) are the missile's size, and it cruises 135 blocks up, three times the
+  Shahed-136's height: the wide dive arc (164 blocks at 14 g) keeps the same seconds to find a clear line.
+  Its thrust is kept low (0.08 blocks/tick²): the dive's arc is planned at cruise speed.
+- **Kh-101: the Tomahawk's speeds and turns.** What sets it apart is not speed: no launcher (released 150 blocks above its
+  cruise height at three quarters of its speed, 1500 blocks before its attack at the nearest), twice the route reach, 250 kg of TNT
+  against 150, flares (`WeaponSpec.Decoys`).
 - **Lancet, B-2, ICBM, SAM.** Lancet and B-2 fly at real speed; the ICBM boost is capped by what the client can draw
   (25 blocks/tick); the SAM at 280 m/s out-runs a 200 m/s missile dive.
 - **Grad.** Its speed follows from the fire solution for the range (`ROCKET_FLIGHT`): a battery placed farther away

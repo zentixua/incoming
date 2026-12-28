@@ -41,6 +41,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
@@ -1001,6 +1002,48 @@ public final class StrikeGameTests {
         h.assertTrue(level.getEntitiesOfClass(LauncherEntity.class, h.getBounds().inflate(64), LauncherEntity::isAlive).isEmpty(), "launcher placed under a canopy");
         VirtualFlights.get(level).clear(level, f -> f == far);
         h.succeed();
+    }
+
+    /**
+     * The Kh-101 has no launcher: also with a player and a free site beside, it is released high and far away, unfolding (CLIMB), at the time
+     * the remote names; sinks to its cruise height; and what its flares did is kept by the copy an off-world flight goes on as.
+     */
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "kh_101_release", skyAccess = true, manualOnly = true)
+    public static void airLaunchedMissileNeedsNoLauncher(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        FakePlayer shooter = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "incoming_kh_101"));
+        shooter.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 60))), 0, 0);
+        Vec3 point = top(h, RUNWAY_TARGET);
+        StrikeProjectile p = StrikeService.launchGuided(level, WeaponType.KH_101, point, 0, shooter, Waypoints.NONE);
+        StrikeGameTests.afterTest(h, () -> VirtualFlights.get(level).clear(level, f -> f == p));
+        h.assertTrue(p != null && p.isVirtual(), "the Kh-101 is not released from afar: " + p);
+        h.assertTrue(level.getEntitiesOfClass(LauncherEntity.class, h.getBounds().inflate(64)).isEmpty(), "a launcher was set up for an air-launched missile");
+        WeaponSpec.Airframe air = WeaponSpec.KH_101.airframe();
+        h.assertTrue(p.flightPhase() == FlightPhase.CLIMB && p.speed() < air.cruiseSpeed(), "released in " + p.flightPhase() + " at " + p.speed());
+        double released = p.getY() - point.y, away = p.position().subtract(point).horizontalDistance();
+        h.assertTrue(released > CruiseMissileEntity.RELEASE_ABOVE && away > 4000, "released " + released + " blocks up, " + away + " away");
+        int told = ua.zentix.incoming.strike.FlightTime.ticks(WeaponType.KH_101, shooter.position(), point, 0, Waypoints.NONE, true, false);
+        h.assertTrue(Math.abs(told - p.etaTicks()) <= 20, "the remote names " + told + " ticks, the missile flies " + p.etaTicks());
+
+        // near its target its flares fool one interceptor, once, also after a save
+        CruiseMissileEntity near = ModEntities.KH_101.get().create(level);
+        Vec3 there = point.add(0, 0, -600);
+        near.launch(there, new Target.Point(point), point, null);
+        h.assertTrue(near.flightPhase() == FlightPhase.CRUISE, "600 blocks from the target it starts cruising");
+        Vec3 behind = near.position().add(0, 0, -40);
+        h.assertFalse(near.lures(near.position().add(0, 0, -200)), "a flare draws an interceptor 200 blocks away");
+        CompoundTag fresh = near.saveWithoutId(new CompoundTag());
+        h.assertTrue(near.lures(behind), "the first interceptor is not fooled");
+        CruiseMissileEntity copy = ModEntities.KH_101.get().create(level);
+        copy.load(near.saveWithoutId(new CompoundTag()));
+        h.assertFalse(near.lures(behind) || copy.lures(behind), "a second interceptor is fooled");
+        CruiseMissileEntity other = ModEntities.KH_101.get().create(level);
+        other.load(fresh);
+        h.assertTrue(other.lures(behind), "a missile whose flares fooled nobody does not remember its decoys");
+        h.succeedWhen(() -> {
+            h.assertTrue(p.flightPhase() == FlightPhase.CRUISE, "still " + p.flightPhase());
+            h.assertTrue(p.getY() - point.y < air.cruiseHeight() + 60, "still " + (p.getY() - point.y) + " blocks up");
+        });
     }
 
     /**
@@ -1974,7 +2017,7 @@ public final class StrikeGameTests {
 
     /**
      * MLRS without a launcher on the real flight scale (1): the rack at the passport standoff for this scale (~19 km),
-     * exit at the real 683 m/s (±3 %) with real drag and the Mach curve, flight outside the world for more than a
+     * exit at the real 680 m/s (±3 %) with real drag and the Mach curve, flight outside the world for more than a
      * minute and a hit.
      */
     @GameTest(template = "runway", timeoutTicks = 2400, batch = "flight_scale_rocket", skyAccess = true, manualOnly = true)
@@ -1988,7 +2031,7 @@ public final class StrikeGameTests {
         VirtualFlights.launch(level, r);
         java.util.UUID id = r.getUUID();
         String[] last = {""};
-        // exit — by the first step of the path (in a tick, drag and gravity take less than a percent from 683 m/s)
+        // exit — by the first step of the path (in a tick, drag and gravity take less than a percent from 680 m/s)
         double[] exit = {Double.NaN};
         h.onEachTick(() -> {
             if (level.getEntity(id) instanceof RocketEntity e) last[0] = "in the world " + e.flightPhase() + " " + h.relativeVec(e.position());
@@ -2828,6 +2871,9 @@ public final class StrikeGameTests {
     @GameTest(template = "range", timeoutTicks = 12000, batch = "crater_falls", skyAccess = true, manualOnly = true)
     public static void craterFallsStayUnderCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
+        // the sand the bomb brings down flies in wall time, and the detonation waits for it 1200 ticks at most, a second or two on an idle server:
+        // the area would close with sand still in the air
+        gameSpeed(h);
         // only chunks whose neighbors are also on the pad (x and z from 16 to 47): they need not wait for background
         // loading
         BlockPos lo = new BlockPos(16, 1, 16), hi = new BlockPos(47, 22, 47);
@@ -2862,19 +2908,23 @@ public final class StrikeGameTests {
         AABB column = new AABB(box.minX, level.getMinBuildHeight(), box.minZ, box.maxX, level.getMaxBuildHeight(), box.maxZ);
         int[] loose = {-1};
         long[] settledShelf = {-1};
+        boolean[] fell = {false};
         h.onEachTick(() -> {
             int live = level.getEntitiesOfClass(FallingBlockEntity.class, box).size();
             h.assertTrue(live <= CraterFalls.LIVE_CAP, "live falling blocks " + live + " more than the limit " + CraterFalls.LIVE_CAP);
-            // The detonation and all its work (cavity, crushing, fractures, collapse pipe — in units) ended, and the
+            // Everything this bomb brought down lies again (its own falls, not the whole world's rest), and the
             // ejecta debris landed: they land as a block of ground — sand, and the tallest fly for more than 120 ticks.
             // Then the count, then the shelf, later. Sand and gravel only slump; the area is still open (until the end
             // of the detonation + GRACE) and nothing is falling: a falling block whose place the slumping has already
             // taken would be counted twice.
-            if (loose[0] >= 0 || h.getTick() < 120 || !StrikeWorld.get(level).idle()
+            boolean falls = Destruction.falls(level, BlockPos.containing(charge), 32);
+            fell[0] |= falls;
+            if (loose[0] >= 0 || h.getTick() < 120 || !fell[0] || falls
                     || !level.getEntitiesOfClass(DebrisEntity.class, column, d -> !d.lying()).isEmpty()
                     || !level.getEntitiesOfClass(FallingBlockEntity.class, box).isEmpty()) return;
             loose[0] = looseCount(level, box);
             settledShelf[0] = CraterFalls.get(level).settled();
+            h.assertTrue(CraterFalls.get(level).covers(level, h.absolutePos(shelfLo)), "the blast area over the shelf is closed: its limit cannot act");
             for (BlockPos p : BlockPos.betweenClosed(shelfLo, shelfHi)) level.setBlock(h.absolutePos(p), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         });
         h.succeedWhen(() -> {
@@ -2889,14 +2939,16 @@ public final class StrikeGameTests {
     }
 
     /**
-     * Three rockets on sand on the strip, 88 blocks apart (the blast areas do not overlap). When they have gone off, while their areas are
-     * still open, shelves with stacks of sand beside them are taken away in one tick, like a salvo with a large spread: live falling blocks
+     * Three rockets on sand on the strip, 88 blocks apart (the blast areas do not overlap). A second after they hit, shelves
+     * with stacks of sand beside them are taken away in one tick, like a salvo with a large spread. The areas are still open then: each closes
+     * {@code GRACE} ticks after its own blast, whatever else goes on in the world, hence no wait for the world to rest and the pace of the game. Live falling blocks
      * across all of them are no more than {@link CraterFalls#TOTAL_CAP}, although each area would let out its own
      * {@link CraterFalls#LIVE_CAP}, and more than one area limit at once.
      */
     @GameTest(template = "runway", timeoutTicks = 12000, batch = "crater_falls_salvo", skyAccess = true, manualOnly = true)
     public static void craterFallsShareWorldCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
+        gameSpeed(h);
         List<BlockPos> shelves = new ArrayList<>();
         for (int z : new int[]{40, 128, 216}) {
             sandBed(h, new BlockPos(4, 1, z - 12), new BlockPos(27, 14, z + 12), 8);
@@ -2914,11 +2966,13 @@ public final class StrikeGameTests {
         // batch, the neighbors' chunks do not tick — a block hangs) are not about this check
         AABB box = new AABB(Vec3.atLowerCornerOf(h.absolutePos(new BlockPos(0, 1, 0))),
                 Vec3.atLowerCornerOf(h.absolutePos(new BlockPos(32, 28, 256)))).inflate(0, 16, 0);
-        long settledBefore = CraterFalls.get(level).settled();
+        long[] settledBefore = {0};
         int[] max = {0};
         h.onEachTick(() -> {
-            if (!dropped[0] && h.getTick() > 5 && StrikeWorld.get(level).idle()) {
+            if (!dropped[0] && h.getTick() >= 20) {
                 dropped[0] = true;
+                settledBefore[0] = CraterFalls.get(level).settled();
+                for (BlockPos p : shelves) h.assertTrue(CraterFalls.get(level).covers(level, p), "the blast area over the shelf at " + p.toShortString() + " is closed: its limit cannot act");
                 for (BlockPos p : shelves) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
             int live = level.getEntitiesOfClass(FallingBlockEntity.class, box).size();
@@ -2926,7 +2980,8 @@ public final class StrikeGameTests {
             h.assertTrue(live <= CraterFalls.TOTAL_CAP, "live falling blocks " + live + " more than the total limit " + CraterFalls.TOTAL_CAP);
         });
         h.succeedWhen(() -> {
-            h.assertTrue(CraterFalls.get(level).settled() > settledBefore, "no block landed at once: nothing to check");
+            h.assertTrue(dropped[0], "the shelves still stand");
+            h.assertTrue(CraterFalls.get(level).settled() > settledBefore[0], "no block landed at once: nothing to check");
             h.assertTrue(max[0] > CraterFalls.LIVE_CAP, "live at once there were no more than " + max[0] + ": they fell at one crater, the total limit was not checked");
             List<FallingBlockEntity> falling = level.getEntitiesOfClass(FallingBlockEntity.class, box);
             if (falling.isEmpty()) return;

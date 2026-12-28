@@ -33,7 +33,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 
 ## The world's half (`Fires`, `inside/`) and the client's (`client/`)
 - `Fires.warm` is a flame that is not ours touching a block; a block of the game that answers fire itself (`onCaughtFire`: TNT) is told, not burnt.
-- A cause is numbered only with what it warms: numbers are kept while the world runs, and every explosion is a cause.
+- A cause is numbered only with what it warms, for every explosion is a cause; a number nothing carries is taken back and given out again (`Field.forget`), so whatever carries one is looked through there: `Fire`'s cells and gas, `aloft`, `gone`, `news`.
 - `Fires` is all others may call. One `Field` a level, in a non-persistent attachment, steps every 10 ticks on the lane `fire` of `WorkBudget`; a place whose chunk is not ready
   waits. The save is `Burnt`, an attachment of the chunk: three ints a cell and the causes once.
 - `light` where the chunks round a place are not in memory stands lit in the save and starts when they are. A caller that writes whole sections past the world tells it with
@@ -54,6 +54,8 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   among the smoke as two see-through layers (`Matter.Shine`): each ray tells how much smoke it met before either (`FLAMES` in march.csh). With one layer the thin rim of a near flame stood where the far one behind the smoke does, and vanished in a hard edge. The coarse front volume cannot: smoke a metre before a flame and a metre behind are one to it, and fire shone through smoke in patches.
   A camera feed has flames too: its own `OwnLight`, drawn into its own framebuffer (`FxViews.surface`). The gas is one for all who look, its cells as fine as the nearest eye of the
   last 2 s needs (`Flames.eyes`): by the eye that asks, a feed far off made the player's flames anew in every frame.
+- Without OpenGL 4.4 (macOS), or when a driver refuses the programs, `GameFire` puts the game's own fire on the open sides of burning blocks: a fire that hurts is never unseen. Near the eye all of it, thinner with distance (`Sparse`) out to 256 m, about 4000 blocks at most; a mesh a chunk, looked at by turns within a share of the frame's time. The work goes by frames, not ticks: resources may be reloaded in a paused game. Scene `lab fire-wide`. Try it: `MESA_GL_VERSION_OVERRIDE=4.1`
+  with the later extensions switched off (`MESA_EXTENSION_OVERRIDE`), `tools/sandbox.sh start`.
 - What water ends looks wet (`Looks.wet`), so the client gives steam and a hiss only there (`Seen.quenched`): a flame that burns out leaves none.
 - `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
   On blocks a source shines from each side its flames are on, in the air there and with its whole strength (the game takes the strongest light, not the sum): a lamp in the middle of a wall

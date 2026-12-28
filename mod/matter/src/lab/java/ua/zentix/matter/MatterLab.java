@@ -114,6 +114,9 @@ public final class MatterLab {
     /** The world's distances are drawn from another place within their pixel each frame, this many pixels wide, as under a shader pack that smooths its edges over time ({@code -Dlab.sway=1}). */
     private static final float SWAY = Float.parseFloat(System.getProperty("lab.sway", "0"));
 
+    /** The land ends so many m off along the view, as the terrain a game draws, and past nine tenths of that has the sky's colour; 0: nowhere. {@link #blind}: the same land, but the matter is told of no world at all. */
+    float ends; boolean blind;
+
     /** One frame of a camera (eye, target, field of view) after the camera {@code was}; the picture only if asked for. */
     BufferedImage frame(float[] c, float[] was, int n, float seconds, boolean read) {
         screen(); float ex = c[0], ey = c[1], ez = c[2];
@@ -134,7 +137,7 @@ public final class MatterLab {
     }
 
     private void scene(int pass, float ex, float ey, float ez, float[] rays) {
-        GL20C.glUseProgram(program); GL20C.glUniform1i(at("PASS"), pass); GL20C.glUniform3f(at("EYE"), ex, ey, ez); GL20C.glUniform3fv(at("SUN"), light.to); GL20C.glUniform3fv(at("TURF"), turf); GL20C.glUniform3fv(at("SUNC"), light.sun); GL20C.glUniform3fv(at("SKYC"), light.sky); GL20C.glUniform3fv(at("HOR"), light.horizon); GL20C.glUniform1f(at("EXPO"), light.exposure);
+        GL20C.glUseProgram(program); GL20C.glUniform1i(at("PASS"), pass); GL20C.glUniform2f(at("ENDS"), ends, blind ? 1 : 0); GL20C.glUniform3f(at("EYE"), ex, ey, ez); GL20C.glUniform3fv(at("SUN"), light.to); GL20C.glUniform3fv(at("TURF"), turf); GL20C.glUniform3fv(at("SUNC"), light.sun); GL20C.glUniform3fv(at("SKYC"), light.sky); GL20C.glUniform3fv(at("HOR"), light.horizon); GL20C.glUniform1f(at("EXPO"), light.exposure);
         if (ball != null) { GL20C.glUniform4f(at("BALL"), ball.x(), ball.y(), ball.z(), ball.radius()); GL20C.glUniform3f(at("BALLC"), ball.r(), ball.g(), ball.b()); } else GL20C.glUniform4f(at("BALL"), 0, 0, 0, 0);
         GL20C.glUniform3f(at("LO"), world.x0, world.floor, world.z0); GL20C.glUniformMatrix4fv(at("RAYS"), false, rays); GL20C.glUniform4f(at("PIX"), width, height, 0, 0);
         GL20C.glUniform1i(at("BOXES"), boxes.length / 16); if (boxes.length > 0) GL20C.glUniform4fv(at("BOX"), boxes);

@@ -38,7 +38,8 @@ public final class SmokeSetting {
         mod.registerExtensionPoint(IConfigScreenFactory.class, (IConfigScreenFactory) (of, back) -> screen(back));
     }
 
-    private static Screen screen(Screen back) { return new ConfigurationScreen(ModList.get().getModContainerById(Base.ID).orElseThrow(), back); }
+    /** The setting itself, for a mod whose own settings stand beside it. */
+    public static Screen screen(Screen back) { return new ConfigurationScreen(ModList.get().getModContainerById(Base.ID).orElseThrow(), back); }
 
     static Quality now() { return SPEC.isLoaded() ? QUALITY.get() : Quality.MEDIUM; }
 

@@ -77,6 +77,7 @@ public final class Incoming {
             register.register(modBus);
         }
 
+        OldNamespace.adoptSettings(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
         container.registerConfig(ModConfig.Type.SERVER, new ServerConfigMigration(IncomingConfig.SERVER_SPEC));
         container.registerConfig(ModConfig.Type.CLIENT, new ClientConfigMigration(IncomingConfig.CLIENT_SPEC));
         // Nuclear pressure table (~25 ms): background load, not on the game/server thread at the first detonation.
@@ -181,6 +182,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(LegacyMigration::onServerStarted);
         NeoForge.EVENT_BUS.addListener(LegacyMigration::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.legacy.FlashFire::onChunkLoad);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.legacy.FuelFire::onLevelTick);
         NeoForge.EVENT_BUS.addListener(CraterFalls::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.MobPanic::onJoin);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.nuclear.fright.Frights::onServerTick);
@@ -225,6 +227,7 @@ public final class Incoming {
         // First: other save listeners see the tag with twins already removed.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ChunkSaves::onSave);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.RegionFiles::onSave);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.NuclearWorld::onChunkSave);
         NeoForge.EVENT_BUS.addListener(ChunkSaves::onLoad);
     }
 

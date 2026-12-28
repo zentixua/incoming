@@ -117,6 +117,26 @@ class LangTest {
         assertEquals(new TreeSet<>(), missing, "keys named in code but absent from a lang file");
     }
 
+    /** A path to a setting ("Settings → World") names a tab of the settings screen, in the words of the same language. */
+    @Test
+    void settingsPathsNameTabsOfTheScreen() throws Exception {
+        for (String lang : new String[]{"ru_ru", "en_us"}) {
+            JsonObject strings = load(lang);
+            TreeSet<String> tabs = new TreeSet<>();
+            for (String key : strings.keySet()) if (key.startsWith("incoming.settings.tab.")) tabs.add(strings.get(key).getAsString());
+            Pattern path = Pattern.compile(Pattern.quote(strings.get("incoming.remote.settings").getAsString()) + " → ([^)]*)");
+            int seen = 0;
+            for (var e : strings.entrySet()) {
+                Matcher m = path.matcher(e.getValue().getAsString());
+                while (m.find()) {
+                    seen++;
+                    assertTrue(tabs.contains(m.group(1)), lang + " " + e.getKey() + ": no tab «" + m.group(1) + "» among " + tabs);
+                }
+            }
+            assertTrue(seen >= 5, lang + ": paths found " + seen);
+        }
+    }
+
     @Test
     void cameraKeyIsNotHardcoded() throws Exception {
         for (String lang : new String[]{"ru_ru", "en_us"}) {
