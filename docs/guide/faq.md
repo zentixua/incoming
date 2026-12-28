@@ -7,7 +7,7 @@ English · [Русский](ru/faq.md)
 | Message | What to do |
 |---|---|
 | "Not enough munitions…" | craft more or make the salvo smaller ([munitions](munitions.md)) |
-| "… has not been spotted…" | find them with your own eyes or a projectile camera, or have your team spot them ([spotting](rules.md#spotting)) |
+| "… is out of sight…" | find them with your own eyes or a projectile camera, or have your team spot them ([spotting](rules.md#spotting)) |
 | "No room for a launcher…" | the projectile comes in from afar; to watch the launch, move to open ground |
 | "Launch failed: the world near the target is not loaded" | the munition was returned; try again |
 | "No target found" | nothing is under the reticle, or the ground there is too far to make out: strike from the map |
@@ -15,8 +15,8 @@ English · [Русский](ru/faq.md)
 | "Only operators can use the designator here…" | the world owner set it up that way (Settings → World → Remote for all) |
 | "Nothing under the crosshair…" | aim the binoculars at the ground, a block, a mob or an aircraft |
 | "Nuclear strikes: operators and the world host only…", "Nuclear weapons are off…", "… is above this world's limit…" | the world owner decides in Settings → Nuclear; in your own single-player world that is you ([nuclear strike](nuke.md)) |
-| "Too many strikes in progress…" | the world owner set a limit: wait for impacts or [abort](designator.md#call-off) |
-| "Mission given to launchers…" | [launchers](launcher.md#mission) are linked to the designator; unlink them with RMB to make it fire by itself |
+| "Too many strikes at once…" | the world owner set a limit: wait for impacts or [call yours off](designator.md#call-off) |
+| "Target given to launchers…" | [launchers](launcher.md#target) are linked to the designator and fire on a redstone signal; unlink them with RMB to make it fire by itself |
 | "Incoming: the smoke and dust of strikes and nuclear clouds are not drawn: your graphics driver has no OpenGL 4.3…" | the smoke and dust of every strike and of its fires, the mushroom cloud, the dust of the nuclear wave and the pieces of the houses it breaks need OpenGL 4.3, the flames on burning blocks need 4.4 (below it you see the game's own fire); the rest is drawn, and the strike itself is the same; install the newest driver of your graphics card |
 | "Incoming: the smoke and dust of strikes and nuclear clouds are not drawn until you restart the game…", "Incoming: the smoke and dust of strikes and nuclear clouds failed…" | one frame of them took your graphics card over a second, or an error stopped them; the rest is drawn, and the strike itself is the same; update the graphics driver, set "Effects quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |
 

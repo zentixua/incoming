@@ -619,10 +619,10 @@ same up close and far away.
   dusk and at night it takes the light of the open sky the way the clouds do: grey at sunset, pale lilac under the moon.
   The smoke starts where the visible flame ends: closer to the nozzle the exhaust is still the flame itself.
   A Grad trail covers the real burn path at any `scale.flight_speed`: a real 9M22U speeds up to about 690 m/s over its
-  1.9 s burn and leaves about 650 m of smoke, with the smoke of all its fuel spread over that length. At game speed the
+  2 s burn and leaves about 680 m of smoke, with the smoke of all its fuel spread over that length. At game speed the
   rocket's flame goes out after 2 s, about 160 blocks from the tubes, and the smoke keeps coming without a flame until
-  the rocket has flown the whole 650 blocks (not physical: at game speed the motor would burn out sooner). With
-  `scale.flight_speed` 1 the rocket leaves the tubes at full speed (not physical), and the trail ends at 650 blocks while
+  the rocket has flown the whole 680 blocks (not physical: at game speed the motor would burn out sooner). With
+  `scale.flight_speed` 1 the rocket leaves the tubes at full speed (not physical), and the trail ends at 680 blocks while
   the flame still burns.
 - **Launch cloud**: while a rocket's exhaust still hits the ground, its smoke stays at the launcher, together with the
   dust it blows up, and rises and drifts as one warm cloud. A Shahed leaves a short white puff at the rail, a
