@@ -1291,9 +1291,30 @@ public final class S2C {
      *
      * @param of    whose wave
      * @param ticks until the wave; -1: the strike is still in flight
-     * @param far   the player does not hold the chunk: it is for their far picture
+     * @param far    the player does not hold the chunk: it is for their far picture
+     * @param coming what else the player is to get
      */
-    public record RuinAhead(Of of, int ticks, boolean far, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections) implements CustomPacketPayload {
+    public record RuinAhead(Of of, int ticks, boolean far, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections, Coming coming) implements CustomPacketPayload {
+        public RuinAhead(Of of, int ticks, boolean far, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections) {
+            this(of, ticks, far, dimension, x, z, sections, Coming.NONE);
+        }
+
+        public RuinAhead with(Coming coming) {
+            return new RuinAhead(of, ticks, far, dimension, x, z, sections, coming);
+        }
+
+        /**
+         * How much falls, for the client to share its room for pieces out: only a hint, nothing breaks without it.
+         *
+         * @param high blocks of height this chunk loses, and one more; 0: not told
+         * @param rest the same of all chunks still to be sent for this burst, added up by their distance from the eye ({@code destruction/api/Distances}); empty: not told
+         */
+        public record Coming(int high, List<Integer> rest) {
+            public static final Coming NONE = new Coming(0, List.of());
+            private static final int MOST = 64;
+            public static final StreamCodec<ByteBuf, Coming> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Coming::high, ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MOST)), Coming::rest, Coming::new);
+        }
+
         /**
          * The burst, told with every chunk: most players get no {@link NukeWarning} of it, and it is no secret to one who gets its ruins.
          *
@@ -1312,10 +1333,11 @@ public final class S2C {
         }
 
         public static final Type<RuinAhead> TYPE = new Type<>(Incoming.id("ruin_ahead"));
-        public static final StreamCodec<ByteBuf, RuinAhead> CODEC = NeoForgeStreamCodecs.composite(
+        private static final StreamCodec<ByteBuf, RuinAhead> CHUNK = NeoForgeStreamCodecs.composite(
                 Of.CODEC, RuinAhead::of, ByteBufCodecs.VAR_INT, RuinAhead::ticks, ByteBufCodecs.BOOL, RuinAhead::far,
                 net.minecraft.resources.ResourceLocation.STREAM_CODEC, RuinAhead::dimension, ByteBufCodecs.VAR_INT, RuinAhead::x,
                 ByteBufCodecs.VAR_INT, RuinAhead::z, StreamCodecs.deflated(VoxyChunk.MAX_BYTES), RuinAhead::sections, RuinAhead::new);
+        public static final StreamCodec<ByteBuf, RuinAhead> CODEC = StreamCodec.composite(CHUNK, p -> p, StreamCodecs.trailing(Coming.CODEC, Coming.NONE), RuinAhead::coming, RuinAhead::with);
 
         public int strike() {
             return of.strike;

@@ -84,6 +84,31 @@ public final class Cut {
         return faces.length / FACE;
     }
 
+    /** Faces, pieces, slabs, boxes. */
+    public int[] takes() {
+        return new int[] {count(), pieces.length / PIECE, slabs.length / SLAB, 1};
+    }
+
+    /** Its room on the card ({@link Share}): asked for as it is cut, given to its {@link Sweep.Batch} or given back. */
+    private boolean kept;
+
+    /** Room for it on the card; false: only for a coarser one. */
+    public boolean keep(Share.Grade as, int steps, double away, double high) {
+        return kept = Sweep.SHARE.take(takes(), as, steps, away, high);
+    }
+
+    /** It does not go to the card after all. */
+    public synchronized void drop() {
+        if (given()) Sweep.SHARE.back(takes());
+    }
+
+    /** Its room is now another's to give back; false: it has none. */
+    synchronized boolean given() {
+        boolean had = kept;
+        kept = false;
+        return had;
+    }
+
     public double near() {
         return near;
     }
@@ -310,8 +335,31 @@ public final class Cut {
             System.arraycopy(flat, 0, faces, own.length, flat.length);
         }
         if (faces.length == 0) return null;
+        // what shows no face, as the inside of a house in coarse cells, is nothing to the card
+        int[] kept = kept(faces, 14, FACE, pieceCount);
+        pieces = only(pieces, PIECE, kept);
+        for (int o = 0; o < faces.length; o += FACE) faces[o + 14] = kept[faces[o + 14]] - 1;
+        int[] of = new int[pieces.length / PIECE];
+        for (int i = 0; i < of.length; i++) of[i] = (int) pieces[i * PIECE + 4];
+        kept = kept(of, 0, 1, slabCount);
+        slabs = only(slabs, SLAB, kept);
+        for (int i = 0; i < of.length; i++) pieces[i * PIECE + 4] += kept[of[i]] - 1 - of[i];
         double hx = c.nx * s / 2., hy = c.ny * s / 2., hz = c.nz * s / 2.;
         return new Cut(c, slabs, pieces, faces, tints, near, far, new Vec3(c.x + hx, c.y + hy, c.z + hz), Math.sqrt(hx * hx + hy * hy + hz * hz));
+    }
+
+    /** Which of {@code n} things are named, every {@code step} numbers from {@code at} on: their new numbers from 1 on, 0 of the others. */
+    private static int[] kept(int[] names, int at, int step, int n) {
+        int[] kept = new int[n];
+        for (int o = at; o < names.length; o += step) kept[names[o]] = 1;
+        for (int i = 0, all = 0; i < n; i++) if (kept[i] != 0) kept[i] = ++all;
+        return kept;
+    }
+
+    private static float[] only(float[] of, int each, int[] kept) {
+        float[] out = new float[Arrays.stream(kept).max().orElse(0) * each];
+        for (int i = 0; i < kept.length; i++) if (kept[i] != 0) System.arraycopy(of, i * each, out, (kept[i] - 1) * each, each);
+        return out;
     }
 
     /** By column, 0 to 1: how much of a tower stands there. By what goes in the column, so that neither a low house beside a tower nor trees on a cliff count as one; columns that touch are one tower. */
@@ -413,8 +461,8 @@ public final class Cut {
                     if (grain > 1 && solid(c.states[a - steps[d]])) hidden |= BOTH;
                 }
                 random.setSeed(seed);
-                List<BakedQuad> quads = model.getQuads(s, side, random, ModelData.EMPTY, null);
-                for (BakedQuad q : quads) face(c, out, mc, q, s, pos, a, i, j, k, hidden, piece[a], lit, id, sz, sy, tints);
+                List<BakedQuad> quads = Quads.joined(model.getQuads(s, side, random, ModelData.EMPTY, null));
+                for (BakedQuad q : quads) if (grain == 1 || !Quads.thin(q)) face(c, out, mc, q, s, pos, a, i, j, k, hidden, piece[a], lit, id, sz, sy, tints);
             }
         }
         return out.toIntArray();
@@ -496,6 +544,27 @@ public final class Cut {
     /** All that two sides must have alike to be one. */
     private record Look(int colour, int id, int light, int dark, int piece, FarSides.Side side) {}
 
+    /** In a {@link Look}: found only when all sides of it are known. */
+    private static final int DIM = -2;
+
+    /** Light and dark corners of sides out of the open sky, as in a room: from cell to cell another number, and no two sides could be one. Where a block is a few pixels, those of a piece that look one way have their mean. */
+    private static final class Dim {
+        private int n, block, sky;
+        private double dark;
+
+        void add(int light, int corners) {
+            n++;
+            block += light & 255;
+            sky += light >> 8 & 255;
+            for (int i = 0; i < 4; i++) dark += (corners >>> 8 * i & 255) / 4.;
+        }
+
+        Look mean(Look of) {
+            int d = (int) Math.round(dark / n);
+            return new Look(of.colour, of.id, Math.round((float) block / n) | Math.round((float) sky / n) << 8, d * 0x1010101, of.piece, of.side);
+        }
+    }
+
     /** The sides of blocks too small on the screen for a pattern. */
     private static int[] sides(Cells c, int[] cells, int[] slab, int[] piece, double[] lit, int sz, int sy, int grain) {
         TextureAtlasSprite white = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(WHITE);
@@ -518,11 +587,13 @@ public final class Cut {
         for (int a : cells) of[a] = by.apply(c.states[a]);
         int[] look = new int[of.length];
         List<Look> looks = new ArrayList<>();
+        List<Dim> dims = new ArrayList<>();
         Object2IntOpenHashMap<Look> known = new Object2IntOpenHashMap<>();
         for (int d = 0; d < 6; d++) {
             Direction side = Direction.from3DDataValue(d);
             int axis = side.getAxis().ordinal(), u = steps[axis == 0 ? 1 : 0], w = steps[axis == 2 ? 1 : 2], step = steps[axis] * side.getAxisDirection().getStep();
             looks.clear();
+            dims.clear();
             known.clear();
             for (int a : cells) {
                 look[a] = 0;
@@ -530,6 +601,7 @@ public final class Cut {
                 FarSides.Side s = f.sides[d];
                 if (s == null || s.alpha() <= 0) continue;
                 int b = a + step, flags = f.shaded ? SHADED : 0, light, dark = -1;
+                boolean dim = false;
                 FarSides o = of[b] != null ? of[b] : (of[b] = by.apply(c.states[b]));
                 if (!seen(c, f, d, a, b, o)) {
                     if (c.gone.get(b) && piece[b] == piece[a] || grain > 1 || f.same && c.states[a].getBlock() == c.states[b].getBlock()) continue;
@@ -546,22 +618,26 @@ public final class Cut {
                     } else dark = corners(c, b, u, w);
                     int l = c.light[s.own() ? a : b];
                     light = Math.max(l & 15, f.glows) << 4 | (l >> 4 & 15) << 12;
+                    dim = grain > 1 && (l >> 4 & 15) < 15;
                 }
                 boolean sheer = f.sheer || s.alpha() < WHOLE;
-                Look as = new Look(s.colour(tints[a]) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(s.alpha() * 255) << 16 | SHEER : OPAQUE), light + (c.far ? 0x808 : 0), dark, piece[a], s);
+                Look as = new Look(s.colour(tints[a]) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(s.alpha() * 255) << 16 | SHEER : OPAQUE), dim ? DIM : light + (c.far ? 0x808 : 0), dim ? DIM : dark, piece[a], s);
                 int id = known.getInt(as);
                 if (id == 0) {
                     looks.add(as);
+                    dims.add(dim ? new Dim() : null);
                     known.put(as, id = looks.size());
                 }
+                if (dim) dims.get(id - 1).add(light + (c.far ? 0x808 : 0), dark);
                 look[a] = id;
             }
+            for (int i = 0; i < looks.size(); i++) if (dims.get(i) != null) looks.set(i, dims.get(i).mean(looks.get(i)));
             for (int a : cells) {
                 int id = look[a], m = 1, n = 1;
                 if (id == 0) continue;
                 Look as = looks.get(id - 1);
                 float[] from = as.side.from(), to = as.side.to();
-                boolean plain = as.dark == -1;
+                boolean plain = as.dark == -1 || dims.get(id - 1) != null;
                 if (plain && from[0] == 0 && to[0] == 1) while (look[a + m * u] == id) m++;
                 grow:
                 while (plain && from[1] == 0 && to[1] == 1) {

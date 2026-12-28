@@ -10,6 +10,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.network.PacketDistributor;
 import ua.zentix.base.api.WorkClock;
+import ua.zentix.destruction.api.Distances;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.LodSections;
@@ -37,24 +38,32 @@ final class FarAhead {
     private static final int COPIES = 4;
     /** A chunk that loses less height than this looks the same from afar. */
     private static final int LOWERED = 3;
+    /** Chunks without a plan looked at a time, about. */
+    private static final int SAMPLE = 1000;
 
     private final int strike;
+    private final AheadRest rest;
     private final LongOpenHashSet asked = new LongOpenHashSet();
     private final LongArrayList todo = new LongArrayList();
     private final AtomicInteger reading = new AtomicInteger();
     private DiskShots.Format format;
     private long next;
+    /** Of the chunks asked for: heights they lose, and how many. */
+    private double askedHigh;
+    private int askedPlans;
 
-    FarAhead(int strike) {
+    FarAhead(int strike, AheadRest rest) {
         this.strike = strike;
+        this.rest = rest;
     }
 
-    void tick(ServerLevel level, Detonation d, long when, Long2ObjectMap<RuinPlan> plans, long now, WorkClock clock) {
+    /** {@code order}: the chunks of the zone as they are planned, from {@code from} on without a plan yet. */
+    void tick(ServerLevel level, Detonation d, long when, Long2ObjectMap<RuinPlan> plans, long[] order, int from, long now, WorkClock clock) {
         List<ServerPlayer> eyes = level.players().stream().filter(p -> AheadChunks.builds(p) != null && VoxyLods.shows(p)).toList();
         if (eyes.isEmpty()) return;
         if (now >= next && todo.isEmpty()) {
             next = now + REFRESH;
-            choose(level, plans, eyes);
+            choose(level, plans, eyes, order, from);
         }
         if (todo.isEmpty()) return;
         if (format == null) format = DiskShots.Format.of(level);
@@ -67,12 +76,15 @@ final class FarAhead {
         while (!todo.isEmpty() && reading.get() < READS && eyes.stream().allMatch(FarAhead::free) && (copies == 0 || copies < COPIES && clock.canStart())) {
             long key = todo.popLong();
             RuinPlan plan = plans.get(key);
-            if (plan == null || asked.contains(key)) continue;
+            if (plan == null || had(key)) continue;
             ChunkPos at = new ChunkPos(key);
             LevelChunk held = level.getChunkSource().getChunkNow(at.x, at.z);
             // loaded only in part: the world will change it, and not from the disk
             if (held == null && FarLods.inWorld(level, key)) continue;
             asked.add(key);
+            rest.left.remove(key);
+            askedHigh += AheadRest.high(plan);
+            askedPlans++;
             if (held != null) copies++;
             AheadChunks.Copy live = held == null ? null : AheadChunks.Copy.of(level, held, plan, false);
             reading.incrementAndGet();
@@ -86,7 +98,7 @@ final class FarAhead {
                 level.getServer().execute(() -> {
                     for (ServerPlayer p : level.players())
                         if (AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key)) {
-                            PacketDistributor.sendToPlayer(p, packet);
+                            PacketDistributor.sendToPlayer(p, rest.tell(p, packet, AheadRest.high(plan)));
                             VoxyLods.gave(p, key, blocks);
                         }
                 });
@@ -104,6 +116,11 @@ final class FarAhead {
         todo.clear();
     }
 
+    /** It went to everybody who needs it; one that a player held since then and left behind, where only its near ruins came, goes once more. */
+    private boolean had(long chunk) {
+        return asked.contains(chunk) && !rest.left.contains(chunk);
+    }
+
     /** Players may already see this chunk ruined from afar. */
     boolean sent(long chunk) {
         return asked.contains(chunk);
@@ -115,17 +132,37 @@ final class FarAhead {
     }
 
     /** The planned chunks that fall the most to an eye, the first of them at the end. */
-    private void choose(ServerLevel level, Long2ObjectMap<RuinPlan> plans, List<ServerPlayer> eyes) {
+    private void choose(ServerLevel level, Long2ObjectMap<RuinPlan> plans, List<ServerPlayer> eyes, long[] order, int from) {
         record Seen(long chunk, double angle) {}
         List<Seen> found = new ArrayList<>();
+        int[][] still = new int[eyes.size()][Distances.CLASSES];
+        double high = askedHigh;
+        int planned = askedPlans;
         for (Long2ObjectMap.Entry<RuinPlan> e : plans.long2ObjectEntrySet()) {
             long key = e.getLongKey();
+            if (had(key)) continue;
             int lowered = e.getValue().lowered();
-            if (lowered < LOWERED || asked.contains(key)) continue;
+            high += lowered + 1;
+            planned++;
+            if (lowered < LOWERED) continue;
             double angle = 0;
-            for (ServerPlayer p : eyes) if (!holds(p, key)) angle = Math.max(angle, lowered / away(p, key));
+            for (int i = 0; i < eyes.size(); i++) {
+                ServerPlayer p = eyes.get(i);
+                if (holds(p, key)) continue;
+                double away = away(p, key);
+                angle = Math.max(angle, lowered / away);
+                if (lowered >= SEEN * away) AheadRest.add(still[i], away, lowered + 1);
+            }
             if (angle >= SEEN) found.add(new Seen(key, angle));
         }
+        // what is not planned yet is taken for a city like the one planned already, by a sample of it
+        double mean = planned == 0 ? 0 : high / planned;
+        int step = Math.max(1, (order.length - from) / SAMPLE);
+        for (int i = from; mean > LOWERED && i < order.length; i += step) for (int k = 0; k < eyes.size(); k++) {
+            double away = away(eyes.get(k), order[i]);
+            if (!holds(eyes.get(k), order[i]) && mean >= SEEN * away) AheadRest.add(still[k], away, (int) Math.round(mean * step));
+        }
+        for (int i = 0; i < eyes.size(); i++) rest.far(eyes.get(i).getUUID(), still[i]);
         found.sort(Comparator.comparingDouble(Seen::angle));
         for (Seen s : found.subList(Math.max(0, found.size() - CHOSEN), found.size())) todo.add(s.chunk);
     }

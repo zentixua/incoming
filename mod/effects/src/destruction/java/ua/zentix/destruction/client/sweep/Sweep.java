@@ -47,8 +47,8 @@ import ua.zentix.scene.view.ShaderPack;
  * its place and gives the game's own block program, or a pack's, the faces to draw, all in one draw. Render thread.
  */
 public final class Sweep {
-    /** Of all waves together: faces the card holds, pieces, slabs, boxes; and faces a frame draws of one. */
-    private static final int FACES = 3_600_000, DRAWN = 600_000, PIECES = 750_000, SLABS = 300_000, BOXES = 32_768;
+    /** Of all waves together: faces the card holds (for the lab: fewer, to see a full one), pieces, slabs, boxes; and faces a frame draws of one. */
+    private static final int FACES = Integer.getInteger("zentix.sweep.faces", 3_600_000), DRAWN = 600_000, PIECES = 750_000, SLABS = 300_000, BOXES = 32_768;
     /** Faces one sees through that a frame draws, beside those. */
     private static final int SHEER = 100_000;
     /** Numbers of the drawing calls and their counts, in {@code face.csh}. */
@@ -64,12 +64,13 @@ public final class Sweep {
 
     /** One {@link Cut} on the card. */
     public final class Batch {
-        private final int index = batches.size(), pieces, faces;
+        /** Where it lies in the stores: faces, pieces, slabs, box; and how many of each. */
+        private final int[] at = new int[4], takes;
+        private final int index, pieces, faces;
         private final Vec3 middle;
         private final double radius;
         /** Seconds after the burst at which its first and last slab let go. */
         private final double near, far;
-        private final int first;
         private final Cut.Tints tints;
         /** The world no longer shows these cells: they are ours to draw. */
         public boolean shown;
@@ -77,11 +78,14 @@ public final class Sweep {
         public boolean gone;
 
         private Batch(Cut c) {
+            takes = c.takes();
+            for (int i = 0; i < 4; i++) at[i] = room(i, takes[i]);
+            index = at[3];
             pieces = c.pieces.length / Cut.PIECE;
             faces = c.count();
-            first = Sweep.this.faces;
             tints = c.tints;
             middle = c.middle;
+            corner = new float[] {(float) (c.x - origin.getX()), (float) (c.y - origin.getY()), (float) (c.z - origin.getZ())};
             radius = c.radius;
             near = c.near;
             far = c.far;
@@ -89,16 +93,37 @@ public final class Sweep {
 
         /** The colours of the ground changed while it stood, as a flash changes them: its leaves are to have those of the world now. */
         public void tint(BlockAndTintGetter world) {
-            if (freed || tints.faces.isEmpty()) return;
+            if (freed || left || tints.faces.isEmpty()) return;
             GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, faceStore.id);
             var colours = Minecraft.getInstance().getBlockColors();
-            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             int[] one = new int[1];
             // by the card's own order of work: what was put there or moved a moment ago is still on its way, and would come over a write past it
             for (int i = 0; i < tints.faces.size(); i++) {
-                one[0] = colours.getColor(tints.states.get(i), world, at.set(tints.at.getLong(i)), tints.index.getInt(i)) & 0xFFFFFF | tints.flags.getInt(i) << 24;
-                GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((long) (first + tints.faces.getInt(i)) * Cut.FACE + 10) * 4, one);
+                one[0] = colours.getColor(tints.states.get(i), world, pos.set(tints.at.getLong(i)), tints.index.getInt(i)) & 0xFFFFFF | tints.flags.getInt(i) << 24;
+                GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((at[0] + tints.faces.getInt(i)) * (long) Cut.FACE + 10) * 4, one);
             }
+        }
+
+        private final float[] corner;
+
+        /** Where its parts lie, for the card. */
+        private void row() {
+            GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, boxStore.id);
+            GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, index * 32L, new int[] {at[1], pieces, at[2], at[0], faces,
+                    Float.floatToRawIntBits(corner[0]), Float.floatToRawIntBits(corner[1]), Float.floatToRawIntBits(corner[2])});
+        }
+
+        /** Its room is another's now. */
+        private boolean left;
+
+        private void leave() {
+            left = true;
+            for (int i = 0; i < 4; i++) {
+                store(i).places.back(at[i], takes[i]);
+                sum[i] -= takes[i];
+            }
+            SHARE.back(takes);
         }
 
         public double from() {
@@ -113,11 +138,12 @@ public final class Sweep {
     private final BlockPos origin;
     private @Nullable Law law;
     private final List<Batch> batches = new ArrayList<>();
-    private int slabs, pieces, faces;
-    private static int allSlabs, allPieces, allFaces, allBoxes;
-    private static volatile double full;
-    private final Store slabStore = new Store(SLABS, Cut.SLAB * 4, GL15C.GL_STATIC_DRAW), pieceStore = new Store(PIECES, Cut.PIECE * 4, GL15C.GL_STATIC_DRAW),
-            faceStore = new Store(FACES, Cut.FACE * 4, GL15C.GL_STATIC_DRAW), poseStore = new Store(PIECES, 48, GL15C.GL_DYNAMIC_COPY), boxStore = new Store(BOXES, 32, GL15C.GL_STATIC_DRAW);
+    /** Faces, pieces, slabs, boxes of this wave. */
+    private final int[] sum = new int[4];
+    /** Who gets how much of the room there is, all waves together. */
+    public static final Share SHARE = room();
+    /** One for all waves, so that what one has done with is there for the next: with stores of its own each a second burst would take the card's memory anew. */
+    private static Store faceStore, pieceStore, slabStore, boxStore, poseStore;
     private final int lawStore, groupStore, ground;
     private final Hides hides = new Hides();
     private boolean freed;
@@ -141,13 +167,31 @@ public final class Sweep {
     /** Room on the card that grows with what is put there. */
     private static final class Store {
         final int most, each, use;
+        final Room places;
         int id, room;
 
         Store(int most, int each, int use) {
             this.most = most;
             this.each = each;
             this.use = use;
+            places = new Room(most);
             id = store((long) (room = most / 16) * each, use);
+        }
+
+        /** Some hundred thousand numbers a call: a copy inside one store may not overlap, so what is moved takes a way round. */
+        static final int STEP = 1 << 20;
+
+        /** From one place to a lower one. */
+        void move(int from, int to, int n, int by) {
+            GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, id);
+            GL15C.glBindBuffer(GL31C.GL_COPY_WRITE_BUFFER, by);
+            for (long done = 0, all = (long) n * each; done < all; done += STEP) {
+                long now = Math.min(STEP, all - done);
+                GL31C.glCopyBufferSubData(GL31C.GL_COPY_READ_BUFFER, GL31C.GL_COPY_WRITE_BUFFER, (long) from * each + done, 0, now);
+                GL31C.glCopyBufferSubData(GL31C.GL_COPY_WRITE_BUFFER, GL31C.GL_COPY_READ_BUFFER, 0, (long) to * each + done, now);
+            }
+            GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, 0);
+            GL15C.glBindBuffer(GL31C.GL_COPY_WRITE_BUFFER, 0);
         }
 
         void hold(int count) {
@@ -172,7 +216,14 @@ public final class Sweep {
     /** Only where {@link #able}. {@code origin}: near the middle of what will be broken. */
     public Sweep(BlockPos origin) {
         this.origin = origin;
-        users++;
+        if (users++ == 0) {
+            faceStore = new Store(FACES, Cut.FACE * 4, GL15C.GL_STATIC_DRAW);
+            pieceStore = new Store(PIECES, Cut.PIECE * 4, GL15C.GL_STATIC_DRAW);
+            slabStore = new Store(SLABS, Cut.SLAB * 4, GL15C.GL_STATIC_DRAW);
+            boxStore = new Store(BOXES, 32, GL15C.GL_STATIC_DRAW);
+            poseStore = new Store(PIECES, 48, GL15C.GL_DYNAMIC_COPY);
+        }
+        SWEEPS.add(this);
         lawStore = store(Law.STEPS * 16L, GL15C.GL_STATIC_DRAW);
         groupStore = store(8, GL15C.GL_STREAM_DRAW);
         int was = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
@@ -219,44 +270,81 @@ public final class Sweep {
         return batches;
     }
 
-    /** How much of the card's room is taken, 0 to 1. Any thread. */
-    public static double full() {
-        return full;
+    /** The same room with nothing in it. */
+    public static Share room() {
+        return new Share(FACES, PIECES, SLABS, BOXES);
     }
 
-    /** The same for so many faces still to come. */
-    public static double share(int faces) {
-        return faces / (double) FACES;
+    private static final List<Sweep> SWEEPS = new ArrayList<>();
+
+    private static Store store(int i) {
+        return i == 0 ? faceStore : i == 1 ? pieceStore : i == 2 ? slabStore : boxStore;
+    }
+
+    /** A place for {@code n}: {@link Share} has seen to it that there is one, if not in a row, then after all are moved together. */
+    private static int room(int i, int n) {
+        Store s = store(i);
+        int at = s.places.take(n);
+        if (at < 0) {
+            pack(i);
+            at = s.places.take(n);
+        }
+        s.hold(s.places.end());
+        if (i == 1) poseStore.hold(s.places.end());
+        return at;
+    }
+
+    /** Boxes are all of one size and never want it. Poses are made anew each frame. */
+    private static void pack(int i) {
+        List<Batch> all = new ArrayList<>();
+        for (Sweep s : SWEEPS) all.addAll(s.batches);
+        all.sort(java.util.Comparator.comparingInt(b -> b.at[i]));
+        int by = store(Store.STEP, GL15C.GL_STREAM_COPY), to = 0;
+        for (Batch b : all) {
+            if (b.at[i] != to) {
+                store(i).move(b.at[i], to, b.takes[i], by);
+                b.at[i] = to;
+                b.row();
+            }
+            to += b.takes[i];
+        }
+        GL15C.glDeleteBuffers(by);
+        store(i).places.pack();
+        Base.LOG.info("Sweep: {} of store {} moved together", to, i);
     }
 
     /** {@code null}: no room for it, it goes as if there were no pieces. */
     public @Nullable Batch add(Cut c) {
-        int more = c.slabs.length / Cut.SLAB;
-        if (broken || allBoxes >= BOXES || allFaces + c.count() > FACES || allPieces + c.pieces.length / Cut.PIECE > PIECES || allSlabs + more > SLABS) return null;
+        int[] takes = c.takes();
+        if (!broken) for (int i = 0; i < 4; i++) if (!store(i).places.fits(takes[i])) {
+            Base.LOG.warn("Sweep: no room for {} faces though it was kept, {}", takes[0], SHARE);
+            c.drop();
+            return null;
+        }
+        if (broken || !c.given()) {
+            c.drop();
+            return null;
+        }
         Batch b = new Batch(c);
-        slabStore.hold(slabs + more);
-        pieceStore.hold(pieces + b.pieces);
-        poseStore.hold(pieces + b.pieces);
-        faceStore.hold(faces + b.faces);
-        boxStore.hold(b.index + 1);
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, boxStore.id);
-        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, b.index * 32L, new int[] {pieces, b.pieces, slabs, faces, b.faces,
-                Float.floatToRawIntBits(c.x - origin.getX()), Float.floatToRawIntBits(c.y - origin.getY()), Float.floatToRawIntBits(c.z - origin.getZ())});
-        put(slabStore.id, (long) slabs * Cut.SLAB * 4, c.slabs);
-        put(pieceStore.id, (long) pieces * Cut.PIECE * 4, c.pieces);
+        b.row();
+        put(slabStore.id, (long) b.at[2] * Cut.SLAB * 4, c.slabs);
+        put(pieceStore.id, (long) b.at[1] * Cut.PIECE * 4, c.pieces);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, faceStore.id);
-        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, (long) faces * Cut.FACE * 4, c.faces);
-        slabs += more;
-        pieces += b.pieces;
-        faces += b.faces;
+        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, (long) b.at[0] * Cut.FACE * 4, c.faces);
+        for (int i = 0; i < 4; i++) sum[i] += takes[i];
         batches.add(b);
-        taken(more, b.pieces, b.faces, 1);
         ground(c.x, c.z, c.nx, c.nz, c.size, c.ground);
         return b;
     }
 
-    private static void taken(int slabs, int pieces, int faces, int boxes) {
-        full = Math.max(Math.max((allFaces += faces) / (double) FACES, (allPieces += pieces) / (double) PIECES), Math.max((allSlabs += slabs) / (double) SLABS, (allBoxes += boxes) / (double) BOXES));
+    /** Room is won back from what others took the place of and, {@code now} seconds after the burst, from what has fallen. */
+    public void reclaim(double now) {
+        if (freed) return;
+        batches.removeIf(b -> {
+            if (!b.gone && !(now > b.to() + LASTS)) return false;
+            b.leave();
+            return true;
+        });
     }
 
     /** Land where nothing breaks but pieces may come down, {@code h}: heights of {@code n} by {@code n} cells of {@code size} blocks. Before the cut of the same place, if there is one. */
@@ -604,12 +692,12 @@ public final class Sweep {
     /** For the lab, it stops the card: how many pieces of the last frame are hidden and by what, with some of each. */
     public String hidden() {
         if (law == null || freed) return "";
-        FloatBuffer all = MemoryUtil.memAllocFloat(pieces * 12);
+        FloatBuffer all = MemoryUtil.memAllocFloat(pieceStore.places.end() * 12);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, poseStore.id);
         GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, all);
         int[] n = new int[3];
         StringBuilder some = new StringBuilder();
-        for (int i = 0; i < pieces; i++) {
+        for (Batch b : batches) for (int i = b.at[1]; i < b.at[1] + b.pieces; i++) {
             int why = Math.clamp((int) all.get(12 * i + 10), 0, 2);
             if (n[why]++ % 20_000 != 1_000) continue;
             Vec3 at = new Vec3(origin.getX() + all.get(12 * i), origin.getY() + all.get(12 * i + 1), origin.getZ() + all.get(12 * i + 2));
@@ -621,7 +709,7 @@ public final class Sweep {
 
     @Override
     public String toString() {
-        return batches.size() + " boxes, " + slabs + " slabs, " + pieces + " pieces, " + faces + " faces; in view " + active + " boxes, " + hides + ", frame thread " + took / 1000 + " us";
+        return sum[3] + " boxes, " + sum[2] + " slabs, " + sum[1] + " pieces, " + sum[0] + " faces; in view " + active + " boxes, " + hides + ", frame thread " + took / 1000 + " us";
     }
 
     private static void freeDraw() {
@@ -636,11 +724,18 @@ public final class Sweep {
     public void free() {
         if (freed) return;
         freed = true;
-        taken(-slabs, -pieces, -faces, -batches.size());
-        if (--users == 0 && array != 0) freeDraw();
+        Base.LOG.info("Sweep ended: {}; {}", this, SHARE);
+        batches.forEach(Batch::leave);
+        batches.clear();
+        SWEEPS.remove(this);
+        if (--users == 0) {
+            if (array != 0) freeDraw();
+            for (Store s : new Store[] {faceStore, pieceStore, slabStore, boxStore, poseStore}) GL15C.glDeleteBuffers(s.id);
+            SHARE.forget();
+        }
         hides.free();
-        for (int b : new int[] {slabStore.id, pieceStore.id, faceStore.id, poseStore.id, lawStore, boxStore.id, groupStore}) GL15C.glDeleteBuffers(b);
+        GL15C.glDeleteBuffers(lawStore);
+        GL15C.glDeleteBuffers(groupStore);
         GL11C.glDeleteTextures(ground);
-        Base.LOG.info("Sweep ended: {}", this);
     }
 }

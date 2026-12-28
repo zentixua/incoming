@@ -27,6 +27,7 @@ import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.grid.Blackouts;
 import ua.zentix.incoming.grid.ChunkLights;
+import ua.zentix.destruction.api.Distances;
 import ua.zentix.incoming.grid.PowerGrid;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
@@ -68,7 +69,7 @@ public final class AheadChunks {
     /** Every beginning of every client has its number: one counted on the connection would be the same again after a new login. Only ever differs, so it may outlive a world. */
     private static final AtomicInteger BEGINNINGS = new AtomicInteger();
 
-    private record Built(List<UUID> players, S2C.RuinAhead packet) {}
+    private record Built(List<UUID> players, S2C.RuinAhead packet, int high) {}
 
     /** What one client was sent since its {@code start}, which came after another one at tick {@code since} ({@link #FIRST}: the first of this strike). The plans are the server's to keep, not ours. */
     record Sent(int start, long since, Long2ObjectOpenHashMap<WeakReference<RuinPlan>> chunks) {
@@ -88,6 +89,7 @@ public final class AheadChunks {
     }
 
     private final int strike;
+    private final AheadRest rest;
     /** By player: the chunks they were sent, with the ruins those had. */
     private final Map<UUID, Sent> sent = new HashMap<>();
     /** By player: chunks to send, the first at the end. */
@@ -100,7 +102,12 @@ public final class AheadChunks {
 
     /** @param strike its number, {@link S2C.RuinAhead#sudden} for a burst without a flight */
     AheadChunks(int strike) {
+        this(strike, new AheadRest());
+    }
+
+    AheadChunks(int strike, AheadRest rest) {
         this.strike = strike;
+        this.rest = rest;
     }
 
     /** The client reported that it builds ahead, from nothing: it entered the world, another dimension, or made its renderer anew. */
@@ -129,7 +136,7 @@ public final class AheadChunks {
      */
     void tick(ServerLevel level, Detonation d, long when, boolean burst, LongFunction<RuinPlan> plans, long now, WorkClock clock) {
         for (Built b; (b = built.poll()) != null; ) {
-            for (UUID to : b.players) if (level.getServer().getPlayerList().getPlayer(to) instanceof ServerPlayer p && p.level() == level) PacketDistributor.sendToPlayer(p, b.packet);
+            for (UUID to : b.players) if (level.getServer().getPlayerList().getPlayer(to) instanceof ServerPlayer p && p.level() == level) PacketDistributor.sendToPlayer(p, rest.tell(p, b.packet, b.high));
         }
         if (now >= next || burst != this.burst) {
             this.burst = burst;
@@ -159,18 +166,26 @@ public final class AheadChunks {
         // the client forgets what it no longer holds
         had.chunks.keySet().removeIf(c -> {
             boolean gone = !holds(p, c);
-            if (gone) left.add(c);
+            if (gone) {
+                left.add(c);
+                rest.left.add(c);
+            }
             return gone;
         });
         Sent has = had;
         List<ChunkPos> found = new ArrayList<>();
+        int[] still = new int[Distances.CLASSES];
         p.getChunkTrackingView().forEach(c -> {
             // the chunk itself is still to go: its ruins would come to nobody
             if (burst && ScarQueue.due(d, c) - now <= LATE || p.connection.chunkSender.isPending(c.toLong())) return;
             RuinPlan plan = plans.apply(c.toLong());
             // planned anew: what was sent is no longer what will come
-            if (plan != null && !has.has(c.toLong(), plan) && ChunkDelivery.whole(plan.changedBlocks())) found.add(c);
+            if (plan != null && !has.has(c.toLong(), plan) && ChunkDelivery.whole(plan.changedBlocks())) {
+                found.add(c);
+                AheadRest.add(still, FarAhead.away(p, c.toLong()), AheadRest.high(plan));
+            }
         });
+        rest.near(p.getUUID(), still);
         if (burst) found.sort((a, b) -> Long.compare(ScarQueue.due(d, b), ScarQueue.due(d, a)));
         else {
             // a tower far off before a wood close by: the client cuts what comes first the finest
@@ -202,9 +217,10 @@ public final class AheadChunks {
         var dimension = level.dimension().location();
         int ticks = burst ? (int) (due - now) : -1;
         var of = of(strike, d, when);
+        int high = AheadRest.high(plan);
         Util.backgroundExecutor().execute(() -> {
             byte[] sections = copy.ruined();
-            if (sections != null) built.add(new Built(to, new S2C.RuinAhead(of, ticks, false, dimension, pos.x, pos.z, sections)));
+            if (sections != null) built.add(new Built(to, new S2C.RuinAhead(of, ticks, false, dimension, pos.x, pos.z, sections), high));
         });
         return true;
     }
