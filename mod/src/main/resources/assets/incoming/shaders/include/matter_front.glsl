@@ -37,13 +37,3 @@ vec4 matterFrontSeen(sampler3D front, sampler2D picture, sampler2D others, vec4 
     return vec4(matterShown(p.rgb * share / max(cover, 1e-3)) * cover
         + max(o.rgb - clouds.rgb * o.a, 0.0) * share + clouds.rgb * clouds.a * o.a * cover / max(1.0 - p.a, 1e-3), 1.0 - cover);
 }
-// Of the light c that the game gives a thing at len, in display values, the share it has among the matter there. What the matter round it shows is its light times what soot or dust gives back, a sixth to
-// a half; paper gives back .8 (est.), so in display values it is up to PALER times as bright. Matter counts as far as it hides what is behind it, over as long a way again as to the eye, or 20 m.
-const float PALER = 1.7;
-float litAmong(sampler3D front, vec2 uv, float len, vec3 c, float shown) {
-    vec4 v = matterAt(front, uv, len), w = matterAt(front, uv, min(2.0 * len + 20.0, 15600.0));
-    float among = clamp(1.0 - (w.a + 1e-3) / (v.a + 1e-3), 0.0, 1.0);
-    vec3 there = matterShown(max(w.rgb - v.rgb, vec3(0.0)) / max(v.a - w.a, 1e-3));
-    float most = PALER * max(there.r, max(there.g, there.b)), has = max(c.r, max(c.g, c.b));
-    return mix(1.0, min(most / max(has, 1e-3), 1.0), among * shown);
-}

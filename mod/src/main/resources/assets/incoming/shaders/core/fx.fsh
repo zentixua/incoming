@@ -597,8 +597,6 @@ void main() {
             }
             if (face < eyeWay) left = mix(left, mix(1.0, matterFront(MatterFront, frag / ScreenSize, face).a, MatterFrontOn), closed);
         }
-        // a scrap in the thick of smoke has no more light than reaches the smoke there: the game knows no smoke, and paper in a black cloud shone as under the open sky
-        if (nearest > 0.97 && emitGain <= 0.0 && color.a > 0.0) own *= litAmong(MatterFront, frag / ScreenSize, eyeWay, own / color.a, MatterFrontOn);
         own *= left;
         glow *= left;
     }
