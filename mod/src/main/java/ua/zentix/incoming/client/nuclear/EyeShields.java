@@ -99,8 +99,7 @@ public final class EyeShields {
             }
         }
         if (now.isEmpty() && SHIELDS.isEmpty()) return;
-        List<AbstractClientPlayer> players = level.players();
-        for (AbstractClientPlayer p : players) {
+        for (AbstractClientPlayer p : level.players()) {
             Shield s = SHIELDS.get(p.getId());
             if (s == null) {
                 if (now.isEmpty()) continue;
@@ -112,8 +111,9 @@ public final class EyeShields {
             s.answered.retainAll(now);
             for (ClientNuclear.Active a : now) if (!s.answered.contains(a)) answer(mc, level, p, s, a);
         }
-        SHIELDS.values().removeIf(s -> s.answered.isEmpty() && s.taken.isEmpty());
-        if (SHIELDS.size() > players.size()) SHIELDS.keySet().removeIf((int id) -> !(level.getEntity(id) instanceof AbstractClientPlayer));
+        // done with it, or gone from here in the middle of it
+        SHIELDS.int2ObjectEntrySet().removeIf(e -> e.getValue().answered.isEmpty() && e.getValue().taken.isEmpty()
+                || !(level.getEntity(e.getIntKey()) instanceof AbstractClientPlayer));
     }
 
     /** The first sight of a detonation: whether this player flinches, how strongly, and with which arm. */
@@ -185,7 +185,8 @@ public final class EyeShields {
     public static void pressed(InputEvent.InteractionKeyMappingTriggered e) {
         LocalPlayer p = Minecraft.getInstance().player;
         Shield s = SHIELDS.isEmpty() || p == null ? null : SHIELDS.get(p.getId());
-        if (s != null) s.cut(ticks, EyeShield.CUT);
+        // keys are read before this tick is counted
+        if (s != null) s.cut(ticks + 1, EyeShield.CUT);
     }
 
     /** Nobody's arm is up: the way out for every frame without a flash. */

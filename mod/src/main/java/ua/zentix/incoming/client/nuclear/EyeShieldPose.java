@@ -44,10 +44,13 @@ public final class EyeShieldPose {
         if (drawn == null || drawn != of || m.swimAmount >= 1 || drawn.isFallFlying() || drawn.isAutoSpinAttack()) return;
         EyeShields.Raised r = EyeShields.of(drawn);
         if (r == null) return;
-        cape = cloak;
-        headZ = m.head.z;
-        headRoll = m.head.zRot;
-        bodyZ = m.body.z;
+        // once a drawing, however often another mod poses the model anew
+        if (cape == null) {
+            cape = cloak;
+            headZ = m.head.z;
+            headRoll = m.head.zRot;
+            bodyZ = m.body.z;
+        }
         int side = r.side() == HumanoidArm.LEFT ? 1 : -1;
         ModelPart arm = side > 0 ? m.leftArm : m.rightArm, other = side > 0 ? m.rightArm : m.leftArm;
         EyeShieldBody.Pose p = new EyeShieldBody.Pose();

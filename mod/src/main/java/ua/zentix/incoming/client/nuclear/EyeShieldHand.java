@@ -39,8 +39,9 @@ public final class EyeShieldHand {
         }
     }
 
-    /** The view these hands were drawn in: a hand's shift must not reach the next one, and the arm is drawn once. */
+    /** The view these hands were drawn in: a hand's shift must not reach the next one, and the arm is drawn once, with the first hand no other mod draws. */
     private static PoseStack view;
+    private static boolean drawn;
     private static float shifted;
 
     private EyeShieldHand() {}
@@ -53,8 +54,10 @@ public final class EyeShieldHand {
     public static void draw(RenderHandEvent e) {
         if (EyeShields.none() && view == null) return;
         PoseStack pose = e.getPoseStack();
-        boolean first = view != pose;
-        if (first) shifted = 0;
+        if (view != pose) {
+            shifted = 0;
+            drawn = false;
+        }
         if (shifted != 0) pose.translate(0, shifted, 0);
         shifted = 0;
         view = e.getHand() == InteractionHand.MAIN_HAND ? pose : null;
@@ -62,7 +65,8 @@ public final class EyeShieldHand {
         if (e.isCanceled() || p == null || p.isInvisible() || p.isScoping() || !IncomingConfig.CLIENT.flashHand.get()) return;
         EyeShields.Raised r = EyeShields.of(p);
         if (r == null) return;
-        if (first) arm(p, r, pose, e);
+        if (!drawn) arm(p, r, pose, e);
+        drawn = true;
         HumanoidArm side = e.getHand() == InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
         if (side == r.side() || e.getItemStack().isEmpty()) {
             // what this hand held goes down as at a change of item, and so does the other hand when it has nothing to do
