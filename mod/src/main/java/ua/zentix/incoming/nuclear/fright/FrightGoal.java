@@ -76,7 +76,7 @@ public final class FrightGoal extends Goal {
     private Fright fright = new Fright(0, 0, 0, 1, 0, 0, 0);
     private Beat beat = Beat.COVER;
     @Nullable
-    private Vec3 stood;
+    private Vec3 stood, tried;
     /** The way to its shelter. */
     @Nullable
     private Path way;
@@ -151,6 +151,8 @@ public final class FrightGoal extends Goal {
     long noticed(Detonation d, Fright f, long now) {
         if (busy() || this.d != null || !shelters() || !mob.isAlive() || mob.isSleeping()) return now;
         saw(d, f);
+        // the bell is for one who saw it
+        bidden = true;
         return runs();
     }
 
@@ -377,11 +379,7 @@ public final class FrightGoal extends Goal {
             Shelters.shut(level, mob, place.doors());
             return;
         }
-        // vanilla's panic of the hurt sends a burnt villager elsewhere for a tick or two: back to its own way
-        if (way != null && !way.isDone() && !ours(mob.getNavigation().getPath()) && way.getNextNodePos().closerToCenterThan(mob.position(), 3)) {
-            mob.getNavigation().moveTo(way, MobPanic.speed(mob));
-        }
-        if (ours(mob.getNavigation().getPath()) && !mob.getNavigation().isDone()) {
+        if (!mob.getNavigation().isDone()) {
             way = mob.getNavigation().getPath();
             Shelters.open(level, mob);
             giveWay(level, now);
@@ -393,6 +391,9 @@ public final class FrightGoal extends Goal {
             return;
         }
         if (!mob.onGround() || !Shelters.of(level).admit(now)) return;
+        // tries on one spot: one stopped again and again on its way still gets on
+        if (tried == null || mob.position().distanceToSqr(tried) > 4) tries = 0;
+        tried = mob.position();
         if (++tries > TRIES) giveUp(now);
         else go(Shelters.of(level).again(mob, place.cell()));
     }
@@ -530,9 +531,12 @@ public final class FrightGoal extends Goal {
             over(now);
             return;
         }
+        // the navigation puts a new search off for up to a second, and then finds its way to whatever target was left there last (astray)
+        Path p = mob.getNavigation().getPath();
+        if (p != null && !p.isDone() && !p.getTarget().equals(place.cell())) halt();
         if ((now + mob.getId()) % CHECK == 0) {
             // the house is gone: nothing to stay for. A villager hurt by the wave in one that holds stays.
-            if (Shelters.ruined(level, mob.blockPosition())) {
+            if (Shelters.ruined(level, place.cell())) {
                 over(now);
                 return;
             }
@@ -587,17 +591,19 @@ public final class FrightGoal extends Goal {
     /**
      * Its way leads elsewhere: vanilla's search for a bed or a work place ({@code AcquirePoi}, in every villager's core) asks the same navigation
      * for ways of its own and leaves its last target there, and the next door that opens nearby makes the navigation find its way anew, to that one.
+     * Its panic of the hurt sends a burnt one elsewhere too.
      */
     private boolean astray(ServerLevel level, long now, int near) {
         Path p = mob.getNavigation().getPath();
+        // stopped, by itself as stuck or by the fright of the hurt: its next try finds a new way
         if (aim == null || p == null || p.isDone() || p.getTarget().equals(aim)) return false;
+        // back to its own way while that is still near, at no cost
+        if (way != null && !way.isDone() && way.getNextNodePos().closerToCenterThan(mob.position(), 3)) {
+            mob.getNavigation().moveTo(way, MobPanic.speed(mob));
+            return true;
+        }
         if (mob.onGround() && Shelters.of(level).admit(now)) go(Shelters.of(level).again(mob, aim, near));
         return true;
-    }
-
-    /** A way that ends in its cell: the game makes a path anew by itself when blocks change. */
-    private boolean ours(@Nullable Path path) {
-        return path != null && place != null && path.getTarget().equals(place.cell());
     }
 
     private void go(@Nullable Path path) {

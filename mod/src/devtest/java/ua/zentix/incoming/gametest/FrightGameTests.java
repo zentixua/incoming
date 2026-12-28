@@ -112,8 +112,9 @@ public final class FrightGameTests {
                         h.assertTrue(v.getPose() == Pose.CROUCHING, "does not sit low");
                     }
                     h.assertTrue(out.stream().map(Mob::blockPosition).distinct().count() >= out.size() - 1, "they stand in a heap");
-                    h.assertFalse(h.getBlockState(DOOR).getValue(DoorBlock.OPEN), "the door stays open behind them");
                 })
+                // the one who lives on inside may stand in it for a moment
+                .thenWaitUntil(() -> h.assertFalse(h.getBlockState(DOOR).getValue(DoorBlock.OPEN), "the door stays open behind them"))
                 .thenWaitUntil(() -> {
                     for (Villager v : all) h.assertFalse(goal(v).hiding(), "still hidden after " + (level.getGameTime() - t0) + " ticks");
                 })
@@ -142,7 +143,7 @@ public final class FrightGameTests {
     }
 
     /**
-     * Five villagers, a house and a bell. One of them, no more, runs to the bell and gives it slow single strokes until the wave comes; the others hide
+     * Four villagers, a house and a bell. One of them, no more, runs to the bell and gives it slow single strokes until the wave comes; the others hide
      * meanwhile. One in the house and one behind a wall, who did not see the ball, hide at the bell too, the first where it stands. No golem is called and no raid begins, and
      * after the wave the ringer hides with the others.
      */
@@ -153,7 +154,8 @@ public final class FrightGameTests {
         BlockPos bell = new BlockPos(20, 12, 32);
         h.setBlock(bell, Blocks.BELL);
         List<Villager> all = new ArrayList<>();
-        for (int i = 0; i < 5; i++) all.add(villager(h, new BlockPos(24 + i % 2 * 4, 12, 26 + 3 * i)));
+        // with the two below six: as many as the house takes
+        for (int i = 0; i < 4; i++) all.add(villager(h, new BlockPos(24 + i % 2 * 4, 12, 26 + 3 * i)));
         Villager in = villager(h, IN.offset(3, 0, 0)), shade = villager(h, new BlockPos(30, 12, 20));
         Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
         for (Villager v : all) NuclearWarhead.expose(level, d, v, null);
@@ -161,11 +163,11 @@ public final class FrightGameTests {
         long t0 = level.getGameTime();
         double wave = d.arrivalTicks(h.absoluteVec(Vec3.atCenterOf(bell)).distanceTo(d.burst()));
         List<Long> strokes = new ArrayList<>();
-        int[] was = new int[5];
+        int[] was = new int[4];
         boolean[] answered = new boolean[2];
         h.onEachTick(() -> {
             h.assertTrue(all.stream().filter(v -> goal(v).tolling()).count() <= 1, "two run to one bell");
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 4; i++) {
                 int n = goal(all.get(i)).strokes();
                 if (n > was[i]) strokes.add(level.getGameTime() - t0);
                 was[i] = n;
@@ -186,7 +188,7 @@ public final class FrightGameTests {
                     for (int i = 1; i < strokes.size(); i++) h.assertTrue(strokes.get(i) - strokes.get(i - 1) >= 30, "strokes too fast: " + strokes);
                     h.assertTrue(strokes.getLast() < wave, "rings after the wave");
                     h.assertTrue(answered[0] && answered[1], "one who did not see the flash does not answer the bell: " + goal(in) + ", " + goal(shade));
-                    h.assertTrue(all.stream().filter(v -> goal(v).hiding()).count() == 4, "the others do not hide");
+                    h.assertTrue(all.stream().filter(v -> goal(v).hiding()).count() == 3, "the others do not hide: " + all.stream().map(FrightGameTests::goal).toList());
                 })
                 .thenWaitUntil(() -> h.assertTrue(all.stream().allMatch(v -> goal(v).hiding()), "the ringer does not hide"))
                 .thenWaitUntil(() -> h.assertTrue(all.stream().noneMatch(v -> goal(v).hiding() || v.getBrain().isActive(ModActivities.TAKE_COVER.get())), "still hides"))
@@ -246,6 +248,11 @@ public final class FrightGameTests {
                     v.getNavigation().recomputePath();
                 })
                 .thenExecuteAfter(90, () -> h.assertTrue(goal(v).hiding() && inside(h, v), "led away to " + h.relativePos(v.blockPosition()) + " " + goal(v)))
+                // the same when it has long arrived
+                .thenExecute(() -> {
+                    h.assertTrue(v.getNavigation().moveTo(v.getNavigation().createPath(h.absolutePos(new BlockPos(30, 12, 32)), 0), 0.6), "no way that leads out");
+                })
+                .thenExecuteAfter(60, () -> h.assertTrue(goal(v).hiding() && inside(h, v), "led out to " + h.relativePos(v.blockPosition()) + " " + goal(v)))
                 .thenExecute(() -> clean(h, List.of(v)))
                 .thenSucceed();
     }

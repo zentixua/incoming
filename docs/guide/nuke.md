@@ -197,8 +197,8 @@ Villagers, wandering traders, witches, illagers and piglins who see the fireball
 Some stand and stare at it for a few seconds.
 Then the villagers and traders run to the nearest house with a free place, sit low there until the wave has passed and come out one by
 one 20–40 seconds later; those with no house in reach run away from the fireball, as animals and most other mobs do.
-If there is time before the wave, one villager runs to the village bell and rings it until the wave comes, for some twenty seconds at most; those who hear the bell and have not
-seen the flash hide as well. Your own mobs (tamed, leashed or named) stay where they are. Cries are few and end soon.
+If there is time before the wave, one villager runs to the village bell and rings it until the wave comes, for some twenty seconds at most; villagers
+outdoors who do not see the fireball itself, and those who hear the bell, hide as well. Your own mobs (tamed, leashed or named) stay where they are. Cries are few and end soon.
 Server setting `nuclear.villagers_take_cover`, client settings **Mobs shield their eyes** and **Frightened voices**: each switches its part off.
 
 ![A dust wave approaches beneath the mushroom cloud at dusk](../media/blast-wave-dusk-hq.jpg)
