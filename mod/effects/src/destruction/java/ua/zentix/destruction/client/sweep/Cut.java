@@ -29,6 +29,8 @@ public final class Cut {
     static final int SLAB = 16, PIECE = 8, FACE = 16;
     /** A slab is about this large, a piece of it this, a splinter of glass this, blocks. */
     private static final double SLAB_SIZE = 6.5, PIECE_SIZE = 2.7, GLASS_SIZE = 1.5;
+    /** Of a house over the first of these heights they grow, over the second they are so much larger: a tower comes down in sections. */
+    private static final double TALL_FROM = 24, TALL = 80, TALL_SLAB = 14, TALL_PIECE = 4.6;
     /** A face hidden while the slab stands; one hidden while the slab is whole; shaded by its direction; bright by itself; seen from behind too once it moves. */
     static final int IN_SLAB = 1, IN_PIECE = 2, SHADED = 4, GLOWS = 8, BOTH = 16;
     private static final Direction[] SIDES = Direction.values();
@@ -173,16 +175,17 @@ public final class Cut {
         c.gone.clear();
         for (int a : cells) c.gone.set(a);
         int sz = c.nx + 2, sy = sz * (c.nz + 2), s = c.size;
+        float[] tall = tall(cells, sz, sy, s);
         long[] keys = new long[c.states.length];
         int[] slab = new int[keys.length], piece = new int[keys.length];
         for (int a : cells) {
             double px = c.x + (a % sz - .5) * s, py = c.y + (a / sy - .5) * s, pz = c.z + (a % sy / sz - .5) * s;
-            keys[a] = glass(c.states[a]) ? seed(px, py, pz, Math.max(GLASS_SIZE, s * 1.01), 40) | 1 : seed(px, py, pz, Math.max(SLAB_SIZE, s * 2.4), 10) & ~1L;
+            keys[a] = glass(c.states[a]) ? seed(px, py, pz, Math.max(GLASS_SIZE, s * 1.01), 40) | 1 : seed(px, py, pz, Math.max(Mth.lerp(tall[a % sy], SLAB_SIZE, TALL_SLAB), s * 2.4), 10) & ~1L;
         }
         int slabCount = groups(c, cells, keys, slab);
         for (int a : cells) {
             double px = c.x + (a % sz - .5) * s, py = c.y + (a / sy - .5) * s, pz = c.z + (a % sy / sz - .5) * s;
-            if (!glass(c.states[a])) keys[a] = keys[a] * 31 + seed(px, py, pz, Math.max(PIECE_SIZE, s * 1.3), 70);
+            if (!glass(c.states[a])) keys[a] = keys[a] * 31 + seed(px, py, pz, Math.max(Mth.lerp(tall[a % sy], PIECE_SIZE, TALL_PIECE), s * 1.3), 70);
         }
         int pieceCount = groups(c, cells, keys, piece);
         // boxes, middles and what they are of
@@ -193,6 +196,7 @@ public final class Cut {
         double near = Double.MAX_VALUE, far = 0;
         for (int a : cells) {
             catches[slab[a]] += catches(c.states[a]);
+            slabs[slab[a] * SLAB + 15] = tall[a % sy];
             open[slab[a]] += open(c, a, sz, sy, burst);
             if (glass(c.states[a])) kinds[slab[a]] = 1;
             for (int d : new int[] {1, -1, sz, -sz, sy, -sy}) {
@@ -251,6 +255,35 @@ public final class Cut {
         if (faces.length == 0) return null;
         double hx = c.nx * s / 2., hy = c.ny * s / 2., hz = c.nz * s / 2.;
         return new Cut(c, slabs, pieces, faces, near, far, new Vec3(c.x + hx, c.y + hy, c.z + hz), Math.sqrt(hx * hx + hy * hy + hz * hz));
+    }
+
+    /** By column, 0 to 1: how much of a tower stands there. By what goes in the column, so that neither a low house beside a tower nor trees on a cliff count as one; columns that touch are one tower. */
+    private static float[] tall(int[] cells, int sz, int sy, int s) {
+        int[] low = new int[sy], high = new int[sy];
+        Arrays.fill(low, Integer.MAX_VALUE);
+        for (int a : cells) {
+            low[a % sy] = Math.min(low[a % sy], a / sy);
+            high[a % sy] = Math.max(high[a % sy], a / sy + 1);
+        }
+        float[] tall = new float[sy];
+        boolean[] seen = new boolean[sy];
+        IntArrayList all = new IntArrayList();
+        for (int from = 0; from < sy; from++) {
+            all.clear();
+            if (!seen[from] && (high[from] - low[from]) * s > TALL_FROM && high[from] > 0) all.add(from);
+            int most = 0;
+            for (int i = 0; i < all.size(); i++) {
+                int b = all.getInt(i);
+                if (seen[b]) continue;
+                seen[b] = true;
+                most = Math.max(most, (high[b] - low[b]) * s);
+                // the rim of the cells is empty: no neighbour lies outside
+                for (int d : new int[] {b + 1, b - 1, b + sz, b - sz}) if (!seen[d] && high[d] > 0 && (high[d] - low[d]) * s > TALL_FROM) all.add(d);
+            }
+            float t = (float) Mth.smoothstep(Mth.clamp((most - TALL_FROM) / (TALL - TALL_FROM), 0, 1));
+            for (int i = 0; i < all.size(); i++) tall[all.getInt(i)] = t;
+        }
+        return tall;
     }
 
     /** Lowest, highest, sums and number of the cells of each group. */
