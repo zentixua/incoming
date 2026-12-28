@@ -348,7 +348,7 @@ public final class FxLayer {
             // the nearest surface: fx_water reads the distance texture's g)
             if (WaterDecal.active()) WaterDecal.draw(e, view, scene, FOG);
             LayerTimes.mark(LayerTimes.Pass.WATER);
-            // fireballs and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
+            // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
             boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
             NukePass.Frame front = nuclear ? nuke : NukePass.NONE;
             boolean among = front.drawn > 0;

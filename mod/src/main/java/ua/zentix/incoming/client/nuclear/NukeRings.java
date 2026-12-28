@@ -4,10 +4,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector4f;
+import ua.zentix.base.api.BlackBody;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.fx.layer.FxLayer;
 import ua.zentix.incoming.client.fx.layer.RingPass;
-import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 
 /** The frame's condensation rings for the effects layer: {@link CondensationRings} of the detonations nearest to the eye, and the light they stand in. */
@@ -18,8 +18,8 @@ public final class NukeRings {
     private static final NukePall.Sky SKY = new NukePall.Sky();
     private static final double[] BALL = new double[4], CENTRE = new double[3], BEAM = new double[3];
     private static final Vector4f COLUMN = new Vector4f();
-    /** Off for a measurement as a pair ({@code -Dincoming.rings=false}, sandbox {@code diag rings=0}). */
-    public static boolean enabled = !"false".equals(System.getProperty("incoming.rings"));
+    /** Off only for a measurement as a pair (the dev client's and the sandbox's {@code diag rings=0}). */
+    public static boolean enabled = true;
 
     /** Null: no ring in the world. */
     @Nullable
@@ -38,7 +38,8 @@ public final class NukeRings {
             f.balls.setColumn(column, COLUMN.zero()); f.light.setColumn(column, COLUMN);
             MushroomModel.Shape s = NukeBall.shape(a, partial);
             if (s == null) continue;
-            FlashLight.source(s, a.d.yieldKt(), a.d.surface(), BALL);
+            // presentation: the mist is lit by the fire that is seen in the cloud, not by its dark skin, whose light is gone at 6 s of 15 kt while the cap still glows
+            BlackBody.light(NukeBall.fire(s, a.d.yieldKt(), a.d.surface()), BALL);
             NukeBall.centre(a, s, CENTRE);
             f.balls.setColumn(column, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) a.d.blocks(s.capR())));
             f.light.setColumn(column, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], 0));

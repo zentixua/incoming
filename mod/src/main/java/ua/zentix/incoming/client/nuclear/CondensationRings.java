@@ -75,7 +75,7 @@ public final class CondensationRings {
                 double w = Table.at(kpa); int q = Math.min((int) w, Table.FRONTS - 2);
                 calm[i] = humidity * Mth.lerp(w - q, Table.RATIO[q][PHASES], Table.RATIO[q + 1][PHASES]) - 1;
                 // no air is left where the ball was, only its own gas
-                double air = BlastWall.smooth(1, 1.25, slant / ball);
+                double air = BlastWall.smooth(1, 1.7, slant / ball);
                 double sigma = 0, step = (CALM - 1) / PHASES * phase[i];
                 for (int k = 1; k <= PHASES; k++) {
                     double s = humidity * Mth.lerp(w - q, Table.RATIO[q][k - 1], Table.RATIO[q + 1][k - 1]) - 1;

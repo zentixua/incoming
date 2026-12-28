@@ -173,9 +173,10 @@ void main() {
                 for (int k = 0; k < RINGS_STEPS; k++) {
                     float t = s0 + (float(k) + 0.5) * stride;
                     vec2 p = dir.xz * t - at.xz;
-                    vec2 node = ringNode(row, length(p) / body.z);
-                    if (node.r <= 0.0) continue;
                     vec2 n = textureLod(Sampler2, p * own.z + own.xy, lod).rg;
+                    // the sheet's moisture is uneven, so its rim and its hollow are no circles
+                    vec2 node = ringNode(row, length(p) * ringBent(n.g) / body.z);
+                    if (node.r <= 0.0) continue;
                     float y = (dir.y * t - at.y - (n.g * 2.0 - 1.0) * body.y) / body.x;
                     float mist = node.r * exp(-y * y) * ringTorn(n.r, node.g) * stride;
                     sum += mist;

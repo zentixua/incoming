@@ -13,7 +13,12 @@ const float RINGS_WIDE = 2.4;
 // How much of the mist stands where the noise is n once a share of it has dried: it goes first where the air was drier, so a ring tears before it melts
 float ringTorn(float n, float dried) {
     float gone = 1.5 * dried - 0.25;
-    return smoothstep(gone - 0.25, gone + 0.25, n) * (0.45 + 1.1 * n);
+    return smoothstep(gone - 0.25, gone + 0.25, n) * (0.2 + 0.3 * n + 1.9 * n * n);
+}
+
+// (est.) How much farther or nearer by its mist a place lies than by its way from the axis, where the noise is n
+float ringBent(float n) {
+    return 1.0 + 0.3 * (n - 0.5);
 }
 
 // Light that l gives through mist over a ball that shows cap: never more than the ball itself

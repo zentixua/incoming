@@ -169,10 +169,10 @@ class CondensationRingsTest {
         GlslFunction across = GlslFunction.parse(s, "ringAcross");
         for (double tau = 0; tau < 50; tau += .1) assertTrue(across.call(Map.of("tau", tau)) <= Math.min(tau, .8) + 1e-9, "the ball and the stem are seen through a sheet from its edge");
         for (double n = 0; n <= 1; n += .1) {
-            double last = Double.MAX_VALUE;
+            double last = Double.MAX_VALUE, most = torn.call(Map.of("n", n, "dried", 0.0));
             for (int i = 0; i <= 50; i++) {
                 double dried = i / 50.0, k = torn.call(Map.of("n", n, "dried", dried));
-                assertTrue(k >= 0 && k <= last + 1e-9 && (i == 0 || last - k < .15), "tears smoothly");
+                assertTrue(k >= 0 && k <= last + 1e-9 && (i == 0 || last - k < .1 * most), "tears smoothly");
                 last = k;
             }
             assertEquals(0, last, 1e-6, "all of it is torn when it has dried");
