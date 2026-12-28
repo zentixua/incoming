@@ -32,9 +32,11 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
@@ -591,15 +593,24 @@ public final class FallGameTests {
         // the game's test server runs ahead of Sable, which has no ground there yet: they hover, as craft in flight do
         // every part of the one under the roof too, or what the roof splits off falls out of the world before it is counted
         Map<UUID, Vec3> held = new HashMap<>();
-        // looked at when the rubble comes: a craft that is held down on it later leans a little way into it, and that is Sable's
+        // looked at in the tick the rubble is written, after the writers (LOW) and before Sable moves anything: a tick later a craft may have come over it by itself
         Set<BlockPos> lies = new HashSet<>();
         int[] in = new int[1];
+        boolean[] done = new boolean[1];
+        long until = l.getGameTime() + 20000;
+        Consumer<ServerTickEvent.Post> looks = new Consumer<>() {
+            @Override
+            public void accept(ServerTickEvent.Post e) {
+                if (done[0] || l.getGameTime() > until) NeoForge.EVENT_BUS.unregister(this);
+                else if (!crafts.isEmpty()) for (BlockPos p : BlockPos.betweenClosed(o.offset(-6, 0, -6), o.offset(14, 13, 14))) {
+                    if (l.getBlockState(p).isAir()) lies.remove(p);
+                    else if (lies.add(p.immutable())) for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in[0]++;
+                }
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, looks);
         test.onEachTick(() -> {
             if (crafts.isEmpty()) return;
-            for (BlockPos p : BlockPos.betweenClosed(o.offset(-6, 0, -6), o.offset(14, 13, 14))) {
-                if (l.getBlockState(p).isAir()) lies.remove(p);
-                else if (lies.add(p.immutable())) for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in[0]++;
-            }
             for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 60)) {
                 Vec3 at = Craft.center(c), to = held.computeIfAbsent(Craft.uniqueId(c), k -> at), plot = Craft.toPlot(c, at);
                 Craft.push(c, plot, Craft.toPlot(c, at.add(to.subtract(at).scale(4).subtract(Craft.velocity(l, c, plot)))).subtract(plot));
@@ -622,6 +633,7 @@ public final class FallGameTests {
             test.assertTrue(BlastGameTests.planks(l, crafts.get(0)) == 73, "it is not whole before");
             knock(l, o.offset(-1, 0, 4), o.offset(-1, 13, 4), o);
         }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            done[0] = true;
             int left = 0, iron = 0;
             for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 30)) {
                 left += BlastGameTests.planks(l, c);
