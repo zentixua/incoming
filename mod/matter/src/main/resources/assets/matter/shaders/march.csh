@@ -233,7 +233,7 @@ void main() {
         float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
         { vec4 y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * mid)) / SZ, high), 0.); READ(1);     // look.csh
-          lies = brown(y) * beside_(EYE + d * mid) * clamp(.25 * size_ - .5, 0., 1.); size_ = mix(size_, min(size_, ALIKE), lies); }
+          lies = brown(y) * beside_(EYE + d * mid) * clamp(.2 * size_ - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, ALIKE), lies); }
 #endif
         Octaves wa = spread(great(size_, EYE + d * t), size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
@@ -309,7 +309,7 @@ void main() {
 #ifdef VAST
                 float ripe = mix(.5, 1., smoothstep(YOUNG, GROWN, size_));     // presentation: a young cap's knobs are low, its skin still whole; by the light of grown ones it was a hide of two colours
                 float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
-                vec3 to = mix(SUN * cell * .18, normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * max(size_, 40.) * NEAR_, vast);
+                vec3 to = mix(SUN * min(cell, 1.4 * size_) * .18, normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * max(size_, 40.) * NEAR_, vast);
 #else
                 const float vast = 0.; vec3 to = SUN * cell * .18;
 #endif
@@ -319,7 +319,7 @@ void main() {
                 nz = mix(nz, knobs, vast); heat = -nz;
 #endif
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
-                if (e0 * st > .1 + .8 * (1. - T) && st > cell * SHORT) { TICK(backs); s -= st; st = max(st * .35, cell * SHORT); 
+                if (e0 * st > .1 + .8 * (1. - T) && st > min(cell, 1.4 * size_) * SHORT) { TICK(backs); s -= st; st = max(st * .35, min(cell, 1.4 * size_) * SHORT); 
                     s = max(s, first - (1. - j) * st);
                     continue; }
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
