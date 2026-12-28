@@ -16,6 +16,8 @@ paths:
   to frame. The pieces stand in the place of the house from the moment the world shows its ruins (`Batch.shown`). Needs Sodium; far away also Voxy.
 - **One rule at any distance:** the smallest thing cut takes about six pixels (cells of 1 to 16 blocks), by the camera, so a zoom counts by itself; what falls by less than two pixels
   only changes to its ruins. The fuller the card, the coarser what comes next. No limit in blocks and no special case for a view.
+- **With the front, at any distance:** the law's blow comes .3 s before it (`WaveFalls.AHEAD`), as long as a wall needs to be seen moving. Under .2 s the dust covers near houses still whole;
+  by a second far ones break by themselves long before the wave.
 - **Hidden pieces are not drawn** (`Hides`): `hide.csh` makes squares of the farthest depth from the last frame, `piece.csh` drops what lies behind them or in thick smoke. Only while the depth
   of exactly the last frame is known (`SceneDepth.made`).
 - **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Clamped to the far plane they were all lost: Voxy pins its whole

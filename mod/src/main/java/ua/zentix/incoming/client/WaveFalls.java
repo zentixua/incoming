@@ -82,16 +82,15 @@ public final class WaveFalls {
     private static final double NEAR_LEAD = .06, FAR_LEAD = Double.parseDouble(System.getProperty("incoming.falls.lead", "2.5"));
 
     /**
-     * presentation: the blow itself cannot be seen and what it breaks starts so long before the wall of dust, s. In life too the
-     * dust rises behind the front; ours stands right at it and would hide every break. Longer down the wave's way, where the dust hides
-     * the most, and short beside the player, who feels the blow itself.
+     * presentation: the blow comes so long before the front, s, at any distance. A wall lets go up to .2 s after its blow and needs a moment more to be a metre off its place,
+     * so to the eye the house breaks as the wall of dust comes to it. By a second it broke by itself, long before the wave; under .2 s the dust covers it while it still stands whole.
      */
-    private static final double AHEAD = Double.parseDouble(System.getProperty("incoming.falls.ahead", "1.1")), BESIDE = .3, WAY = 150;
+    private static final double AHEAD = Double.parseDouble(System.getProperty("incoming.falls.ahead", ".3"));
 
     /** When what stands at this distance breaks, s after the burst. */
     private static double breaks(Event e, double distance) {
-        double comes = e.d.arrivalTicks(distance) / 20, way = Mth.clamp((e.eye - distance) / WAY, 0, 1);
-        return comes - Math.min(BESIDE + (AHEAD - BESIDE) * way * way * (3 - 2 * way), comes * .45);
+        double comes = e.d.arrivalTicks(distance) / 20;
+        return comes - Math.min(AHEAD, comes * .45);
     }
 
     /** So long before its turn a far chunk is given to Voxy already while Voxy has little to do, s: thousands at once would come late. */
@@ -167,8 +166,6 @@ public final class WaveFalls {
         final Long2ObjectOpenHashMap<List<Standing>> held = new Long2ObjectOpenHashMap<>();
         final ConcurrentLinkedQueue<Part> cut = new ConcurrentLinkedQueue<>();
         @Nullable Detonation d;
-        /** How far the player was from the burst at that moment, blocks. */
-        double eye;
         int near, far, late;
         /** While the missile flies: chunks given to Voxy, how many more this frame may, when the last piece came, and the last frame, ns. */
         int given;
@@ -309,7 +306,6 @@ public final class WaveFalls {
         // unforeseen, or nothing came yet: the chunks sent from now on take the same way, those the wave reaches first go first
         Event e = EVENTS.computeIfAbsent(strike, k -> new Event(new S2C.RuinAhead.Of(k, b, Mth.floor(d.groundY()), 0)));
         e.d = d;
-        e.eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(b);
         double low = b.y - d.groundY();
         e.law = Law.of(b, Math.max(3200, d.ruinRadius()), r -> {
             Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);

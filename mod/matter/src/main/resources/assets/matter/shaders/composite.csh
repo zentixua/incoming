@@ -139,7 +139,7 @@ void main() {
         float amid = 0., roof = LOWER > 0. ? roofed(at, amid, fine) * ROOF * smoothstep(.15, .5, SUN.y) : 0.;
         if (max(max(lost, roof), amid) > 0.) {
             // (est.) as bright as the dust by it; what comes from the sky by many grains takes their colour twice, or shaded haze is green beside brown dust
-            fine *= .11 * SUNC * (1. - lost) + .35 * SKYC * (1. - .5 * roof) * fine / max(dot(fine, vec3(1. / 3.)), 1e-4);
+            fine *= .11 * SUNC * (1. - lost) + .24 * SKYC * (1. - .5 * roof) * fine / max(dot(fine, vec3(1. / 3.)), 1e-4);
             lost = (lost + roof * (1. / .62 - 1.)) * SUNSHARE;      // .62: SUNSHARE by day, none by night
             float seen = 1.; if (FOG.y > 0.) seen = 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
             lost *= seen; haze = amid * DUSTY * seen * SUNSHARE / .62;
