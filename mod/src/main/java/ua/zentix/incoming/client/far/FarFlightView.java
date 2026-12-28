@@ -237,6 +237,11 @@ public final class FarFlightView {
             Arrays.fill(chain, TrailPoints.NONE);
         }
 
+        /** Where each nozzle's trail in the volume ends (the last place: a passing one), at which tick, and of how many nozzles ({@link #pour}). */
+        final double[][] pour = new double[MAX_NOZZLES + 1][3];
+        long poured = Long.MIN_VALUE / 2;
+        int pours;
+
         /** Ribbons ended: next point starts new ones. */
         void restart() {
             nearPath = Double.NaN;
@@ -266,7 +271,10 @@ public final class FarFlightView {
         for (FlightTrack track : FlightTracks.interceptors()) see(track);
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         from = eye;
+        double was = cell;
         cell = MatterGame.trailCell();
+        // the volume is gone (effects off, the engine stopped): the ribbon carries what it had
+        if (cell == Double.POSITIVE_INFINITY && was != cell) Arrays.fill(POINTS.engine, 0);
         double world = mc.options.getEffectiveRenderDistance() * 16.0;
         // world frozen: projectiles stand still, trails neither grow nor age (same-place points unnecessary)
         boolean frozen = frozen();
@@ -378,7 +386,7 @@ public final class FarFlightView {
                 f.nozzles = style == null ? List.of() : f.airframe.trailNozzles(phase.boosterLit());
                 f.restart();
             }
-            if (launch != null && style != null) matter(f, t, style, stage);
+            if (launch != null && style != null) pour(f, t, style, stage);
             if (style != null && (!f.started || t - f.chainTick >= style.step())) put(f, points, t, style, light);
         }
         f.cursor = Math.max(f.cursor, horizon);
@@ -401,21 +409,36 @@ public final class FarFlightView {
         return x * x * (3 - 2 * x);
     }
 
-    /** This tick's trail of every nozzle into the volume. */
-    private static void matter(Far f, long t, Trail style, ClientWeaponSpec.Stage stage) {
-        if (!f.track.covers(t) || !f.track.covers(t - 1)) return;
-        Motor motor = stage.flow() != null ? stage.flow() : style.motor();
+    /**
+     * The trail of every nozzle into the volume, from where it was last laid to its place at t: the path of a client tick is not its velocity (positions follow the packets, a late one is made up
+     * for in the next ticks), and laid by velocity the trail had a hole after every such tick.
+     */
+    private static void pour(Far f, long t, Trail style, ClientWeaponSpec.Stage stage) {
+        if (!f.track.covers(t)) return;
+        Motor motor = stage.motor() != null ? stage.motor() : style.motor();
         Vec3 v = f.track.velocity(t), jet = f.track.forward(t).scale(-1);
-        double speed = v.length() * 20, laid = style.inverseSpeed(speed, air.speed(POS[1])) * speed;
+        boolean on = t > f.poured && t - f.poured <= BRIDGE;
+        double speed = v.length() * 20, dt = on ? t - f.poured : 1;
         int n = Math.min(MAX_NOZZLES, f.nozzles.size());
         for (int k = 0; k < n; k++) {
             f.track.at(t, POS);
             f.track.offset(t, f.nozzles.get(k), POS);
-            double g = level == null ? Double.NaN : ground(level, POS[0], POS[2]), own = share(style, speed, POS);
-            if (own > 0) MatterGame.trail(motor, POS[0], POS[1], POS[2], v, jet, 2 * style.sigma0(), laid * own, f.impinging ? 1 - f.share : 1,
-                    Double.isNaN(g) ? POS[1] : g, Math.max(0, FlightTracks.now() - t), f.owner * 31L + t);
+            double[] from = f.pour[on && k < f.pours ? k : MAX_NOZZLES];
+            if (!on || k >= f.pours) { from[0] = POS[0] - v.x; from[1] = POS[1] - v.y; from[2] = POS[2] - v.z; }
+            double own = share(style, speed, POS), way = Math.sqrt(sq(POS[0] - from[0]) + sq(POS[1] - from[1]) + sq(POS[2] - from[2]));
+            if (own > 0 && way > 0) {
+                double g = level == null ? Double.NaN : ground(level, POS[0], POS[2]), laid = style.inverseSpeed(speed, air.speed(POS[1])) * way * 20 / dt;
+                MatterGame.trail(motor, POS[0], POS[1], POS[2], new Vec3(POS[0] - from[0], POS[1] - from[1], POS[2] - from[2]), jet, dt / 20, 2 * style.sigma0(), laid * own,
+                        f.impinging ? 1 - f.share : 1, Double.isNaN(g) ? POS[1] : g, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
+            }
+            System.arraycopy(POS, 0, f.pour[k], 0, 3);
         }
+        f.poured = t;
+        f.pours = n;
     }
+
+    /** A path with no data for longer than this, ticks, is not bridged. */
+    private static final int BRIDGE = 20;
 
     /**
      * Trail laid by projectile at path length path from start: phase trail (phase), or if previous (laid) follows

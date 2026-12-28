@@ -256,13 +256,13 @@ public final class MatterGame {
     }
 
     /**
-     * A tick of a motor's trail; it gives way to all other matter. {@code v}: of the nozzle, blocks a tick; {@code radius}: of the trail
+     * A tick of a motor's trail; it gives way to all other matter. {@code way}: of the nozzle meanwhile, blocks, in {@code dt} s; {@code radius}: of the trail
      * leaving the flame, m; {@code laid}: matter a metre against that of the motor at this speed; {@code kept}: share the ground does not take.
      */
-    public static void trail(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double radius, double laid, double kept, double ground, long late, long seed) {
+    public static void trail(Motor motor, double x, double y, double z, Vec3 way, Vec3 jet, double dt, double radius, double laid, double kept, double ground, long late, long seed) {
         Vec3 at = new Vec3(x, y, z);
         // far over the ground for the law of its share: that share is given here
-        MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -v.x, -v.y, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(.05, 0, 0, 0, jet.x, jet.y, jet.z, 1)),
+        MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -way.x, -way.y, -way.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(dt, 0, 0, 0, jet.x, jet.y, jet.z, 1)),
                 Ground.STONE, -1e6, radius, seed);
         List<Emitter> air = s.emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC)
                 .map(e -> new Emitter(e.total().times(laid * kept), e.keys(), e.dust(), .5, e.seed())).toList();
