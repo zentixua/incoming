@@ -22,10 +22,13 @@ vec3 conf(ivec3 q) {
 // Air in and round a cloud that rises as one ring: Hill's vortex inside, what flows round a ball outside. xyz: m/s beside the air it is in, w: its share.
 const float EGG = .18;                      // a rising round cloud is narrower above its middle by this share of its radius and wider under it (est., by film)
 // A ring that rises comes apart into lobes with creases between them (Widnall 1974); in cells this large the air does not do it by itself, and the cap was a smooth dome under even knobs.
-const int LOBES = 16; const float LOBED = .24;       // over the ball, none on its axis, or the crown is a point as an onion's; and how far they stand out and the creases go in, of its radius (est., by the outline of film of Grable at 18 s)
+const int LOBES = 16; const float LOBED = .16;       // over the ball, none on its axis, or the crown is a point as an onion's; and how far they stand out and the creases go in, of its radius (est., by film of Fizeau: at .24 a cap was split in two where its creases fell so)
 // UNEVEN: one lobe stands out by so much more than another, or both sides of the cloud were alike; BULGES: a lobe goes out, and a crease in, at this share of the speed the cloud rises at: smoke slides over
 // a lobed ball in the time it needs to rise by its radius, and with the ring's own wind alone it did not take the shape. None under it: they filled the neck.
-const float UNEVEN = .6, BULGES = .5;
+const float UNEVEN = .4, BULGES = .5;
+// DRAWS: a cloud that rises takes in air from behind (Turner 1957): under it the air goes to its axis at this share of the speed it rises at, and what smoke it lost goes back into it. Without it that smoke stayed under the edge
+// as a cone that filled neck and stem. Only the first of an event: under a lower one the ground's dust was drawn up kilometres round (est., by film of Fizeau at 12 to 24 s).
+const float DRAWS = .5;
 float lobe(vec3 n, float turn) {
     float best = -1., second = -1., strong = 1.;
     for (int k = 0; k < LOBES; k++) {
@@ -37,7 +40,7 @@ float lobe(vec3 n, float turn) {
 vec4 roll(vec3 x, int i) {
     vec4 at = ROLL[i], to = ROLL[i + 1]; if (to.y <= 0.) return vec4(0); vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q), out_ = 0.; if (PARTS[i / 2] > 0. && r > .01 && r < 4. * (1. + LOBED * (1. + UNEVEN)) * (1. + LOBED * (1. + UNEVEN))) { out_ = PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); q /= 1. + LOBED * out_; r = dot(q, q); } if (r >= 4.) return vec4(0); vec3 v;
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
-    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); }
+    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); if (i == 0 && n.y < 0.) { float w = length(q.xz); v.xz -= q.xz / max(w, .05) * DRAWS * smoothstep(0., .5, -n.y) * smoothstep(.1, .4, w); } }
     if (r > .01) { float off = sqrt(r) - 1.; v += q / sqrt(r) * BULGES * out_ * smoothstep(-.8, -.1, q.y / sqrt(r)) * exp(-8. * off * off); }
     v.xz *= at.w / to.w * egg;
     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
