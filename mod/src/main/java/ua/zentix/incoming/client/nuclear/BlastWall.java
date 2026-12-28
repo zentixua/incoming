@@ -65,8 +65,8 @@ public final class BlastWall {
     private static final int NODES = 256;
     /** Wilson cloud: shell center is this front-radius fraction (behind the front, in the negative phase), half-thickness is this fraction. */
     static final double WILSON_AT = 0.93, WILSON_WIDTH = 0.06;
-    /** Wilson-cloud optical depth across the shell at its densest time. */
-    static final double WILSON_TAU = 0.5;
+    /** Wilson-cloud optical depth across the shell at its densest time (presentation: a veil, over a bright sky a denser one was a dark dome). */
+    static final double WILSON_TAU = 0.12;
     /** Wall slot parameters ({@link #slot}): head (mat4 layout) and Wilson cloud (vec4, the pall shader's). */
     public static final int SLOT = 20;
 
