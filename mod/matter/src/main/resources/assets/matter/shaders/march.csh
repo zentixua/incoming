@@ -81,8 +81,9 @@ const float KNOB = 5., ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 // So it is with a wave's dust: its billows are as wide as it is thick, and they cut it through to the ground.
 const float FULL = 3.;
-// presentation: in cells wider than this the dust round the cloud keeps the lumps it has in these. Cells grow for the whole view together, and every billow of a band of dust gave way to one twice as wide within half a second.
-const float ALIKE = 12.;
+// presentation: in cells wider than this, m, and by the way from the eye, the dust round the cloud keeps the lumps it has in such ones. Cells grow for the whole view together, and every billow of a band of dust gave way to one
+// twice as wide within half a second. By one width everywhere the far dust was an even bristle.
+const float ALIKE = 12., AFAR = .01;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over.
 const float SUNNY = .78, OPEN = .65, WITHIN = .7;
@@ -157,6 +158,12 @@ uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, f
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
 // within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
+// Steps and shade of lumps go by the cells they are drawn for, or the small ones were passed over.
+#ifdef VAST
+#define LUMPY min(cell, 1.4 * size_)
+#else
+#define LUMPY cell
+#endif
 #ifdef VAST
 float round_(vec3 p) { return smoothstep(.9, 1.1, distance(p.xz, SKIN[0].xz) / max(SKIN[0].w, 1e-3)); }
 float great(float cell, vec3 p) { return smoothstep(10., 30., cell * (2. - round_(p))); }
@@ -233,7 +240,7 @@ void main() {
         float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
         { vec4 y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * mid)) / SZ, high), 0.); READ(1);     // look.csh
-          lies = brown(y) * beside_(EYE + d * mid) * clamp(.2 * size_ - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, ALIKE), lies); }
+          lies = brown(y) * beside_(EYE + d * mid) * clamp(.2 * size_ - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
 #endif
         Octaves wa = spread(great(size_, EYE + d * t), size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
@@ -309,7 +316,7 @@ void main() {
 #ifdef VAST
                 float ripe = mix(.5, 1., smoothstep(YOUNG, GROWN, size_));     // presentation: a young cap's knobs are low, its skin still whole; by the light of grown ones it was a hide of two colours
                 float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
-                vec3 to = mix(SUN * min(cell, 1.4 * size_) * .18, normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * max(size_, 40.) * NEAR_, vast);
+                vec3 to = mix(SUN * LUMPY * .18, normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * max(size_, 40.) * NEAR_, vast);
 #else
                 const float vast = 0.; vec3 to = SUN * cell * .18;
 #endif
@@ -319,7 +326,7 @@ void main() {
                 nz = mix(nz, knobs, vast); heat = -nz;
 #endif
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
-                if (e0 * st > .1 + .8 * (1. - T) && st > min(cell, 1.4 * size_) * SHORT) { TICK(backs); s -= st; st = max(st * .35, min(cell, 1.4 * size_) * SHORT); 
+                if (e0 * st > .1 + .8 * (1. - T) && st > LUMPY * SHORT) { TICK(backs); s -= st; st = max(st * .35, LUMPY * SHORT); 
                     s = max(s, first - (1. - j) * st);
                     continue; }
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
