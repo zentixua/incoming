@@ -382,7 +382,7 @@ round and detonation events with no Almighty change. Add to the note: the grid a
 
 Items 1–8 are the first wave (small or foundational, high value), 9–13 the second wave, "later" the items of
 section 5F; each is done in table order. A1's lifecycle comes first, since A2, D1 and E build on it. One item = one
-mission = one PR. When the item's PR opens, it links itself on the item's line in zentixua/incoming#739; the PR sets
+task = one PR. When the item's PR opens, it links itself on the item's line in zentixua/incoming#739; the PR sets
 its row here to done with its link and ticks the box when it merges. Status is planned or done. The second wave
 starts only after Artem's word.
 
