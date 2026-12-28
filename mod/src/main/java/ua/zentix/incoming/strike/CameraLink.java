@@ -27,8 +27,11 @@ import java.util.UUID;
  * @param projectile projectile viewed from
  * @param look camera direction, unit vector
  * @param tick game time when view arrived
+ * @param boarded game time of the first view from this projectile
  */
-public record CameraLink(UUID projectile, Vec3 look, long tick) {
+public record CameraLink(UUID projectile, Vec3 look, long tick, long boarded) {
+    /** The camera stays aboard at least this many ticks: a client that named another projectile every tick would guide them all. */
+    static final int ABOARD = 10;
     /** View persists this many ticks after packet: client sends every tick; margin covers network delay. */
     private static final int FRESH = 10;
     /**
@@ -48,8 +51,11 @@ public record CameraLink(UUID projectile, Vec3 look, long tick) {
     public static void receive(ServerPlayer player, UUID projectile, float yaw, float pitch) {
         if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
         if (!(player.serverLevel().getEntity(projectile) instanceof StrikeProjectile p) || !player.getUUID().equals(p.ownerId())) return;
-        player.setData(ModAttachments.CAMERA_LINK, Optional.of(new CameraLink(projectile, Vec3.directionFromRotation(pitch, yaw),
-                player.serverLevel().getGameTime())));
+        long now = player.serverLevel().getGameTime();
+        CameraLink had = player.getData(ModAttachments.CAMERA_LINK).orElse(null);
+        boolean same = had != null && had.projectile.equals(projectile);
+        if (had != null && !same && now - had.boarded < ABOARD) return;
+        player.setData(ModAttachments.CAMERA_LINK, Optional.of(new CameraLink(projectile, Vec3.directionFromRotation(pitch, yaw), now, same ? had.boarded : now)));
     }
 
     /**
