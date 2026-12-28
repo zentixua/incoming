@@ -466,8 +466,7 @@ public final class Sweep {
         // six indices a face, and never more than there is room for
         GL20C.glUseProgram(countProgram());
         GL20C.glUniform1i(0, DRAWN);
-        GL20C.glUniform1i(1, SHEER);
-        GL20C.glUniform1i(2, sheer);
+        GL20C.glUniform1i(1, sheer);
         GL43C.glDispatchCompute(1, 1, 1);
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         GL20C.glUseProgram(before);
@@ -508,7 +507,6 @@ public final class Sweep {
                 layout(std430, binding = 13) buffer Draw { uint near[5], far[5], clear[5], clearFar[5], made, nears, fars, clears, clearFars, sheers; };
                 layout(location = 0) uniform int most;
                 layout(location = 1) uniform int mostClear;
-                layout(location = 2) uniform int room;
                 layout(std430, binding = 11) buffer Sizes { uint least, sizes[256]; };
                 void main() {
                     near[0] = nears * 6u;
@@ -522,7 +520,7 @@ public final class Sweep {
                     least = 0u;
                     for (int i = 255; i >= 0; i--) {
                         all += sizes[i];
-                        if (all > uint(room) && least == 0u) least = uint(i + 1);
+                        if (all > uint(mostClear) && least == 0u) least = uint(min(i + 1, 255));
                         sizes[i] = 0u;
                     }
                     sheers = all;

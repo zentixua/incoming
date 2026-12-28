@@ -141,7 +141,9 @@ final class StreetPart implements SandboxPart {
     private record Stood(net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket whole, java.util.Map<BlockPos, BlockState> walls) {}
 
     private static final java.util.Map<ChunkPos, Stood> LATE = new java.util.concurrent.ConcurrentHashMap<>();
-    private static boolean listens;
+    private static boolean listens, forget;
+    private static int look;
+    private static final Set<ChunkPos> SAID = new java.util.HashSet<>();
     /** Chunks given to the client after their blow, those in which walls that were gone stand again; the same of single blocks. */
     private static int given, back, blocks, hang;
 
@@ -163,6 +165,7 @@ final class StreetPart implements SandboxPart {
                 var down = walls.entrySet().stream().filter(w -> mc.level.getBlockState(w.getKey()) != w.getValue()).toList();
                 mc.getConnection().handleLevelChunkWithLight(one.getValue().whole);
                 given++;
+                SAID.add(at);
                 if (down.stream().anyMatch(w -> mc.level.getBlockState(w.getKey()) == w.getValue())) back++;
             } else for (var w : walls.entrySet()) {
                 if (mc.level.getBlockState(w.getKey()) == w.getValue()) continue;
@@ -170,6 +173,18 @@ final class StreetPart implements SandboxPart {
                 blocks++;
                 if (mc.level.getBlockState(w.getKey()) == w.getValue()) hang++;
             }
+        }
+        if (forget && given >= 8) {
+            forget = false;
+            ua.zentix.incoming.client.RuinsAhead.clear();
+            look = 2;
+        } else if (look > 0 && --look == 0) {
+            for (var one : LATE.entrySet()) {
+                var walls = one.getValue().walls;
+                if (Math.floorMod(one.getKey().z, 2) != 0 || !SAID.contains(one.getKey())) continue;
+                Incoming.LOG.info("STREET late: forgotten, chunk {}: of {} blocks of its walls {} stand", one.getKey(), walls.size(), walls.entrySet().stream().filter(w -> mc.level.getBlockState(w.getKey()) == w.getValue()).count());
+            }
+            LATE.clear();
         }
         if (given + blocks != was) Incoming.LOG.info("STREET late: chunks given after the blow {}, houses stand again in {}; blocks given {}, hang there {}", given, back, blocks, hang);
     }
@@ -249,6 +264,9 @@ final class StreetPart implements SandboxPart {
                         if (!listens) net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(StreetPart::late);
                         listens = true;
                         LATE.clear();
+                        SAID.clear();
+                        // falls late forget: the strike is forgotten in the middle, and what the server said must be seen
+                        forget = c.args().contains("forget");
                         given = back = blocks = hang = 0;
                         ChunkPos at = eye;
                         box.onServer(server -> {
