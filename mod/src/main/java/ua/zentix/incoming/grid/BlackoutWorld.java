@@ -1,6 +1,5 @@
 package ua.zentix.incoming.grid;
 
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
@@ -9,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongHeapPriorityQueue;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
@@ -38,7 +38,6 @@ import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.util.Palettes;
 import ua.zentix.incoming.util.Terrain;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -100,31 +99,27 @@ public final class BlackoutWorld {
     /** District sound is sent to players closer than this (horizontal blocks). */
     private static final double DISTRICT_SOUND_RANGE = 96;
 
-    /** Cascade of one outage (or power restoration): area chunks ordered by arrival time. */
+    /**
+     * Cascade of one outage (or power restoration): the area's districts by the time it reaches them. Districts, not their
+     * chunks: a nuclear repair lasts weeks of game time, and 3.3 million chunk offsets held for each strike took 19 MB.
+     */
     static final class Sweep {
-        /** Chunks per build unit: a nuclear outage row spans up to 2000 chunks (≈0.5 ms), the unit stays well within budget. */
+        /** Districts per build unit: a due time each, a unit well within budget. */
         static final int SEGMENT = 256;
         final Outage outage;
         final boolean restore;
+        /** Cells of the area's district centres ({@link Districts#key}). */
         final int minX, maxX, minZ, maxZ;
-        /** Next unprocessed chunk row (z) and column (x) within it. */
-        int row, col = Integer.MIN_VALUE;
-        /** Districts of the current row from {@link #rowFrom} ({@link Districts#row}). */
-        private long[] rowDistricts;
-        private int rowFrom, rowTo;
-        /** Due time → area chunks as offsets from the area corner ({@link #offset}): half the memory of chunk keys. */
-        final Long2ObjectOpenHashMap<IntArrayList> byDue = new Long2ObjectOpenHashMap<>();
-        long first = Long.MAX_VALUE, last = Long.MIN_VALUE;
-        /** Next time whose chunks have not yet been taken from {@link #byDue}. */
-        long cursor = Long.MIN_VALUE;
+        /** Next unprocessed cell row (z) and column (x) within it. */
+        int row, col;
         /**
-         * Due chunks taken from {@link #byDue}, not yet issued: issued under the budget, {@link #ISSUE_UNIT} chunks a unit —
-         * a nuclear cascade reaches up to ~20 000 chunks a tick at its edge, and once its area is built every chunk already
-         * due arrives at once (hundreds of thousands).
+         * Districts not yet issued, the earliest due first: due time since the outage began above {@link #CELL_BITS} bits of the
+         * cell's place in the area.
          */
-        final ArrayDeque<Bucket> issuing = new ArrayDeque<>();
-        /** Next offset to issue in the head of {@link #issuing}. */
-        int issueNext;
+        private final LongHeapPriorityQueue waiting;
+        private static final int CELL_BITS = 24;
+        /** Latest due time in the area. */
+        long last = Long.MIN_VALUE;
         /**
          * Restoration resumed after a restart: districts due up to this time were already issued before it (their chunks
          * on disk hold real lamps, distant LODs were already updated), so they are not issued again — a nuclear repair
@@ -140,88 +135,62 @@ public final class BlackoutWorld {
             this.outage = outage;
             this.restore = restore;
             this.issued = issued;
-            // a district within the radius may include chunks beyond it: margin of one and a half cells
-            double r = margin();
-            minX = (int) Math.floor((outage.x() - r) / 16);
-            maxX = (int) Math.floor((outage.x() + r) / 16);
-            minZ = row = (int) Math.floor((outage.z() - r) / 16);
-            maxZ = (int) Math.floor((outage.z() + r) / 16);
-        }
-
-        private double margin() {
-            return outage.radius() + Districts.CELL * 16 * 1.5;
+            double cell = Districts.CELL * 16, r = outage.radius();
+            minX = col = (int) Math.floor((outage.x() - r) / cell);
+            maxX = (int) Math.floor((outage.x() + r) / cell);
+            minZ = row = (int) Math.floor((outage.z() - r) / cell);
+            maxZ = (int) Math.floor((outage.z() + r) / cell);
+            if ((long) (maxX - minX + 1) * (maxZ - minZ + 1) > 1L << CELL_BITS) throw new IllegalArgumentException("outage radius " + r);
+            // a circle's share of its square, so that the heap does not grow by copies
+            waiting = new LongHeapPriorityQueue((int) (0.8 * (maxX - minX + 1) * (maxZ - minZ + 1)) + 1);
         }
 
         boolean built() {
             return row > maxZ;
         }
 
-        int offset(int x, int z) {
-            return (x - minX) * (maxZ - minZ + 1) + z - minZ;
-        }
-
-        long chunk(int offset) {
-            int depth = maxZ - minZ + 1;
-            return ChunkPos.asLong(minX + offset / depth, minZ + offset % depth);
-        }
-
-        /**
-         * One build unit: up to {@link #SEGMENT} chunks of the current row (its chord of the area circle) get the time the
-         * cascade reaches their district.
-         *
-         * @return chunks processed
-         */
+        /** One build unit: up to {@link #SEGMENT} districts of the current row get their due time. */
         int buildRow() {
-            int z = row;
-            if (col == Integer.MIN_VALUE) {
-                // the row's chord of the area circle (with the district margin), not the whole bounding square
-                double r = margin(), dz = Math.max(0, Math.abs(z * 16 + 8 - outage.z()) - 8);
-                double half = dz >= r ? -1 : Math.sqrt(r * r - dz * dz) + 16;
-                rowFrom = Math.max(minX, (int) Math.floor((outage.x() - half) / 16));
-                rowTo = Math.min(maxX, (int) Math.floor((outage.x() + half) / 16));
-                rowDistricts = rowFrom <= rowTo ? Districts.row(z, rowFrom, rowTo) : new long[0];
-                col = rowFrom;
-            }
-            int end = Math.min(rowTo, col + SEGMENT - 1), n = 0;
-            long lastDistrict = 0;
-            long lastDue = Outage.NEVER;
-            boolean seen = false;
+            int end = Math.min(maxX, col + SEGMENT - 1), n = 0;
             for (int x = col; x <= end; x++, n++) {
-                long district = rowDistricts[x - rowFrom];
-                // neighbouring chunks mostly share a district: its due once
-                if (!seen || district != lastDistrict) {
-                    seen = true;
-                    lastDistrict = district;
-                    lastDue = !outage.covers(district) ? Outage.NEVER : restore ? outage.lightAt(district) : outage.darkAt(district);
-                }
-                long due = lastDue;
+                long district = Districts.key(x, row);
+                if (!outage.covers(district)) continue;
+                long due = restore ? outage.lightAt(district) : outage.darkAt(district);
                 if (due == Outage.NEVER || due <= issued) continue;
-                byDue.computeIfAbsent(due, k -> new IntArrayList()).add(offset(x, z));
-                first = Math.min(first, due);
+                waiting.enqueue(due - outage.start() << CELL_BITS | (long) (row - minZ) * (maxX - minX + 1) + x - minX);
                 last = Math.max(last, due);
             }
             col = end + 1;
-            if (col > rowTo) {
+            if (col > maxX) {
                 row++;
-                col = Integer.MIN_VALUE;
-                rowDistricts = null;
+                col = minX;
             }
-            if (built() && cursor == Long.MIN_VALUE) cursor = first;
             return n;
         }
 
+        /** Due time of the earliest district not yet issued; {@link Outage#NEVER}: none left. */
+        long next() {
+            return waiting.isEmpty() ? Outage.NEVER : outage.start() + (waiting.firstLong() >> CELL_BITS);
+        }
+
+        /** Takes the earliest district not yet issued. */
+        long take() {
+            int cell = (int) (waiting.dequeueLong() & (1 << CELL_BITS) - 1), w = maxX - minX + 1;
+            return Districts.key(minX + cell % w, minZ + cell / w);
+        }
+
         boolean done() {
-            return built() && cursor > last && issuing.isEmpty();
+            return built() && waiting.isEmpty();
         }
 
-        /** Latest due time whose chunks were all issued (saved progress, {@link #issued} after a restart). */
+        /** Latest due time whose districts were all issued (saved progress, {@link #issued} after a restart). */
         long issuedThrough(long now) {
-            return issuing.isEmpty() ? Math.min(now, last) : issuing.peekFirst().due() - 1;
+            return Math.min(Math.min(now, last), next() - 1);
         }
 
-        /** Some chunks are to be issued this tick or the next. A cascade waiting for a later due time is not. */
+        /** Some districts are to be issued this tick or the next. A cascade waiting for a later due time is not. */
         boolean due(long now) {
-            return !built() || !early.isEmpty() || !issuing.isEmpty() || cursor <= now || byDue.containsKey(now + 1);
+            return !built() || !early.isEmpty() || next() <= now + 1;
         }
 
         /**
@@ -241,10 +210,11 @@ public final class BlackoutWorld {
         }
     }
 
-    /** Chunks of a cascade due at {@code due} (offsets from the area corner, {@link Sweep#offset}). */
-    record Bucket(long due, IntArrayList offsets) {}
-
-    /** Cascade chunks issued per work unit: a chunk is a holder lookup and a LOD request (≈0.1 µs–1 µs). */
+    /**
+     * Cascade chunks issued per work unit, to the end of the last district: a chunk is its share of the district's outline
+     * ({@link Districts#chunks}), a holder lookup and a LOD request. Under the budget: a nuclear cascade reaches up to
+     * ~20 000 chunks a tick at its edge, and once its area is built every district already due arrives at once.
+     */
     static final int ISSUE_UNIT = 2048;
 
     private final List<Sweep> sweeps = new ArrayList<>();
@@ -325,7 +295,7 @@ public final class BlackoutWorld {
         RELIGHT,
         /** Counterpart waiting for its chunk's neighbors (returns to the relight queue tail). */
         RELIGHT_WAIT,
-        /** Cascade row (districts and deadlines of area chunks). */
+        /** Cascade row (deadlines of the area's districts). */
         BUILD,
         /** Cascade chunks issued ({@link #ISSUE_UNIT} a unit). */
         ISSUE
@@ -786,7 +756,7 @@ public final class BlackoutWorld {
         }
     }
 
-    /** Process cascades (a chunk row is a work unit) and issue chunks reached by the cascade. */
+    /** Process cascades (a row of districts is a work unit) and issue chunks reached by the cascade. */
     private void advanceSweeps(ServerLevel level, PowerGrid grid, long now, WorkClock clock) {
         Iterator<Sweep> it = sweeps.iterator();
         while (it.hasNext()) {
@@ -819,18 +789,13 @@ public final class BlackoutWorld {
                 int built = s.buildRow();
                 note(Work.BUILD, 1, clock.end(c0));
                 long took = System.nanoTime() - t0;
-                if (slow(level, took)) logSlowUnit(level, "cascade", took, built + " chunks of a row", counted, timed);
+                if (slow(level, took)) logSlowUnit(level, "cascade", took, built + " districts of a row", counted, timed);
             }
             if (!s.built()) continue;
-            while (s.cursor <= now && s.cursor <= s.last) {
-                IntArrayList due = s.byDue.remove(s.cursor);
-                if (due != null) s.issuing.add(new Bucket(s.cursor, due));
-                s.cursor++;
-            }
-            while (!s.issuing.isEmpty() && clock.canStart()) {
+            while (s.next() <= now && clock.canStart()) {
                 long c0 = clock.begin(), t0 = System.nanoTime();
                 long[] counted = count.clone(), timed = nanos.clone();
-                int issued = issue(level, s);
+                int issued = issue(level, s, now);
                 note(Work.ISSUE, issued, clock.end(c0));
                 long took = System.nanoTime() - t0;
                 if (slow(level, took)) logSlowUnit(level, "cascade issue", took, issued + " chunks", counted, timed);
@@ -846,28 +811,24 @@ public final class BlackoutWorld {
     }
 
     /**
-     * One issue unit: up to {@link #ISSUE_UNIT} due chunks of the cascade. Loaded chunks join the queue, district outward
+     * One issue unit: due districts of the cascade, about {@link #ISSUE_UNIT} chunks. Loaded chunks join the queue, district outward
      * from the player (lamps near the player go dark and relight first); the rest convert on load, with distant Distant
      * Horizons LODs using a disk copy.
      *
      * @return chunks issued
      */
-    private int issue(ServerLevel level, Sweep s) {
-        LongArrayList loaded = new LongArrayList();
+    private int issue(ServerLevel level, Sweep s, long now) {
+        LongArrayList loaded = new LongArrayList(), chunks = new LongArrayList();
         int n = 0;
-        while (n < ISSUE_UNIT && !s.issuing.isEmpty()) {
-            IntArrayList offsets = s.issuing.peekFirst().offsets();
-            int end = Math.min(offsets.size(), s.issueNext + ISSUE_UNIT - n);
-            for (int i = s.issueNext; i < end; i++, n++) {
-                long c = s.chunk(offsets.getInt(i));
+        while (n < ISSUE_UNIT && s.next() <= now) {
+            chunks.clear();
+            Districts.chunks(s.take(), chunks);
+            for (int i = 0; i < chunks.size(); i++) {
+                long c = chunks.getLong(i);
                 if (inMemory(level, c) != null) loaded.add(c);
                 else FarLods.request(level, c, false);
             }
-            s.issueNext = end;
-            if (end == offsets.size()) {
-                s.issuing.pollFirst();
-                s.issueNext = 0;
-            }
+            n += chunks.size();
         }
         if (loaded.size() > 1 && !players.isEmpty()) {
             int[] dist = new int[loaded.size()], order = new int[loaded.size()];
