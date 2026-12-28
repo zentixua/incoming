@@ -33,6 +33,7 @@ class OurLandTest {
     void aWhiteRoofFarOffIsNoSnow() {
         int snow = MapColor.SNOW.id, grass = MapColor.GRASS.id;
         assertEquals(Ground.TOWN, OurLand.far((x, z) -> Math.hypot(x, z) < 25 ? snow : MapColor.STONE.id, 0, 0));
+        assertEquals(Ground.TOWN, OurLand.far((x, z) -> Math.hypot(x, z) < 55 ? snow : grass, 0, 0), "a cap of snow on a hill");
         assertEquals(Ground.SNOW, OurLand.far((x, z) -> x % 11 == 5 ? MapColor.PLANT.id : snow, 0, 0), "a snowy wood");
         assertEquals(Ground.TURF, OurLand.far((x, z) -> x == 0 && z == 0 ? grass : snow, 0, 0));
     }

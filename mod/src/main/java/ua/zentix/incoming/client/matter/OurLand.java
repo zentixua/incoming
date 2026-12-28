@@ -57,8 +57,11 @@ public class OurLand implements Land {
         return color == MapColor.STONE.id || color == MapColor.DEEPSLATE.id || color == MapColor.ICE.id ? Ground.STONE : Ground.TOWN;
     }
 
-    /** Snow lies on the land, not on one roof: so many m from a place most of it is as white (est.). White concrete and wool have snow's colour on the map, and the wave blew white clouds off roofs. */
-    private static final int LIES = 32;
+    /**
+     * Snow lies on the land, not on one roof or one hill's top: so many m from a place most of it is as white (est.). White concrete and wool have snow's colour on the map, and
+     * the wave blew white clouds off roofs; those off a cap of snow some 100 m wide stood as white spots in the brown wall.
+     */
+    private static final int LIES = 64;
 
     /** Ground by the map there, with what lies round it. */
     static Ground far(java.util.function.IntBinaryOperator map, int x, int z) {
