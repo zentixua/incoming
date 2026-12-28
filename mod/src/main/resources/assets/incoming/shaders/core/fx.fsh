@@ -1,4 +1,4 @@
-#version 330
+#version 150
 
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:bloom.glsl>
@@ -76,10 +76,12 @@ uniform vec4 FxSun;
 // Layer pass — colour; glow pass (FxBloom, FxGlowPass.x = 1) — emission that reaches the eye: rgb — linear light
 // (white screen — 1) with premultiplied alpha, alpha — the same as the colour's. Blending is the same: smoke in front of fire dims the emission
 // by the same share
-layout(location = 0) out vec4 fragColor;
+// one array: two outputs with numbers of their own need OpenGL 3.3, the game 3.2
+out vec4 fragData[2];
+#define fragColor fragData[0]
 // Glow pass: the share of the pixel occupied by the glowing thing itself. Fire is shown at its own exposure, and its halo,
 // computed with the model's overexposure, would brighten the folds and soot on it — the halo lies around
-layout(location = 1) out vec4 fragCover;
+#define fragCover fragData[1]
 // x: 1 — glow pass (at the level of the FxBloom.glowLevel pyramid: emission and the glowing share, without light on smoke; what is behind
 // the world — by distance to the world, it has no hardware depth); y — how many times larger the glow pass pixel is than the frame pixel
 uniform vec2 FxGlowPass;
