@@ -134,7 +134,7 @@ vec3 stops(vec3 d) {
 // Keeps the ray as it is at the place it was asked for, and tells of the next; -1: none
 float met(vec3 d, float at, float T, vec3 C) {
     vec3 s = stops(d); float next = 1e10; int third = imageSize(OF).x / 3;
-    for (int k = 0; k < 3; k++) { if (s[k] == at) imageStore(OF, pixel() + ivec2(k * third, 0), k == 2 ? vec4(T, C) : vec4(T, C.r + C.g + C.b, at, 1)); if (s[k] > at) next = min(next, s[k]); }
+    for (int k = 0; k < 3; k++) { if (abs(s[k] - at) <= 1e-5 * at) imageStore(OF, pixel() + ivec2(k * third, 0), k == 2 ? vec4(T, C) : vec4(T, C.r + C.g + C.b, at, 1)); if (s[k] > at + 1e-5 * at) next = min(next, s[k]); }
     return next < 1e10 ? next : -1.;
 }
 #endif
@@ -228,7 +228,7 @@ void main() {
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FLAMES
-            if (flame > 0. && s >= flame) flame = met(d, flame, T, C);     // kept to the end it would cost the loop registers
+            for (int k = 0; k < 3 && flame > 0. && s >= flame; k++) flame = met(d, flame, T, C);     // kept to the end it would cost the loop registers
 #endif
 #ifdef FRONT
             for (; slice < 37 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));

@@ -67,7 +67,7 @@ vec4 beforeFace(vec2 uv, float g, float e, vec4 c) {
         vec2 o = vec2(p) - at; float w = exp(-.25 * dot(o, o)); s += w * vec4(v.yzw, log(max(v.x, 1e-3))); sum += w;
     }
     if (sum < 1e-4) return before(uv, g, e, c);
-    s /= sum; return vec4(s.rgb, max(c.a, exp(s.a)));
+    s /= sum; float left = exp(s.a); return vec4(s.rgb, max(c.a, left * smoothstep(ENDS, .06, left)));      // a ray stops at so little (march.csh)
 }
 // The part of the picture c before the flame at distance g, as the rays around saw it: smoke a step before a flame and a step behind it are
 // one to the coarse front volume, and flames shone through smoke in patches. The amount, not its share of the whole: a ray that ends at a
