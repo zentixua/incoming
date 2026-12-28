@@ -1,4 +1,4 @@
-#version 330
+#version 150
 
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:nuke.glsl>

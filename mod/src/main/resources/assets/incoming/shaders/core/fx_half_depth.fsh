@@ -1,4 +1,4 @@
-#version 330
+#version 150
 
 #moj_import <incoming:pall.glsl>
 
@@ -13,8 +13,10 @@ uniform sampler2D Sampler1;
 // the frame's see-through surfaces (see.glsl; SceneDepth.bindSee: own texture unit): the chosen pixel's, for the half pass
 uniform sampler2D FxGlass;
 
-layout(location = 0) out vec4 fragColor;
-layout(location = 1) out vec4 fragGlass;
+// one array: two outputs with numbers of their own need OpenGL 3.3, the game 3.2
+out vec4 fragData[2];
+#define fragColor fragData[0]
+#define fragGlass fragData[1]
 
 void main() {
     ivec2 size = textureSize(Sampler1, 0), at = ivec2(gl_FragCoord.xy) * 2;
