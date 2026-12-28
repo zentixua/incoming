@@ -36,5 +36,6 @@ paths:
 - **How:** `Preset` writes a row into settings that exist, so code reads the settings, never the preset (`CLIENT.flash.get()`); its value is a name that follows them, in the
   screens, by `/incoming rule` and in the file (`isCorrect`, `complete`, `name` in the migrations). A new governed setting: a line `.over(…)` with its row. A row changed
   after a release makes players of that preset CUSTOM: move them in the migration. Only Speed reads its numbers under CUSTOM alone (`lenient`): old files hold numbers that never counted.
-  Its names on screen live in the lang files only.
+  Its names on screen live in the lang files only (`IncomingConfig.shown`), one word for a choice on every button and in its tooltip (`LangTest`); a tooltip of the tabs keeps to
+  about 350 characters, or it leaves a 320×240 screen: the rest is the guide's.
 - No time setting (`docs/design/time.md` §8.3).

@@ -120,7 +120,7 @@ public final class IncomingConfigScreen extends OptionsSubScreen {
 
         /** Not the usual button: that keeps a value of its own, which would not know of a name changed by a touch. */
         private <P extends Enum<P>> Element choice(String key, Preset<P> p) {
-            CycleButton<Enum<?>> b = CycleButton.<Enum<?>>builder(a -> Component.literal(a.name())).withValues(new ArrayList<Enum<?>>(p.choices())).displayOnlyValue().withInitialValue(p.choice.get())
+            CycleButton<Enum<?>> b = CycleButton.<Enum<?>>builder(a -> IncomingConfig.shown(key, a)).withValues(new ArrayList<Enum<?>>(p.choices())).displayOnlyValue().withInitialValue(p.choice.get())
                     .create(0, 0, Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT, getTranslationComponent(key), (pressed, to) -> {
                         Map<ModConfigSpec.ConfigValue<?>, Object> before = Preset.stored(List.of(p.choice), PRESETS);
                         // from CUSTOM the button would go on from where it was before it

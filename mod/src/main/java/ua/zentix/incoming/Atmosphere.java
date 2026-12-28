@@ -14,7 +14,12 @@ public enum Atmosphere {
     CUSTOM(null);
 
     /** How long a gesture of the body lasts: a reflex, or until the ball is revealed ({@code client/nuclear/moment/SceneClock}). */
-    public enum Length { OFF, SHORT, LONG }
+    public enum Length implements net.neoforged.neoforge.common.TranslatableEnum {
+        OFF, SHORT, LONG;
+
+        @Override
+        public net.minecraft.network.chat.Component getTranslatedName() { return IncomingConfig.shown("gesture", this); }
+    }
 
     record Row(boolean flashStrike, boolean flashDeafness, boolean mushroomRoar, boolean wideHaze, Length flashHand, Length flashEyes, double flash, double cameraShake,
                double screenEffects, boolean nukeTinnitus) {}

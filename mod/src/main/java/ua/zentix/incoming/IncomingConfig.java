@@ -27,6 +27,11 @@ public final class IncomingConfig {
 
     private IncomingConfig() {}
 
+    /** The one name of a choice on every screen, which its tooltip uses too; the file has the constant's. */
+    public static net.minecraft.network.chat.Component shown(String key, Enum<?> value) {
+        return net.minecraft.network.chat.Component.translatable("incoming.settings." + key + "." + value.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
     /**
      * Distant nuclear-wave speed in {@link ScalePreset#GAME}, as a fraction of sound speed: not physical — the server
      * has more time for ruins, and the rolling wall is visible. As fast as it can be and still be watched as it comes: at 0.35 it crawled
@@ -373,8 +378,11 @@ public final class IncomingConfig {
          * into it): the volumes' detail (every strike's and detonation's smoke and dust) and the glow around fire ({@code FxBloom.Mode}). OFF hides the strikes'
          * smoke and dust, a nuclear wave's dust and its fires' smoke, and the glow, and draws the rest at LOW, the mushroom cloud with it.
          */
-        public enum EffectsQuality {
-            OFF, LOW, MEDIUM, HIGH
+        public enum EffectsQuality implements net.neoforged.neoforge.common.TranslatableEnum {
+            OFF, LOW, MEDIUM, HIGH;
+
+            @Override
+            public net.minecraft.network.chat.Component getTranslatedName() { return shown("effects_quality", this); }
         }
 
         /**
@@ -382,8 +390,11 @@ public final class IncomingConfig {
          * are the player's own choice, which a file of the former separate {@code bloom} setting carries over
          * ({@code ClientConfigMigration}).
          */
-        public enum Glow {
+        public enum Glow implements net.neoforged.neoforge.common.TranslatableEnum {
             AUTO, OFF, FAST, FULL;
+
+            @Override
+            public net.minecraft.network.chat.Component getTranslatedName() { return shown("glow", this); }
 
             /** The glow {@code AUTO} gives at effects quality {@code q}: none at OFF, the finer one at HIGH. */
             public static Glow of(EffectsQuality q) {

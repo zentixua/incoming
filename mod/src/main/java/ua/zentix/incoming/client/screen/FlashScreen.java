@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.screen;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -65,7 +64,7 @@ final class FlashScreen extends Screen {
     }
 
     private static Component value(Object v) {
-        return v instanceof Atmosphere.Length l ? Component.translatable("incoming.settings.gesture." + l.name().toLowerCase(Locale.ROOT)) : CommonComponents.optionStatus((Boolean) v);
+        return v instanceof Atmosphere.Length l ? l.getTranslatedName() : CommonComponents.optionStatus((Boolean) v);
     }
 
     @Override

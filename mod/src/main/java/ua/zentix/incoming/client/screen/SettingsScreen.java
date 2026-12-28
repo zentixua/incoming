@@ -28,7 +28,6 @@ import ua.zentix.incoming.client.ui.ValueSlider;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -131,12 +130,12 @@ public final class SettingsScreen extends Screen {
         IncomingConfig.Server s = IncomingConfig.SERVER;
         return new Page(3, "world", IncomingConfig.SERVER_SPEC)
                 .preset("scale_preset", s.speed).preset("aftermath", s.leaves)
-                .flag("designator_for_everyone", s.designatorForEveryone)
-                .flag("early_warning", s.earlyWarning).flag("map_players", s.mapPlayers)
+                .flag("designator_for_everyone", s.designatorForEveryone).flag("early_warning", s.earlyWarning)
+                .flag("map_players", s.mapPlayers).number("far_range", s.farRange, true, Ui::distance)
                 .flag("sight_rules", s.sightRules).number("sight_memory", 0, 300, false, s.sightMemory, Ui::time)
+                // a row each: blackouts and whether nukes bring them, then their end
                 .flag("grid_enabled", s.gridEnabled).flag("grid_nuke", s.gridNuke)
                 .number("grid_restore_hours", 0, 168, false, h -> (int) Math.round(h), v -> set(s.gridRestoreHours, (double) v), v -> Component.translatable("incoming.settings.hours", v), s.gridRestoreHours)
-                .number("far_range", s.farRange, true, Ui::distance)
                 .number("work_budget", s.workBudgetMs, false, v -> Component.translatable("incoming.settings.ms", v));
     }
 
@@ -149,7 +148,7 @@ public final class SettingsScreen extends Screen {
         Minecraft.getInstance().setScreen(new FlashScreen((SettingsScreen) Minecraft.getInstance().screen));
     }
 
-    static Component choice(String key, Enum<?> e) { return Component.translatable("incoming.settings." + key + "." + e.name().toLowerCase(Locale.ROOT)); }
+    static Component choice(String key, Enum<?> e) { return IncomingConfig.shown(key, e); }
 
     private static final List<Preset<?>> PRESETS = List.of(IncomingConfig.CLIENT.style, IncomingConfig.SERVER.speed, IncomingConfig.SERVER.leaves);
 
