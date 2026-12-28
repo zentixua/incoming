@@ -45,7 +45,7 @@ public final class CondensationRings {
     /** (est.) A front weaker than this, kPa, leaves nothing to be seen, however wet the air: droplets have no time to grow (as {@link Condensation}'s 20 kPa for a small blast). */
     private static final double WEAKEST = 5;
     /**
-     * presentation: depth straight through a sheet, and through the dome, is no more than these. By the law mist close to the ball is as thick as a cloud for a second or two; on
+     * presentation: mean depth straight through a sheet, and through the dome, is no more than these (the patches of the noise go to about 2.5 times). By the law mist close to the ball is as thick as a cloud for a second or two; on
      * the photographs of Dominic Sunset and Yeso higher rings and the sky show through the lower ones, and a thicker dome hides the burst by day (it nears its most as its own depth passes {@code DOME_FILLS}).
      */
     static final double SHEET = .15, DOME = .025, DOME_IN_RAIN = .4, DOME_FILLS = 3;

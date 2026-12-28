@@ -26,7 +26,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 
 ## Fireball light
 - It stays in frame measure (real brightness, L·R²/d², beam through dust e^(−τ)); capping it to on-screen sphere
-  brightness kills night haze glow and day orange ground light. `nukeBallCap` is only for the mist round the ball and glare/veil.
+  brightness kills night haze glow and day orange ground light. `NukeExposure.capShown` is only for glare and veil; the mist round the ball is held under `NukeRings.shown`.
 - Film curve (`NukeExposure`, presentation) for the ball's whole life, over its own exposure while it is hundreds of whites bright (`blinds`: blinding with a faint pattern; `NukeBall.FIRE`: no cooler than that in the picture before it rolls up; the mist before it does not grey it), no handover to the frame's own exposure. Blend finished images, never emission. After `NukeBall.stands` all fire is the engine's
   smoke shining by its own heat (`Mushroom.hot`): never draw fire over the smoke again, it reads as a sticker. The picture shows the ball hotter than its skin (`NukeBall.SKIN`), the light on the world does not.
   The ground hides the ball's lower half past the drawn land too (`ballSeen`, below the horizon only: a burst on a hill stands whole before the sky), or it shines below the foot of the dust.
@@ -72,6 +72,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   the client's own weather or clock (`everybodySeesTheSame`).
 - `RingPass` runs after the engine, before the quads: each side of a sheet is laid into the picture at its own distance (`matterFrontSeen`). Before the open sky mist adds light and
   takes none (a sampled or guessed sky colour made it a dark dome); light of all rings is summed linear and shown once, or a seam stands where the two sides meet.
+- The fire's light on mist goes by the fire seen (`NukeBall.fire`) and under `NukeRings.shown`, a fit to night frames: at a night's exposure it clips to cream beside a dark red cap. The sun's part is apart from it.
 - Quads and probes do not know the rings: smoke trails of the layer lie over them.
 - Wind behind the front (`BlastPulse.friedlander`) is the Friedlander integral past the positive phase: negative-phase
   wind reverses (G&D §3.05), total impulse zero. Shock shimmer thickness: `ShockOptics.DECAY_SHARE` (presentation).

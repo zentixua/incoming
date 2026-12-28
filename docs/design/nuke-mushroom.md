@@ -73,7 +73,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   great lobes of 128 to 256 m with the fine on them (`EASED` in `detail.glsl`). By film the light and shade of small sizes is half to three quarters of that of great ones; as strong as they, the cap is a brain. The stem keeps its knobs.
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
-- `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the mist round the ball (`fx_rings`, else a white disk at 0.5–1 s) and glare/veil
+- `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for glare/veil
   (`NukeExposure.capShown`). Droplet phase near the ball averages its disc (`hgDisc`): a point peak makes the mist outshine
   the ball.
 - Flash frame: `NukeFlash.overexposed` (DESIGN-nuke §6); eye veil from the pulse maximum.

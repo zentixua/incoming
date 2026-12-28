@@ -63,7 +63,7 @@ vec3 ringLight(int column, vec3 dir, float t) {
         vec3 to = RingBall[column].xyz - dir * t, light = RingLight[column].rgb;
         float d = max(length(to), 1e-3), s = min(radius / d, 1.0);
         // The light falls as it does with distance, and what the picture shows of it is held under the fire as the picture shows that at this second (RingLight.w, NukeRings.shown):
-        // mist has no light of its own, so it dims and reddens with the fire. It is drawn toward white-gold only while the fire is white, as rims beside a hot ball are in life
+        // mist has no light of its own, so it dims and reddens with the fire. It is drawn toward white-gold the more the whiter the fire is, as rims beside a hot ball are in life
         vec3 ball = light * (3.0 * NukeExposure.x * nukeBallShare(radius, d) * 0.25 * hgDisc(PALL_MIST_G, dot(dir, to / d), sqrt(1.0 - s * s)));
         float key = max(max(max(ball.r, ball.g), ball.b), 1e-6), fire = RingLight[column].w;
         vec3 hue = ball / key;
