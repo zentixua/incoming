@@ -67,7 +67,7 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
 
     private Matter.Event bodies(Matter.Event e) {
         double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface();
-        return e.vast(cap, Mushroom.cell(kt, hob, surface, scale)).thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age)));
+        return e.vast(cap, Mushroom.cell(kt, hob, surface, scale), age -> Mushroom.grown(age, kt, surface, 1 / scale)).thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age)));
     }
 
     /**
