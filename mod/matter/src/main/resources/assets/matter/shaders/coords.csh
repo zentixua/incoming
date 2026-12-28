@@ -26,6 +26,7 @@ uniform int BIRTH;                          // a new brick takes the parent's
 const float TEAR = 3.;                      // 1/s, the fastest shear a lump follows whole
 const vec2 TORN = vec2(1.15, 1.6);           // presentation: squares of the axes over a ball's, where lumps begin to look drawn out and where none is shown: 1.5 and 2 to 1
 const float LEAD = 1.6;                      // s, half the life of a phase of the first pair (MatterPicture.LONG)
+uniform int GREAT;                          // a great burst is about
 const float LATE = .25;                     // s in which a lump comes back to the way of its bulk
 uniform ivec2 AGAIN;                        // of each pair the phase that begins again with this step, 1 or 2; 0: none
 uniform vec2 PIECE;                         // of the noise, on which it does
@@ -94,7 +95,7 @@ void main() {
     // presentation: air that flows back to the fire is drawn out towards it, and in a phase's life the dust's lumps with it, into combed fur. So a phase begins as far drawn together as half a life will draw it out: old
     // and new ones are off by half as much, and in the middle of its life a lump is round
     vec3 lead = vec3(0);
-    if (AGAIN.x > 0) for (int k = 0; k < WAVES; k++) {
+    if (GREAT > 0 && AGAIN.x > 0) for (int k = 0; k < WAVES; k++) {
         vec2 q = here.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z || WAGE[k].y < course(k, r).x) continue;
         int n; ground(k, q, n); lead.xz = bulk.xz / DT * LEAD * (1. - smoothstep(200., 500., here.y - LOW)); break;
     }
