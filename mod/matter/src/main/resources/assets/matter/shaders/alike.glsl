@@ -2,7 +2,7 @@
 // through, and joined they let the sky shine round every chip. a, x: distance of the matter and of the scene; ta, tx: what is left of the scene.
 // The matter need only stand before the nearer of the two: held farther off it, smoke before the edge of the drawn land, whose ground has the sky's colour in the fog, was cut by a straight line.
 const float HID = .12, SHORT_OF = .95;
-// The share the one that goes further meets behind the other's end, at most: it lets so much less through, and as that much lies past the end it must see its matter so much further off. By the first alone thin smoke, whose
+// The share the one that goes further meets behind the other's end, at most, where both meet the same before it: it lets so much less through, and as that much lies past the end it must see its matter so much further off. By the first alone thin smoke, whose
 // rows differ of themselves, was still cut.
 float pastEnd(vec2 a, float ta, vec2 x, float tx) {
     bool far_ = a.y > x.y; vec2 n = far_ ? x : a; float left = far_ ? ta : tx, more = far_ ? a.x - x.x : x.x - a.x;
