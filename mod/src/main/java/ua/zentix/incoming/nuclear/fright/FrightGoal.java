@@ -18,6 +18,8 @@ import net.minecraft.world.entity.ai.sensing.GolemSensor;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
@@ -31,7 +33,7 @@ import java.util.EnumSet;
  * What a mob with arms does after a nuclear flash it saw: stands and covers its eyes ({@link Fright}), then, a villager or a
  * wandering trader with {@code villagers_take_cover} on, runs to hide in the nearest room ({@link Shelters}) and stays there
  * until the wave has passed and {@link #AFTER} more. Everyone else, and who finds no room, flees as {@link MobPanic} says:
- * its goal waits behind this one. Whom the wave throws on the way runs on when up again, if the house still stands ({@link #blown}).
+ * its goal waits behind this one. One villager first runs to the village bell and rings it until the wave comes ({@link Tocsin}). Whom the wave throws on the way runs on when up again, if the house still stands ({@link #blown}).
  * <p>
  * While it lasts a villager's brain is in an activity of the mod's own that does nothing ({@link ModActivities#TAKE_COVER}), so
  * work, sleep and gossip wait and nothing else sends it anywhere; the activity returns to the schedule by itself once this
@@ -53,7 +55,10 @@ public final class FrightGoal extends Goal {
     /** Checked this often: the roof, and whether it was pushed off its cell. */
     private static final int CHECK = 20;
 
-    private enum Beat { COVER, RUN, HIDE, LEAVE }
+    /** A bell this near is in reach of the hand; a runner this near to one who stares pulls it along; blocks. */
+    private static final double ARM = 2.6, PULL = 2.5;
+
+    private enum Beat { COVER, TOLL, RUN, HIDE, LEAVE }
 
     private final PathfinderMob mob;
     @Nullable
@@ -65,10 +70,12 @@ public final class FrightGoal extends Goal {
     /** Where it stood when it began to run. */
     @Nullable
     private BlockPos from;
-    private long out, since, waits, up;
-    private int tries, last = -1;
+    @Nullable
+    private BlockPos bell;
+    private long out, since, waits, up, next;
+    private int tries, strokes, last = -1;
     private float aside;
-    private boolean blown;
+    private boolean blown, bidden, pulled;
 
     public FrightGoal(PathfinderMob mob) {
         this.mob = mob;
@@ -86,7 +93,8 @@ public final class FrightGoal extends Goal {
         this.d = d;
         this.fright = fright;
         beat = Beat.COVER;
-        blown = false;
+        blown = bidden = pulled = false;
+        bell = null;
         out = comeOut(d);
         aside = aside(d);
         if (search != null) search.drop();
@@ -106,7 +114,7 @@ public final class FrightGoal extends Goal {
 
     /** Whether it already runs to a shelter or hides: a further flash only makes it stay longer. */
     boolean busy() {
-        return d != null && (beat == Beat.RUN || beat == Beat.HIDE);
+        return d != null && (beat == Beat.TOLL || beat == Beat.RUN || beat == Beat.HIDE);
     }
 
     private long comeOut(Detonation d) {
@@ -118,7 +126,17 @@ public final class FrightGoal extends Goal {
     public void blown() {
         blown = true;
         up = now(mob) + DOWN + Math.floorMod(mob.getId() * 7, DOWN);
-        if (d != null && beat == Beat.RUN) halt();
+        if (d != null && (beat == Beat.RUN || beat == Beat.TOLL)) halt();
+    }
+
+    /** Whether it runs to the bell or rings it. */
+    public boolean tolling() {
+        return d != null && beat == Beat.TOLL && mob.isAlive() && !mob.isRemoved();
+    }
+
+    /** Strokes it has given the bell after this flash (for tests). */
+    public int strokes() {
+        return strokes;
     }
 
     /** Whether it hides in a room now (for tests). */
@@ -138,7 +156,7 @@ public final class FrightGoal extends Goal {
 
     /** Whether it covers its eyes now or is about to (for tests). */
     public boolean covering() {
-        return d != null && beat == Beat.COVER;
+        return d != null && beat == Beat.COVER && mob.isAlive() && !mob.isRemoved();
     }
 
     private static long now(PathfinderMob mob) {
@@ -176,6 +194,7 @@ public final class FrightGoal extends Goal {
         holdBrain();
         switch (beat) {
             case COVER -> cover(level, d, now);
+            case TOLL -> toll(level, d, now);
             case RUN -> run(level, now);
             case HIDE -> hide(level, d, now);
             case LEAVE -> leave(level, now);
@@ -196,11 +215,16 @@ public final class FrightGoal extends Goal {
                 search = Shelters.of(level).new Search(mob);
             }
             search.work(level, now);
+            if (!bidden && search.bell() != null && mob instanceof Villager v && !v.isBaby()) {
+                bidden = true;
+                Shelters.of(level).tocsin.bid(d, search.bell(), this, fright.run() + Math.sqrt(search.bell().distSqr(mob.blockPosition())) / (20 * MobPanic.SPEED));
+            }
         }
         // the wave ends a stare at the ball
-        double run = blown ? Math.min(fright.run(), (up - d.gameTime()) / 20.0) : fright.run();
+        double run = blown ? Math.min(fright.run(), (up - d.gameTime()) / 20.0) : pulled ? fright.yields() : fright.run();
         if (t < run || cover && !search.done() && t < run + WAIT / 20.0) return;
         place = cover ? search.take() : null;
+        if (cover && !blown && toBell(level, d, now)) return;
         if (place == null) {
             end();
             return;
@@ -244,6 +268,7 @@ public final class FrightGoal extends Goal {
         if (!mob.getNavigation().isDone()) {
             Shelters.open(level, mob);
             giveWay(level, now);
+            pull(level, now);
             // by this memory a villager holds a door for one behind it and shuts it (InteractWithDoor); vanilla's panic of the hurt forgets it
             Brain<?> b = mob.getBrain();
             if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.VALUE_ABSENT)) b.setMemory(MemoryModuleType.PATH, mob.getNavigation().getPath());
@@ -274,6 +299,83 @@ public final class FrightGoal extends Goal {
             mob.setDeltaMovement(mob.getDeltaMovement().add(look.scale(-0.25)));
             return;
         }
+    }
+
+    /** One who still stares at the ball is pulled along by whoever runs past. */
+    private void pull(ServerLevel level, long now) {
+        if ((now + mob.getId()) % 5 != 0) return;
+        for (Villager other : level.getEntitiesOfClass(Villager.class, mob.getBoundingBox().inflate(PULL, 1, PULL), m -> m != mob)) {
+            FrightGoal g = Frights.goal(other);
+            // only one who has a house to run to: the others wait for their turn to flee
+            if (g != null && g.covering() && g.d == d && g.fright.stare() > 0 && g.search != null && g.search.done() && g.search.take() != null) g.pulled = true;
+        }
+    }
+
+    /** Its turn to run: to the bell, if it is the one who would be there first and there is time for a few strokes before the wave. */
+    private boolean toBell(ServerLevel level, Detonation d, long now) {
+        Shelters all = Shelters.of(level);
+        BlockPos at = search == null ? null : search.bell();
+        if (!all.tocsin.first(d, at, this)) return false;
+        Path way = all.again(mob, at, 2);
+        if (way == null || !way.canReach() || !Tocsin.enough(wave(d, at) - now, way.getNodeCount(), MobPanic.SPEED)) {
+            all.tocsin.pass(this);
+            return false;
+        }
+        all.tocsin.taken(at, this);
+        bell = at;
+        beat = Beat.TOLL;
+        from = mob.blockPosition();
+        since = now;
+        tries = strokes = 0;
+        waits = next = 0;
+        go(way);
+        return true;
+    }
+
+    private static double wave(Detonation d, BlockPos at) {
+        return d.gameTime() + d.arrivalTicks(Vec3.atCenterOf(at).distanceTo(d.burst()));
+    }
+
+    /**
+     * Rings the bell with slow single strokes until the wave comes. It is vanilla's own ringing, sound, swing and all: villagers who hear it
+     * and have not seen the flash go to hide too ({@code ReactToBell}); it calls no golem and starts no raid.
+     */
+    private void toll(ServerLevel level, Detonation d, long now) {
+        assert bell != null;
+        double wave = wave(d, bell);
+        if (blown || now >= wave || strokes >= Tocsin.MOST || now - since > RUN && strokes == 0
+                || !(level.getBlockState(bell).getBlock() instanceof BellBlock block)) {
+            home(level, now, now >= wave);
+            return;
+        }
+        if (!bell.closerToCenterThan(mob.getEyePosition(), ARM) || !mob.getNavigation().isDone()) {
+            Shelters.open(level, mob);
+            if (!mob.getNavigation().isDone() || !mob.onGround() || !Shelters.of(level).admit(now)) return;
+            if (++tries > TRIES) home(level, now, false);
+            else go(Shelters.of(level).again(mob, bell, 2));
+            return;
+        }
+        halt();
+        lookAt(Vec3.atCenterOf(bell));
+        if (next == 0) next = now + 5;
+        // a stroke in the wave's first moment would only be cut off
+        if (now < next || now > wave - 4) return;
+        block.attemptToRing(mob, level, bell, null);
+        next = now + Tocsin.STROKE + Math.floorMod(mob.getId() * 31 + ++strokes * 17, Tocsin.STROKE_SPREAD);
+    }
+
+    /** From the bell to the house it has chosen before, on its feet again after the wave if that came. */
+    private void home(ServerLevel level, long now, boolean wave) {
+        Shelters.of(level).tocsin.pass(this);
+        if (place == null) {
+            end();
+            return;
+        }
+        if (wave && !blown) blown();
+        beat = Beat.RUN;
+        since = now;
+        tries = 0;
+        if (!blown) go(Shelters.of(level).again(mob, place.cell()));
     }
 
     private void hide(ServerLevel level, Detonation d, long now) {
@@ -318,7 +420,7 @@ public final class FrightGoal extends Goal {
         else if ((now - since) % CHECK == 1 && mob.onGround()) mob.getNavigation().moveTo(Shelters.of(level).again(mob, from), 0.6);
     }
 
-    private void go(net.minecraft.world.level.pathfinder.@Nullable Path path) {
+    private void go(@Nullable Path path) {
         if (path == null) return;
         Brain<?> b = mob.getBrain();
         b.eraseMemory(MemoryModuleType.LOOK_TARGET);
@@ -346,6 +448,9 @@ public final class FrightGoal extends Goal {
      */
     public static void quiet(Villager v, boolean begin) {
         Brain<Villager> brain = v.getBrain();
+        // the bell tells it nothing new: vanilla's hiding at a bell would send it to another bed
+        brain.eraseMemory(MemoryModuleType.HEARD_BELL_TIME);
+        brain.eraseMemory(MemoryModuleType.HIDING_PLACE);
         if (!brain.isActive(ModActivities.TAKE_COVER.get())) {
             brain.setActiveActivityIfPossible(ModActivities.TAKE_COVER.get());
             if (!brain.isActive(ModActivities.TAKE_COVER.get())) {
@@ -386,8 +491,10 @@ public final class FrightGoal extends Goal {
         d = null;
         doors(false);
         if (search != null) search.drop();
+        if (mob.level() instanceof ServerLevel level) Shelters.of(level).tocsin.pass(this);
         search = null;
         place = null;
+        bell = null;
         waits = 0;
         blown = false;
         if (mob.getPose() == Pose.CROUCHING) mob.setPose(Pose.STANDING);

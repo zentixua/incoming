@@ -56,7 +56,7 @@ public final class MobPanic {
     /** Panic after flash and wave, ticks: minimum and additional random duration. */
     public static final int FLASH = 200, FLASH_SPREAD = 200, WAVE = 400, WAVE_SPREAD = 400;
     /** Run speed, blocks per tick. */
-    static final double SPEED = 0.38;
+    public static final double SPEED = 0.38;
     /** Place search reach (horizontal half REACH to REACH, vertical up to Y_REACH). */
     private static final int REACH = 16, Y_REACH = 7;
     /** Places per search and their spread from direction away from epicenter, rad. */
@@ -188,7 +188,11 @@ public final class MobPanic {
         @Override
         public void tick() {
             // else two of them stop to chat under the cloud: vanilla gives them other places to go
-            if (mob instanceof Villager v) FrightGoal.quiet(v, false);
+            if (mob instanceof Villager v) {
+                // vanilla's answer to a bell in the tick between two of ours: another place to go
+                if (walking != null && v.getBrain().hasMemoryValue(MemoryModuleType.HEARD_BELL_TIME)) v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, walking);
+                FrightGoal.quiet(v, false);
+            }
             // goal ticks every other tick: count by twos
             repath -= 2;
             sincePath += 2;

@@ -40,6 +40,8 @@ import java.util.Set;
  * drawn at random within 32 blocks, not to the nearest, draws again whenever the villager stands two blocks from the bed, and
  * asks the point-of-interest storage anew every tick for every villager who has arrived.
  * <p>
+ * The bell still sounds for real ({@link Tocsin}), and whoever hears it without having seen the flash hides vanilla's way.
+ * <p>
  * Searches are small steps (one place looked at, one path), and all villagers of a level share {@link #TICK_NANOS} a tick for
  * them: a big village decides over the second or two in which it still covers its eyes. Only chunks already in memory are read.
  */
@@ -65,6 +67,8 @@ public final class Shelters {
     private final Map<BlockPos, Room> rooms = new HashMap<>();
     /** Cells promised to someone, across rooms: two beds of one house make two rooms of the same cells. */
     private final Map<BlockPos, PathfinderMob> taken = new HashMap<>();
+    /** Who rings the bell. */
+    final Tocsin tocsin = new Tocsin();
     private long tick = Long.MIN_VALUE, spent, worst;
 
     public static Shelters of(ServerLevel level) {
@@ -109,6 +113,9 @@ public final class Shelters {
         @Nullable
         private Place best;
         private boolean done;
+        /** The nearest village bell in reach; known with the first step. */
+        @Nullable
+        private BlockPos bell;
 
         Search(PathfinderMob mob) {
             this.mob = mob;
@@ -116,6 +123,11 @@ public final class Shelters {
 
         boolean done() {
             return done;
+        }
+
+        @Nullable
+        BlockPos bell() {
+            return bell;
         }
 
         /** The place found, promised to this villager; {@code null}: none in reach. Once, after {@link #done}. */
@@ -139,7 +151,9 @@ public final class Shelters {
 
         private void step(ServerLevel level, long now) {
             if (places == null) {
-                places = near(level, mob.blockPosition());
+                List<BlockPos> bells = new ArrayList<>();
+                places = near(level, mob.blockPosition(), bells);
+                if (!bells.isEmpty()) bell = bells.getFirst();
                 return;
             }
             // a way without a great detour is good enough: every further search costs as much as the first
@@ -153,7 +167,7 @@ public final class Shelters {
             BlockPos cell = freeCell(level, at, now);
             if (cell == null) return;
             paths++;
-            Path path = path(mob, cell);
+            Path path = path(mob, cell, 0);
             if (path == null || !path.canReach() || best != null && path.getNodeCount() >= best.path.getNodeCount()) return;
             if (best != null) leave(best.cell);
             taken.put(cell, mob);
@@ -171,9 +185,15 @@ public final class Shelters {
     /** A way anew for one already running or hiding, within the same share of a tick; {@code null}: none, ask {@link #admit} first. */
     @Nullable
     Path again(PathfinderMob mob, BlockPos cell) {
+        return again(mob, cell, 0);
+    }
+
+    /** @param near how far from {@code to} the way may end, blocks */
+    @Nullable
+    Path again(PathfinderMob mob, BlockPos to, int near) {
         long t0 = System.nanoTime();
         try {
-            return path(mob, cell);
+            return path(mob, to, near);
         } finally {
             charge(t0);
         }
@@ -181,7 +201,7 @@ public final class Shelters {
 
     /** The way to a cell; a wandering trader sees 16 blocks far, too few to cross a village. */
     @Nullable
-    private static Path path(PathfinderMob mob, BlockPos cell) {
+    private static Path path(PathfinderMob mob, BlockPos cell, int near) {
         AttributeInstance sight = mob.getAttribute(Attributes.FOLLOW_RANGE);
         boolean lend = sight != null && sight.getValue() < REACH && !sight.hasModifier(FAR.id());
         if (lend) {
@@ -190,7 +210,7 @@ public final class Shelters {
             mob.getNavigation().setMaxVisitedNodesMultiplier(REACH / 16f);
         }
         try {
-            return mob.getNavigation().createPath(cell, 0);
+            return mob.getNavigation().createPath(cell, near);
         } finally {
             if (lend) {
                 sight.removeModifier(FAR.id());
@@ -199,8 +219,12 @@ public final class Shelters {
         }
     }
 
-    /** Beds and workplaces around, nearest first; storage of chunks not in memory would be read from disk, so they are left out. */
-    private static List<BlockPos> near(ServerLevel level, BlockPos from) {
+    /**
+     * Beds and workplaces around, nearest first; storage of chunks not in memory would be read from disk, so they are left out.
+     *
+     * @param bells filled with the village bells around, nearest first
+     */
+    private static List<BlockPos> near(ServerLevel level, BlockPos from, List<BlockPos> bells) {
         PoiManager poi = level.getPoiManager();
         List<Pair<Double, BlockPos>> found = new ArrayList<>();
         int r = REACH / 16 + 1;
@@ -208,14 +232,17 @@ public final class Shelters {
         for (int x = c.x - r; x <= c.x + r; x++) {
             for (int z = c.z - r; z <= c.z + r; z++) {
                 if (!Terrain.ready(level, x, z)) continue;
-                poi.getInChunk(t -> t.is(PoiTypes.HOME) || t.is(PoiTypeTags.ACQUIRABLE_JOB_SITE), new ChunkPos(x, z), PoiManager.Occupancy.ANY)
+                poi.getInChunk(t -> t.is(PoiTypes.HOME) || t.is(PoiTypeTags.ACQUIRABLE_JOB_SITE) || t.is(PoiTypes.MEETING), new ChunkPos(x, z), PoiManager.Occupancy.ANY)
                         .forEach(p -> {
                             double d = p.getPos().distSqr(from);
-                            if (d <= REACH * REACH) found.add(Pair.of(d, p.getPos()));
+                            if (d > REACH * REACH) return;
+                            if (p.getPoiType().is(PoiTypes.MEETING)) bells.add(p.getPos());
+                            else found.add(Pair.of(d, p.getPos()));
                         });
             }
         }
         found.sort(Comparator.comparingDouble(Pair::getFirst));
+        bells.sort(Comparator.comparingDouble(b -> b.distSqr(from)));
         return found.stream().map(Pair::getSecond).toList();
     }
 

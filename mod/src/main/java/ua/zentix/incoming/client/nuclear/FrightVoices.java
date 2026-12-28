@@ -40,8 +40,8 @@ final class FrightVoices {
     private static final double HEARD = 40;
     /** Ticks between the beginnings of two voices: least and by lot. */
     private static final int GAP = 3, GAP_SPREAD = 9;
-    /** The crying is over this long after the flash and after the wave, s. */
-    private static final double QUIET = 14, WAVE_QUIET = 4;
+    /** The crying is over this long after the flash (then the bell has the word) and after the wave, s. */
+    private static final double QUIET = 8, WAVE_QUIET = 4;
     /** Shares of mobs that gasp, that call out twice on the run, and that call out at the wave. */
     private static final double GASP = 0.5, TWICE = 0.5, WAVE = 0.35;
     /** One who hides murmurs about every so many ticks. */
@@ -105,7 +105,7 @@ final class FrightVoices {
         double lot = f.voice(), other = lot * 17 % 1, third = lot * 71 % 1;
         if (lot < GASP && passes(was, t, f.start() + 0.05 + 0.15 * other)) return Say.GASP;
         double run = f.run();
-        if (t < QUIET && (passes(was, t, run - 0.3 + 1.8 * other) || third < TWICE && passes(was, t, run + 2.2 + 4 * lot))) return Say.CRY;
+        if (t < QUIET && (passes(was, t, run - 0.3 + 1.8 * other) || third < TWICE && passes(was, t, run + 1.6 + 3 * lot))) return Say.CRY;
         double wave = a.d.arrivalTicks(mob.position().distanceTo(a.d.burst())) / 20;
         if (third < WAVE && passes(was, t, wave + 0.25 + (WAVE_QUIET - 0.5) * lot)) return Say.CRY;
         if (mob.getPose() == Pose.CROUCHING && RANDOM.nextInt(MURMUR) == 0) return Say.MURMUR;

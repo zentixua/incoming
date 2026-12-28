@@ -135,6 +135,62 @@ public final class FrightGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Five villagers, a house and a bell. One of them, no more, runs to the bell and gives it slow single strokes until the wave comes; the others hide
+     * meanwhile. One in a closed room without a bed, who did not see the ball, answers the bell as vanilla has it. No golem is called and no raid begins, and
+     * after the wave the ringer hides with the others.
+     */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_fright_bell", skyAccess = true, manualOnly = true)
+    public static void oneRingsTheBellUntilTheWave(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        house(h);
+        BlockPos bell = new BlockPos(20, 12, 32);
+        h.setBlock(bell, Blocks.BELL);
+        List<Villager> all = new ArrayList<>();
+        for (int i = 0; i < 5; i++) all.add(villager(h, new BlockPos(24 + i % 2 * 4, 12, 26 + 3 * i)));
+        Villager in = villager(h, IN.offset(3, 0, 0));
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        for (Villager v : all) NuclearWarhead.expose(level, d, v, null);
+        NuclearEvents.get(level).add(d, level);
+        long t0 = level.getGameTime();
+        double wave = d.arrivalTicks(h.absoluteVec(Vec3.atCenterOf(bell)).distanceTo(d.burst()));
+        List<Long> strokes = new ArrayList<>();
+        int[] was = new int[5];
+        boolean[] answered = {false};
+        h.onEachTick(() -> {
+            h.assertTrue(all.stream().filter(v -> goal(v).tolling()).count() <= 1, "two run to one bell");
+            for (int i = 0; i < 5; i++) {
+                int n = goal(all.get(i)).strokes();
+                if (n > was[i]) strokes.add(level.getGameTime() - t0);
+                was[i] = n;
+                h.assertFalse(all.get(i).getBrain().isActive(net.minecraft.world.entity.schedule.Activity.HIDE) && goal(all.get(i)).hiding(), "the bell calls one who hides out of its place");
+            }
+            answered[0] |= in.getBrain().isActive(net.minecraft.world.entity.schedule.Activity.HIDE);
+            if (level.getGameTime() - t0 < wave + 100) {
+                h.assertTrue(level.getEntitiesOfClass(IronGolem.class, new AABB(h.absolutePos(new BlockPos(32, 12, 32))).inflate(40)).isEmpty(), "a golem was called");
+                h.assertTrue(level.getRaidAt(h.absolutePos(bell)) == null, "a raid began");
+            }
+        });
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(level.getGameTime() - t0 > wave + 5, "before the wave"))
+                .thenExecute(() -> {
+                    Incoming.LOG.info("GameTest fright: wave at {}, strokes at {}", Math.round(wave), strokes);
+                    h.assertTrue(strokes.size() >= 3, "only " + strokes.size() + " strokes");
+                    for (int i = 1; i < strokes.size(); i++) h.assertTrue(strokes.get(i) - strokes.get(i - 1) >= 30, "strokes too fast: " + strokes);
+                    h.assertTrue(strokes.getLast() < wave, "rings after the wave");
+                    h.assertTrue(answered[0], "one who did not see the flash does not answer the bell");
+                    h.assertTrue(all.stream().filter(v -> goal(v).hiding()).count() == 4, "the others do not hide");
+                })
+                .thenWaitUntil(() -> h.assertTrue(all.stream().allMatch(v -> goal(v).hiding()), "the ringer does not hide"))
+                .thenWaitUntil(() -> h.assertTrue(all.stream().noneMatch(v -> goal(v).hiding() || v.getBrain().isActive(ModActivities.TAKE_COVER.get())), "still hides"))
+                .thenExecute(() -> {
+                    all.add(in);
+                    clean(h, all);
+                    NuclearStrikes.resetForTest(level);
+                })
+                .thenSucceed();
+    }
+
     /** The same with {@code villagers_take_cover} off: nobody hides, all flee from the ball as other mobs do. */
     @GameTest(template = "range", timeoutTicks = 600, batch = "nuke_fright_off", skyAccess = true, manualOnly = true)
     public static void withTheSwitchOffTheyFlee(GameTestHelper h) {

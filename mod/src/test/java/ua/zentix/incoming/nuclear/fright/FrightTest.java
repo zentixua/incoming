@@ -15,7 +15,7 @@ class FrightTest {
         return new UUID(r.nextLong(), r.nextLong());
     }
 
-    /** Not in chorus, and within what the player waits for: starts spread over 0.1–0.55 s, arms up 1.2–3 s, about one in five stares. */
+    /** Not in chorus, and within what the player waits for: starts spread over 0.1–0.55 s, arms up 1.2–3 s, three in ten stare. */
     @Test
     void aVillageCoversItsEyesOneByOne() {
         Random r = new Random(1);
@@ -34,7 +34,7 @@ class FrightTest {
         }
         assertTrue(lo < 0.12 && hi > 0.53, lo + "…" + hi);
         for (int k : tenth) assertEquals(n / 10.0, k, n * 0.03, "starts are spread evenly");
-        assertEquals(0.2, stare / (double) n, 0.03, "share of those who stare");
+        assertEquals(Fright.STARERS, stare / (double) n, 0.03, "share of those who stare");
     }
 
     /** Server and client count the same from the mob and the detonation alone; another detonation is another reaction. */
@@ -61,6 +61,25 @@ class FrightTest {
                 assertTrue(now >= 0 && now <= 1 && Math.abs(now - was) <= 0.005 * 3 / Fright.RAISE + 1e-9, "a jump at " + t);
                 was = now;
             }
+        }
+    }
+
+    /** 15 kt: at 3 km (12.6 s) one who leaves after 3 s reaches a bell 20 blocks away in time for its strokes; at 1 km (2.8 s) nobody rings. */
+    @Test
+    void theBellIsRungOnlyIfThereIsTime() {
+        assertTrue(Tocsin.enough((12.6 - 3) * 20, 20, 0.38));
+        assertTrue(!Tocsin.enough((2.8 - 1.5) * 20, 1, 0.38));
+        assertTrue(!Tocsin.enough((7.7 - 3) * 20, 20, 0.38));
+    }
+
+    /** One who stares lowers its arms more slowly, and another may pull it along only after it has looked a while. */
+    @Test
+    void whoStaresIsPulledAlongOnlyAfterAWhile() {
+        Random r = new Random(3);
+        for (int i = 0; i < 500; i++) {
+            Fright f = Fright.of(body(r), i);
+            assertTrue(f.yields() <= f.run());
+            if (f.stare() > 0) assertTrue(f.sink() > Fright.SINK && f.yields() >= f.end() + Fright.STARE_MIN - 1e-9);
         }
     }
 

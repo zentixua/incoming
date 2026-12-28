@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * How one mob meets a nuclear flash, in seconds since it: it throws its arms before its face ({@link #start}), holds them there
- * ({@link #hold}), lowers them over {@link #SINK}, and some stay and stare at the ball ({@link #stare}) before they run
+ * ({@link #hold}), lowers them over {@link #sink}, and some stay and stare at the ball ({@link #stare}) before they run
  * ({@link #run}). Everything follows from the mob's own number and the detonation's, so the server that stops the mob and every
  * client that draws it agree without a word, and a pause, {@code /tick freeze} or a replay shows the same moment.
  * <p>
@@ -25,11 +25,11 @@ public record Fright(double start, double hold, double stare, int side, double t
     /** Earliest and latest start; the brief's bound for a mob near a player is 0.6 s. */
     public static final double FIRST = 0.1, LAST = 0.55;
     static final double HOLD_MIN = 1.2, HOLD_MAX = 3;
-    /** The arms go up in this time and sink in this one. */
-    public static final double RAISE = 0.2, SINK = 1;
-    /** One in so many stands and stares. */
-    static final int STARERS = 5;
-    static final double STARE_MIN = 1.5, STARE_MAX = 4;
+    /** The arms go up in this time and sink in this one; one who stares lowers them slowly, looking. */
+    public static final double RAISE = 0.2, SINK = 1, SINK_STARING = 2;
+    /** Share of those who stand and stare: they do not understand yet, and that says more than ten who run at once. */
+    static final double STARERS = 0.3;
+    static final double STARE_MIN = 1.5, STARE_MAX = 3.5;
     /** Without a stare it starts to run this long after the arms begin to sink. */
     static final double GO_MIN = 0.15, GO_MAX = 0.6;
 
@@ -44,7 +44,7 @@ public record Fright(double start, double hold, double stare, int side, double t
             z = (z ^ z >>> 27) * 0x94D049BB133111EBL;
             u[i] = ((z ^ z >>> 31) >>> 11) * 0x1.0p-53;
         }
-        double stare = u[2] < 1.0 / STARERS ? Mth.lerp(u[3], STARE_MIN, STARE_MAX) : 0;
+        double stare = u[2] < STARERS ? Mth.lerp(u[3], STARE_MIN, STARE_MAX) : 0;
         return new Fright(Mth.lerp(u[0], FIRST, LAST), Mth.lerp(u[1], HOLD_MIN, HOLD_MAX), stare, u[4] < 0.5 ? -1 : 1,
                 Math.toRadians(Mth.lerp(u[5], 45, 95)), Math.toRadians(Mth.lerp(u[6], 20, 35)), u[7]);
     }
@@ -56,12 +56,22 @@ public record Fright(double start, double hold, double stare, int side, double t
 
     /** When it leaves its place. */
     public double run() {
-        return start + hold + (stare > 0 ? SINK + stare : Mth.lerp(voice, GO_MIN, GO_MAX));
+        return start + hold + (stare > 0 ? sink() + stare : Mth.lerp(voice, GO_MIN, GO_MAX));
     }
 
     /** When the arms are down. */
     public double end() {
-        return start + hold + SINK;
+        return start + hold + sink();
+    }
+
+    /** How long the arms take to sink. */
+    double sink() {
+        return stare > 0 ? SINK_STARING : SINK;
+    }
+
+    /** From when one who stares lets another pull it along: it has looked long enough. */
+    double yields() {
+        return Math.min(run(), end() + STARE_MIN);
     }
 
     /** How far the arms are up at {@code t}, 0…1: quickly up, slowly down, still at both ends. */
@@ -72,7 +82,7 @@ public record Fright(double start, double hold, double stare, int side, double t
             // out fast, into place softly
             return 1 - (1 - x) * (1 - x) * (1 - x);
         }
-        double x = (t - start - hold) / SINK;
+        double x = (t - start - hold) / sink();
         return x <= 0 ? 1 : 1 - x * x * (3 - 2 * x);
     }
 
