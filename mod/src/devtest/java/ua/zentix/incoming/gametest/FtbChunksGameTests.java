@@ -155,7 +155,9 @@ public final class FtbChunksGameTests {
         }
         Entity body = switch (weapon) {
             case DRONE -> ModEntities.DRONE.get().create(level);
+            case SHAHED_238 -> ModEntities.SHAHED_238.get().create(level);
             case MISSILE -> ModEntities.CRUISE_MISSILE.get().create(level);
+            case KH_101 -> ModEntities.KH_101.get().create(level);
             case ROCKET -> ModEntities.ROCKET.get().create(level);
             default -> ModEntities.LOITER.get().create(level);
         };

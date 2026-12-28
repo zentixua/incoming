@@ -21,7 +21,7 @@ class AuthorityTest {
     void nodesAreNamedForPermissionMods() {
         List<String> names = Authority.nodes().stream().map(PermissionNode::getNodeName).toList();
         assertEquals(List.of("incoming.launch", "incoming.launch.drone", "incoming.launch.missile", "incoming.launch.bunker", "incoming.launch.nuke",
-                "incoming.launch.rocket", "incoming.launch.loiter", "incoming.nuclear", "incoming.launcher.link"), names);
+                "incoming.launch.rocket", "incoming.launch.loiter", "incoming.launch.shahed_238", "incoming.launch.kh_101", "incoming.nuclear", "incoming.launcher.link"), names);
         assertEquals(names.size(), new HashSet<>(names).size(), "node names repeat");
     }
 
