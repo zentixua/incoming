@@ -28,6 +28,9 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   once) and `gc.log`; `INCOMING_JFR=profile` for more detail. An OutOfMemoryError crashes the run; the recording is then `hs_err_pid*.jfr`.
 - The mod's log: "Mod work over 30 s", "Server thread stalled" with stacks, "Can't keep up", ruin and autosave lines; `-Dincoming.nukeDiag=true` for the nuke.
 - Stacks at the moment itself: plain `jstack`, never `-l` (it walks the heap at a safepoint, 115-250 ms).
+- **Memory that does not come back:** first whether all work has settled (what a strike still owes is no leak), then two dumps of the live objects, before and after,
+  and who holds the difference: `tools/heap.sh dump <pid> a.hprof`, `tools/heap.sh grew a.hprof b.hprof` (Eclipse Memory Analyzer; `ask` for one dump). The game stands
+  still while it is dumped: never during a film or a measurement. A dump and its report hold logins: never shared, deleted after the answer.
 - Split Server thread samples by whose code it is (ours by class, chunk loading and saving, light, network, other mods by package), long ticks apart from
   normal ones, and by how many coincide with GC.
 
