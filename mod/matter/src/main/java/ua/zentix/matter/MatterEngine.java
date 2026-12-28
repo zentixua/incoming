@@ -642,7 +642,7 @@ public final class MatterEngine {
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
         hard = Math.max(hard, bodies.parts(grid, time, dt)); parts = hard / dt;
         int n = (int) Math.clamp(Math.ceil(hard), 1, most());
-        List<Release> given = share(now, of, n, owed); float d = dt / n;
+        List<Release> given = Release.joined(share(now, of, n, owed)); float d = dt / n;
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known
             float next = i < n - 1 ? d : dt;
