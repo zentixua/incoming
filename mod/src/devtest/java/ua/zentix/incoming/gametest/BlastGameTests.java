@@ -78,8 +78,8 @@ public final class BlastGameTests {
     /**
      * The missile crater follows the charge law (D = 0,65·∛W, depth is a quarter) in its own soil: dry soil
      * (earth, sand, gravel embankments) has multiplier 1 (complaint 23.10: gravel under tracks was treated as rock,
-     * ×0,7, and sand as water-saturated, ×1,3). Whole blocks round one missile crater off
-     * by where it stands, so use nine craters on a grid 12 m apart and their sum: by the law 9 × 4,0 = 36 m³, eight
+     * ×0,7, and sand as water-saturated, ×1,3). How many whole blocks one missile crater
+     * takes hangs on where it stands, so use nine craters on a grid 12 m apart and their sum: by the law 9 × 4,0 = 36 m³, eight
      * times that as all craters are dug twice as large ({@link Blast#CRATER}); rock would give a third, saturated soil twice as much. Debris does not settle as blocks during the check:
      * only removed soil is counted; each hole stays within the rim (2 r + 1).
      */

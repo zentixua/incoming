@@ -63,6 +63,7 @@ public final class FallGameTests {
     private static BlockPos place(GameTestHelper test, int number) {
         // not from the test's own address: tests stand in a row, and their places would meet
         int again = TIMES.merge(number, 1, Integer::sum) - 1;
+        if (again > 0 && Repeats.TIMES == 1) throw new IllegalStateException("two tests stand on place " + number);
         // the place of the copy before is done with
         if (again > 0) for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((ORIGIN + 200 * number >> 4) + x, (400 * (again - 1) >> 4) + z, false);
         BlockPos o = new BlockPos(ORIGIN + 200 * number, 0, 400 * again);
@@ -596,12 +597,12 @@ public final class FallGameTests {
         // looked at in the tick the rubble is written, after the writers (LOW) and before Sable moves anything: a tick later a craft may have come over it by itself
         Set<BlockPos> lies = new HashSet<>();
         int[] in = new int[1];
-        boolean[] done = new boolean[1];
-        long until = l.getGameTime() + 20000;
+        // the test's last tick: it looks no longer than the test goes on, however that ends
+        long[] goes = {l.getGameTime()};
         Consumer<ServerTickEvent.Post> looks = new Consumer<>() {
             @Override
             public void accept(ServerTickEvent.Post e) {
-                if (done[0] || l.getGameTime() > until) NeoForge.EVENT_BUS.unregister(this);
+                if (l.getGameTime() > goes[0] + 2) NeoForge.EVENT_BUS.unregister(this);
                 else if (!crafts.isEmpty()) for (BlockPos p : BlockPos.betweenClosed(o.offset(-6, 0, -6), o.offset(14, 13, 14))) {
                     if (l.getBlockState(p).isAir()) lies.remove(p);
                     else if (lies.add(p.immutable())) for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in[0]++;
@@ -610,6 +611,7 @@ public final class FallGameTests {
         };
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, looks);
         test.onEachTick(() -> {
+            goes[0] = l.getGameTime();
             if (crafts.isEmpty()) return;
             for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 60)) {
                 Vec3 at = Craft.center(c), to = held.computeIfAbsent(Craft.uniqueId(c), k -> at), plot = Craft.toPlot(c, at);
@@ -633,7 +635,6 @@ public final class FallGameTests {
             test.assertTrue(BlastGameTests.planks(l, crafts.get(0)) == 73, "it is not whole before");
             knock(l, o.offset(-1, 0, 4), o.offset(-1, 13, 4), o);
         }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
-            done[0] = true;
             int left = 0, iron = 0;
             for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 30)) {
                 left += BlastGameTests.planks(l, c);
@@ -658,7 +659,7 @@ public final class FallGameTests {
             test.succeed();
             return;
         }
-        BlockPos at = place(test, 25).offset(2, 8, 2);
+        BlockPos at = place(test, 27).offset(2, 8, 2);
         l.setBlock(at, Blocks.IRON_BLOCK.defaultBlockState(), 2);
         l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l),
                 "sable assemble area %d %d %d %d %d %d".formatted(at.getX(), at.getY(), at.getZ(), at.getX(), at.getY(), at.getZ()));

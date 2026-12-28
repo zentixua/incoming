@@ -17,23 +17,25 @@ import ua.zentix.base.Base;
  */
 @Mod(Base.ID)
 public final class Repeats {
+    static final int TIMES = Integer.getInteger("lab.repeat", 1);
+
     public Repeats() {
         NeoForge.EVENT_BUS.addListener(Repeats::select);
     }
 
     private static void select(ServerAboutToStartEvent e) {
         String only = System.getProperty("lab.only", "");
-        int times = Integer.getInteger("lab.repeat", 1);
-        if (!(e.getServer() instanceof GameTestServer server) || only.isEmpty() && times == 1) return;
+        if (!(e.getServer() instanceof GameTestServer server) || only.isEmpty() && TIMES == 1) return;
         List<TestFunction> tests = ObfuscationReflectionHelper.getPrivateValue(GameTestServer.class, server, "testFunctions");
         Pattern p = Pattern.compile(only, Pattern.CASE_INSENSITIVE);
         if (!only.isEmpty()) tests.removeIf(t -> !p.matcher(t.testName()).find());
+        if (tests.isEmpty()) throw new IllegalArgumentException("No test of the parts is named '" + only + "'");
         List<TestFunction> more = new ArrayList<>();
-        for (int k = 1; k < times; k++) for (TestFunction t : tests) {
+        for (int k = 1; k < TIMES; k++) for (TestFunction t : tests) {
             more.add(new TestFunction(t.batchName() + "#" + k, t.testName(), t.structureName(), t.rotation(), t.maxTicks(), t.setupTicks(), t.required(), t.manualOnly(),
                     t.maxAttempts(), t.requiredSuccesses(), t.skyAccess(), t.function()));
         }
         tests.addAll(more);
-        Base.LOG.info("Tests of the parts: {} taken by '{}', each {} times", tests.size(), only, times);
+        Base.LOG.info("Tests of the parts: {} taken by '{}', each {} times", tests.size(), only, TIMES);
     }
 }
