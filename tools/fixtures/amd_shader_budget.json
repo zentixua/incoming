@@ -9,9 +9,9 @@
    "scratch": 0
   },
   "fx": {
-   "code_vert": 8364,
-   "code_frag": 14120,
-   "memory_mb": 72,
+   "code_vert": 12492,
+   "code_frag": 16356,
+   "memory_mb": 78,
    "scratch": 0
   },
   "fx_bloom": {
@@ -29,7 +29,7 @@
   "fx_bloom_gather": {
    "code_vert": 476,
    "code_frag": 4592,
-   "memory_mb": 58,
+   "memory_mb": 59,
    "scratch": 0
   },
   "fx_bloom_up": {
@@ -41,7 +41,7 @@
   "fx_half_composite": {
    "code_vert": 476,
    "code_frag": 1956,
-   "memory_mb": 59,
+   "memory_mb": 58,
    "scratch": 0
   },
   "fx_half_depth": {
@@ -52,43 +52,61 @@
   },
   "fx_heat": {
    "code_vert": 476,
-   "code_frag": 40304,
-   "memory_mb": 89,
+   "code_frag": 42808,
+   "memory_mb": 96,
    "scratch": 0
   },
   "fx_heat_shadow": {
    "code_vert": 476,
-   "code_frag": 44288,
-   "memory_mb": 103,
+   "code_frag": 46748,
+   "memory_mb": 105,
    "scratch": 0
   },
   "fx_nuke": {
    "code_vert": 476,
-   "code_frag": 17444,
-   "memory_mb": 73,
+   "code_frag": 30196,
+   "memory_mb": 90,
    "scratch": 0
   },
   "fx_nuke_ball": {
    "code_vert": 476,
-   "code_frag": 40564,
-   "memory_mb": 77,
+   "code_frag": 44552,
+   "memory_mb": 82,
+   "scratch": 0
+  },
+  "fx_nuke_hand": {
+   "code_vert": 476,
+   "code_frag": 5120,
+   "memory_mb": 60,
+   "scratch": 0
+  },
+  "fx_nuke_shadow": {
+   "code_vert": 476,
+   "code_frag": 17648,
+   "memory_mb": 72,
+   "scratch": 0
+  },
+  "fx_nuke_soft": {
+   "code_vert": 476,
+   "code_frag": 11004,
+   "memory_mb": 63,
    "scratch": 0
   },
   "fx_probe": {
    "code_vert": 984,
-   "code_frag": 5700,
+   "code_frag": 9124,
    "memory_mb": 62,
    "scratch": 0
   },
   "fx_water": {
    "code_vert": 476,
-   "code_frag": 8696,
-   "memory_mb": 64,
+   "code_frag": 9728,
+   "memory_mb": 66,
    "scratch": 0
   },
   "nuke_flare": {
    "code_vert": 2064,
-   "code_frag": 552,
+   "code_frag": 2056,
    "memory_mb": 59,
    "scratch": 0
   },
@@ -106,7 +124,7 @@
   },
   "scene_depth": {
    "code_vert": 476,
-   "code_frag": 1748,
+   "code_frag": 3184,
    "memory_mb": 65,
    "scratch": 0
   },
