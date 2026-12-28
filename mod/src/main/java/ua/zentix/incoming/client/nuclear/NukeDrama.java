@@ -20,6 +20,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.scene.sound.AmbientLoop;
+import ua.zentix.scene.sound.Quarters;
 import ua.zentix.scene.sound.SoundFilters;
 
 import java.util.ArrayList;
@@ -54,7 +55,16 @@ public final class NukeDrama {
     private static final Map<ClientNuclear.Active, Watch> WATCHED = new IdentityHashMap<>();
     private static final List<Shot> SHOTS = new ArrayList<>();
     private static final Loop HUM = new Loop(() -> new Head(ModSounds.DRAMA_HUM.get(), SoundSource.AMBIENT)), TONE = new Loop(() -> new Head(ModSounds.NUKE_TINNITUS.get(), SoundSource.MASTER)),
-            BODY = new Loop(() -> new Air(ModSounds.DRAMA_ROAR.get(), 0.06f)), FIRE = new Loop(() -> new Air(ModSounds.DRAMA_FIRE.get(), 0.06f)), RUSH = new Loop(() -> new Rush(ModSounds.DRAMA_RUSH.get()));
+            RUSH = new Loop(() -> new Rush(ModSounds.DRAMA_RUSH.get()));
+    /** The cloud's roar: its body and the fire in it, a take of each to either side of the cloud's middle, so that it fills its part of the sky. */
+    private static final Loop[] ROAR = {roar(ModSounds.DRAMA_ROAR, 0), roar(ModSounds.DRAMA_ROAR, 1), roar(ModSounds.DRAMA_FIRE, 0), roar(ModSounds.DRAMA_FIRE, 1)};
+    /** Half the angle between the two sides, rad. */
+    private static final double WIDE = Math.toRadians(50);
+
+    private static Loop roar(Supplier<SoundEvent> event, int take) {
+        return new Loop(() -> new Air(event.get(), Quarters.seed(2, take), 0.06f));
+    }
+
     /** Sounds of the real wave, heard through the show's dullness whole. Weak keys; read on the sound thread too. */
     private static final Map<SoundInstance, Boolean> WAVE = Collections.synchronizedMap(new WeakHashMap<>());
     private static volatile long waveAt = Long.MIN_VALUE;
@@ -174,10 +184,9 @@ public final class NukeDrama {
         boolean roars = power > 1e-5 && clear > 0;
         roared = roars ? roared + 0.05 : power > 1e-5 && roared > 0 ? roared : 0;
         double v = roars && Drama.ROAR.on() ? DramaLaw.roar(power, DramaLaw.unrest(roared, seed)) * clear * unlit : 0;
-        Vec3 toward = ear.add(from.lengthSqr() < 1e-9 ? new Vec3(0, 10, 0) : from.normalize().scale(10));
+        Vec3 way = from.lengthSqr() < 1e-9 ? new Vec3(0, 1, 0) : from.normalize();
         float gain = SoundFilters.blockedGain((float) shelter), high = SoundFilters.blockedHighs((float) shelter);
-        BODY.play(ear, toward, v * gain, high, 1);
-        FIRE.play(ear, toward, v * gain, high, 1);
+        for (int i = 0; i < ROAR.length; i++) ROAR[i].play(ear, ear.add(way.yRot((float) (i % 2 == 0 ? WIDE : -WIDE)).scale(10)), v * gain, high, 1);
         boolean air = rush != null && Drama.WAVE.on();
         RUSH.play(ear, passing == null ? ear : passing, air ? rush.volume() * SoundFilters.blockedGain((float) shelter) * unlit : 0, air ? (float) rush.highs() * high : 1, 1);
     }
@@ -216,8 +225,8 @@ public final class NukeDrama {
         if (was && g == 1 && h == 1) SoundFilters.restoreLoops();
         HUM.play(Vec3.ZERO, Vec3.ZERO, dull ? ROW.hum() : 0, 1, 1);
         float v = Drama.RINGING.on() ? RING * ROW.ring() : 0;
-        // one ring in the head: a real one from a close blast sounds instead while it is the louder
-        ring = v <= Deafness.ringing() ? 0 : v;
+        // one ring in the head, the louder: while the show runs it sounds the real one of a close blast too, and nothing changes voices in the quiet
+        ring = Drama.RINGING.on() ? Math.max(v, Deafness.ringing()) : 0;
         TONE.play(Vec3.ZERO, Vec3.ZERO, ring, 1, ROW.ringPitch());
     }
 
@@ -278,7 +287,7 @@ public final class NukeDrama {
         return own(sound) || apart(sound) || sound instanceof Rush || WAVE.containsKey(sound);
     }
 
-    /** The show's ring now, a volume: {@link Deafness} is silent under a louder one. */
+    /** The ring the show sounds now, a volume: {@link Deafness} leaves the real one to it. */
     static float ringing() {
         return ring;
     }
@@ -301,14 +310,15 @@ public final class NukeDrama {
         PUSHES.clear();
         WATCHED.clear();
         WAVE.clear();
-        for (Loop l : List.of(HUM, TONE, BODY, FIRE, RUSH)) l.stop();
+        for (Loop l : List.of(HUM, TONE, RUSH)) l.stop();
+        for (Loop l : ROAR) l.stop();
         for (Shot s : SHOTS) s.cut(3);
         SHOTS.clear();
     }
 
     static String describe() {
         return String.format(Locale.ROOT, "gain %.3f highs %.3f hum %.2f ring %.3f x%.3f roar %.2f rush %.2f open %.2f shelter %.2f lit %.2f shots %d", gain, highs, ROW.hum(), ring, ROW.ringPitch(),
-                BODY.volume(), RUSH.volume(), ROW.open(true), shelter, unlit, SHOTS.size());
+                ROAR[0].volume(), RUSH.volume(), ROW.open(true), shelter, unlit, SHOTS.size());
     }
 
     // ---------------------------------------------------------------- voices
@@ -371,15 +381,15 @@ public final class NukeDrama {
 
     /** The cloud's roar, from its side of the sky. */
     private static class Air extends AmbientLoop {
-        Air(SoundEvent event, float slew) {
-            super(event, SoundSource.AMBIENT, 1, 0, slew);
+        Air(SoundEvent event, long take, float slew) {
+            super(event, SoundSource.AMBIENT, 1, take, slew);
         }
     }
 
     /** Air of the passing wave: follows its law closely. */
     private static final class Rush extends Air {
         Rush(SoundEvent event) {
-            super(event, 0.2f);
+            super(event, 0, 0.2f);
         }
     }
 
@@ -418,7 +428,9 @@ public final class NukeDrama {
         }
 
         private void place() {
-            Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), at = ear.add(burst.subtract(ear).normalize().scale(3));
+            Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), way = burst.subtract(ear).normalize();
+            // felt in the whole head, leaning to its side: from above, or one ear alone would hear it
+            Vec3 at = ear.add(way.scale(0.4).add(0, 1, 0).normalize().scale(3));
             x = at.x;
             y = at.y;
             z = at.z;

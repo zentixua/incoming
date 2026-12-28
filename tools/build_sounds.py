@@ -1369,33 +1369,38 @@ def drama_hum(seconds=27.0):
     while at < seconds - 0.2:
         s = np.maximum(t - at, 0)
         e = np.clip(s / 0.05, 0, 1) * np.exp(-s / syn.rng.uniform(0.16, 0.34))
-        blows += syn.rng.uniform(1.1, 2.2) * e * np.sin(2 * np.pi * (syn.rng.uniform(34, 54) * s + 0.9 * (1 - np.exp(-s / 0.07))))
+        blows += syn.rng.uniform(2.0, 4.2) * e * np.sin(2 * np.pi * (syn.rng.uniform(34, 54) * s + 0.9 * (1 - np.exp(-s / 0.07))))
         at += syn.rng.uniform(0.7, 1.5) * (2 if syn.rng.random() < 0.15 else 1)
     x = loop(hum + blows, seconds, 1.0)
     return x / rms(x) * 10 ** ((DRAMA_HIT_DB - 14.5) / 20)
 
 
 def drama_roar():
-    """The burning cloud: the roar of a great rocket motor (Titan, Canaveral) bent to a burning cloud's lows, in two loops of unlike length: the
-    body, and the fire in it (tearing crackle, thumps). Together they repeat only after minutes."""
+    """The burning cloud: the roar of a great rocket motor (Titan, Canaveral) bent to a burning cloud's lows. Four loops, two to either side of
+    the listener, none of the length of another: two of the body and two of the fire in it (tearing crackle). What one repeats the others
+    cover, and between the two sides the sky is wide."""
     # two times of one launch over each other: its echo from the ground glides as it climbs, and alone would jump back at the seam
-    titan = steady(cut(src(675750), 9, 62))
-    far = steady(cut(src(613855), 25, 90))
-    burn = steady(cut(src(483323), 38, 72))
-    n = int(25 * SR)
-    body = slope(mix((titan[:n], 0.7), (titan[int(27 * SR):int(27 * SR) + n], 0.7), (far[:n], 0.8)), -4.6)
-    thumps = np.zeros(n)
-    k = 0
-    while (k := k + int(syn.rng.uniform(0.35, 2.4) * SR)) < n - SR:
-        m = np.arange(int(0.9 * SR)) / SR
-        hit = F(syn.rng.standard_normal(len(m)), lo=35, hi=syn.rng.uniform(110, 260))
-        thumps[k:k + len(m)] += syn.rng.uniform(0.4, 1.0) * hit / rms(hit) * np.minimum(1, m / 0.02) * np.exp(-m / 0.2)
-    body = loop(body * syn.env_noise(n, 0.35, 0.28) + 0.8 * thumps, 23.0, 1.8)
-    n = int(33 * SR)
-    fire = mix((slope(titan[int(19 * SR):int(19 * SR) + n], -3.2, top=250, low=9.0), 1.0),
-               (slope(burn[:n], -3.0, top=250, low=9.0), 0.8))
-    fire = loop(fire * syn.env_noise(n, 0.8, 0.45), 31.0, 1.8)
-    return body / rms(body) * 10 ** ((DRAMA_HIT_DB - 4.6) / 20), fire / rms(fire) * 10 ** ((DRAMA_HIT_DB - 12.0) / 20)
+    titan = steady(cut(src(675750), 9, 84))
+    far = steady(cut(src(613855), 25, 130))
+    burn = steady(cut(src(483323), 6, 72))
+    at = lambda x, a, n: x[int(a * SR):int(a * SR) + n]
+    bodies, fires = [], []
+    for seconds, a, b, c in [(23.0, 0, 27, 0), (29.3, 13, 42, 45)]:
+        n = int((seconds + 2) * SR)
+        body = slope(mix((at(titan, a, n), 0.7), (at(titan, b, n), 0.7), (at(far, c, n), 0.8)), -4.6)
+        thumps = np.zeros(n)
+        k = 0
+        while (k := k + int(syn.rng.uniform(0.35, 2.4) * SR)) < n - SR:
+            m = np.arange(int(0.9 * SR)) / SR
+            hit = F(syn.rng.standard_normal(len(m)), lo=35, hi=syn.rng.uniform(110, 260))
+            thumps[k:k + len(m)] += syn.rng.uniform(0.4, 1.0) * hit / rms(hit) * np.minimum(1, m / 0.02) * np.exp(-m / 0.2)
+        bodies.append(loop(body * syn.env_noise(n, 0.35, 0.28) + 0.8 * thumps, seconds, 1.8))
+    for seconds, a, b in [(31.0, 19, 32), (36.7, 36, 2)]:
+        n = int((seconds + 2) * SR)
+        fire = mix((slope(at(titan, a, n), -3.2, top=250, low=9.0), 1.0), (slope(at(burn, b, n), -3.0, top=250, low=9.0), 0.8))
+        fires.append(loop(fire * syn.env_noise(n, 0.8, 0.45), seconds, 1.8))
+    # two by power make one
+    return [x / rms(x) * 10 ** ((DRAMA_HIT_DB - 4.6 - 3) / 20) for x in bodies], [x / rms(x) * 10 ** ((DRAMA_HIT_DB - 12.0 - 3) / 20) for x in fires]
 
 
 def drama_rush(seconds=11.0):
@@ -1422,9 +1427,9 @@ def drama():
     roar, rushing air, the wave's push. Levels are set against the strike: the client only turns them down."""
     write("drama_strike", drama_hit(), "drama.strike", "subtitles.incoming.nuke.blast")
     write("drama_hum", limit(drama_hum(), 0.93), "drama.hum")
-    body, fire = drama_roar()
-    write("drama_roar", limit(body, 0.93), "drama.roar", "subtitles.incoming.drama.roar")
-    write("drama_fire", limit(fire, 0.93), "drama.fire")
+    bodies, fires = drama_roar()
+    variants("drama.roar", "subtitles.incoming.drama.roar", "drama_roar", [limit(x, 0.93) for x in bodies])
+    variants("drama.fire", None, "drama_fire", [limit(x, 0.93) for x in fires])
     write("drama_rush", limit(drama_rush(), 0.93), "drama.rush", "subtitles.incoming.drama.rush")
     write("drama_push", limit(drama_push(), 0.93), "drama.push")
     PRELOAD.update({"drama.strike", "drama.push"})

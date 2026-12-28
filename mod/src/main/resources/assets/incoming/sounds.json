@@ -610,14 +610,20 @@
     "subtitle": "subtitles.incoming.drama.roar",
     "sounds": [
       {
-        "name": "incoming:drama_roar"
+        "name": "incoming:drama_roar_1"
+      },
+      {
+        "name": "incoming:drama_roar_2"
       }
     ]
   },
   "drama.fire": {
     "sounds": [
       {
-        "name": "incoming:drama_fire"
+        "name": "incoming:drama_fire_1"
+      },
+      {
+        "name": "incoming:drama_fire_2"
       }
     ]
   },

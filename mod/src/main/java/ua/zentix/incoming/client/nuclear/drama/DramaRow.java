@@ -86,7 +86,7 @@ public final class DramaRow {
             double want = tone(now - loudest.at);
             // a second flash under a sounding ring bends it, never jumps
             pitch += Math.clamp(want - pitch, -40, 40);
-        } else pitch = RING_FROM;
+        }
         if (spells.isEmpty()) now = 0;
     }
 
