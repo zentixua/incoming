@@ -45,9 +45,9 @@ def bundled(jar, expected):
 CLOSED = re.compile(rb"java/net/http/|java/net/(?:\w*Socket|\w*URLConnection|InetAddress)|java/nio/channels/\w*SocketChannel|java/lang/Process"
                     rb"|java/io/ObjectInputStream|sun/misc/Unsafe|java/lang/instrument/|javax/script/|java/util/Base64"
                     rb"|io/netty/bootstrap/|(?<![A-Za-z])(?:define(?:Hidden)?Class|openStream|openConnection)(?![A-Za-z])")
-# Private fields by reflection: only those two of other mods; the game's go through an access transformer
+# Private members by reflection: only those of other mods that it names; the game's go through an access transformer
 PRIVATE = re.compile(rb"setAccessible|ObfuscationReflectionHelper|privateLookupIn")
-PRIVATE_OF_MODS = re.compile(r"ua/zentix/scene/(view/VoxyDepth|sound/SoundFilters)(\$\w+)?\.class")
+PRIVATE_OF_MODS = re.compile(r"ua/zentix/(scene/(view/VoxyDepth|sound/SoundFilters)|incoming/client/VoxyHold)(\$\w+)?\.class")
 JOLT = "META-INF/jolt/"
 NATIVE, PACKED = (".so", ".dll", ".dylib"), (".jar", ".zip", ".gz", ".7z", ".xz", ".tar", ".exe", ".bat", ".cmd", ".jnilib")
 
