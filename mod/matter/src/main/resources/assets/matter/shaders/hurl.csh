@@ -20,10 +20,33 @@ vec3 slope(int seed, vec3 p) {
     for (int n = 0; n < 8; n++) { vec3 o = vec3(oct(n)), a = mix(1. - w, w, o), b = (2. * o - 1.) * d; g += vec3(b.x * a.y * a.z, a.x * b.y * a.z, a.x * a.y * b.z) * uhash(seed, ivec3(i) + oct(n)); }
     return g;
 }
+// The same, and w: the noise less its mean
+vec4 noised(int seed, vec3 p) {
+    vec3 i = floor(p), f = p - i, w = f * f * (3. - 2. * f); float v = 0.;
+    for (int n = 0; n < 8; n++) { vec3 a = mix(1. - w, w, vec3(oct(n))); v += a.x * a.y * a.z * uhash(seed, ivec3(i) + oct(n)); }
+    return vec4(slope(seed, p), v - .5);
+}
 // Whirls about 1 strong, most of them nearly as wide as the crest is high: they turn whole billows over, where smaller ones only smear them. Without a source of their own, or the pressure would undo them
 vec3 eddies(vec3 x, float top, float cell) {
     vec3 p = x / (.8 * top), o = x / (.3 * top); vec2 told = 1. - smoothstep(.2, .45, cell / (vec2(.8, .3) * top));      // cells near half a whirl wide cannot tell it: there it only mixed
     return 3.8 * told.x * cross(slope(97, p), slope(98, p)) + 1.4 * told.y * cross(slope(99, o), slope(100, o));
+}
+// presentation: the great rolls of the layer: air under a wind lies down in rolls along its way, and a slower one turns over across it. Each is closed in the layer: a vector potential that is nothing at the ground and at LID crests,
+// so nothing goes up or down through either; whirls cut off at the layer's top by their speed drew clear air down through it to the ground. WIDE crests wide, LONG times as long along the way. ROLLS: how strong, in parts of the front's speed
+const float PI = 3.14159265, ROLLS = .14, LID = 1.2, WIDE = 1.5, LONG = 5., OVER = .3, LESS = .5;
+// By the direction from the burst and not by x and z, or they could not be drawn out along the way: as many round a circle as it holds at a power of two of its radius
+vec3 rolls(vec2 q, float r, float gone, float at, float top, float cell) {
+    float t = at / LID, up = sin(PI * t), turn = PI * sin(2. * PI * t) * WIDE / LID; if (t >= 1. || r < 3. * WIDE * top) return vec3(0);
+    vec2 dir = q / r; vec3 a = vec3(-dir.y, 0, dir.x), v = vec3(0); up *= up;
+    for (int k = 0; k < 2; k++) {        // the wider ones are as fast along the ground and so slower up and down; cells far off hold them alone
+        float thin = k == 0 ? 1. : 3., w = WIDE * thin * top, told = 1. - smoothstep(.17, .4, cell / w), l = log2(r / w), f = fract(l); if (told <= 0.) continue;
+        for (int n = 0; n < 2; n++) {
+            float many = exp2(floor(l) + n), part = n == 0 ? 1. - smoothstep(.35, .65, f) : smoothstep(.35, .65, f); if (part <= 0.) continue;
+            vec3 p = vec3(dir * many, (r - gone) / (LONG * w)); vec4 one = noised(101 + 2 * k, p), two = noised(102 + 2 * k, p);
+            v += (k == 0 ? LESS : 1.) * told * part * (-a * one.w * turn * r / (many * w) + vec3(dir.x, 0, dir.y) * OVER * two.w * turn + vec3(0, up / thin * (dot(one.xy, a.xz) - OVER * two.z / LONG), 0));
+        }
+    }
+    return 2. * v;
 }
 // The wind of a pressure wave (Friedlander's), in parts of its speed at the front, from when it has the air
 float blows(float s) { float x = s / BLOWS; return max(1. - x, 0.) * exp(-FADES * x) * smoothstep(0., .12, s); }
@@ -74,6 +97,8 @@ void main() {
             if (free > 0. && hold > 0.) along += (to[o] - beside(a)) * dir[o];
             u[a] += mix(lacks, along * dir[i], free) * hold;
         }
+        float turns = smoothstep(.2, .6, s) * (1. - smoothstep(2., BLOWS, s));
+        if (turns > 0.) { vec3 v = ROLLS * min(th.x, WILD) * rolls(q, r, th.x * cs.y * carried(max(s, 0.)), at, th.z, h.x) * turns * min(DT / cs.y, 1.); for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += v[a]; }
         // the air is pressed at the front and widens behind it: just what the wind of its sides differs by goes in and comes out, or the pressure would take the wind for a fault and undo it
         if (only < 0) u.w += force * dot(dir, out_ - in_) / h.x;
         if (open.y > 0. && (only < 0 || only == 1)) u.y += (e.y - u.y) * min(DT * KEEPS * held * deep / cs.y, 1.) * smoothstep(.1, .3, s) * (1. - free);

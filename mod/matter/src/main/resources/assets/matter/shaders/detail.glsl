@@ -32,7 +32,7 @@ const vec4 KNOBS0 = vec4(0., .5, 1.8, 1.4); const float YOUNG = 35., GROWN = 80.
 float lies = 0., soft = 0.;                      // soft: the same in cells of any size, lies only in those over 5 m
 // presentation: that dust has soft edges: so much of its lumps' spread is taken for known, the rest softens them (`spread`). Known whole they ended as sharp as smoke's, and under any light every small one had
 // a bright hem: moss, where the film has a mass of soft clubs. The lumps are the same, nothing is blurred
-const float EDGES = .8;
+const float EDGES = .88;
 float full = 0.;                                // the cells' own size where the lumps are drawn as in smaller ones: up to what is lost in them
 #endif
 // Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter-picture.md).
