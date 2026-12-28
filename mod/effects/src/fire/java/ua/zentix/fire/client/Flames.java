@@ -116,6 +116,8 @@ final class Flames {
     private double time, owed, last;
     private long looked;
     private boolean cold, broken;
+    /** Where the card has no OpenGL 4.4, or its driver would not take the programs. */
+    private final GameFire plain = new GameFire();
 
     private boolean able() {
         return !broken && GL.getCapabilities().OpenGL44;
@@ -140,7 +142,7 @@ final class Flames {
                 }
             }
         }
-        if (level == null || !able()) return;
+        if (level == null) return;
         Vec3 eye = e.getCamera().getPosition();
         FxViews.Surface view = FxViews.surface(e.getCamera());
         if (view == null) return;
@@ -149,6 +151,10 @@ final class Flames {
         // the server sets the clock, and now and then a tick back
         eyes.values().removeIf(o -> Math.abs(tick - o.tick) > LOOKS);
         List<Vec3> all = eyes.values().stream().map(Eye::at).toList();
+        if (!able()) {
+            plain.draw(level, e, view, eye, all, tick);
+            return;
+        }
         boolean look = tick >= looked + 4 || tick < looked;
         if (look) {
             looked = tick;
@@ -217,6 +223,7 @@ final class Flames {
     void clear() {
         blazes.forEach(Blaze::free);
         blazes.clear();
+        plain.clear();
         Flow.sweepAll();
         shapes.clear();
         eyes.clear();

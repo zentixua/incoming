@@ -226,7 +226,7 @@ public final class NukePall {
     private static boolean shown(ClientNuclear.Active a, float partial) {
         if (a.wall.wilsonReach(a.seconds(partial)) > 0) return true;
         ua.zentix.incoming.nuclear.model.MushroomModel.Shape s = NukeBall.shape(a, partial);
-        return s != null && NukeBall.stands(s.t(), a.d.yieldKt(), a.d.surface()) > 0;
+        return s != null && NukeBall.left(s.t(), a.d) > 0;
     }
 
     /**
