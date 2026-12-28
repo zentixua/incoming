@@ -3,6 +3,7 @@ package ua.zentix.matter;
 import ua.zentix.base.api.Wind;
 import ua.zentix.incoming.client.matter.Detonated;
 import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.CloudModel;
@@ -23,8 +24,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * A detonation as the game has it. Nothing of it is made here: the events are the game's ({@link Detonated}), and the game's own {@link Matter} steps them: steps, seeds, wind, cells, bodies. The lab gives only what is the
- * world's in the game: the burst, the land, the eye, a clock. The log of a game says a burst's words ("in the lab"), and {@code tools/matter_lab/same.sh} holds the two together.
+ * A detonation as the game has it. Nothing of it is made here: the events are the game's ({@link Detonated}), and the game's own {@link Matter} steps them ({@link LabPlay}), by the clock the game's detonations age by. The lab gives only what is the
+ * world's: the burst, the land, the eye. The log of a game says a burst's words ("in the lab"), and {@code tools/matter_lab/same.sh} holds the two together.
  */
 final class LabMushroom {
     private LabMushroom() {}
@@ -38,22 +39,15 @@ final class LabMushroom {
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
-    /** The game's air over the lab's land: a clock that is set by hand, one wind. */
-    private static final class Air implements Surroundings {
-        double now; float windX, windZ; MatterSettings settings = MatterSettings.MEDIUM; java.util.function.DoubleUnaryOperator stirred = age -> 0;
-
-        @Override public double now(float partial) { return now; }
-        @Override public Wind wind(net.minecraft.client.multiplayer.ClientLevel level, double ago) { return new Wind(windX, windZ, stirred.applyAsDouble(now - ago)); }
-        @Override public MatterSettings settings() { return settings; }
-        @Override public Sky sky(Matter.Frame frame) { throw new UnsupportedOperationException("the lab draws by itself"); }
+    /** The clock of a detonation on a client whose server answers every tick: it goes a tick behind the server, and the shown age comes to follow that by two more ({@link ClientNuclear.AgeClock}). */
+    private static final class Aged {
+        private final ClientNuclear.AgeClock clock = new ClientNuclear.AgeClock(0, true); private long ticks;
+        void tick() { if (ticks > 0) clock.anchor(ticks); ticks++; clock.tick(); }
+        double at(double part) { return clock.at(part) / 20; }
     }
-
-    /** The clock stands so far past a step's beginning when it is taken, s: a frame of the game comes a little after it too. */
-    private static final double AFTER = .004;
 
     static void run(File out, Map<String, String> set) throws Exception {
         for (String k : set.keySet()) if (GAMES.contains(k)) throw new IllegalArgumentException(k + "= is the game's to say (Matter, Detonated): leave it out; what it should be is changed there"); else if (!WORDS.contains(k)) throw new IllegalArgumentException("no word " + k + "=; there are " + new java.util.TreeSet<>(WORDS));
-        if (!Boolean.getBoolean("matter.exact")) throw new IllegalStateException("-Dmatter.exact=true is missing (run.sh gives it): without it a step is shared out by the clock on the wall");
         float end = LabScenes.f(set, "end", 120); Detonated of = burst(set); Detonation d = of.d(); Ground earth = of.earth(); double kt = d.yieldKt(), hob = d.hobMetres(), r = FireballModel.maxRadius(kt, d.surface()); float size = d.scale(); boolean surface = d.surface();
         double top = (hob + CloudModel.stabilizedTop(kt)) * size, x = d.burst().x, z = d.burst().z; int base = (int) Math.round(d.groundY());
         // from which side it is seen, as the sandbox's `cam` has it: 0 the south, 90 the west
@@ -67,11 +61,11 @@ final class LabMushroom {
 
         MatterLab lab = new MatterLab(land(set, X, Z, ox, oz, base, kt, size, earth), (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine;
         e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); for (String k : new String[]{"stable", "rolls", "angle"}) if (set.containsKey(k)) System.out.println("NOT THE GAME'S: " + k + "=" + set.get(k));
-        Air air = new Air(); MatterSettings m = MatterSettings.MEDIUM; air.settings = new MatterSettings(e.grid.slots, m.few(), LabScenes.f(set, "angle", m.angle()), m.budget()); air.stirred = age -> Detonated.stirred(d, age);
-        Wind near = new Wind(d.windDir(), d.windSpeed()).low(); air.windX = (float) (near.x() * near.speed()); air.windZ = (float) (near.z() * near.speed());
-        if (set.containsKey("state")) { LabState.load(e, new File(set.get("state"))); air.now = e.time() - burst; }
+        if (set.containsKey("state")) LabState.load(e, new File(set.get("state")));
+        LabPlay play = new LabPlay(lab, eye); LabPlay.Air air = play.air; Matter matter = play.matter; MatterSettings m = air.settings; air.settings = new MatterSettings(m.bricks(), m.few(), LabScenes.f(set, "angle", m.angle()), m.budget());
+        Aged aged = new Aged(); play.ticks = aged::tick; java.util.function.DoubleSupplier age = () -> aged.at(play.part()); air.stirred = ago -> Detonated.stirred(d, age.getAsDouble() - ago); air.wind(new Wind(d.windDir(), d.windSpeed()));
         // the burst is at 0 of the clock
-        Matter matter = new Matter(air); Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed), () -> 1, age -> age, () -> of.sea()); matter.take(e, lab.world, ox, oz);
+        Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed).wide().clock(age), () -> 1, a -> a, () -> of.sea()); play.begin(ox, oz, burst);
         System.out.println("[matter] in the lab: " + of.words(eye)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m; the engine's zero at %d %d%n", r * size, top, ox, oz);
         LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(d) : null; double fed = air.now;
 
@@ -82,7 +76,7 @@ final class LabMushroom {
         for (float t = (float) air.now; t < end - 1e-3; ) {
             // the burning land gives every other second, as FireStorms does
             if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().steady(); fed += 2; }
-            double was = e.time(); air.now = was - burst + AFTER; matter.advance(null, eye, 0); float dt = (float) (e.time() - was); if (!(dt > 0)) throw new IllegalStateException("no step at " + air.now); t = (float) (e.time() - burst); n++;
+            float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
@@ -95,7 +89,7 @@ final class LabMushroom {
             }
             if (shot >= shots.length || t < Float.parseFloat(shots[shot]) - 1e-3) continue;
             // shine=: how bright the eye sees the ball, which in the game goes by its adaptation (NukeLight.frameExposure)
-            float shine = LabScenes.f(set, "shine", 1); if (shine > 0) { lab.relight = true; lab.lamps = matter.lights(shine); }
+            float shine = LabScenes.f(set, "shine", 1); if (shine > 0) play.lit(shine);
             shot++; final float now = t; profile(e, t, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(now).x()).average().orElse(0));
             lab.frames = 4; float law = (float) CloudModel.top(t / size, hob, kt, surface) * size;
             if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); lab.shoot(X + far * east, up, Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])); }
@@ -120,7 +114,7 @@ final class LabMushroom {
     private static double number(Map<String, String> set, String k, double d) { return set.containsKey(k) ? Double.parseDouble(set.get(k)) : d; }
 
     /** The world's wind whose low air goes by so many m/s to the east and the south. */
-    private static Wind low(double x, double z) { return new Wind(Math.atan2(z, x), Math.hypot(x, z) / new Wind(0, 1).low().speed()); }
+    static Wind low(double x, double z) { return new Wind(Math.atan2(z, x), Math.hypot(x, z) / new Wind(0, 1).low().speed()); }
 
     /** The land under the burst at the engine's {@code X}, {@code Z}: flat, or {@code relief=}, {@code town=}, {@code map=}, {@code pit=}, by the world's places. */
     private static LabWorld land(Map<String, String> set, float X, float Z, int ox, int oz, int base, double kt, float size, Ground earth) throws java.io.IOException {
