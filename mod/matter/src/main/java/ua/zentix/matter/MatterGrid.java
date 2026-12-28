@@ -110,6 +110,8 @@ final class MatterGrid {
 
     /** How many could give way now. */
     int ready() { int n = 0; for (Brick b : spare) if (at[b.slot] == b && loose(b)) n++; return n; }
+    /** Of them, whose matter gives way ({@link Brick#aside}). */
+    int readyAside() { int n = 0; for (Brick b : spare) if (b.aside && at[b.slot] == b && loose(b)) n++; return n; }
 
     /** The brick at the place, made with all its parents if missing; null where blocks fill it or no slot is left. */
     Brick make(int level, int x, int y, int z) {

@@ -279,7 +279,7 @@ public final class Matter {
     /** A source at a place, now. */
     public Event add(MatterSource source, Vec3 at) { return add(source, at, at.y, around.now(0), 0); }
 
-    /** A source at {@code at} over ground of height {@code ground}, begun when the air's clock stood at {@code born}, s; {@code seed}: of its front's unevenness. */
+    /** A source at {@code at} over ground of height {@code ground} (NaN: not known, as under what flies far off), begun when the air's clock stood at {@code born}, s; {@code seed}: of its front's unevenness. */
     public Event add(MatterSource source, Vec3 at, double ground, double born, long seed) { return add(source, at, ground, born, seed, false); }
 
     /** The same for a source that is seen where the user has switched the rest off too ({@link Surroundings#on}). */
@@ -858,7 +858,7 @@ public final class Matter {
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
             engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now); engine.thin = thin(events, t, now); skin(t, now); hot(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // the wind's ground is the last one's that gives, whoever waits
-            for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
+            for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given) && !Double.isNaN(s.ground)) engine.law.ground = (float) s.ground; }
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
             List<Event> all = events; if (waiting) { all = new ArrayList<>(events); all.sort(java.util.Comparator.comparingDouble(s -> Double.isNaN(s.given) ? Double.isNaN(s.due) ? 0 : s.due - s.age(t, now) : s.given - s.age(t, now))); }
             int places = engine.places(), fresh = 0; waiting = false; long first = 0;

@@ -149,9 +149,9 @@ public final class ClientGas {
         return known[i] != UNREAD ? known[i] : (known[i] = ClientBlocks.ground(of, x >> 4, z >> 4, i, known));
     }
 
-    /** The ground an event says it has, for places nothing else is known of. */
+    /** The ground an event says it has, for places nothing else is known of; NaN: it knows none, and what stood stands. */
     public static void datum(double y) {
-        ClientBlocks.datum = (int) Math.round(y);
+        if (!Double.isNaN(y)) ClientBlocks.datum = (int) Math.round(y);
     }
 
     public static void close() {

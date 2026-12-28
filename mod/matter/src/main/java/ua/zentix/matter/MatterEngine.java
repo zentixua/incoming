@@ -270,16 +270,28 @@ public final class MatterEngine {
         int used = grid.slots - grid.freeSlots(), few = law.few > 0 ? law.few : grid.slots / 5;
         int more = 0; for (Brick b : grid.at) if (b != null && b.aside) more++;
         asides = more;
-        double may = grid.slots * (used - more > grid.slots / 4 ? ASIDE_BESIDE : ASIDE), soon = more - yielding;
-        aside = soon > may ? (float) Math.min(aside * Math.min(1 + .3 * (soon / may - 1), 1.12), COARSEST) : more < .8 * may ? Math.max(aside * .98f, 1) : aside;
-        // what gives way is not short for the others
-        tight = tight(tight, (float) (grid.freeSlots() + ready) / grid.slots, (float) Math.max(leaving, more - may) / grid.slots, used, few);
+        int others = used - more; double may = may(others, grid.slots), soon = more - yielding;
+        aside = giving(aside, soon, more, may);
+        // the others' cells are as if what gives way were not there, while it still can
+        double gives = gives(aside, more, may); if (gives == more) gives -= grid.readyAside();
+        tight = tight(tight, (float) (grid.freeSlots() + ready + gives) / grid.slots, (float) leaving / grid.slots, others, few);
     }
 
-    /** Share of the bricks for matter that gives way ({@link Matter.Event#aside}): alone in the air, and beside other matter. */
-    static final double ASIDE = .4, ASIDE_BESIDE = .2;
+    /** Bricks for matter that gives way ({@link Matter.Event#aside}): what the others leave of all but the reserve new matter is made from, and never more than this share. */
+    static double may(int others, int slots) { return Math.clamp((1 - RESERVE) * slots - others, LEAST * slots, ASIDE * slots); }
+    /** How much coarser than the others' its cells are kept next: {@code more} bricks it has, {@code soon} once those told to are gone. */
+    static float giving(float aside, double soon, int more, double may) {
+        return soon > may ? (float) Math.min(aside * Math.min(1 + .3 * (soon / may - 1), HASTE), COARSEST) : more < .8 * may ? Math.max(aside * .98f, 1) : aside;
+    }
+    /** Of its bricks, those as good as free for the others: all, while its cells can still grow. */
+    static double gives(float aside, int more, double may) { return aside < COARSEST ? more : Math.max(more - may, 0) / 2; }
+    static final double ASIDE = .4, LEAST = .04;
+    /** Between the shares of free bricks at which {@link #tight} tightens and lets go. */
+    private static final double RESERVE = .23;
+    /** Its cells grow by so much a step at most: faster than others take its place. */
+    private static final double HASTE = 1.25;
     /** Coarser than this its shape is lost (est.). */
-    private static final float COARSEST = 6;
+    private static final float COARSEST = 12;
     /** It begins so: a trail laid at the finest first asked for half as many bricks again as it may have. */
     private static final float BEGINS = 2;
     /** How much coarser than all other matter's its cells are kept for that. */
@@ -1271,7 +1283,7 @@ public final class MatterEngine {
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b) && b.leaves(patience)) grid.drop(b);      // asked again: one it takes from may have gone just now
         going.removeIf(b -> grid.at[b.slot] != b);
-        ready = grid.ready(); leaving = 0; for (Brick b : going) if (b.idle <= 0 && b.smooth <= 0 || !grid.loose(b)) leaving++;
+        ready = grid.ready(); leaving = 0; for (Brick b : going) if (!b.aside && (b.idle <= 0 && b.smooth <= 0 || !grid.loose(b))) leaving++;
     }
 
     /**

@@ -427,9 +427,11 @@ public final class FarFlightView {
             if (!on || k >= f.pours) { from[0] = POS[0] - v.x; from[1] = POS[1] - v.y; from[2] = POS[2] - v.z; }
             double own = share(style, speed, POS), way = Math.sqrt(sq(POS[0] - from[0]) + sq(POS[1] - from[1]) + sq(POS[2] - from[2]));
             if (own > 0 && way > 0) {
-                double g = level == null ? Double.NaN : ground(level, POS[0], POS[2]), laid = style.inverseSpeed(speed, air.speed(POS[1])) * way * 20 / dt;
+                double g = level == null ? Double.NaN : ground(level, POS[0], POS[2]), inverse = style.inverseSpeed(speed, air.speed(POS[1])), laid = inverse * way * 20 / dt;
+                // of what the ground takes, the jet that carries it there hangs in the air when the nozzle is gone
+                double kept = f.impinging ? LaunchJet.pointMatter(f.share, f.jetMotor == null ? 0 : LaunchJet.column(f.jetMotor, POS[1] - f.struck, inverse)) : 1;
                 MatterGame.trail(motor, POS[0], POS[1], POS[2], new Vec3(POS[0] - from[0], POS[1] - from[1], POS[2] - from[2]), jet, dt / 20, 2 * style.sigma0(), laid * own,
-                        f.impinging ? 1 - f.share : 1, Double.isNaN(g) ? POS[1] : g, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
+                        kept, g, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
             }
             System.arraycopy(POS, 0, f.pour[k], 0, 3);
         }
