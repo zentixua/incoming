@@ -118,7 +118,9 @@ vec3 beside(vec3 sky, vec3 fire, float night) {
 }
 #endif
 float acrossOf(vec3 d, int l) { d = abs(d) / CELL[l]; return 1. / max(d.x, max(d.y, d.z)); }
-const float NEARLY = 2.;                                         // the longest piece at the eye, m; farther off one is as long as half its way
+const float NEARLY = 2.;                                        // the longest piece at the eye, m; farther off one is as long as half its way
+const float PIECE = 20.;                                        // and where there is fire
+uniform vec4 HEATED; uniform float HEATS;                       // MatterPicture.heated: which way fire lies and how far its nearest is, m; the least cosine to that way of a ray that may meet it
 float foot(float t) { return max(t * PIX.z, .002) * 1.2; }        // of the detail's finest lumps on their way in the eighth that begins at t, m
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 // The pixel of this ray, and its place in the frame. Asked for again at the end: what a ray keeps through its loop costs registers all the way.
@@ -156,6 +158,13 @@ const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3., HOTTER = .8;
 const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle across, height up to which it is but a stem (y), radius; how it tints the light it scatters, and how young it is, 0: no longer
+// presentation: nearer than some hundreds of m such a lump fills a good part of the view, and by the light of far ones it was one flat brown patch between blue black holes, as on camouflage. There slopes are softer
+// to the light, and what comes through the smoke lies in the holes too: 1 far off, less by the eye (MatterPicture.hard).
+#ifdef NIGHT
+float hard() { return 1.; }                     // by night no such patches are seen, and it would take 96 registers to 110
+#else
+uniform float HARD; float hard() { return HARD; }
+#endif
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
 // within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
@@ -238,7 +247,13 @@ void main() {
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
 #ifndef FRONT
         // the detail's finest waves are chosen once a piece: one that begins at the eye had those of a hand's breadth all its way, and its side stood as an upright edge in the dust
-        te = min(te, 1.5 * t + NEARLY); float mid = mix(t, te, j);
+        te = min(te, 1.5 * t + NEARLY);
+#ifdef VAST
+        // nor is it longer than that where there is fire: whether smoke or a wave's dust is met is asked at one place of it, and in the wide cells at a stem's foot one ray took the smoke for dust and saw the white fire
+        // through the gaps that dust has, its neighbour did not: a grid of bright dots. Everywhere it would cost a sixth of the frame's rate
+        te = min(te, max(1.05 * t, dot(d, HEATED.xyz) > HEATS ? HEATED.w : 1e9) + PIECE);
+#endif
+        float mid = mix(t, te, j);
 #endif
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
         float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
@@ -358,7 +373,7 @@ void main() {
 #endif
                 { float n1 = billow(x0 + to, wa, size_, foot(mid)); more = (broken(e, fl.w, n1, got, k) - e) * min(deep_ * 1.6, HELD / fl.w);
 #ifdef VAST
-                  slope = KNOB * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
+                  slope = KNOB * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5) * hard(); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
                   more *= FOLD / (FOLD + abs(more)); }
                 float pit = max(-nz
@@ -403,7 +418,7 @@ void main() {
             sky *= 1. - (1. - AWAY) * clamp(1.2 - 2. * SUN.y, 0., 1.) * smoothstep(0., .05, SUN.y) * SUNC.g / (SUNC.g + SKYC.g + 1e-4) * (1. - exp(-li.x));
             vec3 up = vec3(.20, .19, .14), last = LAST;
 #ifdef VAST
-            up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
+            last *= mix(1., 6. - 5. * hard(), vast_); up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
             last = mix(last, LUMPS * mix(mix(.8, min(pow(fold, 9.), 6.), mix(.6, 1., smoothstep(0., 1.5, s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
@@ -413,7 +428,7 @@ void main() {
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
 #endif
 #ifdef VAST
-            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
+            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * hard() * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
