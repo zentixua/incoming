@@ -86,7 +86,7 @@ networking) follow published industry architecture, written in a design document
 
 ## Layout
 `mod/` (ModDevGradle 2, NeoForge 21.1.264, Parchment, Java 21): `src/main` the mod, `matter/` and `effects/` the libraries (nested jars:
-`libraries.md`), `explosions/` and `fires/` the mods over them, `sandbox/` (knows no mod), `src/strikeLab` our strikes in the engine's lab,
+`libraries.md`), `explosions/` and `fires/` the mods over them, `sandbox/` (knows no mod), `air/` a prototype in nobody's jar (`docs/design/air.md`), `src/strikeLab` our strikes in the engine's lab,
 `src/devtest` GameTest, scenarios and the hands of the dev client (not in the jar), `src/test` unit tests, `run/` launch folders (ignored).
 Other mods in runs are Gradle dependencies (`otherMods` in `build.gradle`). Artem's playing instance is never changed. Scripts, CI: `tools.md`.
 Python with numpy and the like runs as `uv run tools/<script>.py`. Versions: release `X.Y.Z`, then `X.Y.Z-dev`, tests `X.Y.Z-rc.N`, with `+<commit>`;

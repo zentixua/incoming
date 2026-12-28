@@ -1,0 +1,38 @@
+// The air of a world, a prototype (docs/design/air.md): plain Java, no game and no loader on its class path, in nobody's jar. Compiled and tested with the rest.
+plugins { id 'java-library' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories { mavenCentral() }
+
+sourceSets {
+    main.java {
+        // the laws of the air that are there already and know no game: one home, read here as they are
+        srcDir rootProject.file('effects/src/base/java')
+        include 'ua/zentix/air/**', 'ua/zentix/base/api/Stability.java', 'ua/zentix/base/api/StandardAtmosphere.java'
+    }
+    // the pictures of docs/design/air.md
+    map {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all', '-Werror']
+}
+
+// ./gradlew :air:map [-Pseed=7]: 20 x 20 km over three days, into build/map
+tasks.register('map', JavaExec) {
+    classpath = sourceSets.map.runtimeClasspath
+    mainClass = 'ua.zentix.air.map.AirMap'
+    systemProperty 'java.awt.headless', 'true'
+    args layout.buildDirectory.dir('map').get().asFile.path, findProperty('seed') ?: '7'
+}
