@@ -22,6 +22,7 @@ class CapLobesTest {
             float[] hot = Mushroom.hot(t, kt, surface, 1, 1, cap); double small = Mushroom.grown(t, kt, surface, 1); most = Math.max(most, MatterEngine.lobes(cap, t));
             if (hot.length > 0) out = t;
             if (hot.length > 0 && hot[4] > BURNS) assertEquals(0, small, 1e-6, "no small one on the fire at " + t + " s");
+            assertTrue(MatterEngine.great(cap, t, (float) small) + small < 1.01, "the small ones take the place of the great, they do not come on top of them, at " + t + " s");
             assertTrue(Math.abs(small - Mushroom.grown(t - .1, kt, surface, 1)) < .2, "a smooth handover at " + t + " s");
         }
         assertTrue(most > .95, "the burning ball has the great ones whole");
