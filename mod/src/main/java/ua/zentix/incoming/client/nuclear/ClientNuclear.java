@@ -221,10 +221,7 @@ public final class ClientNuclear {
 
         /** Where its cap is at an age, s of ours, blocks from the burst's place on the ground: the engine's cloud, its ball of fire and their light go by this one way. */
         public java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> cap() {
-            if (cap == null) {
-                var wind = new ua.zentix.base.api.Wind(d.windDir(), d.windSpeed()).low();
-                cap = ua.zentix.incoming.client.matter.source.Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), wind.x() * wind.speed(), wind.z() * wind.speed());
-            }
+            if (cap == null) cap = ua.zentix.incoming.client.matter.Detonated.cap(d);
             return cap;
         }
 
@@ -510,7 +507,7 @@ public final class ClientNuclear {
     /** How high above the ground the clouds here had mixed the air {@code ago} s before this frame, blocks ({@link Mushroom#stirred}). */
     public static double stirred(double ago) {
         double most = 0;
-        for (Active a : DETONATIONS.values()) { Detonation d = a.d; most = Math.max(most, Mushroom.stirred(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), age(d.id()) - ago)); }
+        for (Active a : DETONATIONS.values()) most = Math.max(most, ua.zentix.incoming.client.matter.Detonated.stirred(a.d, age(a.d.id()) - ago));
         return most;
     }
 

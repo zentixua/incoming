@@ -80,7 +80,7 @@ All levels step together at 1/20 s: coarse levels hold few bricks, and one clock
 different length. A frame takes the steps that are due (at most three; more than 1 s late, or .3 s and a frame where the card already makes the frames slow, the past is let go), and a moment whose gas or
 speed would cross more than six of its own cells (none counted under .7 m) is cut into up to six parts.
 The steps are twice as long once nothing seen is younger than 2 s (4 s while some air, a great burst's or a jet's, would need more parts than the step may have) and no front has still to pass the eye: of 15 kt in such steps from second 6 on, dust and widths by
-height at seconds 20 and 30 are within a few percent (`run.sh mushroom game=1 state= dt=.1`), and from second 2 on its height at seconds 4 to 8 is within .5 % and the dust in the air the same (`calm=2` against `calm=4`); a step costs the same.
+height at seconds 20 and 30 are within a few percent (measured in the lab with the step held), and from second 2 on its height at seconds 4 to 8 is within .5 % and the dust in the air the same (long steps from second 2 against from second 4); a step costs the same.
 
 1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). Beside ground or a wall, a face where the air is faster than both
    before and behind it gets no correction: a jet does not close again behind an opening, so what the air gained on its way in is lost there (Borda and Carnot). With the correction it got

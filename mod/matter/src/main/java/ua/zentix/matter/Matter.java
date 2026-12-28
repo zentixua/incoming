@@ -36,6 +36,9 @@ public final class Matter {
     final Surroundings around;
     final MatterDraw pass = new MatterDraw(this);
 
+    /** The client's level; null too where there is no client: the lab runs this class without the game. */
+    private static @Nullable ClientLevel level() { Minecraft client = Minecraft.getInstance(); return client == null ? null : client.level; }
+
     /** The client's one. */
     private static @Nullable Matter only;
 
@@ -75,6 +78,8 @@ public final class Matter {
     private double lastNow;
     /** Seconds since the frame before. */
     private double frame;
+    /** A clock of frames is off by parts of a millisecond, another part each run, and a burst that began so much later is another cloud within a second. Where every step is waited for the ages are whole: the game then makes the same matter in every run, and the lab the game's. */
+    private static double even(double age) { return EXACT ? Math.rint(age * 200) / 200 : age; }
     /** Checks: every step is taken and waited for, however slow the frame. */
     private static final boolean EXACT = Boolean.getBoolean("matter.exact");
 
@@ -82,7 +87,7 @@ public final class Matter {
      * A source at a place. What it is beyond that is said right after {@link Matter#add}, before the next frame.
      */
     public final class Event {
-        private final MatterSource source; private final Vec3 at; private final double ground, born; private final long seed; private final @Nullable ClientLevel level = Minecraft.getInstance().level;
+        private final MatterSource source; private final Vec3 at; private final double ground, born; private final long seed; private final @Nullable ClientLevel level = level();
         /** Age now, s, where the event has a clock of its own; NaN when it has forgotten it. */
         private @Nullable DoubleSupplier clock;
         private @Nullable DoubleUnaryOperator burning;
@@ -166,7 +171,7 @@ public final class Matter {
         private boolean shines(double age) { for (Glow g : glow) if (age < g.end()) return true; return false; }
 
         /** Age at {@code t} of the air's clock, which stands at {@code now}, s. */
-        private double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); return Double.isNaN(own) ? t - born : own - (now - t); }
+        private double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); double age = Double.isNaN(own) ? t - born : own - (now - t); return t == now ? age : even(age); }
     }
 
     /**
@@ -180,7 +185,7 @@ public final class Matter {
 
     /** A solid in the air ({@link Matter#add(Solid, Solid.Motion)}) until {@link #stop}, or {@link #vanish} where no blocks take its place. */
     public final class Body {
-        private final Solid solid; private final Solid.Motion motion; private final double born = around.now(0); private final @Nullable ClientLevel level = Minecraft.getInstance().level;
+        private final Solid solid; private final Solid.Motion motion; private final double born = around.now(0); private final @Nullable ClientLevel level = level();
         private @Nullable DoubleSupplier clock;
         private Bodies.@Nullable Held held;
         private boolean live, stopping;
@@ -260,11 +265,11 @@ public final class Matter {
     @Nullable MatterEngine engine;
     /** The setting's when the engine was made; a new one is taken when the air is clean. */
     private int bricks, room;        // as the settings ask, and as many as the card has memory for: asked before the first volume of an engine is made, and again once all of it was freed (0)
-    private @Nullable GameBlocks blocks;
+    private @Nullable WorldBlocks blocks;
     private @Nullable ClientLevel world;
     int originX, originZ;
     /** Air clock at the engine's time 0, s. */
-    private double start;
+    double start;
     /** Nothing was left to happen after the last step: the clock may start again at the next event. */
     private boolean idle = true;
 
@@ -320,6 +325,18 @@ public final class Matter {
 
     /** The events something may still come of. */
     public Collection<Event> events() { return Collections.unmodifiableList(events); }
+
+    /**
+     * For the lab: goes on in an engine that is there already, over these blocks. One that holds matter is as old as the clock: what its events gave up to now is in it, and a front comes back as for
+     * a joiner; one that holds none begins with its first event.
+     */
+    void take(MatterEngine e, WorldBlocks over, int x, int z) {
+        engine = e; blocks = over; bricks = room = e.grid.slots; begun.made(false); originX = x; originZ = z; if (e.time() <= 0) return;
+        double now = around.now(0); start = now - e.end(); idle = false; shown = 1; lastNow = now; Event first = null;
+        for (Event s : events) { double age = s.age(now, now); if (first == null || s.born < first.born) first = s; if (age <= 0) continue;
+            s.given = age; Front wave = s.source.wave(); if (wave != null && age < wave.end()) s.wave = engine.wave(wave, (float) (s.at.x - originX), (float) (s.at.z - originZ), age, s.seed); }
+        if (first != null) { Surroundings.Wind w = around.wind(null, now - first.born); engine.gusts.begin(first.seed, originX, originZ, now - first.born, w.x(), w.z()); }
+    }
 
     /** Another world, or none: nothing carries over. */
     public void reset() { drop(e -> true); leave(b -> true); shown = 1; world = null; free("reset"); }
@@ -445,7 +462,7 @@ public final class Matter {
     /** What a tick gives to that, ns. */
     private static final long LOOKS = 2_000_000;
 
-    private static int origin(double eye) { return (int) Math.floor(eye / 1024) * 1024; }
+    static int origin(double eye) { return (int) Math.floor(eye / 1024) * 1024; }
 
     /** The player wanted no matter at the last client tick. */
     private boolean off;
@@ -497,7 +514,7 @@ public final class Matter {
 
     /** What the matter holds itself is free for it. An engine made anew keeps the count: a driver may give back later what the last one freed, and would tell of too little. */
     private void room() {
-        bricks = asked(); var window = Minecraft.getInstance().getMainRenderTarget(); long free = EXACT || Integer.getInteger("matter.bricks") != null ? -1 : MatterMemory.free(); if (free >= 0) free += MatterGl.held();
+        bricks = asked(); if (Minecraft.getInstance() == null) { room = bricks; return; } var window = Minecraft.getInstance().getMainRenderTarget(); long free = EXACT || Integer.getInteger("matter.bricks") != null ? -1 : MatterMemory.free(); if (free >= 0) free += MatterGl.held();
         room = MatterMemory.fit(bricks, free, (long) window.width * window.height); LOG.info("[matter] {} bricks of {}; free on the card: {}", room, bricks, free < 0 ? "not known" : free / 1_000_000 + " MB");
     }
 

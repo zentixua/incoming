@@ -5,7 +5,7 @@ import ua.zentix.matter.source.Dust;
 import java.nio.ByteBuffer;
 
 /** A box of whole blocks on flat ground for the lab: the engine's coordinates are block coordinates. After {@link #changed} the engine reads the blocks anew. */
-final class LabWorld implements MatterBlocks {
+final class LabWorld implements WorldBlocks {
     final int x0, z0, nx, ny, nz, floor;
     final byte[] block;
 
@@ -61,7 +61,31 @@ final class LabWorld implements MatterBlocks {
     }
 
     @Override
-    public boolean solid(int level, int bx, int by, int bz) { return (by + 1) * MatterGrid.UP[level] * 16 <= floor; }
+    public boolean solid(int level, int bx, int by, int bz) {
+        if (game) return level >= MatterGrid.SHALLOW ? (by + 1) * MatterGrid.UP[level] * 16 <= BOTTOM : deep(level, bx, bz, (int) ((by + 1) * MatterGrid.UP[level] * 16));
+        return (by + 1) * MatterGrid.UP[level] * 16 <= floor;
+    }
+
+    /** Leaves out the ground the game leaves out ({@link GameBlocks#solid}), and not that under the box: another set of bricks is another flow. */
+    boolean game;
+    /** Lowest block of the world. */
+    private static final int BOTTOM = -64;
+
+    private boolean deep(int l, int bx, int bz, int high) {
+        if (high <= BOTTOM) return true;
+        int s = (int) (MatterGrid.ACROSS[l] * 16), step = Math.max(1, s / 8), n = (s + step - 1) / step;
+        for (int i = 0; i < n * n; i++) if (!GameBlocks.under(high, height(bx * s + i / n * step, bz * s + i % n * step))) return false;
+        return true;
+    }
+
+    /** Chunks held round the eye, as the player's render distance has it: what lies beyond is asked of only roughly. */
+    int view = 12;
+    private double eyeX, eyeZ;
+
+    /** The land does not change for the frame. */
+    @Override public void frame(net.minecraft.client.multiplayer.ClientLevel level, int originX, int originZ, net.minecraft.world.phys.Vec3 eye) { eyeX = eye.x - originX; eyeZ = eye.z - originZ; }
+
+    @Override public boolean near(float x, float z) { return !game || Math.max(Math.abs(x - eyeX), Math.abs(z - eyeZ)) < view * 16; }
 
     private ua.zentix.matter.blocks.LabCells cells = new ua.zentix.matter.blocks.LabCells(this::full);
     private final java.util.Set<java.util.List<Integer>> asked = new java.util.LinkedHashSet<>();

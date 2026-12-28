@@ -20,6 +20,19 @@ tools/matter_lab/run.sh house /tmp/out weapon=shahed ground=sand end=4     # clo
 A line every ten steps gives what the sources put in (soot, fine dust + the wave's, coarse + the wave's, heat) and what the engine
 holds. About half a minute of CPU for a second of a missile strike; keys: `angle` (cell seen from the eye, rad), `dist`, `up`, `fov`, `slots`, `wind`.
 
+## A detonation: the game's own code
+`run.sh mushroom` makes nothing of the cloud itself: the events are the game's (`Detonated`), and the game's `Matter` steps them, with its seeds, steps, wind, cells and bricks (448, those of the MEDIUM setting). So what it shows is what the game does, but for these things:
+a detonation's clock in the game follows the server's and is put right by up to 0.02 s in a step, the lab's runs even (at .4 s .9 % of the matter apart, at 1 s 1.1 to 1.6 %, but 9 % in the few coarse cells of level 4, over the limit of `same.sh`); the land is flat or as `relief=`, `town=`, `map=` (a square of shorts 16 m apart, `origin=` of the grid), `pit=` say, no crater is dug and nothing falls or breaks; every step is waited for, while a game that falls behind takes longer steps and larger cells; the sky's light is the lab's.
+
+- **A burst seen in a game:** its log says `[matter] in the lab: tools/matter_lab/run.sh mushroom <out> kt=… seed=… eyes=…`. Run that line; the eye counts, for the cells go by the distance from it.
+- **By hand:** `kt= hob= size= x= z= base= wind= windz=` (low air, m/s) `seed= wave= earth= fires=`; the eye by `dist= azimuth= stand=` as in the sandbox's `cam`, or `eyes=x:y:z`. A word it does not know, or one that is the game's to say (`dt=`, `vast=`, `finest=`, `turn=` and such), is an error.
+  `slots=` is a setting of the player's; `angle= rolls= stable=` are trials, and the log says that they are not the game's.
+- **Pictures and numbers:** `shots=` seconds, `cams=height/zoom` a shot, `light=morning haze=`, `run=24 per=3` the last steps before a shot frame on frame as the game draws them; `where=1 since=` the fastest air beside the ground and how broken the matter is; `states=a:b` kept at these seconds, `state=` goes on from one.
+  A state of the game goes on too: `INCOMING_MATTER_STATES=6,12 INCOMING_MATTER_STATES_TO=<folder> tools/sandbox.sh start`; it needs the burst's own words and `slots=` with the game's number of bricks.
+- **Whether that still holds:** `tools/matter_lab/same.sh`, a burst in the game and the same in the lab, cell by cell (about five minutes). `run.sh same <out> one= two=` compares any two states.
+
+The other strikes' scenes (`strike`, `house`, `film`, `fire`, `late`) still step the engine by a loop of their own: they show the engine and a source, not a take of the game; that is what the sandbox is for.
+
 ## The engine itself
 `run.sh` runs the mod's engine and picture without the game: `mod/matter/src/lab` is the engine's own lab, built without Incoming (`MatterLab`, `LabExamples`), `StrikeLab` and `LabScenes` in `mod/src/strikeLab` add our strikes; `NOBUILD=1` skips Gradle.
 ```sh
@@ -38,7 +51,7 @@ tools/matter_lab/run.sh check /tmp/c state=…                         # matter 
 tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made
 tools/matter_lab/run.sh corner /tmp/f                                # a far source beside a corner of the coarsest cells: its smoke stays with it
 tools/matter_lab/run.sh hills /tmp/f                                 # wind and fires over hills in coarse cells: no air is lost in cells that hold hardly any
-tools/matter_lab/run.sh mushroom /tmp/f storm=1 game=1 map=h.raw     # a detonation; storm=1 its fire storm, game=1 as the game has it: haze and fires, life size, steps of .05 s, 448 bricks, wind (judge by this one); the ground: relief= hills, town= houses, map= a square of shorts 16 m apart, read=1 as the game reads far land, origin= of the grid; dist= or eyes=x:y:z the eye; where=1 since= the fastest air beside ground and, by level and height, how broken the matter is, states=a:b saved at these seconds, state= goes on from one; the game's own take repeated: azimuth= and stand= as in the sandbox's `cam`, turn= the lobes', light=morning, haze=, cams=height/zoom a shot; run=24 per=3 draws the last steps before a shot frame on frame as the game does (three a step: 60 a second), beside the same moment standing still
+tools/matter_lab/run.sh mushroom /tmp/f kt=15 hob=0 dist=1900 stand=80   # a detonation as the game has it, below; storm=1 its fire storm, map=h.raw a real land
 tools/matter_lab/run.sh draught /tmp/f where=1                       # a burning quarter in coarse cells: draughts between houses keep their speed; where=1 the fastest air beside walls by level
 tools/matter_lab/run.sh sides /tmp/f                                 # one push on the air over several levels: as fast where finer cells begin as where they end
 tools/matter_lab/run.sh even /tmp/f                                  # an even wind over flat ground stays even across all levels while bricks come and go (base= height of the ground, finest= far=)
