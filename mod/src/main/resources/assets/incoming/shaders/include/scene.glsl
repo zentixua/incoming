@@ -56,7 +56,8 @@ vec3 sceneNormal(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec
     vec3 middle = far.xyz / far.w;
     float z = dot(p, forward), reach = dot(middle, forward), grain = z * z / (max(dot(near.xyz / near.w, forward), 1e-3) * 16777216.0);
     float coarse = grain / max(z * 2.0 * length(top.xyz / top.w - middle) / (reach * float(size.y)), 1e-6);
-    if (coarse > 0.03 && z < reach * 0.3) {
+    coarse *= step(z, reach * 0.3);
+    if (coarse > 0.03) {
         int most = 2;
         if (coarse > 0.125) most = 4;
         if (coarse > 0.25) most = 8;
