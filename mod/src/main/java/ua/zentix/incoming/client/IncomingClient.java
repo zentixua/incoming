@@ -155,6 +155,10 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::movement);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::hideHand);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::click);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true, ua.zentix.incoming.client.nuclear.EyeShieldHand::draw);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.EyeShieldPose::before);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.EyeShieldPose::after);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true, ua.zentix.incoming.client.nuclear.EyeShields::pressed);
 
         ClientHooks.set(new Hooks());
     }

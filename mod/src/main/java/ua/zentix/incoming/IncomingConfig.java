@@ -345,6 +345,8 @@ public final class IncomingConfig {
         public final ModConfigSpec.BooleanValue mapPrefetch;
         public final ModConfigSpec.BooleanValue blastEffects;
         public final ModConfigSpec.ConfigValue<List<? extends String>> shownHints;
+        public final ModConfigSpec.BooleanValue flashHand;
+        public final ModConfigSpec.BooleanValue flashPose;
 
         /**
          * The one effects setting ({@code ClientConfigMigration} folds the former {@code nuke_dust_quality} and {@code bloom}
@@ -417,6 +419,10 @@ public final class IncomingConfig {
                     .translation("incoming.config.blast_effects").define("blast_effects", true);
             shownHints = b.comment("First-use hints this client has already shown or whose action the player has used; clear the list to see them again.")
                     .translation("incoming.config.shown_hints").defineListAllowEmpty("shown_hints", List.of(), () -> "", o -> o instanceof String);
+            flashHand = b.comment("At a nuclear flash before your eyes your own arm comes up to shield them, then slowly sinks (first person). Any action takes it away at once.")
+                    .translation("incoming.config.flash_hand").define("flash_hand", true);
+            flashPose = b.comment("Players around you, and you in third person, shield their eyes from a nuclear flash with an arm.")
+                    .translation("incoming.config.flash_pose").define("flash_pose", true);
         }
     }
 }
