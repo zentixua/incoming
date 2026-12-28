@@ -1,7 +1,7 @@
 package ua.zentix.incoming.client.nuclear.moment;
 
 /**
- * What the scene of a flash asks of its effects at this moment ({@link SceneClock}). All but {@code reveal} are 0..1 and never jump.
+ * What the scene of a flash asks of its effects at this moment ({@link SceneClock}). All but {@code reveal} are 0..1 and never jump; only {@code power} begins at once, with the flash.
  *
  * @param power    how strongly the flash took this person: light at the eye, less for one that is expected
  * @param eyesShut eyelids: 1 shut, .5 half open

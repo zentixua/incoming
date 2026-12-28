@@ -146,6 +146,18 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - Reentry glow head via `FarSprites.light`, world light via `HeatPass.Frame.light`. Softness must stay positive (zero
   skips the depth sample: a halo over Iris masonry).
 
+## The flash's scene: one moment, one clock (`NukeMoment`, `moment/`)
+- Every effect of a flash (lids, arm, deafness, roar, haze, mobs' answer on the client) reads `NukeMoment`, never a time or a distance of its own:
+  - `weights()`: `Weights` now, 0..1 and without jumps: `eyesShut` (.5 half open), `armUp`, `cutOff`, `roar`, `hush`, `power` (how strongly the flash took the person: scales
+    a one-shot); `reveal`: s from the flash to the first sight of the ball, the one instant the arm sinks, hearing returns and the roar rises. No scene: `Weights.QUIET`.
+  - `lead()`: `Moment` of the flash that leads (null: none), `all()` each: age, light at the eye, the ball's place in the world and on screen, `untilWave` (foretold), `met`.
+- `SceneClock` is the law, pure: a new phase or number goes there and into `SceneClockTest`. A near wave drops hush, roar, deafness, arm, in that order; all is 0 at the wave,
+  which `FrontMeeting` judges. A second flash is weaker for minutes; a salvo is one row.
+- Taken once a frame from the light sampled for the camera (`NukeLight.camera`): no ray of its own; a tick reads the last frame's. Nothing is made while there is no nuke.
+- The style (`Atmosphere`): one table row a preset; `IncomingConfig.CLIENT.flashDeafness.get()` and the like answer for the present one, the switch's effect included or not.
+  The task that brings an effect turns the last word of its `styled(…, false)` to `true`: the screens show it from then on.
+- Check a take by `fx 'moment cinema'`: the weights of every frame, `fx/out/moment.csv` (skill `sandbox`).
+
 ## Shared flash light
 - `NukeLight` is one exposure for all nuclear light (`NukeLight.adapt`; `daylight()`, `frameExposure()`, `flashVeil`).
   Not covered: quad daylight, vanilla hand; no ball shadows (screen-space ones move with view). Blindness never dims it.

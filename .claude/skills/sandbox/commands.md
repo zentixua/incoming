@@ -40,6 +40,9 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   detonations of that yield (dx, dz) m from the first, delay s after it on the client's world-tick clock (crossing
   waves, a nuke into old haze). `nuke <kt> … near [m] [dry]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
+- `moment life|cinema|custom`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
+  beside the wave met, and each weight a take can be checked against. `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`.
+  `moment page|settings|all` opens the settings.
 - `airburst`: SAM burst 30 m above the point. `sam`: a loaded SAM at the point and a Shahed from 1400 blocks north
   through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
   follows it); starts at gameTime 6000 (same air for branch comparisons, time of day unchanged); `clear` removes it.

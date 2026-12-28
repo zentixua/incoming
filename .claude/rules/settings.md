@@ -26,4 +26,7 @@ paths:
   distance: each player's differs, server flight is shared.
 - **Screens:** `SettingsScreen` (four tabs, at most 14 controls each so that they fit 320×240) holds what players change;
   `IncomingConfigScreen` behind «All settings» holds everything. A new setting goes into the first only if a player would look for it.
+- **Three presets, three questions:** the style (`atmosphere`, client: how I want to see it), the effects quality (what my machine can do), the scale (the world). The style's
+  value is one row of `Atmosphere`; what it governs is a `StyledSetting`, read by `get()`, and a hand on any of them makes it CUSTOM from what was active
+  (`Client.customize`). A new governed setting: a column in `Row`, a `styled(…)`, a place in `styled`. Its names on screen live in the lang files only.
 - No time setting (`docs/design/time.md` §8.3).

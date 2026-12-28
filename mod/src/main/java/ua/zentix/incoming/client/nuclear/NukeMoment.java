@@ -123,7 +123,7 @@ public final class NukeMoment {
         Weights to = Weights.QUIET;
         if (now != null && flashes != null) {
             IncomingConfig.Client c = IncomingConfig.CLIENT;
-            to = SceneClock.at(flashes, new SceneClock.Devices(c.flashEyes(), c.flashHand(), c.flashDeafness(), c.mushroomRoar()));
+            to = SceneClock.at(flashes, new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get()));
             if (!own || asleep || p.isSpectator() || p.isDeadOrDying()) to = to.bodiless();
         }
         if (to == Weights.QUIET && weights == Weights.QUIET) return;

@@ -16,9 +16,11 @@ import java.util.Locale;
  * effects quality, and a glow other than the one that quality gives ({@link IncomingConfig.Client.Glow#of}) stays the
  * player's own {@code glow}. NeoForge's spec correction hook runs before load events and before unknown keys are removed
  * ({@link ServerConfigMigration}).
+ * <p>
+ * A file from before the preset ({@code atmosphere}) whose player had own values for what it governs keeps them: such a player starts with CUSTOM.
  */
 public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSpec, ConfigMigration {
-    static final String QUALITY = "effects_quality", GLOW = "glow";
+    static final String QUALITY = "effects_quality", GLOW = "glow", PRESET = "atmosphere";
     private static final String OLD_QUALITY = "nuke_dust_quality", OLD_BLOOM = "bloom";
 
     @Override
@@ -45,7 +47,11 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
         }
         config.remove(OLD_QUALITY);
         config.remove(OLD_BLOOM);
+        boolean before = !config.contains(PRESET);
         delegate.correct(config);
+        if (!before) return;
+        for (StyledSetting<?> s : IncomingConfig.CLIENT.styled)
+            if (!s.set.getDefault().equals(config.get(s.set.getPath())) && !s.set.getDefault().toString().equals(String.valueOf(config.<Object>get(s.set.getPath())))) config.set(PRESET, Atmosphere.CUSTOM);
     }
 
     /** The old value as a quality; {@code null} for none or one no build wrote (the spec's correction sets the default). */

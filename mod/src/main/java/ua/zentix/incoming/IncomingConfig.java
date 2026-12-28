@@ -332,19 +332,21 @@ public final class IncomingConfig {
     }
 
     public static final class Client {
-        public final ModConfigSpec.DoubleValue cameraShake;
-        public final ModConfigSpec.DoubleValue flash;
-        public final ModConfigSpec.DoubleValue screenEffects;
+        /** The preset; what it governs is asked of each {@link StyledSetting}, never of this. */
+        public final ModConfigSpec.EnumValue<Atmosphere> atmosphere;
+        /** The parts of a nuclear flash's scene ({@code NukeMoment}): the dull double blow, deafness until the reveal, the cloud's roar and the hush before the wave, a wide haze. */
+        public final StyledSetting<Boolean> flashStrike, flashDeafness, mushroomRoar, wideHaze;
+        /** The arm before the eyes, and the eyelids. */
+        public final StyledSetting<Atmosphere.Length> flashHand, flashEyes;
+        public final StyledSetting<Double> cameraShake, flash, screenEffects;
+        public final StyledSetting<Boolean> nukeTinnitus;
+        /** The scene's six, in the order of their page, and all the preset governs. */
+        public final List<StyledSetting<?>> scene, styled;
         public final ModConfigSpec.BooleanValue hud;
         public final ModConfigSpec.BooleanValue autoCamera;
         public final ModConfigSpec.DoubleValue zoom;
         public final ModConfigSpec.EnumValue<EffectsQuality> effectsQuality;
         public final ModConfigSpec.EnumValue<Glow> glow;
-        public final ModConfigSpec.BooleanValue nukeTinnitus;
-        public final ModConfigSpec.EnumValue<Atmosphere> atmosphere;
-        /** The switches as set: only CUSTOM reads them, everyone else asks {@link #flashStrike()} and the like. */
-        public final ModConfigSpec.BooleanValue flashStrikeSet, flashDeafnessSet, mushroomRoarSet, wideHazeSet;
-        public final ModConfigSpec.EnumValue<Atmosphere.Length> flashHandSet, flashEyesSet;
         public final ModConfigSpec.BooleanValue soundMuffling;
         public final ModConfigSpec.BooleanValue mapPrefetch;
         public final ModConfigSpec.BooleanValue blastEffects;
@@ -378,13 +380,32 @@ public final class IncomingConfig {
         }
 
         Client(ModConfigSpec.Builder b) {
-            cameraShake = b.comment("Camera shake strength (0: off). Aim is never disturbed: only the camera shakes.")
-                    .translation("incoming.config.camera_shake").defineInRange("camera_shake", 1.0, 0.0, 2.0);
-            flash = b.comment("Brightness of the on-screen explosion flash (0: off).")
-                    .translation("incoming.config.flash").defineInRange("flash", 1.0, 0.0, 1.0);
-            screenEffects = b.comment("Strength of the blast concussion on screen (0: off): after a blast wave strong enough to stun, the picture blurs,",
+            // a player who chose nothing has the preset's values in the file too, so CUSTOM by a touched one starts from them
+            Atmosphere.Row by = Atmosphere.CINEMA.row;
+            atmosphere = b.comment("How strikes are shown and heard to you. CINEMA (default): a nuclear flash with the devices of film: a dull blow, deafness, the fireball revealed",
+                            "seconds later, the roar of the cloud and a hush before the blast wave. LIFE: as a person standing there would have it: a white flash, eyes shut by",
+                            "reflex, the arm up for a moment, silence until the wave. Both fix the settings below that say so; CUSTOM takes them as set.")
+                    .translation("incoming.config.atmosphere").defineEnum("atmosphere", Atmosphere.CINEMA);
+            // the last word of each: its effect is in the game, so the settings show it; the task that brings the effect turns it to true
+            flashStrike = styled(b.comment("Works with atmosphere = CUSTOM. A dull double blow at a nuclear flash.")
+                    .translation("incoming.config.flash_strike").define("flash_strike", by.flashStrike().booleanValue()), Atmosphere.Row::flashStrike, false);
+            flashDeafness = styled(b.comment("Works with atmosphere = CUSTOM. Deafness and ringing ears from a nuclear flash until the fireball is revealed.")
+                    .translation("incoming.config.flash_deafness").define("flash_deafness", by.flashDeafness().booleanValue()), Atmosphere.Row::flashDeafness, false);
+            mushroomRoar = styled(b.comment("Works with atmosphere = CUSTOM. The roar of the rising mushroom cloud, then a hush before the blast wave.")
+                    .translation("incoming.config.mushroom_roar").define("mushroom_roar", by.mushroomRoar().booleanValue()), Atmosphere.Row::mushroomRoar, false);
+            wideHaze = styled(b.comment("Works with atmosphere = CUSTOM. A wide haze round a nuclear blast.")
+                    .translation("incoming.config.wide_haze").define("wide_haze", by.wideHaze().booleanValue()), Atmosphere.Row::wideHaze, false);
+            flashHand = styled(b.comment("Works with atmosphere = CUSTOM. Your arm before the eyes at a nuclear flash: OFF, SHORT (a reflex), LONG (until the fireball is revealed).")
+                    .translation("incoming.config.flash_hand").defineEnum("flash_hand", by.flashHand()), Atmosphere.Row::flashHand, false);
+            flashEyes = styled(b.comment("Works with atmosphere = CUSTOM. Your eyes shut at a nuclear flash: OFF, SHORT (a blink), LONG (then half open until the fireball is revealed).")
+                    .translation("incoming.config.flash_eyes").defineEnum("flash_eyes", by.flashEyes()), Atmosphere.Row::flashEyes, false);
+            cameraShake = styled(b.comment("Works with atmosphere = CUSTOM. Camera shake strength (0: off). Aim is never disturbed: only the camera shakes.")
+                    .translation("incoming.config.camera_shake").defineInRange("camera_shake", by.cameraShake(), 0.0, 2.0), Atmosphere.Row::cameraShake, true);
+            flash = styled(b.comment("Works with atmosphere = CUSTOM. Brightness of the on-screen explosion flash (0: off).")
+                    .translation("incoming.config.flash").defineInRange("flash", by.flash(), 0.0, 1.0), Atmosphere.Row::flash, true);
+            screenEffects = styled(b.comment("Works with atmosphere = CUSTOM. Strength of the blast concussion on screen (0: off): after a blast wave strong enough to stun, the picture blurs,",
                             "loses colour and darkens at the edges for one to three seconds. Also scaled by the vanilla Distortion Effects option.")
-                    .translation("incoming.config.screen_effects").defineInRange("screen_effects", 1.0, 0.0, 1.0);
+                    .translation("incoming.config.screen_effects").defineInRange("screen_effects", by.screenEffects(), 0.0, 1.0), Atmosphere.Row::screenEffects, true);
             hud = b.comment("Show your projectiles in flight and their time to impact.")
                     .translation("incoming.config.hud").define("hud", true);
             autoCamera = b.comment("The projectile camera turns on by itself at every launch: launch from the side, flight from on board, impact (Shift exits).")
@@ -404,25 +425,9 @@ public final class IncomingConfig {
             glow = b.comment("The glow around fire, fireballs, flashes and rocket flames. AUTO follows the effects quality (none at OFF, finer",
                             "close to small flames at HIGH); OFF / FAST / FULL set it apart from it.")
                     .translation("incoming.config.glow").defineEnum(ClientConfigMigration.GLOW, Glow.AUTO);
-            nukeTinnitus = b.comment("Hearing damage from a blast wave strong enough to hurt the ears (from about 0.75 psi): muffled hearing and",
+            nukeTinnitus = styled(b.comment("Works with atmosphere = CUSTOM. Hearing damage from a blast wave strong enough to hurt the ears (from about 0.75 psi): muffled hearing and",
                             "ringing ears that recover in real time during the strike's first minutes, then over game hours; from 5 psi torn eardrums, muffled for game weeks or until you die.")
-                    .translation("incoming.config.nuke_tinnitus").define("nuke_tinnitus", true);
-            atmosphere = b.comment("How a nuclear flash is shown and heard. LIFE (default): as a person standing there would have it: a white flash, eyes shut by reflex, the arm up for",
-                            "a moment, silence until the blast wave. CINEMA: with the devices of film: a dull blow, deafness, the fireball revealed seconds later, the roar",
-                            "of the cloud and a hush before the wave. CUSTOM: the switches flash_strike to flash_eyes as set.")
-                    .translation("incoming.config.atmosphere").defineEnum("atmosphere", Atmosphere.LIFE);
-            flashStrikeSet = b.comment("Works with atmosphere = CUSTOM. A dull double blow at the flash.")
-                    .translation("incoming.config.flash_strike").define("flash_strike", false);
-            flashDeafnessSet = b.comment("Works with atmosphere = CUSTOM. Deafness and ringing ears from the flash until the fireball is revealed.")
-                    .translation("incoming.config.flash_deafness").define("flash_deafness", false);
-            mushroomRoarSet = b.comment("Works with atmosphere = CUSTOM. The roar of the rising cloud, then a hush before the blast wave.")
-                    .translation("incoming.config.mushroom_roar").define("mushroom_roar", false);
-            wideHazeSet = b.comment("Works with atmosphere = CUSTOM. A wide haze round the blast.")
-                    .translation("incoming.config.wide_haze").define("wide_haze", false);
-            flashHandSet = b.comment("Works with atmosphere = CUSTOM. The player's arm before the eyes at the flash: OFF, SHORT (a reflex), LONG (until the fireball is revealed).")
-                    .translation("incoming.config.flash_hand").defineEnum("flash_hand", Atmosphere.Length.SHORT);
-            flashEyesSet = b.comment("Works with atmosphere = CUSTOM. The player's eyes shut at the flash: OFF, SHORT (a blink), LONG (then half open until the fireball is revealed).")
-                    .translation("incoming.config.flash_eyes").defineEnum("flash_eyes", Atmosphere.Length.SHORT);
+                    .translation("incoming.config.nuke_tinnitus").define("nuke_tinnitus", by.nukeTinnitus().booleanValue()), Atmosphere.Row::nukeTinnitus, true);
             soundMuffling = b.comment("Strike sounds lose high tones with distance and are muffled behind hills and walls, with or without Sound Physics Remastered;",
                             "inside the nuclear dust pall, distant sounds are muffled too.")
                     .translation("incoming.config.sound_muffling").define("sound_muffling", true);
@@ -437,51 +442,24 @@ public final class IncomingConfig {
                     .translation("incoming.config.blast_effects").define("blast_effects", true);
             shownHints = b.comment("First-use hints this client has already shown or whose action the player has used; clear the list to see them again.")
                     .translation("incoming.config.shown_hints").defineListAllowEmpty("shown_hints", List.of(), () -> "", o -> o instanceof String);
+            scene = List.of(flashStrike, flashDeafness, mushroomRoar, wideHaze, flashHand, flashEyes);
+            styled = List.of(flashStrike, flashDeafness, mushroomRoar, wideHaze, flashHand, flashEyes, cameraShake, flash, screenEffects, nukeTinnitus);
         }
 
-        public boolean flashStrike() { return atmosphere.get().film(flashStrikeSet.get()); }
-
-        public boolean flashDeafness() { return atmosphere.get().film(flashDeafnessSet.get()); }
-
-        public boolean mushroomRoar() { return atmosphere.get().film(mushroomRoarSet.get()); }
-
-        public boolean wideHaze() { return atmosphere.get().film(wideHazeSet.get()); }
-
-        public Atmosphere.Length flashHand() { return atmosphere.get().gesture(flashHandSet.get()); }
-
-        public Atmosphere.Length flashEyes() { return atmosphere.get().gesture(flashEyesSet.get()); }
-
-        /** The setting behind a switch of the {@link #atmosphere}. */
-        public ModConfigSpec.ConfigValue<?> set(Atmosphere.Switch s) {
-            return switch (s) {
-                case FLASH_STRIKE -> flashStrikeSet;
-                case FLASH_DEAFNESS -> flashDeafnessSet;
-                case MUSHROOM_ROAR -> mushroomRoarSet;
-                case WIDE_HAZE -> wideHazeSet;
-                case FLASH_HAND -> flashHandSet;
-                case FLASH_EYES -> flashEyesSet;
-            };
+        private <T> StyledSetting<T> styled(ModConfigSpec.ConfigValue<T> set, java.util.function.Function<Atmosphere.Row, T> of, boolean shown) {
+            return new StyledSetting<>(set, of, atmosphere, shown);
         }
 
-        /** What a switch does under the present preset. */
-        public Object active(Atmosphere.Switch s) {
-            return switch (s) {
-                case FLASH_STRIKE -> flashStrike();
-                case FLASH_DEAFNESS -> flashDeafness();
-                case MUSHROOM_ROAR -> mushroomRoar();
-                case WIDE_HAZE -> wideHaze();
-                case FLASH_HAND -> flashHand();
-                case FLASH_EYES -> flashEyes();
-            };
-        }
+        /** Whether the preset shows a difference yet: while no part of the scene has its effect, the screens do not offer it. */
+        public boolean styleShown() { return scene.stream().anyMatch(StyledSetting::shown); }
 
         /**
-         * A player touches a switch: the preset becomes CUSTOM, and all switches but {@code touched} start from what was active. {@code write} stores a value (a screen
-         * remembers the old one for its undo). Nothing happens under CUSTOM.
+         * A player touches a governed setting: the preset becomes CUSTOM, and all but {@code touched} start from what was active. {@code write} stores a value (a screen
+         * remembers the old one for its undo). {@code touched}, already stored, may equal what the preset has (a reset to the defaults): then, and under CUSTOM, nothing happens.
          */
-        public void customize(@org.jetbrains.annotations.Nullable Atmosphere.Switch touched, java.util.function.BiConsumer<ModConfigSpec.ConfigValue<?>, Object> write) {
-            if (atmosphere.get() == Atmosphere.CUSTOM) return;
-            for (Atmosphere.Switch s : Atmosphere.Switch.values()) if (s != touched) write.accept(set(s), active(s));
+        public void customize(@org.jetbrains.annotations.Nullable StyledSetting<?> touched, java.util.function.BiConsumer<ModConfigSpec.ConfigValue<?>, Object> write) {
+            if (atmosphere.get() == Atmosphere.CUSTOM || touched != null && touched.set.get().equals(touched.get())) return;
+            for (StyledSetting<?> s : styled) if (s != touched) write.accept(s.set, s.get());
             write.accept(atmosphere, Atmosphere.CUSTOM);
         }
     }
