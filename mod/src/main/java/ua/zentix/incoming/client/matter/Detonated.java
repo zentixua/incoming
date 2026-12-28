@@ -9,7 +9,6 @@ import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CloudModel;
-import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.source.MatterSource;
@@ -84,7 +83,7 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
 
     /** The light of a detonation's fire on its smoke ({@link Mushroom#shine}). */
     private record Ball(Detonation d, DoubleFunction<Shape> cap, DoubleSupplier shown) implements Matter.Glow {
-        private static final double[] LIGHT = new double[9], WORLD = new double[4];
+        private static final double[] LIGHT = new double[9];
         /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
         private static final double DARK = 1e-4;
 
@@ -94,14 +93,7 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
         public void at(double age, double[] out) {
             out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
             Mushroom.shine(s, d.yieldKt(), d.surface(), cap.apply(age), d.scale(), LIGHT);
-            if (LIGHT[3] <= 0) return;
-            // far smoke and dust take from the fire what the land beside them takes (FlashLight.world); as the frame's exposure follows that light, by the skin's own they went dark under a fire still seen
-            FlashLight.world(s, d.yieldKt(), d.surface(), WORLD);
-            double wide = s.capR() * d.scale() / LIGHT[3];
-            // channel by channel, so that no colour steps as the one light outgrows the other
-            for (int c = 0; c < 3; c++) LIGHT[4 + c] = Math.max(LIGHT[4 + c], WORLD[c] * wide * wide);
-            if (LIGHT[4] > 0) LIGHT[7] = Math.min(LIGHT[7], 1 - WORLD[0] * wide * wide / LIGHT[4]);
-            if (Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
+            if (LIGHT[3] <= 0 || Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
             System.arraycopy(LIGHT, 0, out, 0, 4);
             double by = shown.getAsDouble(); for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * by; out[7] = LIGHT[7]; out[8] = LIGHT[8];
         }
