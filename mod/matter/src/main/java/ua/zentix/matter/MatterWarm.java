@@ -61,15 +61,24 @@ final class MatterWarm {
      * {@link Firsts#FEW} a frame: a new one beyond that is left out, and the steps go on until all have run. An event that comes meanwhile waits for
      * that ({@link #waits}), and what is left of the steps then is dropped.
      */
-    static void rehearse(@Nullable ClientLevel level, Surroundings around) { rehearse(level, around, 0); }
+    static void rehearse(@Nullable ClientLevel level, Surroundings around) {
+        if (level != null) { rehearse(level, around, 0); return; }
+        // the programs ask nothing of a world: met in the menu, or while one is loaded, no event of the first seconds in it waits for them. The steps are left for the world, whose blocks they read
+        if (menu) return;
+        rehearse(null, around, 0);
+        if (all() || MatterGl.FIRSTS.stuck() || left == 0) { menu = true; stop(); left = STEPS; frames = 0; spent = 0; List<String> never = MatterGl.strangers(); Matter.LOG.info("[matter] met before a world: {}{}", MatterGl.FIRSTS.words(), never.isEmpty() ? "" : "; not yet: " + String.join(" ", never)); MatterGl.FIRSTS.again(); }
+    }
+    /** What can be met without a world has been; {@code bare}: the engine there is was made without one. */
+    private static boolean menu, bare;
 
     /** Of a frame while an event waits, ns: at one piece a frame a strike in the first seconds after a player came in stood for seconds without its smoke. */
     private static final long WAITED = 25_000_000;
 
     private static void rehearse(@Nullable ClientLevel level, Surroundings around, long time) {
         if (left == 0 || !anew()) return;
+        if (engine != null && bare != (level == null)) stop();
         BlockPos p = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
-        if (level == null || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { stop(); return; }
+        if (level != null && level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { stop(); return; }
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         long began = System.nanoTime(); MatterGl.FIRSTS.begin(Minecraft.getInstance().getFrameTimeNs() / 1e6);
         try { step(level, p, around); while (left > 0 && !all() && System.nanoTime() - began < time && MatterGl.FIRSTS.more()) step(level, p, around); spent += System.nanoTime() - began; frames++; if (spent > MOST && all() || frames > PATIENCE || !all() && MatterGl.FIRSTS.stuck()) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
@@ -93,6 +102,15 @@ final class MatterWarm {
         @Override public void release(int level, int bx, int by, int bz) { of.release(level, bx, by, bz); }
     }
 
+    /** No world at all. */
+    private static final MatterBlocks NOWHERE = new MatterBlocks() {
+        @Override public float height(float x, float z) { return 0; }
+        @Override public Dust kind(float x, float z) { return Dust.EARTH; }
+        @Override public boolean full(int x, int y, int z) { return false; }
+        @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+        @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { return true; }
+    };
+
     /** Whether this is another frame than the last one asked in: a slow frame owes several ticks. */
     static boolean anew() { long f = Minecraft.getInstance().getFrameTimeNs(); boolean other = f != drawn; drawn = f; return other; }
 
@@ -114,12 +132,12 @@ final class MatterWarm {
         return left > 0;
     }
 
-    private static void step(ClientLevel level, BlockPos p, Surroundings around) {
+    private static void step(@Nullable ClientLevel level, BlockPos p, Surroundings around) {
         if (engine == null) {
             if (!MatterEngine.stock(BRICKS, 2)) return;
             // grass is known by itself: any other block is the first to ask the game's own lists of materials, 14 ms once
-            ClientGas.land().kind(net.minecraft.world.level.block.Blocks.BRICKS.defaultBlockState());
-            left = STEPS; turn = 0; blocks = new GameBlocks(false); engine = new MatterEngine(BRICKS, new Meadow(blocks, p.getY())); engine.vast = true; screen = new MatterPicture.Screen(32, 18);
+            bare = level == null; if (!bare) ClientGas.land().kind(net.minecraft.world.level.block.Blocks.BRICKS.defaultBlockState());
+            left = STEPS; turn = 0; blocks = bare ? null : new GameBlocks(false); engine = new MatterEngine(BRICKS, new Meadow(bare ? NOWHERE : blocks, p.getY())); engine.vast = true; screen = new MatterPicture.Screen(32, 18);
             distance = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R32F, 32 * 18); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, distance); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, 32, 18);
             flames = MatterGl.flat(GL30C.GL_RGBA16F, 32, 18);
             // everything 100 m away
@@ -128,12 +146,12 @@ final class MatterWarm {
             GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, bound); GL30C.glDeleteFramebuffers(frame); return;
         }
         int x = Math.floorDiv(p.getX(), 1024) * 1024, z = Math.floorDiv(p.getZ(), 1024) * 1024; float ex = p.getX() - x, ey = p.getY(), ez = p.getZ() - z;
-        blocks.frame(level, x, z, Vec3.atCenterOf(p)); blocks.roofed();       // the longer way of reading
-        land(ex, ez); MatterCalls.mark("land");
+        if (!bare) { blocks.frame(level, x, z, Vec3.atCenterOf(p)); blocks.roofed();       // the longer way of reading
+            land(ex, ez); MatterCalls.mark("land"); }
         engine.eye(ex, ey, ez); engine.law.ground = ey; engine.law.confinement = .1f;      // its program is there for a host that wants it
         // a step takes some frames, as in the game
-        if (engine.busy()) { blocks.read(); prepare(); if (turn > 1 && !all()) draw(ex, ey, ez); return; }
-        if (light) { light = false; around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, null, new float[3])); MatterCalls.mark("sky"); return; }
+        if (engine.busy()) { if (!bare) blocks.read(); prepare(); if (turn > 1 && !all()) draw(ex, ey, ez); return; }
+        if (light) { light = false; if (!bare) around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, null, new float[3])); MatterCalls.mark("sky"); return; }
         if (turn > 0) draw(ex, ey, ez);
         light = true; if (turn % STEPS == 0) engine.wave(new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1).thrown(new double[]{5, 5}, new double[]{5, 5}), ex, ez, 0, 1);
         Amounts a = Amounts.matter(5, 10, 2, 0).plus(Amounts.heat(2e5)).plus(Amounts.push(0, 40, 0));
@@ -142,8 +160,9 @@ final class MatterWarm {
         engine.solids((turn & 2) == 0 ? new ArrayList<>() : new ArrayList<>(List.of(new Bodies.Held(Solid.box(3, 1, 3), at))));
         if (!MatterGl.FIRSTS.met("filled")) engine.change();
         engine.begin(STEP, List.of(new Release(ex, ey + 2, ez, Shape.ball(0, 0, 0, 2), a, .5f, turn, Dust.EARTH, false)));
-        for (int i = 0; i < 8; i++) { blocks.walls(ex + i, ey + 1, ez); blocks.open(ex + i, ey + 1, ez, ex + i, ey + 20 + turn, ez + 30); }
-        blocks.read(); share = 0; prepare(); turn++; if (left > 1 || all()) left--;
+        if (!bare) for (int i = 0; i < 8; i++) { blocks.walls(ex + i, ey + 1, ez); blocks.open(ex + i, ey + 1, ez, ex + i, ey + 20 + turn, ez + 30); }
+        if (!bare) blocks.read();
+        share = 0; prepare(); turn++; if (left > 1 || all()) left--;
     }
 
     /** Places of the ground asked by now. */

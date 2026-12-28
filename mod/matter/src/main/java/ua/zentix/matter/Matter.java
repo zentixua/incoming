@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.DoubleFunction;
 import java.util.function.DoubleSupplier;
 import java.util.function.DoubleUnaryOperator;
@@ -104,6 +105,9 @@ public final class Matter {
         /** Age at which it could have begun, but a step already had enough to do; NaN: it did not wait. */
         private double due = Double.NaN;
         private @Nullable Object wave;
+        private @Nullable BooleanSupplier stands;
+        /** The clock at its first step, and how late that came, s; 0 where a past ran unseen. */
+        private double begun, late;
         /** Gas shut in by the walls round it, m³. */
         private double pent;
         /** Walls round it and the air's clock when they were counted, s. */
@@ -153,6 +157,15 @@ public final class Matter {
 
         /** Its bodies of shining gas at an age ({@link MatterEngine#hot}): seven numbers each, the middle from its place; empty: none. A picture has four, the hottest. */
         public Event hot(DoubleFunction<float[]> byAge) { hot = byAge; return this; }
+
+        /** {@code stands}: whether something of its user's is seen in the place of its cloud until that is shown ({@link #seen}): a past that is done fades in over it then, however short it was. */
+        public Event relieves(BooleanSupplier stands) { this.stands = stands; return this; }
+
+        /**
+         * Share of its cloud in the picture, 0 to 1: none before its first step and while a past runs unseen, all of it once nothing more may come. One that began late in air that was seen already comes up
+         * for as long as it was late, so that what stood in for it has the time to go.
+         */
+        public double seen() { return !live ? 1 : Double.isNaN(given) || past ? 0 : Math.min(shown, up(lastNow - begun, late)); }
 
         /** Gives nothing more. What is in the air, and a front on its way, go on. */
         public void stop() { drop(e -> e == this); }
@@ -699,6 +712,9 @@ public final class Matter {
     /** Whether a past that took {@code spent} s, with all that was run again, is shown at once when it is done: who has just come sees the cloud as it stands. After a longer look at an empty sky it fades in, over a second. */
     static boolean atOnce(double spent) { return spent < 3; }
 
+    /** Share shown of a cloud {@code since} s after its first step, which came {@code late} s after its birth. */
+    static double up(double since, double late) { return late <= 0 ? 1 : Math.clamp(since / late, 0, 1); }
+
     /** Age from which an event first met at {@code age} gives its matter, s. */
     static double from(double age) { return age > LATE ? age : 0; }
 
@@ -850,7 +866,7 @@ public final class Matter {
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
         // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
-        if (past && caught) { past = false; if (atOnce(now - pastFirst)) shown = 1; }
+        if (past && caught) { past = false; if (atOnce(now - pastFirst) && events.stream().noneMatch(s -> s.stands != null && s.stands.getAsBoolean())) shown = 1; }
         if (!past && !EXACT && letGo(now - start - engine.end(), pace, pass.cost().alone)) start = now - engine.end() - 2 * taken;      // as far as the picture went on without a new solution ({@link #show}), or it would jump back
         engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
@@ -886,7 +902,7 @@ public final class Matter {
                     // where many begin at once, what surrounds each takes its time: some begin a step later, and give at once what they owe
                     if (first == 0) first = System.nanoTime();
                     if (!EXACT && !past && fresh++ > 0 && System.nanoTime() - first > SLICE) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
-                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = past && !missed(s.source, s.burning != null, met) ? 0 : from(met); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
+                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = past && !missed(s.source, s.burning != null, met) ? 0 : from(met); s.begun = now; s.late = past ? 0 : Math.max(s.age(now, now), 0); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && met >= wave.end()) { wave = s.left == null ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
                     if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);

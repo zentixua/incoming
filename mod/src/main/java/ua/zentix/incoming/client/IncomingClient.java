@@ -130,6 +130,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::hideLayers);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, IncomingClient::liftMessage);
         NeoForge.EVENT_BUS.addListener(IncomingClient::messageDrawn);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.matter.Arrival::opening);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
         NeoForge.EVENT_BUS.addListener(ClientNuclear::respawned);
