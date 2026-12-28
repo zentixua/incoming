@@ -47,7 +47,7 @@ public final class FrightGoal extends Goal {
     /** A search not finished when it is time to run is waited for this long; ticks to reach the room; ways tried. */
     private static final int WAIT = 40, RUN = 600, TRIES = 5;
     /** How long one waits for another at a door, ticks. */
-    private static final int GIVE_WAY = 12;
+    private static final int GIVE_WAY = 12, PROGRESS = 10;
     /** The least time one the wave threw needs to get up, ticks; as much again by its number. By then the ruins of its house stand as they will. */
     private static final int DOWN = 20;
     /** Longest wait for a wave. */
@@ -65,6 +65,8 @@ public final class FrightGoal extends Goal {
     private Detonation d;
     private Fright fright = new Fright(0, 0, 0, 1, 0, 0, 0);
     private Beat beat = Beat.COVER;
+    @Nullable
+    private Vec3 stood;
     private Shelters.@Nullable Search search;
     private Shelters.@Nullable Place place;
     /** Where it stood when it began to run. */
@@ -139,6 +141,27 @@ public final class FrightGoal extends Goal {
         return strokes;
     }
 
+    /**
+     * The wave shook the house around it: whoever was indoors, saw no ball and was not thrown sits low where it is, as those who ran there
+     * do, and does not stroll about under the cloud.
+     */
+    void shaken(ServerLevel level, Detonation d) {
+        if (this.d != null || mob.isSleeping() || !shelters() || Shelters.open(level, mob.blockPosition())) return;
+        this.d = d;
+        fright = Fright.of(mob.getUUID(), d.id());
+        out = comeOut(d);
+        beat = Beat.HIDE;
+        tries = TRIES;
+        blown = false;
+        from = null;
+        place = Shelters.here(mob.blockPosition());
+        mob.setPose(Pose.CROUCHING);
+    }
+
+    private boolean shelters() {
+        return mob instanceof AbstractVillager && IncomingConfig.SERVER.villagersTakeCover.get() && !MobPanic.mine(mob) && !mob.isPassenger();
+    }
+
     /** Whether it hides in a room now (for tests). */
     public boolean hiding() {
         return d != null && beat == Beat.HIDE;
@@ -208,7 +231,7 @@ public final class FrightGoal extends Goal {
         if (mob.getTarget() != null) mob.setTarget(null);
         if (t < fright.start() + fright.hold()) lookAlong(aside);
         else lookAt(d.burst());
-        boolean cover = mob instanceof AbstractVillager && IncomingConfig.SERVER.villagersTakeCover.get() && !MobPanic.mine(mob) && !mob.isPassenger();
+        boolean cover = shelters();
         if (cover) {
             if (search == null) {
                 doors(true);
@@ -236,6 +259,7 @@ public final class FrightGoal extends Goal {
         tries = 0;
         waits = 0;
         go(place.path());
+        stood = null;
     }
 
     private void run(ServerLevel level, long now) {
@@ -270,6 +294,7 @@ public final class FrightGoal extends Goal {
             Shelters.open(level, mob);
             giveWay(level, now);
             pull(level, now);
+            sidestep(now);
             // by this memory a villager holds a door for one behind it and shuts it (InteractWithDoor); vanilla's panic of the hurt forgets it
             Brain<?> b = mob.getBrain();
             if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.VALUE_ABSENT)) b.setMemory(MemoryModuleType.PATH, mob.getNavigation().getPath());
@@ -278,6 +303,17 @@ public final class FrightGoal extends Goal {
         if (!mob.onGround() || !Shelters.of(level).admit(now)) return;
         if (++tries > TRIES) end();
         else go(Shelters.of(level).again(mob, place.cell()));
+    }
+
+    /** No headway for half a second though the way is not done: two who push against each other in the open. It steps aside, each to its own right. */
+    private void sidestep(long now) {
+        if (now < waits || now % PROGRESS != 0) return;
+        Vec3 here = mob.position();
+        if (stood != null && here.distanceToSqr(stood) < 0.09 && mob.onGround()) {
+            Vec3 on = Vec3.directionFromRotation(0, mob.getYRot());
+            mob.setDeltaMovement(mob.getDeltaMovement().add(-on.z * 0.35 - on.x * 0.1, 0.05, on.x * 0.35 - on.z * 0.1));
+        }
+        stood = here;
     }
 
     /**

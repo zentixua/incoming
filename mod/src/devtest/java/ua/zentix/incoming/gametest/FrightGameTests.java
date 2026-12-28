@@ -78,6 +78,7 @@ public final class FrightGameTests {
         List<Vec3> stood = out.stream().map(Mob::position).toList();
         long t0 = level.getGameTime();
         double wave = d.arrivalTicks(out.getFirst().position().distanceTo(d.burst()));
+        boolean[] shaken = {false};
         long[] left = new long[out.size()], ran = new long[out.size()], came = new long[out.size()];
         h.onEachTick(() -> {
             long t = level.getGameTime() - t0;
@@ -92,6 +93,9 @@ public final class FrightGameTests {
                 // seen as it comes out: later another one may sleep in its bed
                 if (i == 0) h.assertTrue(home.equals(v.getBrain().getMemory(MemoryModuleType.HOME).orElse(null)), "lost its home");
             }
+            // the one who saw nothing goes on with its day until the wave shakes the house, then hides where it is
+            if (t > 5 && t < wave - 20) h.assertFalse(goal(in).covering() || goal(in).hiding(), "the one indoors is frightened before the wave");
+            if (goal(in).hiding()) shaken[0] = true;
             // later they may call one as they do every day
             if (out.stream().anyMatch(v -> goal(v).hiding())) h.assertTrue(level.getEntitiesOfClass(IronGolem.class, new AABB(h.absolutePos(new BlockPos(32, 12, 32))).inflate(40)).isEmpty(), "a golem was called");
         });
@@ -111,10 +115,11 @@ public final class FrightGameTests {
                     h.assertFalse(h.getBlockState(DOOR).getValue(DoorBlock.OPEN), "the door stays open behind them");
                 })
                 .thenWaitUntil(() -> {
-                    for (Villager v : out) h.assertFalse(goal(v).hiding(), "still hidden after " + (level.getGameTime() - t0) + " ticks");
+                    for (Villager v : all) h.assertFalse(goal(v).hiding(), "still hidden after " + (level.getGameTime() - t0) + " ticks");
                 })
                 .thenExecuteAfter(60, () -> {
                     Incoming.LOG.info("GameTest fright: wave at {}, out after {} ticks", Math.round(wave), java.util.Arrays.toString(left));
+                    h.assertTrue(shaken[0] || !inside(h, in), "the one indoors strolls on through the wave");
                     for (long l : left) h.assertTrue(l >= wave + FrightGoal.AFTER - 5, "came out " + l + " ticks after the flash, the wave came at " + wave);
                     h.assertTrue(java.util.Arrays.stream(left).max().orElse(0) - java.util.Arrays.stream(left).min().orElse(0) > 40, "they come out all at once");
                     for (int i = 0; i < all.size(); i++) {

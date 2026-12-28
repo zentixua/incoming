@@ -93,6 +93,12 @@ public final class Frights {
         return d.gameTime() + (long) Math.ceil(f.run() * 20);
     }
 
+    /** The wave shook the shelter the mob is in and did not reach it. */
+    public static void shaken(ServerLevel level, Detonation d, LivingEntity e) {
+        FrightGoal g = e instanceof Mob mob ? goal(mob) : null;
+        if (g != null) g.shaken(level, d);
+    }
+
     /** The wave caught the mob. */
     public static void blown(Mob mob) {
         FrightGoal g = goal(mob);

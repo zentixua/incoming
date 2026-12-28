@@ -31,7 +31,7 @@ public final class FrightPart implements SandboxPart {
     /** The burst waits for its tick. */
     private String burst;
     private int at;
-    private boolean free;
+    private boolean free, fast;
 
     /** Every voice of the scene to the log: whose, when, how far. */
     private void listen(Sandbox box) {
@@ -77,7 +77,7 @@ public final class FrightPart implements SandboxPart {
         box.site(Sandbox.HOME.add(c.number(3, 1) * 1000, 0, 0));
         box.placeCamera();
         Vec3 at = box.site();
-        box.onSite(() -> box.onServer(s -> build(s, at, what)), what.equals("village") ? 160 : 40, Minecraft.getInstance().levelRenderer::hasRenderedAllSections, () -> {
+        box.onSite(() -> box.onServer(s -> build(s, at, what)), what.equals("village") ? 160 : what.equals("one") ? 100 : 40, Minecraft.getInstance().levelRenderer::hasRenderedAllSections, () -> {
             // 0 kt: the scene alone, to choose a camera
             if (c.number(1) == 0) {
                 box.begin();
@@ -85,6 +85,7 @@ public final class FrightPart implements SandboxPart {
             }
             burst = String.format(Locale.ROOT, "incoming nuke now at %.1f %.1f %.1f %d air", at.x, at.y, at.z - away, (int) c.number(1));
             free = !what.equals("poses");
+            fast = what.equals("one");
             this.at = box.tick() + LEAD;
             box.begin(this.at);
         });
@@ -100,6 +101,7 @@ public final class FrightPart implements SandboxPart {
             box.onServer(s -> {
                 // they stand where they were put until now
                 if (free) Sandbox.console(s, "execute as @e[tag=fright] run data merge entity @s {NoAI:0b}");
+                if (fast) Sandbox.console(s, "attribute @e[tag=fright,limit=1] minecraft:generic.movement_speed base set 0.5");
                 // the wave of a player's world: the sandbox's own is that of real life, too early for the scene
                 var server = ua.zentix.incoming.IncomingConfig.SERVER;
                 var scale = server.scalePreset.get();
@@ -143,7 +145,7 @@ public final class FrightPart implements SandboxPart {
                 ua.zentix.incoming.Incoming.LOG.info("SANDBOX fright: {} villagers", all);
             }
             case "one" -> {
-                summon(s, "villager{VillagerData:{type:plains,profession:farmer,level:2}}", at.x, at.y, at.z, 180, false);
+                summon(s, "villager{VillagerData:{type:plains,profession:farmer,level:2},attributes:[{id:\"minecraft:generic.movement_speed\",base:0}]}", at.x, at.y, at.z, 180, true);
                 Sandbox.console(s, String.format(Locale.ROOT, "place template minecraft:village/plains/houses/plains_small_house_1 %d %d %d", o.getX() + 7, o.getY() - 1, o.getZ() + 4));
             }
             case "poses" -> {

@@ -217,7 +217,9 @@ public final class BlastBody {
      * @return body was in post-front wind (reverse wind pulls only such bodies)
      */
     public static boolean hit(ServerLevel level, Detonation d, LivingEntity e, @Nullable Entity owner, @Nullable Before before) {
-        return hit(level, of(d), e, owner, before);
+        boolean wind = hit(level, of(d), e, owner, before);
+        if (!wind) ua.zentix.incoming.nuclear.fright.Frights.shaken(level, d, e);
+        return wind;
     }
 
     /** Wave {@code wave} hits the body ({@link #hit(ServerLevel, Detonation, LivingEntity, Entity, Before)}). */
