@@ -118,7 +118,9 @@ vec3 beside(vec3 sky, vec3 fire, float night) {
 }
 #endif
 float acrossOf(vec3 d, int l) { d = abs(d) / CELL[l]; return 1. / max(d.x, max(d.y, d.z)); }
-const float NEARLY = 2.;                                         // the longest piece at the eye, m; farther off one is as long as half its way
+const float NEARLY = 2.;                                        // the longest piece at the eye, m; farther off one is as long as half its way
+const float PIECE = 20.;                                        // and where there is fire
+uniform vec4 HEATED; uniform float HEATS;                       // MatterPicture.heated: which way fire lies and how far its nearest is, m; the least cosine to that way of a ray that may meet it
 float foot(float t) { return max(t * PIX.z, .002) * 1.2; }        // of the detail's finest lumps on their way in the eighth that begins at t, m
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 // The pixel of this ray, and its place in the frame. Asked for again at the end: what a ray keeps through its loop costs registers all the way.
@@ -155,8 +157,14 @@ const float FILM = 1900., SOFT = .5, TORN = .18, BLINDS = 3., HOTTER = .8;
 // presentation: the hue of what is over white is the drawn ball's on film (NukePass): in neutral white, the smoke that comes out of it early stood beside it as cotton
 const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
-const float SOFT_ = .6;                         // presentation: the great lobes of a cap whose fire is out take light by so much of the small knobs' slope, or its face was a hide of two colours
-uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle across, height up to which it is but a stem (y), radius; how it tints the light it scatters, and how young it is, 2: its fire shows, under 1: its tint goes, 0: no longer
+uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle across, height up to which it is but a stem (y), radius; how it tints the light it scatters, and how young it is, 0: no longer
+// presentation: nearer than some hundreds of m such a lump fills a good part of the view, and by the light of far ones it was one flat brown patch between blue black holes, as on camouflage. There slopes are softer
+// to the light, and what comes through the smoke lies in the holes too: 1 far off, less by the eye (MatterPicture.hard).
+#ifdef NIGHT
+float hard() { return 1.; }                     // by night no such patches are seen, and it would take 96 registers to 110
+#else
+uniform float HARD; float hard() { return HARD; }
+#endif
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
 // within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
@@ -239,7 +247,13 @@ void main() {
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
 #ifndef FRONT
         // the detail's finest waves are chosen once a piece: one that begins at the eye had those of a hand's breadth all its way, and its side stood as an upright edge in the dust
-        te = min(te, 1.5 * t + NEARLY); float mid = mix(t, te, j);
+        te = min(te, 1.5 * t + NEARLY);
+#ifdef VAST
+        // nor is it longer than that where there is fire: whether smoke or a wave's dust is met is asked at one place of it, and in the wide cells at a stem's foot one ray took the smoke for dust and saw the white fire
+        // through the gaps that dust has, its neighbour did not: a grid of bright dots. Everywhere it would cost a sixth of the frame's rate
+        te = min(te, max(1.05 * t, dot(d, HEATED.xyz) > HEATS ? HEATED.w : 1e9) + PIECE);
+#endif
+        float mid = mix(t, te, j);
 #endif
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
         float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
@@ -247,7 +261,6 @@ void main() {
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float dust_ = 0., got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
-        eased = clamp(2. - HUE[0].w, 0., 1.);
         { vec4 y = vec4(0); for (int k = 0; k < 3 && y.w <= 0.; k++) { y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * (k == 0 ? mid : k == 1 ? te : t))) / SZ, high), 0.); READ(1); }     // look.csh; the middle may be clear air
           dust_ = y.w > 0. ? brown(y) : 1.; lies = brown(y) * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
 #endif
@@ -360,13 +373,9 @@ void main() {
 #endif
                 { float n1 = billow(x0 + to, wa, size_, foot(mid)); more = (broken(e, fl.w, n1, got, k) - e) * min(deep_ * 1.6, HELD / fl.w);
 #ifdef VAST
-                  slope = KNOB * mix(1., SOFT_, eased) * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
+                  slope = KNOB * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5) * hard(); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
-#ifdef VAST
-                  const float DEEPER = 1.2; more *= (FOLD + DEEPER * lies) / (FOLD + DEEPER * lies + abs(more)); }   // presentation: a great mass of dust casts a deeper shade than a small billow
-#else
                   more *= FOLD / (FOLD + abs(more)); }
-#endif
                 float pit = max(-nz
 #ifdef VAST
                     - DEEP * vast
@@ -389,7 +398,7 @@ void main() {
             if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
 #endif
 #if defined(VAST) && !defined(FRONT)
-            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, min(HUE[b].w, 1.) * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s, brown(a)))));
+            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s, brown(a)))));
 #endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
@@ -409,7 +418,7 @@ void main() {
             sky *= 1. - (1. - AWAY) * clamp(1.2 - 2. * SUN.y, 0., 1.) * smoothstep(0., .05, SUN.y) * SUNC.g / (SUNC.g + SKYC.g + 1e-4) * (1. - exp(-li.x));
             vec3 up = vec3(.20, .19, .14), last = LAST;
 #ifdef VAST
-            up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
+            last *= mix(1., 6. - 5. * hard(), vast_); up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
             last = mix(last, LUMPS * mix(mix(.8, min(pow(fold, 9.), 6.), mix(.6, 1., smoothstep(0., 1.5, s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
@@ -419,7 +428,7 @@ void main() {
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
 #endif
 #ifdef VAST
-            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
+            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * hard() * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
