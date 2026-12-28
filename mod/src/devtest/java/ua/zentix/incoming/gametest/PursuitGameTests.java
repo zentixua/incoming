@@ -129,12 +129,23 @@ public final class PursuitGameTests {
         h.assertTrue(CameraLink.holds(operator, drone, subject, at), "the target does not stay in the frame");
         h.assertFalse(CameraLink.holds(operator, other, subject, at), "held by the camera of another projectile");
 
+        // a client that names one projectile after another guides no more than one of them
+        float[] fromOther = angles(other.getEyePosition(), at);
+        CameraLink.receive(operator, other.getUUID(), fromOther[0], fromOther[1]);
+        h.assertTrue(CameraLink.holds(operator, drone, subject, at) && !CameraLink.holds(operator, other, subject, at), "the camera is aboard two projectiles in one tick");
+        CameraLink aboard = operator.getData(ModAttachments.CAMERA_LINK).orElseThrow();
+        operator.setData(ModAttachments.CAMERA_LINK, Optional.of(new CameraLink(aboard.projectile(), aboard.look(), aboard.tick(), aboard.boarded() - 10)));
+        CameraLink.receive(operator, other.getUUID(), fromOther[0], fromOther[1]);
+        h.assertTrue(CameraLink.holds(operator, other, subject, at), "the camera does not change projectiles after half a second");
+        operator.setData(ModAttachments.CAMERA_LINK, Optional.empty());
+        CameraLink.receive(operator, drone.getUUID(), toTarget[0], toTarget[1]);
+
         CameraLink.receive(operator, drone.getUUID(), toTarget[0] + 90, toTarget[1]);
         h.assertFalse(CameraLink.holds(operator, drone, subject, at), "held by the camera turned to the side");
 
         CameraLink.receive(operator, drone.getUUID(), toTarget[0], toTarget[1]);
         CameraLink view = operator.getData(ModAttachments.CAMERA_LINK).orElseThrow();
-        operator.setData(ModAttachments.CAMERA_LINK, Optional.of(new CameraLink(view.projectile(), view.look(), view.tick() - 11)));
+        operator.setData(ModAttachments.CAMERA_LINK, Optional.of(new CameraLink(view.projectile(), view.look(), view.tick() - 11, view.boarded())));
         h.assertFalse(CameraLink.holds(operator, drone, subject, at), "keeps up the old look");
 
         CameraLink.receive(operator, drone.getUUID(), toTarget[0], toTarget[1]);
