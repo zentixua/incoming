@@ -252,7 +252,8 @@ engine), when the player goes to another world or leaves, and when the engine is
   16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
   pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
 - **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). A slice of the front volume is a third of its distance deep, so read
-  at the ball's face it holds the gas behind the face too, square at its bricks. `beforeFace` reads it a slice and two before the face and carries it on. The volume has 37 slices, to 15.6 km:
+  at the ball's face it holds the gas behind the face too, square at its bricks. `beforeFace` reads it a slice and two before the face and carries it on; what the picture's
+  own rays met well before the face is before it whole, or a ball shone in squares of 16 pixels through dust that begins within that last slice. The volume has 37 slices, to 15.6 km:
   past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
   The front volume knows no fire: what of the picture is white hot (`blaze` in `composite.csh`) is seen through such a cloud wherever its face is, never dimmer than alone. Without
   it burning gas stood grey while the ball before it gave way to it. A cloud that lets nothing through yet hides it: gas that burns white in places stood on the

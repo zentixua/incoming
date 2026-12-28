@@ -49,13 +49,16 @@ float daylight(ivec2 q, vec3 p, float e) {
     vec4 o = texelFetch(OPEN, ivec3(mod(floor(x) + OPENWRAP, z)), 0);
     float sky = DAY * shine(o.r); return smoothstep(.72, .94, o.b) * sky / max(sky + shine(o.g), 1e-4);
 }
-// Distance of the face of such a cloud along the ray: an upright drum round its axis; past its side, the axis' own.
+// Distance of the face of such a cloud along the ray: a ball up to its middle, an upright drum over that; past its side, the middle's own. With a drum down to its bottom too, dust before the
+// ball ended there in a line as straight as a ruler.
 float face(vec3 d) {
     float near = 1e9, w = max(dot(d.xz, d.xz), 1e-6);
     for (int i = 0; i < 8 && PLACES[i].z > 0.; i += 2) {
         float t = dot(PLACES[i].xy, d.xz) / w; if (t < 0. && length(PLACES[i].xy) > PLACES[i].z) continue;
-        float r = d.y * t > PLACES[i + 1].x ? PLACES[i].z : PLACES[i].w; vec2 o = d.xz * t - PLACES[i].xy;
-        near = min(near, max(t - sqrt(max(r * r - dot(o, o), 0.) / w), 0.));
+        float r = PLACES[i].z; vec2 o = d.xz * t - PLACES[i].xy; vec3 c = vec3(PLACES[i].x, PLACES[i + 1].x + r, PLACES[i].y); float g = t - sqrt(max(r * r - dot(o, o), 0.) / w), m = dot(c, d);
+        if (m <= 0. && dot(c, c) > r * r && d.y * g < c.y) continue;      // the whole ball is behind
+        if (d.y * g < c.y) g = m - sqrt(max(m * m - dot(c, c) + r * r, 0.));
+        near = min(near, max(g, 0.));
     }
     return near;
 }
@@ -68,12 +71,19 @@ vec4 before(vec2 uv, float g, float e, vec4 c) {
 }
 // The part before the face at g of a cloud that is not the engine's, with the engine's own gas inside it. A slice of the front volume is a third of its distance deep,
 // so read at the face it holds what stands behind that too, and the gas inside showed on the face, cut square at its bricks. Read a slice and two
-// before the face, and carried on from there: nothing behind it is asked, and dust that goes on up to it still counts.
+// before the face, and carried on from there: nothing behind it is asked, and dust that goes on up to it still counts. Dust that begins within that last slice is not asked either, and by the
+// volume's texels, sixteen pixels wide, a ball shone through it in squares: what the picture's own rays round there met well before the face is before it.
 vec4 beforeFace(vec2 uv, float g, float e, vec4 c) {
     const float SLICE = 1.3078;                                 // depth of one slice over the one before (front.glsl: 2^(12/31))
     vec4 a = matterBefore(uv, max(g / SLICE, 0.)), b = matterBefore(uv, max(g / (SLICE * SLICE), 0.)), w = matterBefore(uv, e);
     vec3 light = clamp((2. * a.rgb - b.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.);
-    return vec4(c.rgb * light, keptBefore(clamp(a.a * a.a / max(b.a, 1e-4), w.a, 1.), w.a, c.a));
+    // many rays: each tells one mean of all it met, and by its own the edge of dust before a white ball was grain
+    vec2 at = uv * vec2(textureSize(PIC, 0)) - .5; float met = 0., of = 1e-6;
+    for (int k = 0; k < 25; k++) {
+        vec2 o = vec2(k % 5 - 2, k / 5 - 2); ivec2 p = clamp(ivec2(floor(at + 2.5 * o + .5)), ivec2(0), textureSize(PIC, 0) - 1);
+        float v = exp(-.3 * dot(o, o)) * (1. - texelFetch(PIC, p, 0).a); met += v * texelFetch(AUX, p, 0).z; of += v;
+    }
+    return mix(vec4(c.rgb * light, keptBefore(clamp(a.a * a.a / max(b.a, 1e-4), w.a, 1.), w.a, c.a)), c, 1. - smoothstep(.76, .98, met / of / max(g, 1e-3)));
 }
 // The part of the picture c before the flame at distance g, as the rays around saw it: smoke a step before a flame and a step behind it are
 // one to the coarse front volume, and flames shone through smoke in patches. The amount, not its share of the whole: a ray that ends at a

@@ -154,7 +154,7 @@ void main() {
     for (int i = 0; i < 7; i++) { READ(1); if (texelFetch(A, tex(bi, ivec3(clamp(floor(c + SIDE[i]), -1., 16.))), 0).w > .3) { p = c + SIDE[i]; break; } }
     p = pos(bi, p);
     float sun = NONE, sky = 0., low = 0.; vec3 glow = vec3(0);
-    float size = h.x * exp2(.25 * float(br[bi].grain));       // a brick that begins or ends has its parent's; on the nodes, or lumps would end at its faces
+    float size = h.x * exp2(.0625 * float(br[bi].grain));       // a brick that begins or ends has its parent's; on the nodes, or lumps would end at its faces
     // A face has the light of the air before it, not of the dark inside: from out of the matter, the shortest way in cells, by where it thins. Taken towards the eye, a face that stands aslant had
     // the light of a place still inside: a cloud under a high sun was lit only where it faces the viewer, with straight edges
     float face = smoothstep(.5, 1.5, m * size) * min(length(thin) / max(look.w, 1e-9) * 3., 1.);

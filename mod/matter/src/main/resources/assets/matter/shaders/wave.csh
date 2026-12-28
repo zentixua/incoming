@@ -29,7 +29,7 @@ void lift() {
         if (share <= 0. && warm <= 0.) continue;
         int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, broad = wide(th, h.x), most = mix(1., HEAPED, broad); if (lo >= g.x + max(top * most, h.y)) continue;
         if (th.y > 0.) top = max(max(mix(min(BORN * stands(q, th.z), 1.), far(q, th.z), broad) * min(((WAGE[k].y - t.x) / t.y + .02) / STEEP, 1.) * g.w, h.y), .5);
-        low = th.y > 0. ? max(max(WARM * g.w, h.y), .5) : top; float in_ = max(min(lo + h.y, g.x + top) - max(lo, g.x), 0.) / (top * h.y), hot = max(min(lo + h.y, g.x + low) - max(lo, g.x), 0.) / (low * h.y);
+        low = th.y > 0. ? max(max(WARM * g.w, h.y), .5) : top; float in_ = within(lo, lo + h.y, g.x, top) / (top * h.y), hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
         if (in_ + hot <= 0.) continue;
         // only under open air: the map of surfaces is too coarse for the walls of a room
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
