@@ -153,8 +153,7 @@ void main() {
         vec4 x = textureLod(AMONG, uv, 0.);
         if (x.a >= 0. && x.a < .998) {
             stands = face(d); veil = x.a; haze *= x.a;
-            // the rays round are asked only before what hides, the ball itself. The mist round a great one takes half the screen, and a veil shows no edge of the front volume
-            float thin = smoothstep(.35, .55, x.a); vec4 a = c; if (c.a < .999 && e > stands) { if (thin < 1.) a = beforeFace(uv, stands, e, c); if (thin > 0.) a = mix(a, before(uv, stands, e, c), thin); } if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            vec4 a = beforeFace(uv, min(stands, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             // Matter that shines white is seen through such a cloud wherever its face is, and no darker than it is alone: the front volume knows no fire, and divided by it a burning ball stood
             // grey while the cloud before it gave way. A cloud that still lets nothing through hides it: white patches with the edge of this test stood on a whole ball. Over white is what is white hot (march.csh: HOTTER) and thin dust against the sun
             float blaze = smoothstep(0., .4, x.a) * smoothstep(1., 1.3, c.r / max(1. - c.a, 1e-3)) * (1. - c.a); vec3 whole = own;

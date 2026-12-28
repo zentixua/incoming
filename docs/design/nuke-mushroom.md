@@ -26,7 +26,9 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 - The cap is made of lobes with creases between them, as on film of Grable at 12 to 30 s: a ring that rises comes apart round itself (Widnall 1974). In cells of a fifth of its radius the air
   does not do it by itself, so the motion its law gives it is that of a lobed body (`force.csh` `lobe`, `MatterEngine.lobes`: from one radius of rise to two and a half), turned another way in
   each cloud. Smooth, it was one dome under even knobs, "cotton wool", whatever the light.
-  The lobes are of unequal strength (`UNEVEN`), so both sides are not alike, and push the smoke out where they stand and in at the creases (`BULGES`). The cells of a rising body that cross its edge
+  The lobes are of unequal strength (`UNEVEN`), so both sides are not alike, and push the smoke out where they stand and in at the creases (`BULGES`). Over its top the creases are shallow: where one fell there a cap was split in two.
+  Under it air is drawn in from behind to the axis and up into it (`DRAWS`, `UP`; Turner 1957), and takes back the smoke that the cap lost: without it that smoke filled neck and stem.
+  Look at it from a player's place too (`dist=1900 stand=80`): from ten kilometres the cells are others, and so is the form. The cells of a rising body that cross its edge
   change size one after another along a slant (`MatterEngine.sweep`), or the whole outline jumped in one frame.
 - For the first second its gas and soil are given within the ball, which starts at the burst's height (`Mushroom.inside`, `Rise.high`): what stood out over it was a black ring round the fire.
 - A high burst's stem starts apart from the cloud, with clean air between them, and comes up to it later; from three ball radii up there is none. It is much slimmer than the ball
