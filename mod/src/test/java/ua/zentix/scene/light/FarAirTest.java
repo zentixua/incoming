@@ -82,9 +82,9 @@ class FarAirTest {
 
     @Test
     void tellsHowThickTheAirIs() {
-        for (double t : new double[]{1, 3, 8}) {
+        for (double t : new double[]{1, 2, 3, 8}) {      // no more is believed than three times
             thick = t; FarAir air = new FarAir(); look(air, 90, -5, 300);
-            assertEquals(1, air.thick() / t, .35, t + " times: " + air.describe());
+            assertEquals(1, air.thick() / Math.min(t, FarAir.THICK), .35, t + " times: " + air.describe());
         }
     }
 

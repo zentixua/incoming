@@ -18,8 +18,9 @@ final class FarAir {
     static final double WORSE = .85;
     /** Seconds in which a reading and what is shown go over to the new; in which the thickness does; in which what was read from under a clear edge gives way to a worse look. */
     static final double SOON = .4, SLOW = 3, FORGETS = 240;
-    /** Of the thickness, for our own: how much the land's own light and dark may pass for air: .15 of its brightness, against air up to some three times ours either way (est.), and the most and least it is believed. */
-    static final double DOUBT = .003, THIN = .3, THICK = 12;
+    /** Of the thickness, for our own: how much the land's own light and dark may pass for air: .15 of its brightness, against air up to some three times ours either way (est.), and the least and most it is believed. Over three times
+     * what is read is the clouds' shadows on the land: Photon's one air read 5 to 12 times ours, by where the eye stood, and dust in it was whiter than the hills beside; BSL's reads 3. */
+    static final double DOUBT = .003, THIN = .3, THICK = 3;
     /** Halves of an octave of distance the land is sorted by, from {@link #NEAR} m on, and the share of the farthest land beyond which a pack may hide the world's end in fog that is no air. */
     static final int STEPS = 18;
     static final double NEAR = 32, EDGE = .5;
