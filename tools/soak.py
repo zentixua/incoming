@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """A dedicated server with the mod under hours of play, and what it holds at equal moments (after a clear and a full collection).
 
-  tools/soak.py run [--hours 4] [--rounds 3] [--players 2] [--seed 1] [--no-nuke] [--keep]
+  tools/soak.py run [--hours 4] [--rounds 3] [--players 2] [--seed 1] [--no-nuke] [--keep] [--dumps 3,7]
   tools/soak.py table <dir>          the table of a run again
 
 One hour is `rounds` rounds of dense play (about seven minutes each, some 250 rounds of munition), a measurement after each, one 15 kt burst in every
 third, the first among them, then a restart of the server. More rounds than three: hours without a restart. Players are whole clients that draw nothing (devtest SoakPlayer) under Xvfb, 2.7 GB each; the server answers /soak (devtest SoakProbe), which also counts the bytes sent and holds a checkerboard of claims.
 Everything lands in mod/run/soak: soak.jsonl, histograms <n>.histo (jcmd GC.class_histogram: compare two for who grew), server.log of each hour.
-Who holds what grew: tools/heap.sh. --keep: the world of the last run goes on.
+Who holds what grew: tools/heap.sh grew, on two of --dumps (the numbers `n` of soak.jsonl). --keep: the world of the last run goes on.
 """
 import argparse
 import fcntl
@@ -365,6 +365,9 @@ class Soak:
         with open(RUN / "soak.jsonl", "a") as f:
             f.write(json.dumps(row) + "\n")
         say(json.dumps(row))
+        if self.n in self.args.dumps:
+            # the server stands still for it, before the next play is measured
+            subprocess.check_call([str(ROOT / "tools/heap.sh"), "dump", str(self.pid()), str(RUN / f"{self.n:02d}.hprof")])
 
     def go(self):
         self.prepare()
@@ -408,6 +411,7 @@ def main():
     a.add_argument("--players", type=int, default=2, choices=[2, 3, 4])
     a.add_argument("--heap", default="4g")
     a.add_argument("--seed", type=int, default=1)
+    a.add_argument("--dumps", type=lambda t: [int(n) for n in t.split(",")], default=[], help="heap dumps at these measurements, by their number")
     a.add_argument("--no-nuke", action="store_true")
     a.add_argument("--keep", action="store_true")
     args = a.parse_args()
