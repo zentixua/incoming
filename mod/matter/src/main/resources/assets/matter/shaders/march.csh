@@ -301,6 +301,8 @@ void main() {
             fl.w = mix(fl.w, max(e, min(fl.w, FULL / (size_ * (1. + .4 * smoothstep(7., 12., size_) * (1. - vast_))))), max(vast_, brown(a)));
             // presentation: thin dust by the eye gathers in its lumps, as much as before in all: spread evenly it was a smooth pale hump among billows
             fl.w = max(fl.w, min(GATHERS / size_, 5. * e) * dusty(a) * (1. - vast_) * (1. - smoothstep(150., 350., s)));
+            // presentation: far off, thin dust against a slope is an even veil: cut into lumps it lay on a dark hill as rags with hard edges
+            k *= 1. - brown(a) * smoothstep(300., 600., s) * (1. - smoothstep(2., 6., (end - s) / size_)) * (1. - smoothstep(1., 3., e * size_));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
             wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
