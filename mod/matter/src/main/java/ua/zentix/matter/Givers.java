@@ -17,7 +17,10 @@ final class Givers {
     /** So long after a source last gave its cloud is told by it, s: a trail's is thin by then; another's stands for minutes. */
     private static final float TRAIL = 60, CLOUD = 600;
 
-    private static final class Giver { float x, y, z, r, begun, given; }
+    /** The ground's height over a front's reach differs from that under its middle by so much of the reach, and by so much at most, m (est.). */
+    private static final float SLOPE = .25f, HILLS = 100;
+
+    private static final class Giver { float x, y, z, r, begun, given, tall; Object front; }
 
     private final List<Giver> asides = new ArrayList<>(), others = new ArrayList<>();
     private float time;
@@ -33,6 +36,15 @@ final class Givers {
     private static float mid(double along, Release s) { return s.shape().kind() == ua.zentix.matter.source.Shape.Kind.COLUMN ? (float) along / 2 : 0; }
 
     /** The wind carries what they gave. */
+    /** The dust a front has lifted so far: a disc round ({@code x}, {@code z}) as wide as its {@code reach}, {@code top} high over the ground at {@code y}. */
+    void front(Object front, float x, float y, float z, float reach, float top) {
+        if (!(reach > 0)) return;
+        Giver g = null; for (Giver o : others) if (o.front == front) g = o;
+        if (g == null) { g = new Giver(); g.front = front; g.x = x; g.z = z; g.begun = time; others.add(g); if (others.size() > MOST) others.removeFirst(); }
+        float hills = Math.min(SLOPE * reach, HILLS); g.y = y - hills; g.tall = top + 2 * hills; g.given = time;
+        g.r = reach + (float) Math.hypot(g.x - x, g.z - z);       // what it lifted first has gone with the wind since
+    }
+
     void pass(float dt, float windX, float windZ) {
         time += dt; asides.removeIf(g -> time - g.given > TRAIL); others.removeIf(g -> time - g.given > CLOUD);
         for (Giver g : asides) { g.x += windX * dt; g.z += windZ * dt; } for (Giver g : others) { g.x += windX * dt; g.z += windZ * dt; }
@@ -51,7 +63,7 @@ final class Givers {
         if (others.isEmpty()) return true;
         float other = Float.MAX_VALUE;
         for (Giver g : others) {
-            other = Math.min(other, off(g, x, y, z, s, t, Math.min(RISES * (time - g.begun), HIGH / GROWS * g.r)));
+            other = Math.min(other, g.front != null ? flat(g, x, y, z, s, t) : off(g, x, y, z, s, t, Math.min(RISES * (time - g.begun), HIGH / GROWS * g.r)));
             if (other == 0) return false;
         }
         for (Giver g : asides) if (off(g, x, y, z, s, t, 0) < other) return true;
@@ -61,6 +73,11 @@ final class Givers {
     /** How far the box is off the cloud of {@code g}, which reaches {@code high} over it. */
     private static float off(Giver g, float x, float y, float z, float s, float t, float high) {
         return Math.max((float) Math.sqrt(square(out(x, g.x, s), Math.max(Math.max(g.y - y - t, y - g.y - high), 0), out(z, g.z, s))) - g.r, 0);
+    }
+
+    /** The same for a front's disc. */
+    private static float flat(Giver g, float x, float y, float z, float s, float t) {
+        float wide = Math.max((float) Math.hypot(out(x, g.x, s), out(z, g.z, s)) - g.r, 0); return (float) Math.hypot(wide, Math.max(Math.max(g.y - y - t, y - g.y - g.tall), 0));
     }
 
     private static float out(float from, float at, float wide) { return Math.max(Math.max(at - from - wide, from - at), 0); }

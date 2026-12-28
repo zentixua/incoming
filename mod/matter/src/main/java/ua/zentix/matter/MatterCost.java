@@ -34,8 +34,8 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     private long lastOwn;
     private final double[] length = new double[RING], works = new double[RING];
     double coarser = CELLS > 0 ? CELLS : 1, last;
-    /** How much coarser than all other matter's the cells of what gives way are for its time on the card ({@link Matter.Event#aside}); whether there is any. */
-    double aside = 1; boolean asides;
+    /** How much coarser than all other matter's the cells of what gives way are for its time on the card ({@link Matter.Event#aside}); its share of the bricks, and how much larger its cells can still get. */
+    double aside = 1; double asides, spare = MOST;
     /** Of the last measured frame, ms, without what the card waited for the render thread. */
     double alone;
     /** Checks: cells this many times the setting's whatever they cost, {@code -Dmatter.cells=1}: what a frame costs with fine ones, and how they look. */
@@ -120,17 +120,20 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
 
     private void weigh(double ms, double step, double frame) {
         if (CELLS > 0) return; if (watch.state() == GpuWatch.State.FLOOR) { coarser = MOST; return; }
-        double[] to = next(coarser, aside, asides, ms, step, frame, around.settings().budget()); coarser = to[0]; aside = to[1];
+        double[] to = next(coarser, aside, asides, spare, ms, step, frame, around.settings().budget()); coarser = to[0]; aside = to[1];
     }
 
     /**
-     * The same where there is matter that gives way ({@code asides}): its cells, {@code aside} times coarser than the others', grow first and come back last. Forty rockets' trails
-     * took the card's time, and the smoke of their strikes, which had bricks enough, was twice as coarse for it.
+     * The same where a share {@code asides} of the bricks is of matter that gives way: its cells, {@code aside} times coarser than the others' and {@code spare} times at most, grow first and
+     * come back last. Forty rockets' trails took the card's time, and the smoke of their strikes, which had bricks enough, was twice as coarse for it. The steps' cost goes by the bricks:
+     * where the others' part is over the budget by itself they do not wait for that, or a strike under one thin trail stood too dear for seconds.
      */
-    static double[] next(double coarser, double aside, boolean asides, double ms, double step, double frame, double budget) {
-        if (!asides) return new double[] {next(coarser, ms, step, frame, budget), Math.max(aside * .96, 1)};
-        double own = next(aside, ms, step, frame, budget), all = next(coarser, ms, step, frame, budget);
-        return all < coarser || own == aside && aside >= MOST ? new double[] {all, aside} : new double[] {coarser, own};
+    static double[] next(double coarser, double aside, double asides, double spare, double ms, double step, double frame, double budget) {
+        double own = next(aside, ms, step, frame, budget), all = next(coarser, ms, step, frame, budget), most = Math.clamp(spare, 1, MOST);
+        if (asides <= 0) return new double[] {all, Math.max(aside * .96, 1)};
+        if (all < coarser) return new double[] {all, aside};
+        double theirs = next(coarser, ms - asides * step, (1 - asides) * step, frame, budget);
+        return new double[] {theirs > coarser ? theirs : aside >= most ? all : coarser, Math.min(own, most)};
     }
 
     void close() { GL15.glDeleteQueries(queries); }

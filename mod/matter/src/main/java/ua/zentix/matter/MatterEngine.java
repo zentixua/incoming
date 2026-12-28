@@ -301,7 +301,10 @@ public final class MatterEngine {
     String giving() { return asides + "/" + Math.round(aside * 100) / 100f + "/" + Math.round(dear * 100) / 100f + " (" + givers + ")"; }
     /** The same for the card's time ({@link MatterCost#aside}). */
     float dear = 1;
-    boolean asides() { return asides > 0; }
+    /** Of all bricks in use, the share of those that give way. */
+    double asides() { return (double) asides / Math.max(grid.slots - grid.freeSlots(), 1); }
+    /** So many times larger they can still be made for the card's time. */
+    double spare() { return COARSEST / aside; }
     float tight(boolean aside) { return aside ? Math.max(tight, 1) * Math.min(this.aside * dear, COARSEST) : tight; }
 
     /** Bricks that give way as soon as new matter asks for their slot ({@link MatterGrid#spare}): as good as free. */
@@ -455,7 +458,7 @@ public final class MatterEngine {
         return dx * dx + dy * dy + dz * dz <= round[3] * round[3] && (round[5] <= 0 || fx * fx + fz * fz >= round[5] * round[5]);
     }
 
-    /** The widest cells a trail's jet is born in, in its radii, while bricks and the card's time are plenty (est.). */
+    /** The widest cells a trail's jet is born in, in its radii (est.); as many times wider as it gives way: a limit that went at once came and went with the load. */
     private static final double JET = .7;
 
     /** Level a source is born in: cells of about a tenth of its size. */
@@ -463,7 +466,7 @@ public final class MatterEngine {
         int l = levelFor(s.x(), s.y(), s.z(), s.aside()); float size = (float) Math.cbrt(s.volume()) * .6f;
         while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= size / 9) l++;
         // a jet wider than its cells keeps its push: born in cells as wide as its half it lost it, and where the cells grow with the distance the trail below ran away from the one above
-        while (s.aside() && aside * dear <= 1 && l > law.finest && MatterGrid.ACROSS[l] > JET * s.shape().radius()) l--;
+        while (s.aside() && l > law.finest && MatterGrid.ACROSS[l] > JET * Math.max(aside * dear, 1) * s.shape().radius()) l--;
         return l;
     }
 
@@ -476,6 +479,10 @@ public final class MatterEngine {
 
     /** Whose matter is where. */
     final Givers givers = new Givers();
+    /** No matter is in the air. */
+    private boolean bare() { return empty || grid.freeSlots() == grid.slots; }
+    /** Whether nothing but what gives way is in the air. */
+    boolean alone() { return bare() || givers.alone(); }
     private boolean aside(int level, int x, int y, int z) { float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16; return givers.aside(x * s, y * t, z * s, s, t); }
 
     /** Bricks of the release met so far; -1: none is under way. */
@@ -684,7 +691,8 @@ public final class MatterEngine {
         double hard = crossed * dt / CROSSES;   // of its own cells: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
-        for (Release r : now) givers.add(r);
+        if (bare()) givers.clear();       // the first matter of a new cloud: what gave the last one is gone, and the origin may have moved since
+        for (Release r : now) givers.add(r); waves.tell(givers, end, blocks);
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
         double[] of = new double[now.size()];
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
@@ -749,7 +757,7 @@ public final class MatterEngine {
     private void later(Runnable rest) { works.later(rest); }
 
     private void room(List<Release> now, int from, boolean again) {
-        if (from == 0 && !again && (empty || grid.freeSlots() == grid.slots)) { empty = false; given = dust = 0; clouds++; lately.clear(); clean(); }
+        if (from == 0 && !again && bare()) { empty = false; given = dust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
             Release s = now.get(i); if (cramped()) { cut = false; placed = 0; } else room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }

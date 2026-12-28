@@ -44,4 +44,17 @@ class GiversTest {
         for (int i = 0; i < 700; i++) of.pass(1, 0, 0);
         assertTrue(of.alone());
     }
+
+    /** Dust a strike's front lifts is the strike's, as wide as the front has run, with a trail nearer to it than the strike's own cloud. */
+    @Test
+    void whatAFrontLiftsDoesNotGiveWay() {
+        Givers of = new Givers(); Object front = new Object(); of.add(ball(0, 2, 4, false));
+        for (int y = 0; y <= 300; y += 10) of.add(ball(80, y, 1, true));
+        assertTrue(of.aside(72, 0, -4, 8, 8));
+        of.front(front, 0, 0, 0, 90, 6);
+        assertFalse(of.aside(72, 0, -4, 8, 8), "under the trail"); assertFalse(of.aside(-88, 0, -4, 8, 8));
+        assertTrue(of.aside(76, 200, -4, 8, 8), "the trail high over it");
+        of.pass(10, 5, 0); of.front(front, 0, 0, 0, 120, 6);
+        assertFalse(of.aside(-118, 0, -4, 8, 8), "the front runs on while the first dust goes with the wind");
+    }
 }

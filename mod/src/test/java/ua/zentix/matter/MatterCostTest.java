@@ -24,12 +24,24 @@ class MatterCostTest {
     /** Trails over a raid: what gives way pays for the card's time first, the strikes' cells stay as they are without it; and are let go before it. */
     @Test
     void whatGivesWayPaysFirst() {
-        double[] c = {1, 1}; for (int i = 0; i < 200; i++) { double step = 3 + 9 / (c[1] * c[1]); c = MatterCost.next(c[0], c[1], true, step, step, 10, 7); assertEquals(1, c[0]); }
+        double[] c = {1, 1}; for (int i = 0; i < 200; i++) { double own = 9 / (c[1] * c[1]), step = 3 + own; c = MatterCost.next(c[0], c[1], own / step, 12, step, step, 10, 7); assertEquals(1, c[0]); }
         assertTrue(3 + 9 / (c[1] * c[1]) <= 7.01 && c[1] < 2, "" + c[1]);
-        c = new double[] {1, 1}; for (int i = 0; i < 200; i++) { double step = 20 / (c[0] * c[0]) + 1 / (c[1] * c[1]); c = MatterCost.next(c[0], c[1], true, step, step, 10, 7); }
-        assertTrue(20 / (c[0] * c[0]) + 1 / 16. <= 7.01 && c[1] == MatterCost.MOST, "a strike too dear by itself: " + c[0]);
-        c = MatterCost.next(2, 4, true, 1, 1, 10, 7); assertTrue(c[0] < 2 && c[1] == 4); c = MatterCost.next(1, 4, true, 1, 1, 10, 7); assertTrue(c[0] == 1 && c[1] < 4);
-        c = MatterCost.next(2, 3, false, 9, 9, 16, 7); assertTrue(c[0] > 2 && c[1] < 3, "nothing gives way");
+        c = new double[] {1, 1}; for (int i = 0; i < 200; i++) { double own = 1 / (c[1] * c[1]), step = 20 / (c[0] * c[0]) + own; c = MatterCost.next(c[0], c[1], own / step, 12, step, step, 10, 7); }
+        assertTrue(20 / (c[0] * c[0]) + 1 / (c[1] * c[1]) <= 7.01, "a strike too dear by itself: " + c[0]);
+        c = MatterCost.next(2, 4, .5, 12, 1, 1, 10, 7); assertTrue(c[0] < 2 && c[1] == 4); c = MatterCost.next(1, 4, .5, 12, 1, 1, 10, 7); assertTrue(c[0] == 1 && c[1] < 4);
+        c = MatterCost.next(2, 3, 0, 12, 9, 9, 16, 7); assertTrue(c[0] > 2 && c[1] < 3, "nothing gives way");
+        c = MatterCost.next(1, 1, .5, 1, 9, 9, 10, 7); assertTrue(c[0] > 1 && c[1] == 1, "it is as coarse as it can be for the bricks already");
+    }
+
+    /** One thin trail beside a strike too dear by itself: the strike's cells come to what they are without it, as fast. */
+    @Test
+    void aThinTrailDoesNotHoldAStrikeBack() {
+        double alone = 1; double[] c = {1, 1};
+        for (int i = 0; i < 12; i++) {
+            double step = 40 / (alone * alone); alone = MatterCost.next(alone, step, step, 40, 7);
+            double own = .3 / (c[1] * c[1]), both = 40 / (c[0] * c[0]) + own; c = MatterCost.next(c[0], c[1], own / both, 12, both, both, 40, 7);
+            assertEquals(alone, c[0], .03 * alone, "window " + i);
+        }
     }
 
     /** A house's smoke over the budget by its picture, which larger cells do not make cheaper: they come back from a burst's first seconds. A raid's steps still get theirs. */
