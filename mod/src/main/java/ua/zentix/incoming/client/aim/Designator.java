@@ -318,6 +318,12 @@ public final class Designator {
         if (isScoping() && !Minecraft.getInstance().options.hideGui) ScopeHud.render(g, pick, raised);
     }
 
+    /** Pixels by which the line over the hotbar stands higher while the binoculars are up ({@link ScopeHud#lift}). */
+    public static int messageLift() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p == null || !isScoping() ? 0 : ScopeHud.lift(ScopeHud.bars, p.hasInfiniteMaterials() || p.isSpectator());
+    }
+
     /** Layers of the game's own HUD that the weapons and the order take the place of. */
     public static boolean covers(ResourceLocation layer) {
         return isScoping() && (layer.equals(VanillaGuiLayers.CROSSHAIR) || layer.equals(VanillaGuiLayers.HOTBAR) || layer.equals(VanillaGuiLayers.EXPERIENCE_BAR)
