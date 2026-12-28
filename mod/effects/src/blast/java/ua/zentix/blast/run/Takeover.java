@@ -15,6 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
@@ -57,6 +58,7 @@ public final class Takeover {
         bus.addListener(EventPriority.HIGHEST, this::before);
         // claims have had their say of blocks and bodies
         bus.addListener(EventPriority.LOWEST, this::detonate);
+        Rays.taker(this);
     }
 
     /** How those it hurts die: the game keeps it to itself, and an exception may go by it. */
@@ -70,8 +72,11 @@ public final class Takeover {
     }
 
     private boolean takes(ExplosionEvent.Detonate e) {
-        Explosion x = e.getExplosion();
-        return e.getLevel() instanceof ServerLevel && x.radius() > 0 && x.getBlockInteraction() != Explosion.BlockInteraction.TRIGGER_BLOCK && !OwnExplosions.is(x) && ours.test(x);
+        return takes(e.getLevel(), e.getExplosion());
+    }
+
+    boolean takes(Level level, Explosion x) {
+        return level instanceof ServerLevel && x.radius() > 0 && x.getBlockInteraction() != Explosion.BlockInteraction.TRIGGER_BLOCK && !OwnExplosions.is(x) && ours.test(x);
     }
 
     private void before(ExplosionEvent.Detonate e) {
