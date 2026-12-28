@@ -112,6 +112,10 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Integer>> FLASH_LAYER = REGISTER.register("flash_layer",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
 
+    /** World of 3.15.2 and earlier: strike fuel that burned when it was saved, as that version wrote it; only read ({@link ua.zentix.incoming.legacy.FuelFire}). */
+    public static final Supplier<AttachmentType<net.minecraft.nbt.CompoundTag>> FUEL_FIRES = REGISTER.register("fuel_fires",
+            () -> AttachmentType.builder(() -> new net.minecraft.nbt.CompoundTag()).serialize(net.minecraft.nbt.CompoundTag.CODEC, t -> !t.isEmpty()).build());
+
     /** Chunk: flash traces on faces — soot and silhouettes ({@link ua.zentix.incoming.nuclear.flash.FlashMarks}); saved with the chunk. */
     public static final Supplier<AttachmentType<ua.zentix.incoming.nuclear.flash.FlashMarks>> FLASH_MARKS = REGISTER.register("flash_marks",
             () -> AttachmentType.builder(() -> ua.zentix.incoming.nuclear.flash.FlashMarks.EMPTY)

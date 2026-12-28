@@ -204,8 +204,9 @@ public final class MatterEngine {
     public boolean vast;
     /** Up to this share of the height of a cloud's middle it is but its stem, and around that lies the dust of its wave (presentation). */
     static final float FOOT = .33f;
-    /** Bodies in it whose skin is still young, the youngest first: middle across, the height up to which it is but a stem, and radius, m, then how it tints the light it scatters, and how young it is, 0 to 1. For the picture alone. */
-    public final float[] skin = new float[3 * 8];
+    /** Bodies in it whose skin is still young, the youngest first: middle across, the height up to which it is but a stem, and radius, m, then how it tints the light it scatters, and how young it is: 2 while its fire shows, from 1 on its tint goes, 0 no longer; last the height of its cap's underside. For the picture alone. */
+    public static final int SKIN = 9;
+    public final float[] skin = new float[3 * SKIN];
     /**
      * Bodies in it of gas so hot that it shines, the hottest first: middle and radius, m; temperature where no air is mixed in yet, K, and its buoyancy there, m/s²; how far its skin has come apart into dark knobs and bright creases, 0 to 1. What is around them has the
      * temperature its own heat gives it by that. Radius 0: none, and none after it. For the picture of a cloud kilometres high ({@link #vast}) alone.
@@ -302,7 +303,9 @@ public final class MatterEngine {
     private static final float SPARED = 3;
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
-    private final float[] roll = new float[32];
+    /** So many of them, the first. */
+    static final int MOVED = 4;
+    private final float[] roll = new float[8 * MOVED];
 
     /** {@link #rolls} of a body that is {@code body} at an age: what it does within half a second. */
     public static void rolls(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float[] to, int at) {
@@ -340,7 +343,7 @@ public final class MatterEngine {
     /** {@code ROLL} of force.csh. */
     private float[] roll() {
         java.util.Arrays.fill(roll, 0);
-        for (int i = 0; i < Math.min(rolls.length / 4, 4); i++) { System.arraycopy(whole, 5 * i, roll, 8 * i, 4); System.arraycopy(rolls, 4 * i, roll, 8 * i + 4, 4); }
+        for (int i = 0; i < Math.min(rolls.length / 4, MOVED); i++) { System.arraycopy(whole, 5 * i, roll, 8 * i, 4); System.arraycopy(rolls, 4 * i, roll, 8 * i + 4, 4); }
         return roll;
     }
 

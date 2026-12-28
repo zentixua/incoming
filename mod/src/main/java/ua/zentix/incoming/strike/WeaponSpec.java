@@ -918,7 +918,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * Launcher standoff without nearby shooter at {@code x}, blocks. Guided weapons cover same time, growing with
      * cruise. Unguided rack rocket (Grad) scales launch rail exit speed (spec cruise is launch rail exit speed):
      * place rack at its trajectory range for rack angle/speed ({@link #reach}), in same proportion to game
-     * standoff; at 1, real 683 m/s launch rail exit, like 9M22U at ~20 km.
+     * standoff; at 1, real 680 m/s launch rail exit, like 9M22U at ~20 km.
      */
     public double standoff(double x) {
         if (x == 0) return route.gameStandoff();
@@ -1077,11 +1077,11 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     public static final Article.Turbofan BOMBER_TURBOFANS = new Article.Turbofan(4, 77_000, 135, 570, 0.25);
 
     /**
-     * Grad 9M22U motor: burn time, impulse, and propellant are unpublished. (est.) 20 kg propellant (66.6 → 46.6
-     * kg; modern replacement EDePro G-2000 uses 27 kg composite, 62.5 kN·s over 2.7 s), exhaust 2000 m/s (690 m/s
-     * burnout per Tsiolkovsky requires at least 1930; double-base 200–230 s), burn 1.9 s (1.5–2.5), giving 21 kN.
+     * Grad 9M22U motor: 20.45 kg of double-base propellant, 39.7 kN·s in 2.0 s (EDePro, "MLRS G-2000 122mm" data sheet,
+     * column 9M22U/M-21OF, https://www.edepro.com/pdf/G_2000_datasheet-1.pdf; the same mass and impulse in Yugoimport's
+     * "122 mm, GRAD 20 km GPS guidance"): 19.85 kN, exhaust 1941 m/s.
      */
-    public static final Article.SolidMotor ROCKET_MOTOR = new Article.SolidMotor(20 / 1.9 * 2000, 2000, 1.9, 0);
+    public static final Article.SolidMotor ROCKET_MOTOR = new Article.SolidMotor(39_700 / 2.0, 39_700 / 20.45, 2, 0);
 
     /**
      * Lancet-3: electric two-blade pusher motor; power is unpublished. (est.) drag at 110 km/h ~0.5 kW, shaft
@@ -1204,12 +1204,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     /**
      * Grad 9M22U: 66.6 kg, 2.87 m, 122 mm, range 5–20.38 km, ~690 m/s (Wikipedia “BM-21 Grad”); motor {@link
      * #ROCKET_MOTOR}. Subsonic CdA (est.) 0.0034 m² (C<sub>d</sub> 0.29); with {@link Article#machFactor} curve,
-     * maximum range 20.4 km at 53°, burnout 683 m/s, flight 77 s, apogee 7.2 km, impact 337 m/s at 62° ({@code
-     * WeaponSpecTest}). Warhead 18.4 kg, including 6.4 kg explosive (Wikipedia, Russian “Grad (MLRS)”); TNT
+     * maximum range 20.1 km at 53°, burnout 680 m/s, flight 76 s, apogee 7.0 km, impact 335 m/s at 62° ({@code
+     * WeaponSpecTest}; the motor's data sheet: 20 km, 690.6 m/s, 76 s, 7.1 km). Warhead 18.4 kg, including 6.4 kg explosive (Wikipedia, Russian “Grad (MLRS)”); TNT
      * equals explosive mass (as before), casing 12 kg, Ø 122 mm caliber.
      */
-    static final Article ROCKET_ARTICLE = new Article(46.6, 66.6, 2.87, 0.122, 0.122, 0.0034, null, ROCKET_MOTOR,
-            new Article.Envelope(683, 683, 0), new Article.Impact(337, 62), new Article.Charge(6.4, 6.4, 12, 0.122, CONTACT_FUZE, ROCKET_NOSE, true), 0, null);
+    static final Article ROCKET_ARTICLE = new Article(46.15, 66.6, 2.87, 0.122, 0.122, 0.0034, null, ROCKET_MOTOR,
+            new Article.Envelope(680, 680, 0), new Article.Impact(335, 62), new Article.Charge(6.4, 6.4, 12, 0.122, CONTACT_FUZE, ROCKET_NOSE, true), 0, null);
 
     /**
      * Lancet-3: 12 kg, warhead 3 kg, 80–110 km/h, dive up to ~300 km/h from 600–800 m (Wikipedia “ZALA Lancet”,

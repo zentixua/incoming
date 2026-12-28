@@ -20,7 +20,7 @@ layout(binding = 10) uniform sampler3D FLOWN;
 layout(binding = 5) uniform sampler3D C0;
 layout(binding = 6) uniform sampler3D C1;
 layout(binding = 7) uniform sampler3D Q1;
-struct Ball { vec4 p, c; };                 // place and radius; brightness, and the share of it that never leaves the smoke round it
+struct Ball { vec4 p, c; };                 // place and radius; brightness, and the share of it that never leaves the smoke round it, and 128 times how far it is a core within a rolled cap, 1 to 2 how far that has gone out (MatterPicture.Ball.core)
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
 layout(binding = 3) uniform sampler3D OPEN;                  // near the eye, a texel a block, wrapped: green, the light lamps leave there (composite.csh)
@@ -126,6 +126,10 @@ vec3 lamps(vec3 p, int L) {
 const float ROUND_ = .8;                     // presentation: of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too. By count it is a third (ground of albedo .3 over half of what a wall sees, and the glowing air); by that the wave stood by night as a black slab on the bright ground
 const float BALLLIT = .28;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
 const float PASSED = .7;                    // presentation: what a node by great cells takes of its neighbours' fire light: it spreads over a node or two
+// presentation: the light of a core within a rolled cap falls to the eye evenly, from NEAR to none at SPENT of its radii, after it is held back. Held back to its fourth root and cut off where the cloud's own smoke ends it lay
+// by night as an even orange cone under the cap with a level edge across the stem, as a lampshade.
+// Down the stem, whose middle is hot gas, it goes farther (SEEPS: of the depth on its way): in the shade of the first thick layer it ended along a level line.
+const float NEAR = .3, SPENT = 3.4, SEEPS = .15;
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
@@ -187,16 +191,18 @@ void main() {
         float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
         low = exp(-.42 * down) * exp(-.42 * under); pale = 1.;
         }
-        vec3 beyond = vec3(0);
+        vec3 beyond = vec3(0), heart = vec3(0);
         for (int i = 0; i < min(nBall.x, 64); i++) {
             vec3 e = ball[i].p.xyz - own; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
-            float off = smoothstep(1.5, 3., r / R), left = 1. - ball[i].c.w, great_ = DARK == 1 ? smoothstep(40., 100., R) : 0., wall = great_ * max(off, 1. - smoothstep(0., .5, ball[i].c.w));       // the cloud's own smoke is lit from within; a house on fire under it is no great ball
-            if (r < R) w = 1. - .5 * r / R; else w *= 1. - ball[i].c.w * off;      // MatterPicture.Ball.leaves
-            if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * max(w, wall * u * u * left) < 2e-3) continue;
+            float kept = mod(ball[i].c.w, 2.), dies = floor(ball[i].c.w * .5) / 64., core = min(dies, 1.), off = smoothstep(1.5, 3., r / R), left = 1. - kept, great_ = DARK == 1 ? smoothstep(40., 100., R) : 0., wall = great_ * max(off, 1. - smoothstep(0., .5, kept));       // the cloud's own smoke is lit from within; a house on fire under it is no great ball
+            if (r < R) w = 1. - .5 * r / R; float all_ = w, near = core * min(2. - dies, 1.) * (1. - smoothstep(NEAR, SPENT, r / R)), was = 1. - core; if (r >= R) w *= 1. - kept * off;      // MatterPicture.Ball.leaves
+            if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * max(max(w, near), wall * u * u * left) < 2e-3) continue;
             // and as far as to the ball, by great clouds: with an end for small cells the near dust was lit through a kilometre of it, up to a straight edge
-            float through = exp(-.42 * depth(own, e / max(r, 1e-3), L, 4, great_ > 0. ? TOP + 1 : 5, max(r - R, 0.)));
+            float deep = -.42 * depth(own, e / max(r, 1e-3), L, 4, great_ > 0. ? TOP + 1 : 5, max(r - R, 0.)), through = exp(deep);
             // thick dust round a great burst is a wall to it, not a ball lit on one side: as much falls on it as on the ground there (`nukeBallFalloff`), and of what leaves the cloud alone
-            glow += ball[i].c.rgb * w * (1. - wall) * through; beyond += ball[i].c.rgb * u * u * left * wall * (through + ROUND_ * sky);
+            glow += ball[i].c.rgb * w * (1. - wall) * through * was * was * was * was; beyond += ball[i].c.rgb * u * u * left * wall * (through + ROUND_ * sky);
+            // a core: held back by itself, then its fall. Held back with the rest, that fall would put out a lamp or a house on fire beside it; the ball it was goes as the fourth power, so evenly once held back
+            if (near > 0.) { vec3 to_ = ball[i].c.rgb * all_ * exp(deep * mix(1., SEEPS, smoothstep(.55, .9, e.y / max(r, 1e-3)))); heart += to_ * near * pow(max(max(to_.r, max(to_.g, to_.b)) / FIRELIT, 1.), -.75); }
         }
         if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(own, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
         // by a great burst it is what the matter gives back that is held back, not what falls on it: the ground there is as bright as its light, and dark dust beside it stood black before the ball
@@ -205,6 +211,7 @@ void main() {
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
+        glow += heart;
         lit = max(beyond.x, max(beyond.y, beyond.z)) * gives; if (lit > BALLLIT) beyond *= pow(lit / BALLLIT, -.6); glow += beyond;
         // a ray to a fire's middle ends at the first dense cell, and held back so the light is even up to there: in a hollow of a great cloud it stood as a patch
         // cut off along the nodes. Smoke hands light on from grain to grain: a node takes part of what its neighbours had a step before

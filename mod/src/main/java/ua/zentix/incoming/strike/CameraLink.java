@@ -27,8 +27,13 @@ import java.util.UUID;
  * @param projectile projectile viewed from
  * @param look camera direction, unit vector
  * @param tick game time when view arrived
+ * @param boarded game time of the first view from this projectile
+ * @param waiting last view from a projectile the camera went over to before {@link #ABOARD} was up: the client's next view boards it
+ *                then; until that it guides nothing, but its operator may give it a new target by what it sees ({@link #aims})
  */
-public record CameraLink(UUID projectile, Vec3 look, long tick) {
+public record CameraLink(UUID projectile, Vec3 look, long tick, long boarded, Optional<CameraLink> waiting) {
+    /** The camera stays aboard at least this many ticks: a client that named another projectile every tick would guide them all. */
+    static final int ABOARD = 10;
     /** View persists this many ticks after packet: client sends every tick; margin covers network delay. */
     private static final int FRESH = 10;
     /**
@@ -44,12 +49,20 @@ public record CameraLink(UUID projectile, Vec3 look, long tick) {
      */
     public static final double REACH = 1024;
 
+    public CameraLink(UUID projectile, Vec3 look, long tick, long boarded) {
+        this(projectile, look, tick, boarded, Optional.empty());
+    }
+
     /** View from {@code player}'s client: accepted if projectile belongs to them and is in their world. */
     public static void receive(ServerPlayer player, UUID projectile, float yaw, float pitch) {
         if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
         if (!(player.serverLevel().getEntity(projectile) instanceof StrikeProjectile p) || !player.getUUID().equals(p.ownerId())) return;
-        player.setData(ModAttachments.CAMERA_LINK, Optional.of(new CameraLink(projectile, Vec3.directionFromRotation(pitch, yaw),
-                player.serverLevel().getGameTime())));
+        long now = player.serverLevel().getGameTime();
+        CameraLink had = player.getData(ModAttachments.CAMERA_LINK).orElse(null);
+        boolean same = had != null && had.projectile.equals(projectile);
+        CameraLink view = new CameraLink(projectile, Vec3.directionFromRotation(pitch, yaw), now, same ? had.boarded : now);
+        if (had != null && !same && now - had.boarded < ABOARD) view = new CameraLink(had.projectile, had.look, had.tick, had.boarded, Optional.of(view));
+        player.setData(ModAttachments.CAMERA_LINK, Optional.of(view));
     }
 
     /**
@@ -57,8 +70,12 @@ public record CameraLink(UUID projectile, Vec3 look, long tick) {
      * ticks.
      */
     public static Optional<CameraLink> current(ServerPlayer player) {
+        return fresh(player, player.getData(ModAttachments.CAMERA_LINK));
+    }
+
+    private static Optional<CameraLink> fresh(ServerPlayer player, Optional<CameraLink> view) {
         long now = player.serverLevel().getGameTime();
-        return player.getData(ModAttachments.CAMERA_LINK).filter(v -> now - v.tick <= FRESH);
+        return view.filter(v -> now - v.tick <= FRESH);
     }
 
     /** Point {@code at} is in this view's frame from projectile {@code eye} and within {@link #REACH}. */
@@ -84,8 +101,20 @@ public record CameraLink(UUID projectile, Vec3 look, long tick) {
      * StrikeProjectile, Target, Vec3)}).
      */
     public static boolean holds(ServerPlayer operator, StrikeProjectile p, Target subject, Vec3 at) {
+        return holds(current(operator), operator, p, subject, at);
+    }
+
+    /**
+     * {@link #holds} for one order to {@code p}, a new target: the {@link #waiting} view counts too, since the operator already looks
+     * through it. An order gives one place, it does not follow; how often orders come is limited on its own ({@link ServerActions#retarget}).
+     */
+    public static boolean aims(ServerPlayer operator, StrikeProjectile p, Target subject, Vec3 at) {
+        return holds(operator, p, subject, at)
+                || holds(fresh(operator, operator.getData(ModAttachments.CAMERA_LINK).flatMap(CameraLink::waiting)), operator, p, subject, at);
+    }
+
+    private static boolean holds(Optional<CameraLink> view, ServerPlayer operator, StrikeProjectile p, Target subject, Vec3 at) {
         ServerLevel level = operator.serverLevel();
-        Optional<CameraLink> view = current(operator);
         Vec3 eye = p.getEyePosition();
         if (view.isEmpty() || !view.get().projectile.equals(p.getUUID()) || !view.get().frames(eye, at)) return false;
         if (!Sight.within(operator, at)) return false;

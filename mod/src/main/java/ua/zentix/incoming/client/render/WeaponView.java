@@ -100,7 +100,7 @@ public final class WeaponView {
             // presentation: charcoal paint disappears on the dark panel, so the panel's lamp is stronger for it
             float lamp = weapon == WeaponType.DRONE || weapon == WeaponType.BUNKER ? 1.7f : 1.1f;
             RenderSystem.setShaderColor(lamp, lamp, lamp, 1);
-            parts(pose, new WeaponModels.Buffers().into(g.bufferSource(), LightTexture.FULL_BRIGHT));
+            parts(pose, (mesh, at, coarse, alpha) -> mesh.drawPlain(at, g.bufferSource(), LightTexture.FULL_BRIGHT, alpha, coarse));
             g.flush();
             RenderSystem.setShaderColor(1, 1, 1, 1);
             Lighting.setupFor3DItems();

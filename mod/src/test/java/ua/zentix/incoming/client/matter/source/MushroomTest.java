@@ -69,7 +69,7 @@ class MushroomTest {
     /** Dust far away is lit by what comes out of the cloud, not by the core inside it: at night, to an eye that adapts to the same light, it got brighter from 5 s to 9 s beside a cloud that had gone dark. */
     @Test
     void theCoreInsideTheCloudLightsNoFarDust() {
-        var cap = Mushroom.cap(15, 0, true, 1, 1, 0, 0); double[] light = new double[8]; double last = 1e9;
+        var cap = Mushroom.cap(15, 0, true, 1, 1, 0, 0); double[] light = new double[9]; double last = 1e9;
         for (double t = 3; t <= 16; t++) {
             var s = ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 0, true); Mushroom.shine(s, 15, true, cap.apply(t), 1, light); double[] skin = new double[4]; ua.zentix.incoming.nuclear.model.FlashLight.source(s, 15, true, skin);
             double away = 1500, dark = 1 / 1200., seen = light[4] * (1 - light[7]) * Math.pow(light[3] / away, 2) / (dark + skin[3] * ua.zentix.incoming.nuclear.model.FlashLight.dilution(s.capR(), away));
@@ -127,7 +127,7 @@ class MushroomTest {
 
     @Test
     void skinIsDarkWhileTheCapIsABallAndPaleOnceItHasRolledUp() {
-        var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 1;
+        var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 2; // 2 while the fire shows, 1 once it is out, 0 when paled
         for (double t = 1; t <= 60; t += .5) {
             float[] skin = Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 160, false), 15, false, cap.apply(t), false);
             assertEquals(cap.apply(t).radius(), skin[3], .4 * skin[3], "no wider than the cap, or the smoke beside it is burnt too"); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];

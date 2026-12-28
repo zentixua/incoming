@@ -249,6 +249,16 @@ public final class ScarQueue {
 
     private record Parked(int detonation, RuinPlan plan) {}
 
+    /** The detonation's data are forgotten: its parked plans would keep them, and be applied apart from their neighbours'. Planned again when the chunk can take them. */
+    void dropParked(int detonation) {
+        parked.values().removeIf(p -> p.detonation == detonation);
+    }
+
+    /** For tests: a finished plan of the chunk waits for its neighbours. */
+    void parkForTest(int detonation, long chunk, RuinPlan plan) {
+        parked.put(chunk, new Parked(detonation, plan));
+    }
+
     private final Long2ObjectOpenHashMap<Job> jobs = new Long2ObjectOpenHashMap<>();
     /** Chunks under live neighbor tickets (holder square ± {@link RuinPlanner#REACH}): ticket count. */
     private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap underHold = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
@@ -787,6 +797,12 @@ public final class ScarQueue {
         lookAheadLater(job);
     }
 
+    /** The chunk still has a job for the detonation's ruins; one whose work threw has none. */
+    boolean queued(long chunk, Detonation d) {
+        Job job = jobs.get(chunk);
+        return job != null && job.events.stream().anyMatch(e -> e.id() == d.id());
+    }
+
     /** Precheck chunk ({@link #lookAhead}) before current detonation's wave, once per detonation. */
     private void lookAheadLater(Job job) {
         int id = job.events.get(job.event).id();
@@ -1272,6 +1288,10 @@ public final class ScarQueue {
                 jobs.remove(job.chunk);
                 logs.remove(job.chunk);
                 release(level, job);
+                // its window waits for no plan now, else its snapshots and its neighbours' old blocks stay with the detonation
+                leaveAssembly(level, job.chunk);
+                RuinContext ctx = job.event < job.events.size() ? NuclearWorld.get(level).ruinsIfKept(job.events.get(job.event).id()) : null;
+                if (ctx != null) ctx.abandonWindow(job.chunk);
             } finally {
                 long took = result == LOOKED ? clock.spent(c0) : clock.end(c0);
                 inspected++;
@@ -1548,7 +1568,8 @@ public final class ScarQueue {
     }
 
     /**
-     * Chunk awaits neighbors (or own full loading): retry {@link #NEIGHBOUR_RETRY}. Fully
+     * Chunk awaits neighbors (or own full loading): retry {@link #NEIGHBOUR_RETRY}; the wait is no use of the detonation's
+     * context ({@link RuinContext#used}: at the world's edge it may last for hours, and the context would stay with it). Fully
      * loaded edge requests neighbor ticket of {@code radius} (0 none); under external live ticket takes
      * none, already in loaded square, own ticket would spread loading.
      */
@@ -1657,13 +1678,21 @@ public final class ScarQueue {
         ChunkPos pos = new ChunkPos(job.chunk);
         LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
         Detonation d = job.events.get(job.event);
+        RuinContext kept = NuclearWorld.get(level).ruinsIfKept(d.id());
+        long used = kept == null ? now : kept.used;
         RuinContext ctx = NuclearWorld.get(level).ruins(level, d, now);
         boolean ready = hasPlan(d.id(), job.chunk), background = background(ctx, job.chunk);
         if (chunk == null) {
-            // below full loading (view edge): ruin when full
+            // below full loading (view edge): ruin when full. Its finished plan waits here, not among the detonation's tasks: a view's
+            // edge of them, left while the player stands still, took every place, and the settlement never came to its end
+            if (!ready && ctx.done(job.chunk)) {
+                RuinPlan plan = ctx.collect(pos);
+                if (plan != null) parked.put(job.chunk, new Parked(d.id(), plan));
+            }
             leaveAssembly(level, job.chunk);
             waited(job, NukeDiag.Wait.BELOW_FULL);
             waitNeighbours(level, job, now, 0);
+            ctx.used = used;
             return LOOKED;
         }
         if (!ready && !background && !NuclearTickets.neighbourhoodLoaded(level, pos, RuinPlanner.REACH)) {
@@ -1671,6 +1700,8 @@ public final class ScarQueue {
             leaveAssembly(level, job.chunk);
             waited(job, NukeDiag.Wait.SERVER_PLAN);
             waitNeighbours(level, job, now, RuinPlanner.REACH);
+            // a new context would not know that the background cannot plan it, and try again
+            if (!ctx.failed(job.chunk)) ctx.used = used;
             return LOOKED;
         }
         job.waitsNeighbours = false;
@@ -1754,6 +1785,8 @@ public final class ScarQueue {
         if (r == WAIT) {
             waited(job, waitRadius > 1 ? NukeDiag.Wait.PLAN_R2 : NukeDiag.Wait.PLAN_R1);
             waitNeighbours(level, job, now, waitRadius);
+            // a finished plan that only waits asks nothing of the context
+            if (ready) ctx.used = used;
             return PLANNED_WAITS;
         }
         if (NukeDiag.ON) diagRuined(level, job, pos, Math.max(0, now - job.wave), seen);
