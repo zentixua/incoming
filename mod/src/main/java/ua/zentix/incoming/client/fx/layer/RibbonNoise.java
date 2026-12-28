@@ -230,11 +230,12 @@ public final class RibbonNoise {
         n /= kept;
         here /= kept;
         detail /= kept;
-        sparse *= 1 - near / kept;
+        near /= kept;
+        sparse *= 1 - near;
         var /= kept * kept;
         varHere /= kept * kept;
-        double k4 = Math.pow(kept, 4), toward = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / k4 / (var * var)) - 1),
-                at = 1 + detail * (clump(here / Math.sqrt(varHere), sparse, cumHere / k4 / (varHere * varHere)) - 1);
+        double k4 = Math.pow(kept, 4), toward = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / k4 / (var * var), near) - 1),
+                at = 1 + detail * (clump(here / Math.sqrt(varHere), sparse, cumHere / k4 / (varHere * varHere), near) - 1);
         return new double[]{toward, toward - at};
     }
 
@@ -267,9 +268,10 @@ public final class RibbonNoise {
         n /= kept;
         w /= kept;
         detail /= kept;
-        sparse *= 1 - near / kept;
+        near /= kept;
+        sparse *= 1 - near;
         var /= kept * kept;
-        out[0] = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / Math.pow(kept, 4) / (var * var)) - 1);
+        out[0] = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / Math.pow(kept, 4) / (var * var), near) - 1);
         out[1] = w;
     }
 
@@ -407,7 +409,7 @@ public final class RibbonNoise {
 
     /** Clump factor g of the depth at standardized noise z ((n − ½)/σ_n) and break-up s (mean 1 over a normal noise). */
     public static double clump(double z, double s) {
-        return clump(z, s, 0);
+        return clump(z, s, 0, 0);
     }
 
     /**
@@ -415,10 +417,16 @@ public final class RibbonNoise {
      * ({@link #valueCumulant} over the variance squared). The lattice turned off the strip's axes ({@link #TURN}) samples the
      * noise on its lattice planes too, where it is a few lattice values (one at a lattice point, kurtosis −1.2) and clips less
      * than a normal noise: normalized as normal, a torn trail kept 91-93 % of its matter ({@code RibbonNoiseTest}).
+     * {@code whole}: {@link #whole}'s share; there a gap the noise tears in an unbroken trail once in five hundred places (z under −2.9) fills in too.
      */
-    public static double clump(double z, double s, double kurtosis) {
+    static double clump(double z, double s, double kurtosis, double whole) {
         double c = CONTRAST + CONTRAST_AGE * s, mu = 1 - SHIFT * s;
-        return Math.max(0, mu + c * z) / mean(mu, c, kurtosis);
+        return full(mu + c * z, whole) / mean(mu, c, kurtosis);
+    }
+
+    /** A clump's matter, never less than nothing; {@code whole} 1: a fifth of the even trail's where the noise would leave none ({@code fx.fsh} {@code ribbonFull}). */
+    private static double full(double x, double whole) {
+        return 0.5 * (x + Math.sqrt(x * x + 0.16 * whole * whole));
     }
 
     /**

@@ -241,6 +241,11 @@ float ribbonWhole(float cells) {
     return cells > 0.0 ? 1.0 - smoothstep(0.008, 0.03, cells) : 0.0;
 }
 
+// A clump's matter, never less than nothing; whole — ribbonWhole's share: there a rare gap of an unbroken trail fills in too (RibbonNoise.full)
+float ribbonFull(float x, float whole) {
+    return 0.5 * (x + sqrt(x * x + 0.16 * whole * whole));
+}
+
 // the noise lattice turned against the strip's axes by RibbonNoise.TURN (cos, sin): sampled along the axis, an axis-aligned
 // value-noise lattice repeats once a cell (lumps strung at one period)
 const vec2 RIBBON_TURN = vec2(0.87758256, 0.47942554);
@@ -323,7 +328,8 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     n /= kept;
     w /= kept;
     detail /= kept;
-    sparse *= 1.0 - near / kept;
+    near /= kept;
+    sparse *= 1.0 - near;
     float kurt = cum / (spread * spread);
     spread = sqrt(spread) / kept;
     float yw = y + RIBBON_WOBBLE * 2.0 * (w - 0.5);
@@ -331,7 +337,7 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     float profile = exp(-0.5 * yw * yw) * e * e * (3.0 - 2.0 * e);
     float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse;
     // the clumps where the first octave resolves; their mean, 1, where it is finer than the pixel
-    float clump = max(0.0, mu + k * n / spread) / ribbonClumpMean(mu, k, kurt);
+    float clump = ribbonFull(mu + k * n / spread, near) / ribbonClumpMean(mu, k, kurt);
     return 1.0 - exp(-tau * profile * mix(1.0, clump, detail));
 }
 
@@ -380,13 +386,14 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
     n /= kept;
     here /= kept;
     detail /= kept;
-    sparse *= 1.0 - near / kept;
+    near /= kept;
+    sparse *= 1.0 - near;
     float kurt = cum / (spread * spread), kurtHere = cumHere / (spreadHere * spreadHere);
     spread = sqrt(spread) / kept;
     spreadHere = sqrt(spreadHere) / kept;
     float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse;
-    float toward = mix(1.0, max(0.0, mu + k * n / spread) / ribbonClumpMean(mu, k, kurt), detail);
-    float at = mix(1.0, max(0.0, mu + k * here / spreadHere) / ribbonClumpMean(mu, k, kurtHere), detail);
+    float toward = mix(1.0, ribbonFull(mu + k * n / spread, near) / ribbonClumpMean(mu, k, kurt), detail);
+    float at = mix(1.0, ribbonFull(mu + k * here / spreadHere, near) / ribbonClumpMean(mu, k, kurtHere), detail);
     return vec2(toward, toward - at);
 }
 
