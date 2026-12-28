@@ -7,18 +7,18 @@ const int LOBES = 12; const float LOBED = .2;       // over the ball, none on it
 // a lobed ball in the time it needs to rise by its radius, and with the ring's own wind alone it did not take the shape. None under it: they filled the neck.
 const float UNEVEN = .4, BULGES = .5;
 // The great lobes of a burning ball go as it cools, and a grown cap without any was as if cut along a smooth line: its edge is one cell thick, so the knobs drawn below the cell stand out by no more than that.
-// So SMALL of them then, each some half of the radius wide, five cells; SMALLED: how far they stand out (est., by film of Fizeau at 13 to 23 s: at .13 and a push of .5 the line stayed smooth).
+// So SMALL of them then, each some half of the radius wide, three to five cells; SMALLED: how far they stand out (est., by film of Fizeau at 13 to 23 s: at .13 and a push of .5 the line stayed smooth).
 const int SMALL = 60; const float SMALLED = .2, SMALL_UNEVEN = .25, SMALL_BULGES = 1.3;     // more alike than the great ones, or one at the side was drawn out into a point with scraps flying off it, and pushed harder: they are to stand out of one cell's edge
 // The middle of one: even over the ball, then a little uneven.
 vec3 lobed(int k, float turn, float all) { float l = float(k), y = clamp(1. - (2. * l + 1.) / all + .48 / all * sin(5.1 * l + turn), -1., 1.), a = 2.39996 * l + .5 * sqrt(float(LOBES) / all) * sin(7.3 * l + turn) + turn; return vec3(sqrt(1. - y * y) * vec2(cos(a), sin(a)), y).xzy; }
 vec3 lobed(int k, float turn) { return lobed(k, turn, float(LOBES)); }
 float lobe(vec3 n, float turn, int all, float crown, float uneven) {     // crown: how much shallower they are over its top
-    float best = -1., second = -1., strong = 1., wide = float(LOBES) / float(all);
+    if (n.y <= (all == SMALL ? -.2 : -.35)) return 0.; float best = -1., second = -1., strong = 1., wide = float(LOBES) / float(all);
     for (int k = 0; k < all; k++) {
         float l = float(k), near = dot(n, lobed(k, turn, float(all))) - .025 * wide * (1. + sin(3.7 * l + turn)); if (near > best) { second = best; best = near; strong = uneven * sin(2.9 * l + turn); } else second = max(second, near);
     }
     float up = clamp(1. - (1. - best) * 10. / wide, -1., 1.); if (up > 0.) up *= 1. + strong * smoothstep(0., .04 * wide, best - second); else up *= all == SMALL ? 1. - smoothstep(.3, .75, n.y) : 1. - .8 * smoothstep(.4, .85, n.y); if (up > 0.) up *= 1. - crown * smoothstep(.55, .9, n.y);
-    // As strong as each other where two meet; no creases of the small ones over the top, or the crown was cleft; none on the lower side, which is drawn in under it: a lobe pushed out there hung beside the stem as a hook.
+    // As strong as each other where two meet; no creases of the small ones over the top, or the crown was cleft; they go out below the middle, for the lower side is drawn in under it: a lobe pushed out there hung beside the stem as a hook.
     return up * (all == SMALL ? smoothstep(-.2, .3, n.y) : smoothstep(-.35, .2, n.y));
 }
 // How far cloud i stands out there, in LOBED of its radius, and how hard it is pushed out.

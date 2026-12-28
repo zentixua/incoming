@@ -23,7 +23,7 @@ paths:
     neighbour is built from it. `SETTLE` later a shown section is compared with the world (`differs`: blocks at its sides, light, biomes) and drawn
     again where it is not the same: the twin's light is that of one chunk alone (`CopyLight`).
   - A held section goes when a block beside it changes after its chunk came (`outdated`; single blocks by `BlockChangedMixin`), else its picture has a hole there.
-  - The server's memory of what was sent is of one `BuildsAhead`: a new renderer, world or dimension says it again.
+  - The server's memory of what was sent is of one `BuildsAhead`: a new renderer, world or dimension says it again (answered at once, then at most every `ANEW` ticks).
   - See-through sections and those with model data of block entities are not held: they are built when they come.
   - The server's lag stretches the wave's way: twins are dropped by the last chunk that came, not by the wave's time alone.
   - A kept section holds memory outside the heap. The renderer's threads end their tasks while they stop, so the store is emptied after that (`SectionsAhead.end`).

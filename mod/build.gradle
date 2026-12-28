@@ -24,7 +24,8 @@ base { archivesName = mod_id }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 // Other mods the runs have beside ours: development dependencies from Modrinth (project:version), never in the jar.
-// INCOMING_BESIDE=sodium,iris,…: which of them a client gets (names of this map, or project:version of any other mod)
+// INCOMING_BESIDE=sodium,iris,…: which of them a client gets (names of this map, or project:version of any other mod).
+// A mod that is not on Modrinth is named with its group, from a maven of `repositories`
 ext.otherMods = [
     create: "create:${create_version}",
     sable: 'sable:2.0.6+mc1.21.1',
@@ -42,6 +43,10 @@ ext.otherMods = [
     lambdynamiclights: 'lambdynamiclights:bOIG2u1l',
     vista: 'vista_tv:WphbaJfQ', // 5.6.9
     moonlight: 'moonlight:yBea1yLM', // 3.8.3
+    ftbchunks: 'dev.ftb.mods:ftb-chunks-neoforge:2101.1.25', // and the three mods it needs
+    ftbteams: 'dev.ftb.mods:ftb-teams-neoforge:2101.1.12',
+    ftblibrary: 'dev.ftb.mods:ftb-library-neoforge:2101.1.41',
+    architectury: 'dev.architectury:architectury-neoforge:13.0.11',
 ]
 
 // The libraries (settings.gradle, docs/design/modules.md): Incoming uses them, never the other way
@@ -153,8 +158,12 @@ def sandboxProjects = sandboxModNames.findAll { it != 'incoming' }.collect {
     evaluationDependsOn(":$it")
 }
 def scenarioDir = project.findProperty('scenarioDir') ?: (sandbox ? 'run/sandbox' : 'run/scenario')
+// -PwithFtbChunks: FTB Chunks beside the mod in the GameTests (gametest/FtbChunksGameTests) and in runServer
+def claimMods = project.hasProperty('withFtbChunks') ? ['ftbchunks', 'ftbteams', 'ftblibrary', 'architectury'] : []
 def runMods = { String run ->
-    if (run in ['gametest', 'scenario-sweep', 'scenario-record']) return withMods + (project.hasProperty('withLithium') ? ['lithium'] : [])
+    if (run == 'server') return withMods + claimMods + ['spark']
+    if (run in ['gametest', 'scenario-sweep', 'scenario-record'])
+        return withMods + (project.hasProperty('withLithium') ? ['lithium'] : []) + (run == 'gametest' ? claimMods : [])
     if (run == 'scenario') return (sandbox ? [] : withMods) + beside + ['spark']
     return (run == 'client' && beside ? beside : withMods) + ['spark']
 }
@@ -369,7 +378,8 @@ dependencies {
     // LOD Server Support (MIT): only for compilation — far terrain from the server through its client API
     // (client/map/LssTerrain)
     compileOnly "maven.modrinth:lod-server-support:${lss_version}"
-    // Sodium: only for compilation (mixin/sodium, client/sodium): its classes lie in a jar inside the published one
+    // Sodium: only for compilation (mixin/sodium, client/sodium): its classes lie in a jar inside the published one; unit tests write a mesh through
+    // its interface into a stand-in buffer
     compileOnly files(layout.buildDirectory.file('sodium/sodium.jar')) { builtBy 'sodiumClasses' }
     testImplementation files(layout.buildDirectory.file('sodium/sodium.jar')) { builtBy 'sodiumClasses' }
     // Mekanism: only the API for compilation — worn radiation shielding from its item capability (compat/mekanism);
@@ -515,7 +525,10 @@ tasks.register('rigLaunch') {
 def copyRuntimeMods = { String runDir ->
     def set = configurations.create("mods_${runDir}") { transitive = false }
     def names = runMods(runDir)
-    names.unique().each { dependencies.add(set.name, "maven.modrinth:${otherMods[it] ?: it}") }
+    names.unique().each {
+        String mod = otherMods[it] ?: it
+        dependencies.add(set.name, mod.count(':') == 2 ? mod : "maven.modrinth:$mod")
+    }
     // sable-companion is not embedded in dev: without Sable its jar sits next to the mod
     if (!('sable' in names)) dependencies.add(set.name, "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}")
     if (runDir == 'gametest' && project.hasProperty('withLss')) dependencies.add(set.name, "maven.modrinth:lod-server-support:${project.findProperty('lssTestVersion') ?: lss_version}")

@@ -303,7 +303,9 @@ public final class MatterEngine {
     private static final float SPARED = 3;
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
-    private final float[] roll = new float[32];
+    /** So many of them, the first. */
+    static final int MOVED = 4;
+    private final float[] roll = new float[8 * MOVED];
 
     /** {@link #rolls} of a body that is {@code body} at an age: what it does within half a second. */
     public static void rolls(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float[] to, int at) {
@@ -316,21 +318,17 @@ public final class MatterEngine {
     public float[] lobes = {};
     /** Which way the lobes of each stand, radians: no two clouds have the same. */
     public float[] turns = {};
-    /** How far the small lobes of each have come, 0 to 1 ({@link #small}). */
+    /** How far the small lobes of each have come, 0 to 1: its source says it, for they come as its fire goes out ({@link Matter.Event#vast(java.util.function.DoubleFunction, java.util.function.DoubleUnaryOperator, java.util.function.DoubleUnaryOperator)}). */
     public float[] smalls = {};
 
     /**
      * {@link #lobes} of a body that is {@code body} at an age: from its first rise on, whole once it has risen by its radius and a fifth, each stretch
      * of the way over the radius it had there: a great cloud widens as fast as it rises, and by its last radius alone it never came apart. From one and a half radii to three they go:
-     * a burning ball is torn into great masses, the grown cap is round again (est., by film of Fizeau at 4 and at 15 s), with {@link #small} ones over it.
+     * a burning ball is torn into great masses, the grown cap is round again (est., by film of Fizeau at 4 and at 15 s), with {@link #smalls} over it.
      */
     public static float lobes(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
         double radii = risen(body, age); return (float) (smooth(radii / 1.2) * (1 - smooth((radii - 1.5) / 1.5)));
     }
-
-    /** How far the small lobes of such a body have come: they take over from the great ones as those go, once its fire is out. */
-    public static float small(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) { return (float) smooth((risen(body, age) - SMALL0) / (SMALL1 - SMALL0)); }
-    private static final double SMALL0 = 2.4, SMALL1 = 3.1;
 
     private static double smooth(double x) { x = Math.clamp(x, 0., 1.); return x * x * (3 - 2 * x); }
 
@@ -354,7 +352,7 @@ public final class MatterEngine {
     /** {@code ROLL} of force.csh. */
     private float[] roll() {
         java.util.Arrays.fill(roll, 0);
-        for (int i = 0; i < Math.min(rolls.length / 4, 4); i++) { System.arraycopy(whole, 5 * i, roll, 8 * i, 4); System.arraycopy(rolls, 4 * i, roll, 8 * i + 4, 4); }
+        for (int i = 0; i < Math.min(rolls.length / 4, MOVED); i++) { System.arraycopy(whole, 5 * i, roll, 8 * i, 4); System.arraycopy(rolls, 4 * i, roll, 8 * i + 4, 4); }
         return roll;
     }
 

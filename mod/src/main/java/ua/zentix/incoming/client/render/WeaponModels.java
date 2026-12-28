@@ -1,9 +1,11 @@
 package ua.zentix.incoming.client.render;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -93,9 +95,19 @@ public final class WeaponModels {
             return (coarse ? this.coarse : mesh).get();
         }
 
-        /** Draw part in current coordinate system (nose +Z); coarse selects simplified copy if available. */
-        public void draw(PoseStack pose, VertexConsumer vc, int light, float alpha, boolean coarse) {
-            mesh(coarse).draw(pose.last(), vc, QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
+        /** Draw part of the world in current coordinate system (nose +Z); coarse selects simplified copy if available. */
+        public void draw(PoseStack pose, MultiBufferSource buffers, boolean translucent, int light, float alpha, boolean coarse) {
+            QuadMesh m = mesh(coarse);
+            if (translucent) m.draw(pose.last(), buffers.getBuffer(TRANSLUCENT), QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
+            else m.drawAlone(pose.last(), buffers.getBuffer(SOLID), QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
+        }
+
+        /**
+         * With the mesh's own normals under a shader pack too, vertex by vertex into the game's render types: where Iris leaves the normals alone (the
+         * interface) or the buffer is not only ours (a block's cracks).
+         */
+        void drawPlain(PoseStack pose, MultiBufferSource buffers, int light, float alpha, boolean coarse) {
+            mesh(coarse).draw(pose.last(), buffers.getBuffer(translucent ? TRANSLUCENT : PLAIN), QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
         }
 
         /** Bounds of the full mesh in its model axes (nose +Z): min x, y, z, max x, y, z. */
@@ -105,13 +117,23 @@ public final class WeaponModels {
 
         /** Full copy, opaque (launchers, spent booster). */
         public void draw(PoseStack pose, MultiBufferSource buffers, int light) {
-            draw(pose, buffers.getBuffer(SOLID), light, 1, false);
+            draw(pose, buffers, false, light, 1, false);
         }
     }
 
-    /** Render type for opaque and translucent parts (blurred propeller discs). */
-    static final RenderType SOLID = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
-    static final RenderType TRANSLUCENT = RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS);
+    /**
+     * Render type for opaque parts: {@code RenderType.entityCutoutNoCull} of the block atlas, state for state, but of our own, so that its buffer
+     * holds nothing but {@link QuadMesh#drawAlone}: other mods draw blocks and items with the game's one.
+     */
+    private static final RenderType SOLID = RenderType.create("incoming_model", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS,
+            RenderType.TRANSIENT_BUFFER_SIZE, true, false, RenderType.CompositeState.builder()
+                    .setShaderState(RenderType.RENDERTYPE_ENTITY_CUTOUT_NO_CULL_SHADER)
+                    .setTextureState(new RenderStateShard.TextureStateShard(InventoryMenu.BLOCK_ATLAS, false, false))
+                    .setTransparencyState(RenderType.NO_TRANSPARENCY).setCullState(RenderType.NO_CULL)
+                    .setLightmapState(RenderType.LIGHTMAP).setOverlayState(RenderType.OVERLAY).createCompositeState(true));
+    private static final RenderType PLAIN = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+    /** For translucent ones (blurred propeller discs, a vanishing booster). */
+    private static final RenderType TRANSLUCENT = RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS);
 
     public static void register(ModelEvent.RegisterAdditional e) {
         for (Mesh m : Mesh.values()) {
@@ -155,7 +177,7 @@ public final class WeaponModels {
 
         @Override
         public void part(Mesh mesh, PoseStack pose, boolean coarse, float alpha) {
-            mesh.draw(pose, buffers.getBuffer(mesh.translucent ? TRANSLUCENT : SOLID), light, alpha, coarse);
+            mesh.draw(pose, buffers, mesh.translucent, light, alpha, coarse);
         }
     }
 
