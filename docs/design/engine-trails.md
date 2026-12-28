@@ -62,7 +62,7 @@ middle's, metres (block = metre). In brackets, opacity of the middle. "0 s" is t
 | ICBM, 165 m/s, ~0.8 km up | 624 | 16 (1.00) | 38 (1.00) | 66 (1.00) | 94 (1.00) | 1200 s | 1200 s |
 | ICBM, 500 m/s, 5 km up and higher | 206 | 14 (1.00) | 24 (1.00) | 39 (0.99) | 55 (0.94) | 1200 s | 1200 s |
 | Shahed booster, 30 m/s | 13 | 1.2 (1.00) | 6.1 (0.73) | 12 (0.46) | 19 (0.31) | 354 s | 1200 s |
-| B-2 at 12 km, one engine, humidity 0.5 | ice | 1.6 (0.77) | 2.8 (0.54) | 5.5 (0.30) | 11 (0.17) | 53 s | 408 s |
+| B-2 at 12 km, 250 m/s, one engine, humidity 0.5 | ice | 1.6 (0.77) | 2.8 (0.54) | 5.5 (0.30) | 11 (0.17) | 53 s | 408 s |
 
 Life is the law's 2 % threshold: a trail is hard to notice long before it. 1200 s is the cap, not a physical end.
 
@@ -73,11 +73,11 @@ Life is the law's 2 % threshold: a trail is hard to notice long before it. 1200 
 | | Ours | Real |
 |---|---|---|
 | Source | `ClientWeaponSpec.java:313` boost, `:314` sustain, used at `:323`; data `defense/InterceptorSpec.java:186`, `:218` | single-stage solid motor [P1] |
-| Burn | boost 1.5 s, then sustain to the end of a flight of up to 15 s (300 ticks), at a fifth of the flow; the sustain mode is marked not physical (`InterceptorSpec.java:182`) | 10–12 s for the 9M96E2, 5–8 s for the 9M96E [P1], a weak source: no maker's figure found |
-| Speed | from 16 m/s at ignition to 280 m/s | up to 1000 m/s (`InterceptorSpec.java:172`, citing Wikipedia) |
+| Burn | boost 1.5 s, then sustain to the end of a flight of up to 15 s (300 ticks), at a fifth of the flow; the sustain mode is marked not physical (`InterceptorSpec.java:183`) | 10–12 s for the 9M96E2, 5–8 s for the 9M96E [P1], a weak source: no maker's figure found |
+| Speed | from 16 m/s at ignition to 280 m/s | up to 1000 m/s (`InterceptorSpec.java:173`, citing Wikipedia) |
 | Width at the nozzle | 3.0 m boost, 1.2 m sustain | Patriot, the same class: ~1.9 m wide 2.7 m behind the nozzle, measured [F1, 10 s] |
 | Width at 5 / 15 / 30 s | 8.6 / 15 / 23 m boost; 3.2 / 6.7 / 12 m sustain | ~6 / 11 / 19 m (est.) |
-| Colour and density | white; opaque in boost; after 1.5 s it thins at once to 0.84 and is 0.44 after 5 s | white and opaque, with a sharp lumpy edge [F1, 8 and 12 s] |
+| Colour and density | white; opaque in boost; after 1.5 s it thins at once to 0.84 and is 0.44 after 5 s | white and opaque, sharp-edged, smooth right behind the missile and lumpy farther back [F1, 8 and 12 s] |
 | Hangs | 141 s sustain, 640 s boost by day | at least ~19 s, still white and distinct when the shot ends [F2, 30–49 s; the film's speed is unknown]; minutes (est., same smoke as larger motors) |
 
 Not every real missile burns evenly. In [F2] a ship-launched missile (type not named) lays a thick trail that breaks off, then,
@@ -93,7 +93,7 @@ single-stage.
 | Burn | 6 ticks on the launcher, then 40 ticks (2 s) | 12 s at 26.7 kN [P2] |
 | Speed and length | 0 to 69 m/s over 68 blocks | to ~130 m/s over ~0.8 km (est.: that thrust on 1.58 t falling to 1.44 t, 0.7 g of weight along the path, no drag) |
 | Width at the nozzle | 2.8–3.1 m | ~2–3 m (est., between Patriot and Minuteman by motor size) |
-| Width at 5 / 15 / 30 s | 11 / 19 / 28 m | ~7 / 16 / 29 m (est.) |
+| Width at 5 / 15 / 30 s | 11 / 19 / 28 m | ~8 / 17 / 31 m (est.) |
 | Colour and density | white, opaque; 0.66 after 30 s | white and dense (est., as other solid boosters in [F1], [F3]); no trail footage of this booster could be opened |
 | Hangs | 1091 s by day | minutes (est.) |
 
@@ -112,8 +112,9 @@ After separation neither leaves smoke.
 | Hangs | 106 s by day | tens of seconds (est.); a heat camera shows separate torn wisps [F4, 31 s], their age unknown |
 
 Of all our trails this one has the least smoke, and its amount is our own estimate (2 % of the propellant,
-`ClientWeaponSpec.java:295`). The dense look in [F4] is of a salvo, trails over trails, near the launcher; how thick one rocket's
-trail is farther out no source found says.
+`ClientWeaponSpec.java:296`). The dense look in [F4] is of a salvo, trails over trails, near the launcher; how thick one rocket's
+trail is farther out no source found says. [P3] also gives the motor 20.45 kg of double-base propellant, close to our 20 kg, which
+`WeaponSpec.java:1080` still calls unpublished.
 
 ### ICBM (Minuteman III, first stage)
 
@@ -124,7 +125,7 @@ trail is farther out no source found says.
 | Speed | real acceleration up to a cap of 500 m/s, ~23 km of path | ~1680 m/s at burnout (est., `WeaponSpec.java:1197`) |
 | Width at the nozzle | 14–16 m | ~4 m close behind the nozzle and ~7 m some 25 m behind it (est. ±30 %, measured by the stage's 1.68 m [P7]) [F3, 376 and 384 s] |
 | Width at 5 / 15 / 30 s | 38 / 66 / 94 m low, 24 / 39 / 55 m high | ~21 / 42 / 75 m low, ~17 / 32 / 55 m high (est.) |
-| Colour and density | white, opaque for over a minute | white, opaque, lumpy with a sharp edge along its whole length [F3, 392–430 s] |
+| Colour and density | white; low down opaque for over a minute, above 5 km 0.94 at 30 s and 0.82 at 60 s | white, opaque, sharp-edged; smooth-sided near the missile, lumpy farther back [F3, 392–430 s] |
 | Hangs | 1200 s (cap), straight but for slow bends | up to half an hour in twilight [P8]; Shuttle and Titan IV trails were followed for up to 50 minutes [P9]; "twisting and drifting" [P10], a corkscrew in upper winds [P8] |
 
 ### Shahed-136 booster
@@ -145,25 +146,26 @@ trail is farther out no source found says.
 |---|---|---|
 | Source | `ClientWeaponSpec.java:293`, used at `:341`, one ribbon per engine | four turbofans |
 | When | none at the game's +170 blocks; ice when the air is cold enough (`client/fx/plume/Contrail.java:52`), that is at `flight_speed` 1, 12 km | usually above ~8 km, below −36.5 °C, sooner in damp air [P12] |
-| Width at 5 / 15 / 30 s | 2.8 / 5.5 / 11 m, each of four | not found for the B-2; a Boeing 747's was 90 m wide and 160 m deep at 50 s [P13] |
+| Width at 5 / 15 / 30 s | 2.8 / 5.5 / 11 m, each of four | not found for the B-2; a Boeing 747's, in turbulent and probably damp air, was 90 m wide and 160 m deep at 50 s [P13] |
 | Hangs | 53 s in dry air, 1200 s when saturated (rain) | seconds or minutes in dry air, hours in damp [P12] |
 
 ## What changes a real trail
 
 - **Kind of propellant.** Metal in it gives solid white particles, "primary smoke", there in any weather; with little or no metal the
-  trail is nearly clear in dry air [P14]. Ours follows this.
+  there is little or no primary smoke [P14], so the trail is nearly clear in dry air (inferred). Ours follows this.
 - **Damp and cold.** The exhaust of the common composite propellants also draws water out of the air, "secondary smoke"; "the visibility of secondary
   smoke is increased by decreasing temperature or by increasing relative humidity" [P14]. **Ours does not:** a booster's trail in
-  rain has the same smoke per metre as on a dry day; it only spreads a little more slowly.
-- **Height.** The spreading of large trails grows with height in the stratosphere: 4.3 m/s across at 18 km, 6.8 at 24 km, 8.7 at
-  30 km, differing between launches by up to 2.7 times and not tied to wind speed or shear [P9]. Ours is the same at every
+  rain has the same smoke per metre as on a dry day. It hangs 1.6–3.4 times longer there only because the air is calmer (class D).
+- **Height.** On average large trails spread faster higher in the stratosphere: 4.3 m/s across at 18 km, 6.8 at 24 km, 8.7 at
+  30 km. Launches differ (up to 1.6 times at 18 km, about 2.7 at 30 km), the one measured at Vandenberg slowed between 24 and
+  30 km, and no tie to wind speed or shear was found [P9]. Ours is the same at every
   height for the same speed.
 - **Speed.** The faster the missile, the less smoke per metre. Ours follows this, but at game speed (except the Grad).
 
 ## The five largest differences, by how much a player would see them
 
-1. **The body and its edge.** Real fresh trails of solid motors are opaque white bodies with a hard cauliflower outline and lit and shaded lumps, from right
-   behind the flame [F1, F3]. Ours is a band whose density falls smoothly to the sides; its billows
+1. **The body and its edge.** Real fresh trails of solid motors are opaque white bodies with a sharp edge from right behind the flame,
+   smooth at first, with a cauliflower outline farther back and lit and shaded lumps once wide [F1, F3]. Ours is a band whose density falls smoothly to the sides; its billows
    change brightness and depth inside and come in only above 5 m of width. Seen on every weapon, at once, at any distance.
 2. **The interceptor's trail thins after 1.5 s.** Real: one dense trail through the 10–12 s burn. Ours: a fifth of the smoke flow for the
    rest of the flight, so most of its length is translucent within 5 s, on the weapon whose trail is longest in the player's sky.
@@ -186,8 +188,19 @@ two at 5, 15 and 30 s for every solid motor; only right behind the ICBM's nozzle
 - **At 5, 15 and 30 s (est.):** start width D₀ plus steady growth, `D = D₀ + 4.3 m/s · (λ/λₛ)^⅓ · t`. 4.3 m/s is the measured growth of Shuttle and
   Titan IV trails at 18 km [P9]; λ is exhaust per metre of path; λₛ ≈ 16 kg/m is the Shuttle's (two boosters of 500 t over 123 s [P16] at
   ~500 m/s, est.). The cube root is how the size of a hot line of gas follows its heat per metre (the line thermal in
-  `TrailModel.java:42`). Rates that result: interceptor and Grad 0.53, Shahed 0.8, Tomahawk 0.85, ICBM 2.2 low and 1.5 m/s high.
-  D₀: 3, 1.5, 1, 3 and 10 m.
+  `TrailModel.java:42`). 
+  D₀ is taken where the flame has ended, farther back than the measured frames, so it is larger than the widths
+  measured beside the nozzle.
+
+  | | λ, kg/m | Growth, m/s | D₀, m |
+  |---|---|---|---|
+  | Interceptor (15 kg/s at ~500 m/s) | 0.03 | 0.53 | 3 |
+  | Tomahawk booster (136 kg over ~0.8 km) | 0.17 | 0.94 | 3 |
+  | Grad (20 kg over 650 m) | 0.03 | 0.53 | 1.5 |
+  | ICBM low, 165 m/s | 2.1 | 2.2 | 10 |
+  | ICBM high, 500 m/s | 0.68 | 1.5 | 10 |
+  | Shahed booster (2 kg/s at ~20 m/s) | 0.10 | 0.8 | 1 |
+
 - **Weak points.** The growth was averaged over minutes in the stratosphere; the first seconds go faster, and air near the ground
   is more turbulent. The scaling with size is not independent of our own law, which uses the same cube root, so the agreement in width is
   a check of size, not proof.
@@ -223,5 +236,5 @@ Publications:
 - [P13] U. Schumann et al., properties of individual contrails, Atmos. Chem. Phys. 17 (2017) 403, section on AEROCONTRAIL:
   <https://acp.copernicus.org/articles/17/403/2017/acp-17-403-2017.pdf>
 - [P14] US patent 4462848, its description of primary and secondary smoke: <https://patents.google.com/patent/US4462848A/en>
-- [P15] Patriot dimensions: <https://en.wikipedia.org/wiki/MIM-104_Patriot>
+- [P15] Patriot dimensions, from its table (its text says 5.8 m for the PAC-2): <https://en.wikipedia.org/wiki/MIM-104_Patriot>
 - [P16] Shuttle boosters: <https://en.wikipedia.org/wiki/Space_Shuttle_Solid_Rocket_Booster>
