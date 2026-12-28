@@ -68,7 +68,7 @@ class PresetTest {
         C.style.choose(Atmosphere.LIFE, PresetTest::set);
         style(false, Length.SHORT, 1, 1, 1, true);
         C.style.choose(Atmosphere.SOFT, PresetTest::set);
-        style(false, Length.OFF, .15, .15, 0, false);
+        style(false, Length.OFF, 0, .15, 0, false);
     }
 
     private static void style(boolean film, Length gesture, double flash, double shake, double screen, boolean ears) {

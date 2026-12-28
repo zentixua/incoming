@@ -143,6 +143,12 @@ public final class SettingsScreen extends Screen {
     /** The settings with the style first, for the line in the chat. */
     public static void style(ModContainer mod) { Minecraft.getInstance().setScreen(new SettingsScreen(mod, null)); }
 
+    /** The page of the nuclear flash's parts, over the settings. */
+    public static void flash(ModContainer mod) {
+        style(mod);
+        Minecraft.getInstance().setScreen(new FlashScreen((SettingsScreen) Minecraft.getInstance().screen));
+    }
+
     static Component choice(String key, Enum<?> e) { return Component.translatable("incoming.settings." + key + "." + e.name().toLowerCase(Locale.ROOT)); }
 
     private static final List<Preset<?>> PRESETS = List.of(IncomingConfig.CLIENT.style, IncomingConfig.SERVER.speed, IncomingConfig.SERVER.leaves);

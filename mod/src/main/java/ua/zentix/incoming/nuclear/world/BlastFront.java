@@ -172,9 +172,10 @@ final class BlastFront {
         // snapshot list: hit can kill mob and add loot; never mutate live entity map during iteration
         double reach = Math.max(r, back);
         List<LivingEntity> ring = new ArrayList<>();
+        boolean ruins = IncomingConfig.SERVER.nukeBlockDamage.get();
         IntSet hitBy = struck.computeIfAbsent(d.id(), k -> new IntOpenHashSet());
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(d.burst(), reach * 2, reach * 2, reach * 2))) {
-            if (!living.isAlive() || living.isSpectator() || living.isPassenger()) continue;
+            if (!living.isAlive() || living.isSpectator() || living.isPassenger() || !ruins && ua.zentix.base.api.Furnishing.is(living)) continue;
             double dist = living.position().distanceTo(d.burst());
             if (dist >= done[0] && dist < r) {
                 if (hitBy.add(living.getId())) ring.add(living);

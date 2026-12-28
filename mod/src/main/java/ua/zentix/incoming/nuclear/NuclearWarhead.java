@@ -208,6 +208,8 @@ public final class NuclearWarhead {
             // ago as the detonation's own strike clock says (its body had that one cause then)
             if (RadiationTicker.affectsMob(living)) RadiationTicker.addDose(living, gy, d, late
                     ? NuclearEvents.get(level).seconds(d, level) / ua.zentix.base.api.WorldClock.SECONDS_PER_TICK : 0);
+        } else if (ua.zentix.base.api.Furnishing.is(living)) {
+            return true;
         } else if (rem >= 1000) {
             StrikeOwner.hurt(living, ModDamageTypes.source(level, ModDamageTypes.RADIATION, null, attacker), Float.MAX_VALUE);
         } else if (rem >= 400) {

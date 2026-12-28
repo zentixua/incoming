@@ -5,6 +5,31 @@ English · [Русский](ru/settings.md)
 Settings open with the button in the lower left corner of the [map](map.md) or under Mods → Incoming → Config. Four tabs
 hold what players change most; **All settings** opens the full list. Every option has a tooltip.
 
+## Four choices
+
+You need change nothing: the first value of each is the default and the mod at its best. What does not suit you is changed by one choice, not by
+fifteen switches.
+
+| Question | Values | Whose |
+|---|---|---|
+| **Style**: how you see and hear a strike | cinematic, realistic, gentle | yours |
+| **Quality**: what your machine can do | medium, low, high; off too | yours |
+| **Speed**: how fast everything flies | game, as in life | the world's |
+| **Aftermath**: what a strike leaves | full, no radiation, no destruction | the world's |
+
+Your choice never changes another player's game; the world's two are the owner's. Style, Speed and Aftermath are names for settings that you can also
+change one by one: then the choice becomes **custom** by itself, and the rest stays as it was.
+
+- **Style** (`atmosphere`: CINEMA, LIFE, SOFT). The strike, its light on the world and its damage are the same in all. Gentle: no white or
+  blurred screen, no blocked or ringing ears, hardly a shake; the fireball and the light it casts still show that something burst. Cinematic and
+  realistic look alike today: what sets them apart, the parts of a nuclear flash (`flash_strike`, `flash_deafness`, `mushroom_roar`, `wide_haze`,
+  `flash_hand`, `flash_eyes`), is not in the mod yet, and each shows in the settings once it is.
+- **Speed** (`scale.scale_preset`: GAME, REAL). As in life, missiles and the nuclear wave come faster. Damage, craters and nuclear radii are the same.
+- **Aftermath** (`world.aftermath`: FULL, NO_RADIATION, NO_DESTRUCTION). No radiation: no fallout, radiation or black rain; a mob near a nuclear burst
+  can still die of its first rays. No destruction: neither these nor ruins, craters, broken glass, fires, falls, debris or blackout, and what is built
+  stays as it is, pictures, item frames and armor stands included. Players and mobs are hurt in all three, and dropped items, boats and minecarts near a
+  blast can be lost.
+
 ## Your settings
 
 Each player has their own, stored in `config/incoming-client.toml`.
@@ -17,8 +42,8 @@ Each player has their own, stored in `config/incoming-client.toml`.
 | Show strikes in flight | on | list of your projectiles and marks in the world |
 | Projectile camera on launch | off | the camera shows every launch by itself |
 | Binocular zoom | 4 | from 1.5 to 10 |
-| Effects quality | MEDIUM | detail of the smoke and dust of every strike, the nuclear fireball and mushroom cloud with the water column of a burst on water, the dust wave of a nuclear blast (the dust it tears from the ground, and the spray over water), the firestorm over a burning town, all drawn as volumes, and, while Glow is AUTO, the glow around fire, fireballs, flashes and rocket flames; lower is lighter on a weak graphics card, HIGH also gives a finer glow close to small flames; every setting lowers its own detail when the card falls behind (not while Flashback exports a video); OFF hides the smoke and dust of strikes, the dust wave, the smoke of a burning town and the glow at AUTO; falling ash, fireballs and thin trails stay, and the nuclear fireball and mushroom cloud stay at LOW |
-| Glow | AUTO | the glow around fire, fireballs, flashes and rocket flames: AUTO follows Effects quality (none at OFF, finer close to small flames at HIGH); OFF, FAST and FULL set it on its own, FAST lighter on a weak graphics card, FULL finer close to small flames |
+| Quality | MEDIUM | detail of the smoke and dust of every strike, the nuclear fireball and mushroom cloud with the water column of a burst on water, the dust wave of a nuclear blast (the dust it tears from the ground, and the spray over water), the firestorm over a burning town, all drawn as volumes, and, while Glow is AUTO, the glow around fire, fireballs, flashes and rocket flames; lower is lighter on a weak graphics card, HIGH also gives a finer glow close to small flames; every setting lowers its own detail when the card falls behind (not while Flashback exports a video); OFF hides the smoke and dust of strikes, the dust wave, the smoke of a burning town and the glow at AUTO; falling ash, fireballs and thin trails stay, and the nuclear fireball and mushroom cloud stay at LOW |
+| Glow | AUTO | the glow around fire, fireballs, flashes and rocket flames: AUTO follows Quality (none at OFF, finer close to small flames at HIGH); OFF, FAST and FULL set it on its own, FAST lighter on a weak graphics card, FULL finer close to small flames |
 | Hearing damage | on | muffled hearing and a short, faint ringing after a blast wave that hurts the ears; torn eardrums from 5 psi |
 | Incoming's blast effects | on | the flash, fireball, smoke, dust, debris, blast wave, sound, echo, jolt and hearing loss of strike blasts, and the bunker bomb's impact, ground tremor, gas vent and collapse; off hides these effects but does not make another mod replace them; only your picture and sound change, destruction and damage are the server's; air defense hits and nuclear blasts stay |
 | Muffle distant and hidden strikes | on | distant strikes lose high tones, hidden ones sound muffled, and inside the dust pall all distant sounds are muffled |
@@ -27,22 +52,6 @@ Each player has their own, stored in `config/incoming-client.toml`.
 The smoke and dust of strikes, the mushroom cloud and the nuclear dust wave need a graphics card with OpenGL 4.3; without it strikes have fire, light, debris and sound but no smoke or dust, and only thin trails are drawn. The game prepares them during the first seconds after you join a world. If the graphics card spends at least 250 ms but less than one second drawing them in one frame, their detail drops to its lowest for the rest of the session. At one second or more they turn off until you restart the game.
 
 The mod's sounds follow the Ambient/Environment volume slider.
-
-### Style
-
-`atmosphere` in the file answers one question: how you want to see and hear strikes. What the machine can do is Effects quality, and the
-map scale belongs to the world.
-
-| Style | What it is |
-|---|---|
-| CINEMA, cinematic (default) | a nuclear flash with the devices of film |
-| LIFE, lifelike | as a person standing there would have it |
-| CUSTOM, custom | every setting below as you set it |
-
-CINEMA and LIFE fix `flash_strike`, `flash_deafness`, `mushroom_roar`, `wide_haze`, `flash_hand`, `flash_eyes`, Flash brightness, Camera shake,
-Concussion on screen and Hearing damage. Change any of them in the settings and the style becomes CUSTOM by itself, the rest staying as it was; in the
-file, set `atmosphere = "CUSTOM"` too. Values of your own from an older version are kept: your style is then CUSTOM. The six switches of
-the flash belong to effects that are not in the mod yet; until the first of them is, the settings do not show the style.
 
 ## Keys
 
@@ -70,15 +79,16 @@ Operators can also read and change some of these world rules in the game with
 | `launch.max_active_per_player` | 0 | rejects a new order when the player already has this many active rounds; counts flight, rounds on launchers, unfired salvo rounds and nuclear orders waiting for a second key. One accepted salvo can exceed the limit; operators are exempt; 0: no limit |
 | `launch.sight_rules` | on | [spotting](rules.md#spotting): strike only spotted targets |
 | `world.early_warning` | on | an early-warning network exists: sirens, target banners and nuclear launch notices. Off: only the owner gets flight data/countdowns; other players rely on sight, sound or their SAM radar. Legacy `world.siren` migrates automatically; an explicit new key takes precedence |
+| `world.aftermath` | FULL | what strikes leave: [the choice](#four-choices) over the switches of ruins, fires, blackout and radiation below; it follows them when you change one here |
 | `world.block_damage`, `world.fire` | on | conventional strike destruction and fires; nuclear strikes have separate switches below. With the game rule `doFireTick` off, strikes light nothing, the fuel in the crater included |
 | `world.shatter_glass`, `world.debris_stay` | on, on | the blast wave breaks glass; clods and rubble stay as blocks, wreck parts lie where they fell |
 | `world.collapse` | on | [what a blast leaves without support falls](weapons.md#what-a-blast-does): storeys above blown-out walls and floors, the roof of a cavity above an underground bomb |
 | `nuclear.enabled`, `ops_only` | on, on | nuclear weapons exist; only operators and the host of a single-player or LAN world launch them (a permission mod can grant others the right, [permissions](packs.md#permissions)) |
 | `nuclear.default_yield`, `max_yield` | 15, 100 | yield of a command without a number; largest allowed yield, kt (up to 1000 = 1 Mt) |
 | `nuclear.launch_preparation` | 110 | ICBM [preparation](nuke.md#how-to-launch) when the order sets none: seconds for each tenfold yield above 15 kt (90 s at 100 kt, 200 s at 1 Mt); 0: lift-off at once |
-| `nuclear.block_damage`, `nuclear.fires` | on | nuclear ruins/craters and thermal fires; independent of `world.block_damage` and `world.fire`. With the game rule `doFireTick` off, the flash and ruins light no block fire; the firestorm over a burning town is still drawn and heard |
+| `nuclear.block_damage`, `nuclear.fires` | on | nuclear ruins/craters and thermal fires; independent of `world.block_damage` and `world.fire`. Both off: the flash leaves grass, plants, snow and walls as they are too. With the game rule `doFireTick` off, the flash and ruins light no block fire; the firestorm over a burning town is still drawn and heard |
 | `nuclear.black_rain` | on | smoke from the fires of a nuclear strike rains out downwind as black rain, washing a little radioactivity to the ground and contaminating skin and clothes; off: no black rain, the fires stay. Applies to new detonations |
-| `scale.scale_preset` | GAME | GAME: game flight speeds/heights, full nuclear radii, distant nuclear wave at 0.6 of the speed of sound; REAL: reference flight speeds/heights, full radii and physical wave timing; CUSTOM: the three numbers below. Flight and air defense remain a game model in every preset; see [Not physical](not-physical.md) |
+| `scale.scale_preset` | GAME | Speed in the settings. GAME: game flight speeds/heights, full nuclear radii, distant nuclear wave at 0.6 of the speed of sound; REAL: reference flight speeds/heights, full radii and physical wave timing; CUSTOM: the three numbers below. Flight and air defense remain a game model in every preset; see [Not physical](not-physical.md) |
 | `scale.flight_speed` | 0 | with CUSTOM: [flight speeds and heights](weapons.md#how-they-fly), 0 the game values, 1 true to life; in between every weapon goes the same share of the way. Turns stay game values. Flight times stay, so a faster weapon starts further away |
 | `nuclear.effects_scale` | 1.0 | with CUSTOM: scale of nuclear strike radii (1.0 is true to life) |
 | `nuclear.wave_speed` | 0.6 | with CUSTOM: speed of the blast wave away from the fireball, as a share of the speed of sound (1.0 is true to life) |

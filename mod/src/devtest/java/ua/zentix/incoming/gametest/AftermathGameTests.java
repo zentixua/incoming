@@ -18,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.api.Furnishing;
 import ua.zentix.incoming.Aftermath;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
@@ -90,7 +91,8 @@ public final class AftermathGameTests {
             h.assertTrue(marked == 0, "the flash has marked walls");
         } else h.assertTrue(changed.stream().anyMatch(c -> c.contains("glass")), "the house stands whole under FULL, " + changed.size() + " changes");
         h.assertFalse(pig.isAlive(), "the strike hurts nobody");
-        for (Entity e : h.getLevel().getEntitiesOfClass(Entity.class, RuleGameTests.overPlatform(h))) Incoming.LOG.info("AFTERMATH {} left: {}", a, e);
+        long kept = h.getLevel().getEntitiesOfClass(Entity.class, RuleGameTests.overPlatform(h), Furnishing::is).size();
+        if (a == Aftermath.NO_DESTRUCTION) h.assertValueEqual(kept, 3L, "frames and the stand that are left");
     }
 
     /** The preset as a player's choice sets it; every setting back afterwards. */

@@ -60,7 +60,7 @@ import ua.zentix.sandbox.Command;
  *       server strikes ({@code real}) are on the server's list;</li>
  *   <li>{@code diag <key>=<value>} — one pall-pass diagnostic, as the client scenario's {@code diag:} step ({@code DiagSteps}:
  *       {@code rung=<n>} a fixed quality rung, {@code history=0} raw rays, {@code composite=4} no pall air, …);</li>
- *   <li>{@code moment life|cinema|custom} — the flash's scene under this preset, traced every frame into {@code fx/out/moment.csv} until {@code moment off}
+ *   <li>{@code moment life|cinema|soft} — the flash's scene under this preset, traced every frame into {@code fx/out/moment.csv} until {@code moment off}
  *       ({@code NukeMoment.describe}); {@code moment law <kt> <s>} — the clock's own table for a yield and a wave, {@code moment-law.csv}; {@code moment page|settings|all} —
  *       opens its page of the settings, the settings, the full list;</li>
  *   <li>{@code feed on|off} — with {@code --beside vista,moonlight}, a television 3 m before {@code cam 45 …} with the picture of a camera 35 m
@@ -228,8 +228,8 @@ record SandboxCommand(Verb verb, Command line) {
             }
             case MOMENT -> {
                 need(1, 3);
-                if (!(args().size() == 1 ? args().getFirst().matches("life|cinema|custom|off|page|settings|all") : args().size() == 3 && args().getFirst().equals("law")))
-                    throw new IllegalArgumentException("moment life|cinema|custom|off|page|settings|all, moment law <kt> <s to the wave>");
+                if (!(args().size() == 1 ? args().getFirst().matches("life|cinema|soft|off|page|settings|all") : args().size() == 3 && args().getFirst().equals("law")))
+                    throw new IllegalArgumentException("moment life|cinema|soft|off|page|settings|all, moment law <kt> <s to the wave>");
                 if (args().size() == 3) { line.number(1); line.number(2); }
             }
             case REJOIN -> {

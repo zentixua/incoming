@@ -33,16 +33,19 @@ final class MomentTrace {
         switch (args.getFirst()) {
             case "off" -> on = false;
             case "settings" -> mc.setScreen(new SettingsScreen(mod, null));
-            case "page" -> SettingsScreen.style(mod);
+            case "page" -> SettingsScreen.flash(mod);
             case "all" -> mc.setScreen(new IncomingConfigScreen(mod, null));
             case "law" -> write(LAW, law(Double.parseDouble(args.get(1)), Double.parseDouble(args.get(2))), false);
             default -> {
-                IncomingConfig.CLIENT.atmosphere.set(Atmosphere.valueOf(args.getFirst().toUpperCase(Locale.ROOT)));
+                IncomingConfig.CLIENT.style.choose(Atmosphere.valueOf(args.getFirst().toUpperCase(Locale.ROOT)), MomentTrace::put);
                 on = true;
                 write(OUT, NukeMoment.COLUMNS + "\n", false);
             }
         }
     }
+
+    @SuppressWarnings("unchecked")
+    private static void put(net.neoforged.neoforge.common.ModConfigSpec.ConfigValue<?> v, Object to) { ((net.neoforged.neoforge.common.ModConfigSpec.ConfigValue<Object>) v).set(to); }
 
     static void drawn() {
         if (!on) return;

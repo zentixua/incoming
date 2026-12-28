@@ -154,8 +154,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - `SceneClock` is the law, pure: a new phase or number goes there and into `SceneClockTest`. A near wave drops hush, roar, deafness, arm, in that order; all is 0 at the wave,
   which `FrontMeeting` judges. A second flash is weaker for minutes; a salvo is one row.
 - Taken once a frame from the light sampled for the camera (`NukeLight.camera`): no ray of its own; a tick reads the last frame's. Nothing is made while there is no nuke.
-- The style (`Atmosphere`): one table row a preset; `IncomingConfig.CLIENT.flashDeafness.get()` and the like answer for the present one, the switch's effect included or not.
-  The task that brings an effect turns the last word of its `styled(…, false)` to `true`: the screens show it from then on.
+- The style's switches are plain settings: `IncomingConfig.CLIENT.flashDeafness.get()` and the like (`settings.md`). The task that brings an effect turns the last word of its
+  `part(…, false)` in `IncomingConfig` to `true`: the screens show it from then on.
 - Check a take by `fx 'moment cinema'`: the weights of every frame, `fx/out/moment.csv` (skill `sandbox`).
 
 ## Shared flash light
