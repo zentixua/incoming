@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.function.IntToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -313,6 +314,13 @@ class ReleaseTest {
             }
             assertTrue(booster.is.z - missile.is.z < -30, "left behind");
         }
+    }
+
+    /** The server sends a new entity's data twice, at its spawn and a tick later: it stays shown as it was released. */
+    @Test
+    void toldAgainItIsShownAsBefore() {
+        Release shown = new Release(1, new Vec3(0, 96, 24), new Vec3(0, 100, 24), new Vec3(0, 0, 12), BAY, 3);
+        assertSame(shown, Release.told(shown, shown.save(), null, new ArrivalQueue()));
     }
 
     /** Before the first packet of its own: on the carrier's line, back from the release and on past it. */

@@ -101,11 +101,23 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat, double
     }
 
     /**
+     * Client: the entity's data say how it left its carrier. Only the first word counts, {@code shown} once it is there: a tick after the
+     * spawn the server sends what was set before it once more (vanilla's data are still marked changed), and shown as not released it would
+     * jump from its place on the carrier to its own.
+     */
+    @Nullable
+    static Release told(@Nullable Release shown, CompoundTag tag, Entity e, ArrivalQueue arrivals) {
+        if (shown != null) return shown;
+        Release r = load(tag);
+        return r == null ? null : r.begin(e, arrivals);
+    }
+
+    /**
      * Client: the entity just came; puts it, for the frames before its first tick too, where its carrier is shown and starts
      * {@code arrivals} on the carrier's clock. How it is shown; null: not just released, or the client does not have the carrier.
      */
     @Nullable
-    Release begin(Entity e, ArrivalQueue arrivals) {
+    private Release begin(Entity e, ArrivalQueue arrivals) {
         if (e.tickCount > 0 || !fresh(e.position()) || !(e.level().getEntity(carrier) instanceof StrikeProjectile c)) return null;
         double now = clock(c.position()), before = clock(new Vec3(c.xo, c.yo, c.zo));
         if (!arrivals.release(new ArrivalQueue.Sample(at.x, at.y, at.z, e.getYRot(), e.getXRot()), velocity, c.arrivals(), now)) return null;
