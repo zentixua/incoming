@@ -160,8 +160,4 @@ sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins lat
   `LateExposure.work` unit. Detonations below `NuclearEvents.lateFrom` stay untouched. A late body reads the world as
   loaded (ruins may have replaced its shelter). `LateExposureGameTests`, `LateExposureOrderGameTests`; `MobFallout`:
   `fallout.md`.
-- **Ruins ahead of the wave** (`AheadChunks`, one for each strike; `NuclearPrep` runs it in flight and hands it over, `NuclearWorld.sendAhead` after
-  the burst, a sudden one too). Sends `S2C.RuinAhead` only to clients that said `C2S.BuildsAhead`, only chunks that would go whole. The copy must be
-  what the client gets later, block for block: `RuinPlan.foresee` takes the chunk by the same rule as the ruins themselves (`current`: lamps out, flash, fire),
-  and lamps are put out where the strike's blackout reaches (`AheadChunksGameTests`). A sudden burst sends only what the ruin workers planned before the
-  wave: near the burst that is little, far from it most.
+- **Ruins ahead of the wave** (`AheadChunks`): `ruins-ahead.md`.
