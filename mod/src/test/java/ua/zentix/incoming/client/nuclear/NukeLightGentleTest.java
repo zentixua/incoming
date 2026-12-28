@@ -52,6 +52,18 @@ class NukeLightGentleTest {
         }
     }
 
+    /** A wall turned away from a steady ball swells to its light once and stays: it swelled pale at a third of a second and sank again. */
+    @Test void aShadedWallDoesNotSwellAndSink() {
+        start(0, NIGHT);
+        double before = 0;
+        for (double t = DT; t < 1.5; t += DT) {
+            NukeLight.update(100 + t, NIGHT, 300);
+            double now = Math.pow(held(300 * 0.05 * NukeLight.frameExposure(), NukeLight.ceiling(t)), 1 / 2.2);
+            assertTrue(now >= before - 1e-3, "at " + t + " s " + before + " to " + now);
+            before = now;
+        }
+    }
+
     /** Each ball has its own rise: a second burst is as slow as the first, and takes nothing from the first's ceiling. */
     @Test void aBallRisesByItsOwnAge() {
         NukeLight.setting = 0;

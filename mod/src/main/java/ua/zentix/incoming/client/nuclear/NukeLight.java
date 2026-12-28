@@ -151,6 +151,8 @@ public final class NukeLight {
         double target = Sight.exposure(ambient, fire);
         double dt = Double.isNaN(last) ? 0 : Math.max(0, now - last);
         exposure = Double.isNaN(last) ? target : FlashLight.follow(exposure, target, dt, NukeExposure.ADAPT_S);
+        // the flash off: no moment of a frame not used to the light yet, in which shaded walls swelled pale and sank again
+        if (setting <= 0) exposure = Math.min(exposure, target);
         double x = Math.log(1 / ratio(exposure, bodyExposure));
         // a rebuilt state (seek, world entry, sync, respawn) takes the adaptation of an eye that watched the light since it began
         slow = Double.isNaN(last) ? (x > ABOVE_DAY ? 1 - Math.exp(-Math.max(lasting, 0) / SLOW_UP_S) : 0) : adapt(slow, x, dt);
