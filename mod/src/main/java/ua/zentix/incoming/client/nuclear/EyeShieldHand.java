@@ -85,13 +85,13 @@ public final class EyeShieldHand {
         if (e.isCanceled() || p == null || p.isInvisible() || p.isScoping() || IncomingConfig.CLIENT.flashHand.get() == Length.OFF) return;
         EyeShields.Raised r = EyeShields.of(p);
         if (r == null) return;
-        if (!drawn) arm(p, r, pose, e);
+        if (!drawn && r.much() > 1e-3f) arm(p, r, pose, e);
         drawn = true;
         HumanoidArm side = e.getHand() == InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
         if (side == r.side() || e.getItemStack().isEmpty()) {
             // the game's own picture of this hand goes down as at a change of item, here behind shut lids, and comes back when the arm has left the picture; so does the other
             // hand when it has nothing to do
-            shifted = 0.75f * (float) EyeShield.smooth(r.much() / 0.42);
+            shifted = 0.75f * r.away();
             pose.translate(0, -shifted, 0);
         }
     }
@@ -199,6 +199,8 @@ public final class EyeShieldHand {
         /** Share of a face's width the light reaches in. */
         private static final float IN = 0.26f;
         private static final int PARTS = 12;
+        /** The light comes round an edge until the face beyond it is turned to the eye by so much (cosine): it fades and never switches while the arm rolls. */
+        private static final double ROUND = 0.25;
 
         private record Corner(Vector3f at, float u, float v) {
             Corner to(Corner o, float k) {
@@ -210,7 +212,8 @@ public final class EyeShieldHand {
         private final float glare;
         private final Vector3f ball;
         private final List<Corner> corners = new ArrayList<>(24);
-        private final List<Boolean> seen = new ArrayList<>(6);
+        /** How each face is turned to the eye, cosine; 0 its rim, below that it is not seen. */
+        private final List<Float> facing = new ArrayList<>(6);
 
         Edges(VertexConsumer out, float glare, Vector3f ball) {
             this.out = out;
@@ -220,37 +223,38 @@ public final class EyeShieldHand {
 
         void of(ModelPart part, PoseStack pose) {
             corners.clear();
-            seen.clear();
+            facing.clear();
             part.render(pose, this, 0, 0);
-            for (int q = 0; q < seen.size(); q++) {
-                if (!seen.get(q)) continue;
+            for (int q = 0; q < facing.size(); q++) {
+                if (facing.get(q) <= 0) continue;
                 for (int i = 0; i < 4; i++) {
                     Corner a = corners.get(4 * q + i), b = corners.get(4 * q + (i + 1 & 3));
-                    if (beyond(q, a.at, b.at)) strip(a, b, corners.get(4 * q + (i + 2 & 3)), corners.get(4 * q + (i + 3 & 3)));
+                    float round = beyond(q, a.at, b.at);
+                    if (round > 0) strip(a, b, corners.get(4 * q + (i + 2 & 3)), corners.get(4 * q + (i + 3 & 3)), round);
                 }
             }
         }
 
-        /** Whether the face beyond this edge is turned away. */
-        private boolean beyond(int q, Vector3f a, Vector3f b) {
-            for (int o = 0; o < seen.size(); o++) {
-                if (o == q || seen.get(o)) continue;
+        /** How much of the light comes round this edge from the face beyond it: 1 it is turned away. */
+        private float beyond(int q, Vector3f a, Vector3f b) {
+            for (int o = 0; o < facing.size(); o++) {
+                if (o == q) continue;
                 boolean hasA = false, hasB = false;
                 for (int i = 0; i < 4; i++) {
                     Vector3f v = corners.get(4 * o + i).at;
                     hasA |= v.distanceSquared(a) < 1e-8f;
                     hasB |= v.distanceSquared(b) < 1e-8f;
                 }
-                if (hasA && hasB) return true;
+                if (hasA && hasB) return 1 - (float) EyeShield.smooth(facing.get(o) / ROUND);
             }
-            return false;
+            return 0;
         }
 
-        private void strip(Corner a, Corner b, Corner overB, Corner overA) {
+        private void strip(Corner a, Corner b, Corner overB, Corner overA, float round) {
             // as wide on the long faces as on the hand's end: a thin burning line, and its glow on the skin
             float in = IN * Math.min(1, a.at.distance(b.at) / a.at.distance(overA.at));
-            band(a, b, a.to(overA, 0.3f * in), b.to(overB, 0.3f * in), 0.9f);
-            band(a, b, a.to(overA, in), b.to(overB, in), 0.6f);
+            band(a, b, a.to(overA, 0.3f * in), b.to(overB, 0.3f * in), 0.9f * round);
+            band(a, b, a.to(overA, in), b.to(overB, in), 0.6f * round);
         }
 
         private void band(Corner a, Corner b, Corner inA, Corner inB, float bright) {
@@ -272,7 +276,7 @@ public final class EyeShieldHand {
 
         @Override
         public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny, float nz) {
-            if (corners.size() % 4 == 0) seen.add(x * nx + y * ny + z * nz < 0);
+            if (corners.size() % 4 == 0) facing.add(-(x * nx + y * ny + z * nz) / (float) Math.sqrt((x * x + y * y + z * z) * (nx * nx + ny * ny + nz * nz)));
             corners.add(new Corner(new Vector3f(x, y, z), u, v));
         }
 

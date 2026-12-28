@@ -59,6 +59,10 @@ public final class EyeShields {
         final List<ClientNuclear.Active> answered = new ArrayList<>(2);
         /** Those the arm is up for: one movement, however many. */
         final List<Taken> taken = new ArrayList<>(2);
+        /** What this person remembered when the movement began: a later look at an old ball, or a world that has forgotten it, does not hurry an arm that is up. */
+        final List<Taken> remembered = new ArrayList<>(2);
+        /** How far the last movement still had the game's own hand out of the picture when this one began, 0..1. */
+        float away;
         HumanoidArm arm = HumanoidArm.LEFT;
         EyeShieldTakes.Take take;
         /** The main hand was drawing, eating or blocking when the flash came, and goes on with it. */
@@ -85,8 +89,8 @@ public final class EyeShields {
         }
     }
 
-    /** What a player's arm does in this frame: the capture's channels ({@link EyeShieldTakes}) for that arm, and how much of them. */
-    record Raised(HumanoidArm side, float[] pose, Vector3f roll, float much, float hides) {
+    /** What a player's arm does in this frame: the capture's channels ({@link EyeShieldTakes}) for that arm, and how much of them; {@code away}: how far the game's own hand is out of the picture. */
+    record Raised(HumanoidArm side, float[] pose, Vector3f roll, float much, float hides, float away) {
         /** How far it is up, 0..1. */
         float up() { return Math.clamp(pose[EyeShieldTakes.RAISED] * much, 0, 1); }
     }
@@ -140,9 +144,12 @@ public final class EyeShields {
         FlashLight.Eye light = NukeLight.sample(level, a, eye, 0);
         double strength = EyeShield.strength(light.peakLight(), NukeLight.dayShare(FarView.ambient(level, 0)), angle, light.seen());
         if (strength <= 0) return;
-        // the arm of an earlier flash is down again: this one has its own
+        // the arm of an earlier flash is down again, or the world has none of its flashes any more: this one has its own
         EyeShieldPlan plan = plan(p, s, 0);
-        if (plan != null && plan.over()) {
+        float away = 0;
+        if (plan != null && (plan.over() || s.taken.stream().noneMatch(t -> ClientNuclear.detonations().contains(t.of)))) {
+            Raised was = of(p, s, 0);
+            if (was != null) away = was.away;
             s.taken.clear();
             s.cutAt = Double.NaN;
         }
@@ -154,6 +161,12 @@ public final class EyeShields {
             var takes = EyeShieldTakes.of(other);
             s.take = takes.get(any / EyeShield.RARELY % takes.size());
             s.first = a;
+            s.away = away;
+            s.remembered.clear();
+            for (ClientNuclear.Active old : ClientNuclear.detonations()) {
+                double felt = p instanceof LocalPlayer ? old.felt.strength : old.live ? 1 : 0;
+                if (old != a && felt > 0 && old.ticks(0) > a.ticks(0)) s.remembered.add(new Taken(old, felt));
+            }
         }
         s.taken.add(new Taken(a, strength));
     }
@@ -229,22 +242,25 @@ public final class EyeShields {
     }
 
     /** The player's arm in this frame; null: nothing to show. */
+    @Nullable
     static Raised of(AbstractClientPlayer p) {
         Shield s = SHIELDS.get(p.getId());
-        if (s == null || s.taken.isEmpty()) return null;
-        var timer = Minecraft.getInstance().getTimer();
-        float world = timer.getGameTimeDeltaPartialTick(false);
-        double body = now() * 20;
-        double left = s.left(body), age = s.first.ticks(world) / 20;
+        return s == null ? null : of(p, s, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+    }
+
+    @Nullable
+    private static Raised of(AbstractClientPlayer p, Shield s, float world) {
+        if (s.taken.isEmpty()) return null;
+        double left = s.left(now() * 20), age = s.first.ticks(world) / 20;
         if (left <= 0) return null;
         EyeShieldPlan plan = plan(p, s, world);
         if (plan == null) return null;
-        float much = (float) (plan.much() * left);
-        if (!(much > 1e-3)) return null;
+        float much = (float) (plan.much() * left), away = (float) Math.max(EyeShield.smooth(much / .42), s.away * left * (1 - EyeShield.smooth((age - .4) / .4)));
+        if (!(away > 1e-3)) return null;
         boolean mirrored = s.take.left() != (s.arm == HumanoidArm.LEFT);
         float[] pose = s.take.at(age, plan.down(), mirrored), roll = new float[3];
         s.take.roll(pose, mirrored, roll);
-        return new Raised(s.arm, pose, new Vector3f(roll), much, Math.min(plan.hides(), much));
+        return new Raised(s.arm, pose, new Vector3f(roll), much, Math.min(plan.hides(), much), away);
     }
 
     /** The eyes this picture is seen by: the scene's own weights hold for them. */
@@ -261,11 +277,7 @@ public final class EyeShields {
         List<SceneClock.Flash> mine = new ArrayList<>(s.taken.size()), all = new ArrayList<>();
         for (Taken t : s.taken) mine.add(flash(p, t.of, t.strength, partial, own));
         all.addAll(mine);
-        // what it remembers from before this movement: that does not change while the arm is up
-        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
-            double strength = own ? a.felt.strength : a.live ? 1 : 0;
-            if (strength > 0 && a.ticks(partial) > s.first.ticks(partial)) all.add(flash(p, a, strength, partial, own));
-        }
+        for (Taken t : s.remembered) all.add(flash(p, t.of, t.strength, partial, own));
         IncomingConfig.Client c = IncomingConfig.CLIENT;
         return EyeShieldPlan.of(mine, all, own ? new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get())
                 : new SceneClock.Devices(Length.OFF, c.flashHand.get(), false, false));
