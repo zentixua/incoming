@@ -92,7 +92,7 @@ public final class Deafness {
      * (presentation): a roll of ten seconds heard clear over a deaf world told the ear that nothing happened to it.
      */
     private static final double OWN_CLEAR = 1.2, OWN_CLOSE = 1.8;
-    /** Share of the lost lows the wave's own sounds lose: its push is felt with the body as well. */
+    /** Share of the lost lows the wave's own sounds lose: its push is felt with the body as well, a second wave's through blocked ears too. */
     private static final double OWN_LOWS = 0.15;
     /** Current filter: volume and highs (also read by the sound thread). */
     private static volatile float gain = 1, highs = 1;
@@ -296,20 +296,20 @@ public final class Deafness {
     public static float gain(SoundInstance sound) {
         if (!deaf(sound)) return 1;
         Before b = BEFORE.get(sound);
-        return b == null ? gain : own(b.gain, gain, OWN_LOWS, b.at);
+        return b == null ? gain : own((float) Math.pow(b.gain, OWN_LOWS), (float) Math.pow(gain, OWN_LOWS), b.at);
     }
 
     /** Current high-to-low share of this sound. Called from the sound thread. */
     public static float highs(SoundInstance sound) {
         if (!deaf(sound)) return 1;
         Before b = BEFORE.get(sound);
-        return b == null ? highs : own(b.highs, highs, 1, b.at);
+        return b == null ? highs : own(b.highs, highs, b.at);
     }
 
-    /** The wave's own sound: hearing before it, then closing (or opening) with the ear, by {@code share} of the decibels lost since. */
-    private static float own(float before, float now, double share, int at) {
+    /** The wave's own sound: hearing before it, then closing (or opening) with the ear. */
+    private static float own(float before, float now, int at) {
         double w = Math.max(0, Math.min(1, ((ticks - at) / 20.0 - OWN_CLEAR) / OWN_CLOSE));
-        return now >= before ? now : w <= 0 ? before : (float) (before * Math.pow(now / before, share * w));
+        return now >= before ? now : w <= 0 ? before : (float) (before * Math.pow(now / before, w));
     }
 
     /** Current world-sound volume — including own OpenAL sources ({@link ua.zentix.scene.sound.OwnSources}). */

@@ -353,7 +353,7 @@ public final class OwnSources {
      * fraction). Source copies filter parameters when set: one filter object for all voices.
      */
     private static void filter(Voice v, float deafGain, float deafHighs) {
-        float gain = v.blockedGain * deafGain, highs = v.blockedHighs * Math.max(SoundFilters.HEARING_FLOOR, deafHighs);
+        float gain = v.blockedGain * deafGain, highs = v.blockedHighs * Math.max(0.01f, deafHighs);
         if (SoundFilters.same(gain, v.filterGain, FILTER_STEP) && SoundFilters.same(highs, v.filterHighs, FILTER_STEP)) return;
         v.filterGain = gain;
         v.filterHighs = highs;

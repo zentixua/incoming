@@ -1287,10 +1287,12 @@ def wave():
     side of the head), and the ringing after it. Lows of real rolling thunder and gusts of a real storm, both already in the nuke section, over synthesis."""
     thunder, storm = src(243782), src(438346)
     pushes, rushes = [], []
-    for a, b in [(4.0, 20.0), (9.0, 33.0)]:
+    # the far explosion's file holds this thunder from 4 s on: the same rolls again would be heard 6 s apart, so one take has its other half,
+    # the other runs backwards (only its lows are left)
+    for peal, b in [(cut(thunder, 14.5), 20.0), (cut(thunder, 4.0, 20.0)[::-1], 33.0)]:
         x = syn.nuke_push()
         t = np.arange(len(x)) / SR
-        roll = pad(F(cut(thunder, a), lo=24, hi=220), int(16 * SR))
+        roll = pad(F(peal, lo=24, hi=220), int(16 * SR))
         roll = pad(roll * np.exp(-t[:len(roll)] / 5) * np.clip((16 - t[:len(roll)]) / 5, 0, 1) * np.minimum(1, t[:len(roll)] / 0.5), len(x))
         pushes.append(x / np.max(np.abs(x)) + 0.35 * roll / np.max(np.abs(roll)))
         y = syn.nuke_rush()

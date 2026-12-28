@@ -79,6 +79,6 @@ class BlockedEarTest {
         c.blast(1);
         assertEquals(was, c.shelf(0), 0, "no jump");
         for (int i = 0; i < 40; i++) c.step(0.05);
-        assertTrue(c.shelf(0) > 50);
+        assertTrue(c.shelf(0) > 0.9 * BlockedEar.SHELF_DB);
     }
 }

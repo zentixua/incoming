@@ -189,7 +189,7 @@ public final class NukeSounds {
         /** Where the three cracks stand round the burst's direction, rad: from one side alone the other ear hears nothing. */
         private static final double[] CRACK_AT = {0, Math.toRadians(75), Math.toRadians(-75)};
         /** Volumes of the parts of a front at full pressure (presentation): together no louder than the near blast of a bomb. */
-        private static final double CRACK = 0.38, PUSH = 0.72, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, RUSH = 0.8, FRONT_NEAR = 0.45, FRONT_FAR = 0.85;
+        private static final double CRACK = 0.42, CRACK_ASIDE = 0.7, PUSH = 0.72, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, RUSH = 0.8, FRONT_NEAR = 0.45, FRONT_FAR = 0.85;
         /** The push stands to both sides of the burst's direction, rad: a wave this size has no edge. */
         private static final double PUSH_AT = Math.toRadians(70);
         /** Wind loop's two halves: side of the burst's direction, rad, and pitch. */
@@ -483,7 +483,7 @@ public final class NukeSounds {
                         BlastPulse.render(pa, phaseTicks / 20, front), BlastPulse.RATE, true, hit);
                 for (int i = 0; near > 0 && i < (dense ? 1 : CRACK_AT.length); i++) {
                     Vec3 at = WaveShape.beside(from, CRACK_AT[i]);
-                    play(new WaveVoice(ModSounds.NUKE_CRACK.get(), boom, (float) (v * near * CRACK), CRACK_TONES[i], 1, highs, t -> at, WaveShape::slam, CRACK_S), hit);
+                    play(new WaveVoice(ModSounds.NUKE_CRACK.get(), boom, (float) (v * near * CRACK * (dense ? 2 : i == 0 ? 1 : CRACK_ASIDE)), CRACK_TONES[i], 1, highs, t -> at, WaveShape::slam, CRACK_S), hit);
                 }
                 if (near < 0.5 && !pulse) {
                     // no own sources (occupied, OpenAL not ready): recorded hit
