@@ -41,6 +41,8 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `heap.sh`: who holds the memory of a running game, or what it gained between two moments (when: skill `deep-debug`).
+- `soak.py`: hours of dense play on a dedicated server with real clients, heap, ticks, chunks and saved data at equal moments; before a release, and after a change that keeps
+  something for every strike. 11 GB of memory, nothing heavy beside it.
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
