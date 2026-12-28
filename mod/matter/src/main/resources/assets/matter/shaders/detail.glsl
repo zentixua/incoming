@@ -32,7 +32,7 @@ const vec4 KNOBS0 = vec4(0., .5, 1.8, 1.4); const float YOUNG = 35., GROWN = 80.
 float lies = 0.;
 float full = 0.;                                // the cells' own size where the lumps are drawn as in smaller ones: up to what is lost in them
 #endif
-// Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter.md).
+// Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter-picture.md).
 struct Octaves { uvec2 a, b, c; };
 uniform uint NIL;                               // 0. A compiler that knew it would undo the packing and keep all eight halves whole
 uvec2 packed_(vec4 w) { return uvec2(packHalf2x16(w.xy), packHalf2x16(w.zw)) ^ NIL; }
