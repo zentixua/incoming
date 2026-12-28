@@ -454,7 +454,9 @@ A mod's reinforced concrete as a bunker wall, one full metre of reinforced concr
 ```
 
 With it the B-2's bomb goes about 4 blocks into this concrete at game flight speeds (about 9 with real ones, preset
-`REAL`), where it goes through about 20 blocks of vanilla concrete. What a warhead breaks of it is set by its material in the next data map.
+`REAL`), where it goes through about 20 blocks of vanilla concrete. In the picture of a hit a
+cruise missile's warhead blows through a wall of up to 2 blocks of it into the room behind, a Shahed-136's through 1 block, a
+Grad rocket's or a Lancet's through none; the blocks it really breaks are set by the material in the next data map.
 
 ### Strength against a blast: the `facts` data map
 
