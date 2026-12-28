@@ -152,6 +152,8 @@ public final class MatterGame {
             Burst.of(new Charge(s.chargeKg(), s.explosive().freeCarbon(), s.fuel(), s.fuelKg()), Ground.TURF, 0, 0, -100, 0, i);
             if (i % 8 == 0) Burst.inWater(new Charge(s.chargeKg(), s.explosive().freeCarbon(), s.fuel(), s.fuelKg()), 2, 20, 0, 0, i % 16 == 0, i);
             sum += m.fireSeconds;
+            // the line of the log is said in the frame of the impact
+            if (i % 8 == 0) sum += new Struck(s, null, Ground.TURF, 0, Vec3.ZERO, false, 0, 0, 0, false, i).words(Vec3.ZERO, 0, OurLand.most((x, z) -> Ground.TURF), ua.zentix.base.api.Wind.at(i), Vec3.ZERO).length();
         }
         return sum;
     }

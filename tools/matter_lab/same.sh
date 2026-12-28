@@ -17,7 +17,7 @@ if [ -z "${GAME:-}" ]; then
   tools/sandbox.sh stop >/dev/null
   STATE=$(ls "$out"/game-*.state) || { tail -20 "$out/game.txt"; echo "the game kept no state"; exit 1; }
 fi
-said=$(sed -n 's/.*in the lab: .*run.sh //p' "$log" | tail -1); scene=${said%% *}; words=${said#*<out> }; fires=$(sed -n 's/.*in the lab beside it: fire //p' "$log" | paste -sd,); [ -z "$fires" ] || words+=" fires=$fires"
+said=$(sed -n 's/.*in the lab: .*run.sh //p' "$log" | tail -1); scene=${said%% *}; words=${said#*<out> }; fires=$(awk '/in the lab: /{f=""} sub(/.*in the lab beside it: fire /,""){f=f (f?",":"") $0} END{print f}' "$log"); [ -z "$fires" ] || words+=" fires=$fires"
 [ -n "$said" ] || { echo "$log says no words of a strike"; exit 1; }
 # the words are the script's own arguments: numbers and names without blanks
 # shellcheck disable=SC2086

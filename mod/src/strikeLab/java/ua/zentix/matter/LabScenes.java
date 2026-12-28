@@ -33,9 +33,14 @@ final class LabScenes {
         for (String k : set.keySet()) if (!all.contains(k)) throw new IllegalArgumentException("no word " + k + "=; steps, seeds and cells are the game's to say (Matter, Struck). There are " + all);
     }
 
+    /** Where in the engine a strike of a game stands, x, z and the ground's height, by the name its state is kept under; null: a scene of the lab's, or a game's state, which says only its zero. */
+    private static float @org.jetbrains.annotations.Nullable [] place(String scene) {
+        int i = scene.indexOf('@'); if (i < 0 || scene.startsWith("mushroom")) return null;
+        String[] p = scene.substring(i + 1).split(":"); return new float[]{Float.parseFloat(p[0]), Float.parseFloat(p[1]), Float.parseFloat(p[2])};
+    }
+
     static LabWorld world(String scene) {
-        // a strike of a game, on its own land
-        if (scene.contains("@")) { String[] p = scene.substring(scene.indexOf('@') + 1).split(":"); LabWorld w = field(Float.parseFloat(p[0]), Float.parseFloat(p[1]), Integer.parseInt(p[2])); w.ground = Ground.TURF.dust; w.walls = Ground.BRICK.dust; return w; }
+        float[] of = place(scene); if (of != null) { LabWorld w = field(of[0], of[1], (int) of[2]); w.ground = Ground.TURF.dust; w.walls = Ground.BRICK.dust; return w; }
         LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.ground = Ground.TURF.dust; w.walls = Ground.BRICK.dust; w.game = true;
         if (scene.equals("house")) {
             w.box(18, 0, -8, 26, 6, 0, 2); w.box(19, 0, -7, 25, 5, -1, 0);                                       // closed house
@@ -65,7 +70,7 @@ final class LabScenes {
                     play = play == null ? new LabPlay(lab, new Vec3(0, 6, -dist)) : new LabPlay(lab, play.eye, play.matter, play.air); play.air.windX = f(set, "wind", 3); play.air.windZ = 1; new LabStrikes(set, lab.world, false).give(play, 0, 0);
                     if (kind == 1) play.join(age); else play.begin(0, 0, 0);
                 }
-                MatterEngine e = lab.engine; long t0 = System.nanoTime(); while (play.time() < age - 1e-3) play.step();
+                MatterEngine e = lab.engine; long t0 = System.nanoTime(); while (play.time() < age - 1e-3 && play.step() > 0) {}
                 double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
                 System.out.printf(Locale.ROOT, "%s at %s s: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; bricks %d; %.0f s%n", kind == 0 ? "live" : "joiner", ages[i], h[0], h[1], h[2],
                         y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.bricksInUse(), (System.nanoTime() - t0) / 1e9);
@@ -462,7 +467,7 @@ final class LabScenes {
      */
     static void run(String scene, File out, Map<String, String> set) throws Exception {
         words(set, "slots few angle wind windz winddir windspeed end from dist shots states cost bench log breaks x z base eyes sweeps load cooling clean inside stable conf");
-        boolean house = scene.equals("house") || scene.equals("shut"), game = set.containsKey("eyes"); String weapon = set.get("weapon"); String[] from = set.getOrDefault("from", house ? "near" : "mid").split(","); float[] at = LabStrikes.at(set);
+        boolean house = scene.equals("house") || scene.equals("shut"), game = set.containsKey("eyes"); if (!game && (set.containsKey("x") || set.containsKey("z") || set.containsKey("base"))) throw new IllegalArgumentException("x=, z= and base= are places of a game's world: they need its eyes=; in the lab's own at=x:z"); String weapon = set.get("weapon"); String[] from = set.getOrDefault("from", house ? "near" : "mid").split(","); float[] at = LabStrikes.at(set);
         float[] c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, 0, f(set, "dist", 0)) : camera(scene, from[0], f(set, "dist", 0)); Vec3 eye = new Vec3(at[0] + c[0], c[1], at[1] + c[2]); int ox = 0, oz = 0, base = 0;
         if (game) {
             String[] p = set.get("eyes").split(":"); eye = new Vec3(Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2])); ox = Matter.origin(eye.x); oz = Matter.origin(eye.z);
@@ -477,9 +482,9 @@ final class LabScenes {
         LabPlay play = new LabPlay(lab, eye); MatterSettings m = play.air.settings; play.air.settings = new MatterSettings(m.bricks(), (int) f(set, "few", m.few()), f(set, "angle", m.angle()), m.budget());
         // the player's settings go together: what is of none of them is a trial
         if (Stream.of(MatterSettings.LOW, MatterSettings.MEDIUM, MatterSettings.HIGH).noneMatch(o -> o.few() == play.air.settings.few() && o.angle() == play.air.settings.angle())) System.out.println("NOT THE GAME'S: few=" + play.air.settings.few() + " angle=" + play.air.settings.angle());
-        if (set.containsKey("windspeed")) play.air.wind(new ua.zentix.base.api.Wind(Double.parseDouble(set.get("winddir")), Double.parseDouble(set.get("windspeed")))); else { play.air.windX = f(set, "wind", 3); play.air.windZ = f(set, "windz", 1); }
+        if (set.containsKey("windspeed")) play.air.wind(new ua.zentix.base.api.Wind(Double.parseDouble(set.getOrDefault("winddir", "0")), Double.parseDouble(set.get("windspeed")))); else { play.air.windX = f(set, "wind", 3); play.air.windZ = f(set, "windz", 1); }
         LabStrikes strikes = new LabStrikes(set, w, house, at[0], base, at[1]); MatterSource source = strikes.source; strikes.give(play, ox, oz);
-        if (strikes.struck != null) System.out.println("[matter] in the lab: " + strikes.struck.words(new Vec3(ox + (double) at[0], base, oz + (double) at[1]), base, ground, new ua.zentix.base.api.Wind(Double.parseDouble(set.getOrDefault("winddir", "0")), Double.parseDouble(set.getOrDefault("windspeed", "0"))), eye));
+        if (strikes.struck != null && (game || scene.equals("strike"))) System.out.println("[matter] in the lab: " + strikes.struck.words(new Vec3(ox + (double) at[0], base, oz + (double) at[1]), base, ground, LabMushroom.low(play.air.windX, play.air.windZ), eye));
         { var t = source.total(); System.out.println(String.format("emitters give soot=%.0f fine=%.0f coarse=%.0f heat=%.0f gas=%.0f grains=%.0f", t.soot(), t.fine(), t.coarse(), t.heat(), t.gas(), t.grains())); if (source.wave() != null) { t = source.wave().total(w.ground); System.out.println(String.format("wave gives fine=%.0f coarse=%.0f out to %.0f m", t.fine(), t.coarse(), source.wave().outer())); } }
         if (scene.equals("door") && set.containsKey("breaks")) play.at(f(set, "breaks", 0), () -> { w.box(5, 0, -4, 6, 4, 5, 0); w.box(0, 4, -4, 6, 5, 5, 0); w.changed(1); lab.upload(); });     // its wall and a part of the roof are blown out
         // the player leaves and comes back: the house goes to coarse cells and to fine ones, and another strike asks for them
@@ -491,7 +496,7 @@ final class LabScenes {
         String land = game ? scene + "@" + at[0] + ":" + at[1] + ":" + base : scene;
         while (play.time() < end - 1e-3) {
             if (bench) org.lwjgl.opengl.GL11C.glFinish();
-            long b0 = System.nanoTime(); float dt = play.step(); double now = play.time(); n++;
+            long b0 = System.nanoTime(); float dt = play.step(); if (dt == 0) break; double now = play.time(); n++;
             if (bench) {
                 // what a frame of the game pays on this GPU: the step, and light and picture at the screen's size
                 org.lwjgl.opengl.GL11C.glFinish(); long b1 = System.nanoTime(); lab.frame(c, null, n, 0, false); org.lwjgl.opengl.GL11C.glFinish(); long b2 = System.nanoTime();
@@ -527,7 +532,7 @@ final class LabScenes {
 
     /** A strike seen level from a distance that holds its cloud; from farther once it has grown. */
     private static float[] strikeCamera(String weapon, float age, float dist) {
-        float d = dist > 0 ? dist : switch (weapon) { case "grad" -> 45; case "missile", "water" -> 130; case "buster" -> 220; default -> 90; };
+        float d = dist > 0 ? dist : switch (weapon) { case "grad", "rocket" -> 45; case "missile", "water" -> 130; case "buster", "bunker" -> 220; default -> 90; };
         if (age > 6) d *= 2.4f;
         return new float[]{0, 6, -d, 0, d * .33f, 0, 60};
     }
@@ -558,6 +563,7 @@ final class LabScenes {
             default -> throw new IllegalArgumentException(name);
         };
         if (dist > 0) c[2] = -dist;
+        float[] of = place(scene); if (of != null) for (int i = 0; i < 6; i++) c[i] += of[new int[]{0, 2, 1}[i % 3]];
         return c;
     }
 
@@ -593,13 +599,13 @@ final class LabScenes {
      * Turn: half a turn away and back in 0.2 s, then still. Pan: {@code degrees=120} a second. {@code eye=x:y:z:tx:ty:tz:fov}; {@code stroll=} m/s: the camera stands, but the viewer whom the levels follow walks up to it, so all that changes in the picture is the matter; {@code truth=N}: the last instant of a live film again, N frames of full rays. Prints how far each picture is from one gathered over 64 frames.
      */
     static void film(File out, Map<String, String> set) throws Exception {
-        words(set, "state width light view frames live move eye crop sparse stroll truth"); LabState.Head h = LabState.head(new File(set.get("state"))); MatterLab lab = new MatterLab(world(h.scene()), h.slots(), out); LabState.load(lab.engine, new File(set.get("state")));
+        words(set, "state width light view frames live move degrees eye crop sparse stroll truth"); LabState.Head h = LabState.head(new File(set.get("state"))); MatterLab lab = new MatterLab(world(h.scene()), h.slots(), out); LabState.load(lab.engine, new File(set.get("state")));
         lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; lab.light = MatterLab.Light.of(set.getOrDefault("light", "day")); lab.world.ground = LabStrikes.land(set).dust;
         MatterEngine e = lab.engine; float[] c = camera(h.scene(), set.getOrDefault("view", "mid"), 0), was = null; int frames = (int) f(set, "frames", 24); boolean live = f(set, "live", 0) > 0; String move = set.getOrDefault("move", "still");
         if (set.containsKey("eye")) { String[] g = set.get("eye").split(":"); for (int i = 0; i < 7; i++) c[i] = Float.parseFloat(g[i]); }
         if (set.containsKey("crop")) c[6] = f(set, "crop", 60);
         java.awt.image.BufferedImage truth = null, last = null; LabPlay play = null; double from = e.time();
-        if (live) { play = new LabPlay(lab, new Vec3(c[0], c[1], c[2])); play.air.windX = 3; play.air.windZ = 1; new LabStrikes(set, lab.world, h.scene().equals("house")).give(play, 0, 0); play.begin(0, 0, 0); lab.shine(play.matter.lights(1)); }
+        if (live) { play = new LabPlay(lab, new Vec3(c[0], c[1], c[2])); play.air.windX = 3; play.air.windZ = 1; float[] of = place(h.scene()); if (of == null) of = new float[3]; new LabStrikes(set, lab.world, h.scene().equals("house"), of[0], of[2], of[1]).give(play, 0, 0); play.begin(0, 0, 0); lab.shine(play.matter.lights(1)); }
         else { e.eye(c[0], c[1], c[2]); lab.frames = 64; e.picture.keep = 64; int sparse = (int) f(set, "sparse", e.picture.sparse); e.picture.sparse = 1; truth = lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]); e.picture.keep = 24; e.picture.sparse = sparse; javax.imageio.ImageIO.write(truth, "png", new File(out, "truth.png")); }
         for (int n = 0; n < frames; n++) {
             float left = (frames - 1 - n) / 60f; float[] k = c.clone();

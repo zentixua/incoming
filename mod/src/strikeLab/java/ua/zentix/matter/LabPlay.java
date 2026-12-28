@@ -72,10 +72,13 @@ final class LabPlay {
     /** To the frame at {@code t} s of the clock; what it takes of steps is done after it. */
     void to(double t) { while ((tick + 1) / 20. <= t + 1e-9) tick(); air.now = t; matter.advance(null, eye, 0); }
 
-    /** Frames until one has taken a step; its length, s. */
+    /** Frames until one has taken a step; its length, s, 0 when all has thinned away and nothing is to come. */
     float step() {
         double was = lab.engine.time(); long most = tick + 20;
-        while (lab.engine.time() == was) { if (tick > most) throw new IllegalStateException("no step at " + air.now); double at = (tick + PART) / 20; if (at > air.now + 1e-9) to(at); else to(at + .05); }
+        while (lab.engine.time() == was) {
+            if (matter.events().isEmpty() && to.isEmpty() && tick > most) { System.out.printf("nothing is left in the air at %.2f s%n", air.now); return 0; }
+            if (!to.isEmpty()) most = tick + 20; else if (tick > most) throw new IllegalStateException("no step at " + air.now);
+            double at = (tick + PART) / 20; if (at > air.now + 1e-9) to(at); else to(at + .05); }
         return (float) (lab.engine.time() - was);
     }
 

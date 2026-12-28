@@ -32,7 +32,7 @@ How close, on the CPU, matter of the same cells: a Shahed and a missile at .4 s 
   `slots=` is a setting of the player's; `angle= rolls= stable=` are trials, and the log says that they are not the game's.
 - **Pictures and numbers:** `shots=` seconds, `cams=height/zoom` a shot, `light=morning haze=`, `run=24 per=3` the last steps before a shot frame on frame as the game draws them; `where=1 since=` the fastest air beside the ground and how broken the matter is; `states=a:b` kept at these seconds, `state=` goes on from one.
   A state of the game goes on too: `INCOMING_MATTER_STATES=6,12 INCOMING_MATTER_STATES_TO=<folder> tools/sandbox.sh start`; it needs the burst's own words and `slots=` with the game's number of bricks.
-- **Whether that still holds:** `tools/matter_lab/same.sh [seconds] ['nuke 15 ground'|'blast missile']`, a strike in the game and the same in the lab, cell by cell (three to five minutes). `run.sh same <out> one= two=` compares any two states.
+- **Whether that still holds:** `tools/matter_lab/same.sh [seconds] ['nuke 15 ground'|'blast missile']`, a strike in the game and the same in the lab, cell by cell (three to five minutes). `run.sh same <out> one= two=` compares any two states. Walls, air and matter are judged by level, each kind of matter (soot, dusts, heat, mist, grains) by itself over all levels.
 
 The scenes below that try the engine itself (`surge`, `rooms`, `bodies`, `bench` and such) step it by themselves: they judge its laws, not a take.
 

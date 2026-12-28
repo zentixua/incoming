@@ -76,7 +76,7 @@ final class LabMushroom {
         for (float t = (float) air.now; t < end - 1e-3; ) {
             // the burning land gives every other second, as FireStorms does
             if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().steady(); fed += 2; }
-            float dt = play.step(); t = (float) (e.time() - burst); n++;
+            float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
@@ -114,7 +114,7 @@ final class LabMushroom {
     private static double number(Map<String, String> set, String k, double d) { return set.containsKey(k) ? Double.parseDouble(set.get(k)) : d; }
 
     /** The world's wind whose low air goes by so many m/s to the east and the south. */
-    private static Wind low(double x, double z) { return new Wind(Math.atan2(z, x), Math.hypot(x, z) / new Wind(0, 1).low().speed()); }
+    static Wind low(double x, double z) { return new Wind(Math.atan2(z, x), Math.hypot(x, z) / new Wind(0, 1).low().speed()); }
 
     /** The land under the burst at the engine's {@code X}, {@code Z}: flat, or {@code relief=}, {@code town=}, {@code map=}, {@code pit=}, by the world's places. */
     private static LabWorld land(Map<String, String> set, float X, float Z, int ox, int oz, int base, double kt, float size, Ground earth) throws java.io.IOException {
