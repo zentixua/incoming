@@ -54,9 +54,6 @@ public final class Rays {
     /** {@link #seen} of a place this explosion has met is {@code run} and what is known of it. */
     private static final int STATE = 1, FLUID = 2, RESISTS = 4, LISTED = 8, KINDS = 16;
     private int run, x, y, z, side;
-    /** The place asked for last, and its cell; -1: too far. */
-    private @Nullable BlockPos last;
-    private int cell;
 
     private Rays() {}
 
@@ -83,7 +80,6 @@ public final class Rays {
         x = at.getX() - half;
         y = at.getY() - half;
         z = at.getZ() - half;
-        last = null;
         run += KINDS;
         int n = side * side * side;
         if (n <= seen.length && run > 0) return;
@@ -96,7 +92,6 @@ public final class Rays {
 
     /** The rays are cast. */
     public void done() {
-        last = null;
         spare = this;
     }
 
@@ -108,14 +103,13 @@ public final class Rays {
         return games(c.getClass()) && (!(c instanceof EntityBasedExplosionDamageCalculator) || GAMES.get(((CalculatorAccessor) c).zentix$source().getClass()));
     }
 
+    /** Counted anew each time: to remember the place itself is a write the collector has to be told of, dearer than the count. -1: too far. */
     private int cell(BlockPos p) {
-        if (p == last) return cell;
-        last = p;
         int a = p.getX() - x, b = p.getY() - y, c = p.getZ() - z;
-        if (a < 0 || b < 0 || c < 0 || a >= side || b >= side || c >= side) return cell = -1;
-        cell = (b * side + c) * side + a;
-        if (seen[cell] < run) seen[cell] = run;
-        return cell;
+        if (a < 0 || b < 0 || c < 0 || a >= side || b >= side || c >= side) return -1;
+        int i = (b * side + c) * side + a;
+        if (seen[i] < run) seen[i] = run;
+        return i;
     }
 
     /** Whether this is known of the cell; from now on it is. */
