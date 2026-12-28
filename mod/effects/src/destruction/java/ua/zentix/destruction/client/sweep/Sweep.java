@@ -46,7 +46,7 @@ import ua.zentix.scene.view.ShaderPack;
  */
 public final class Sweep {
     /** Of all waves together: faces the card holds, pieces, slabs, boxes; and faces a frame draws of one. */
-    private static final int FACES = 2_400_000, DRAWN = 600_000, PIECES = 500_000, SLABS = 200_000, BOXES = 32_768;
+    private static final int FACES = 3_600_000, DRAWN = 600_000, PIECES = 750_000, SLABS = 300_000, BOXES = 32_768;
     /** Groups of 64 one call may start on any card. */
     private static final int CALL = 65_535;
     /** The height map: a square of so many cells, blocks near the middle; below it in the same picture as many cells of {@code FAR} blocks, for what lies farther. */

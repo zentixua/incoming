@@ -40,7 +40,8 @@ so a change there needs a new burst. Numbers tuned by eye live in the config fil
 One way for every look, with a reference or without: **the fingerprint, then the eye.** `uv run tools/fingerprint.py` puts the whole
 picture and the whole clip into numbers, because the eye finds only what it already suspects.
 - **A reference exists:** the take against it (`--ref`). The same phenomenon from another side is still a reference for texture,
-  colour, motion and pace.
+  colour, motion and pace. An effect with an outline of its own (a mushroom, a column, a fireball) also gets `--body` and `--ref-body`: its form in
+  numbers, the cut checked on `form.jpg`. Whether smoke looks real no texture number tells, ready-made ones included; that is the eye's.
 - **None exists:** look first for the nearest real phenomenon. Then the take against the one before the change (`--before`: did only
   what we meant change?) and by itself: flicker, jumps, vanishing, straight borders, copied pieces, holes are faults without any reference.
 - **When:** the whole effect at the start (all faults, heaviest first, each to its cause), again when a fix has worked, and before

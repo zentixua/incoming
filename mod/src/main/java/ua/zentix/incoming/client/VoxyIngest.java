@@ -221,7 +221,7 @@ public final class VoxyIngest {
      */
     public static void leaving(ClientLevel level, ChunkPos pos) {
         Held held = level == heldIn ? HELD.remove(pos.toLong()) : null;
-        if (held != null) handOver(level, held.chunk, held.sections);
+        if (held != null && !WaveFalls.foretold(pos.toLong())) handOver(level, held.chunk, held.sections);
     }
 
     private static void held(ClientLevel level) {
@@ -229,6 +229,10 @@ public final class VoxyIngest {
             long key = HELD.firstLongKey(), waited = level.getGameTime() - HELD.get(key).since;
             if (waited < HELD_WAIT || waited < HELD_WAIT_LIGHT && !level.isLightUpdateQueueEmpty() || taskCount() > HELD_HALT) return;
             Held held = HELD.removeFirst();
+            if (WaveFalls.foretold(key)) {
+                HELD.put(key, new Held(held.chunk, held.sections, level.getGameTime()));
+                continue;
+            }
             handOver(level, held.chunk, held.sections);
             sent += held.sections.cardinality();
         }
