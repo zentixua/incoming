@@ -81,6 +81,7 @@ public final class WreckKeepGameTests {
             // a strike blast naming an online owner as attacker, and the same blast with no attacker
             h.assertFalse(open.hurt(level.damageSources().explosion(null, player), 100), "a blast credited to an online player cleared the wreck");
             h.assertFalse(open.hurt(level.damageSources().explosion(null, null), 100), "a blast cleared the wreck");
+            h.assertFalse(open.hurt(level.damageSources().explosion(player, player), 100), "a blast whose source is the player cleared the wreck");
             h.assertFalse(open.isRemoved(), "the wreck is gone after blasts");
             var claims = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
             claims.add(net.minecraft.world.level.ChunkPos.asLong(claimed.blockPosition().getX() >> 4, claimed.blockPosition().getZ() >> 4));

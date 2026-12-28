@@ -279,11 +279,16 @@ public final class FtbChunksGameTests {
         }
 
         void allowExplosions() {
-            run("ftbteams party settings_for " + team + " ftbchunks:allow_explosions true");
+            set("allow_explosions");
         }
 
         void allowFakePlayers() {
-            run("ftbteams party settings_for " + team + " ftbchunks:allow_fake_players true");
+            set("allow_fake_players");
+        }
+
+        private void set(String property) {
+            run("ftbteams party settings_for " + team + " ftbchunks:" + property + " true");
+            if (!Teams.on(member, property)) throw new IllegalStateException("FTB Teams did not set " + property);
         }
 
         void protectUnknown(boolean on) {
@@ -313,6 +318,16 @@ public final class FtbChunksGameTests {
             /** As at a player's first login. */
             static void know(UUID id) {
                 dev.ftb.mods.ftbteams.data.TeamManagerImpl.INSTANCE.playerLoggedIn(null, id, "p" + id.toString().substring(0, 8));
+            }
+
+            /** Whether the party of {@code player} has this property of FTB Chunks on. */
+            static boolean on(UUID player, String property) {
+                var team = dev.ftb.mods.ftbteams.data.TeamManagerImpl.INSTANCE.getTeamForPlayerID(player).orElseThrow();
+                boolean[] on = {false};
+                team.getProperties().forEach((p, v) -> {
+                    if (p.getId().getPath().equals(property)) on[0] = Boolean.TRUE.equals(v.getValue());
+                });
+                return on[0];
             }
 
             static String name(UUID player) {

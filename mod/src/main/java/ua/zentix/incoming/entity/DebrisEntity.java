@@ -364,6 +364,7 @@ public class DebrisEntity extends Entity {
         if (part() == null || !lying || level().isClientSide || isRemoved()) return false;
         // one law for everyone: only a player's own hand clears a kept part; blasts, fire and projectiles never do, whoever launched them
         if (!(source.getDirectEntity() instanceof net.minecraft.world.entity.player.Player player) || source.getEntity() != player) return false;
+        if (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) return false; // another mod's blast set off by the player themselves
         // no claim question: a hit is no explosion, and a claim that forbids explosions refuses one to its own players too (FTB
         // Chunks). Claim mods have already cancelled the hit of whoever they keep out (AttackEntityEvent, before this)
         discard();
