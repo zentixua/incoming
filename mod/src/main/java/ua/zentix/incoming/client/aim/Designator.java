@@ -56,9 +56,6 @@ import java.util.OptionalInt;
  * the client sends its target, the server finds and validates it on its side.
  */
 public final class Designator {
-    /** Block-accurate sight range (blocks, entities, craft); the server still applies its own limit (aim_range). Farther ground: {@link #far}. */
-    public static final double RANGE = 400;
-
     @Nullable
     private static TargetPicker.Pick pick;
     private static Object lastLocked;
@@ -72,6 +69,11 @@ public final class Designator {
     private static final int[] YIELDS = {1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500, 700, 1000};
 
     private Designator() {}
+
+    /** Block-accurate sight range (blocks, entities, craft): the world's {@code aim_range}, by which the server checks the same order. Farther ground: {@link #far}. */
+    static double range() {
+        return IncomingConfig.SERVER.aimRange.get();
+    }
 
     @Nullable
     public static InteractionHand scopingHand() {
@@ -98,7 +100,7 @@ public final class Designator {
         }
         raised++;
         holdTick(p);
-        pick = TargetPicker.pick(mc.level, p, p.getEyePosition(), p.getLookAngle(), RANGE);
+        pick = TargetPicker.pick(mc.level, p, p.getEyePosition(), p.getLookAngle(), range());
         if (pick == null || pick.kind() == TargetPicker.Kind.SURFACE) {
             TargetPicker.Pick far = far(mc.level, p.getEyePosition(), p.getLookAngle());
             if (far != null) pick = far;
@@ -123,7 +125,7 @@ public final class Designator {
         if (level.dimensionType().hasCeiling()) return null;
         double to = Math.min(Sight.range(level.getRainLevel(1f), level.getThunderLevel(1f)), IncomingConfig.SERVER.mapRange.get());
         if (look.y > 0) to = Math.min(to, (level.getMaxBuildHeight() - eye.y) / look.y);
-        // The block ray already covered loaded chunks within RANGE: start where it stopped seeing blocks.
+        // The block ray already covered loaded chunks within the range: start where it stopped seeing blocks.
         double d = Sightline.ground(FarTerrain.of(level), eye.x, eye.y, eye.z, look.x, look.y, look.z, loadedUntil(level, eye, look), to);
         if (Double.isNaN(d)) return null;
         int x = Mth.floor(eye.x + look.x * d), z = Mth.floor(eye.z + look.z * d);
@@ -137,7 +139,7 @@ public final class Designator {
     /** Place the player looks at, near or over distant terrain; null for the sky. */
     @Nullable
     public static Vec3 look(ClientLevel level, LocalPlayer p) {
-        TargetPicker.Pick at = TargetPicker.pick(level, p, p.getEyePosition(), p.getLookAngle(), RANGE);
+        TargetPicker.Pick at = TargetPicker.pick(level, p, p.getEyePosition(), p.getLookAngle(), range());
         if (at == null || at.kind() == TargetPicker.Kind.SURFACE) {
             TargetPicker.Pick beyond = far(level, p.getEyePosition(), p.getLookAngle());
             if (beyond != null) at = beyond;
@@ -145,12 +147,13 @@ public final class Designator {
         return at == null ? null : at.point();
     }
 
-    /** Distance along the look ray covered by the block-accurate pick: up to {@link #RANGE} or the first unloaded chunk. */
+    /** Distance along the look ray covered by the block-accurate pick: up to {@link #range} or the first unloaded chunk. */
     private static double loadedUntil(ClientLevel level, Vec3 eye, Vec3 look) {
-        for (double s = 0; s < RANGE; s += 8) {
+        double range = range();
+        for (double s = 0; s < range; s += 8) {
             if (level.getChunkSource().getChunk(Mth.floor(eye.x + look.x * s) >> 4, Mth.floor(eye.z + look.z * s) >> 4, false) == null) return s;
         }
-        return RANGE;
+        return range;
     }
 
     /** First air above ground, as the targeting map reports it (server refines once the chunk loads). */
