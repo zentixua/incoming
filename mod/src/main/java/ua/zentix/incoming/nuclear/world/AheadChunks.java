@@ -196,6 +196,7 @@ public final class AheadChunks {
         }
         for (long chunk : left) DhUpdates.mark(level, new ChunkPos(chunk), level.getGameTime());
         left.clear();
+        sent.clear();
     }
 
     private static boolean holds(ServerPlayer p, long chunk) {
