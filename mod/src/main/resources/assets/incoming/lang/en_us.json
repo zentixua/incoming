@@ -117,7 +117,7 @@
   "incoming.remote.settings": "Settings",
   "incoming.help.title": "Incoming commands",
   "incoming.help.1": "Strike Designator: RMB — binoculars, LMB — launch, wheel — weapon, Shift+RMB — console",
-  "incoming.help.2": "/incoming drone|missile|bunker — where you look (shahed = drone)",
+  "incoming.help.2": "/incoming drone|shahed_238|missile|kh_101|bunker — where you look (shahed = drone)",
   "incoming.help.3": "/incoming missile <player or mob> — at the target; a player must have been spotted (operators: no restrictions)",
   "incoming.help.4": "/incoming bunker at <x y z> — at a point; the bomb penetrates down to a target in a cave",
   "incoming.help.5": "/incoming salvo <weapon> <count> <spread> [me|look|<target>|at x z|at x y z] — salvo; at x z — a place on the ground, at x y z — exactly this point",

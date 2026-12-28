@@ -1,8 +1,10 @@
 package ua.zentix.incoming.client.far;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -32,8 +34,13 @@ public final class FarFlares {
     static final double DRAG = 0.04;
     /** Share of life after which it burns out. */
     private static final double FADE_FROM = 0.85;
+    /** Lines of sight checked a tick, in turn, however many burn. */
+    static final int RAYS_PER_TICK = 8;
 
     private static final List<Flare> FLARES = new ArrayList<>();
+    @Nullable
+    private static ClientLevel level;
+    private static int cursor;
     private static final double[] POS = new double[3], LIGHT = new double[5];
 
     private FarFlares() {}
@@ -54,9 +61,13 @@ public final class FarFlares {
 
     /** Once per client tick after {@code FlightTracks.tick}, while the level runs. */
     public static void tick() {
-        FLARES.removeIf(f -> ++f.age >= f.life);
         var mc = Minecraft.getInstance();
-        if (mc.level == null) return;
+        if (mc.level != level) {
+            reset();
+            level = mc.level;
+        }
+        if (level == null) return;
+        FLARES.removeIf(f -> ++f.age >= f.life);
         long t = FlightTracks.now() - 1;
         for (FlightTrack track : FlightTracks.all()) {
             WeaponSpec.Decoys d = track.weapon == null ? null : track.weapon.spec().decoys();
@@ -64,14 +75,13 @@ public final class FarFlares {
             if ((long) track.age(t) % d.gap() != 0) continue;
             track.at(t, POS);
             Vec3 at = new Vec3(POS[0], POS[1], POS[2]), aim = track.aim(t);
-            if (d.dropping(Math.hypot(aim.x - at.x, aim.z - at.z))) pair(at, track.velocity(t), mc.level.random::nextDouble);
+            if (d.dropping(Math.hypot(aim.x - at.x, aim.z - at.z))) pair(at, track.velocity(t), level.random::nextDouble);
         }
         // depth hides the burning point behind blocks, not its glare in the eye
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
-        for (int i = 0; i < FLARES.size(); i++) {
-            Flare f = FLARES.get(i);
-            f.openPrev = f.open;
-            if ((f.age + i) % FarFlightView.SIGHT_PERIOD != 0) continue;
+        for (Flare f : FLARES) f.openPrev = f.open;
+        for (int i = 0, n = FLARES.size(); i < Math.min(n, RAYS_PER_TICK); i++) {
+            Flare f = FLARES.get(cursor = (cursor + 1) % n);
             at(f, f.age, POS);
             f.open = FarFlightView.open(eye, POS[0], POS[1], POS[2], mc.options.getEffectiveRenderDistance() * 16.0) ? 1 : 0;
         }
@@ -121,5 +131,6 @@ public final class FarFlares {
 
     static void reset() {
         FLARES.clear();
+        level = null;
     }
 }
