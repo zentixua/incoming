@@ -137,8 +137,8 @@ public final class Mushroom {
     private static final double WHOLE = 1, RAISED = .6, OPENED = .2, OPEN = .32, LOW_BALL = .6, CLEAR = .9;
     /** How far out a hot body shines, and how far it is all fire, of its radius ({@code hot.glsl}, {@code shines}). */
     static final double EDGE = 1.25, FULL = 1.1;
-    /** Colder than this nothing shines, K. */
-    private static final double SMOKE = 1000;
+    /** Colder than this nothing shines, K: the bright creases are a third hotter than their body, and a night's eye still sees those of one at 1000 K, so all the lights of the cap went out in one frame there. */
+    private static final double SMOKE = 610;
 
     /** The gas of the cap and of the bell that shines at an age, s of the engine, for {@link ua.zentix.matter.Matter.Event#hot}; {@code pace}: seconds of the law in one of them. */
     public static float[] hot(double age, double kt, boolean surface, double scale, double pace, DoubleFunction<Shape> cap, DoubleFunction<Shape> bell) {

@@ -126,6 +126,7 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
   inside it shines (`shines`), or every lump that stood out through the rim wore a ring of fire. While the skin is whole a body shines through what cold air its edge has taken in (`YOUNG`).
 - `march.csh` (`VAST`) gives each sample light by its temperature on a film curve (`burns`, presentation), the knobs cooler and the creases hotter as the skin comes apart (`TORN`), and lets burning gas hide more than its
   smoke does (`BLINDS`), or the sky stands in its thin places.
+  Its bodies are those of the solution the ray sees, at the time shown (`MatterPicture.at`): the later one's taken at once, the edge of the fire leapt with every step. What is over white has the hue of the drawn ball.
   Each body comes apart by its own share: by that of the hottest one, the bell, the cap stayed smooth. Haze dims the fire and never shows before it, and thin mist does not dim what is many times white.
 - `look.csh` (`GREAT`): a cell's apron over a neighbour covered by finer bricks takes at most four times what the cell on this side holds, or a dark square scrap stood in clear air over the cap.
 - Where bricks are short the bodies of `MatterEngine.thin` keep their cells while the rest goes up to `SPARED` times coarser: the mist of the burst took them, and the mushroom was coarse and smooth.

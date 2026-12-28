@@ -131,6 +131,7 @@ float met(float flame, float T, float light) {
 }
 #endif
 #if defined(VAST) && !defined(FRONT)
+#define HOTS 8                                  // the earlier solution's four, then the later one's
 #include hot
 // Light of matter at a temperature, by day's white: the black body round the wavelengths of red, green and blue, each full on its own, as film takes it: red, orange, yellow, white.
 // presentation: FILM: red is two thirds full at this temperature, K; SOFT: light goes with this power of the black body's, or between white and black lay but 200 K; TORN: a knob, that has
@@ -138,6 +139,8 @@ float met(float flame, float T, float light) {
 // HOTTER: what is white hot is by so much over the white of the screen, or it was a dull cream disc;
 // burning gas hides what is behind it so many times more than its smoke does, or the sky stood lilac in its thin places
 const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3., HOTTER = .8;
+// presentation: the hue of what is over white is the drawn ball's on film (NukePass): in neutral white, the smoke that comes out of it early stood beside it as cotton
+const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle and radius across; how it tints the light it scatters, and how young it is, 0: none and none after it
 #endif
@@ -327,7 +330,7 @@ void main() {
 #endif
             vec3 al = a.rgb / a.w, fire = vec3(0);
 #if defined(VAST) && !defined(FRONT)
-            float out_ = 1., cold = 1., torn = 0.; for (int b = 0; b < 4 && HOT[b].w > 0.; b++) { float r = afar(b, EYE + d * s), in_ = shines(r); out_ *= 1. - inHot(r); cold *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
+            float out_ = 1., cold = 1., torn = 0.; for (int b = two ? 4 : 0, n_ = b + 4; b < n_ && HOT[b].w > 0.; b++) { float r = afar(b, EYE + d * s), in_ = shines(r); out_ *= 1. - inHot(r); cold *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
             if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
 #endif
 #if defined(VAST) && !defined(FRONT)
@@ -361,7 +364,7 @@ void main() {
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
 #if defined(VAST) && !defined(FRONT)
             // on film what is many times brighter than white is white through haze too, and the haze is not seen before it: with the haze's blue added, fire far off was pink. Nor does the thin mist round a young ball dim it
-            float clears = smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T) * (1. - smoothstep(.4, .8, C.r / max(1. - T, 1e-3))); T += (1. - T) * clears; C *= 1. - clears; md *= 1. - clears; fire *= air; float bright = 1. - exp(-fire.r); sc = sc * (1. - bright) + 1. - exp(-fire) + HOTTER * (1. - exp(-fire.b));
+            float clears = smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T) * (1. - smoothstep(.4, .8, C.r / max(1. - T, 1e-3))); T += (1. - T) * clears; C *= 1. - clears; md *= 1. - clears; fire *= air; float bright = 1. - exp(-fire.r); sc = sc * (1. - bright) + 1. - exp(-fire) + HOTTER * HOTTEST_HUE * (1. - exp(-fire.b));
 #endif
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
             md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
