@@ -169,16 +169,6 @@ public class LauncherEntity extends Entity implements Launcher {
         entityData.set(DATA_DEPLOYED, now);
     }
 
-    @Override
-    public void tick() {
-        super.tick();
-        if (level().isClientSide && level().getGameTime() - deployedAt() < DEPLOY_TICKS) {
-            // Hydraulics raise the rack, puffing bluish vapor at the pivot.
-            Vec3 pivot = mount().pivot(position(), getYRot()).subtract(0, 0.6, 0);
-            if (random.nextInt(3) == 0) level().addParticle(ParticleTypes.CLOUD, pivot.x, pivot.y, pivot.z, 0, 0.02, 0);
-        }
-    }
-
     // ---------------------------------------------------------------- a hit breaks it
 
     @Override
