@@ -787,6 +787,12 @@ public final class ScarQueue {
         lookAheadLater(job);
     }
 
+    /** The chunk still has a job for the detonation's ruins; one whose work threw has none. */
+    boolean queued(long chunk, Detonation d) {
+        Job job = jobs.get(chunk);
+        return job != null && job.events.stream().anyMatch(e -> e.id() == d.id());
+    }
+
     /** Precheck chunk ({@link #lookAhead}) before current detonation's wave, once per detonation. */
     private void lookAheadLater(Job job) {
         int id = job.events.get(job.event).id();

@@ -2,14 +2,18 @@ package ua.zentix.incoming.client.matter;
 
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.MatterView;
+import ua.zentix.matter.Surroundings;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.shaders.ProgramManager;
 import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -46,6 +50,12 @@ public final class MatterPass {
 
     /** The engine cannot run here. */
     public static boolean failed() { return MatterGame.MATTER.failed(); }
+
+    /** Why there is no smoke or dust here, as the player is told; null: there is. Known before the first strike where the driver is the reason. */
+    public static @Nullable Component missing() {
+        Surroundings.Failure why = OurSurroundings.off != null ? OurSurroundings.off : GL.getCapabilities().OpenGL43 ? null : Surroundings.Failure.NO_GL;
+        return why == null ? null : OurSurroundings.said(why);
+    }
 
     /** {@link Matter#describe} (the bench reads it once a second). */
     public static String describe() { return MatterGame.MATTER.describe(); }
