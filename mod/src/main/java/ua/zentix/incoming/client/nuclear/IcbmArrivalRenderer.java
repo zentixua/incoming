@@ -50,7 +50,7 @@ public final class IcbmArrivalRenderer {
                 double seen = ReentryGlow.luminance(ENTRY, at.y - ClientAir.now().sea(), sin) * path.light(now) * view.exposure() * t;
                 out.light(p.x, p.y, p.z, ReentryGlow.RADIUS, seen, t, view.pixel(), HEAD_RGB[0], HEAD_RGB[1], HEAD_RGB[2], 1, 1, HEAD);
             }
-            wake(path, view, out, now, Math.min(now, path.end()), game, sin);
+            wake(path, view, out, now, path.newest(now), game, sin);
         }
     }
 
