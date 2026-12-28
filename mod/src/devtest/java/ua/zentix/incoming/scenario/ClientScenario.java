@@ -72,6 +72,10 @@ public final class ClientScenario {
             new ReleaseCheckClient();
             return;
         }
+        if ("soak".equals(scenario)) {
+            new SoakPlayer(); // a player of a server that runs for hours (tools/soak.py)
+            return;
+        }
         if (scenario.startsWith("mp-")) {
             new MultiplayerScenario(scenario.endsWith("-a"), scenario.startsWith("mp-house")); // your own server, without a script world (tools/mp_scenario.sh)
             return;

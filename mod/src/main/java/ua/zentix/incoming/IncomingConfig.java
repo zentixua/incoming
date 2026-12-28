@@ -209,11 +209,11 @@ public final class IncomingConfig {
                     .translation("incoming.config.sight_rules").define("sight_rules", true);
             sightMemory = b.comment("How many seconds a player and their team remember a spotted player or aircraft.")
                     .translation("incoming.config.sight_memory").defineInRange("sight_memory", 30, 0, 600);
-            launchNearPlayer = b.comment("Shaheds and missiles take off from a mobile launcher near the player who launched them (off: they come in from afar).")
+            launchNearPlayer = b.comment("Shaheds, Lancets, Tomahawks and Grad rockets take off from a mobile launcher near the player who launched them (off: they come in from afar).")
                     .translation("incoming.config.launch_near_player").define("launch_near_player", true);
             droneFlightTime = b.comment("Shahed flight from launch to target, seconds: a detour and an attack run from behind (never shorter than the direct path).")
                     .translation("incoming.config.drone_flight_time").defineInRange("drone_flight_time", 50, 5, 600);
-            missileFlightTime = b.comment("Cruise missile flight from launch to target, seconds (never shorter than the direct path).")
+            missileFlightTime = b.comment("Tomahawk, Kh-101 and Shahed-238 flight from launch to target, seconds (never shorter than the direct path).")
                     .translation("incoming.config.missile_flight_time").defineInRange("missile_flight_time", 30, 5, 600);
             bomberFlightTime = b.comment("B-2 approach until bomb release, seconds.")
                     .translation("incoming.config.bomber_flight_time").defineInRange("bomber_flight_time", 40, 5, 600);
@@ -284,7 +284,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.nuke_second_key_distance").defineInRange("second_key_distance", 16, 2, 128);
             nukeSecondKeyWindow = b.comment("How many seconds to wait for the second key; without it there is no launch and the munitions are returned.")
                     .translation("incoming.config.nuke_second_key_window").defineInRange("second_key_window", 30, 5, 300);
-            carrierNukes = b.comment("A nuclear warhead on the cruise missile and the B-2 bomb as well as the ICBM.")
+            carrierNukes = b.comment("A nuclear warhead on the Tomahawk and the B-2 bomb as well as the ICBM.")
                     .translation("incoming.config.carrier_nukes").define("carrier_nukes", true);
             b.pop();
 

@@ -155,6 +155,11 @@ public final class DefenseWorld {
         end(f, end);
     }
 
+    /** {@code f} no longer pursues its target (it went for a flare): another missile may be fired at it. */
+    void letGo(Interceptor f) {
+        engaged.remove(f.target(), f);
+    }
+
     private void end(Interceptor f, Interceptor.End end) {
         f.finish(end);
         flights.remove(f);

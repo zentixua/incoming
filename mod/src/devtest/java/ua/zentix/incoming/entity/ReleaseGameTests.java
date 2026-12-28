@@ -52,22 +52,32 @@ public final class ReleaseGameTests {
 
     @GameTest(template = "range", timeoutTicks = 20, batch = "release", skyAccess = true, manualOnly = true)
     public static void boosterIsSentWithItsMissile(GameTestHelper h) {
+        boosterIsSent(h, ModEntities.CRUISE_MISSILE.get().create(h.getLevel()));
+    }
+
+    @GameTest(template = "range", timeoutTicks = 20, batch = "release", skyAccess = true, manualOnly = true)
+    public static void boosterIsSentWithItsJetShahed(GameTestHelper h) {
+        boosterIsSent(h, ModEntities.SHAHED_238.get().create(h.getLevel()));
+    }
+
+    private static void boosterIsSent(GameTestHelper h, StrikeProjectile carrier) {
         ServerLevel level = h.getLevel();
         Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 30, 32)));
-        CruiseMissileEntity missile = ModEntities.CRUISE_MISSILE.get().create(level);
-        missile.moveTo(at.x, at.y, at.z, 0, 0);
-        missile.xo = at.x;
-        missile.yo = at.y;
-        missile.zo = at.z - 3.5;
-        SpentBoosterEntity.spawn(level, missile, 3);
+        carrier.moveTo(at.x, at.y, at.z, 0, 0);
+        carrier.xo = at.x;
+        carrier.yo = at.y;
+        carrier.zo = at.z - 3.5;
+        carrier.separate(level);
         var found = level.getEntitiesOfClass(SpentBoosterEntity.class, new AABB(at, at).inflate(10));
         h.assertTrue(found.size() == 1, "boosters: " + found.size());
-        Release r = sent(found.getFirst());
-        h.assertTrue(r != null && r.carrier() == missile.getId(), "the booster does not name its missile: " + r);
-        near(h, "its place", found.getFirst().position(), r.at());
-        near(h, "the missile's place", at, r.from());
-        near(h, "the missile's step", new Vec3(0, 0, 3.5), r.velocity());
-        found.getFirst().discard();
+        SpentBoosterEntity b = found.getFirst();
+        Release r = sent(b);
+        h.assertTrue(b.weapon() == carrier.weapon(), "a booster of " + b.weapon());
+        h.assertTrue(r != null && r.carrier() == carrier.getId(), "the booster does not name its carrier: " + r);
+        near(h, "its place", b.position(), r.at());
+        near(h, "the carrier's place", at, r.from());
+        near(h, "the carrier's step", new Vec3(0, 0, 3.5), r.velocity());
+        b.discard();
         h.succeed();
     }
 

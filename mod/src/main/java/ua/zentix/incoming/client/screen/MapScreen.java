@@ -90,7 +90,7 @@ public class MapScreen extends Screen {
     /** A look nearer than this, blocks, is not taken for a target when the map opens. */
     private static final double NEAR_LOOK = 16;
     /** Weapon slot, order panel, its model's height, flight list. */
-    private static final int SLOT = 26, ORDER_W = 136, MODEL_H = 46, FLIGHTS_W = 136, MODEL_UP = 6, LEGEND_H = 54;
+    private static final int SLOT = 26, ORDER_W = 136, MODEL_H = 46, FLIGHTS_W = 136, MODEL_UP = 6, LEGEND_H = 54, SETTINGS_UP = 28;
     private static final int BG = 0xFF0E1512, SPREAD_FILL = 0x46E23220;
     private static final int NOTICE_TICKS = 100;
 
@@ -133,6 +133,8 @@ public class MapScreen extends Screen {
     /** Lower edge of the flight list. */
     private int flightsBottom;
     private int orderX, orderY, orderH, modelH, stripY, legendX, legendY, legendW;
+    /** Height of a weapon's slot: {@link #SLOT}, less where the window is too low for the whole strip above the settings button. */
+    private int slotH = SLOT;
     /** Panels over the map in this frame (x0, y0, x1, y1): words of the map keep out of them. */
     private final List<int[]> panels = new ArrayList<>();
     @Nullable
@@ -191,8 +193,9 @@ public class MapScreen extends Screen {
         }
         slots.clear();
         List<WeaponType> weapons = WeaponType.menu();
-        int stripH = weapons.size() * SLOT + 8;
-        stripY = Math.max(4, (height - stripH) / 2 - (height < 270 ? 6 : 0));
+        slotH = Math.min(SLOT, (height - SETTINGS_UP - 2 * 4 - 8) / weapons.size());
+        int stripH = weapons.size() * slotH + 8;
+        stripY = Math.max(4, Math.min((height - stripH) / 2 - (height < 270 ? 6 : 0), height - SETTINGS_UP - 4 - stripH));
         for (int i = 0; i < weapons.size(); i++) {
             WeaponType w = weapons.get(i);
             PushButton slot = new PushButton(SLOT, w.displayName(), () -> choose(w)) {
@@ -201,12 +204,12 @@ public class MapScreen extends Screen {
                     drawSlot(g, this, w);
                 }
             };
-            slot.setRectangle(SLOT, SLOT, Ui.MARGIN + 4, stripY + 4 + i * SLOT);
+            slot.setRectangle(SLOT, slotH, Ui.MARGIN + 4, stripY + 4 + i * slotH);
             slot.setTooltip(Tooltip.create(w.displayName().copy().append("\n").append(w.description().copy().withStyle(ChatFormatting.GRAY))));
             slots.add(addRenderableWidget(slot));
         }
         PushButton settings = new PushButton(Ui.H, Component.translatable("incoming.remote.settings"), this::openConfig).sign(MapScreen::sliders);
-        settings.setPosition(Ui.MARGIN + 7, height - 28);
+        settings.setPosition(Ui.MARGIN + 7, height - SETTINGS_UP);
         settings.setTooltip(Tooltip.create(Component.translatable("incoming.remote.settings")));
         addRenderableWidget(settings);
         callOff = new PushButton(flightsWidth() - 2 * Ui.MARGIN, Component.translatable("incoming.remote.clear"), MapScreen::callOff);
@@ -307,7 +310,7 @@ public class MapScreen extends Screen {
         int kinds = FlightList.kinds().size(), flightsH = kinds == 0 && !callOff.visible ? 0 : 6 + kinds * FlightList.LINE + (callOff.visible ? Ui.H + Ui.MARGIN : 0);
         callOff.setY(Ui.MARGIN + 6 + kinds * FlightList.LINE);
         panels.clear();
-        panels.add(new int[]{Ui.MARGIN, stripY, left(), stripY + slots.size() * SLOT + 8});
+        panels.add(new int[]{Ui.MARGIN, stripY, left(), stripY + slots.size() * slotH + 8});
         panels.add(new int[]{orderX, orderY, orderX + ORDER_W, height - Ui.MARGIN});
         flightsBottom = Ui.MARGIN + flightsH;
         if (flightsH > 0) panels.add(new int[]{flightsX(), Ui.MARGIN, flightsX() + flightsWidth(), flightsBottom});
@@ -1084,7 +1087,7 @@ public class MapScreen extends Screen {
         g.pose().pushPose();
         // models stand 100 deep in their panels: panels over the map, words over the models
         g.pose().translate(0, 0, 50);
-        Ui.panel(g, Ui.MARGIN, stripY, SLOT + 8, slots.size() * SLOT + 8);
+        Ui.panel(g, Ui.MARGIN, stripY, SLOT + 8, slots.size() * slotH + 8);
         Ui.panel(g, orderX, orderY, ORDER_W, orderH);
         flightPanel(g);
         legend(g);
@@ -1122,15 +1125,15 @@ public class MapScreen extends Screen {
     private void drawSlot(GuiGraphics g, PushButton b, WeaponType w) {
         int x = b.getX(), y = b.getY();
         boolean on = order.weapon() == w;
-        Ui.slot(g, x, y, SLOT, SLOT, on || b.isHoveredOrFocused());
-        WeaponView.draw(g, w, x + 3, y + 3, SLOT - 6, SLOT - 6, true);
+        Ui.slot(g, x, y, SLOT, slotH, on || b.isHoveredOrFocused());
+        WeaponView.draw(g, w, x + 3, y + 3, SLOT - 6, slotH - 6, true);
         g.pose().pushPose();
         g.pose().translate(0, 0, 200);
         if (on) {
-            g.renderOutline(x - 1, y - 1, SLOT + 2, SLOT + 2, Ui.WHITE);
-            g.renderOutline(x, y, SLOT, SLOT, Ui.WHITE);
+            g.renderOutline(x - 1, y - 1, SLOT + 2, slotH + 2, Ui.WHITE);
+            g.renderOutline(x, y, SLOT, slotH, Ui.WHITE);
         }
-        g.drawString(font, Integer.toString(WeaponType.menu().indexOf(w) + 1), x + 2, y + SLOT - 9, on ? Ui.WHITE : Ui.DIM);
+        g.drawString(font, Integer.toString(WeaponType.menu().indexOf(w) + 1), x + 2, y + slotH - 9, on ? Ui.WHITE : Ui.DIM);
         g.pose().popPose();
     }
 
