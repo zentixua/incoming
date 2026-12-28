@@ -16,8 +16,8 @@ public final class FlashLaw {
 
     /** Whole deafness from the flash, dB: of everything, and of the highs besides. A cry near by still comes through, dull and far. */
     static final double DEEP = 18, DEEP_HIGHS = 42;
-    /** Whole hush before the wave, dB: the same two. */
-    static final double HUSHED = 14, HUSHED_HIGHS = 14;
+    /** Whole hush before the wave, dB: the same two. The world stays, muffled and far: gone altogether it would sound switched off. */
+    static final double HUSHED = 7, HUSHED_HIGHS = 24;
 
     /** Volume left of the world, exactly 1 without either. As hearing returns the mids come first, the highs after them. */
     public static float gain(double cutOff, double hush) { return left(DEEP * Math.pow(cutOff, 1.4) + HUSHED * hush); }
@@ -97,7 +97,7 @@ public final class FlashLaw {
     // ---------------------------------------------------------------- the burning cloud
 
     /** Angle, rad, at which the cloud fills the view and is as loud as it gets, and below which it is a far cloud in silence. */
-    static final double FILLS = 0.9, FAR = 0.06;
+    static final double FILLS = 0.45, FAR = 0.06;
 
     /** By how large the cloud stands in the sky: half width {@code r}, height over the ground {@code top}, {@code dist} away (all blocks). */
     public static double looms(double r, double top, double dist) {
@@ -114,10 +114,13 @@ public final class FlashLaw {
         return Math.pow(rise * heat, 0.35);
     }
 
-    /** The fire's own unrest {@code t} s after the flash, dB: never still, never in step. */
+    /** Volume of the roar at its weight {@code w}: out of the deafness it begins low and grows through the ball's first sight. */
+    public static double swell(double w) { return Math.pow(w, 2.6); }
+
+    /** The fire's own unrest {@code t} s after the flash, dB: never still, never in step; the first swell is the clock's alone. */
     public static double unrest(double t, long seed) {
         double a = (seed & 0xFF) / 40.0, b = (seed >>> 8 & 0xFF) / 40.0;
-        return 1.3 * Math.sin(2 * Math.PI * t / 9.7 + a) + 1.1 * Math.sin(2 * Math.PI * t / 4.3 + b) - .6;
+        return smooth(6, 10, t) * (1.3 * Math.sin(2 * Math.PI * t / 9.7 + a) + 1.1 * Math.sin(2 * Math.PI * t / 4.3 + b) - .6);
     }
 
     /** All clouds together, 0..1: powers add, the ceiling is one near cloud's. */

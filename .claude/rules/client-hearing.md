@@ -1,8 +1,8 @@
 ---
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/nuclear/Deafness.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/nuclear/NukeDrama.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/nuclear/drama/**"
+  - "mod/src/main/java/ua/zentix/incoming/client/nuclear/FlashSounds.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/nuclear/moment/FlashLaw.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/model/HearingModel.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/model/BlockedEar.java"
   - "mod/src/test/java/ua/zentix/incoming/nuclear/model/BlockedEarTest.java"
@@ -36,8 +36,7 @@ Deafness and ringing after nuclear and conventional waves. Sound laws and filter
   minutes makes players turn hearing damage off (`RingingTest`). Its own `relative` loop inside the head (an
   ear-positioned source lags a tick and pans while walking; `nuke.tinnitus`, a steady 20 s loop of whole periods),
   excluded from deafness, non-positional `MASTER` excluded from pall.
-- Dramatic mode (`NukeDrama`, per player, off by default; presentation): `drama/DramaRow` is the clock of the ears, `drama/DramaLaw` the loudness from its causes (light at
-  the eye, the cloud's size, rise and heat, the front's way to the ear). One more effect: a line in `IncomingConfig.Client.Drama` (`on()`), its two strings per lang file; the
-  settings page lists the enum. Its dullness meets the hurt ear in `SoundFilters.Hearing` (the deeper of the two is heard), never enters the dose, returns to exactly 1; the real wave's blow is exempt (`whole`), its wind is not. A wave
-  over `DramaRow.SOON` s away finds the ears clear; a nearer one strikes through, and the strike makes way for it (`DramaLaw.before`). Levels between its sounds live in the
-  files (`build_sounds.py`, section `drama`, against `DRAMA_HIT_DB`): the client only turns them down.
+- The flash's own sounds (`FlashSounds`; style CINEMA, presentation): blow, deafness, hum, ring, roar, hush. When: only `NukeMoment.weights()`; how loud: `moment/FlashLaw`; levels
+  between them live in the files (`build_sounds.py`, section `scene`, against `BLOW_DB`), the wave stays at least 6 dB over the blow. Deafness and hush meet the hurt ear in
+  `SoundFilters.Hearing` (the deeper is heard), never enter the dose, return to exactly 1; exempt: the wave's own sounds (`whole`), the roar (its weight has them in it), sounds in the
+  head. The game's music: `SelectMusicEvent`, away from the flash until the ears are back.

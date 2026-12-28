@@ -1372,7 +1372,9 @@ def nuke_strike(dur=7.0):
     body = noise(24, 92)
     tones = sum(g * np.sin(2 * np.pi * (f * s + 2.2 * (1 - np.exp(-s / 0.09)))) for f, g in [(38, 0.75), (56, 0.9), (64, 0.7)])
     heavy = on * low * throb * (0.62 * body + 0.85 * tones)
-    x = 1.05 * heavy + first * (0.42 * noise(55, 420) + 0.30 * crack)
+    # the first is felt at once, in the lows too
+    knock = np.sin(2 * np.pi * (46 * t + 1.6 * (1 - np.exp(-t / 0.04)))) * np.minimum(1, t / 0.002) * np.exp(-t / 0.11)
+    x = 1.05 * heavy + 2.3 * knock + first * (0.9 * noise(55, 420) + 0.55 * crack)
     # what stands above the lows dies the sooner the higher it is
     for lo, hi, g, tau in [(100, 230, 0.36, 1.1), (230, 700, 0.14, 0.62), (700, 2400, 0.105, 0.42), (2400, 9000, 0.07, 0.30)]:
         band = F(crack, lo=lo, hi=hi)
@@ -1422,10 +1424,10 @@ def nuke_roar():
         bodies.append(loop(body * syn.env_noise(n, 0.35, 0.28) + 0.8 * thumps, seconds, 1.8))
     for seconds, a, b in [(31.0, 19, 32), (36.7, 36, 2)]:
         n = int((seconds + 2) * SR)
-        fire = mix((slope(at(titan, a, n), -2.4, top=300, low=9.0), 1.0), (slope(at(burn, b, n), -2.4, top=300, low=9.0), 0.8))
+        fire = mix((slope(at(titan, a, n), -3.6, top=420, low=8.0), 1.0), (slope(at(burn, b, n), -3.6, top=420, low=9.0), 0.8))
         fires.append(loop(fire * syn.env_noise(n, 0.8, 0.45), seconds, 1.8))
     # two by power make one
-    return [x / rms(x) * 10 ** ((BLOW_DB - 4.6 - 3) / 20) for x in bodies], [x / rms(x) * 10 ** ((BLOW_DB - 8.0 - 3) / 20) for x in fires]
+    return [x / rms(x) * 10 ** ((BLOW_DB - 3.6 - 3) / 20) for x in bodies], [x / rms(x) * 10 ** ((BLOW_DB - 8.5 - 3) / 20) for x in fires]
 
 
 def scene():

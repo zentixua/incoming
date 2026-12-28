@@ -228,9 +228,9 @@ record SandboxCommand(Verb verb, Command line) {
             }
             case MOMENT -> {
                 need(1, 3);
-                if (!(args().size() == 1 ? args().getFirst().matches("life|cinema|soft|off|page|settings|all") : args().size() == 3 && args().getFirst().equals("law")))
-                    throw new IllegalArgumentException("moment life|cinema|soft|off|page|settings|all, moment law <kt> <s to the wave>");
-                if (args().size() == 3) { line.number(1); line.number(2); }
+                if (!(args().size() == 1 ? args().getFirst().matches("life|cinema|soft|off|page|settings|all") : args().size() == 3 ? args().getFirst().equals("law") : args().getFirst().equals("wave")))
+                    throw new IllegalArgumentException("moment life|cinema|soft|off|page|settings|all, moment law <kt> <s to the wave>, moment wave <speed>");
+                for (int i = 1; i < args().size(); i++) line.number(i);
             }
             case REJOIN -> {
                 need(1, 2);

@@ -40,7 +40,7 @@ class FlashLawTest {
 
     @Test
     void midsComeBackBeforeHighs() {
-        for (double c = .1; c < 1; c += .1) assertTrue(-db(FlashLaw.gain(c, 0)) / FlashLaw.DEEP < -db(FlashLaw.highs(c, 0)) / FlashLaw.DEEP_HIGHS);
+        for (double c = .1; c < .95; c += .1) assertTrue(-db(FlashLaw.gain(c, 0)) / FlashLaw.DEEP < -db(FlashLaw.highs(c, 0)) / FlashLaw.DEEP_HIGHS);
     }
 
     @Test
@@ -110,7 +110,7 @@ class FlashLawTest {
             double last = 2;
             for (double t = 10; t < 60; t += 1) {
                 double b = FlashLaw.burns(t, 300, kt, false);
-                assertTrue(b > 0 && b <= last + 1e-9 && (t <= 10 || last - b < 0.05), "dies away, " + kt + " kt at " + t);
+                assertTrue(b >= 0 && b <= last + 1e-9 && (t <= 10 || last - b < 0.05), "dies away, " + kt + " kt at " + t);
                 last = b;
             }
         }

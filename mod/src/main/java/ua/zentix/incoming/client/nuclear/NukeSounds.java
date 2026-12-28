@@ -189,7 +189,7 @@ public final class NukeSounds {
         /** Where the three cracks stand round the burst's direction, rad: from one side alone the other ear hears nothing. */
         private static final double[] CRACK_AT = {0, Math.toRadians(75), Math.toRadians(-75)};
         /** Volumes of the parts of a front at full pressure (presentation): together no louder than the near blast of a bomb. */
-        private static final double CRACK = 0.42, CRACK_ASIDE = 0.7, PUSH = 0.72, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, THUNDER = 0.62, RUSH = 0.8, FRONT_NEAR = 0.45, FRONT_FAR = 0.85;
+        private static final double CRACK = 0.42, CRACK_ASIDE = 0.7, PUSH = 0.69, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, THUNDER = 0.8, RUSH = 0.8, FRONT_NEAR = 0.45, FRONT_FAR = 0.85;
         /** The push stands to both sides of the burst's direction, rad: a wave this size has no edge. */
         private static final double PUSH_AT = Math.toRadians(70);
         /** The thunder that comes back stands to both sides of it, rad. */
@@ -494,10 +494,10 @@ public final class NukeSounds {
             boolean dense = WaveCrowd.dense();
             WaveCrowd.add(v);
             double near = WaveShape.crack(psi), km = dist / 1000, back = WaveShape.back(km, near);
-            thunder = v * back >= AUDIBLE ? new Thunder(arrivalTick + 20 * WaveShape.returns(km), (float) (v * THUNDER * back), highs, km, dense) : null;
+            thunder = v * back >= AUDIBLE ? new Thunder(arrivalTick + 20 * WaveShape.returns(km), (float) (v * THUNDER * Math.pow(back, 0.7)), highs, km, dense) : null;
             // echo/front hit wait for actual direct-hit onset: anchor before play (ready buffer starts sound immediately)
             WaveVoice direct = new WaveVoice(ModSounds.NUKE_BOOM_FAR.get(), boom, (float) (v * Mth.lerp(near, ROLL_FAR, ROLL_NEAR)), BOOM_TONE, 1, highs,
-                    t -> WaveShape.sky(from, t), t -> WaveShape.roll(t) * WaveShape.gap(t, back), ROLL_S);
+                    t -> WaveShape.sky(from, t), t -> WaveShape.roll(t, back) * WaveShape.gap(t, back), ROLL_S);
             // wave sounds heard with pre-wave hearing (hearing damage afterward, hurtEars)
             wave(direct, hit);
             if (echoes != null) echoes.expect(arrivalTick, direct);

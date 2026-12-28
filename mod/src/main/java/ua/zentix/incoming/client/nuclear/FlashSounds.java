@@ -43,7 +43,9 @@ public final class FlashSounds {
     /** The ring at its highest, volume of its recording: 34 dB under the blow. */
     static final float RING = 0.126f;
     /** The blow and the roar, volume of their recordings: the wave stands above both. */
-    static final float BLOW = 0.56f, ROAR = 0.85f;
+    static final float BLOW = 0.93f, ROAR = 1.05f;
+    /** Left in the hush: a breath of air, and the rest of the ring. */
+    private static final double BREATH = 0.016, RING_LEFT = 0.3;
     /** Ticks between rays that ask how open the ear is, and before a loop the engine refused is tried again. */
     private static final int LOOK = 4, RETRY = 20;
     /** The scene stands still after this many ticks without a step of its age. */
@@ -59,7 +61,8 @@ public final class FlashSounds {
     /** Flashes whose blow has been. */
     private static final Set<Integer> STRUCK = new HashSet<>();
     private static final List<Shot> SHOTS = new ArrayList<>();
-    private static final Loop HUM = new Loop(() -> new Head(ModSounds.NUKE_HUM.get(), SoundSource.AMBIENT)), TONE = new Loop(() -> new Head(ModSounds.NUKE_TINNITUS.get(), SoundSource.MASTER));
+    private static final Loop HUM = new Loop(() -> new Head(ModSounds.NUKE_HUM.get(), SoundSource.AMBIENT)), TONE = new Loop(() -> new Head(ModSounds.NUKE_TINNITUS.get(), SoundSource.MASTER)),
+            AIR = new Loop(() -> new Head(ModSounds.NUKE_WIND.get(), SoundSource.AMBIENT));
     /** The cloud's roar: its body and the fire in it, a take of each to either side of the cloud's middle, so that it fills its part of the sky. */
     private static final Loop[] CLOUD = {cloud(() -> ModSounds.NUKE_ROAR.get(), 0), cloud(() -> ModSounds.NUKE_ROAR.get(), 1), cloud(() -> ModSounds.NUKE_BURN.get(), 0), cloud(() -> ModSounds.NUKE_BURN.get(), 1)};
     /** Half the angle between the two sides, rad. */
@@ -74,7 +77,7 @@ public final class FlashSounds {
     private static volatile float gain = 1, highs = 1;
     private static boolean running;
     private static float ring;
-    private static double hush, shelter = 1, wanted = 1, age = Double.NaN;
+    private static double hush, shelter = Double.NaN, wanted = 1, age = Double.NaN;
     private static int look, still, music;
 
     private FlashSounds() {}
@@ -95,8 +98,8 @@ public final class FlashSounds {
         // a held or paused show falls silent; a tick or two without a step is only the clock's
         boolean goes = lead != null && still <= STILL;
         if (goes && lead.felt() >= STARTLED && !lead.met() && IncomingConfig.CLIENT.atmosphere.get() != Atmosphere.SOFT) music = UNTIL_MUSIC;
-        if (lead != null) shelter(ear, lead.ball().subtract(ear));
-        if (goes) blows(w);
+        if (lead != null) shelter(ear, lead.ball());
+        for (Shot s : SHOTS) for (Moment m : NukeMoment.all()) if (m.met() && s.until == m.id()) s.cut(6);
         ears(mc, w, goes);
         roar(ear, goes ? w.roar() : 0);
         SHOTS.removeIf(s -> s.done(mc));
@@ -105,12 +108,14 @@ public final class FlashSounds {
         if (lead == null && hush == 0 && gain == 1 && highs == 1 && ring == 0 && SHOTS.isEmpty()) reset();
     }
 
-    /** The blow of each flash just seen. */
-    private static void blows(Weights w) {
+    /** The blow of each flash just seen: with the frame that shows its white, not a tick later ({@link NukeMoment#frame}). */
+    static void frame() {
+        Weights w = NukeMoment.weights();
         List<Moment> all = NukeMoment.all();
         for (Moment m : all) {
-            if (m.met()) for (Shot s : SHOTS) if (s.until == m.id()) s.cut(6);
             if (!STRUCK.add(m.id()) || m.age() > 1 || !IncomingConfig.CLIENT.flashStrike.get()) continue;
+            running = true;
+            shelter(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), m.ball());
             double wave = m.age() + m.untilWave(), v = FlashLaw.blow(w.power(), m.felt(), all.stream().noneMatch(o -> o.age() > m.age()));
             v = BLOWS.admit(v * FlashLaw.before(wave));
             // felt through walls too, duller
@@ -128,8 +133,9 @@ public final class FlashSounds {
         if (was || g < 1 || h < 1) playing(mc);
         if (was && g == 1 && h == 1) SoundFilters.restoreLoops();
         double t = Double.isNaN(age) ? 0 : age;
+        AIR.play(Vec3.ZERO, Vec3.ZERO, goes ? BREATH * w.hush() : 0, 0.05f, 1);
         HUM.play(Vec3.ZERO, Vec3.ZERO, goes ? w.cutOff() * FlashLaw.hum(t) : 0, 1, 1);
-        float own = goes && IncomingConfig.CLIENT.nukeTinnitus.get() ? (float) (RING * w.cutOff() * FlashLaw.ring(t)) : 0;
+        float own = goes && IncomingConfig.CLIENT.nukeTinnitus.get() ? (float) (RING * Math.max(w.cutOff() * FlashLaw.ring(t), RING_LEFT * w.hush())) : 0;
         // one ring in the head, the louder: while this one sounds it is the one of an earlier close blast too
         ring = own > 0 ? Math.max(own, Deafness.ringing()) : 0;
         TONE.play(Vec3.ZERO, Vec3.ZERO, ring, 1, FlashLaw.ringPitch(t));
@@ -155,19 +161,18 @@ public final class FlashSounds {
             power += v * v;
             from = from.add(new Vec3(way.x, d.groundY() + d.blocks(s.capY()) - ear.y, way.z).normalize().scale(v * v));
         }
-        double v = power <= 0 ? 0 : ROAR * roar * FlashLaw.roar(power, FlashLaw.unrest(t / 20, seed)) * SoundFilters.blockedGain((float) shelter);
+        double v = power <= 0 ? 0 : ROAR * FlashLaw.swell(roar) * FlashLaw.roar(power, FlashLaw.unrest(t / 20, seed)) * SoundFilters.blockedGain((float) shelter);
         Vec3 way = from.lengthSqr() < 1e-9 ? new Vec3(0, 1, 0) : from.normalize();
         for (int i = 0; i < CLOUD.length; i++) CLOUD[i].play(ear, ear.add(way.yRot((float) (i % 2 == 0 ? WIDE : -WIDE)).scale(10)), v, SoundFilters.blockedHighs((float) shelter), 1);
     }
 
-    /** How open the ear is {@code toward} the ball: walls round it, by rays. */
-    private static void shelter(Vec3 ear, Vec3 toward) {
-        boolean first = STRUCK.isEmpty();
-        if (look-- <= 0 || first) {
+    /** How open the ear is toward the {@code ball}: walls round it, by rays. */
+    private static void shelter(Vec3 ear, Vec3 ball) {
+        if (look-- <= 0) {
             look = LOOK;
-            wanted = SoundFilters.pathEffects() ? SoundFilters.openRays(ear, Math.atan2(toward.z, toward.x)) : 1;
+            wanted = SoundFilters.pathEffects() ? SoundFilters.openRays(ear, Math.atan2(ball.z - ear.z, ball.x - ear.x)) : 1;
         }
-        shelter = first ? wanted : shelter + Math.clamp(wanted - shelter, -0.05, 0.05);
+        shelter = Double.isNaN(shelter) ? wanted : shelter + Math.clamp(wanted - shelter, -0.05, 0.05);
     }
 
     /**
@@ -240,7 +245,8 @@ public final class FlashSounds {
         running = false;
         ring = 0;
         hush = 0;
-        shelter = wanted = 1;
+        shelter = Double.NaN;
+        wanted = 1;
         age = Double.NaN;
         still = look = 0;
         BLOWS.clear();
@@ -248,6 +254,7 @@ public final class FlashSounds {
         WAVE.clear();
         HUM.stop();
         TONE.stop();
+        AIR.stop();
         for (Loop l : CLOUD) l.stop();
         for (Shot s : SHOTS) s.cut(3);
         SHOTS.clear();

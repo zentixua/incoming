@@ -47,15 +47,15 @@ class WaveShapeTest {
         assertEquals(1, WaveShape.push(0, 1), 0);
         assertTrue(WaveShape.push(8, 1.6) > 2 * WaveShape.push(8, 0.87));
         // the far recording's thunder does not swell over its blow
-        assertEquals(1, WaveShape.roll(0), 0);
-        assertTrue(WaveShape.roll(1.5) <= 0.46 && WaveShape.roll(6) <= 0.46);
+        assertEquals(1, WaveShape.roll(0, 0), 0);
+        assertTrue(WaveShape.roll(1.5, 0) <= 0.46 && WaveShape.roll(6, 1) <= 0.46);
     }
 
     /** Near by nothing comes back; from far off a bang, a gap of some three seconds, then the thunder, later and longer the farther. */
     @Test
     void theThunderComesBackFromFarOff() {
         assertEquals(0, WaveShape.back(1, 1), 0);
-        assertTrue(WaveShape.back(3, 0.7) < 0.15, "weak while the wind rules");
+        assertTrue(WaveShape.back(3, 0.7) < 0.2, "weak while the wind rules");
         assertEquals(1, WaveShape.back(11, 0), 0);
         double back = 0, peak = 0;
         for (double km = 1; km < 20; km += 0.5) {

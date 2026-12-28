@@ -142,14 +142,19 @@ suit stops all of it. It does not lower a dose you already took or remove dust a
 The Geiger Counter still shows the dose rate around you; with the suit your dose grows more slowly. Incoming adds no
 suit of its own.
 
-## Dramatic mode
+## What you hear at the flash
 
-In life you see a distant burst in silence and hear it when the wave comes. With **Dramatic mode** on (mod settings, off by default)
-it sounds as in a film: a deep double blow at the moment of the flash, then the world goes dull, as under water, with a faint ringing;
-hearing comes back, and the burning mushroom roars from its side of the sky for its first minute or two; when the wave passes, air rushes by. The real wave still
-arrives at its own time with its own sound and its own harm to the ears. The farther and smaller the flash, the weaker all this is; in a house it is quieter and duller, deep
-underground there is nothing. Each effect has its own switch. Only you hear it, on any server with the mod, and it injures nobody.
-With **Hearing damage** off, the blocked ears and the ringing stay off too.
+In life a far burst is silent until its wave comes. In the **cinematic** style (the default) you hear it as in a film: a dull double blow with
+the light, weaker than the wave to come; a few seconds of near deafness with a faint ringing; hearing returns as the fireball shows and its
+cloud roars; and in the last seconds before the wave all falls quiet. The wave comes at its own time and is the loudest of all in every style.
+A nearer wave presses all this together; a second burst within minutes brings less of it. The switches are **Blow at the flash**
+(`flash_strike`), **Deafness from the flash** (`flash_deafness`) and **Roar of the cloud** (`mushroom_roar`, with the quiet before the wave);
+the ringing also needs **Hearing damage** (`nuke_tinnitus`). Only you hear it, and it injures nobody. The **realistic** style has none of it.
+In both, the game's music breaks off at the flash and stays away for some minutes; a jukebox plays on. In the **gentle** style the wave sounds
+in full, but closes no ears and leaves no ringing.
+
+From a few kilometres on, the wave is a bang, then some seconds of near quiet, and then its thunder comes back and rolls on, later and longer
+the farther you are.
 
 ## What happens
 

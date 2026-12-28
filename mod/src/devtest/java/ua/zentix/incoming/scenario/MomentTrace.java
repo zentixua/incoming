@@ -21,7 +21,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 
 /** The sandbox's word {@code moment}: the scene of a flash as a table, one line a frame. */
 final class MomentTrace {
-    private static final Path OUT = Path.of("fx", "out", "moment.csv"), LAW = Path.of("fx", "out", "moment-law.csv");
+    private static final Path OUT = Path.of("fx", "out", "moment.csv"), LAW = Path.of("fx", "out", "moment-law.csv"), HEARD = Path.of("fx", "out", "moment-sounds.txt");
     private static boolean on;
     private static String last = "";
 
@@ -35,11 +35,14 @@ final class MomentTrace {
             case "settings" -> mc.setScreen(new SettingsScreen(mod, null));
             case "page" -> SettingsScreen.flash(mod);
             case "all" -> mc.setScreen(new IncomingConfigScreen(mod, null));
+            // the world's wave speed: the sandbox plays life's (TestScale), a new world .6
+            case "wave" -> mc.getSingleplayerServer().execute(() -> IncomingConfig.SERVER.nukeWaveSpeed.set(Double.parseDouble(args.get(1))));
             case "law" -> write(LAW, law(Double.parseDouble(args.get(1)), Double.parseDouble(args.get(2))), false);
             default -> {
                 IncomingConfig.CLIENT.style.choose(Atmosphere.valueOf(args.getFirst().toUpperCase(Locale.ROOT)), MomentTrace::put);
                 on = true;
                 write(OUT, NukeMoment.COLUMNS + "\n", false);
+                write(HEARD, "", false);
             }
         }
     }
@@ -53,6 +56,14 @@ final class MomentTrace {
         if (line.isEmpty() || line.equals(last)) return;
         last = line;
         write(OUT, line + "\n", true);
+        heard(line.substring(0, line.indexOf(',')));
+    }
+
+    /** What holds a channel in this frame, with its volume: whose is a sound nobody expects. */
+    private static void heard(String age) {
+        StringBuilder out = new StringBuilder(age);
+        for (var s : Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.keySet()) if (s.getVolume() > .005f) out.append(String.format(Locale.ROOT, " %s=%.2f", s.getLocation(), s.getVolume()));
+        write(HEARD, out.append('\n').toString(), true);
     }
 
     /** The clock alone, ten lines a second: a single flash in full view under the present preset. */

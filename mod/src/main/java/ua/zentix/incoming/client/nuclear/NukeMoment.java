@@ -137,6 +137,7 @@ public final class NukeMoment {
         if (to == Weights.QUIET && weights == Weights.QUIET) return;
         Weights next = to.near(weights, most);
         weights = to == Weights.QUIET && next.quiet() ? Weights.QUIET : next;
+        FlashSounds.frame();
     }
 
     private static final double[] CENTRE = new double[3];

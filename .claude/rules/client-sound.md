@@ -133,4 +133,5 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   everywhere, the rush over the head, two halves of wind (`AmbientLoop`, ∝ air speed through the Friedlander phase, the draught from the other
   side). Nothing of it stands at one point beside the listener: OpenAL leaves the other ear 30–60 dB lower, which is no wave of
   this size. Two halves of one sound are two takes (`Quarters.seed`). Waves within seconds share one ceiling (`WaveCrowd`).
+  Far off the front's long sounds fall into a gap and its thunder comes back (`WaveShape.gap`, `back`; `nuke.thunder`): a slope without a return is no far wave.
 - Deafness, its clock and ringing: `client-hearing.md`.

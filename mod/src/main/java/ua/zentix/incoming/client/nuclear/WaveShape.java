@@ -73,9 +73,10 @@ final class WaveShape {
     /**
      * Volume of the far explosion's recording at {@code t} seconds: its first blow whole, then the thunder in it held down (in the recording it
      * swells over the blow itself 1.5 s later and again after 5, which made several arrivals of one).
+     * A far one ({@code back}) holds its bang for about a second.
      */
-    static double roll(double t) {
-        return 1 - 0.55 * smooth((t - 0.35) / 0.5);
+    static double roll(double t, double back) {
+        return 1 - 0.55 * smooth((t - 0.35 - 0.55 * back) / 0.5);
     }
 
     /**
@@ -84,12 +85,12 @@ final class WaveShape {
      * a gap of three, the thunder back to nearly the same at the 8th second, rolling on for fifteen).
      */
     static double back(double km, double near) {
-        return smooth((km - 1.8) / 5.2) * (1 - 0.7 * near);
+        return smooth((km - 1.2) / 5.2) * (1 - 0.7 * near);
     }
 
     /** Seconds after the front at which the thunder's recording starts: it is at its height {@link #SWELL_S} later. */
     static double returns(double km) {
-        return Math.max(1.2, 3.6 + 0.45 * Math.min(km, 14) - SWELL_S);
+        return Math.max(1.2, 5.6 + 0.26 * Math.min(km, 20) - SWELL_S);
     }
 
     /** The thunder's recording swells for so long, s. */

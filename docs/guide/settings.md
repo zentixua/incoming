@@ -21,9 +21,10 @@ Your choice never changes another player's game; the world's two are the owner's
 change one by one: then the choice becomes **custom** by itself, and the rest stays as it was.
 
 - **Style** (`atmosphere`: CINEMA, LIFE, SOFT). The strike, its light on the world and its damage are the same in all. Gentle: no white or
-  blurred screen, no blocked or ringing ears, hardly a shake; the fireball and the light it casts still show that something burst. Cinematic and
-  realistic look alike today: what sets them apart, the parts of a nuclear flash (`flash_strike`, `flash_deafness`, `mushroom_roar`, `wide_haze`,
-  `flash_hand`, `flash_eyes`), is not in the mod yet, and each shows in the settings once it is.
+  blurred screen, no blocked or ringing ears, hardly a shake; the fireball and the light it casts still show that something burst. Cinematic adds
+  the devices of film to a nuclear flash, each with its own switch: a blow with the light (`flash_strike`), a short deafness (`flash_deafness`), the
+  cloud's roar and the quiet before the wave (`mushroom_roar`); see [what you hear at the flash](nuke.md#what-you-hear-at-the-flash). Realistic
+  leaves them out. Three more, `wide_haze`, `flash_hand` and `flash_eyes`, are not in the mod yet; each shows in the settings once it is.
 - **Speed** (`scale.scale_preset`: GAME, REAL). As in life, missiles and the nuclear wave come faster. Damage, craters and nuclear radii are the same.
 - **Aftermath** (`world.aftermath`: FULL, NO_RADIATION, NO_DESTRUCTION). No radiation: no fallout, radiation or black rain; a mob near a nuclear burst
   can still die of its first rays. No destruction: neither these nor ruins, craters, broken glass, fires, falls, debris or blackout, and what is built
@@ -45,7 +46,6 @@ Each player has their own, stored in `config/incoming-client.toml`.
 | Quality | MEDIUM | detail of the smoke and dust of every strike, the nuclear fireball and mushroom cloud with the water column of a burst on water, the dust wave of a nuclear blast (the dust it tears from the ground, and the spray over water), the firestorm over a burning town, all drawn as volumes, and, while Glow is AUTO, the glow around fire, fireballs, flashes and rocket flames; lower is lighter on a weak graphics card, HIGH also gives a finer glow close to small flames; every setting lowers its own detail when the card falls behind (not while Flashback exports a video); OFF hides the smoke and dust of strikes, the dust wave, the smoke of a burning town and the glow at AUTO; falling ash, fireballs and thin trails stay, and the nuclear fireball and mushroom cloud stay at LOW |
 | Glow | AUTO | the glow around fire, fireballs, flashes and rocket flames: AUTO follows Quality (none at OFF, finer close to small flames at HIGH); OFF, FAST and FULL set it on its own, FAST lighter on a weak graphics card, FULL finer close to small flames |
 | Hearing damage | on | muffled hearing and a short, faint ringing after a blast wave that hurts the ears; torn eardrums from 5 psi |
-| Dramatic mode | off | a page of its own: nuclear blasts sound as in a film; the strike at the flash, blocked ears, ringing, the roar of the mushroom and the rush of the wave each have a switch. See [dramatic mode](nuke.md#dramatic-mode) |
 | Incoming's blast effects | on | the flash, fireball, smoke, dust, debris, blast wave, sound, echo, jolt and hearing loss of strike blasts, and the bunker bomb's impact, ground tremor, gas vent and collapse; off hides these effects but does not make another mod replace them; only your picture and sound change, destruction and damage are the server's; air defense hits and nuclear blasts stay |
 | Muffle distant and hidden strikes | on | distant strikes lose high tones, hidden ones sound muffled, and inside the dust pall all distant sounds are muffled |
 | Hints already shown | empty | first-use hints this game has already shown or whose action you have already used, such as the map hint the first time you hold a designator; clear the list to see them again |
