@@ -3,7 +3,6 @@ package ua.zentix.incoming.client.screen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.BiConsumer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -15,26 +14,20 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import ua.zentix.incoming.Atmosphere;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.StyledSetting;
 import ua.zentix.incoming.client.ui.PushButton;
 import ua.zentix.incoming.client.ui.Ui;
 
-/**
- * How strikes are shown and heard: the preset, and under it the parts of a nuclear flash with what they do now. A touched switch makes the preset the player's own. The settings screen
- * it was opened from stores the values and can undo them.
- */
-final class AtmosphereScreen extends Screen {
+/** The parts of a nuclear flash, one by one, under the style they belong to. The settings screen it was opened from stores the values and can undo them. */
+final class FlashScreen extends Screen {
     private static final int W = 150, WIDE = 2 * W + 8, TITLE = 12, TOP = 36, FOOTER = 33;
 
-    private final Screen parent;
-    private final BiConsumer<ModConfigSpec.ConfigValue<?>, Object> set;
+    private final SettingsScreen parent;
     /** Each button says its value anew. */
     private final List<Runnable> words = new ArrayList<>();
 
-    AtmosphereScreen(Screen parent, BiConsumer<ModConfigSpec.ConfigValue<?>, Object> set) {
-        super(Component.translatable("incoming.settings.atmosphere.title"));
+    FlashScreen(SettingsScreen parent) {
+        super(Component.translatable("incoming.settings.flash_scene"));
         this.parent = parent;
-        this.set = set;
     }
 
     @Override
@@ -43,14 +36,9 @@ final class AtmosphereScreen extends Screen {
         IncomingConfig.Client c = IncomingConfig.CLIENT;
         GridLayout grid = new GridLayout().columnSpacing(8).rowSpacing(4);
         GridLayout.RowHelper rows = grid.createRowHelper(2);
-        rows.addChild(button(WIDE, "atmosphere", SettingsScreen::atmosphere, () -> set.accept(c.atmosphere, next(c.atmosphere.get()))), 2);
-        for (StyledSetting<?> s : c.scene) {
-            if (!s.shown()) continue;
-            rows.addChild(button(W, s.key(), () -> value(s.get()), () -> {
-                Object to = s.get() instanceof Atmosphere.Length l ? next(l) : (Object) !(Boolean) s.get();
-                c.customize(null, set);
-                set.accept(s.set, to);
-            }));
+        rows.addChild(button(WIDE, "atmosphere", () -> SettingsScreen.choice("atmosphere", c.atmosphere.get()), () -> parent.next(c.style)), 2);
+        for (ModConfigSpec.ConfigValue<?> v : c.scene()) {
+            rows.addChild(button(W, v.getPath().getLast(), () -> value(v.get()), () -> parent.touch(v, v.get() instanceof Atmosphere.Length l ? next(l) : (Object) !(Boolean) v.get())));
         }
         grid.arrangeElements();
         FrameLayout.alignInRectangle(grid, 0, TOP, width, height - FOOTER - TOP, .5F, 0);

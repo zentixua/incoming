@@ -20,7 +20,7 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.StyledSetting;
+import ua.zentix.incoming.Preset;
 import ua.zentix.incoming.client.ui.PushButton;
 import ua.zentix.incoming.client.ui.Ui;
 import ua.zentix.incoming.client.ui.ValueSlider;
@@ -49,9 +49,8 @@ public final class SettingsScreen extends Screen {
     @Nullable
     private TabNavigationBar bar;
     private Button undo;
-    /** The style's button; null while there is nothing to choose. */
-    @Nullable
-    private PushButton style;
+    /** Each preset's button says its choice anew. */
+    private final List<Runnable> words = new ArrayList<>();
     private int tab, laidW, laidH;
 
     public SettingsScreen(ModContainer mod, @Nullable Screen parent) {
@@ -64,6 +63,7 @@ public final class SettingsScreen extends Screen {
     protected void init() {
         laidW = width;
         laidH = height;
+        words.clear();
         bar = TabNavigationBar.builder(tabs, width).addTabs(mine(), strikes(), nuclear(), world()).build();
         addRenderableWidget(bar);
         int w = Math.min(W, (width - 2 * Ui.GAP - 2 * Ui.GAP) / 3), x = (width - 3 * w - 2 * Ui.GAP) / 2, y = height - FOOTER + 6;
@@ -92,15 +92,14 @@ public final class SettingsScreen extends Screen {
     private Page mine() {
         IncomingConfig.Client c = IncomingConfig.CLIENT;
         Page page = new Page(0, "mine", IncomingConfig.CLIENT_SPEC);
-        page.flag("blast_effects", c.blastEffects).pick("effects_quality", c.effectsQuality)
-                .percent("flash", c.flash, 100).pick("glow", c.glow)
-                .percent("camera_shake", c.cameraShake, 200).percent("screen_effects", c.screenEffects, 100)
-                .number("zoom", 2, 10, false, z -> (int) Math.round(z), v -> set(c.zoom, (double) v), v -> Component.literal(v + "×"), c.zoom).flag("nuke_tinnitus", c.nukeTinnitus)
-                .flag("hud", c.hud).flag("auto_camera", c.autoCamera)
-                .flag("sound_muffling", c.soundMuffling);
+        page.preset("atmosphere", c.style).pick("effects_quality", c.effectsQuality)
+                .flag("blast_effects", c.blastEffects).pick("glow", c.glow)
+                .percent("flash", c.flash, 100).percent("camera_shake", c.cameraShake, 200)
+                .percent("screen_effects", c.screenEffects, 100).flag("nuke_tinnitus", c.nukeTinnitus)
+                .flag("sound_muffling", c.soundMuffling).flag("hud", c.hud)
+                .flag("auto_camera", c.autoCamera).number("zoom", 2, 10, false, z -> (int) Math.round(z), v -> set(c.zoom, (double) v), v -> Component.literal(v + "×"), c.zoom);
         // the parts of a nuclear flash have a page of their own
-        style = null;
-        if (c.styleShown()) page.add(style = new PushButton(W, named("atmosphere", atmosphere()), this::style), c.atmosphere);
+        if (!c.scene().isEmpty()) page.add(new PushButton(W, Component.translatable("incoming.settings.flash_scene.open"), () -> minecraft.setScreen(new FlashScreen(this))), c.atmosphere);
         return page;
     }
 
@@ -131,7 +130,8 @@ public final class SettingsScreen extends Screen {
     private Page world() {
         IncomingConfig.Server s = IncomingConfig.SERVER;
         return new Page(3, "world", IncomingConfig.SERVER_SPEC)
-                .pick("scale_preset", s.scalePreset).flag("designator_for_everyone", s.designatorForEveryone)
+                .preset("scale_preset", s.speed).preset("aftermath", s.leaves)
+                .flag("designator_for_everyone", s.designatorForEveryone)
                 .flag("early_warning", s.earlyWarning).flag("map_players", s.mapPlayers)
                 .flag("sight_rules", s.sightRules).number("sight_memory", 0, 300, false, s.sightMemory, Ui::time)
                 .flag("grid_enabled", s.gridEnabled).flag("grid_nuke", s.gridNuke)
@@ -140,24 +140,25 @@ public final class SettingsScreen extends Screen {
                 .number("work_budget", s.workBudgetMs, false, v -> Component.translatable("incoming.settings.ms", v));
     }
 
-    /** The page of the style over the settings, which store it. */
-    public static void style(ModContainer mod) {
-        SettingsScreen under = new SettingsScreen(mod, null);
-        Minecraft.getInstance().setScreen(under);
-        under.style();
+    /** The settings with the style first, for the line in the chat. */
+    public static void style(ModContainer mod) { Minecraft.getInstance().setScreen(new SettingsScreen(mod, null)); }
+
+    static Component choice(String key, Enum<?> e) { return Component.translatable("incoming.settings." + key + "." + e.name().toLowerCase(Locale.ROOT)); }
+
+    private static final List<Preset<?>> PRESETS = List.of(IncomingConfig.CLIENT.style, IncomingConfig.SERVER.speed, IncomingConfig.SERVER.leaves);
+
+    /** The next choice, with Shift the one before; what it governs is all over the tabs. */
+    <P extends Enum<P>> void next(Preset<P> p) {
+        List<P> all = p.choices();
+        int now = all.indexOf(p.choice.get());
+        p.choose(all.get(now < 0 ? 0 : Math.floorMod(now + (hasShiftDown() ? -1 : 1), all.size())), this::put);
     }
 
-    private void style() { minecraft.setScreen(new AtmosphereScreen(this, this::put)); }
-
-    /** A governed value by the player's hand: the preset is theirs from now on. */
-    private <T> void touch(StyledSetting<T> s, T to) {
-        IncomingConfig.CLIENT.customize(null, this::put);
-        set(s.set, to);
-        if (style != null) style.setMessage(named("atmosphere", atmosphere()));
-    }
-
-    static Component atmosphere() {
-        return Component.translatable("incoming.settings.atmosphere." + IncomingConfig.CLIENT.atmosphere.get().name().toLowerCase(Locale.ROOT));
+    /** A value by the player's hand; the preset over it, if there is one, is named anew. */
+    void touch(ModConfigSpec.ConfigValue<?> v, Object to) {
+        put(v, to);
+        for (Preset<?> p : PRESETS) if (p.parts().contains(v)) p.touched(v, this::put);
+        words.forEach(Runnable::run);
     }
 
     /** Back from a page of its own: what it changed is said anew. */
@@ -217,13 +218,14 @@ public final class SettingsScreen extends Screen {
             return add(b[0], v);
         }
 
-        Page flag(String key, StyledSetting<Boolean> s) {
+        <P extends Enum<P>> Page preset(String key, Preset<P> p) {
             PushButton[] b = new PushButton[1];
-            b[0] = new PushButton(W, named(key, CommonComponents.optionStatus(s.get())), () -> {
-                touch(s, !s.get());
-                b[0].setMessage(named(key, CommonComponents.optionStatus(s.get())));
+            b[0] = new PushButton(W, named(key, choice(key, now(p.choice))), () -> {
+                next(p);
+                rebuildWidgets();
             });
-            return add(b[0], s.set);
+            if (loaded) words.add(() -> b[0].setMessage(named(key, choice(key, p.choice.get()))));
+            return add(b[0], p.choice);
         }
 
         <E extends Enum<E>> Page pick(String key, ModConfigSpec.EnumValue<E> v) {
@@ -236,12 +238,9 @@ public final class SettingsScreen extends Screen {
             return add(b[0], v);
         }
 
-        private Component choice(String key, Enum<?> e) {
-            return Component.translatable("incoming.settings." + key + "." + e.name().toLowerCase(Locale.ROOT));
-        }
 
-        Page percent(String key, StyledSetting<Double> s, int max) {
-            return add(new ValueSlider(W, p -> named(key, Component.literal(p + "%")), 0, max, false, (int) Math.round(s.get() * 100), n -> {}, p -> touch(s, p / 100.0)), s.set);
+        Page percent(String key, ModConfigSpec.DoubleValue v, int max) {
+            return number(key, 0, max, false, x -> (int) Math.round(x * 100), p -> set(v, p / 100.0), p -> Component.literal(p + "%"), v);
         }
 
         Page number(String key, ModConfigSpec.IntValue v, boolean log, IntFunction<Component> said) {
@@ -271,14 +270,12 @@ public final class SettingsScreen extends Screen {
 
     // ---------------------------------------------------------------- values
 
-    private <T> void set(ModConfigSpec.ConfigValue<T> v, T to) {
-        before.putIfAbsent(v, v.get());
-        v.set(to);
-    }
+    private <T> void set(ModConfigSpec.ConfigValue<T> v, T to) { touch(v, to); }
 
     @SuppressWarnings("unchecked")
     private void put(ModConfigSpec.ConfigValue<?> v, Object to) {
-        set((ModConfigSpec.ConfigValue<Object>) v, to);
+        before.putIfAbsent(v, v.get());
+        ((ModConfigSpec.ConfigValue<Object>) v).set(to);
     }
 
     @SuppressWarnings("unchecked")

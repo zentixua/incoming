@@ -17,10 +17,10 @@ import java.util.Locale;
  * player's own {@code glow}. NeoForge's spec correction hook runs before load events and before unknown keys are removed
  * ({@link ServerConfigMigration}).
  * <p>
- * A file from before the preset ({@code atmosphere}) whose player had own values for what it governs keeps them: such a player starts with CUSTOM.
+ * The style ({@link Preset}) is named after the values it governs: a file from before it keeps its player's own ones, as CUSTOM.
  */
 public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSpec, ConfigMigration {
-    static final String QUALITY = "effects_quality", GLOW = "glow", PRESET = "atmosphere";
+    static final String QUALITY = "effects_quality", GLOW = "glow";
     private static final String OLD_QUALITY = "nuke_dust_quality", OLD_BLOOM = "bloom";
 
     @Override
@@ -31,7 +31,7 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
 
     @Override
     public boolean isCorrect(UnmodifiableCommentedConfig config) {
-        return !config.contains(OLD_QUALITY) && !config.contains(OLD_BLOOM) && delegate.isCorrect(config);
+        return !config.contains(OLD_QUALITY) && !config.contains(OLD_BLOOM) && delegate.isCorrect(config) && IncomingConfig.CLIENT.style.isCorrect(config);
     }
 
     @Override
@@ -47,16 +47,9 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
         }
         config.remove(OLD_QUALITY);
         config.remove(OLD_BLOOM);
-        boolean before = !config.contains(PRESET);
+        IncomingConfig.CLIENT.style.complete(config);
         delegate.correct(config);
-        if (!before) return;
-        for (StyledSetting<?> s : IncomingConfig.CLIENT.styled)
-            if (!same(s.set.getDefault(), config.get(s.set.getPath()))) config.set(PRESET, Atmosphere.CUSTOM);
-    }
-
-    /** The same value, as the file may write it: a whole number for a fraction, a name for a choice. */
-    private static boolean same(Object a, @Nullable Object b) {
-        return a instanceof Number x && b instanceof Number y ? x.doubleValue() == y.doubleValue() : a.toString().equals(String.valueOf(b));
+        IncomingConfig.CLIENT.style.name(config);
     }
 
     /** The old value as a quality; {@code null} for none or one no build wrote (the spec's correction sets the default). */

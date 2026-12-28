@@ -42,10 +42,10 @@ public final class StyleHint {
         }
         if (!WAIT.tick(lead != null, lead != null && lead.felt() >= SEEN, mc.screen == null && !mc.options.hideGui)) return;
         WAIT.reset();
-        if (Replay.active() || !IncomingConfig.CLIENT.styleShown() || IncomingConfig.CLIENT.shownHints.get().contains(ID)) return;
+        if (Replay.active() || IncomingConfig.CLIENT.scene().isEmpty() || IncomingConfig.CLIENT.shownHints.get().contains(ID)) return;
         FirstUseHints.remember(ID);
         // it was not: who has no device of film on has made the choice
-        if (IncomingConfig.CLIENT.scene.stream().noneMatch(s -> Boolean.TRUE.equals(s.get()) || s.get() == Atmosphere.Length.LONG)) return;
+        if (IncomingConfig.CLIENT.scene().stream().noneMatch(s -> Boolean.TRUE.equals(s.get()) || s.get() == Atmosphere.Length.LONG)) return;
         Component open = Component.translatable("incoming.style.open").withStyle(s -> s.withColor(ChatFormatting.WHITE)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + COMMAND))
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("incoming.style.open.about"))));
