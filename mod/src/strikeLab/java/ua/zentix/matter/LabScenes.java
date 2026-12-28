@@ -271,6 +271,27 @@ final class LabScenes {
         boolean good = worst > f(set, "off", .7f); System.out.printf(Locale.ROOT, "%s: at least %.3f of the light of the top%n", good ? "sunny" : "FAILED sunny", worst); if (!good) System.exit(1);
     }
 
+    /**
+     * Smoke before the edge of the drawn land, whose ground has the sky's colour there: the world's distance leaps along a level row, and nothing of that may be seen in the smoke. The picture is held against that of the same matter told
+     * of no world: from row to row it may step at the edge by no more than {@code off} of 255 otherwise. From under, at and over the smoke's middle, near and far, and with the smoke close to the edge.
+     */
+    static void brink(File out, Map<String, String> set) throws Exception {
+        words(set, "soot dust off"); LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, 300, out); MatterEngine e = lab.engine;
+        for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 20, 150); lab.width = 640; lab.height = 360; double worst = 0;
+        for (int k = 0; k < 6; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(0, 14, 0, Shape.ball(0, 0, 0, 22), new Amounts(f(set, "soot", 1000), f(set, "dust", 0), 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+        for (float[] v : new float[][]{{20, 150, 187}, {8, 150, 187}, {32, 150, 187}, {20, 110, 187}, {20, 150, 200}}) {
+            float up = v[0], off = v[1]; lab.ends = v[2]; float[] c = {0, up, off, 0, 14, 0, 20}; BufferedImage[] two = new BufferedImage[2];
+            for (int b = 0; b < 2; b++) { lab.blind = b == 1; lab.screen().forget(); for (int k = 0; k < 24; k++) two[b] = lab.frame(c, k == 0 ? null : c, k, 0, k == 23); ImageIO.write(two[b], "png", new File(out, String.format("brink-%.0f-%.0f-%.0f%s.png", up, off, v[2], b == 1 ? "-blind" : ""))); }
+            // the edge lies `ends` m along the level: its row, by the view's slope
+            double scale = lab.height / 2. / Math.tan(Math.toRadians(c[6] / 2)), slope = Math.atan2(up - 14, off); int row = (int) Math.round(lab.height / 2. + scale * Math.tan(Math.atan2(up, v[2]) - slope)); double step = 0;
+            for (int y = row - 4; y < row + 4; y++) { double sum = 0; int half = 70; for (int x = lab.width / 2 - half; x < lab.width / 2 + half; x++) sum += Math.abs(grey(two[0], x, y + 1) - grey(two[0], x, y) - grey(two[1], x, y + 1) + grey(two[1], x, y)); step = Math.max(step, sum / 2 / half); }
+            System.out.printf(Locale.ROOT, "brink from %.0f m up, %.0f m off, land to %.0f m: row %d, a step of %.2f%n", up, off, v[2], row, step); worst = Math.max(worst, step);
+        }
+        boolean good = worst < f(set, "off", .8f); System.out.printf(Locale.ROOT, "%s: steps by at most %.2f of 255 at the land's edge%n", good ? "brink" : "FAILED brink", worst); if (!good) System.exit(1);
+    }
+
+    private static double grey(BufferedImage i, int x, int y) { int c = i.getRGB(x, y); return ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3.; }
+
     /** Mean light of the picture's square {@code half} m round a place beside and over its middle. */
     private static double light(BufferedImage i, double x, double y, double half, double metre) {
         double sum = 0; int n = 0, h = (int) Math.max(half * metre, 2), at = (int) (i.getWidth() / 2 + x * metre), down = (int) (i.getHeight() / 2 - y * metre);
@@ -596,11 +617,11 @@ final class LabScenes {
 
     /**
      * A camera in motion past a saved state, 60 frames a second: {@code move=still|turn|walk|pan}, {@code live=1} lets the matter go on as the game does ({@link LabPlay}).
-     * Turn: half a turn away and back in 0.2 s, then still. Pan: {@code degrees=120} a second. {@code eye=x:y:z:tx:ty:tz:fov}; {@code stroll=} m/s: the camera stands, but the viewer whom the levels follow walks up to it, so all that changes in the picture is the matter; {@code truth=N}: the last instant of a live film again, N frames of full rays. Prints how far each picture is from one gathered over 64 frames.
+     * Turn: half a turn away and back in 0.2 s, then still. Pan: {@code degrees=120} a second. {@code eye=x:y:z:tx:ty:tz:fov}; {@code stroll=} m/s: the camera stands, but the viewer whom the levels follow walks up to it, so all that changes in the picture is the matter; {@code ends=187}: the land ends so many m off, {@code blind=1} and the matter knows of no land ({@link MatterLab#ends}); {@code truth=N}: the last instant of a live film again, N frames of full rays. Prints how far each picture is from one gathered over 64 frames.
      */
     static void film(File out, Map<String, String> set) throws Exception {
-        words(set, "state width light view frames live move degrees eye crop sparse stroll truth"); LabState.Head h = LabState.head(new File(set.get("state"))); MatterLab lab = new MatterLab(world(h.scene()), h.slots(), out); LabState.load(lab.engine, new File(set.get("state")));
-        lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; lab.light = MatterLab.Light.of(set.getOrDefault("light", "day")); lab.world.ground = LabStrikes.land(set).dust;
+        words(set, "state width light view frames live move degrees eye crop sparse stroll truth ends blind"); LabState.Head h = LabState.head(new File(set.get("state"))); MatterLab lab = new MatterLab(world(h.scene()), h.slots(), out); LabState.load(lab.engine, new File(set.get("state")));
+        lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; lab.light = MatterLab.Light.of(set.getOrDefault("light", "day")); lab.world.ground = LabStrikes.land(set).dust; lab.ends = f(set, "ends", 0); lab.blind = f(set, "blind", 0) > 0;
         MatterEngine e = lab.engine; float[] c = camera(h.scene(), set.getOrDefault("view", "mid"), 0), was = null; int frames = (int) f(set, "frames", 24); boolean live = f(set, "live", 0) > 0; String move = set.getOrDefault("move", "still");
         if (set.containsKey("eye")) { String[] g = set.get("eye").split(":"); for (int i = 0; i < 7; i++) c[i] = Float.parseFloat(g[i]); }
         if (set.containsKey("crop")) c[6] = f(set, "crop", 60);

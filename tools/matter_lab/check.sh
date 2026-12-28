@@ -18,6 +18,7 @@ lab even even end=1                     # an even wind stays even across every e
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
 lab calm calm                           # lumps of a great cloud at rest smooth by their law (.0002 off)
 lab sunny sunny                         # the sun in the zenith is on all of a cloud's upper half (.8 of the top's light at least)
+lab brink brink                         # no line in smoke before the edge of the drawn land (steps by .2 of 255, 1.6 where rays are not joined over it)
 lab eaves eaves                         # under a roof no air comes from nowhere beside a great burst (a leak of 1.8 1/s)
 lab surge surge check=1 trees=0 finest=2 slots=320 from=1.5                           # a great front throws its dust ahead, then up
 lab surge crowd crowd=1 trees=0 finest=0 vast=1 dist=700 v=600 from=1.1 dt=.9         # a late first step has bricks for all it asks

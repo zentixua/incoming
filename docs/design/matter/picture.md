@@ -185,7 +185,8 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
   Thin haze that flies past the eye before a far wall of dust calls the wide window too. A ray that ends in the far wall and one that goes on into the sky are not averaged then, nor is a past
   judged by both (`apart.glsl`): the wall was smeared over the sky, the haze came late along its edge, and the true sky stood there as a bright broken line ([before, after](edge.jpg)). That haze is near is read from the
   nearest matter of the group of rays: a ray itself tells the mean distance of all it crosses. Rays that stop at different things are joined only where the further one meets hardly more
-  matter (`alike.glsl`), or the sky shines round every chip in thick dust. The wide
+  matter (`alike.glsl`), or the sky shines round every chip in thick dust. That the matter stands before the nearer thing is enough, close to it too, and the composite asks the same (`hidden`):
+  or smoke is cut by a straight line where the drawn land ends in the fog behind it (lab, `brink`). The wide
   window is counted once a ray, a quarter of the pixels, in a pass of its own (`wide.csh`) and only in tiles where matter is near; the join reads it at the four rays around a pixel. Memory
   shared by a group of pixels, to read rays once for all of them, cost a card more than every read it saved: 1.4 ms a frame with no smoke in view (RTX 4060).
 - Far ground seen at a slant ends one ray a tenth of its way further than the next, so rays and pasts belong together there by the height they end at, not by the distance (`ground`, `resolve.csh`).
