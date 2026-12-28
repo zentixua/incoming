@@ -17,6 +17,7 @@ import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.matter.blocks.Land;
 import ua.zentix.matter.source.Dust;
+import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.warhead.GroundMaterial;
 import ua.zentix.base.api.DustTop;
@@ -33,16 +34,55 @@ public class OurLand implements Land {
     /** Under a canopy the forest floor. */
     @Override
     public double far(int x, int z) {
+        Boolean drawn = read;
+        if (drawn == null) read = drawn = SceneDepth.landBeyond();
+        return drawn ? floor(x, z) : low(OurLand::floor, x, z);
+    }
+
+    /** Whether another mod drew the far land when its heights were read; null: none read yet. */
+    @Nullable private static volatile Boolean read;
+
+    private static double floor(int x, int z) {
         double floor = TerrainTiles.dustGround(x, z);
         if (!Double.isNaN(floor)) return floor;
         OptionalInt top = TerrainTiles.height(x, z);
         return top.isPresent() ? top.getAsInt() : Double.NaN;
     }
 
+    /** What stands on the land is looked for so far round, m, and may rise over it by so many m: a tower is some 50 m wide, dust stands 20 m and more over it (est.). */
+    private static final int ROUND_TOWER = 24, RISES = 6;
+
+    /**
+     * The ground beyond the chunks where no other mod draws it: without what stands on it. Dust flowed round a tower the game does not show, and the sky
+     * shone through the brown wall by its outline.
+     */
+    static double low(java.util.function.ToDoubleBiFunction<Integer, Integer> floor, int x, int z) {
+        double own = floor.applyAsDouble(x, z);
+        if (Double.isNaN(own)) return own;
+        double[] round = new double[8];
+        for (int i = 0; i < 8; i++) {
+            double h = floor.applyAsDouble(x + (int) Math.round(ROUND_TOWER * Math.cos(i * Math.PI / 4)), z + (int) Math.round(ROUND_TOWER * Math.sin(i * Math.PI / 4)));
+            round[i] = Double.isNaN(h) ? own : h;
+        }
+        java.util.Arrays.sort(round);
+        return Math.min(own, round[2] + RISES);
+    }
+
     @Override public Dust farKind(int x, int z) { return far(TerrainTiles::color, x, z).dust; }
     @Override public Dust kind(BlockState block) { return ground(block).dust; }
     @Override public int sea(ClientLevel level) { return Sea.of(level); }
-    @Override public long changes() { return GroundChanges.head(); }
+
+    /** With the far land drawn by another mod, or no longer, every height beyond the chunks is another. */
+    @Override
+    public long changes() {
+        Boolean drawn = read;
+        if (drawn != null && drawn != SceneDepth.landBeyond()) {
+            read = !drawn;
+            GroundChanges.all();
+        }
+        return GroundChanges.head();
+    }
+
     @Override public boolean since(long changes, Area to) { return GroundChanges.since(changes, to::changed); }
     @Override public boolean passes(BlockState block) { return Land.super.passes(block) || block.is(OLD_PASSES); }
     @Override public boolean holds(BlockState block) { return Land.super.holds(block) || block.is(OLD_HOLDS); }
@@ -57,8 +97,11 @@ public class OurLand implements Land {
         return color == MapColor.STONE.id || color == MapColor.DEEPSLATE.id || color == MapColor.ICE.id ? Ground.STONE : Ground.TOWN;
     }
 
-    /** Snow lies on the land, not on one roof: so many m from a place most of it is as white (est.). White concrete and wool have snow's colour on the map, and the wave blew white clouds off roofs. */
-    private static final int LIES = 32;
+    /**
+     * Snow lies on the land, not on one roof or one hill's top: so many m from a place most of it is as white (est.). White concrete and wool have snow's colour on the map, and
+     * the wave blew white clouds off roofs; those off a cap of snow some 100 m wide stood as white spots in the brown wall.
+     */
+    private static final int LIES = 64;
 
     /** Ground by the map there, with what lies round it. */
     static Ground far(java.util.function.IntBinaryOperator map, int x, int z) {

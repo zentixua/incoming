@@ -245,7 +245,7 @@ public final class MatterGame {
 
     /** The light of a detonation's fire on its smoke ({@link Mushroom#shine}). */
     private record Ball(ClientNuclear.Active a) implements Matter.Glow {
-        private static final double[] LIGHT = new double[7];
+        private static final double[] LIGHT = new double[8];
         /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
         private static final double DARK = 1e-4;
 
@@ -259,7 +259,7 @@ public final class MatterGame {
             System.arraycopy(LIGHT, 0, out, 0, 4);
             // by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
             double shown = NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9);
-            for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * shown;
+            for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * shown; out[7] = LIGHT[7];
         }
     }
 

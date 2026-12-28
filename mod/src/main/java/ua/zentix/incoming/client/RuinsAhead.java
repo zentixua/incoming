@@ -171,8 +171,15 @@ public final class RuinsAhead {
     /** Network thread. */
     static void accept(S2C.RuinAhead p) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (!ON || builder == null || level == null || Replay.active() || !level.dimension().location().equals(p.dimension())) return;
+        if (p.far() || !ON || builder == null || level == null || Replay.active() || !level.dimension().location().equals(p.dimension())) return;
         GOT.add(new Got(p, LodSections.read(p.sections(), level.registryAccess().registryOrThrow(Registries.BIOME)), System.nanoTime()));
+    }
+
+    /** The server told the whole state anew: from nothing, and it must know, or what it has sent would not come again. */
+    static void again() {
+        boolean had = !TWINS.isEmpty() || !GOT.isEmpty();
+        clear();
+        if (had) login();
     }
 
     public static void clear() {
@@ -247,8 +254,11 @@ public final class RuinsAhead {
     public static void frame() {
         ClientLevel level = Minecraft.getInstance().level;
         if (level != world) {
+            // ruins that came before the first frame of this world are dropped here, and the server would not send them again
+            boolean came = !GOT.isEmpty();
             clear();
             world = level;
+            if (level != null && came) login();
         }
         if (level == null || builder == null) return;
         long now = System.nanoTime();
@@ -284,6 +294,8 @@ public final class RuinsAhead {
 
     /** What the wave has not brought is of no more use, nor is a chunk the player left behind. */
     private static void sweep(ClientLevel level, long now) {
+        // a film's frame takes seconds: by the wall clock the wave would be long past before it comes
+        if (ua.zentix.incoming.client.nuclear.ClientNuclear.filmed) return;
         boolean[] over = {false};
         drop(t -> {
             if (t.timed && now - t.wave > AFTER_WAVE && now - news > AFTER_WAVE) return over[0] = true;
@@ -418,7 +430,8 @@ public final class RuinsAhead {
         }
     }
 
-    private static int[] changed(ClientLevel level, Twin t) {
+    /** What the ruins of a chunk change in each of its sections ({@link SectionMarks#bit}), against the world's own as it was when first asked. */
+    static int[] changed(ClientLevel level, Twin t) {
         if (t.changed != null) return t.changed;
         int[] masks = new int[t.sections.length];
         LevelChunk live = live(level, t);

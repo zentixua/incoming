@@ -56,6 +56,8 @@ every frame.
   as it is now and as it was, released bricks' sections included until freed; open air is not sent. Mixed sections and
   assemblies queued stay under `BACKLOG` (solid sections and freeing are not counted: they take microseconds), so a change
   is not behind a first read of a town.
+- Distant ground is without its towers (`OurLand.low`) while no other mod draws the land beyond the chunks (`SceneDepth.landBeyond`): dust goes round a tower, and
+  one that is not drawn is a hole with the sky in it.
 - The frame budget bounds reading, freeing and distant ground; noting changes and ordering waiting bricks always run whole.
 - Changes come from `ClientLevel.setBlocksDirty` (the engine's own mixin, `BlockChangeMixin`): it runs after the chunk holds the state and also for the player's
   predicted changes and their rollback, which `setServerVerifiedBlockState` misses or precedes. Whole chunks: `ChunkEvent.Load`.

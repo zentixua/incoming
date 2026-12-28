@@ -16,9 +16,9 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   - **Air for thin air.** A real cloud widens as the air thins; in the engine that share comes in as air.
   - **NO₂** of the ball, brown in and through the light; **drops** of the air taken in, which whiten the outside in 1–2 min
     (`MushroomModel.capDrops`, DESIGN-nuke §1.3), born in the cap's middle once it has risen (DESIGN-nuke §1.3), over land three quarters of them soot, soil and gas, grey brown (`CAP`, `FOUL`, presentation); **soil** by its share of a surface burst's, and the
-    **stem's** dust under a ball that passed over the ground: a column that grows from the ground after the cap, 1.7 times as fast (`CLIMBS`), a sixth of the cap wide (`SLIM`), up to the foot of the bell, whose brown its dust would bleach,
+    **stem's** dust under a ball that passed over the ground: a column that grows from the ground after the cap, 1.7 times as fast (`CLIMBS`), a sixth of the cap wide (`SLIM`), near the ground nearly twice that while the ball rolls up (`STOUT`), up to the foot of the bell, whose brown its dust would bleach,
     thinner under a higher burst. Given at the ground alone, it came up as separate puffs in coarse cells;
-    the **bell** under the cap, a second, smaller one of the same motion (`bell`): NO₂ of the air round a ball that the ground threw back; none from 1.4 ball radii up (`touches`). Its gas is given up to the cap (`NECK`): on film the neck between them is .8 of the bell across;
+    the **bell** under the cap, a second, smaller one of the same motion (`bell`), as wide at 30 s as at 9 while the cap grows away from it (film of Fizeau: some 620 m; one that grew with the cap made a thick even trunk of the stem): NO₂ of the air round a ball that the ground threw back; none from 1.4 ball radii up (`touches`). Its gas is given up to the cap (`NECK`): on film the neck between them is .8 of the bell across;
     the **bank** of hot dust heaps round the foot (`bank`), one against the next and lower outwards (one alone stood over the wave's dust as a bush), where the wave's own dust is an even sheet.
   - **Light** of the core that the cap rolls round (`Mushroom.shine`): the folds shut it in by some twenty seconds at 15 kt (`OPENS`), or it lights the second cap like another blast. Its colour is of matter no cooler than 2100 K (`ORANGE`, presentation): as cool as the law has it, the slit was dull pink by day where film of Grable has it bright orange, at 12 and 18 s and not at 30.
   - **Water** when the burst is on or low over water: `WaterModel`'s height and width by the law of every water blast
@@ -57,8 +57,11 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   the visible surface. 15 kt is white till its smoke takes over (`NukeBall.stands`). No handover to the frame's own exposure: the curve ends in it, where the ball is dimmer
   than white, and a handover made the fading ball brighter for a moment. Blend finished images, never emission.
 - The ball is shown between its skin's temperature and its core's (`NukeBall.SKIN`): the fire shows between the knobs. The light on the world stays the skin's (`FlashLight.source`).
+- The smoke's lobes stand out over the ball that is given, so a grown cap is given `LEAN` of the law's radius: the law's is that of the outline seen.
+- The core inside the rolled cap lights the cloud from within; what leaves the cloud is the light of its skin (`Mushroom.shine`, `Matter.Glow`: the share kept). Lit by the core itself, far dust at night was brighter at 9 s than the cloud, for
+  the eye adapts to the skin's light.
 - Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin, stem and bell included, is dark slate brown while the cap is a
-  ball, as on film of Fizeau, and slowly pale from the roll-up on (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): 15 kt all dark to 14 s, pale near 58 s. No wider than the cap, or other smoke beside it is burnt too; over water it is white.
+  ball, as on film of Fizeau, and slowly pale from the roll-up on (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): 11 kt all dark to 14 s, then grey (`SLATE`), its lit side twice as light as the shaded one at 21 s. No wider than the cap, or other smoke beside it is burnt too; over water it is white.
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
 - `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil

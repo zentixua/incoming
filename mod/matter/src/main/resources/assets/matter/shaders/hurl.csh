@@ -47,7 +47,7 @@ void main() {
         // the wind comes evenly, for so does the pressure that makes it; the throw and the whirls later in places. Age now and at the end of the step this speed is for, in parts of the time it blows
         vec2 even = (WAGE[k].xy - cs.x) / cs.y; if (even.y <= -EDGE) continue;
         float s = even.x - late(q, th.z), then = s + even.y - even.x; if (s > max(STANDS, BLOWS)) continue;
-        int n; float y = x.y - ground(k, q, n).x, low = max(.25 * th.z, h.y); if (y > 3. * th.z + h.y || y < -h.y) continue;
+        int n; float y = ground(k, q, n).x; y = over(x.y, y); float low = max(.25 * th.z, h.y); if (y > 3. * th.z + h.y || y < -h.y) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
         float at = y / th.z, crest = y > .5 * HOLLOW * LOWEST * th.z ? smoothstep(.5, 1., at / stands(q, th.z)) : 0.;       // whether it is over the crest
         if ((only < 0 || only == 1) && open.y > 0. && u.y > 0. && s > 0.) u.y -= u.y * min(DT * STOPS / cs.y, 1.) * crest * (1. - smoothstep(1.2, STANDS, s));

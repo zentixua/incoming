@@ -42,7 +42,7 @@ class MatterGridTest {
     /** Dropped, the neighbour would make it again at the next step: the cloud flashed every six steps. */
     @Test
     void aBrickANeighboursMatterIsAboutToEnterStays() {
-        Brick b = new Brick(0, 0, 0, 0, 0, 1); b.smooth = 5; b.parent = new Brick(1, 1, 0, 0, 0, 2);
+        Brick b = new Brick(0, 0, 0, 0, 0, 1); b.smooth = 5; b.parent = new Brick(1, 1, 0, 0, 0, 2); b.parent.grain = 0;
         assertTrue(b.leaves(4)); assertFalse(b.leaves(20));
         b.claimed = true; assertFalse(b.leaves(4));
         b.idle = 6; assertTrue(b.leaves(4), "empty");

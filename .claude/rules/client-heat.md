@@ -25,6 +25,8 @@ pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_n
   `HeatPass.ballGain`, `HeatLightGlslTest`): Glasstone's thermal transmission has no angular law for visible light and
   raised light on the horizon past a kilometre. Sources: `FarBlasts.heat`, fuel pools, substation oil, burning debris.
   Vanilla block fire is the game's: no light or shimmer here. Shared `relit` in `include/scene.glsl`.
+- Normals from depth: the world's depth buffer tells apart z²/(near·2²⁴) blocks (.05 at 200 m, .3 at 500 m), as much as a pixel is wide, so next-door pixels gave
+  white strokes on roofs and water. `sceneNormal` steps over the longest straight run there (`sceneRun`).
 - An engine torch is a jet (`HeatPass.Frame.jet` from `FarFlightView.lit`): core, flame and tail to the Draper point
   as even segments, direct light the exact integral over each part above the face (`HeatPass.segment` =
   `heatSegment`, no subtraction of close numbers in float); far away it converges to the ball of equal area

@@ -448,10 +448,13 @@ public final class NuclearStrikes {
     }
 
     private static void recallScheduled(ServerLevel level) {
-        for (NuclearEvents.ScheduledStrike s : List.copyOf(NuclearEvents.get(level).scheduled())) {
+        List<NuclearEvents.ScheduledStrike> all = List.copyOf(NuclearEvents.get(level).scheduled());
+        for (NuclearEvents.ScheduledStrike s : all) {
             holdGround(level, s, false);
             endCancelled(level, s, level.getServer().getPlayerList().getPlayers(), StrikeRoundEvent.Outcome.RECALLED, "nuclear clear");
         }
+        // the whole state that follows does not say what became of a strike a player was not warned of
+        if (!all.isEmpty()) PacketDistributor.sendToPlayersInDimension(level, new S2C.NukeCancelled(all.stream().map(NuclearEvents.ScheduledStrike::id).toList()));
     }
 
     /**

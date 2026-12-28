@@ -17,6 +17,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.nuclear.world.FarLods;
+import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.util.Terrain;
 import java.util.concurrent.CompletableFuture;
 
@@ -384,6 +385,11 @@ public final class DhUpdates {
             long at = Math.max(e.getLongValue(), sent.containsKey(key) ? sent.get(key) + RESEND : Long.MIN_VALUE);
             if (at > now) {
                 e.setValue(at);
+                notYet.add(key);
+                continue;
+            }
+            if (NuclearWorld.get(level).shownRuined(key)) {
+                e.setValue(now + SETTLE);
                 notYet.add(key);
                 continue;
             }

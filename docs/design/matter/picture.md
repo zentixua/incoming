@@ -10,7 +10,7 @@ engine.picture.shine(sunX, sunY, sunZ, balls);     // when the later solution's 
 engine.picture.draw(view, behind, screen);         // each view; one Screen a view
 ```
 `Screen.picture` is the light to add and the share of the frame kept, or the finished frame when `Behind.world` is given.
-`Screen.shadow` is the share of its daylight a world pixel keeps. `Screen.front()` with `front.glsl` gives anyone the matter's
+`Screen.shadow` is what a world pixel keeps of its display values, and the light of the dust on it. `Screen.front()` with `front.glsl` gives anyone the matter's
 light and transmittance in front of a point (layer quads, probes, glass).
 
 ## Detail below the cell
@@ -126,6 +126,7 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
   inside it shines (`shines`), or every lump that stood out through the rim wore a ring of fire. While the skin is whole a body shines through what cold air its edge has taken in (`YOUNG`).
 - `march.csh` (`VAST`) gives each sample light by its temperature on a film curve (`burns`, presentation), the knobs cooler and the creases hotter as the skin comes apart (`TORN`), and lets burning gas hide more than its
   smoke does (`BLINDS`), or the sky stands in its thin places.
+  Its bodies are those of the solution the ray sees, at the time shown (`MatterPicture.at`): the later one's taken at once, the edge of the fire leapt with every step. What is over white has the hue of the drawn ball.
   Each body comes apart by its own share: by that of the hottest one, the bell, the cap stayed smooth. Haze dims the fire and never shows before it, and thin mist does not dim what is many times white.
 - `look.csh` (`GREAT`): a cell's apron over a neighbour covered by finer bricks takes at most four times what the cell on this side holds, or a dark square scrap stood in clear air over the cap.
 - Where bricks are short the bodies of `MatterEngine.thin` keep their cells while the rest goes up to `SPARED` times coarser: the mist of the burst took them, and the mushroom was coarse and smooth.
@@ -196,6 +197,8 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 - The shadow is drawn in squares of 384 texels across the sun (`MatterPicture.shadow`, `shade.csh`): one round all the matter, and once that is
   over 1.5 times as wide, squares round the eye of 96, 384 and 1536 m to a side before it, each fading into the next. With one alone, two strikes
   3 km apart drew the shadow at the eye in cells of 16 m, a dark patch with straight edges. A frame draws only those in use: one for a lone cloud.
+- In a great burst what stands in its dust or above it also loses the sky's light the dust hides (`roofed`), and is veiled by the finest dust in the dust's own colour and light
+  (`HAZY`, `DUSTY`, presentation; the colour is the right half of the shadow's squares). The veil is of the surface (`Screen.shadow`), not of the matter: a spark before a ruin is not in it. By the sun's shadow alone ruins stood grey and sharp on the brown, as if cut from paper.
 - The shadow takes only light the surface has from the open sky (`Behind.open`, in the game `OpenAir`): nothing in a room, and
   lamps keep theirs.
 
@@ -231,7 +234,7 @@ without a view (`memory on the card`): measured at 320, 448 and 640 bricks.
 | MEDIUM | 448 | 1.8 M | 299 MB | 59 MB | 358 MB |
 | HIGH | 640 | 2.6 M | 427 MB | 59 MB | 486 MB |
 
-Moving solids add 23 KB a brick (7, 10, 15 MB), made with the engine. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
+Moving solids add 23 KB a brick (7, 10, 15 MB), made with the engine. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 20 bytes a pixel and 48 a half-resolution pixel: 12 MB at
 854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
 (two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
 a solution what light meets in each cell (`look.csh`), 219 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
@@ -250,16 +253,20 @@ engine), when the player goes to another world or leaves, and when the engine is
   front volume says only how the picture divides at the pane (`before` in `composite.csh`), so nothing changes where all matter is before it. Its rows are
   16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
   pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
-- **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). A slice of the front volume is a third of its distance deep, so read
-  at the ball's face it holds the gas behind the face too, square at its bricks. `beforeFace` reads it a slice and two before the face and carries it on. The volume has 37 slices, to 15.6 km:
-  past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
-  The front volume knows no fire: what of the picture is white hot (`blaze` in `composite.csh`) is seen through such a cloud wherever its face is, never dimmer than alone. Without
+- **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). Rays go on through it and keep what they had met when they came to its face (`stops`, `met` in `march.csh`;
+  `face.glsl`), as at a flame; `beforeFace` in `composite.csh` takes the mean of the rays around. The front volume cannot divide there: a slice of it is a third of its distance deep and sixteen
+  pixels wide, and it knows no fire, so smoke before a white ball changed its strength at the edge of the engine's fire inside, a disc within a disc. Rays that end at the face, some by chance while the
+  ball gives way, are worse: the picture sparkled for a tenth of a second and far land showed through the ball. A flare in the eye is dimmed only by what stands before such a ball (`fx.fsh`, `closed`).
+  The volume has 37 slices, to 15.6 km: past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
+  What of the picture is white hot (`blaze` in `composite.csh`) is seen through such a cloud wherever its face is, never dimmer than alone. Without
   it burning gas stood grey while the ball before it gave way to it. A cloud that lets nothing through yet hides it: gas that burns white in places stood on the
   whole ball as white pillars.
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
+  Where the sixteen pixels round the place it is taken from see the scene at one distance it is read by a curve (Catmull-Rom, `resolve.csh`): read evenly it is blurred anew by every frame, and slow far matter in motion lost a quarter of
+  its folds of 2 to 4 pixels against the same matter standing still. Where the ground or a wall behind it changes, and in grain close by, the even one stays.
 - **Other views** (camera feeds) have their own `Screen` and past (`ViewState`) and never step the engine. Their time counts in the frame's cost.
 - **Another world, a seek of a replay, leaving:** `Matter.reset` or `leave`; nothing of the old world stays, its level included.
 - **A leap across the world:** the engine's origin stays while matter is in the air. Over 65 thousand blocks from it (`Matter.far`) floats are too coarse, so what was left behind is dropped and

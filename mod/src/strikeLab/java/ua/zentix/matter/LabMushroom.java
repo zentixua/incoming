@@ -16,6 +16,7 @@ import ua.zentix.matter.source.Shape;
 
 import net.minecraft.world.phys.Vec3;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,8 +51,10 @@ final class LabMushroom {
             wave = NuclearHaze.wave(d, false).wave(); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
         }
         LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(new Detonation(1, new Vec3(X, hob * size, Z), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true)) : null;
+        // from which side it is seen, as the sandbox's `cam` has it: 0 the south, 90 the west
+        double side = Math.toRadians(LabScenes.f(set, "azimuth", 180)); float east = (float) -Math.sin(side), south = (float) Math.cos(side);
         float far = LabScenes.f(set, "dist", (float) (top * LabScenes.f(set, "far", 1.6f))); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2%n", r * size, top, all.stream().mapToDouble(x -> x.total().heat()).sum());
-        e.vast = LabScenes.f(set, "vast", top > 2000 ? 1 : 0) > 0; if (set.containsKey("eyes")) { String[] at = set.get("eyes").split(":"); e.eye(Float.parseFloat(at[0]), Float.parseFloat(at[1]), Float.parseFloat(at[2])); } else e.eye(X, base + 30, Z - far);
+        e.vast = LabScenes.f(set, "vast", top > 2000 ? 1 : 0) > 0; if (set.containsKey("eyes")) { String[] at = set.get("eyes").split(":"); e.eye(Float.parseFloat(at[0]), Float.parseFloat(at[1]), Float.parseFloat(at[2])); } else e.eye(X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south);
         if (set.containsKey("light")) lab.light = MatterLab.Light.of(set.get("light"));
         lab.haze = LabScenes.f(set, "haze", lab.haze); String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0; long t0 = System.nanoTime();
         double dust = LabScenes.f(set, "dust", game ? 0 : 1.5f), reach = LabScenes.f(set, "reach", 6) * r * size;
@@ -66,6 +69,7 @@ final class LabMushroom {
         begun -= LabScenes.f(set, "owes", 0);
         if (wave != null) e.wave(wave, X, Z, 0, 5);
         final float first = dt;
+        int run = (int) LabScenes.f(set, "run", 0), drawn = 0;
         while ((e.time() - begun) < end) {
             List<Release> now = new ArrayList<>(); float t = (e.time() - begun);
             // calm=: when the long steps begin, unless its gas is still fast
@@ -84,19 +88,25 @@ final class LabMushroom {
             for (int i = 0; i < hot.length; i += 7) { e.hot[i] += X; e.hot[i + 1] += base; e.hot[i + 2] += Z; e.hot[i + 4] *= LabScenes.f(set, "hotter", 1); }
             float[] fine = Mushroom.fine(kt, hob, surface, size, cap, bell); for (int i = 0; i < fine.length; i += 6) { fine[i] += X; fine[i + 1] += Z; fine[i + 2] += base; fine[i + 3] += base; } e.thin = LabScenes.f(set, "fine", 1) > 0 ? fine : new float[0];
             float lobed = LabScenes.f(set, "lobed", 1); e.lobes = new float[]{lobed * MatterEngine.lobes(body, t), lobed * MatterEngine.lobes(Mushroom.bell(kt, hob, surface, pace, body), t)};
-            e.turns = new float[]{LabScenes.f(set, "turn", 1.3f), 4};
+            e.turns = new float[]{LabScenes.f(set, "turn", 1.3f), LabScenes.f(set, "turn", 4)};
             e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); e.step(dt, now); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && (e.time() - begun) >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs((e.time() - begun) - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom", new File(out, "mushroom-" + at + ".state"));
+            // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
+            if (run > 0 && set.containsKey("cams") && shot < shots.length && (e.time() - begun) > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
+                String[] c = set.get("cams").split(",")[shot].split("/"); float[] eye = {X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])}; boolean last = (e.time() - begun) >= Float.parseFloat(shots[shot]) - 1e-3;
+                if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); BufferedImage seen = null;
+                for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(eye, drawn == 0 ? null : eye, drawn, dt / per, last && k == per); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
+            }
             if (shot < shots.length && (e.time() - begun) >= Float.parseFloat(shots[shot]) - 1e-3) {
                 if (LabScenes.f(set, "shine", 1) > 0) { var m = MushroomModel.shape((e.time() - begun) * pace, kt, hob, surface); Shape at = body.apply((e.time() - begun));
-                    lab.relight = true; List<MatterPicture.Ball> lamps = new ArrayList<>(); double[] c = new double[7];
-                    { Mushroom.shine(m, kt, surface, at, size, c); if (c[3] > 0) lamps.add(new MatterPicture.Ball(X + (float) c[0], base + (float) c[1], Z + (float) c[2], (float) c[3], (float) c[4], (float) c[5], (float) c[6])); }
+                    lab.relight = true; List<MatterPicture.Ball> lamps = new ArrayList<>(); double[] c = new double[8];
+                    { Mushroom.shine(m, kt, surface, at, size, c); if (c[3] > 0) lamps.add(new MatterPicture.Ball(X + (float) c[0], base + (float) c[1], Z + (float) c[2], (float) c[3], (float) c[4], (float) c[5], (float) c[6], (float) c[7])); }
                     lab.lamps = lamps; }
                 shot++; profile(e, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape((e.time() - begun)).x()).average().orElse(0));
-                lab.frames = 4; float law = (float) CloudModel.top((e.time() - begun) * pace, hob, kt, surface) * size; if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); lab.shoot(X, base + LabScenes.f(set, "stand", 30), Z - far, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])); }
+                lab.frames = 4; float law = (float) CloudModel.top((e.time() - begun) * pace, hob, kt, surface) * size; if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); lab.shoot(X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])); }
                 else if (set.containsKey("eye")) lab.shoot(X, base + LabScenes.f(set, "stand", 30), Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50)); else if (set.containsKey("yaw")) { for (String y : set.get("yaw").split(":")) { double turn = Math.toRadians(Float.parseFloat(y)); lab.shoot(X + 6000 * (float) Math.sin(turn), base + 185, Z - 6000 * (float) Math.cos(turn), X, base + 1650, Z, 19); } } else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); } lab.save("mushroom", 4);
             }
         }

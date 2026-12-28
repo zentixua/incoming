@@ -254,7 +254,7 @@ class S2CGoldenTest {
                 // too short to deflate smaller: stored, so the sample does not depend on the zlib build (deflated: StreamCodecsTest)
                 golden(S2C.VoxyChunk.TYPE, S2C.VoxyChunk.CODEC, new S2C.VoxyChunk(net.minecraft.resources.ResourceLocation.withDefaultNamespace("overworld"), -3, 70000,
                         new byte[]{0, 2, 1, (byte) 0x80, 0x7f})),
-                golden(S2C.RuinAhead.TYPE, S2C.RuinAhead.CODEC, new S2C.RuinAhead(300, -1, net.minecraft.resources.ResourceLocation.withDefaultNamespace("overworld"), -3, 70000,
+                golden(S2C.RuinAhead.TYPE, S2C.RuinAhead.CODEC, new S2C.RuinAhead(new S2C.RuinAhead.Of(300, new Vec3(0.5, 80, -7.25), 64, 123456L), -1, true, net.minecraft.resources.ResourceLocation.withDefaultNamespace("overworld"), -3, 70000,
                         new byte[]{0, 2, 1, (byte) 0x80, 0x7f})),
                 golden(S2C.LodBatchFinished.TYPE, S2C.LodBatchFinished.CODEC, new S2C.LodBatchFinished(300, 32)),
                 golden(S2C.RetinaScars.TYPE, S2C.RetinaScars.CODEC, new S2C.RetinaScars(new RetinaScars(List.of(

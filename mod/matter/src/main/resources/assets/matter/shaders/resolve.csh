@@ -111,6 +111,16 @@ void main() {
             if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && !ground(a.x, rise.z + dot(vec2(p) + .5 - pu * PIX.xy, rise.xy), x.y, rise.z) && (near_.x > .7 * min(a.x, x.y) || (a.x < x.y ? was.a - m.a : m.a - was.a) >= HID)) w = 0.;
             old += w * was; age += w * a.y; s += w;
         }
+        // Each frame takes the past from between its pixels, and taken evenly from four it is blurred again every time: over twenty frames of slow matter by several pixels. Where all
+        // sixteen around see the same distance of the scene it is taken by a curve through them (Catmull-Rom), which keeps folds and outlines; no further than the four nearest go, or an outline would ring
+        if (s > .999 && broad == 0. && any(greaterThan(abs(f - round(f)), vec2(.02)))) {
+            vec2 g0 = f * (-.5 + f * (1. - .5 * f)), g1 = 1. + f * f * (1.5 * f - 2.5), g3 = f * f * (.5 * f - .5); vec4 gx = vec4(g0.x, g1.x, 1. - g0.x - g1.x - g3.x, g3.x), gy = vec4(g0.y, g1.y, 1. - g0.y - g1.y - g3.y, g3.y), sharp = vec4(0), least = vec4(1e9), most = vec4(-1e9); bool same = true;
+            for (int k = 0; k < 16 && same; k++) {
+                ivec2 o = ivec2(k & 3, k >> 2), p = clamp(ivec2(b) + o - 1, ivec2(0), all_); float a = texelFetch(WASA, p, 0).x;
+                same = abs(a - x.y) <= .1 * max(a, x.y) + .5; vec4 was = texelFetch(WAS, p, 0); sharp += gx[o.x] * gy[o.y] * was; if ((o + 1) >> 1 == ivec2(1)) { least = min(least, was); most = max(most, was); }
+            }
+            if (same) old = s * clamp(sharp, least, most);
+        }
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
     }
     float fast = broad * smoothstep(.01, .04, moved * PIX.z), wide = mix(mix(2.6, 1.3, clamp(moved * .5, 0., 1.)), .3, fast);   // pasts of near and far lobes side by side are a net too: a fast picture keeps to the window

@@ -132,6 +132,8 @@ class RibbonNoiseTest {
         assertEquals(RibbonNoise.WOBBLE, constant(fsh, "RIBBON_WOBBLE"));
         assertEquals(RibbonNoise.CONTRAST, constant(fsh, "RIBBON_CONTRAST"));
         assertEquals(RibbonNoise.CONTRAST_AGE, constant(fsh, "RIBBON_CONTRAST_AGE"));
+        assertEquals(RibbonNoise.LEAST, constant(fsh, "RIBBON_LEAST"));
+        assertEquals(RibbonNoise.LEAST_AGE, constant(fsh, "RIBBON_LEAST_AGE"));
         assertEquals(RibbonNoise.SHIFT, constant(fsh, "RIBBON_SHIFT"));
         assertEquals(FxQuads.RIBBON / 127.0, constant(fsh, "RIBBON_MODE"), 1e-9);
         assertEquals(FxQuads.RIBBON / 127.0, constant(vsh, "RIBBON_MODE"), 1e-9);
@@ -156,5 +158,12 @@ class RibbonNoiseTest {
         assertTrue(m.find(), name);
         double v = Double.parseDouble(m.group(1));
         return m.group(2) != null ? v / Double.parseDouble(m.group(2)) : v;
+    }
+
+    /** A whole trail has no clear hole however low the noise falls; a torn one does. */
+    @Test
+    void aWholeTrailHasNoHole() {
+        assertTrue(1 - Math.exp(-11 * RibbonNoise.clump(-4, 0)) > 0.9);
+        assertEquals(0, RibbonNoise.clump(-4, 0.5));
     }
 }

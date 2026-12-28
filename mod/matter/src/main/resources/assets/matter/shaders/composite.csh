@@ -4,7 +4,7 @@
 // display values (a power of 2.2: the matter's light is linear).
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image2D O;
-layout(r8, binding = 1) uniform writeonly image2D OS;
+layout(rgba8, binding = 1) uniform writeonly image2D OS;
 layout(binding = 0) uniform sampler2D DIST;
 layout(binding = 1) uniform sampler2D PIC;
 layout(binding = 2) uniform sampler2D AUX;
@@ -24,7 +24,7 @@ layout(rgba16f, binding = 3) uniform readonly image2D PARTED; // march.csh's OF
 uniform int SHINES; uniform ivec4 PARTS;                     // those four are given; half pixels that had rays
 #include rays
 #include tile
-uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
+#include face
 #include front
 #include shown
 uniform vec3 EYE, SUN; uniform mat4 RAYS; uniform vec4 PIX;
@@ -49,16 +49,6 @@ float daylight(ivec2 q, vec3 p, float e) {
     vec4 o = texelFetch(OPEN, ivec3(mod(floor(x) + OPENWRAP, z)), 0);
     float sky = DAY * shine(o.r); return smoothstep(.72, .94, o.b) * sky / max(sky + shine(o.g), 1e-4);
 }
-// Distance of the face of such a cloud along the ray: an upright drum round its axis; past its side, the axis' own.
-float face(vec3 d) {
-    float near = 1e9, w = max(dot(d.xz, d.xz), 1e-6);
-    for (int i = 0; i < 8 && PLACES[i].z > 0.; i += 2) {
-        float t = dot(PLACES[i].xy, d.xz) / w; if (t < 0. && length(PLACES[i].xy) > PLACES[i].z) continue;
-        float r = d.y * t > PLACES[i + 1].x ? PLACES[i].z : PLACES[i].w; vec2 o = d.xz * t - PLACES[i].xy;
-        near = min(near, max(t - sqrt(max(r * r - dot(o, o), 0.) / w), 0.));
-    }
-    return near;
-}
 // The part of the picture c that stands before distance g, of matter seen up to e. The front volume is coarse, so it only says how
 // the light and the depth divide: all of it before a surface is the whole picture, and a surface's edge leaves no line in the cloud.
 vec4 before(vec2 uv, float g, float e, vec4 c) {
@@ -66,14 +56,18 @@ vec4 before(vec2 uv, float g, float e, vec4 c) {
     vec3 light = clamp((a.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.);
     return vec4(c.rgb * light, keptBefore(a.a, w.a, c.a));
 }
-// The part before the face at g of a cloud that is not the engine's, with the engine's own gas inside it. A slice of the front volume is a third of its distance deep,
-// so read at the face it holds what stands behind that too, and the gas inside showed on the face, cut square at its bricks. Read a slice and two
-// before the face, and carried on from there: nothing behind it is asked, and dust that goes on up to it still counts.
+// The part before the face of a cloud that is not the engine's, with the engine's own gas inside it, as the rays round there had it when they came to the face. The front volume cannot say: a slice of it is a
+// third of its distance deep and sixteen pixels wide, and the gas inside showed on the face, cut square at its bricks; and it knows no fire: smoke before a ball that hides all changed its strength at
+// the edge of the fire within, a disc in a disc. Of many rays, for each tells one mean of all it met, and by its own the edge of dust before a white ball was grain.
 vec4 beforeFace(vec2 uv, float g, float e, vec4 c) {
-    const float SLICE = 1.3078;                                 // depth of one slice over the one before (front.glsl: 2^(12/31))
-    vec4 a = matterBefore(uv, max(g / SLICE, 0.)), b = matterBefore(uv, max(g / (SLICE * SLICE), 0.)), w = matterBefore(uv, e);
-    vec3 light = clamp((2. * a.rgb - b.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.);
-    return vec4(c.rgb * light, keptBefore(clamp(a.a * a.a / max(b.a, 1e-4), w.a, 1.), w.a, c.a));
+    vec2 at = uv * vec2(textureSize(PIC, 0)) - .5; vec4 s = vec4(0); float sum = 0.; ivec2 m = ivec2(floor(at + .5));
+    for (int k = 0; k < 49; k++) {
+        ivec2 p = m + ivec2(k % 7 - 3, k / 7 - 3); if (any(lessThan(p, PARTS.xy)) || any(greaterThanEqual(p, PARTS.zw)) || !rayed(p)) continue;
+        vec4 v = imageLoad(PARTED, p + ivec2(imageSize(PARTED).x / 3 * 2, 0)); if (!(v.x >= 0.) || !(v.y >= 0.)) continue;
+        vec2 o = vec2(p) - at; float w = exp(-.25 * dot(o, o)); s += w * vec4(v.yzw, log(max(v.x, 1e-3))); sum += w;
+    }
+    if (sum < 1e-4) return before(uv, g, e, c);
+    s /= sum; float left = exp(s.a); return vec4(s.rgb, max(c.a, left * smoothstep(ENDS, .06, left)));      // a ray stops at so little (march.csh)
 }
 // The part of the picture c before the flame at distance g, as the rays around saw it: smoke a step before a flame and a step behind it are
 // one to the coarse front volume, and flames shone through smoke in patches. The amount, not its share of the whole: a ray that ends at a
@@ -82,7 +76,7 @@ vec4 beforeFlame(ivec2 q, vec2 uv, float g, int layer, float e, vec4 c) {
     vec2 at = (vec2(q) + .5) * .5 - .5, s = vec2(0); float sum = 0.; ivec2 m = ivec2(floor(at + .5));
     for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
         ivec2 p = m + ivec2(i, j); if (any(lessThan(p, PARTS.xy)) || any(greaterThanEqual(p, PARTS.zw)) || !rayed(p)) continue;
-        vec4 v = imageLoad(PARTED, p + ivec2(layer * imageSize(PARTED).x / 2, 0)); if (!(v.y >= 0.)) continue;
+        vec4 v = imageLoad(PARTED, p + ivec2(layer * (imageSize(PARTED).x / 3), 0)); if (!(v.y >= 0.)) continue;
         vec2 o = vec2(p) - at; float off = (v.z - g) / (.04 * g + .2), w = v.w * exp(-.5 * dot(o, o)) / (1. + off * off); s += w * vec2(log(max(v.x, 1e-3)), v.y); sum += w;
     }
     if (sum < 1e-4) return before(uv, g, e, c);
@@ -95,11 +89,32 @@ float shaded(vec3 at) {
     for (int o = 0; o < 2; o++) { float left = 1., tau = 0.; if (SHARE[o] > 0.) for (int k = 4 * o; k < 4 * o + 4 && left > .001; k++) {            // the finest square that holds the place, over its edge the next
             if (AT[k].w <= 0.) continue;
             vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])) / AT[k].w; float on = ON[k] * smoothstep(1., .92, max(abs(h.x), abs(h.y))); if (on <= 0.) continue;
-            vec4 m = textureLod(SHADOW, vec2(h.x * .5 + .5, (h.y * .5 + .5 + float(k)) / 8.), 0.); float w = AHEAD[k] - dot(p, SUN);
+            vec4 m = textureLod(SHADOW, vec2(h.x * .25 + .25, (h.y * .5 + .5 + float(k)) / 8.), 0.); float w = AHEAD[k] - dot(p, SUN);
             tau += left * on * m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.); left *= 1. - on;
         } lost += SHARE[o] * (1. - exp(-.42 * tau)); }
     return lost;
 }
+// presentation: over the dust of a great burst and among it the air is full of the finest of it, and it lies on all that still stands. What the solution's cells hold ends at their face, and
+// the ruins above it stood clean, sharp and grey on the brown like a cutting. How far over the dust, m, beside it by a low sun less; the most it covers. It is of the surface, not of the matter's picture: in that a pane or a spark before a ruin was veiled with it.
+const float HAZY = 100., DUSTY = .8;
+uniform vec3 SUNC, SKYC;                                     // march.csh
+// Share of the open sky the matter over a place hides, by the shadow's widest square, five looks some way apart: near by it hides all of it, from high above little. The square is
+// seen along the sun, so by a low one it tells of what stands beside, not above, and is not asked. By the sun's shadow alone ruins in brown dust kept all the sky's light, and stood grey as if cut from paper.
+// With it the matter's colour there, and how near the place is to it.
+float roofed(vec3 at, out float amid, out vec3 hue) {
+    float hid = 0.; amid = 0.; vec3 all = vec3(0);
+    for (int o = 0; o < 2; o++) if (SHARE[o] > 0. && AT[4 * o + 3].w > 0.) for (int i = 0; i < 5; i++) {
+        int k = 4 * o + 3; vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])); if (i > 0) h += (i < 3 ? vec2(24, 0) : vec2(0, 24)) * float(2 * (i & 1) - 1);
+        h /= AT[k].w; if (max(abs(h.x), abs(h.y)) > .99) continue;
+        vec2 uv = vec2(h.x * .25 + .25, (h.y * .5 + .5 + float(k)) / 8.);
+        vec4 m = textureLod(SHADOW, uv, 0.); float w = AHEAD[k] - dot(p, SUN), up = max(w - m.y, 0.) / 150.;
+        vec4 h4 = textureLod(SHADOW, uv + vec2(.5, 0), 0.); all += SHARE[o] * h4.xyw;
+        if (h4.w > .001) amid += SHARE[o] * .2 * h4.w * exp(-max(max(h4.z - w * h4.w, w * h4.w - m.w), 0.) / (h4.w * HAZY * mix(.3, 1., smoothstep(.15, .5, SUN.y))));
+        hid += SHARE[o] * .2 * (1. - exp(-.42 * m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.))) / (1. + up * up);
+    }
+    all.xy /= max(all.z, 1e-6); hue = vec3(all.x, .5 * (all.x + all.y), all.y); return hid;
+}
+const float ROOF = .5;                                       // presentation: of the sky's light, what the ground and lit dust near by do not give back (est.)
 // presentation: what is turned away from the sun has none of it to lose, only the bright low sky round it, and that goes with the light on the ground near by: its shadow is that of a place so
 // many m lower. By its own height the crowns of trees stood pale over ground already dark before a wave at sunset, as if cut from paper.
 uniform float LOWER;                                        // the height of a tall tree; 0 but in a great burst
@@ -116,15 +131,18 @@ void main() {
     }
     if (matter) c /= s;
     vec4 flame[2] = vec4[2](vec4(0), vec4(0)), flameAt = vec4(0); if (SHINES == 1) { flame[0] = texelFetch(FLAME, q, 0); flame[1] = imageLoad(FLAME2, q); flameAt = texelFetch(FLAMEAT, q, 0); }
-    float kept = 1.;
+    float kept = 1., haze = 0.; vec3 fine = vec3(0);
     if (e < 11000.) {
         vec3 at = EYE + d * e; float lost = shaded(at), low = LOWER > 0. ? shaded(at - vec3(0, LOWER, 0)) : lost;
         // of what stands upright before the sun only the side turned from it is seen, whatever the ragged leaves of a crown say of their slope
         if (low > lost + .01) { vec3 n = side(q, d * e, e); lost = mix(lost, low, max(1. - smoothstep(-.25, .05, dot(n, SUN)), smoothstep(0., .4, dot(d, SUN)) * (1. - smoothstep(.4, .8, n.y)))); }
-        if (lost > 0.) {
-            lost *= SUNSHARE;
-            if (FOG.y > 0.) lost *= 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
-            if (lost > .004) kept = 1. - lost * daylight(q, d * e, e) * (1. - flame[0].a) * (1. - flame[1].a);
+        float amid = 0., roof = LOWER > 0. ? roofed(at, amid, fine) * ROOF * smoothstep(.15, .5, SUN.y) : 0.;
+        if (max(max(lost, roof), amid) > 0.) {
+            fine *= .12 * SUNC * (1. - lost) + .2 * SKYC * (1. - roof);      // (est.) as bright as the dust by it
+            lost = (lost + roof * (1. / .62 - 1.)) * SUNSHARE;      // .62: SUNSHARE by day, none by night
+            float seen = 1.; if (FOG.y > 0.) seen = 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
+            lost *= seen; haze = amid * DUSTY * seen * SUNSHARE / .62;
+            if (max(lost, haze) > .004) { float sky = daylight(q, d * e, e); haze *= sky; kept = 1. - lost * sky * (1. - flame[0].a) * (1. - flame[1].a); }
         }
     }
     // Among the matter the parts are divided in the values they are laid in: a thin part before a dark cloud, brightened with the
@@ -133,7 +151,7 @@ void main() {
     if (MODE.z == 1) {
         vec4 x = textureLod(AMONG, uv, 0.);
         if (x.a >= 0. && x.a < .998) {
-            stands = face(d); veil = x.a;
+            stands = face(d); veil = x.a; haze *= x.a;
             vec4 a = beforeFace(uv, min(stands, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             // Matter that shines white is seen through such a cloud wherever its face is, and no darker than it is alone: the front volume knows no fire, and divided by it a burning ball stood
             // grey while the cloud before it gave way. A cloud that still lets nothing through hides it: white patches with the edge of this test stood on a whole ball. Over white is what is white hot (march.csh: HOTTER) and thin dust against the sun
@@ -142,22 +160,23 @@ void main() {
         }
     }
     if (c.a < .999) for (int k = 1; k >= 0; k--) if (flame[k].a > .004) {       // the further first. What is behind a flame shows through it, and only what is before it hides it
-        float g = min(k == 0 ? flameAt.x : flameAt.z, e); bool veiled = stands < g;
+        float g = min(k == 0 ? flameAt.x : flameAt.z, e); bool veiled = stands < g; haze *= 1. - flame[k].a;
         vec4 a = beforeFlame(q, uv, g, k, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
         own = a.rgb + (1. - flame[k].a) * (own - a.rgb); clouds *= veiled ? 1. : 1. - flame[k].a; others = (veiled ? 1. : 1. - flame[k].a) * others + (veiled ? veil : 1.) * flame[k].rgb * (a.a - c.a); parted = true;
     }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
         float g = reach(texelFetch(GLASSD, q, 0).y, d); vec4 x = texelFetch(GLASS, q, 0);
         if (g < e * .999 && x.a > 0.) {
+            haze *= x.a;
             vec4 a = before(uv, g, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             own = a.rgb + x.a * (own - a.rgb); clouds *= x.a; others = x.a * others + x.rgb * (a.a - c.a); parted = true;
         }
     }
     if (parted) { if (MODE.y == 1) c.rgb = own; else { c.rgb = vec3(0); others += own; } }
     if (MODE.y == 1) {
-        vec3 o = pow(texelFetch(WORLD, q, 0).rgb, vec3(2.2)) * kept * c.a; c.rgb += pow(others, vec3(2.2)); float top = max(c.r, max(c.g, c.b));
+        vec3 o = pow(texelFetch(WORLD, q, 0).rgb, vec3(2.2)) * kept * c.a; o = mix(o, fine * c.a, haze); c.rgb += pow(others, vec3(2.2)); float top = max(c.r, max(c.g, c.b));
         o += c.rgb * mix(1., (1. - exp(-(top - .7) / .3) * .3) / max(top, 1e-4), step(.7, top));                // a shoulder on the brightest channel keeps the colour
         c.rgb = pow(min(o, 1.), vec3(1. / 2.2));
     }
-    imageStore(O, q, c); imageStore(OX, q, vec4(others, clouds)); imageStore(OS, q, vec4(kept));
+    imageStore(O, q, c); imageStore(OX, q, vec4(others, clouds)); imageStore(OS, q, vec4(pow(kept, .4545454) * (1. - haze), shownLight(fine * haze, haze)));
 }

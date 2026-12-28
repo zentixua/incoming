@@ -62,6 +62,7 @@ class VoxyDepthTest {
         assertEquals(1f, out.empty, "sky - clearing");
         assertEquals(0f, out.world, "pixel Minecraft Voxy marks the near plane");
         assertTrue(out.pinsWorldDepth);
+        assertEquals(view.projection, out.projection, "LodTarget draws with it");
         for (float d : new float[]{300, 1500, 3000, 12_000, 30_000}) {
             assertEquals(d, along(out.inverseProjection, depth(view.projection, d)), d * 2e-3f, "LOD in " + d + " blocks");
         }

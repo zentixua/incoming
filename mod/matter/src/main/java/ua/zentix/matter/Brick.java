@@ -12,17 +12,17 @@ final class Brick {
     final Brick[] child = new Brick[8], near = new Brick[27];
     /** Steps in a row without matter, heat or a source. */
     int idle;
-    float told;
     /** Its matter, as last read, is enough for a shadow that can be seen. Never so before the first reading. */
     boolean shades;
     /** Steps in a row in which its matter had no detail over the parent. */
     int smooth;
     /**
-     * How far it is seen as its parent, in fourths of the samples ({@code march.csh}): lumps are drawn below the cell, so the same smoke had others in finer cells, and a brick that came
+     * How far it is seen as its parent, in parts ({@link #PARENT} is all) of the samples ({@code march.csh}): lumps are drawn below the cell, so the same smoke had others in finer cells, and a brick that came
      * or went changed them at once, metres wide. It begins and ends as its parent, but
      * for one that a source makes in clear air.
      */
-    int grain = 4;
+    int grain = PARENT;
+    static final int PARENT = 16;
     /** Sides its matter comes near, as the last reading said: neighbours are wanted there. A bit each. */
     int sides;
     /** Matter of the brick beside it is about to enter, as the last reading said. */
@@ -51,7 +51,7 @@ final class Brick {
     }
 
     /** Whether it is dropped after a reading: full of blocks, empty, or seen as its parent, without detail over it for {@code patience} steps and no neighbour's matter about to enter. */
-    boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && grain == 4 && parent != null; }
+    boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && grain == PARENT && parent != null && parent.grain == 0; }
 
     /**
      * Clear air kept before matter that comes says more than the parent, whose wide cells spread that matter over it: seen as the parent it held a dark
@@ -61,9 +61,10 @@ final class Brick {
 
     /**
      * {@link #grain} after a reading. Cells grow for all clouds together ({@link MatterEngine#tight}), so hundreds of bricks turn to their parents at once: within four readings, a fourth
-     * of a second, a cloud's outline and lumps were exchanged before the eye. It takes about a second, unless {@code hurried} (slots are short) or empty: that goes sooner.
+     * of a second, a cloud's outline and lumps were exchanged before the eye. It takes about a second, a sixteenth at a reading: by fourths each of them was a leap of its own. {@code hurried} (slots
+     * are short) or empty it goes sooner. One with finer bricks in it is itself: they go over to its own look, and one half its parent took their place with lumps of another size.
      */
-    int turned(boolean hurried) { return Math.clamp(grain + (smooth <= 0 ? -1 : hurried || idle > 0 || smooth % 4 == 0 ? 1 : 0), 0, 4); }
+    int turned(boolean hurried) { return Math.clamp(grain + (smooth <= 0 || kids > 0 ? -4 : hurried || idle > 0 ? 4 : 1), 0, PARENT); }
 
     int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0); }
 

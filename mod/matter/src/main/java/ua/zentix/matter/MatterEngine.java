@@ -430,9 +430,24 @@ public final class MatterEngine {
     /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
     static final float HEAPED = 3.2f;
 
-    /** Bricks for a patch of dust {@code top} m deep, of optical depth {@code depth} from above, on the ground at {@code y}; finer where a front throws it, whose lobes are far smaller than its crest is high. */
+    /**
+     * The widest cells that still show all there is in dust {@code top} m deep, m, {@code away} m from the eye. Thrown dust has nothing finer than its lobes from afar, but who stands among them
+     * sees what lies between: with cells of 2 m round it the eye had clean air for ten metres in the thick of a street's dust.
+     */
+    static double finest(float top, double away, boolean thrown) { double deep = Math.max(top, 1); return (thrown ? .16 * Math.min(away / deep, 1) : .7) * Math.pow(deep, .8); }
+
+    /**
+     * Bricks for a patch of dust {@code top} m deep, of optical depth {@code depth} from above, on the ground at {@code y}; finer where a front throws it, whose lobes are far smaller than its crest is high.
+     * A patch wider than the bricks its nearest place asks for goes by its quarters: by its middle alone the dust at the eye had cells of 2 m or of half a metre as the wave's map happened to lie.
+     */
     void roomAt(float x, float y, float z, float side, float top, float depth, boolean thrown) {
-        int l = levelFor(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= (thrown ? .16 : .7) * Math.pow(Math.max(top, 1), .8)) l++;
+        int asked = levelFor(clamp(eyeX, x - side, x + side), clamp(eyeY, y, y + top), clamp(eyeZ, z - side, z + side)); float half = side / 2;
+        if (side > 8 * MatterGrid.ACROSS[asked] && asked < levelFor(x, y, z)) {
+            for (int k = 0; k < 4; k++) roomAt(x + ((k & 1) * 2 - 1) * half, y, z + ((k >> 1) * 2 - 1) * half, half, top, depth, thrown);
+            return;
+        }
+        double finest = finest(top, Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ)), thrown);
+        int l = levelFor(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= finest) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
         float heap = Math.clamp((MatterGrid.ACROSS[l] / Math.max(top, 1) - .4f) / .6f, 0, 1); heap *= heap * (3 - 2 * heap);      // wide() of waves.glsl
         room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? 1 + (HEAPED - 1) * heap : 1), z + side);
@@ -454,7 +469,7 @@ public final class MatterEngine {
             if (counted >= 0) { if (counted++ < placed) continue; if (counted - 1 > placed && (counted & 7) == 0 && enough()) { placed = counted - 1; cut = true; continue; } }
             int before = grid.births; Brick b = grid.make(level, x, y, z);
             if (looks != 0) for (int i = grid.fresh.size() - 1; i >= 0 && grid.fresh.get(i).born > before; i--) grid.fresh.get(i).ahead = true;
-            for (; b != null; b = b.parent) { if (b.born > before && (b.parent == null || !b.parent.shades)) { if (b.grain != 0) grid.tell("FED", b); b.grain = 0; } b.idle = Math.min(b.idle, -6); b.smooth = -20; b.ahead &= looks != 0; }
+            for (; b != null; b = b.parent) { if (b.born > before && (b.parent == null || !b.parent.shades)) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; b.ahead &= looks != 0; }
         }
     }
 
@@ -1176,7 +1191,7 @@ public final class MatterEngine {
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
             }
-            b.told = tau; b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
+            b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
             boolean busy = tau > law.faint || heat > law.tepid;
             b.empty = tau <= law.faint; if (busy) b.ahead = false;
             b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
@@ -1230,15 +1245,11 @@ public final class MatterEngine {
         float dx = clamp(eyeX, x, x + s) - eyeX, dy = clamp(eyeY, y, y + t) - eyeY, dz = clamp(eyeZ, z, z + s) - eyeZ; return dx * dx + dy * dy + dz * dz < s * s / 4;
     }
 
-    private void tells() { grid.tell = (what, b) -> { float w = MatterGrid.ACROSS[b.level] * 16, h = MatterGrid.UP[b.level] * 16, dx = Math.clamp(eyeX, b.x * w, b.x * w + w) - eyeX, dy = Math.clamp(eyeY, b.y * h, b.y * h + h) - eyeY, dz = Math.clamp(eyeZ, b.z * w, b.z * w + w) - eyeZ, d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (d < 250) System.out.printf(java.util.Locale.ROOT, "[brick] t=%.2f %s level %d low %.0f/%.0f/%.0f from the eye, width %.0f high %.0f, %.0f m off, tau %.4f of parent %.4f, grain %d smooth %d idle %d kids %d%n", time(), what, b.level, b.x * w - eyeX, b.y * h - eyeY, b.z * w - eyeZ, w, h, d, b.told, b.parent == null ? -1 : b.parent.told, b.grain, b.smooth, b.idle, b.kids); }; }
-
-    /** A brick over its parent's detail goes to its own lumps, one that says no more than its parent to the parent's, a fourth at a reading ({@link Brick#grain}). */
+    /** A brick over its parent's detail goes to its own lumps, one that says no more than its parent to the parent's, little by little ({@link Brick#grain}). */
     private void grains(Brick[] of) {
-        tells();
         for (Brick b : of) {
             if (b == null || grid.at[b.slot] != b) continue;
-            int grain = close(b) ? 0 : b.turned(grid.freeSlots() < grid.slots / 12); if (grain != b.grain) { grid.tell(Math.abs(grain - b.grain) > 1 ? "JUMP to " + grain : "turn to " + grain, b); b.grain = grain; word(b, 11, grain); }
+            int grain = close(b) ? 0 : b.turned(grid.freeSlots() < grid.slots / 12); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
         }
     }
 }

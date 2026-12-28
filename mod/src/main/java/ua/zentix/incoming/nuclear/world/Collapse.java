@@ -387,6 +387,7 @@ final class Collapse {
      */
     private void alone() {
         Slender at = new Slender();
+        IntArrayList fallen = new IntArrayList();
         for (int wz = LO - C; wz < HI + C; wz++) {
             for (int wx = LO - C; wx < HI + C; wx++) {
                 // free: height without a neighbour now; was: the longest part of it that had none before
@@ -402,13 +403,49 @@ final class Collapse {
                     }
                     double stands = free == 0 ? 0 : ua.zentix.incoming.nuclear.model.WaveLoad.standsAlone(thick);
                     if (free > stands && was <= stands && !standing(wx, y, wz)) {
-                        for (int k = foot; k < y; k++) if (!props(wx, k, wz).anchored()) set(gone, idx(wx, k, wz));
+                        for (int k = foot; k < y; k++) {
+                            if (props(wx, k, wz).anchored()) continue;
+                            set(gone, idx(wx, k, wz));
+                            fallen.add(idx(wx, k, wz));
+                        }
                     }
                     free = bare = was = 0;
                     thick = Double.MAX_VALUE;
                 }
             }
         }
+        if (!fallen.isEmpty()) scraps(fallen);
+    }
+
+    /** The most blocks a scrap has that goes with the pier it hung on ({@link #scraps}); more are no scrap, and stand as they are. */
+    private static final int SCRAP = 32;
+
+    /** What hung on a pier that fell ({@link #alone}) and on nothing else goes with it: the ends of its lintels and floors. */
+    private void scraps(IntArrayList fallen) {
+        it.unimi.dsi.fastutil.ints.IntOpenHashSet held = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+        IntArrayList part = new IntArrayList();
+        for (int q = 0; q < fallen.size(); q++) {
+            for (Direction dir : DIRECTIONS) {
+                part.clear();
+                it.unimi.dsi.fastutil.ints.IntOpenHashSet own = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+                boolean stands = !join(fallen.getInt(q), dir, part, own, held);
+                for (int k = 0; !stands && k < part.size(); k++) {
+                    for (Direction to : DIRECTIONS) if (!join(part.getInt(k), to, part, own, held)) stands = true;
+                }
+                if (stands) held.addAll(own);
+                else for (int k = 0; k < part.size(); k++) set(gone, part.getInt(k));
+            }
+        }
+    }
+
+    /** Adds the block beside {@code i} to the scrap; false: it holds the scrap up, or the scrap is none. */
+    private boolean join(int i, Direction dir, IntArrayList part, it.unimi.dsi.fastutil.ints.IntOpenHashSet own, it.unimi.dsi.fastutil.ints.IntOpenHashSet held) {
+        int wx = i % SIDE + dir.getStepX(), wz = (i / SIDE) % SIDE + dir.getStepZ(), y = i / (SIDE * SIDE) + yb + dir.getStepY();
+        if (!standing(wx, y, wz)) return true;
+        int m = idx(wx, y, wz);
+        if (held.contains(m) || y <= surface || y == yb || props(wx, y, wz).anchored() || wx < LO - C || wx >= HI + C || wz < LO - C || wz >= HI + C) return false;
+        if (own.add(m)) part.add(m);
+        return part.size() <= SCRAP;
     }
 
     /** The narrow thing a block is part of ({@link #slender}). */

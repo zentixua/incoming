@@ -239,6 +239,9 @@ public final class ClientNuclear {
         }
     }
 
+    /** For the lab: a film is rendered slower than it plays, the wall clock tells nothing of missed ticks there. */
+    public static boolean filmed;
+
     /** Live presentation runs on processed client ticks, with bounded steering toward confirmed server time. */
     static final class AgeClock {
         /** Plan 4.11 presentation contract (ticks and nominal speed, not physical). SLEW is 0.2× per second. */
@@ -295,7 +298,8 @@ public final class ClientNuclear {
         }
 
         void tick() {
-            tick(System.nanoTime(), ua.zentix.incoming.client.ClientTicks.nanos());
+            if (filmed) advance(++own);
+            else tick(System.nanoTime(), ua.zentix.incoming.client.ClientTicks.nanos());
         }
 
         // Wall time detects a missed client tick. It never adds a tick to the picture. A client tick lasts
