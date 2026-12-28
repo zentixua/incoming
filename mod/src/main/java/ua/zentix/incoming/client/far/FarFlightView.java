@@ -1168,8 +1168,8 @@ public final class FarFlightView {
      */
     private static void wanderAt(TrailPoints trail, int i, Trail style, int age) {
         TrailModel.wander(BENDS ^ trail.owner[i] * 0x9E3779B97F4A7C15L, trail.path[i], age / 20.0, trail.stability[i], trail.wind[i],
-                nodes(spacing(trail, i, style), TrailModel.sigma(style, age / 20.0, trail.rise[i], trail.brunt[i], trail.stability[i],
-                        trail.wind[i])), trail.clearance[i], BEND);
+                nodes(spacing(trail, i, style), TrailModel.sigma(style, age / 20.0, trail.inverse[i], trail.rise[i], trail.brunt[i],
+                        trail.stability[i], trail.wind[i])), trail.clearance[i], BEND);
     }
 
     /**
