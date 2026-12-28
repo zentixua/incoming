@@ -23,6 +23,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.gametest.RuinBackgroundGameTests;
 import ua.zentix.incoming.gametest.StrikeGameTests;
+import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.util.RegionFiles;
@@ -184,6 +185,65 @@ public final class PrepFarGameTests {
                 h.assertTrue(far <= 5, far + " farther chunks were planned before the given-up ones");
                 h.succeed();
             }
+        });
+    }
+
+    /** Chunks the world unloads during a flight, out of the strike's reach: the preparation does and remembers nothing for them. */
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "nuke_prep_far_elsewhere", skyAccess = true, manualOnly = true)
+    public static void unloadsElsewhereCostNothing(GameTestHelper h) {
+        Flight f = new Flight(h, 27000, 4);
+        f.run(() -> {
+            if (f.order().length == 0) return;
+            NuclearPrep prep = NuclearWorld.get(level(h)).prep();
+            LongSet given = (LongSet) field(f.ruins, "planned");
+            double reach = ((Detonation) field(f.prep, "geometry")).ruinRadius();
+            ChunkPos near = f.target;
+            while (f.inZone(near)) near = new ChunkPos(near.x + 1, near.z);
+            // past the ring marked at the start, still in reach
+            near = new ChunkPos(near.x + 3 * REACH, near.z);
+            h.assertTrue(f.distance(near.toLong()) < reach - 32 && !given.contains(near.toLong()), "setup: no unmarked chunk in reach past the heavy zone");
+            prep.forget(near.toLong());
+            h.assertTrue(given.contains(near.toLong()), "a chunk in reach past the heavy zone is still expected to have a plan");
+            int before = given.size();
+            for (int i = 0; i < 1000; i++) prep.forget(ChunkPos.asLong(near.x + (int) (reach / 16) + 100 + i, near.z));
+            h.assertTrue(given.size() == before, "remembered " + (given.size() - before) + " of 1000 chunks out of the strike's reach");
+            h.succeed();
+        });
+    }
+
+    /** Chunks given up in flight and ruined after all: the plan of one drops no snapshot that a neighbour's window waits with. */
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "nuke_prep_far_given_up", skyAccess = true, manualOnly = true)
+    public static void givenUpChunksKeepTheirWindows(GameTestHelper h) {
+        ServerLevel level = level(h);
+        // the windows are read in wall time
+        StrikeGameTests.gameSpeed(h);
+        ChunkPos t = PrepUnloadGameTests.site(h, 29000);
+        for (ChunkPos c : square(t, 4 + REACH)) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, 64)));
+        RuinContext ctx = new RuinContext(level, new Detonation(NuclearEvents.get(level).nextId(), new Vec3(t.getMiddleBlockX() + 100, 65, t.getMiddleBlockZ()), 65, 7, true,
+                level.getGameTime() - 10000, 0, 0, 20000, 42, 0.1f, false, 1, 0, false));
+        for (ChunkPos c : square(t, 4 + 2 * REACH)) ctx.noPlan(c.toLong());
+        List<ChunkPos> todo = new ArrayList<>(square(t, 4)), open = new ArrayList<>();
+        int all = todo.size();
+        int[] again = {0}, plans = {0};
+        LongOpenHashSet whole = new LongOpenHashSet();
+        h.onEachTick(() -> {
+            while (open.size() < 8 && !todo.isEmpty()) open.add(todo.removeFirst());
+            for (ChunkPos c : open) {
+                int missing = ctx.requestWindow(level, c);
+                if (missing == 0) whole.add(c.toLong());
+                else if (whole.remove(c.toLong())) again[0]++;
+            }
+            // one plan a tick, once all windows open are whole
+            if (whole.size() == open.size() && !open.isEmpty()) {
+                ChunkPos c = open.removeFirst();
+                whole.remove(c.toLong());
+                ctx.planned(c);
+                plans[0]++;
+            }
+            if (plans[0] < all) return;
+            Incoming.LOG.info("PREPFAR given up: {} plans, {} chunks read from disk for them, windows read again {}", all, ctx.windowReads, again[0]);
+            h.assertTrue(again[0] == 0, again[0] + " whole windows lost their snapshots to a neighbour's plan and were read again");
+            h.succeed();
         });
     }
 
