@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Front;
+import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -63,6 +65,21 @@ class MatterTest {
         assertEquals("sight=0.0/0.0/0.0% missing=0.0% shut=0.0%", MatterSight.words(new int[6]));
         assertEquals(1, MatterDraw.every(3, false)); assertEquals(10, MatterDraw.every(60, false)); assertEquals(10, MatterDraw.every(Double.POSITIVE_INFINITY, false));
     }
+
+    /** A joiner's past is run again for what it lacks, never for a wall that breaks only now, by the clock of a burst long gone. */
+    @Test
+    void onlyWhatIsMissingBeginsThePastAgain() {
+        java.util.function.DoubleFunction<MatterSource> from = t -> MatterSource.of(Emitter.steady(Amounts.matter(0, 10, 0, 0), t, t + 1, Shape.ball(0, 0, 0, 1), Dust.EARTH, 0, 1));
+        assertTrue(Matter.missed(from.apply(0), false, 5)); assertFalse(Matter.missed(from.apply(0), false, 1.9));
+        assertFalse(Matter.missed(from.apply(5.2), false, 5), "it has not begun yet"); assertFalse(Matter.missed(from.apply(4), false, 5), "who was there got it as late"); assertTrue(Matter.missed(from.apply(2), false, 5));
+        assertTrue(Matter.missed(from.apply(5.2), true, 5), "its emitters' clock is another");
+        Front wave = new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, java.util.List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1);
+        assertTrue(Matter.missed(new MatterSource(java.util.List.of(), wave), false, 5));
+    }
+
+    /** Who has just come sees the cloud at once, as it stands for the others; one that took long to work out does not leap into an empty sky. */
+    @Test
+    void aQuickPastIsShownAtOnce() { assertTrue(Matter.atOnce(0)); assertTrue(Matter.atOnce(2.5)); assertFalse(Matter.atOnce(3)); assertFalse(Matter.atOnce(18)); }
 
     /** A strike's engine shares its start over three frames. One made afresh in an unseen past steps at once, or that past would be judged again and the engine made again, each frame. */
     @Test

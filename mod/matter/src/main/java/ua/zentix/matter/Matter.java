@@ -73,7 +73,7 @@ public final class Matter {
     /** The past of the events a joiner got is still being run through. */
     private boolean past;
     boolean past() { return past; }
-    /** Share of the matter shown: 0 while the past runs, then up over a second. */
+    /** Share of the matter shown: 0 while the past runs, then all of it, or up over a second ({@link #atOnce}). */
     float shown;
     private double lastNow;
     /** Seconds since the frame before. */
@@ -683,6 +683,17 @@ public final class Matter {
         private int frames; private boolean afresh;
 
         /** The next engine takes the place of one closed in an unseen past. */
+    /**
+     * Whether an event first met at {@code age} in an unseen past should have given matter longer ago than {@link #LATE}, so that this past has to be run again with it. Its age alone does not say so: walls that a great burst's wave breaks far off go by the burst's
+     * clock, are told of as the wave comes to them and begin only then. Each such word threw away all of the past there was, and a joiner in a town saw no cloud until the wave was through it. {@code other}: its emitters go by another clock.
+     */
+    static boolean missed(MatterSource source, boolean other, double age) {
+        double begins = source.wave() != null || other ? 0 : source.emitters().stream().mapToDouble(Emitter::start).min().orElse(0); return age - begins > LATE;
+    }
+
+    /** Whether a past that took {@code spent} s is shown at once when it is done: who has just come sees the cloud as it stands. After a longer look at an empty sky it fades in, over a second. */
+    static boolean atOnce(double spent) { return spent < 3; }
+
         void afresh() { afresh = true; }
 
         /** An engine was made; whether its first step has to wait. */
@@ -774,9 +785,9 @@ public final class Matter {
         // a leap across the world: the origin stays while matter is there, and so far from it a float has steps of centimetres
         if (engine != null && !idle && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
         double now = around.now(partial);
-        // a joiner's events come over many ticks: one older than the unseen past has got to begins that past again
-        if (past && engine != null && events.stream().anyMatch(s -> Double.isNaN(s.given) && s.age(start + engine.end(), now) > LATE)) {
-            afresh();
+        // a joiner's events come over many ticks: one that should have given its matter before the unseen past has got to begins that past again
+        if (past && engine != null && events.stream().anyMatch(s -> Double.isNaN(s.given) && missed(s.source, s.burning != null, s.age(start + engine.end(), now)))) {
+            LOG.info("[matter] the past of a cloud begins again at {} s of it: an older event has come", Math.round((engine.end() - pastFrom) * 10) / 10.); afresh();
         }
         // one that never catches up is let go: the events give what is left of them, as one met late does
         double spent = now - pastSince, gained = engine == null ? 0 : engine.end() - pastFrom; boolean gone = past && engine != null && !EXACT && hopeless(spent, gained);
@@ -822,7 +833,7 @@ public final class Matter {
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
         // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
-        if (past && caught) past = false;
+        if (past && caught) { past = false; if (atOnce(spent)) shown = 1; }
         if (!past && !EXACT && letGo(now - start - engine.end(), pace, pass.cost().alone)) start = now - engine.end() - 2 * taken;      // as far as the picture went on without a new solution ({@link #show}), or it would jump back
         engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
