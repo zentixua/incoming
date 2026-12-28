@@ -65,7 +65,8 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   folds).
 - Off-frame pieces, nodes and ends are skipped with byte-identical frames (`TrailCullTest`, `TrailCostTest`).
 - Ribbon (`FarSprites.ribbon`, `fx/layer/RibbonNoise`, `fx.fsh` `ribbonAlpha`): a camera-facing strip drawing the law's
-  Gaussian tube to `RibbonNoise.EDGE_TAU`. Seen along itself a piece becomes its disc (`endOn`); an eye inside a strip's
+  Gaussian tube to `RibbonNoise.EDGE_TAU`. Seen along itself a piece becomes its disc (`endOn`; strip and disc share the
+  piece's depth, not its opacity, else a dense trail lets the sky through and flips when its pieces are cut anew); an eye inside a strip's
   half-width fades it into the frame's veil (`EyeInSmokeTest`). Joins on mitres with the inner side bounded (`miterIn`,
   `FOLD`; else bow-ties and needles), reflex corners split; quads projective across (Reed 2012; affine kinks,
   `RibbonDiagonalTest`); sharp turns or widening use Hermite pieces (`curve`; one disc per piece: sub-piece discs cost

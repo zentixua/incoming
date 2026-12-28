@@ -239,6 +239,7 @@ public final class FarFlightView {
 
         /** Ribbons ended: next point starts new ones. */
         void restart() {
+            nearPath = Double.NaN;
             started = false;
             Arrays.fill(chain, TrailPoints.NONE);
         }
@@ -1570,8 +1571,8 @@ public final class FarFlightView {
      */
     static final double CURVE_WIDEN = 1.15;
     private static final double HALF_TURN_COS = Math.cos(CURVE_TURN / 2);
-    /** Strip share at or below which a {@link #curve} piece is not split (its strip is under the 2 % contrast threshold). */
-    static final double CURVE_STRIP = 0.02;
+    /** Strip share at or below which a {@link #curve} piece is not split (its strip is under the 2 % contrast threshold to a depth of 20). */
+    static final double CURVE_STRIP = 0.001;
     /** Most sub-pieces of one {@link #curve} piece (a sharper turn keeps its rest at the nodes). */
     static final int CURVE_PIECES = 8;
     /** {@link #curve}'s nodes (the render thread). */
