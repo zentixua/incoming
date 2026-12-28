@@ -47,11 +47,9 @@ python3 tools/logscan.py --since 18:30                        # a log after play
 - **Bugs:** reproduce the symptom, name the cause from data, fix the cause, add a regression test (skill `deep-debug`). A few attempts without
   measured progress: stop and go back to the data. When it is unclear why something looks as it does, whatever it is, ask a captured frame first
   (RenderDoc, `tools/renderdoc.sh`), then change code: it names the draw and the numbers, a guess does not.
-- **A look is always checked by numbers and by eye, in one way** (skill `look`): the digital fingerprint of the take (`tools/fingerprint.py`) finds what
-  the eye passes over, the eye judges what numbers cannot. Only what it is compared with changes: a reference, or, where none exists, the take before the
-  change and the faults that need none. It holds for everything the mod shows, not for one weapon. The whole effect when the work
-  begins, when a fix has worked and before "done"; after each change a short take, still the whole frame.
-  The bar is that someone who has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic never pass.
+- **A look is judged whole, then in parts** (skill `look`): its whole life beside the reference (none: beside the take before the change) by eye, then
+  by the digital fingerprint (`tools/fingerprint.py`), which finds what the eye passes over; only then the fault being cured. A number counts if it
+  catches the fault the eye sees; a verdict holds only for the build and view that were filmed. The bar is that someone who has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic never pass.
 
 **Work and merge.** Branch, code, draft PR, one independent review by a fresh session, squash on green `Итог`. Serious findings (wrong behaviour,
 crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.

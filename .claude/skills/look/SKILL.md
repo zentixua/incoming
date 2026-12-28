@@ -5,9 +5,8 @@ description: "Work on how an effect looks, moves or sounds: a new effect, a look
 
 # Look work
 
-A look converges when the target is clear, the model draws the phenomenon's mechanism (not its finished shape), the
-technique can resolve the detail, and takes are judged in motion beside the reference. Use what helps; a small tweak of
-an accepted look (colour, size, level, timing) needs only a before/after beside the build without it.
+A look converges when the target is clear, the model draws the phenomenon's mechanism (not its finished shape) and the
+technique can resolve the detail. A small tweak of an accepted look (colour, size, level, timing) needs only a before/after.
 
 ## Target
 - Start from Artem's words and what is already agreed about the phenomenon: its design row (`docs/DESIGN-nuke.md` for
@@ -15,8 +14,8 @@ an accepted look (colour, size, level, timing) needs only a before/after beside 
   corrections amend it. A new model of the same phenomenon keeps the earlier complaints' tests.
 - An approved sketch or prototype shows traits, not a specification: build the traits, don't port it one to one.
 - Reference: whatever is chosen as the model of this phenomenon: footage or a recording, a film, a simulation, another mod. Take
-  the most trustworthy one, as a rule real footage; it is for comparison, not a source of code or files. Its frames
-  are copyrighted: keep them out of the repository.
+  the most trustworthy one, as a rule real footage, nearest to ours in cause and conditions. Where several share the work, write
+  down which trait each gives and check that they agree. Its frames are copyrighted: keep them out of the repository.
 - Match the reference scene (distance, camera height, framing, time of day) before judging a change.
 
 ## Mechanism before shape
@@ -37,22 +36,26 @@ so a change there needs a new burst. Numbers tuned by eye live in the config fil
 (`tools/see_through_gl.py`). Photon beside Iris is the final check.
 
 ## Judge in motion
-One way for every look, with a reference or without: **the fingerprint, then the eye.** `uv run tools/fingerprint.py` puts the whole
-picture and the whole clip into numbers, because the eye finds only what it already suspects.
-- **A reference exists:** the take against it (`--ref`). The same phenomenon from another side is still a reference for texture,
-  colour, motion and pace. An effect with an outline of its own (a mushroom, a column, a fireball) also gets `--body` and `--ref-body`: its form in
-  numbers, the cut checked on `form.jpg`. Whether smoke looks real no texture number tells, ready-made ones included; that is the eye's.
-- **None exists:** look first for the nearest real phenomenon. Then the take against the one before the change (`--before`: did only
-  what we meant change?) and by itself: flicker, jumps, vanishing, straight borders, copied pieces, holes are faults without any reference.
-- **When:** the whole effect at the start (all faults, heaviest first, each to its cause), again when a fix has worked, and before
-  "done". After each change a short take of the seconds it touches, but the whole frame, also against the take before it (`--before`):
-  a cure in one place spoils its neighbour, and the tool measures everything anyway.
-- **The eye, last and in motion:** the clip beside what it is compared with. Numbers know only what they were taught and never say
-  "beautiful". A fault only the eye found adds one number to the tool, not ten. The aim is that nothing stands out, not zero differences.
-- A fresh Claude session that did not build it judges the result against the traits.
-- **Artem sees only a finished take:** fingerprint passed, no fault left to the eye, none named by the fresh judge. With a reference he is
-  shown it for information and the work does not wait; without one he is asked once, with one question. Earlier only for a choice of
-  taste (beauty against FPS), two variants side by side.
+One order for every look: **the whole by eye, the whole in numbers, then the part.** Work on a part hides what is wrong beside it, and
+a number answers only the question it was asked.
+1. **The whole, side by side.** The effect's whole life beside what it is compared with, at the same stages and scale, then in motion.
+   Name what differs in form, colour and light, texture, motion, heaviest first. Compared with: the reference (from another side it still
+   serves for texture, colour, motion and pace); where none exists, the nearest real phenomenon and the take before the change.
+2. **The fingerprint** of the same takes, `uv run tools/fingerprint.py`, for what the eye passes over: against the reference (`--ref`),
+   the take before (`--before`: did only what we meant change?) and by itself (flicker, jumps, vanishing, straight borders, copied
+   pieces, holes are faults without any reference). An effect with an outline of its own also gets `--body`: its form over the whole height.
+3. **The part:** each fault to its cause, then its cure.
+
+- **When:** all of it at the start, when a fix has worked and before "done". After each change a short take of the seconds it touches, the
+  whole frame, by eye and with `--before`: a cure in one place spoils its neighbour.
+- **A number stands for a fault only if it fails on the take where the eye sees that fault.** Measure over the whole extent and time, not at
+  one chosen place. A fault only the eye found adds one number to the tool, not ten.
+- **A verdict holds for what was filmed:** that build, view, light and renderer. A neighbouring build or another rig is a guess: say so, and
+  film the build itself before calling a fault cured.
+- The aim is that nothing stands out, not zero differences.
+- **Only a take that has passed all of this goes to the judge,** a fresh Claude session that did not build it, and to Artem once the judge
+  names no fault. With a reference he is shown it for information and the work does not wait; without one he is asked once, with one
+  question. Earlier only for a choice of taste (beauty against FPS), two variants side by side.
 - Show the conditions the change touches (sizes, water, several at once, the effect's whole life, server settings).
   Quality presets scale the model, never swap in an older one. Under a shader pack the effect works and looks at least
   as good.
