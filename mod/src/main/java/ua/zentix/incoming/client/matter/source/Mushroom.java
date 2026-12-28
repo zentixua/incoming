@@ -98,6 +98,9 @@ public final class Mushroom {
     private static final double ORANGE = 2100;
     /** How long the folds let it out, of the roll-up (est.: on film of Grable a slit of fire at 12 s, none at 30 s). */
     private static final double OPENS = .8;
+    /** And from when to when it goes out for good, of the roll-up. The engine holds bright light back to its fourth root ({@code light.csh}, {@code FIRELIT}): by the bell alone a hundredth of it still stood in the cap's hollow as a red patch at
+     * 20 s, brighter by night than at 14; taken to the fourth power it goes out evenly to the eye. */
+    private static final double DIMS = .8, DARK = 1.4;
 
     /**
      * What of the cloud shines on its smoke, by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap rolls round and that shows under it, orange up to
@@ -110,7 +113,7 @@ public final class Mushroom {
      */
     public static void shine(MushroomModel.Shape s, double kt, boolean surface, Shape cap, double scale, double[] out) {
         double seconds = MushroomModel.rollUpSeconds(kt, surface), roll = MushroomModel.rollUp(s.t(), kt, surface), own = FlashLight.coreTemperature(s, kt, surface); light(own + Math.max(ORANGE - own, 0) * roll, out);
-        double late = s.t() / (OPENS * seconds), shown = (1 + (SHOWN - 1) * Math.cbrt(roll)) * Math.exp(-late * late * roll); for (int c = 4; c < 7; c++) out[c] *= shown;
+        double late = s.t() / (OPENS * seconds), dim = 1 - MushroomModel.smooth(DIMS, DARK, s.t() / seconds), shown = (1 + (SHOWN - 1) * Math.cbrt(roll)) * Math.exp(-late * late * roll) * dim * dim * dim * dim; for (int c = 4; c < 7; c++) out[c] *= shown;
         out[0] = cap.x(); out[1] = cap.y() - LOW * roll * (s.top() - s.capBottom()) * scale; out[2] = cap.z(); out[3] = s.capR() * (1 - (1 - CORE) * roll) * scale;
         double all = out[4]; FlashLight.source(s, kt, surface, SKIN); out[7] = all > 0 ? Math.clamp(1 - SKIN[0] * (s.capR() * s.capR() * scale * scale) / (out[3] * out[3]) / all, 0, 1) : 0;
     }
