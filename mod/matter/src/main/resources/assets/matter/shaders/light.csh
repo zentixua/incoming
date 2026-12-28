@@ -122,8 +122,8 @@ vec3 lamps(vec3 p, int L) {
     f *= 1.5; vec3 w = min(vec3(f, f * ((f * .6 + .4) * .6 + .4), f * (f * f * .6 + .4)), 1.), dark = 1. - w; dark *= dark;
     return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
-const float ROUND_ = .2;                     // of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too (est.: half of what ground of albedo .3 gives back, and the glowing air)
-const float BALLLIT = .13;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
+const float ROUND_ = .5;                     // presentation: of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too. By count it is a third (ground of albedo .3 over half of what a wall sees, and the glowing air); by that the wave stood by night as a black slab on the bright ground
+const float BALLLIT = .17;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
 const float PASSED = .7;                    // presentation: what a node by great cells takes of its neighbours' fire light: it spreads over a node or two
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
