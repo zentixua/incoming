@@ -254,6 +254,12 @@ public final class NukeFlash {
         return coverOf(strength, overexposure(a, partialTick));
     }
 
+    /** How white the light through shut lids is ({@link EyeLids#hot}). */
+    static float hot(float partialTick) {
+        ClientNuclear.Active a = current;
+        return a == null || strength <= 0 ? 0 : strength * EyeLids.hot(overexposure(a, partialTick));
+    }
+
     static float coverOf(float strength, double x) {
         return (float) (strength * Math.min(1, x / VEIL_X));
     }
