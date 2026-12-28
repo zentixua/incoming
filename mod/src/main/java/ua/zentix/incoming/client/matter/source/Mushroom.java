@@ -383,9 +383,9 @@ public final class Mushroom {
     /**
      * Of a surface burst's soil, what the air rushing in under a ball that did not touch the ground draws up in the stem (est., by film of Grable: a stem one does not see through). No more than that: with a hundred times
      * as much any cell with a trace of dust hid all behind it, and the stem was a pillar with a flat face whose sides were the steps of the cells, the squarer the slimmer it was;
-     * with twice as much, on strands that stood apart, what mixed out of them hung round the stem as a grey veil with the sky in its holes.
+     * with little more, on strands that stood apart, what mixed out of them hung round the stem as a grey veil with the sky in its holes.
      */
-    private static final double STEM = .035;
+    private static final double STEM = .05;
 
     /** Lift of the stem's hot dust for each cubic metre of the ball, m/s² (est.: under a high burst it comes up to the cloud by itself in some ten seconds). */
     private static final double HOT = 1.5;
@@ -414,8 +414,8 @@ public final class Mushroom {
      * They stand close, or between them and the soil the ball took up with it one sees the sky, and most of their dust comes at once (as the root of the time), or for ten seconds the stem is but that soil's thin trunk.
      * THICKENS: till then the stem widens with the cap, of its roll-up: .7 of the cap across at 14 s on that film, .4 at 28.
      */
-    private static final int STRANDS = 6; private static final double SWAYS = .5, THICKENS = .9;
-    private static final double HEART = .52, STRAND = .36, CLOSE = .35, PARTED = .42;
+    private static final int STRANDS = 6; private static final double SWAYS = .5, THICKENS = 1.4;
+    private static final double HEART = .52, STRAND = .36, CLOSE = .42, PARTED = .52;
 
     /**
      * Dust under a ball that passed over the ground, stirred up by its wave and drawn up after it: the stem. It grows from the ground into the wake, till it
