@@ -49,10 +49,10 @@ final class EyeShieldBody {
         float k = Math.min(1, cover / Math.max(lift, 1e-4f));
         // level across the eyes: the shoulder comes up, inward and before the chest, for there is no elbow to do it; it and the point the arm is aimed at
         // are found by search, so that the arm crosses the line of sight as near to the face as a helmet allows
-        arm.x -= side * 0.5f * cover;
-        arm.y -= 1.3f * cover;
-        arm.z -= 4.6f * cover + 1.3f * up;
-        Vector3f across = aim(p, arm, -side * 4 - 0.3f * clamp(swayX, 2), -3.0f - 0.2f * clamp(swayY, 2), -7.4f);
+        arm.x -= side * 1.5f * cover;
+        arm.y -= 2.0f * cover;
+        arm.z -= 6.4f * cover + 1.3f * up;
+        Vector3f across = aim(p, arm, -side * 4 - 0.3f * clamp(swayX, 2), -5.6f - 0.2f * clamp(swayY, 2), -7.5f);
         // open: before the chest under the chin, the eyes over it; never straight ahead, which is a salute
         Vector3f to = new Vector3f(-side * 0.60f, 0.36f, -0.71f).lerp(across, k).normalize();
         float pitch = -(float) Math.acos(clamp(to.y, 1)), yaw = (float) Math.atan2(-to.x, -to.z);

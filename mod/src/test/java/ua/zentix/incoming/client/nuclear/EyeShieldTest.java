@@ -55,6 +55,23 @@ class EyeShieldTest {
         }
     }
 
+    /** A reflex too covers the ball before it sinks: by every recording, on either side, for .3 s at least. */
+    @Test
+    void everyReflexCoversTheBall() {
+        for (var take : takes()) for (boolean mirrored : new boolean[]{false, true}) {
+            double covered = 0;
+            for (double t = 0; t < 2; t += DT) {
+                Now a = at(take, t, 13, 15, 1, Length.SHORT, mirrored);
+                var ends = EyeShield.forearm(a.pose, a.much, take.left() != mirrored, new org.joml.Quaternionf());
+                // where the forearm's axis passes the middle of the view, as slopes of it; its half thickness less the ball's radius at 3 km
+                double ex = ends[0].x / -ends[0].z, ey = ends[0].y / -ends[0].z, dx = ends[1].x / -ends[1].z - ex, dy = ends[1].y / -ends[1].z - ey;
+                double k = -(ex * dx + ey * dy) / (dx * dx + dy * dy), depth = -(ends[0].z + (ends[1].z - ends[0].z) * k);
+                if (ends[0].z < -.05 && k > 0 && k < 1 && Math.hypot(ex + dx * k, ey + dy * k) < .125 * 1.15 / depth - .06) covered += DT;
+            }
+            assertTrue(covered > 0.3, "recording met at " + take.met() + (take.left() ? " left" : " right") + ": covered for " + covered + " s");
+        }
+    }
+
     @Test
     void theMovementIsContinuous() {
         for (var take : takes()) for (Length hand : LENGTHS) for (double wave : new double[]{4, 13}) {

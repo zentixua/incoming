@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import ua.zentix.incoming.client.nuclear.moment.SceneClock;
 
 /**
@@ -30,6 +32,19 @@ final class EyeShield {
         // no scene any more (its wave went by): the arm is down
         if (Double.isNaN(letGo)) return 0;
         return smooth((t - 0.10) / 0.30) * (1 - smooth((t - letGo - 0.15) / 0.45));
+    }
+
+    /** Where the arm is when it is not up, for a right one: under the picture. */
+    private static final Vector3f ELBOW = new Vector3f(0.80f, -1.15f, -0.10f), TIP = new Vector3f(0.50f, -0.95f, -0.60f);
+
+    /** Elbow and fingertips before the player's own eyes, blocks (x right, y up, z back): the capture, {@code much} of it, turned by {@code after}. */
+    static Vector3f[] forearm(float[] pose, float much, boolean left, Quaternionf after) {
+        Vector3f[] ends = {new Vector3f(ELBOW), new Vector3f(TIP)};
+        for (int i = 0; i < 2; i++) {
+            int c = i == 0 ? EyeShieldTakes.ELBOW : EyeShieldTakes.TIP;
+            ends[i].mul(left ? -1 : 1, 1, 1).lerp(after.transform(new Vector3f(pose[c], pose[c + 1], pose[c + 2])), much);
+        }
+        return ends;
     }
 
     /** Whether the movement that began {@code t} s ago is over, so that a new flash gets its own; {@code letGo} NaN: there is no scene any more. */

@@ -66,14 +66,13 @@ class EyeShieldBodyTest {
             double bow = Math.toDegrees(p.headPitch);
             assertTrue(bow >= 28 && bow <= 50, "bowed by " + bow);
             assertTrue(p.bodyPitch > 0.2, "leans");
-            // a line across the view, not along it: before both eyes, a hand's breadth from them
-            Matrix4f head = place(p.headX, p.headY, p.headZ, p.headPitch, p.headYaw, p.headRoll).invert(), arm = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll);
-            Vector3f from = head.transformPosition(arm.transformPosition(new Vector3f(0, 0, 0))), hand = head.transformPosition(arm.transformPosition(new Vector3f(0, 10, 0)));
-            Vector3f way = new Vector3f(hand).sub(from).normalize();
-            assertTrue(-way.x * side > 0.9, "goes " + way);
-            for (float x = -2; x <= 2; x += 2) {
-                Vector3f on = new Vector3f(from).fma((x - from.x) / way.x, way);
-                assertTrue(on.y > -6 && on.y < -2.5 && on.z < -5.8 && on.z > -8.5, "before the eyes at " + on);
+            // a line across the view, not along it, between both eyes and the light, which comes level: a hand's breadth before the face
+            Matrix4f head = place(p.headX, p.headY, p.headZ, p.headPitch, p.headYaw, p.headRoll), arm = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll);
+            Vector3f from = arm.transformPosition(new Vector3f(0, 0, 0)), way = arm.transformDirection(new Vector3f(0, 1, 0));
+            assertTrue(-way.x * side > 0.85, "goes " + way);
+            for (float x = -2; x <= 2; x += 4) {
+                Vector3f eye = head.transformPosition(new Vector3f(x, -4, -4)), on = new Vector3f(from).fma((eye.x - from.x) / way.x, way);
+                assertTrue(Math.abs(on.y - eye.y) < 1.9 && on.z < eye.z - 1.5 && on.z > eye.z - 6.5, "eye at " + eye + ", forearm at " + on);
             }
         }
     }

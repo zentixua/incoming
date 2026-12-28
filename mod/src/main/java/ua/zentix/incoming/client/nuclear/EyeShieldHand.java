@@ -96,10 +96,8 @@ public final class EyeShieldHand {
         }
     }
 
-    /** Where the arm is when it is not up, for a right one: under the picture. */
-    private static final Vector3f ELBOW = new Vector3f(0.80f, -1.15f, -0.10f), TIP = new Vector3f(0.50f, -0.95f, -0.60f);
     /** Thickness of the arm, and its length over that: the elbow's end stays off the screen. */
-    private static final float SIZE = 1.15f, LONGER = 1.6f;
+    static final float SIZE = 1.15f, LONGER = 1.6f;
 
     private static void arm(LocalPlayer p, EyeShields.Raised r, PoseStack pose, RenderHandEvent e) {
         boolean left = r.side() == HumanoidArm.LEFT;
@@ -108,8 +106,8 @@ public final class EyeShieldHand {
         follow();
         // the capture lies over the middle of the view: turned to where the ball is
         Quaternionf after = new Quaternionf().rotateY(-(float) Math.atan(atX) * r.up()).rotateX((float) Math.atan(atY) * r.up());
-        Vector3f elbow = new Vector3f(ELBOW).mul(m, 1, 1).lerp(after.transform(at(c, EyeShieldTakes.ELBOW)), much);
-        Vector3f tip = new Vector3f(TIP).mul(m, 1, 1).lerp(after.transform(at(c, EyeShieldTakes.TIP)), much);
+        Vector3f[] ends = EyeShield.forearm(c, much, left, after);
+        Vector3f elbow = ends[0], tip = ends[1];
         // y of the arm's box: from the elbow to the hand. The fist is turned so that a blade in it stands up in the picture, not along the look (presentation); its roll about
         // that is the actor's
         Vector3f y = new Vector3f(tip).sub(elbow).normalize(), z = new Vector3f(-y.y, y.x, 0).mul(m).add(0, 0, 0.35f).fma(0.3f * much, r.roll());
@@ -165,8 +163,6 @@ public final class EyeShieldHand {
         }
         pose.popPose();
     }
-
-    private static Vector3f at(float[] c, int i) { return new Vector3f(c[i], c[i + 1], c[i + 2]); }
 
     /** Share of the light at the eye that is the ball's, 0..1. */
     static float glare() {

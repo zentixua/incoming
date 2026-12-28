@@ -17,15 +17,16 @@ final class EyeShieldTakes {
      * sway, m; the free arm. */
     static final int ELBOW = 0, TIP = 3, THUMB = 6, BOW = 9, ASIDE = 10, TILT = 11, LEAN = 12, RAISED = 13, SWAY = 14, SWING = 17, SPREAD = 18, CHANNELS = 19;
     private static final int FPS = 30;
-    /** Where in the two recorded parts the wrist comes to the face and leaves it, s. */
-    private static final double MET = 1, LEFT = 1.82;
-    /** The wrist is at the face so long after the flash, s. */
-    private static final double AT_FACE = .46;
+    /** Where in the second recorded part the wrist leaves the face, s. */
+    private static final double LEFT = 1.82;
+    /** The arm is as good as up, {@link #UP}, so long after the flash, s: some actors take twice as long as others, and a reflex has only a second. */
+    private static final double AT_FACE = .47;
+    private static final float UP = .84f;
     /** From the held pose of the first part to that of the second, s. */
     private static final double JOIN = .7;
 
     /** One recording. {@code left}: of the left arm. */
-    record Take(boolean left, float[][] up, float[][] down) {
+    record Take(boolean left, float[][] up, float[][] down, double met) {
         /** How the thumb's way differs from that of the hold: the hand's own roll. */
         void roll(float[] pose, boolean mirrored, float[] out) {
             for (int i = 0; i < 3; i++) {
@@ -42,7 +43,7 @@ final class EyeShieldTakes {
          */
         float[] at(double t, double letGo, boolean mirrored) {
             double join = Math.min(JOIN, .45 * letGo), on = EyeShield.smooth((t - (letGo - .05 - join)) / join);
-            float[] a = frame(up, MET + t - AT_FACE), b = frame(down, LEFT + t - letGo);
+            float[] a = frame(up, met + t - AT_FACE), b = frame(down, LEFT + t - letGo);
             for (int i = 0; i < CHANNELS; i++) a[i] += (float) ((b[i] - a[i]) * on);
             if (mirrored) for (int i : new int[]{ELBOW, TIP, THUMB, ASIDE, TILT, SWAY}) a[i] = -a[i];
             return a;
@@ -79,7 +80,9 @@ final class EyeShieldTakes {
                 boolean isLeft = in.readBoolean();
                 float[][] up = new float[in.readUnsignedShort()][CHANNELS], down = new float[in.readUnsignedShort()][CHANNELS];
                 for (float[][] part : List.of(up, down)) for (float[] row : part) for (int c = 0; c < CHANNELS; c++) row[c] = in.readShort() / 4096f;
-                (isLeft ? l : r).add(new Take(isLeft, up, down));
+                int met = 0;
+                while (met < up.length - 1 && up[met][RAISED] < UP) met++;
+                (isLeft ? l : r).add(new Take(isLeft, up, down, met / (double) FPS));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
