@@ -82,7 +82,7 @@ public final class RuinMemoryGameTests {
             if (fired[0] < bursts) return;
             Map<String, Long> grew = new TreeMap<>();
             for (var e : last.entrySet()) {
-                if (!e.getKey().startsWith("ua.zentix.")) continue;
+                if (e.getKey().equals("Total")) continue;
                 long[] was = after.get(from - 1).get(e.getKey());
                 long more = e.getValue()[0] - (was == null ? 0 : was[0]);
                 if (more > 0) grew.put(e.getKey(), more);
@@ -90,6 +90,8 @@ public final class RuinMemoryGameTests {
             Incoming.LOG.info("NUKEMEMORY more after burst {} than after burst {}: {}", bursts, from, grew);
             // a burst is remembered: the detonation, its blackout, clock, history and settling, their models; never a chunk's worth
             for (var e : grew.entrySet()) h.assertTrue(e.getValue() <= 4L * (bursts - from), e.getKey() + ": " + e.getValue() + " more after " + (bursts - from) + " bursts");
+            long heap = last.get("Total")[1] - after.get(from - 1).get("Total")[1];
+            h.assertTrue(heap < 8 << 20, "the heap grew by " + (heap >> 10) + " KB in " + (bursts - from) + " bursts");
             h.succeed();
         });
     }
@@ -175,12 +177,19 @@ public final class RuinMemoryGameTests {
         chunks.removeRegionTicket(HELD, edge, 0, edge);
         int[] stage = {0};
         long[] at = {0};
+        List<WeakReference<?>> held = new ArrayList<>();
         h.onEachTick(() -> {
             LockSupport.parkNanos(1_000_000L);
             if (stage[0] == 0) {
                 if (chunks.getChunkNow(edge.x, edge.z) != null) return;
                 h.assertTrue(NuclearTickets.inMemory(level, edge.toLong()) == chunk, "the chunk left memory");
                 world.scars().offer(chunk, d);
+                // its plan is ready, and holds the data it was made from
+                RuinContext ctx = world.ruins(level, d, level.getGameTime());
+                ctx.putDisk(level, DiskShots.parse(level, edge, ChunkSerializer.write(level, RuinSettleScaleGameTests.building(level, edge, 4))));
+                RuinContext.Grid grid = ctx.cachedGridForTest(level, edge);
+                world.scars().parkForTest(d.id(), edge.toLong(), RuinPlanner.finish(grid, Collapse.solve(grid)));
+                held.add(new WeakReference<>(ctx));
                 at[0] = level.getGameTime();
                 stage[0] = 1;
             } else if (stage[0] == 1) {
@@ -189,6 +198,7 @@ public final class RuinMemoryGameTests {
                     h.assertTrue(level.getGameTime() - at[0] < 2 * IDLE, "a waiting chunk keeps the detonation's ruin data");
                     return;
                 }
+                gone(h, held, "while the chunk waits");
                 chunks.addRegionTicket(HELD, edge, 0, edge);
                 stage[0] = 2;
             } else if (chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id()) {
@@ -292,7 +302,7 @@ public final class RuinMemoryGameTests {
         for (WeakReference<?> r : held) h.assertTrue(r.refersTo(null), "still held " + when + ": " + r.get());
     }
 
-    /** Live objects after a full collection by class: {instances, bytes}; "Total" all of them ({@code jcmd GC.class_histogram}). */
+    /** The mod's live objects after a full collection by class: {instances, bytes}; "Total" of all classes ({@code jcmd GC.class_histogram}). */
     private static Map<String, long[]> live() {
         String text;
         try {
@@ -304,14 +314,15 @@ public final class RuinMemoryGameTests {
         Map<String, long[]> out = new HashMap<>();
         for (String line : text.split("\n")) {
             String[] w = line.trim().split("\\s+");
-            if (w.length >= 4 && w[0].endsWith(":") && Character.isDigit(w[0].charAt(0))) out.merge(w[3], new long[]{Long.parseLong(w[1]), Long.parseLong(w[2])}, (a, b) -> new long[]{a[0] + b[0], a[1] + b[1]});
+            // the mod's own and the sum: a map of every class is 4 MB, and the test keeps one a burst
+            if (w.length >= 4 && w[3].startsWith("ua.zentix.")) out.merge(w[3], new long[]{Long.parseLong(w[1]), Long.parseLong(w[2])}, (a, b) -> new long[]{a[0] + b[0], a[1] + b[1]});
             else if (w.length == 3 && w[0].equals("Total")) out.put("Total", new long[]{Long.parseLong(w[1]), Long.parseLong(w[2])});
         }
         return out;
     }
 
     private static long sum(Map<String, long[]> live, int what) {
-        return live.entrySet().stream().filter(e -> e.getKey().startsWith("ua.zentix.")).mapToLong(e -> e.getValue()[what]).sum();
+        return live.entrySet().stream().filter(e -> !e.getKey().equals("Total")).mapToLong(e -> e.getValue()[what]).sum();
     }
 
     private static Object field(Object value, String name) {

@@ -249,6 +249,16 @@ public final class ScarQueue {
 
     private record Parked(int detonation, RuinPlan plan) {}
 
+    /** The detonation's data are forgotten: its parked plans would keep them, and be applied apart from their neighbours'. Planned again when the chunk can take them. */
+    void dropParked(int detonation) {
+        parked.values().removeIf(p -> p.detonation == detonation);
+    }
+
+    /** For tests: a finished plan of the chunk waits for its neighbours. */
+    void parkForTest(int detonation, long chunk, RuinPlan plan) {
+        parked.put(chunk, new Parked(detonation, plan));
+    }
+
     private final Long2ObjectOpenHashMap<Job> jobs = new Long2ObjectOpenHashMap<>();
     /** Chunks under live neighbor tickets (holder square ± {@link RuinPlanner#REACH}): ticket count. */
     private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap underHold = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();

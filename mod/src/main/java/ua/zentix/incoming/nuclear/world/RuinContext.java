@@ -260,11 +260,12 @@ final class RuinContext {
      * @return whether a plan was still expected
      */
     boolean noPlan(long chunk) {
-        if (!planned.add(chunk)) return false;
+        boolean expected = planned.add(chunk);
         ChunkPos pos = new ChunkPos(chunk);
+        // also when it was given up before: a second try has taken the window's snapshots anew
         forget(pos, 1, this::plannedOrNever, k -> blasts.remove(key(k)));
         forget(pos, RuinPlanner.REACH, this::plannedOrNever, this::dropShot);
-        return true;
+        return expected;
     }
 
     /** Takes {@link #noPlan} back: the chunk may have a plan after all, and its window's snapshots wait for it. False if nothing to take back. */

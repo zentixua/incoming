@@ -1,6 +1,7 @@
 package ua.zentix.incoming.nuclear.world;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.gametest.framework.GameTest;
@@ -187,35 +188,36 @@ public final class PrepFarGameTests {
     }
 
     /**
-     * The background plans of two chunks fail, one of a chunk in memory and one from disk: both will be built on the spot after the
-     * wave, and until then the snapshots of their windows wait for nothing.
+     * A chunk's background plan fails: its ruins will be built on the spot after the wave, and until then the snapshots of its window
+     * wait for nothing. When the plan was one from disk, the near preparation tries the chunk once more, and that fails too.
      */
     @GameTest(template = "range", timeoutTicks = 20000, batch = "nuke_prep_far_failed", skyAccess = true, manualOnly = true)
     public static void failedPlansKeepNoSnapshots(GameTestHelper h) {
         Flight f = new Flight(h, 25000, 10);
-        long[] failed = {ChunkPos.INVALID_CHUNK_POS, ChunkPos.INVALID_CHUNK_POS};
+        long[] chunk = {ChunkPos.INVALID_CHUNK_POS};
+        int[] failures = {0}, wanted = {2};
         f.run(() -> {
-            String[] running = {"submitted", "farRunning"};
-            for (int i = 0; i < 2; i++) {
-                if (failed[i] != ChunkPos.INVALID_CHUNK_POS) continue;
-                for (long c : (it.unimi.dsi.fastutil.longs.LongArrayList) field(f.prep, running[i])) {
-                    // away from the zone's edge, where a snapshot may wait for chunks beyond it
-                    if (!f.ruins.running(c) || f.distance(c) > 60 && i == 0 || f.distance(c) > (double) field(f.prep, "zoneRadius") - 48) continue;
-                    f.ruins.failForTest(c);
-                    failed[i] = c;
-                    break;
-                }
+            LongArrayList near = (LongArrayList) field(f.prep, "submitted"), all = new LongArrayList((LongArrayList) field(f.prep, "farRunning"));
+            if (failures[0] > 0) all.clear();
+            all.addAll(near);
+            for (long c : all) {
+                // the square the launch keeps at the target: seen by both preparations
+                if (failures[0] >= wanted[0] || !f.ruins.running(c) || (failures[0] == 0 ? new ChunkPos(c).getChessboardDistance(f.target) > 2 : c != chunk[0])) continue;
+                if (near.contains(c)) wanted[0] = failures[0] + 1;
+                f.ruins.failForTest(c);
+                chunk[0] = c;
+                failures[0]++;
+                break;
             }
-            if (failed[0] == ChunkPos.INVALID_CHUNK_POS || failed[1] == ChunkPos.INVALID_CHUNK_POS || !f.finished()
-                    || !((List<?>) field(f.prep, "submitted")).isEmpty() || !((java.util.Collection<?>) field(f.prep, "left")).isEmpty()) return;
+            // every other chunk has its plan: nothing else reads the window
+            if (!f.finished() || !near.isEmpty() || !((java.util.Collection<?>) field(f.prep, "left")).isEmpty() || f.plans().size() < f.order().length - 1) return;
+            h.assertTrue(failures[0] > 0, "no plan failed");
+            h.assertTrue(f.ruins.failed(chunk[0]) && !f.plans().containsKey(chunk[0]), "the plan did not fail");
             int kept = 0;
-            for (long c : failed) {
-                h.assertTrue(f.ruins.failed(c) && !f.plans().containsKey(c), "the plan did not fail");
-                for (ChunkPos k : square(new ChunkPos(c), REACH)) if (f.ruins.hasShot(k.toLong())) kept++;
-            }
-            f.log("failed " + new ChunkPos(failed[0]) + " in memory, " + new ChunkPos(failed[1]) + " from disk");
-            h.assertTrue(kept == 0, kept + " snapshots wait for plans that failed");
-            h.succeed();
+            for (ChunkPos k : square(new ChunkPos(chunk[0]), REACH)) if (f.ruins.hasShot(k.toLong())) kept++;
+            f.log("failed " + failures[0] + " times");
+            h.assertTrue(kept == 0, kept + " snapshots wait for a plan that failed");
+            if (failures[0] == wanted[0]) h.succeed();
         });
     }
 

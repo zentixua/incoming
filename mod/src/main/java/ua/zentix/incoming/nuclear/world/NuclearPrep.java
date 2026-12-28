@@ -660,6 +660,7 @@ public final class NuclearPrep {
                 }
             } catch (RuntimeException e) {
                 Incoming.LOG.error("Pre-built ruins: plan for chunk {} failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+                if (!p.settled(c)) p.unplanned(c);
             } finally {
                 clock.record(shared.end(c0));
             }
@@ -735,6 +736,7 @@ public final class NuclearPrep {
                 }
             } catch (RuntimeException e) {
                 Incoming.LOG.error("Pre-built ruins: plan for chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+                if (!p.settled(c)) p.unplanned(c);
             } finally {
                 clock.record(shared.end(c0));
             }
