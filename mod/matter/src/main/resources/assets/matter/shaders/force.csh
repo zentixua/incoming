@@ -28,7 +28,7 @@ const int LOBES = 16; const float LOBED = .12;       // over the ball, none on i
 const float UNEVEN = .4, BULGES = .2;
 // DRAWS: a cloud that rises takes in air from behind (Turner 1957): under it the air goes to its axis, at about this share of the speed it rises at, and along the axis up into it. What comes in goes up, all of it (drawn: x how much comes in at
 // a height, of the cloud's half height from its middle, y what has come in below that): when more came in than went up the rest fell, struck the ground at 80 m/s and swept the dust of the foot into two mounds beside the stem (est.).
-const float DRAWS = .2;
+const float DRAWS = .4;
 vec2 drawn(float y) {
     float a = clamp(y + 1.7, 0., .5), b = clamp(y + 1.2, 0., .4), c = clamp(y + .8, 0., .5); return vec2(a * 2. - c * 2., a * a + b + c - c * c);
 }
