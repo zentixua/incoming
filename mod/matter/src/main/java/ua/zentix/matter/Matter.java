@@ -291,7 +291,7 @@ public final class Matter {
         // frames may not be drawn for long: what is over by now is not kept for them; what has a course of its own only its user can tell
         double now = around.now(0); drop(o -> o.burning == null && o.left == null && now - o.born > o.source.end() + PAST);
         if (!pass.ready() || EXACT) MatterWarm.stop(); else MatterWarm.end();
-        ClientGas.datum(ground); e.live = true; events.add(e);
+        ClientGas.datum(e.level, ground); e.live = true; events.add(e);
         return e;
     }
 
@@ -506,7 +506,7 @@ public final class Matter {
     public boolean failed() { return pass.failed(); }
 
     /** The largest cell a metre from the eye of matter that gives way ({@link Event#aside}) now, m; infinite where the engine cannot run, not yet, or the effects are off. */
-    public double cell() { return !pass.ready() || off ? Double.POSITIVE_INFINITY : pass.cost().angle() * (engine == null ? 1 : engine.tight(true)); }
+    public double cell() { return !pass.ready() && !EXACT || pass.failed() || off ? Double.POSITIVE_INFINITY : pass.cost().angle() * (engine == null ? 1 : engine.tight(true)); }
 
     /** For measurements: the card's time of the last measured frame and how much larger than set its cells are; "failed", "idle". */
     public String describe() {
@@ -824,8 +824,7 @@ public final class Matter {
         if (engine == null && !EXACT && around.live()) {
             if (!pass.ready()) { pass.prepare(); return; }
             if (MatterWarm.waits(level, around)) return;
-            ClientGas.datum(events.getLast().ground);       // the rehearsal's reader of blocks took it with it
-        } else if (engine == null) { MatterWarm.stop(); ClientGas.datum(events.getLast().ground); }
+        } else if (engine == null) MatterWarm.stop();
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
             if (engine != null && bricks != asked()) { room(); engine.close(); engine = null; anew(); }
@@ -858,7 +857,7 @@ public final class Matter {
         // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
         if (past && caught) { past = false; if (atOnce(now - pastFirst)) shown = 1; }
         if (!past && !EXACT && letGo(now - start - engine.end(), pace, pass.cost().alone)) start = now - engine.end() - 2 * taken;      // as far as the picture went on without a new solution ({@link #show}), or it would jump back
-        engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
+        engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); pass.cost().asides = engine.asides(); engine.dear = (float) pass.cost().aside; steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
         step = taken;
@@ -916,7 +915,7 @@ public final class Matter {
             long before = EXACT ? System.nanoTime() : 0;
             MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
             if (single) break;
-            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
+            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, aside {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.giving(), engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }
         taken = step; caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");

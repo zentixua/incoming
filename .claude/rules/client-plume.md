@@ -55,8 +55,8 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   tick: `move` with zero Y resets `onGround` and the body tumbles again, flickering the nozzle.
 
 ## Trail
-- A trail is the engine's matter where it is a few of the engine's cells wide, and a ribbon where it is thinner (`FarFlightView.share`, taken where it is laid; between the two both carry
-  a part). A tick of it is a source (`MatterGame.trail`) that gives way to all other matter; while the engine cannot run it is all ribbon.
+- A trail is the engine's matter where it is a few of the engine's cells wide, and a ribbon where it is thinner or too faint to have a body (`FAINT`: Grad's; `FarFlightView.share`,
+  taken where it is laid; between the two both carry a part). A tick of it is a source (`MatterGame.trail`) that gives way to all other matter. While the engine cannot run it is all ribbon.
 - The ribbon goes along nozzle path points (`FarFlightView`, law `fx/plume/TrailModel`), not puffs; everything
   age-independent is computed at the point's birth (a frame walks thousands). One world wind (`base/api/Wind`, client
   `fx/ClientAir`); place correction `base/api/LocalWind` per 4-block cell, base from the source itself

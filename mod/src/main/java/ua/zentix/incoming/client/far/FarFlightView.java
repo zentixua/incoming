@@ -393,21 +393,31 @@ public final class FarFlightView {
     }
 
     /** Width of a trail in cells of the volume between which it passes from ribbon to volume, and the age at which it is measured, s (est.). */
-    private static final double FEW = 1.2, MANY = 2.5, GROWN = 5;
+    private static final double FEW = 1.2, MANY = 2.5; static final double GROWN = 5;
     private static final double[] WIDE = new double[TrailModel.LOOK];
     /** The eye at this tick, and the volume's largest cell a metre from it, m ({@link MatterGame#trailCell}); infinite: there is no volume. */
     private static Vec3 from = Vec3.ZERO;
     private static double cell = Double.POSITIVE_INFINITY;
 
-    /** The volume's share of the trail laid at {@code p}: all of it where the trail is a few cells wide, none where it is thinner than a cell. */
+    /** Opacity across its middle at that age between which a trail passes to the volume: a fainter one has no body to light and shade, and forty Grads' took a third of the frames (est.). */
+    private static final double FAINT = .22, BODY = .32;
+
+    /**
+     * The volume's share of the trail laid at {@code p}: all of it where the trail is a few cells wide, none where it is thinner than a cell or lets nearly all
+     * that is behind it through.
+     */
     private static double share(Trail style, double speed, double[] p) {
         if (cell == Double.POSITIVE_INFINITY) return 0;
         double u = air.speed(p[1]), inv = style.inverseSpeed(speed, u);
         TrailModel.look(style, GROWN, inv, 0, u, TrailModel.excess(p[1], air), TrailModel.riseScale(style, inv, air.brunt()), air.brunt(), air.stability(), WIDE);
+        double body = body(WIDE[1]); if (body == 0) return 0;
         double cells = 2.355 * WIDE[4] / Math.max(.5, cell * Math.sqrt(sq(p[0] - from.x) + sq(p[1] - from.y) + sq(p[2] - from.z)));
-        double x = Math.clamp((cells - FEW) / (MANY - FEW), 0, 1);
-        return x * x * (3 - 2 * x);
+        return body * smooth((cells - FEW) / (MANY - FEW));
     }
+
+    static double body(double opacity) { return smooth((opacity - FAINT) / (BODY - FAINT)); }
+
+    private static double smooth(double x) { x = Math.clamp(x, 0, 1); return x * x * (3 - 2 * x); }
 
     /**
      * The trail of every nozzle into the volume, from where it was last laid to its place at t: the path of a client tick is not its velocity (positions follow the packets, a late one is made up

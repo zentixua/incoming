@@ -593,4 +593,20 @@ class FarFlightViewTest {
         assertTrue(median < 4, "median turn " + median + "°");
         assertTrue(p95 < 20, "95th percentile turn " + p95 + "°");
     }
+
+    /** Of the trails only the Grad's is too thin to have a body of its own: it stays the ribbon's. */
+    @Test
+    void onlyAThinTrailStaysARibbon() {
+        assertEquals(0, body(ClientWeaponSpec.of(WeaponType.ROCKET).airframe(false).far().stage(FlightPhase.BOOST).trail(), 80));
+        assertEquals(1, body(ClientWeaponSpec.of(WeaponType.DRONE).airframe(false).far().stage(FlightPhase.BOOST).trail(), 55));
+        assertEquals(1, body(ClientWeaponSpec.of(WeaponType.MISSILE).airframe(false).far().stage(FlightPhase.BOOST).trail(), 70));
+        assertEquals(1, body(ClientWeaponSpec.of(WeaponType.NUKE).airframe(false).far().stage(FlightPhase.BOOST).trail(), 500));
+        assertEquals(1, body(ClientWeaponSpec.INTERCEPTOR.far().stage(FlightPhase.CRUISE).trail(), 280));
+    }
+
+    private static double body(TrailModel.Trail t, double speed) {
+        double[] look = new double[TrailModel.LOOK];
+        TrailModel.look(t, FarFlightView.GROWN, t.inverseSpeed(speed, 5), 0, 5, Air.SEA + 100, Air.CALM, look);
+        return FarFlightView.body(look[1]);
+    }
 }

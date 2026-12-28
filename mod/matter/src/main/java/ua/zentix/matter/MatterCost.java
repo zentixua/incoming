@@ -34,6 +34,8 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     private long lastOwn;
     private final double[] length = new double[RING], works = new double[RING];
     double coarser = CELLS > 0 ? CELLS : 1, last;
+    /** How much coarser than all other matter's the cells of what gives way are for its time on the card ({@link Matter.Event#aside}); whether there is any. */
+    double aside = 1; boolean asides;
     /** Of the last measured frame, ms, without what the card waited for the render thread. */
     double alone;
     /** Checks: cells this many times the setting's whatever they cost, {@code -Dmatter.cells=1}: what a frame costs with fine ones, and how they look. */
@@ -79,7 +81,7 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
             sum += all; steps += step; lengths += length[i];
-            if (own[i]) frames++; if (own[i] && weighs(frames, lengths)) { coarser = CELLS > 0 ? CELLS : watch.state() == GpuWatch.State.FLOOR ? MOST : next(coarser, sum / frames, steps / frames, lengths / frames, around.settings().budget()); frames = 0; sum = steps = lengths = 0; }
+            if (own[i]) frames++; if (own[i] && weighs(frames, lengths)) { weigh(sum / frames, steps / frames, lengths / frames); frames = 0; sum = steps = lengths = 0; }
         }
     }
 
@@ -114,6 +116,21 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     static double next(double coarser, double ms, double step, double frame, double budget) {
         double may = Math.max(budget - (ms - step), STEPS * budget); step *= Math.max(Math.min(SIXTY / frame, 1), may / (SLOWEST * budget));
         return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), frame > CRAWLS ? LEAPS : GROWS) : step < .85 * may ? coarser * .96 : coarser, 1, MOST);
+    }
+
+    private void weigh(double ms, double step, double frame) {
+        if (CELLS > 0) return; if (watch.state() == GpuWatch.State.FLOOR) { coarser = MOST; return; }
+        double[] to = next(coarser, aside, asides, ms, step, frame, around.settings().budget()); coarser = to[0]; aside = to[1];
+    }
+
+    /**
+     * The same where there is matter that gives way ({@code asides}): its cells, {@code aside} times coarser than the others', grow first and come back last. Forty rockets' trails
+     * took the card's time, and the smoke of their strikes, which had bricks enough, was twice as coarse for it.
+     */
+    static double[] next(double coarser, double aside, boolean asides, double ms, double step, double frame, double budget) {
+        if (!asides) return new double[] {next(coarser, ms, step, frame, budget), Math.max(aside * .96, 1)};
+        double own = next(aside, ms, step, frame, budget), all = next(coarser, ms, step, frame, budget);
+        return all < coarser || own == aside && aside >= MOST ? new double[] {all, aside} : new double[] {coarser, own};
     }
 
     void close() { GL15.glDeleteQueries(queries); }

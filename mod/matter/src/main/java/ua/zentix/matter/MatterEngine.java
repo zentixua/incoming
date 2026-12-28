@@ -285,7 +285,7 @@ public final class MatterEngine {
     }
     /** Of its bricks, those as good as free for the others: all, while its cells can still grow. */
     static double gives(float aside, int more, double may) { return aside < COARSEST ? more : Math.max(more - may, 0) / 2; }
-    static final double ASIDE = .4, LEAST = .04;
+    static final double ASIDE = .75, LEAST = .04;
     /** Between the shares of free bricks at which {@link #tight} tightens and lets go. */
     private static final double RESERVE = .23;
     /** Its cells grow by so much a step at most: faster than others take its place. */
@@ -298,8 +298,11 @@ public final class MatterEngine {
     private float aside = BEGINS; private int asides;
     /** Bricks of such matter that are finer than is asked of them now: they go some steps later. */
     private int yielding;
-    String giving() { return asides + "/" + Math.round(aside * 100) / 100f + " (" + givers + ")"; }
-    float tight(boolean aside) { return aside ? Math.max(tight, 1) * this.aside : tight; }
+    String giving() { return asides + "/" + Math.round(aside * 100) / 100f + "/" + Math.round(dear * 100) / 100f + " (" + givers + ")"; }
+    /** The same for the card's time ({@link MatterCost#aside}). */
+    float dear = 1;
+    boolean asides() { return asides > 0; }
+    float tight(boolean aside) { return aside ? Math.max(tight, 1) * Math.min(this.aside * dear, COARSEST) : tight; }
 
     /** Bricks that give way as soon as new matter asks for their slot ({@link MatterGrid#spare}): as good as free. */
     private int ready;

@@ -149,13 +149,22 @@ public final class ClientGas {
         return known[i] != UNREAD ? known[i] : (known[i] = ClientBlocks.ground(of, x >> 4, z >> 4, i, known));
     }
 
-    /** The ground an event says it has, for places nothing else is known of; NaN: it knows none, and what stood stands. */
-    public static void datum(double y) {
-        if (!Double.isNaN(y)) ClientBlocks.datum = (int) Math.round(y);
+    /**
+     * The ground an event of level {@code of} says it has, for places nothing else is known of; NaN: it knows none, and what stood stands. It outlives {@link #close}: the event comes before
+     * its blocks are opened, and without its ground a far launch stood in the air 130 m over the sea level of a flat world and lost all it gave the ground.
+     */
+    public static void datum(@Nullable ClientLevel of, double y) {
+        if (!Double.isNaN(y)) { datum = (int) Math.round(y); told = new java.lang.ref.WeakReference<>(of); }
     }
 
+    private static int datum;
+    /** The level it was told of. */
+    private static java.lang.ref.WeakReference<ClientLevel> told = new java.lang.ref.WeakReference<>(null);
+
+    /** Ground where neither the chunks nor the map say anything: the last event's there, else the sea's. */
+    static int datum(ClientLevel of) { return told.get() == of ? datum : land.sea(of); }
+
     public static void close() {
-        ClientBlocks.datum = Integer.MIN_VALUE;
         if (bricks == null) return;
         NeoForge.EVENT_BUS.unregister(CHUNK);
         NeoForge.EVENT_BUS.unregister(UNLOAD);
