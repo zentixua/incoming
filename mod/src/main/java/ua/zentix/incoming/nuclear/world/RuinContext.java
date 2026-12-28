@@ -222,6 +222,8 @@ final class RuinContext {
     /** Same, parse read neighbors at ruin-pool {@code priority}. */
     int requestWindow(ServerLevel level, ChunkPos pos, RuinWorkers.Priority priority) {
         pendingWindows.add(pos.toLong());
+        // preparation may have given the chunk up (it left memory in flight): a neighbor's plan would drop this window's snapshots
+        planAgain(pos.toLong());
         // read results limited to window per call: server thread builds disk snapshot; while paused, background
         // reads continue, accumulating unlimited results, rest taken by subsequent windows. Only this thread takes them:
         // peeked chunk same as later polled chunk

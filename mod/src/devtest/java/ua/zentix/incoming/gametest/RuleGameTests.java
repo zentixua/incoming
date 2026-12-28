@@ -475,8 +475,12 @@ public final class RuleGameTests {
                 throw new GameTestAssertException("config file " + file + ": " + e);
             }
             collect(IncomingConfig.SERVER_SPEC.getValues(), values);
-            // a failed test still leaves the file and values as they were (no wait: it has failed)
-            StrikeGameTests.afterTest(h, this::restore);
+            // a failed test still leaves the file and values as they were (no wait: it has failed). Once settle has put the
+            // file back it is not written again: the game would reread it half a second later, in the middle of another test
+            StrikeGameTests.afterTest(h, () -> {
+                if (writtenAt == Long.MIN_VALUE) restore();
+                else values.forEach(RuleGameTests::put);
+            });
         }
 
         static Fence open(GameTestHelper h) {
