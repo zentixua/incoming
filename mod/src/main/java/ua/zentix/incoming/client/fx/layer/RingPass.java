@@ -129,7 +129,7 @@ public final class RingPass {
     /** Tears of a ring in red, its sway in green, each spread over 0..1. */
     private static int noise() {
         if (noise >= 0) return noise;
-        float[] a = field(NOISE, 8, 5, 17), b = field(NOISE, 5, 3, 91);
+        float[] a = field(NOISE, 6, 3, 17), b = field(NOISE, 4, 2, 91);
         FloatBuffer data = MemoryUtil.memAllocFloat(NOISE * NOISE * 2);
         for (int i = 0; i < a.length; i++) data.put(a[i]).put(b[i]);
         noise = texture(GL11.GL_LINEAR_MIPMAP_LINEAR, GL11.GL_REPEAT); unpack();

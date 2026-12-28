@@ -52,15 +52,19 @@ vec2 ringNode(int row, float share) {
 }
 
 // Light of the mist at distance t from the sun and from the ball or the glowing cap it stands round
-vec3 ringLight(int ball, vec3 dir, float t) {
+vec3 ringLight(int column, vec3 dir, float t) {
     // presentation: the sun as in a mist of many scatterings with bright land under it (.9 for the quarter of one): with one alone the rings, white by day in life, are hardly seen at noon
     vec3 l = PallSunLight * (0.9 * hg(PALL_MIST_G, dot(dir, PallSun)));
-    float radius = RingBall[ball].w;
+    float radius = RingBall[column].w;
     if (radius > 0.0) {
-        vec3 to = RingBall[ball].xyz - dir * t, light = RingLight[ball].rgb;
+        vec3 to = RingBall[column].xyz - dir * t, light = RingLight[column].rgb;
         float d = max(length(to), 1e-3), s = min(radius / d, 1.0);
         vec3 cap = min(light * NukeExposure.x, nukeBallCap(light * NukeExposure.y, NukeExposure.y));
-        l += light * (NukeExposure.x * nukeBallShare(radius, d) * 0.25 * hgDisc(PALL_MIST_G, dot(dir, to / d), sqrt(1.0 - s * s)));
+        // presentation: on the ball's own film, at three times the light and its colour drawn toward white-gold where it is bright, not channel by channel (that was green): in life rims beside a hot ball are white-gold as it is,
+        // and by its colour alone they were the sky's orange
+        vec3 ball = light * (3.0 * NukeExposure.x * nukeBallShare(radius, d) * 0.25 * hgDisc(PALL_MIST_G, dot(dir, to / d), sqrt(1.0 - s * s)));
+        float key = max(max(max(ball.r, ball.g), ball.b), 1e-6);
+        l += mix(ball / key, 0.65 * sqrt(ball / key) + 0.35, 2.8 * nukeFilmWhite(key)) * nukeFilm(key);
         // The light falls as it does, and only what the picture shows of it is held under the ball: that is hundreds of whites bright, and by its light in full the mist and the ball were one
         // white disc; with the ball cut to white first, mist a few of its radii away was not lit at all, where on the photographs it glows
         float top = max(max(cap.r, cap.g), cap.b), most = max(max(l.r, l.g), l.b), under = RINGS_UNDER * max(top, dot(PallSunLight + PallSkyLight, PALL_LUMA) + 0.02);
@@ -174,7 +178,7 @@ void main() {
                 for (int k = 0; k < RINGS_STEPS; k++) {
                     float t = s0 + (float(k) + 0.5) * stride;
                     vec2 p = dir.xz * t - at.xz;
-                    vec2 n = textureLod(Sampler2, p * own.z + own.xy, lod).rg;
+                    vec2 n = textureLod(Sampler2, ringNoise(p, own), lod).rg;
                     // the sheet's moisture is uneven, so its rim and its hollow are no circles
                     vec2 node = ringNode(row, length(p) * ringBent(n.g) / body.z);
                     if (node.r <= 0.0) continue;

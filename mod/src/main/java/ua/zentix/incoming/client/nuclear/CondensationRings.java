@@ -37,9 +37,11 @@ public final class CondensationRings {
      */
     private static final double MIXES = 7.5;
     /** Sheets drawn in clear weather and in rain, at most: the moistest. */
-    private static final int CLEAR = 4, WET = ROWS - 1;
+    private static final int CLEAR = 3, WET = ROWS - 1;
     /** Farthest over the burst of 15 kt a sheet is still met by its cloud while there is mist, m: higher ones would stand as spots over it. */
     private static final double OVER = 900;
+    /** Sheets stand at least so many times one over another. */
+    private static final double APART = 1.4;
     /** (est.) A front weaker than this, kPa, leaves nothing to be seen, however wet the air: droplets have no time to grow (as {@link Condensation}'s 20 kPa for a small blast). */
     private static final double WEAKEST = 5;
     /**
@@ -138,6 +140,8 @@ public final class CondensationRings {
         add(null, hob, humidity);
         for (MoistLayers.Layer l : MoistLayers.over(d.burst().x, d.burst().z, d.gameTime(), humidity))
             if (l.height() - ground > 2.5 * l.half() + 20 && l.height() - ground - hob < OVER * ys) add(l, l.height() - ground, l.humidity());
+        // one of two close together goes, the drier: their rings would cross into one tangle
+        for (int i = mists.size() - 1; i > 1; i--) if (mists.get(i).height < APART * mists.get(i - 1).height) mists.remove(weight(mists.get(i)) < weight(mists.get(i - 1)) ? i : i - 1);
         // more than the picture takes: those of the least mist go, once for the burst's life
         while (mists.size() > 1 + (humidity > .99 ? WET : CLEAR)) mists.remove(mists.stream().filter(m -> m.layer != null).min(java.util.Comparator.comparingDouble(CondensationRings::weight)).orElseThrow());
         for (Mist m : mists) until = Math.max(until, m.until);
@@ -238,7 +242,7 @@ public final class CondensationRings {
         out[at + 4] = (float) d.blocks(half); out[at + 5] = (float) d.blocks(SWAY * half); out[at + 6] = (float) d.blocks(m.reach); out[at + 7] = column;
         int k = l == null ? 0 : l.number() + 1;
         out[at + 8] = (float) Mth.frac(k * .754877 + d.id() * .37); out[at + 9] = (float) Mth.frac(k * .569840 + d.id() * .61);
-        // eight patches of the noise across: as large as the burst's own size makes its eddies, and no finer than its sheet is thick
+        // patches of the noise outward: as large as the burst's own size makes its eddies, and no finer than its sheet is thick
         out[at + 10] = (float) (1 / d.blocks(Math.max(2600 * ys, 40 * half))); out[at + 11] = (float) (d.groundY() - eye.y);
         int nodes = at + 4 * HEAD;
         if (l == null) {

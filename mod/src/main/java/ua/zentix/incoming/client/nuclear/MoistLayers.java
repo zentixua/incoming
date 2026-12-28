@@ -38,7 +38,7 @@ final class MoistLayers {
         for (int k = 0; k < SHEETS; k++) {
             double place = spread(u, v, w, 3 * k + 1), thick = spread(u, v, w, 3 * k + 2);
             // the moistest sheet over the place is near its most whatever the day, and those much drier than it are none: a day without any ring at all is rare
-            double share = (1 - (most - moist[k]) / .8) * (.7 + .3 * most) * damp;
+            double share = (1 - (most - moist[k]) / 1.1) * (.7 + .3 * most) * damp;
             if (share <= .05) continue;
             double height = LOWEST * Math.pow(step, k + .7 * (place - .5));
             // (est.) sheets of moisture in soundings are metres to tens of metres thick, thicker aloft

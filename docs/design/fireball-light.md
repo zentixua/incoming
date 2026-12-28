@@ -185,7 +185,7 @@ The two reviews measured each round. Their findings are why the proposal reads a
   the test's at its geometry (15 kt, 4 km). The old test checks the model, not the screen.
 - **Mist round the ball** (`fx_rings`): before the open sky it takes nothing of the sky away (mist gives back what it scatters), so it is never darker
   than the sky beside it, by day, under the flash or under a shader pack; the sun's and the ball's light come on top, added as light. The ball's
-  light falls off in full and only then goes under 0.7 of the ball's on-screen value (`ringUnder`), so mist and ball never become one white disk
+  light falls off in full and only then goes under 0.85 of the ball's on-screen value (`ringUnder`), so mist and ball never become one white disk
   (`CondensationRingsTest.neverOutshinesTheBall`).
 - **Where:** `fx_nuke` (`relit`, the sky pixels), the engine's light on matter, `NukeLight`
   (the ratio and its weight), the hand, `FarView.exposure`.
