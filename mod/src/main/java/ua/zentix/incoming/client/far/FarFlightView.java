@@ -239,6 +239,7 @@ public final class FarFlightView {
 
         /** Ribbons ended: next point starts new ones. */
         void restart() {
+            nearPath = Double.NaN;
             started = false;
             Arrays.fill(chain, TrailPoints.NONE);
         }
