@@ -416,8 +416,8 @@ end
 
 ## Blocks from other mods
 
-How a block holds up in a strike comes from data that a datapack or a mod can extend: a data map for what a bomb and a
-charge in contact go through, block tags for what a blast wave breaks, and block tags for what the heat of a burst
+How a block holds up in a strike comes from data that a datapack or a mod can extend: a data map for what a bomb goes
+through and where a warhead's fuze fires, a data map of materials for what a charge and a blast wave break, and block tags for what the heat of a burst
 sets alight. A file in your datapack at the same path adds its entries to Incoming's own (a block or a `#tag`); with
 `"replace": true` at its top it drops Incoming's entries instead. Strikes made after `/reload` use the new data.
 
@@ -427,18 +427,16 @@ sets alight. A file in your datapack at the same path adds its entries to Incomi
 
 | Field | Values | What it sets |
 |---|---|---|
-| `kind` | `soil`, `rock`, `concrete`, `fluid`, `stop` | the medium the B-2's bomb goes through (Young's equations): soil right under `concrete` is twice as hard for the first 5 blocks; `fluid` slows the bomb by density alone; `stop` stops the bomb and every charge |
+| `kind` | `soil`, `rock`, `concrete`, `fluid`, `stop` | the medium the B-2's bomb goes through (Young's equations): soil right under `concrete` is twice as hard for the first 5 blocks; `fluid` slows the bomb by density alone; `stop` stops the bomb |
 | `s` | number | Young's penetrability, larger is softer (for `fluid`, the density in kg/m³). Vanilla: dirt 12, sand 7.5, gravel 5, stone and concrete 0.84, deepslate 0.67 |
-| `breach` | `earth`, `poor`, `rock`, `dense`, `reinforced` | how hard a charge in contact finds it to blow through (U.S. Army FM 5-250): earth; timber and poor masonry; stone, brick and plain concrete; dense concrete; reinforced concrete. Without it: `soil` is earth, `rock` and `concrete` are rock |
+| `breach` | `earth`, `poor`, `rock`, `dense`, `reinforced` | only the picture of a hit on a slab over a void: whether it looks blown through (U.S. Army FM 5-250). What breaks goes by [`facts`](#strength-against-a-blast-the-facts-data-map). Earth; timber and poor masonry; stone, brick and plain concrete; dense concrete; reinforced concrete. Without it: `soil` is earth, `rock` and `concrete` are rock |
 | `thickness` | metres, 1 if left out | how much material one full block stands for: a vanilla concrete block is a 0.2 m wall, a plank 0.04 m of boards. Slabs, stairs and other partial blocks count only the part of the path inside their shape |
 
-An entry changes how far the B-2's bomb goes into the block, and how far the charge of any warhead that goes off against it
-blows through into a room or cave behind. A block without an entry
-counts as brick for the bomb (`s` 1, a full metre), and resists a charge by the tool that mines
-it. The bomb's underground blast needs no entry: any whole block of stone or masonry around the charge turns to gravel (natural stone to
-cobblestone or cobbled deepslate); soil, wood, chests and machines stay. A block without an entry that is mined with an axe and has no container or machine inside counts as planks for both (0.04 m of boards) when its shape is not a full block; a full one (a log, a solid wooden block) counts as a bookshelf, a full metre of timber. Glass of any mod joins the shipped
-glazing entry (8 mm per full block) through the common `c:glass_blocks` and `c:glass_panes` tags. Otherwise a charge goes by the tool: axe as timber, shovel or hoe as earth, pickaxe up to cobblestone's hardness as stone, anything harder as reinforced
-concrete. No charge blows through a block with blast resistance 1200 or more.
+An entry changes how far the B-2's bomb goes into the block, and whether a warhead's body goes through it before the charge
+goes off. A block without an entry
+counts as brick-hard rock for the bomb (`s` 1, a full metre). The bomb's underground blast needs no entry: any whole block of stone or masonry around the charge turns to gravel (natural stone to
+cobblestone or cobbled deepslate); soil, wood, chests and machines stay. A block without an entry that is mined with an axe and has no container or machine inside counts as planks (0.04 m of boards) when its shape is not a full block; a full one (a log, a solid wooden block) counts as a bookshelf, a full metre of timber. Glass of any mod joins the shipped
+glazing entry (8 mm per full block) through the common `c:glass_blocks` and `c:glass_panes` tags. No charge blows through a block with blast resistance 1200 or more.
 
 A mod's reinforced concrete as a bunker wall, one full metre of reinforced concrete per block:
 
@@ -456,8 +454,7 @@ A mod's reinforced concrete as a bunker wall, one full metre of reinforced concr
 ```
 
 With it the B-2's bomb goes about 4 blocks into this concrete at game flight speeds (about 9 with real ones, preset
-`REAL`), where it goes through about 20 blocks of vanilla concrete. A cruise missile's warhead blows through a wall of up to 2
-blocks of it into the room behind, a Shahed-136's through 1 block, a Grad rocket's or a Lancet's through none.
+`REAL`), where it goes through about 20 blocks of vanilla concrete. What a warhead breaks of it is set by its material in the next data map.
 
 ### Strength against a blast: the `facts` data map
 

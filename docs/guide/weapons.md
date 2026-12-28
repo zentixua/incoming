@@ -9,7 +9,7 @@ Six weapons, in the order the designator lists them. Each launch uses [munitions
 | Time to impact | ≈50 s | approach plus ≈25 s circling | ≈30 s | 7–10 s | ≈40 s | 90 s |
 | Warhead, TNT | 50 kg | 3 kg | ≈150 kg | 6.4 kg per rocket | 2.4 t, underground | 1 kt to 1 Mt |
 | Follows a moving target | yes, through the camera | yes, through the camera | no | no | no | no |
-| Route on the map | yes | yes | yes | no | no | no |
+| Route on the map | yes | yes | yes | no | yes | no |
 | Shot down by a SAM | yes | yes | yes | no | yes | no |
 
 Times are for a nearby target. The world owner can change flight times.
@@ -84,9 +84,10 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   window or door is a vent, not open air, so a room whose windows are already gone still holds the gases long enough.
   The air under an eave, a porch or a bridge is open along a whole side: the gases leave it at once, so it is no room.
   A charge that breaches a wall or a roof from outside sends the part of its gases that went through the breach into
-  the room behind. A Shahed's or a Grad's share blows that room's walls out. A Lancet's share through a brick or
+  the room behind. A Shahed's share blows that room's walls out; a Grad's does it to brick and
+  wooden walls, not to concrete. A Lancet's share through a brick or
   concrete wall is too little for those walls, which stand while the windows, doors and plank roof go; through a plank
-  roof about a third of its gases get in, enough for brick and wooden walls but not concrete. The gases can never push
+  roof about a third of its gases get in, enough for wooden walls and, in a small room, brick ones, but not concrete. The gases can never push
   harder than their heat allows.
 - **Pieces of broken walls** fly out as real bodies: they turn, strike the ground and each other, roll and come to rest in
   a heap of blocks of their own material. The wave throws a wall it breaks by the push it gives it (its reflected impulse over
@@ -101,15 +102,12 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   lands only where claims let the strike change blocks; with `world.debris_stay` off no rubble lands.
 - **The crater** follows the law for a charge on the ground, 0.65·∛W metres across and a quarter of that deep, made twice as large (not
   physical: by the law a block of TNT digs a single block of a metre), the same for every explosion of the game: about 1.3·∛W metres across. Only ground is dug so wide; what people build loses what the law takes. It is
-  a little smaller in rock, a little larger in waterlogged ground under water; dry sand and the gravel of a rail bed dig
-  like soil. A crater is only dug where the blast is at the ground. A missile crater is a pit up to seven blocks across
+  smaller in rock; dry sand and the gravel of a rail bed dig like soil. A charge that goes off in water breaks no blocks. A crater is only dug where the blast is at the ground. A missile crater is a pit up to seven blocks across
   and two deep at this charge. A bomb that goes off under the ground digs by the law alone.
-- **Paving on a solid backing** cannot bend like a free wall. It is excavated with its backing, using the crater
-  law for its material. In cohesive stone and concrete, a fraction of a block is saved as surface damage and shown
-  with pale fresh aggregate, small material chips and an uneven scorched edge, plus nearby cracks.
-  Deeper damage exposes a wider fracture and leaves taller chips.
-  Up to 256 composite surface displays are shown per dimension near players; only the damage data is saved.
-  The displays return when players revisit. With debris persistence enabled, ground clods remain on loose ground, and the weapon's own parts stay lying where they fell.
+- **Paving on solid ground** cannot bend like a free wall. It is dug by the crater law for its material, without the doubling:
+  the harder the material, the smaller the hole. Blocks that bent but held show cracks near you, stay cracked when you come back,
+  and give way sooner to the next blast. With `world.debris_stay` on, ground clods remain on loose ground, and the weapon's own
+  parts stay lying where they fell.
 - **Debris** follows the crater and the charge. Most of what a blast throws (soil, clods, chips, fragment hits) is drawn
   and gone; what the world keeps is the crater's clods and the weapon's own parts. A Lancet or a Grad keeps no clods, a
   Shahed about one, a cruise missile about two. The parts that survive a weapon's own blast fly out whole, as far as
@@ -118,7 +116,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   flies far. Nothing becomes a campfire or a block of embers. A wreck lying in the world is saved with it; hit it by hand
   to clear it away (not inside a claim that protects against you; blasts never clear it). Near each new blast at most 128 wrecks are kept, the oldest go first.
   Small surface chips disperse; ground/charred fallout does not plant metre-sized blocks on intact cohesive paving.
-  This approximates a fractured surface; the remaining block keeps its collision shape. A shallow crater cannot open a metre-thick slab.
+  A shallow crater cannot open a metre-thick slab.
 - **A slab over a void** (a bridge deck, a roof over a room, the ceiling of a cave) is breached when the charge
   touches it and the slab is thinner than the breaching radius of the US Army demolition manual (FM 5-250): everything
   between the charge and the void within that radius is blown out, and the blast carries on into the void. This works
@@ -170,12 +168,11 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   hiss, best while it is small. A wind charge blows out a small fire (the breeze's own reaches further); a wall on fire and
   poured fuel burn on. Fire that a strike did not light (lightning, lava, flint and steel) stays the game's own.
 - The Grad and the Lancet carry no fuel. A part soaked in fuel burns in flight and on the ground until that fuel is gone (a
-  Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
+  Shahed's engine about a minute and a half) and starts a fire only where it lands on or beside something that burns. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
   There are no scripted secondary explosions.
-- **People and mobs** are hurt by the same wave as in a nuclear strike: pressure on the lungs, being thrown into a
-  wall, glass from a window. Close to a Shahed the wave kills; at 30 m in the open it does nothing, but fragments still
-  do (below). Someone behind a wall that holds is safe from the wave; inside the room where the charge went off, the
-  gases hit everyone. The front resolves blocks and bodies from the charge outwards: a wall or slab broken before
+- **People and mobs** are hurt by the wave itself: by its pressure on the lungs and by being thrown. Close to a Shahed the wave kills; at 30 m in the open it does nothing, but fragments still
+  do (below). Someone behind a wall that holds is safe from the wave; in the room where the charge went off it reaches
+  everyone. The front resolves blocks and bodies from the charge outwards: a wall or slab broken before
   the front reaches someone behind it no longer shields that person. An intact wall still does.
 - **Fragments.** The steel casing of the warhead breaks into thousands of pieces. Their masses follow Mott's law for
   the casing's thickness and diameter, their starting speed Gurney's law for the charge and casing mass, and the air
@@ -202,7 +199,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   estimates for most of these warheads; real ones also have nose and base plates and sometimes ready-made fragments.
 - **Aircraft** of Create Aeronautics lose the blocks that the same law breaks at their distance.
 
-A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. Contact breach, bomb penetration and cohesive excavation multiply the path inside the block's collision shape by `thickness` in `data/incoming/data_maps/block/penetration.json`; datapacks can replace it. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. A Grad can breach a one-block brick wall or plank roof; four brick layers represent 1 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock count as solid.
+A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. How deep the bomb goes and where a warhead's fuze fires are counted by the path inside the block's collision shape times `thickness` in `data/incoming/data_maps/block/penetration.json`; the table below lists these values. The hole a charge blows through a wall or a slab is counted by the block's material in the data map `zentix_effects:facts` ([for pack makers](packs.md#strength-against-a-blast-the-facts-data-map)): planks, brick, stone masonry and concrete as in the table, a log 0.25 m, terracotta 0.38 m, deepslate tiles 0.10 m, smooth stone and quartz 0.20 m as concrete. Datapacks can replace both. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. A Grad can breach a one-block brick wall or plank roof; four brick layers represent 1 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock count as solid.
 
 | Blocks | Metres of material per full-block path (est.) | Interpretation and source |
 |---|---:|---|
@@ -212,15 +209,15 @@ A building block represents an element made of its material: boarding or a mason
 | Bricks, nether bricks (cracked and chiseled too), red nether bricks, mud bricks, and their slabs/stairs/walls | 0.25 | A house wall one brick thick; the same wall a blast wave breaks. |
 | Stone bricks, cobblestone, mossy variants, end-stone bricks, deepslate bricks, polished blackstone bricks, and their cracked or slab/stair/wall variants | 0.30 | Dressed or rubble stone masonry; the same wall a blast wave breaks. |
 | Deepslate tiles, and their cracked or slab/stair/wall variants | 0.40 | Stone masonry; chosen within the 350–450 mm range. [Nepal NBC 203, table 7.1(b)](<https://giwmscdnone.gov.np/media/pdf_upload/low-strength-masonry_mwykate.pdf>). |
-| All concrete colours | 0.20 | Reinforced concrete wall or floor element, rounded from 8 inches; it breaches as reinforced concrete (FM 5-250, table B-3). [HUD Residential Structural Design Guide, §4.3](<https://www.govinfo.gov/content/pkg/GOVPUB-HH14-PURL-gpo86806/pdf/GOVPUB-HH14-PURL-gpo86806.pdf>), typical walls 6/8/10 inches. |
-| Natural soil, rock and ores; terracotta; logs | 1.00 | Solid material, with the previous laws unchanged. |
+| All concrete colours | 0.20 | Reinforced concrete wall or floor element, rounded from 8 inches. [HUD Residential Structural Design Guide, §4.3](<https://www.govinfo.gov/content/pkg/GOVPUB-HH14-PURL-gpo86806/pdf/GOVPUB-HH14-PURL-gpo86806.pdf>), typical walls 6/8/10 inches. |
+| Natural soil, rock and ores; terracotta; logs | 1.00 | Solid material, counted in full. |
 | Glass blocks and panes, other mods' included through the common `c:glass_blocks` and `c:glass_panes` tags | 0.008 | Double glazing of two 4 mm float panes (EN 572-2 nominal 4 mm); a pane's 2/16-block shape gives the same 8 mm. |
-| Bookshelves, workstations, note blocks, composters, pumpkins, melons and mushroom blocks | 1.00 | Solid wooden goods fill their block; they breach as timber. |
+| Bookshelves, workstations, note blocks, composters, pumpkins, melons and mushroom blocks | 1.00 | Solid wooden goods fill their block; the bomb meets them as timber. |
 | Other mods' wood without an entry (blocks mined with an axe, without a container or machine inside) | 0.04 if not a full block, 1 if full | A thin shape counts as planks, a full block as a bookshelf. |
-| Smooth stone, polished stone, quartz and prismarine; other blocks without a thickness entry | 1.00 | No unambiguous thin element is assumed. Missing material entries retain the previous mining-tool fallback for breach and rock-like bomb fallback. |
+| Smooth stone, polished stone, quartz and prismarine; other blocks without a thickness entry | 1.00 | No unambiguous thin element is assumed. Missing material entries count as brick-hard rock for the bomb. |
 
-Known limits: the injury thresholds are those for long nuclear pulses, so near a small charge they slightly overstate
-harm. Fragments fly in straight lines (gravity bends a dangerous fragment's path by less than a metre), do not
+Known limits: the short wave of a small charge kills somewhat farther than by the injury tables (not physical), so that death
+reaches about as far as in the game's own explosions. Fragments fly in straight lines (gravity bends a dangerous fragment's path by less than a metre), do not
 ricochet and pass through Create Aeronautics aircraft. A chipped block turns cracked as a whole, while a real
 fragment leaves a pit of a few centimetres (not physical).
 
@@ -257,13 +254,13 @@ further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it
   roll rate and banks as steeply as the turn needs, a Shahed up to about 63° and a missile up to about 77° in its
   tightest level turn; on a straight path and in a straight dive the wings stay level. Over a crest it eases its nose
   down gently rather than pushing hard. A Lancet's cross-shaped wings turn it without banking. Its nose holds steady over the terrain and follows the shape of the hills.
-- **Climbs and dives** trade height for speed: a drone climbing at 15° loses about 15 % of its speed, a dive speeds it up
+- **Climbs and dives** trade height for speed: a drone climbing at 15° loses about 13 % of its speed, a dive speeds it up
   faster than the engine alone, and afterwards it settles back to its cruising speed.
 - **A salvo flies as a wave**, not a string. Shaheds, missiles and Lancets leave the launcher one after another, and
-  each takes its own lane beside the path: up to 32 blocks to either side for the Shahed and the Lancet, 48 for the
+  each takes its own lane beside the path: up to 32 blocks to either side for the Shahed and the Lancet, 96 for the
   missile (not physical: about the gap between rounds, so the salvo reads as a wave). A round moves into its lane over
-  the first 100 blocks of the route (missile 300, Lancet 80) and comes back to its own aim point over the last 300
-  (missile 500, Lancet 150), so accuracy does not change. A route on the map is shared by the whole salvo, each round
+  the first 180 blocks of the route (missile about 660, Lancet 90) and comes back to its own aim point over the last 300
+  (missile about 1400, Lancet 150), so accuracy does not change. A route on the map is shared by the whole salvo, each round
   in its lane. The rounds still arrive a second or two apart.
 - **Grad rockets** fly by gravity and air drag: the way down is steeper than the way up. The fire control knows only the
   wind at the ground; higher up it blows harder, so a salvo lands a little downwind. Each rocket leaves its tube with a
@@ -377,7 +374,7 @@ cube root of the charge (all radii here are estimates with a wide range, U.S. Ar
 ![ICBM during boost](img/weapon-icbm.jpg)
 
 An intercontinental ballistic missile lifts off behind you, and 90 seconds later its warhead detonates at the target.
-It climbs like a real ICBM: slowly off the pad, faster as its fuel burns, and stays in the sky for about nine seconds.
+It climbs like a real ICBM: slowly off the pad, faster as its fuel burns. Its first stage burns for about a minute, climbing all that time.
 Everything about it is in [Nuclear strike](nuke.md).
 
 ## What a blast looks like
