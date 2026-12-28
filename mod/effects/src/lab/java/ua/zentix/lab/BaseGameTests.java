@@ -212,6 +212,43 @@ public final class BaseGameTests {
         t.succeed();
     }
 
+    /** A listener that fails leaves nothing switched off, and what the game was capturing when we asked stays its own. */
+    @GameTest(template = "pad", batch = "aquestionthatfails")
+    public static void aQuestionThatFailsLeavesTheWorldAsItWas(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        Cause cause = cause();
+        java.util.function.Consumer<ExplosionEvent.Detonate> fails = e -> {
+            if (!cause.equals(OwnExplosions.cause(e.getExplosion()))) return;
+            level.removeBlock(p, false);
+            throw new IllegalStateException("a listener of the test fails");
+        };
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, fails);
+        level.captureBlockSnapshots = true;
+        boolean failed = false, capturing;
+        int kept;
+        try {
+            level.setBlock(p.above(), Blocks.STONE.defaultBlockState(), 2);
+            BlockWriter.of(level, cause).may(p);
+        } catch (IllegalStateException e) {
+            failed = true;
+        } finally {
+            NeoForge.EVENT_BUS.unregister(fails);
+            capturing = level.captureBlockSnapshots;
+            kept = level.capturedBlockSnapshots.size();
+            level.captureBlockSnapshots = false;
+            level.capturedBlockSnapshots.clear();
+        }
+        t.assertTrue(failed && capturing && kept == 1, "the game's own capture is lost: " + capturing + ", " + kept);
+        t.assertTrue(level.getBlockState(p).is(Blocks.BRICKS) && level.getBlockState(p.above()).is(Blocks.STONE), "the blocks are not as they were");
+        level.addFreshEntity(new ItemEntity(level, p.getX(), p.getY() + 2, p.getZ(), new ItemStack(Items.STICK)));
+        t.assertTrue(!level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(4)).isEmpty(), "nothing comes into the world any more");
+        t.killAllEntitiesOfClass(ItemEntity.class);
+        t.succeed();
+    }
+
     /** A claim made between two ticks is seen by an event that goes on. */
     @GameTest(template = "pad", batch = "aclaiminflight")
     public static void aClaimMadeMeanwhileHolds(GameTestHelper t) {

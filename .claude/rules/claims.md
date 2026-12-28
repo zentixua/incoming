@@ -17,8 +17,8 @@ paths:
   (a claim mod cancels a stranger's `AttackEntityEvent`). No custom event, no OPAC `onPosAffectedByAnotherPos`.
 - Every question goes out by `ClaimAsk.ask` alone, says `KEEP` and has no radius. Of ten claim mods read none spares `KEEP`
   (Open Parties and Claims spares only `TRIGGER_BLOCK`); mods that throw or drop blocks leave it alone. For those that
-  look at neither (Shrapnel Explosions) `Hush` keeps out of the world whatever a listener does while it is asked: entities, sounds, explosions, block changes.
-  Out of its reach: packets of a mod's own, work put off to a later tick. Do not move the centre of a strike's question away from the strike: a shield mod
+  look at neither (Shrapnel Explosions) `Hush` keeps a listener's entities, sounds, explosions and block changes out of the world while it is asked.
+  Out of its reach: particles and packets, direct harm, a mod's own data (ShieldGrid's shields wear by questions), work put off to a later tick. Do not move the centre of a strike's question away from the strike: a shield mod
   finds its shields round it.
 - `Claims.offer` batches by `BATCH` (OPAC removes via the iterator, n² for a fully protected batch); positions in
   unready chunks are refused unasked.

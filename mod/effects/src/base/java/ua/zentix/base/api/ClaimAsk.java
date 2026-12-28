@@ -16,8 +16,8 @@ public interface ClaimAsk {
     @Nullable Cause cause();
 
     /**
-     * Asks it, the places already in its block list: whoever protects something takes it out of there or out of {@code bodies}. A mod that answers
-     * explosions with effects changes nothing in the world by it. The only way a question is sent. Server thread.
+     * Asks it, the places already in its block list: whoever protects something takes it out of there or out of {@code bodies}. Entities,
+     * sounds, explosions and block changes a listener answers it with do not come into the world. The only way a question is sent. Server thread.
      */
     default void ask(ServerLevel level, List<Entity> bodies) {
         Hush.ask(level, (Explosion) this, bodies);
