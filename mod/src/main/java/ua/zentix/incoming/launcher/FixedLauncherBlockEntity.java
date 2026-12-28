@@ -67,6 +67,8 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
     /** Result of last signal or its launch, for status (not saved). */
     @Nullable
     private Component last;
+    /** {@link #last} came from {@link LauncherOrders#problem}, which can be asked again: the reason may be gone since. */
+    private boolean checked;
 
     public FixedLauncherBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FIXED_LAUNCHER.get(), pos, state);
@@ -108,6 +110,8 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
      */
     public void setMission(@Nullable Mission mission) {
         this.mission = mission;
+        // what the last signal met was about the target before this one
+        report(null);
         WeaponType shown = mission != null && Mission.accepts(mission.weapon()) ? mission.weapon() : null;
         long now = level != null ? level.getGameTime() : 0;
         if (shown != rack) {
@@ -177,13 +181,15 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
     public Component fire(ServerLevel level, @Nullable java.util.function.Consumer<ua.zentix.incoming.strike.Order> made) {
         Component problem = LauncherOrders.fire(level, this, made);
         report(problem != null ? problem : Component.translatable("incoming.fixed_launcher.fired"));
+        checked = problem != null && LauncherOrders.problem(level, this) != null;
         if (problem != null) level.levelEvent(1001, worldPosition, 0);
         return problem;
     }
 
     /** Order or salvo projectile result from this launcher: into status. */
-    public void report(Component what) {
+    public void report(@Nullable Component what) {
         last = what;
+        checked = false;
     }
 
     /** Result of last signal or its launch; null means nothing since loading. */
@@ -221,11 +227,15 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
         return Readout.privileged(viewer.server, owner, viewer) ? state() : publicState();
     }
 
-    /** Why the last signal did not fire it, as far as {@code viewer} may know; null if it did, or nothing has been asked of it. */
+    /**
+     * Why the last signal did not fire it and still would not, as far as {@code viewer} may know; null if it did, nothing has been
+     * asked of it, or what stood in the way is gone (loaded since, free again).
+     */
     @Nullable
     public Component refusal(ServerPlayer viewer) {
         if (last == null || mission == null || last.getContents() instanceof TranslatableContents t && t.getKey().equals("incoming.fixed_launcher.fired")) return null;
-        return Readout.publicRefusal(last) || Readout.privileged(viewer.server, owner, viewer) ? last : null;
+        Component why = checked && level instanceof ServerLevel server ? LauncherOrders.problem(server, this) : last;
+        return why != null && (Readout.publicRefusal(why) || Readout.privileged(viewer.server, owner, viewer)) ? why : null;
     }
 
     private Component state() {

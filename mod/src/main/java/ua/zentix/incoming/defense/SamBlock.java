@@ -148,13 +148,13 @@ public class SamBlock extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Alarm output: dust connects, adjacent redstone reads it ({@link #getSignal}). */
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("block.incoming.sam.tip").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("block.incoming.sam.tip.sky").withStyle(ChatFormatting.GRAY));
     }
 
+    /** Alarm output: dust connects, adjacent redstone reads it ({@link #getSignal}). */
     @Override
     protected boolean isSignalSource(BlockState state) {
         return true;

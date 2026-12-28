@@ -91,7 +91,9 @@ class ActionBarTest {
                 check(wide, font, lang + " some, " + key, say(strings, "incoming.fixed_launcher.assigned.some", List.of("15", "16")) + " — " + why);
                 check(wide, font, lang + " none, " + key, say(strings, "incoming.fixed_launcher.assigned.none", List.of()) + " — " + why);
             });
-            for (String key : new String[]{"incoming.munitions.short", "incoming.munitions.short.rounds"})
+            for (String key : new String[]{"incoming.route.too_long", "incoming.route.out_of_range", "incoming.route.unsupported"})
+                check(wide, font, lang + " some, " + key, say(strings, "incoming.fixed_launcher.assigned.some", List.of("15", "16")) + " — " + say(strings, key, LINES.get(key)));
+            for (String key : new String[]{"incoming.munitions.short", "incoming.munitions.short.rounds", "incoming.too_many_active", "incoming.route.too_long"})
                 check(wide, font, lang + " refused, " + key, say(strings, "incoming.fixed_launcher.status.refused", List.of(say(strings, key, LINES.get(key)))));
         }
         assertEquals(Map.of(), wide, "lines wider than " + WIDTH);

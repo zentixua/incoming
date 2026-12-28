@@ -121,7 +121,7 @@ public class FixedLauncherBlock extends BaseEntityBlock {
                                               BlockHitResult hit) {
         if (stack.getItem() instanceof DesignatorItem) {
             if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof FixedLauncherBlockEntity be) {
-                LauncherLinks.pressed(sp, stack, be);
+                if (LauncherLinks.begins(sp, pos)) sp.displayClientMessage(LauncherLinks.toggle(sp, stack, be), true);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -144,7 +144,7 @@ public class FixedLauncherBlock extends BaseEntityBlock {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof FixedLauncherBlockEntity be) {
             if (player instanceof ServerPlayer sp) {
                 // the reason comes in place of the target: the whole line goes to the chat, which wraps it
-                if (be.refusal(sp) != null) sp.sendSystemMessage(be.status(sp));
+                if (LauncherLinks.begins(sp, pos) && be.refusal(sp) != null) sp.sendSystemMessage(be.status(sp));
                 sp.displayClientMessage(be.shown(sp), true);
             }
         }

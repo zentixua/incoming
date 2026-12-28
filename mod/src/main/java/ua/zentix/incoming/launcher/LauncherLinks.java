@@ -1,6 +1,7 @@
 package ua.zentix.incoming.launcher;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -46,15 +47,20 @@ public final class LauncherLinks {
         return denied == null && owned ? null : Component.translatable("incoming.fixed_launcher.not_yours");
     }
 
-    /** The game repeats a held right button every 4 ticks: uses closer than this are one press. */
+    /** The game repeats a held right button every 4 ticks: clicks on the same launcher closer than this are one press. */
     private static final int PRESS_GAP = 10;
 
-    /** Right click on launcher {@code be} with {@code designator}: links or unlinks once a press, however long it is held. */
-    public static void pressed(ServerPlayer player, ItemStack designator, FixedLauncherBlockEntity be) {
+    /** A player's last right click on a launcher. */
+    public record Press(BlockPos at, long time) {
+        public static final Press NONE = new Press(BlockPos.ZERO, -PRESS_GAP);
+    }
+
+    /** Whether this right click of {@code player} on the launcher at {@code at} begins a press, not a held button's repeat. */
+    static boolean begins(ServerPlayer player, BlockPos at) {
+        Press before = player.getData(ModAttachments.LAST_PRESS.get());
         long now = player.serverLevel().getGameTime();
-        boolean held = player.hasData(ModAttachments.LAST_LINK.get()) && Math.abs(now - player.getData(ModAttachments.LAST_LINK.get())) < PRESS_GAP;
-        player.setData(ModAttachments.LAST_LINK.get(), now);
-        if (!held) player.displayClientMessage(toggle(player, designator, be), true);
+        player.setData(ModAttachments.LAST_PRESS.get(), new Press(at.immutable(), now));
+        return !before.at().equals(at) || Math.abs(now - before.time()) >= PRESS_GAP;
     }
 
     /** Link launcher {@code be} to {@code designator} or unlink it; line describes the result. */
