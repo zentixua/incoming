@@ -83,7 +83,7 @@ public final class GroundWave {
         case TOWN, STONE -> Dust.of("wave town", .28, .245, .208);
         case BRICK -> Dust.of("wave brick", .28, .242, .205);
         case WOOD -> Dust.of("wave wood", .27, .235, .2);
-        case SAND -> Dust.of("wave sand", .42, .36, .3);
+        case SAND -> Dust.of("wave sand", .42, .35, .265);
         case WATER -> Dust.of("wave silt", .27, .235, .205, false, false, Dust.DAMP);
         case SNOW -> g.dust;
     }).toList();

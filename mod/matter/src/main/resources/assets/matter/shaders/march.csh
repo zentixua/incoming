@@ -173,7 +173,7 @@ float outOf(int b, vec3 p, float dust) { vec4 c = SKIN[b]; return distance(p.xz,
 float great(float cell, vec3 p, float dust) { return smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, outOf(0, p, dust)))); }
 // The dust a wave throws up, by its colour, dark and brown (blue over red; share of the red given back): soot, drops and the pale dust of walls are none. Pale dust must be browner to be taken for it than dark dust.
 // It lies beside the clouds: their caps and stems hold the same.
-float brown(vec4 a) { float pale = smoothstep(.44, .56, a.r / (a.w + 1e-7)); return 1. - smoothstep(mix(.68, .56, pale), mix(.74, .66, pale), (a.b + 1e-7) / (a.r + 1e-7)); }
+float brown(vec4 a) { float pale = smoothstep(.3, .36, a.r / (a.w + 1e-7)); return 1. - smoothstep(mix(.68, .56, pale), mix(.74, .66, pale), (a.b + 1e-7) / (a.r + 1e-7)); }
 // That dust with the pale one of walls in it, by how much of the light it gives back: soot gives back a sixth, drops nearly all.
 float dusty(vec4 a) { float g = a.r / (a.w + 1e-7); return max(brown(a), smoothstep(.22, .35, g) * (1. - smoothstep(.75, .88, g))); }
 float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothstep(.9, 1.1, outOf(b, p, 1.)); return o; }

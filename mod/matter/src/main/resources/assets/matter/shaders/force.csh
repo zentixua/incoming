@@ -45,7 +45,7 @@ vec4 roll(vec3 x, int i) {
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
     else {
         vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); float w = dot(q.xz, q.xz), inner = exp(-4. * w), much = DRAWS * smoothstep(.3, 1.2, (at.y - to.w - WIND.y) / at.w);
-        if (q.y < -.3 && w > 1e-6) { v.xz -= q.xz * much * drawn(q.y).x * (1. - inner) / w; v.y += 8. * much * drawn(q.y).y * inner; }
+        if (q.y < -.3) { v.xz -= q.xz * much * drawn(q.y).x * (1. - inner) / max(w, 1e-6); v.y += 8. * much * drawn(q.y).y * inner; }
     }
     if (r > .01) { float off = sqrt(r) - 1.; v += q / sqrt(r) * BULGES * out_ * smoothstep(-.8, -.1, q.y / sqrt(r)) * exp(-8. * off * off); }
     v.xz *= at.w / to.w * egg;
