@@ -94,7 +94,7 @@ public final class OtherModsGameTests {
             place[0] = BlockPos.containing(at);
             level.setBlockAndUpdate(place[0].east(3), Blocks.GLASS.defaultBlockState());
             Consumer<Event> no = e -> ((ICancellableEvent) e).setCanceled(true);
-            NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, Class.forName("rbasamoyai.createbigcannons.events.ProjectileDamageEvent").asSubclass(Event.class), no::accept);
+            hear(Class.forName("rbasamoyai.createbigcannons.events.ProjectileDamageEvent").asSubclass(Event.class), no);
             try {
                 t.assertTrue(!Takeover.took(cannon("munitions.ShellExplosion", level, at, 6)), "taken");
             } finally {
@@ -104,6 +104,12 @@ public final class OtherModsGameTests {
             for (BlockPos p : BlockPos.betweenClosed(place[0].offset(-4, -1, -4), place[0].offset(4, -1, 4))) t.assertTrue(!t.getLevel().getBlockState(p).isAir(), "a block went");
             t.assertTrue(t.getLevel().getBlockState(place[0].east(3)).is(Blocks.GLASS), "the glass went");
         });
+    }
+
+    /** The bus forgets a listener by the very object it was given. */
+    @SuppressWarnings("unchecked")
+    private static <E extends Event> void hear(Class<E> event, Consumer<Event> by) {
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, event, (Consumer<E>) (Consumer<?>) by);
     }
 
     /** A cannon ball breaks what it hits and no more. */
