@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.BlockLightEngine;
+import net.minecraft.world.level.lighting.LightEngine;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import ua.zentix.scene.Glow;
@@ -13,6 +14,6 @@ import ua.zentix.scene.Glow;
 abstract class BlockLightEngineMixin {
     @ModifyReturnValue(method = "getEmission", at = @At("RETURN"))
     private int zentix$lamp(int own, long at, BlockState state) {
-        return ((LightEngineAccessor) this).zentix$source().getLevel() instanceof ClientLevel ? Math.max(own, Glow.at(at)) : own;
+        return ((LightEngine<?, ?>) (Object) this).chunkSource.getLevel() instanceof ClientLevel ? Math.max(own, Glow.at(at)) : own;
     }
 }

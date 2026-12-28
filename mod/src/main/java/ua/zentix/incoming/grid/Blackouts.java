@@ -69,10 +69,10 @@ public final class Blackouts {
     /**
      * Largest nuclear outage, blocks: the whole damage reach up to about 250 kt at ground level (its 1 psi ring is 9 km, its
      * glass and burns reach 15 km). Not {@code grid.max_radius}: that limits substation and command outages, and a strike
-     * that tears lines 9 km out must not stop going dark at 4 km. Cost, measured (unit benchmark of the cascade build):
-     * 16 384 blocks is 3.3 million chunks, ≈0.3 s of blackout budget spread over ≈75 ticks (4 ms lane), 13 MB of chunk
-     * offsets while the repairs last; chunks around players darken at once regardless ({@code BlackoutWorld.Sweep.early}).
-     * Due chunks are issued within the same budget ({@code BlackoutWorld.ISSUE_UNIT} a unit), never all at once.
+     * that tears lines 9 km out must not stop going dark at 4 km. Cost: 16 384 blocks is 3.3 million chunks in 132 000
+     * districts; the cascade holds a long for each district, 1 MB while the repairs last; chunks around players darken at once
+     * regardless ({@code BlackoutWorld.Sweep.early}). Due chunks are issued within the budget ({@code BlackoutWorld.ISSUE_UNIT}
+     * a unit), never all at once.
      */
     public static final double NUKE_MAX_RADIUS = 16_384;
     /** Nuclear cascade: EMP and wave darken the area almost simultaneously (blocks per tick). */

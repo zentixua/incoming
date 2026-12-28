@@ -1,7 +1,9 @@
 package ua.zentix.incoming.grid;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.world.level.ChunkPos;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
@@ -114,12 +116,22 @@ class DistrictsTest {
         assertEquals(0.5, sum / n, 0.02);
     }
 
-    /** The row shortcut of an outage cascade gives exactly the districts of {@link Districts#of}, negative coordinates too. */
+    /** The chunks of a district as an outage cascade takes them: every chunk in the one district {@link Districts#of} gives it. */
     @Test
-    void rowMatchesOf() {
-        for (int z = -137; z <= 137; z += 7) {
-            long[] row = Districts.row(z, -301, 299);
-            for (int x = -301; x <= 299; x++) assertEquals(Districts.of(x, z), row[x + 301], "chunk " + x + " " + z);
+    void chunksMatchOf() {
+        LongArrayList chunks = new LongArrayList();
+        LongOpenHashSet all = new LongOpenHashSet();
+        for (int cx = -30; cx <= 30; cx++) {
+            for (int cz = -30; cz <= 30; cz++) {
+                chunks.clear();
+                Districts.chunks(Districts.key(cx, cz), chunks);
+                for (long c : chunks) {
+                    assertEquals(Districts.key(cx, cz), Districts.of(ChunkPos.getX(c), ChunkPos.getZ(c)), "chunk " + new ChunkPos(c));
+                    assertTrue(all.add(c), "chunk twice: " + new ChunkPos(c));
+                }
+            }
         }
+        // whole districts everywhere but at the area's edge
+        for (int x = -135; x < 135; x++) for (int z = -135; z < 135; z++) assertTrue(all.contains(ChunkPos.asLong(x, z)), "chunk " + x + " " + z + " in no district");
     }
 }
