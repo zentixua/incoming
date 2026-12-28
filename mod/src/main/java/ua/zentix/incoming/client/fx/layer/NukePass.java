@@ -101,7 +101,7 @@ public final class NukePass {
 
     /** Pictures of one view. */
     private static final class Targets {
-        int picture = -1, buffer = -1, copy = -1, w, h, copyW, copyH; boolean broken;
+        int picture = -1, buffer = -1, copy = -1, bare = -1, w, h, copyW, copyH; boolean broken;
 
         boolean ready(int w, int h) {
             if (picture >= 0 && w == this.w && h == this.h) return !broken;
@@ -132,7 +132,8 @@ public final class NukePass {
             if (picture >= 0) GlStateManager._deleteTexture(picture);
             if (buffer >= 0) GlStateManager._glDeleteFramebuffers(buffer);
             if (copy >= 0) GlStateManager._deleteTexture(copy);
-            picture = buffer = copy = -1;
+            if (bare >= 0) GlStateManager._glDeleteFramebuffers(bare);
+            picture = buffer = copy = bare = -1;
         }
     }
 
@@ -166,6 +167,9 @@ public final class NukePass {
 
     static void seen(boolean drawn) { seen = drawn; }
 
+    /** A new frame of the player: nothing lights the hand yet. */
+    static void frame() { seen = false; forHand = null; }
+
     /** The fire map of storm {@code k} in this frame, −1: none. */
     static int fire(int k) { return FIRE_NOW[k]; }
 
@@ -198,10 +202,16 @@ public final class NukePass {
 
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
         BallShadow.none();
-        if (f.ballsLit && mc.level != null) {
+        if ((f.ballsLit || f == NONE) && mc.level != null) {
             int shade = SHADE.begin();
             BallShadow.draw(f, scene, INVERSE, FORWARD, mc.level, eye, partial, targets.w, targets.h);
             SHADE.end(shade);
+            // the warm-up: the hand's program is made here too, not at the flash
+            if (f == NONE && hand != null && BallShadow.spare() > 0) {
+                GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, BallShadow.spare()); RenderSystem.viewport(0, 0, 4, 4);
+                RenderSystem.setShaderTexture(1, scene); RenderSystem.setShaderTexture(9, none); BallShadow.bind(hand, none); PallAir.bind(hand, false);
+                quad(hand, false);
+            }
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
         }
         // blending only attenuates: where a ball brightens the world the pass writes the whole pixel
@@ -242,7 +252,13 @@ public final class NukePass {
         s.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); s.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         s.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w);
         PallAir.bind(s, true);
-        quad(s, false);
+        // the frame without its depth, which this pass reads
+        int before = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        if (targets.bare < 0) targets.bare = GlStateManager.glGenFramebuffers();
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.bare);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, Minecraft.getInstance().getMainRenderTarget().getColorTextureId(), 0);
+        if (GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE) quad(s, false);
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before);
         PallAir.unbind(); GlStateManager._activeTexture(unit);
         RenderSystem.depthMask(true); RenderSystem.enableDepthTest(); RenderSystem.defaultBlendFunc();
     }

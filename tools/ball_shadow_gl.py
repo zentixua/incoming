@@ -247,6 +247,11 @@ def main():
     check(same > .99 and not r[closed, 0].any() and r[~closed, 0].mean() > .05,
           f"{100 * same:.2f} % of {len(p)} floor points agree; lit: closed {100 * (r[closed, 0] > .5).mean():.1f} %, with a window {100 * (r[~closed, 0] > .5).mean():.1f} %")
 
+    print("land past the maps")
+    wrapped = np.stack([RNG.uniform(200, 480, 2000) + 8192, np.full(2000, BASE + GROUND + .5), RNG.uniform(100, 480, 2000)], 1)
+    r = town.rays(eye, wrapped, wrapped + np.array([0, 20, -900.0]))
+    check((r[:, 0] == 1).all(), "a point 8192 blocks away is not shaded by what stands here")
+
     print("the same points from another eye")
     solid = World(prog, land(overhangs=False))
     p = ground(solid, eye, 40000, 60)

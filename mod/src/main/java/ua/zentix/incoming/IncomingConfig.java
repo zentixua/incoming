@@ -401,7 +401,7 @@ public final class IncomingConfig {
             glow = b.comment("The glow around fire, fireballs, flashes and rocket flames. AUTO follows the effects quality (none at OFF, finer",
                             "close to small flames at HIGH); OFF / FAST / FULL set it apart from it.")
                     .translation("incoming.config.glow").defineEnum(ClientConfigMigration.GLOW, Glow.AUTO);
-            ballShadows = b.comment("The light of a nuclear fireball casts shadows of the land, houses, trees, mobs and players. Costs the graphics card a little while a fireball shines, nothing at any other time.")
+            ballShadows = b.comment("The light of a nuclear fireball casts shadows of the land, houses, trees, mobs and players. Costs a little while a nuclear missile is on its way and its fireball shines, nothing at any other time.")
                     .translation("incoming.config.ball_shadows").define("ball_shadows", true);
             nukeTinnitus = b.comment("Hearing damage from a blast wave strong enough to hurt the ears (from about 0.75 psi): muffled hearing and",
                             "ringing ears that recover in real time during the strike's first minutes, then over game hours; from 5 psi torn eardrums, muffled for game weeks or until you die.")

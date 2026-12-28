@@ -348,7 +348,7 @@
   "incoming.config.nuke_tinnitus": "Hearing damage",
   "incoming.config.nuke_tinnitus.tooltip": "A blast wave strong enough to hurt your ears muffles your hearing and makes your ears ring; hearing comes back in real time while the strike that hurt them is in its first minutes, then over game hours. From 5 psi it can tear your eardrums: muffled for game weeks, or until you die.",
   "incoming.config.ball_shadows": "Fireball shadows",
-  "incoming.config.ball_shadows.tooltip": "The light of a nuclear fireball casts shadows of the land, houses, trees, mobs and players. It costs the graphics card a little while a fireball shines and nothing at any other time.",
+  "incoming.config.ball_shadows.tooltip": "The light of a nuclear fireball casts shadows of the land, houses, trees, mobs and players. It costs a little while a nuclear missile is on its way and its fireball shines, and nothing at any other time.",
   "incoming.config.sound_muffling": "Muffle distant and hidden strikes",
   "incoming.config.sound_muffling.tooltip": "Strikes far away lose their high tones, and strikes behind a hill or wall sound muffled, with or without Sound Physics Remastered. Inside the nuclear dust pall, distant sounds are muffled too.",
   "incoming.config.map_prefetch": "Prepare map terrain in advance",

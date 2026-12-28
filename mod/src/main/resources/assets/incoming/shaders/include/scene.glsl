@@ -90,3 +90,21 @@ float relit(float world, float kept, float open, float added) {
     float lin = pallLinear(world);
     return lin * pallLinear(kept) + min(lin / max(pallLinear(open), 1e-4), 1.0) * added;
 }
+
+// Place of the see-through surface before the world at this pixel (from the eye; green of the distance map) when it lies level and is seen from above: water, ice, a glass
+// roof. w 1: there is such a surface. Light comes to what lies under it through it, not along the ground
+vec4 sceneLevel(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec2 size) {
+    vec2 here = texelFetch(depth, clamp(at, ivec2(0), size - 1), 0).rg;
+    float pane = pallScene(here.g);
+    if (pane >= 1e8 || pane > pallScene(here.r) * 0.9999 - 0.01) return vec4(0.0);
+    vec3 p[3];
+    for (int i = 0; i < 3; i++) {
+        ivec2 c = clamp(at + ivec2(i & 1, i >> 1) * 2, ivec2(0), size - 1);
+        vec4 q = invViewProj * vec4((vec2(c) + 0.5) / vec2(size) * 2.0 - 1.0, 1.0, 1.0);
+        vec3 dir = normalize(q.xyz / q.w);
+        p[i] = dir * (pallScene(texelFetch(depth, c, 0).g) / max(dot(dir, forward), 1e-3));
+    }
+    float far = length(p[0]), slack = 0.02 + 1e-3 * far;
+    if (p[0].y > -0.05 || far >= 1e8 || abs(p[1].y - p[0].y) > slack || abs(p[2].y - p[0].y) > slack) return vec4(0.0);
+    return vec4(p[0], 1.0);
+}

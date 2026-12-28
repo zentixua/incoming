@@ -57,7 +57,8 @@ class BallShadowTest {
         }
         assertTrue(s.contains("code == " + SolidShapes.SOLID) && s.contains("code == " + SolidShapes.LEAF));
         // the block window holds what the ray asks of it, wherever in its section the eye stands
-        assertTrue(Solids.SIZE_XZ / 2 - 16 >= 78 && Solids.SIZE_Y / 2 - 10 >= 38);
+        assertTrue(s.contains(BallShadow.SEES + ".0 - 24.0 * u") && s.contains(BallShadow.SEES_UP + ".0 - 6.0 * u"));
+        assertTrue(Solids.SIZE_XZ / 2 - 16 >= BallShadow.SEES && Solids.SIZE_Y / 2 - 10 >= BallShadow.SEES_UP);
     }
 
     /** Nothing under a cell of any mip level stands higher than the level says, or a ray would step over it. */

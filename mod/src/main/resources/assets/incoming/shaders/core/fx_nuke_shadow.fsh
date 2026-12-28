@@ -32,6 +32,11 @@ void main() {
         }
         p = sceneAt(Sampler1, InvViewProj, PallForward, px, size);
         n = sceneNormal(Sampler1, InvViewProj, PallForward, px, size, p);
+        vec4 level = sceneLevel(Sampler1, InvViewProj, PallForward, px, size);
+        if (level.w > 0.5) {
+            p = level.xyz;
+            n = vec3(0.0, 1.0, 0.0);
+        }
         // off the face by the pixel's width and by the depth buffer's grain, which far away is more than a pixel is wide (sceneNormal)
         vec4 near = InvViewProj * vec4(0.0, 0.0, -1.0, 1.0), top = InvViewProj * vec4(0.0, 1.0, 1.0, 1.0), mid = InvViewProj * vec4(0.0, 0.0, 1.0, 1.0);
         float z = dot(p, PallForward), wide = length(top.xyz / top.w - mid.xyz / mid.w) / (dot(mid.xyz / mid.w, PallForward) * 0.5 * float(size.y));

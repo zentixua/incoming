@@ -204,6 +204,16 @@ void main() {
             ballLit = ballLitWorld(full, n, 1.0, added);
             whole = true;
         }
+        // water: its shadow is its own surface's (fx_nuke_shadow), and the ball stands in it
+        if (FxSee > 0.5 && !hand) {
+            vec4 level = sceneLevel(Sampler1, InvViewProj, PallForward, full, size);
+            if (level.w > 0.5) {
+                if (!whole) ballLit = ballLitWorld(full, n, 1.0, vec3(0.0));
+                whole = true;
+                vec3 lit = pallWashWhite(pallLinear3(ballLit) + ballGlitter(level.xyz, shades) * seen);
+                ballLit = min(vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b)), vec3(1.0));
+            }
+        }
     }
     if (hand) {
         fragColor = vec4(0.0, 0.0, 0.0, 1.0);

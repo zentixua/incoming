@@ -43,3 +43,23 @@ vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
 float ballGold(vec3 world) {
     return 1.0 + 0.9 * max(world.g - world.r, 0.0) / max(world.r, 1e-3);
 }
+
+// The balls in level water at p, seen from the eye, linear on white: a path of light toward the eye. The slopes of small waves are spread evenly round zero (Cox and Munk 1954,
+// mean square .04: a fresh breeze, est.), the disc spreads them more; Fresnel by Schlick. Light on a white wall is E, so of a mirror E·F·exp(-tan²/s)/(4·s·cos·cos⁴)
+vec3 ballGlitter(vec3 p, vec4 seen) {
+    vec3 sum = vec3(0.0), toEye = -normalize(p);
+    for (int i = 0; i < 4; i++) {
+        vec4 b = PallBalls[i];
+        if (b.w <= 0.0) continue;
+        vec3 l = b.xyz - p;
+        float d2 = dot(l, l), d = sqrt(d2), wide = min(b.w / max(d, 1e-3), 1.0);
+        vec3 v = l / max(d, 1e-3);
+        // the part of a low ball that stands over the water
+        v = normalize(vec3(v.x, max(v.y, 0.42 * wide), v.z));
+        vec3 h = normalize(v + toEye);
+        float up = max(h.y, 0.05), spread = 0.04 + 0.25 * wide * wide, mirror = 0.02 + 0.98 * pow(1.0 - clamp(dot(h, v), 0.0, 1.0), 5.0);
+        float slope = (1.0 - up * up) / (up * up);
+        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * exp(-PallBallLight[i].w * d) * seen[i] * mirror * exp(-slope / spread) / (4.0 * spread * max(toEye.y, 0.15) * up * up * up * up));
+    }
+    return sum;
+}

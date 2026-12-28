@@ -42,6 +42,8 @@ final class BallShadow {
     private static long lastFrame;
     /** The land this far round, chunks, is there before shadows are whole. */
     private static final int AT_ONCE = 8;
+    /** How far round the eye a ray goes through the blocks themselves, blocks ({@code ballRay}). */
+    static final int SEES = 78, SEES_UP = 38;
     /** Bodies at most, parts of each, texels a body in the table, and how far from the eye they are looked for, blocks. */
     static final int BODIES = 16, PARTS = 3, ROWS = 2 + 2 * PARTS, REACH = 96;
 
@@ -96,7 +98,7 @@ final class BallShadow {
     static boolean on() { return IncomingConfig.CLIENT.ballShadows.get() && rays != null && soft != null; }
 
     /**
-     * Before the layer's passes: the land and the blocks round the eye while a ball lights the world, and the land already while a warhead is on its way, so that at the flash
+     * Before the layer's passes: the land and the blocks round the eye while a ball lights the world, and already while a warhead is on its way, so that at the flash
      * it is there. Nothing at any other time. {@code blocks}: an ordinary fire has the blocks read for this frame already.
      */
     static void prepare(ClientLevel level, Vec3 eye, boolean lit, boolean blocks) {
@@ -105,14 +107,17 @@ final class BallShadow {
         if (!FxViews.secondary()) lastFrame = now;
         boolean read = !FxViews.secondary() && (lit || !ClientNuclear.approaches().entries().isEmpty()) && on();
         if (read) BallGround.update(level, eye, Math.max(lit ? SHINES : FLIES, owed));
-        if (lit && !blocks && on()) Solids.update(level, eye, Math.max(Solids.FILL_NANOS, owed));
+        if ((lit || read) && !blocks && on()) Solids.update(level, eye, Math.max(lit ? Solids.FILL_NANOS : FLIES, owed));
     }
 
     /** The frame's shadows; false: none, the light goes by the open sky alone. The caller puts its framebuffer and viewport back. */
     static boolean draw(NukePass.Frame f, int scene, Matrix4f inverse, Vector3f forward, ClientLevel level, Vec3 eye, float partial, int w, int h) {
         drawn = false;
-        strength = Mth.clamp(BallGround.read(AT_ONCE), 0, 1);
-        if (!on() || strength <= 0 || !targets.ready((w + 1) / 2, (h + 1) / 2)) return false;
+        // what is not read yet holds nothing back: till all of it is, the open sky says what part of the beam comes in (ball_light.glsl)
+        strength = BallGround.read(AT_ONCE) * Solids.read(SEES, SEES_UP);
+        boolean rehearsal = f == NukePass.NONE;
+        if (rehearsal && on()) { BallGround.update(level, eye, 0); Solids.update(level, eye); }
+        if (!on() || strength <= 0 && !rehearsal || !targets.ready((w + 1) / 2, (h + 1) / 2)) return false;
         ShaderInstance a = rays, b = soft;
         int balls = 0;
         Vector4f c = new Vector4f();
@@ -142,8 +147,11 @@ final class BallShadow {
         view(b, f, inverse, forward);
         b.safeGetUniform("BallBodies").set((float) counted, 0f, 0f, 0f);
         NukePass.quad(b, false);
-        return drawn = true;
+        return drawn = !rehearsal;
     }
+
+    /** A small picture of its own, for a program's first draw. */
+    static int spare() { return targets.buffer[2]; }
 
     private static double wrapped(double x) { return x - Math.floor(x / BallGround.PERIOD) * BallGround.PERIOD; }
 

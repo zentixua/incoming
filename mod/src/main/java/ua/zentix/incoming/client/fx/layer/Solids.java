@@ -215,6 +215,19 @@ public final class Solids {
         return true;
     }
 
+    /** Share of the window's sections within {@code flat} blocks to the sides and {@code high} up and down of the eye that have been read, 0…1: an unread one holds nothing back. */
+    static float read(int flat, int high) {
+        if (!ready) return 0;
+        int all = 0, there = 0;
+        for (int sx = (int) Math.floor(eye.x - flat) >> 4; sx <= (int) Math.floor(eye.x + flat) >> 4; sx++)
+            for (int sy = (int) Math.floor(eye.y - high) >> 4; sy <= (int) Math.floor(eye.y + high) >> 4; sy++)
+                for (int sz = (int) Math.floor(eye.z - flat) >> 4; sz <= (int) Math.floor(eye.z + flat) >> 4; sz++) {
+                    all++;
+                    if (STORED[slot(sx, sy, sz)] == SectionPos.asLong(sx, sy, sz)) there++;
+                }
+        return there / (float) all;
+    }
+
     private static void changes(int sx0, int sz0) {
         long head = GroundChanges.head();
         if (!GroundChanges.since(changesRead, (bx0, bz0, bx1, bz1) -> {

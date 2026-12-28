@@ -313,7 +313,7 @@ public final class FxLayer {
         if (warmup < PASSES) rehearse(warmup, view);
         NukePass.Frame nuke = NukePall.frame(level, view.camera(), view.partial());
         BallShadow.prepare(level, view.camera(), nuke != null && nuke.ballsLit, blocks);
-        if (!FxViews.secondary()) NukePass.seen(false);
+        if (!FxViews.secondary()) NukePass.frame();
         // the pass's first draw compiles its programs: with nothing in it the frame stays as it is
         if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
         lastQuads = QUADS.size();

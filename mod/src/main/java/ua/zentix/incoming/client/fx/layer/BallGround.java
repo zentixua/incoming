@@ -288,7 +288,4 @@ final class BallGround {
     static String describe() {
         return String.format(java.util.Locale.ROOT, "land read %d of %d, %d of %d, %d of %d tiles, highest %.1f", LANDS[0].done, LANDS[0].held.length, LANDS[1].done, LANDS[1].held.length, LANDS[2].done, LANDS[2].held.length, highest);
     }
-
-    /** World exit. */
-    static void reset() { for (Land l : LANDS) l.forget(); world = new WeakReference<>(null); highest = UNKNOWN; }
 }

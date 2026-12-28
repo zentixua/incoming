@@ -1,6 +1,6 @@
 # Design proposal: the first seconds of a nuclear burst — light, eyes, sound
 
-Status: 4.1, 4.2, the eye's veil of 4.3 and 4.5 are in the mod; the lit air and corona of 4.3, 4.4 and 4.6 are not. Section 3 is the state before all of them.
+Status: 4.1, 4.2, the eye's veil of 4.3, 4.5 and 4.6 are in the mod; the lit air and corona of 4.3 and 4.4 are not. Section 3 is the state before all of them.
 Scope (Artem, 27.11.2026): the whole first-seconds experience of a nuclear burst, first of all the fireball's light,
 judged by AGENTS.md's concept: the picture is the judge, physics is the frame, presentation free within plausibility,
 nothing reality lacks. Target reaction: "wow, this is insane, run".
@@ -117,7 +117,7 @@ world, the air and the glow through one exposure. The eye's own after-effects ar
 it. No new physics: every change is in how the frame shows light the model already has (concept 3). Each is a fix of
 code that exists, not an effect painted on top.
 
-**Core (small):** 4.1–4.3, then 4.5. **Later, each on its own if wanted:** 4.4, 4.6.
+**Core (small):** 4.1–4.3, then 4.5. 4.6. **Later, if wanted:** 4.4.
 
 ### Mock
 A throwaway probe branch, `fireball-light-probe`, never merged. Its last round draws 4.1 on the world and sky terms
@@ -271,13 +271,14 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   light on the world is held as long as the fire is seen (`FlashLight.world`: whole to about a third of the roll-up, gone at three quarters, only ever
   falling); by day the frame follows what lies far over white (`NukeLight.BLINDING`), or the shade itself was white for the first two seconds.
 - **The hand:** vanilla draws it after the layer; `ItemInHandMixin` lights it there by its own depth, with what the eye sees of the ball.
-- **Without shadows** (the setting off, a program that failed) the light is as before them: the open sky at a place says how much gets there.
+- **Without shadows** (the setting off, a program that failed) the light itself is the same, and the
+  open sky at a place says how much of it gets there; so it is too until the land and blocks round the eye are read.
 - **The scorch** (`FlashMarks`) is computed on the server by its own rays from the burst point; the live shadow is of the whole, rising ball and softer.
 
-### 4.6 Later: water, the second sun's glitter path (physics)
-Over water the ball's reflection draws a glitter path to the eye, as the sun does: white at the flash, orange as the
-ball cools. The release-candidate take shows only a peach tint on the water. The path is a term in the water decal
-(`fx/layer/WaterDecal`), with the sun glitter's wave-slope spread (Cox–Munk).
+### 4.6 Water, the second sun's glitter path (physics)
+In the mod (`ballGlitter`): the ball stands in level water as a path of light toward the eye, white at the flash, orange as the ball cools, by the slopes of small waves
+(Cox–Munk) and Fresnel, and with the shadows of what stands on the shore. Water, ice and glass roofs seen from above take the light through their own surface
+(`sceneLevel`), so a pond's bed is not shaded by its banks. Not under a shader pack or in another camera's view: there the frame does not say what is water.
 
 ### 4.7 Order and time (kept)
 The flash, the light, the heat and the fires come first, in silence. The sirens fade and the animals go quiet
@@ -327,7 +328,7 @@ the air blast, seconds later.
 | 4.3 veil, aureole, corona | terms in the composite pass and the glare quad's shape | while the ball shines |
 | 4.4 shafts | new march steps through clear air | while the ball shines |
 | 4.5 shadows | half-resolution rays (four a texel; steps in `tools/ball_shadow_gl.py`), one filter, 12 MB of textures at 2560×1600; time on the card not measured yet | while the ball shines |
-| 4.6 glitter path | a term in the water decal | while the ball shines over water |
+| 4.6 glitter path | a term in the composite pass | while the ball shines over water |
 
 Each item is measured on the GPU during implementation (`tools/dev_client.sh probe`).
 
