@@ -5,7 +5,9 @@ import ua.zentix.destruction.law.Stuff;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,8 +19,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.Creeper;
@@ -39,9 +43,12 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.level.ExplosionKnockbackEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
@@ -57,6 +64,7 @@ import ua.zentix.destruction.api.Destruction;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.run.Blasts;
 import ua.zentix.blast.run.Rays;
+import ua.zentix.blast.run.Sight;
 import ua.zentix.blast.run.Takeover;
 
 /** Ordinary explosions under our laws in a real world. Each test has a place of its own high above the ground. */
@@ -79,12 +87,32 @@ public final class BlastGameTests {
     private static final List<Object> rays = new ArrayList<>();
     private static boolean listening;
 
+    /** What bodies got of an explosion, in order: harm as counted, push, harm as given; null: nobody asks. */
+    private static List<Object> said;
+    /** Bodies seen in part; how the world changes under an explosion, by turns; what it was. */
+    private static int partly, turn, turns;
+    private static final Map<BlockPos, BlockState> was = new LinkedHashMap<>();
+
     static {
         NeoForge.EVENT_BUS.addListener((ExplosionEvent.Detonate e) -> {
             if (!listening) return;
             rays.addAll(e.getAffectedBlocks());
             rays.addAll(e.getAffectedEntities());
             on = false;
+        });
+        NeoForge.EVENT_BUS.addListener((ExplosionKnockbackEvent e) -> {
+            if (said == null) return;
+            Explosion x = e.getExplosion();
+            float share = Explosion.getSeenPercent(x.center(), e.getAffectedEntity());
+            if (share > 0 && share < 1) partly++;
+            said.add(List.of(e.getAffectedEntity().getId(), e.getKnockbackVelocity(), x.damageCalculator.getEntityDamageAmount(x, e.getAffectedEntity())));
+            meddle(e.getAffectedEntity(), x.center(), 5);
+        });
+        NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent e) -> {
+            if (said == null) return;
+            said.add(List.of(e.getEntity().getId(), e.getAmount()));
+            // between the look for its harm and the one for its push
+            meddle(e.getEntity(), e.getSource().getSourcePosition() == null ? e.getEntity().position() : e.getSource().getSourcePosition(), 2);
         });
         TAKEOVER.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener((ExplosionEvent.Start e) -> {
@@ -235,6 +263,32 @@ public final class BlastGameTests {
         });
     }
 
+    /** 506 TNT in one tick, side by side and three blocks apart: what the tick costs; it is only printed, a time holds for one machine. */
+    @GameTest(template = "pad", batch = "many", timeoutTicks = 1200)
+    public static void manyTntInOneTick(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        int rounds = 2, every = 100;
+        String[] names = {"game's, side by side", "ours, side by side", "ours, three apart"};
+        for (int k = 0; k < names.length * rounds; k++) {
+            int kind = k % names.length, step = kind == 2 ? 3 : 1, at = 50 + kind, begin = 1 + k * every, round = k / names.length;
+            BlockPos o = place(at);
+            test.runAfterDelay(begin, () -> {
+                on = kind > 0;
+                floor(test, at, 40, Blocks.DIRT);
+            });
+            test.runAfterDelay(begin + 30, () -> {
+                for (int x = 0; x < 22; x++) for (int z = 0; z < 23; z++) tnt(level, o.getX() + (x - 11) * step + .5, o.getY(), o.getZ() + (z - 11) * step + .5, 5);
+            });
+            test.runAfterDelay(begin + 45, () -> {
+                long most = 0;
+                for (int i = 1; i < 14; i++) most = Math.max(most, level.getServer().getTickTimesNanos()[(level.getServer().getTickCount() - i) % 100]);
+                System.out.printf(java.util.Locale.ROOT, "LAB many tnt, %s, round %d: %.0f ms the worst tick%n", names[kind], round, most / 1e6);
+            });
+            test.runAfterDelay(begin + 60, () -> BLASTS.await(level));
+        }
+        test.runAfterDelay(names.length * rounds * every + 5, test::succeed);
+    }
+
     /**
      * The list of blocks other mods read, its order, the bodies and the dice after it are the game's own to the last one, though an explosion of ours asks each
      * place once: strong and weak, in air, rock, water and a heap of everything, at both ends of the world, by whatever entity. One whose author has
@@ -286,6 +340,155 @@ public final class BlastGameTests {
         test.assertTrue(longest > 1000, "the longest list: " + longest);
         item.discard();
         test.succeed();
+    }
+
+    /** Every so many times something that a hurt body might do: a block comes or goes on the way to the charge, or the body itself is moved. */
+    private static void meddle(Entity body, Vec3 at, int every) {
+        if (turns == 0 || ++turn % every != 0) return;
+        if (turn / every % 4 == 3) {
+            body.setPos(body.position().add(.3, .2, -.4));
+            return;
+        }
+        BlockPos p = BlockPos.containing(body.getBoundingBox().getCenter().lerp(at, .2 + .15 * (turn % 4)));
+        was.putIfAbsent(p, body.level().getBlockState(p));
+        body.level().setBlock(p, (body.level().getBlockState(p).isAir() ? Blocks.OBSIDIAN : Blocks.AIR).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+    }
+
+    /** The same explosion as the game has it and as ours: all that its bodies get, to the last bit, and the dice after it. */
+    private static void bodiesGetTheSame(GameTestHelper test, String name, List<Entity> bodies, Explosion.BlockInteraction blocks, @Nullable Entity by, Vec3 at, float power, int seed) {
+        ServerLevel level = test.getLevel();
+        List<Vec3> stood = bodies.stream().map(Entity::position).toList();
+        List<List<Object>> both = new ArrayList<>();
+        for (boolean ours : new boolean[]{false, true}) {
+            // in the order they are met: that of coming into a section
+            for (Entity b : bodies) b.setPos(at.x, at.y + 100, at.z);
+            for (int i = 0; i < bodies.size(); i++) {
+                Entity b = bodies.get(i);
+                b.setPos(stood.get(i));
+                b.setDeltaMovement(Vec3.ZERO);
+                b.invulnerableTime = 0;
+                if (b instanceof LivingEntity l) l.setHealth(l.getMaxHealth());
+            }
+            level.random.setSeed(seed);
+            on = listening = ours;
+            turn = seed;
+            long drawn = Sight.drawn;
+            said = new ArrayList<>();
+            new Explosion(level, by, at.x, at.y, at.z, power, false, blocks).explode();
+            said.add(level.random.nextLong());
+            both.add(said);
+            said = null;
+            on = listening = false;
+            test.assertTrue(ours || Sight.drawn == drawn, name + ": an explosion of the game's own was looked after by us");
+            was.forEach((p, s) -> level.setBlock(p, s, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+            was.clear();
+        }
+        for (int i = 0; i < bodies.size(); i++) bodies.get(i).setPos(stood.get(i));
+        List<Object> a = both.get(0), b = both.get(1);
+        for (int i = 0; i < Math.max(a.size(), b.size()); i++)
+            test.assertTrue(i < a.size() && i < b.size() && a.get(i).equals(b.get(i)), name + ", line " + i + ": the game " + (i < a.size() ? a.get(i) : "ends") + ", ours " + (i < b.size() ? b.get(i) : "ends"));
+    }
+
+    /**
+     * Harm, push, their order and the dice are the game's to the last bit for every kind of body, though a look of ours asks the world once for a block: among whole
+     * and thin blocks, those that stand only for some, in the open, at both ends of the world, and when a hurt body changes blocks or moves in the middle of it.
+     */
+    @GameTest(template = "pad", batch = "bodies", timeoutTicks = 400)
+    public static void bodiesGetWhatTheGameGives(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos o = floor(test, 42, 24, Blocks.STONE);
+        BlockState[] thin = {Blocks.STONE_SLAB.defaultBlockState(), Blocks.OAK_STAIRS.defaultBlockState(), Blocks.OAK_FENCE.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState(), Blocks.SCAFFOLDING.defaultBlockState(),
+                Blocks.POWDER_SNOW.defaultBlockState(), Blocks.LAVA.defaultBlockState(), Blocks.WATER.defaultBlockState(), Blocks.SHULKER_BOX.defaultBlockState(), Blocks.BAMBOO.defaultBlockState(), Blocks.OAK_LEAVES.defaultBlockState(),
+                Blocks.COBBLESTONE_WALL.defaultBlockState(), Blocks.CAVE_AIR.defaultBlockState(), Blocks.TORCH.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.OBSIDIAN.defaultBlockState()};
+        RandomSource dice = RandomSource.create(11);
+        // the open floor, then heaps: thin, thick, at both ends of the world
+        int[] middles = {o.getY() + 3, o.getY() + 60, o.getY() + 100, level.getMinBuildHeight() + 2, level.getMaxBuildHeight() - 3};
+        for (int m = 1; m < middles.length; m++) for (BlockPos p : BlockPos.betweenClosed(o.getX() - 9, middles[m] - 7, o.getZ() - 9, o.getX() + 9, middles[m] + 7, o.getZ() + 9))
+            if (level.isInWorldBounds(p) && dice.nextInt(m == 2 ? 2 : 5) == 0) level.setBlock(p, thin[dice.nextInt(thin.length)], Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        List<Entity> bodies = new ArrayList<>();
+        for (int i = 0; i < 6; i++) bodies.add(new PrimedTnt(EntityType.TNT, level));
+        for (EntityType<?> t : List.of(EntityType.SHEEP, EntityType.STRIDER, EntityType.GHAST, EntityType.ZOMBIE, EntityType.SLIME, EntityType.ARMOR_STAND, EntityType.ARROW, EntityType.BOAT, EntityType.FALLING_BLOCK)) bodies.add(t.create(level));
+        ItemEntity item = new ItemEntity(level, 0, 0, 0, new ItemStack(Items.STICK));
+        bodies.add(item);
+        for (Entity b : bodies) {
+            b.setNoGravity(true);
+            if (b instanceof Mob m) m.setNoAi(true);
+            if (b instanceof LivingEntity l) l.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024);
+            // they live on for the second of the two
+            if (!(b instanceof Mob)) b.setInvulnerable(true);
+            // it walks on powder snow
+            if (b.getType() == EntityType.ZOMBIE) ((LivingEntity) b).setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
+            // it falls through none
+            if (b.getType() == EntityType.ARROW) b.fallDistance = 3;
+            b.setPos(Vec3.atCenterOf(o));
+            level.addFreshEntity(b);
+        }
+        when(test, o, () -> {
+            float[] powers = {1, 3, 4, 4, 6, 10};
+            Entity source = new Creeper(EntityType.CREEPER, level);
+            partly = 0;
+            long drawn = Sight.drawn;
+            // what fell out of the heaps
+            level.getEntities((Entity) null, AABB.ofSize(Vec3.atCenterOf(o), 60, 1000, 60), e -> !bodies.contains(e)).forEach(Entity::discard);
+            for (int k = 0; k < 500; k++) {
+                float power = powers[k % powers.length];
+                int m = middles[k % middles.length];
+                Vec3 at = new Vec3(o.getX() + dice.nextGaussian() * 3, k % middles.length == 0 ? o.getY() + .06125 : m + dice.nextGaussian() * 2, o.getZ() + dice.nextGaussian() * 3);
+                for (Entity b : bodies) b.setPos(at.x + dice.nextGaussian() * power, k % middles.length == 0 && dice.nextBoolean() ? o.getY() : at.y + dice.nextGaussian() * power * .7, at.z + dice.nextGaussian() * power);
+                // one inside the charge, one with a corner of its box right on it
+                if (k % 7 == 0) bodies.get(0).setPos(at.x, at.y - .01, at.z);
+                if (k % 7 == 1) bodies.get(1).setPos(at.x + bodies.get(1).getBbWidth() / 2, at.y, at.z + bodies.get(1).getBbWidth() / 2);
+                turns = k % 3;
+                bodiesGetTheSame(test, "case " + k + ", power " + power, bodies, k % 2 == 0 ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP, k % 4 == 0 ? source : null, at, power, k);
+            }
+            turns = 0;
+            bodies.forEach(Entity::discard);
+            System.out.println("LAB bodies: " + partly + " seen in part, " + (Sight.drawn - drawn) + " lines");
+            test.assertTrue(partly > 1000 && Sight.drawn - drawn > 50_000, "too little was seen: " + partly + " in part, " + (Sight.drawn - drawn) + " lines");
+            test.succeed();
+        });
+    }
+
+    /** A craft hides whoever is behind it, on it or in it as it does in the game with Sable. Without Sable there is nothing to see. */
+    @GameTest(template = "pad", batch = "bodies_craft", timeoutTicks = 600)
+    public static void craftHidesAsInTheGame(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        if (!ModList.get().isLoaded("sable")) {
+            test.succeed();
+            return;
+        }
+        BlockPos o = floor(test, 43, 16, Blocks.OBSIDIAN), c = o.offset(2, 1, -2);
+        List<Entity> bodies = new ArrayList<>();
+        when(test, o, () -> {
+            for (int i = 0; i < 8; i++) {
+                bodies.add(new PrimedTnt(EntityType.TNT, level));
+                bodies.get(i).setNoGravity(true);
+                ((PrimedTnt) bodies.get(i)).setFuse(10_000);
+                bodies.get(i).setPos(Vec3.atCenterOf(o.above(12)));
+                level.addFreshEntity(bodies.get(i));
+            }
+            fill(level, c, c.offset(4, 4, 4), Blocks.OAK_PLANKS);
+            fill(level, c.offset(1, 1, 1), c.offset(3, 3, 3), Blocks.AIR);
+            var server = level.getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level),
+                    "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + 4, c.getY() + 4, c.getZ() + 4));
+        });
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(!bodies.isEmpty() && !Craft.near(level, Vec3.atCenterOf(c.offset(2, 2, 2)), 1).isEmpty(), "no craft yet")).thenExecute(() -> {
+            RandomSource dice = RandomSource.create(5);
+            int hidden = 0;
+            long drawn = Sight.drawn;
+            for (int k = 0; k < 200; k++) {
+                // on both sides of it, inside, and now and then far enough from it for lines of ours
+                Vec3 at = new Vec3(o.getX() + (k % 5 == 0 ? -6 : 0) + dice.nextGaussian(), o.getY() + 1 + 3 * dice.nextDouble(), o.getZ() + dice.nextGaussian());
+                for (Entity b : bodies) b.setPos(at.x + (k % 5 == 0 ? -4 : 9) * dice.nextDouble(), o.getY() + 5 * dice.nextDouble(), at.z + 2 * dice.nextGaussian());
+                for (Entity b : bodies) if (at.distanceTo(b.position()) < 8 && Explosion.getSeenPercent(at, b) < 1) hidden++;
+                bodiesGetTheSame(test, "case " + k, bodies, Explosion.BlockInteraction.KEEP, null, at, 4, k);
+            }
+            System.out.println("LAB craft hides: " + hidden + " hidden, " + (Sight.drawn - drawn) + " lines of ours");
+            test.assertTrue(hidden > 200, "the craft hides few: " + hidden);
+            test.assertTrue(Sight.drawn > drawn, "with Sable no line is ours");
+            bodies.forEach(Entity::discard);
+        }).thenSucceed();
     }
 
     /** TNT in a brick house takes it apart; a creeper with mobGriefing off hurts and breaks nothing; a wind charge is left alone. */
