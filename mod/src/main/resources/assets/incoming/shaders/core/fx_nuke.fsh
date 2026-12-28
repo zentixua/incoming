@@ -39,6 +39,8 @@ uniform vec4 BallShade;
 // light of the open sky on a white block, on screen, and Minecraft's shade of the faces
 uniform vec3 PallOpenSky;
 uniform vec4 PallFaceShade;
+// Minecraft's light map of this frame: block light across, skylight up
+uniform sampler2D Sampler2;
 // The frame's one exposure under a nuclear flash (NukeLight): x, daylight multiplier (linear) for all the vanilla frame drew; y, share of the sky's
 // daylight for the eye's veil (0: no veil); z, strength of the amber sky dome (NukeSky), whose light is the ball's and keeps its own exposure;
 // w, the ceiling of the balls' light with the flash switched off (ballGentle; 0: none)
@@ -94,11 +96,35 @@ vec3 flames(sampler2D map, vec3 at, mat4 F, vec3 p, float dist, float pixel) {
     return near * (hot * e + F[3].rgb * (0.12 * F[1].w * around));
 }
 
-// World pixel at full in the fireball light added on normal n, display share kept under the pall shadow: per channel relit,
+// Minecraft's own light on a white block's face at p, normal n, on screen: its light map at the sky and block light of the air before the face, smoothed over the four
+// nearest cells that are air, as the game smooths it. Past the window round the eye the open sky's
+vec3 faceLight(vec3 p, vec3 n) {
+    vec3 q = p - PallOpenAt.xyz + 0.5 * n, a = abs(n), u = vec3(1.0, 0.0, 0.0), v = vec3(0.0, 0.0, 1.0);
+    if (PallOpenAt.w < 0.5 || any(lessThan(q, vec3(1.0))) || any(greaterThan(q, PALL_OPEN_SIZE - 1.0))) return PallOpenSky;
+    if (a.x > max(a.y, a.z)) u = vec3(0.0, 1.0, 0.0);
+    if (a.z > max(a.x, a.y)) v = vec3(0.0, 1.0, 0.0);
+    vec3 low = q - 0.5 * (u + v);
+    vec2 part = fract(vec2(dot(low, u), dot(low, v))), sum = vec2(0.0);
+    float weight = 0.0;
+    for (int i = 0; i < 4; i++) {
+        vec2 o = vec2(float(i & 1), float(i >> 1)), side = abs(1.0 - o - part);
+        vec2 t = texelFetch(PallOpen, (ivec3(floor(low + o.x * u + o.y * v)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).rg;
+        // a cell in a wall holds no light and says nothing of the room
+        float w = side.x * side.y * step(0.03, max(t.r, t.g)) + 1e-5;
+        sum += w * t;
+        weight += w;
+    }
+    return textureLod(Sampler2, (sum.yx / weight * 15.0 + 0.5) / 16.0, 0.0).rgb;
+}
+
+// World pixel at full (p from the eye) in the fireball light added on normal n, display share kept under the pall shadow: per channel relit,
 // above white toward white (PALL_CROSS; far above it washed white, pallOverWhite), no brighter
 // than 1 with the same hue
-vec3 ballLitWorld(ivec2 full, vec3 n, float kept, vec3 added) {
-    vec3 world = texelFetch(Sampler9, full, 0).rgb, open = PallOpenSky * faceShade(PallFaceShade, n);
+vec3 ballLitWorld(ivec2 full, vec3 p, vec3 n, float kept, vec3 added) {
+    // what the pixel's own light was, so that the ball lights the block's colour: planks of a dim room by the open sky's light were almost black, and the light through a
+    // window lay on them as a dull stain. Without shadows it stays so: there the room's dimness itself holds the ball's light back
+    vec3 under = mix(PallOpenSky, max(faceLight(p, n), vec3(0.1)), BallShade.x * BallShade.y);
+    vec3 world = texelFetch(Sampler9, full, 0).rgb, open = under * faceShade(PallFaceShade, n);
     // a see-through surface in front of the lit world: its own light X stays, the world behind it W = (frame − X) / T is
     // relit and seen through it (see.glsl)
     vec4 glass = vec4(0.0, 0.0, 0.0, 1.0);
@@ -150,8 +176,10 @@ vec3 flashVeil(vec3 dir, float behind, float dist) {
         // farthest tear everything takes the veil. A third let through is enough: the thin shell stood as a dark ring. The
         // engine's own fire in the ball takes none: a veil on the rim round it made two flat discs of the ball
         float disc = degrees(atan(b.w / d));
-        float k = FLASH_VEIL * 31.4 / (th * th) * min(1.0, 30.0 / th) * max(min(behind * 3.0, 1.0), smoothstep(disc * 1.15, disc * 1.3, theta));
-        k *= mix(FLASH_VEIL_NEAR, 1.0, smoothstep(0.0, 0.9, dist / d));
+        // over what stands before the ball the core has no rim either: its flat disc lay on the road below the ball
+        float near = smoothstep(0.0, 0.9, dist / d);
+        float k = FLASH_VEIL * 31.4 / mix(theta * theta + disc * disc, th * th, near) * min(1.0, 30.0 / th) * max(min(behind * 3.0, 1.0), smoothstep(disc * 1.15, disc * 1.3, theta));
+        k *= mix(FLASH_VEIL_NEAR, 1.0, near);
         veil += PallBallLight[i].rgb * (sees[i] * b.w * b.w / max(d2, b.w * b.w)) * k;
     }
     return veil * ballHeld(max(max(veil.r, veil.g), veil.b), FLASH_VEIL_PEAK);
@@ -206,14 +234,14 @@ void main() {
         else shades = ballShades(full, size, p, n);
         vec3 added = ballGentle(ballLight(p, n, shades, flashOpening(nukeOpen(air)), BallShade.x * BallShade.y), PallFlash.w) * seen;
         if (dot(added, PALL_LUMA) > 1e-6) {
-            ballLit = ballLitWorld(full, n, 1.0, added);
+            ballLit = ballLitWorld(full, p, n, 1.0, added);
             whole = true;
         }
         // water: its shadow is its own surface's (fx_nuke_shadow), and the ball stands in it
         if (FxSee > 0.5 && !hand) {
             vec4 level = sceneLevel(Sampler1, InvViewProj, PallForward, full, size);
             if (level.w > 0.5) {
-                if (!whole) ballLit = ballLitWorld(full, n, 1.0, vec3(0.0));
+                if (!whole) ballLit = ballLitWorld(full, p, n, 1.0, vec3(0.0));
                 whole = true;
                 vec3 lit = pallWashWhite(pallLinear3(ballLit) + ballGentle(ballGlitter(level.xyz, shades, flashOpening(nukeOpen(level.xyz + vec3(0.0, 0.1, 0.0))), BallShade.x * BallShade.y), PallFlash.w) * seen);
                 ballLit = min(vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b)), vec3(1.0));

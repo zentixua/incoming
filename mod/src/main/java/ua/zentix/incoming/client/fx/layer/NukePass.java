@@ -220,6 +220,8 @@ public final class NukePass {
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.SRC_ALPHA, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
         RenderSystem.setShaderTexture(0, targets.picture); RenderSystem.setShaderTexture(1, scene);
         RenderSystem.setShaderTexture(3, fire0 >= 0 ? fire0 : none); RenderSystem.setShaderTexture(4, fire1 >= 0 ? fire1 : none); RenderSystem.setShaderTexture(9, lit ? targets.copy : none);
+        // Minecraft's light map, unit 2
+        mc.gameRenderer.lightTexture().turnOnLightLayer();
         rays(c); places(c, f);
         c.safeGetUniform("PallFire0").set(fire0 >= 0 ? f.fire0.params : ZERO); c.safeGetUniform("PallFire1").set(fire1 >= 0 ? f.fire1.params : ZERO);
         c.safeGetUniform("PallFireAt0").set(f.fire0.at.x, f.fire0.at.y, f.fire0.at.z); c.safeGetUniform("PallFireAt1").set(f.fire1.at.x, f.fire1.at.y, f.fire1.at.z);
@@ -229,6 +231,7 @@ public final class NukePass {
         c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
         BallShadow.bind(c, none); PallAir.bind(c, open); SceneDepth.bindSee(c);
         quad(c, false);
+        mc.gameRenderer.lightTexture().turnOffLightLayer();
         forHand = lit && !FxViews.secondary() && !ShaderPack.on() ? f : null;
         RenderSystem.enableDepthTest(); GPU.end(timing);
         return true;

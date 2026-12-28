@@ -32,7 +32,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   The ground hides the ball's lower half past the drawn land too (`ballSeen`, below the horizon only: a burst on a hill stands whole before the sky), or it shines below the foot of the dust.
 - What stands where the cap is takes its place from `ClientNuclear.Active.cap`: a drift of its own set the fire beside its smoke.
 - Light on the world: blending only attenuates, so while a ball shines the pass copies the frame and writes whole
-  pixels. Block colour = pixel / open-sky light pixel / face shade (`PallFaceShade`, `NukeBall.relit`); scattered and
+  pixels. Block colour = pixel / Minecraft's light on that face (`faceLight`; without shadows the open sky's) / face shade (`PallFaceShade`, `NukeBall.relit`); scattered and
   ground-reflected parts are `nukeBallFace` (without them a turned-away face stayed at daylight beside a 250-noon side).
   Shines while ground light ≥ `NukeBall.BALL_SEEN`. Under a shader pack
   the block colour is approximate.

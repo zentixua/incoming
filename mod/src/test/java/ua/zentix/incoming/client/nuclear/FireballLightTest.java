@@ -138,7 +138,7 @@ class FireballLightTest {
     void theVeilCopyMatchesTheShader() throws IOException {
         String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
         assertTrue(composite.contains("const float FLASH_VEIL = " + (float) NukePall.FLASH_VEIL + ";"), "NukePall.veilPeak copies flashVeil");
-        assertTrue(composite.contains("float k = FLASH_VEIL * 31.4 / (th * th)"));
+        assertTrue(composite.contains("float k = FLASH_VEIL * 31.4 / mix(theta * theta + disc * disc, th * th, near)"));
     }
 
     @Test
@@ -149,7 +149,7 @@ class FireballLightTest {
                 "in the eye: over the shell and smoke, not over the ball, whose rim would stand round the engine's fire in it, and with no dark ring round its torn edge");
         assertTrue(composite.contains("return veil * ballHeld(max(max(veil.r, veil.g), veil.b), FLASH_VEIL_PEAK);") && composite.contains("const float FLASH_VEIL_PEAK = 0.4;"),
                 "under the ball's on-screen brightness: its pattern stays readable; as a whole, or its orange turns white and green in rings");
-        assertTrue(composite.contains("k *= mix(FLASH_VEIL_NEAR, 1.0, smoothstep(0.0, 0.9, dist / d));"), "thin over what stands before the ball");
+        assertTrue(composite.contains("k *= mix(FLASH_VEIL_NEAR, 1.0, near);"), "thin over what stands before the ball");
         assertTrue(composite.contains("laid.rgb += held * (1.0 - shown) * flashAmber(dir);"),
                 "the amber dome is ball light: only the sky under it dims");
     }

@@ -84,8 +84,8 @@ float faceShade(vec4 shade, vec3 n) {
 
 // One world pixel channel under ball light (ballLitWorld in fx_nuke): display world, remaining display-light share kept
 // (shadow), open-sky light on white block open (display, face-shaded), ball light on white wall added (linear).
-// Block color is pixel / open-sky light (weaker Minecraft light indoors/in caves also reduces ball light, which cannot
-// reach there), capped at white. Linear result
+// Block color is pixel / that light, capped at white. open is the open sky's where nothing else says what reaches a room (its dimness then holds the ball's light
+// back too), and the face's own where shadows say it (faceLight in fx_nuke). Linear result
 float relit(float world, float kept, float open, float added) {
     float lin = pallLinear(world);
     return lin * pallLinear(kept) + min(lin / max(pallLinear(open), 1e-4), 1.0) * added;
