@@ -35,6 +35,9 @@ uniform vec3 FOG;                                               // the world's f
 layout(rgba16f, binding = 3) uniform readonly image2D FLAMEAT;  // flames in the frame, two layers: distance, cover; the game knows no texture unit past the eleventh
 layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // the ray when it met the flame: share of the scene seen, light; the flame's distance; 1, or 0 for no flame. The further layer in the right half
 #endif
+layout(rgba16f, binding = 4) uniform readonly image2D AMONG;    // clouds not the engine's: composite.csh; AMONGS: given
+uniform int AMONGS;
+#include face
 uniform vec3 NODES;                                             // a place in the nodes' volumes is (node + c / 2) of these (node.glsl)
 uniform vec4 NEARC;                                             // light of the air before the matter; how much it is night, 0..1 (MatterPicture.near)
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
@@ -171,6 +174,9 @@ void main() {
     float ct = dot(d, SUN); vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     phases = packed_(ph);
     vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); if ((met_ & MAY) == 0u) stop = 0.;
+#ifndef FRONT
+    if (AMONGS == 1) { float w = ends(imageLoad(AMONG, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1)).a); if (w > fract(52.9829189 * fract(dot(grid + 2.399963 * mod(PIX.w, 64.), vec2(.00583715, .06711056))))) stop = min(stop, face(d)); }
+#endif
     // a ray sees one of the two solutions all its way, the second with its share: the past averages them, and once its time has come every ray sees the second.
     // Here is no noise and no past in front of other things: there each sample of a ray sees one of them, each of its own, and so the ray their mean
 #ifdef FRONT

@@ -24,7 +24,7 @@ layout(rgba16f, binding = 3) uniform readonly image2D PARTED; // march.csh's OF
 uniform int SHINES; uniform ivec4 PARTS;                     // those four are given; half pixels that had rays
 #include rays
 #include tile
-uniform vec4 PLACES[8];                                      // where they stand, two each: axis xz from the eye, radii of the cap and below | the cap's bottom
+#include face
 #include front
 #include shown
 uniform vec3 EYE, SUN; uniform mat4 RAYS; uniform vec4 PIX;
@@ -48,19 +48,6 @@ float daylight(ivec2 q, vec3 p, float e) {
     if (any(lessThan(x, vec3(0))) || any(greaterThanEqual(x, z))) return 1.;
     vec4 o = texelFetch(OPEN, ivec3(mod(floor(x) + OPENWRAP, z)), 0);
     float sky = DAY * shine(o.r); return smoothstep(.72, .94, o.b) * sky / max(sky + shine(o.g), 1e-4);
-}
-// Distance of the face of such a cloud along the ray: a ball up to its middle, an upright drum over that; past its side, the middle's own. With a drum down to its bottom too, dust before the
-// ball ended there in a line as straight as a ruler.
-float face(vec3 d) {
-    float near = 1e9, w = max(dot(d.xz, d.xz), 1e-6);
-    for (int i = 0; i < 8 && PLACES[i].z > 0.; i += 2) {
-        float t = dot(PLACES[i].xy, d.xz) / w; if (t < 0. && length(PLACES[i].xy) > PLACES[i].z) continue;
-        float r = PLACES[i].z; vec2 o = d.xz * t - PLACES[i].xy; vec3 c = vec3(PLACES[i].x, PLACES[i + 1].x + r, PLACES[i].y); float g = t - sqrt(max(r * r - dot(o, o), 0.) / w), m = dot(c, d);
-        if (m <= 0. && dot(c, c) > r * r && d.y * g < c.y) continue;      // the whole ball is behind
-        if (d.y * g < c.y) g = m - sqrt(max(m * m - dot(c, c) + r * r, 0.));
-        near = min(near, max(g, 0.));
-    }
-    return near;
 }
 // The part of the picture c that stands before distance g, of matter seen up to e. The front volume is coarse, so it only says how
 // the light and the depth divide: all of it before a surface is the whole picture, and a surface's edge leaves no line in the cloud.
@@ -148,7 +135,7 @@ void main() {
             // Matter that shines white is seen through such a cloud wherever its face is, and no darker than it is alone: the front volume knows no fire, and divided by it a burning ball stood
             // grey while the cloud before it gave way. A cloud that still lets nothing through hides it: white patches with the edge of this test stood on a whole ball. Over white is what is white hot (march.csh: HOTTER) and thin dust against the sun
             float blaze = smoothstep(0., .4, x.a) * smoothstep(1., 1.3, c.r / max(1. - c.a, 1e-3)) * (1. - c.a); vec3 whole = own;
-            own = a.rgb + x.a * (own - a.rgb); clouds = a.a - c.a; others = x.rgb * clouds; own += blaze * max(whole - own - (MODE.y == 1 ? pow(others, vec3(2.2)) : others), 0.); parted = true;
+            own = a.rgb + x.a * (own - a.rgb); clouds = a.a - c.a; others = x.rgb * clouds; own += blaze * max(whole - own - (MODE.y == 1 ? pow(others, vec3(2.2)) : others), 0.); float closed = ends(x.a); own = mix(own, whole, closed); others *= 1. - closed; clouds *= 1. - closed; parted = true;
         }
     }
     if (c.a < .999) for (int k = 1; k >= 0; k--) if (flame[k].a > .004) {       // the further first. What is behind a flame shows through it, and only what is before it hides it

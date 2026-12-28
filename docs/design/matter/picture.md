@@ -258,6 +258,9 @@ engine), when the player goes to another world or leaves, and when the engine is
   The front volume knows no fire: what of the picture is white hot (`blaze` in `composite.csh`) is seen through such a cloud wherever its face is, never dimmer than alone. Without
   it burning gas stood grey while the ball before it gave way to it. A cloud that lets nothing through yet hides it: gas that burns white in places stood on the
   whole ball as white pillars.
+  A cloud that hides all (the ball while it is white) asks for no division: rays end at its face (`face.glsl`, `ends`). Its fire stands there as the engine's gas too, a tenth smaller,
+  and the coarse volume could not say what of a ray came before it: smoke before the ball changed its strength at that fire's edge, and the camera's flare, which the matter's share dims,
+  lay only outside it: a disc within a disc.
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
