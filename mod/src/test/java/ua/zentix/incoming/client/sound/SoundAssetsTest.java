@@ -210,11 +210,15 @@ class SoundAssetsTest {
                 String name = s.getAsJsonObject().get("name").getAsString();
                 float[][] pcm = new float[1][];
                 int rate = Envelope.read(open("/assets/zentix_effects/sounds/" + name.substring("zentix_effects:".length()) + ".ogg"), pcm);
-                int half = rate / 2, windows = pcm[0].length / half, size = Integer.highestOneBit(2 * half - 1);
+                // sixteen samples in one: nothing above 1 kHz is asked
+                float[] x = new float[pcm[0].length / 16];
+                for (int i = 0; i < x.length * 16; i++) x[i / 16] += pcm[0][i] / 16;
+                rate /= 16;
+                int half = rate / 2, windows = x.length / half, size = Integer.highestOneBit(2 * half - 1);
                 double[][] level = new double[windows][bands.length];
                 for (int w = 0; w < windows; w++) {
                     double[] re = new double[size], im = new double[size];
-                    for (int i = 0; i < half; i++) re[i] = pcm[0][w * half + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / half));
+                    for (int i = 0; i < half; i++) re[i] = x[w * half + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / half));
                     EchoMix.fft(re, im, false);
                     for (int b = 0; b < bands.length; b++) {
                         double e = 0;
