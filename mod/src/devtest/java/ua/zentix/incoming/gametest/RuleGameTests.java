@@ -282,7 +282,7 @@ public final class RuleGameTests {
                 h.assertTrue(bomb.isRemoved(), "the bomb has not gone off");
                 h.assertTrue(struck[0], "strikes still running");
                 h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, overPlatform(h), d -> !d.lying()).isEmpty(), "debris still falling");
-                h.assertTrue(PowerGrid.get(level).downOutage(node.id(), level.getGameTime()).isEmpty(), "the substation was knocked out");
+                h.assertTrue(PowerGrid.get(level).downOutage(node.id(), ua.zentix.incoming.grid.Blackouts.now(level)).isEmpty(), "the substation was knocked out");
                 List<String> changed = changes(h, was);
                 h.assertTrue(changed.isEmpty(), changed.size() + " blocks changed, first " + changed.subList(0, Math.min(8, changed.size())));
                 held[0] = true;
@@ -317,7 +317,7 @@ public final class RuleGameTests {
             // the checks once (the cleanup below changes what they read), then the cleanup and its waits
             if (!held[0]) {
                 h.assertTrue(StrikeWorld.get(level).idle(), "strikes still running");
-                h.assertTrue(PowerGrid.get(level).downOutage(node.id(), level.getGameTime()).isPresent(), "the substation kept power");
+                h.assertTrue(PowerGrid.get(level).downOutage(node.id(), ua.zentix.incoming.grid.Blackouts.now(level)).isPresent(), "the substation kept power");
                 List<String> changed = changes(h, was);
                 h.assertTrue(changed.size() > 20, "only " + changed.size() + " blocks changed under rounds made with every rule on");
                 held[0] = true;

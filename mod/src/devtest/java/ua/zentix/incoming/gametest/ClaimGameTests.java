@@ -217,7 +217,7 @@ public final class ClaimGameTests {
         ClaimQuery q = new ClaimQuery(level, null, ModDamageTypes.source(level, ModDamageTypes.STRIKE, null, null), Vec3.atCenterOf(h.absolutePos(substation)));
         h.assertTrue(Claims.allows(level, q, h.absolutePos(substation.east())), "an unclaimed position was refused");
         h.assertTrue(handler.queries == 1, handler.queries + " claim queries reached the handler, expected 1");
-        h.assertTrue(PowerGrid.get(level).downOutage(node.id(), level.getGameTime()).isEmpty(), "the claim query knocked the substation out");
+        h.assertTrue(PowerGrid.get(level).downOutage(node.id(), ua.zentix.incoming.grid.Blackouts.now(level)).isEmpty(), "the claim query knocked the substation out");
         // far beyond anything loaded: refused unasked, still not loaded
         BlockPos far = h.absolutePos(substation).offset(1 << 20, 0, 1 << 20);
         h.assertTrue(level.getChunkSource().getChunkNow(far.getX() >> 4, far.getZ() >> 4) == null, "the far chunk is loaded");
