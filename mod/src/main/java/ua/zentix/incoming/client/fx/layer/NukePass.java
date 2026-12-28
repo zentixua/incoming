@@ -11,6 +11,8 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -243,7 +245,7 @@ public final class NukePass {
      */
     public static void hand(Matrix4f modelView, Matrix4f projection) {
         Frame f = forHand; ShaderInstance s = hand; forHand = null;
-        if (f == null || s == null) return;
+        if (f == null || s == null || Minecraft.getInstance().level == null) return;
         int unit = GlStateManager._getActiveTexture();
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         if (!targets.copied()) return;
@@ -252,7 +254,12 @@ public final class NukePass {
         RenderSystem.setShaderTexture(1, Minecraft.getInstance().getMainRenderTarget().getDepthTextureId()); RenderSystem.setShaderTexture(9, targets.copy);
         BallShadow.bind(s, blank());
         s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallBalls").set(f.balls); s.safeGetUniform("PallBallLight").set(f.ballLight);
-        s.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); s.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
+        // the light Minecraft drew the hand in: the eye's own cell
+        Minecraft mc = Minecraft.getInstance();
+        BlockPos eye = BlockPos.containing(mc.gameRenderer.getMainCamera().getPosition());
+        int lit = mc.gameRenderer.lightTexture().lightPixels.getPixelRGBA(mc.level.getBrightness(LightLayer.BLOCK, eye), mc.level.getBrightness(LightLayer.SKY, eye));
+        s.safeGetUniform("PallOpenSky").set(Math.max(.1f, (lit & 0xFF) / 255f), Math.max(.1f, (lit >> 8 & 0xFF) / 255f), Math.max(.1f, (lit >> 16 & 0xFF) / 255f));
+        s.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         s.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w);
         PallAir.bind(s, true);
         // the frame without its depth, which this pass reads

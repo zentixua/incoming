@@ -99,7 +99,7 @@ vec3 flames(sampler2D map, vec3 at, mat4 F, vec3 p, float dist, float pixel) {
 // Minecraft's own light on a white block's face at p, normal n, on screen: its light map at the sky and block light of the air before the face, smoothed over the four
 // nearest cells that are air, as the game smooths it. Past the window round the eye the open sky's
 vec3 faceLight(vec3 p, vec3 n) {
-    vec3 q = p - PallOpenAt.xyz + 0.5 * n, a = abs(n), u = vec3(1.0, 0.0, 0.0), v = vec3(0.0, 0.0, 1.0);
+    vec3 q = p - PallOpenAt.xyz + 0.45 * n, a = abs(n), u = vec3(1.0, 0.0, 0.0), v = vec3(0.0, 0.0, 1.0);
     if (PallOpenAt.w < 0.5 || any(lessThan(q, vec3(1.0))) || any(greaterThan(q, PALL_OPEN_SIZE - 1.0))) return PallOpenSky;
     if (a.x > max(a.y, a.z)) u = vec3(0.0, 1.0, 0.0);
     if (a.z > max(a.x, a.y)) v = vec3(0.0, 1.0, 0.0);
@@ -132,6 +132,9 @@ vec3 ballLitWorld(ivec2 full, vec3 p, vec3 n, float kept, vec3 added) {
         glass = texelFetch(FxGlass, full, 0);
         world = clamp((world - glass.rgb) / max(glass.a, 1.0 / 255.0), 0.0, 1.0);
     }
+    // brighter than that light allows (a shader pack's room, a lamp in the hand): the colour's hue is kept, not turned white
+    vec3 over = world / max(open, vec3(1e-3));
+    open *= mix(1.0, max(max(max(over.r, over.g), over.b), 1.0), BallShade.x * BallShade.y);
     // the world's own (daylight) light at the frame's one exposure; the ball's added light already is (§4.1)
     kept = pallDisplay(pallLinear(kept) * PallFlash.x);
     added.r *= ballGold(pallLinear3(world));
@@ -234,7 +237,7 @@ void main() {
         else shades = ballShades(full, size, p, n);
         vec3 added = ballGentle(ballLight(p, n, shades, flashOpening(nukeOpen(air)), BallShade.x * BallShade.y), PallFlash.w) * seen;
         if (dot(added, PALL_LUMA) > 1e-6) {
-            ballLit = ballLitWorld(full, p, n, 1.0, added);
+            ballLit = ballLitWorld(full, hand ? vec3(0.0) : p, n, 1.0, added);
             whole = true;
         }
         // water: its shadow is its own surface's (fx_nuke_shadow), and the ball stands in it
