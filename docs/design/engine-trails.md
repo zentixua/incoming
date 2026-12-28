@@ -151,7 +151,7 @@ trail is farther out no source found says. [P3] also gives the motor 20.45 kg of
 
 ## What changes a real trail
 
-- **Kind of propellant.** Metal in it gives solid white particles, "primary smoke", there in any weather; with little or no metal the
+- **Kind of propellant.** Metal in it gives solid white particles, "primary smoke", there in any weather; with little or no metal
   there is little or no primary smoke [P14], so the trail is nearly clear in dry air (inferred). Ours follows this.
 - **Damp and cold.** The exhaust of the common composite propellants also draws water out of the air, "secondary smoke"; "the visibility of secondary
   smoke is increased by decreasing temperature or by increasing relative humidity" [P14]. **Ours does not:** a booster's trail in
@@ -188,8 +188,7 @@ two at 5, 15 and 30 s for every solid motor; only right behind the ICBM's nozzle
 - **At 5, 15 and 30 s (est.):** start width D₀ plus steady growth, `D = D₀ + 4.3 m/s · (λ/λₛ)^⅓ · t`. 4.3 m/s is the measured growth of Shuttle and
   Titan IV trails at 18 km [P9]; λ is exhaust per metre of path; λₛ ≈ 16 kg/m is the Shuttle's (two boosters of 500 t over 123 s [P16] at
   ~500 m/s, est.). The cube root is how the size of a hot line of gas follows its heat per metre (the line thermal in
-  `TrailModel.java:42`). 
-  D₀ is taken where the flame has ended, farther back than the measured frames, so it is larger than the widths
+  `TrailModel.java:42`). D₀ is taken where the flame has ended, farther back than the measured frames, so it is larger than the widths
   measured beside the nozzle.
 
   | | λ, kg/m | Growth, m/s | D₀, m |
