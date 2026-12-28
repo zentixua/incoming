@@ -16,6 +16,10 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.system.MemoryUtil;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.sodium.BulkQuads;
+import ua.zentix.scene.view.ShaderPack;
 
 import java.util.Arrays;
 import java.util.List;
@@ -30,10 +34,16 @@ import java.util.function.ToIntFunction;
  * each vertex through {@code MemoryStack} and allocates vectors for it). Uses entity render-type buffer, so world
  * light, glowing outline, Iris and its shadow pass work as for any entity.
  */
-final class QuadMesh {
+public final class QuadMesh {
     /** x y z, u v, normal x y z. */
     private static final int STRIDE = 8;
     private static final int WHITE = 0xFFFFFF;
+    /** {@link DefaultVertexFormat#NEW_ENTITY}: position, colour, texture, overlay, light, normal. */
+    public static final int VERTEX_BYTES = 36, QUAD_BYTES = 4 * VERTEX_BYTES;
+    private static final int NORMAL_AT = 32;
+
+    /** Until Sodium turns out to be another one than this was built for. */
+    private static boolean bulk = true;
 
     private final float[] vertices;
     /** Baked vertex light (packed as world light), or {@code null} if absent on all vertices. */
@@ -89,6 +99,67 @@ final class QuadMesh {
             int c = tint == null ? color : FastColor.ARGB32.multiply(color, 0xFF000000 | tint[k]);
             vc.addVertex(p.x, p.y, p.z, c, v[i + 3], v[i + 4], overlay, l, n.x, n.y, n.z);
         }
+    }
+
+    /** Faces. */
+    public int quads() {
+        return vertices.length / (4 * STRIDE);
+    }
+
+    /**
+     * {@link #draw} into the buffer of {@link WeaponModels#SOLID}, where nothing but this writes. Under a shader pack all at once, through Sodium's
+     * interface for mods ({@code client.sodium.BulkQuads}), as Sodium draws the game's own models: vertex by vertex Iris leaves the game's fast way and works
+     * out every face through four calls a vertex, which made a raid's bodies a third of the render thread's Java time. Without a pack the game's way is as fast.
+     * A bulk write must not follow single vertices in one buffer: Iris counts those by fours and would lose count.
+     */
+    void drawAlone(PoseStack.Pose pose, VertexConsumer vc, int color, int light, int overlay) {
+        if (bulk && ShaderPack.on()) {
+            try {
+                if (BulkQuads.draw(this, pose, vc, color, light, overlay)) return;
+            } catch (LinkageError e) {
+                bulk = false;
+                Incoming.LOG.warn("Sodium is not the one this was built for: models are written vertex by vertex", e);
+            }
+        }
+        draw(pose, vc, color, light, overlay);
+    }
+
+    /**
+     * {@code count} faces from {@code first} on as {@link DefaultVertexFormat#NEW_ENTITY} at the native address {@code to}, {@link #QUAD_BYTES} each: the same
+     * bytes as {@link #draw} makes, but for the normal. Every vertex takes its face's, by the steps of Iris, which puts it over the given ones when a
+     * face comes vertex by vertex ({@code MixinBufferBuilder.fillExtendedData}) and not in a bulk write: the light on a body stays as it was.
+     */
+    public void write(long to, int first, int count, PoseStack.Pose pose, int color, int light, int overlay) {
+        Matrix4f m = pose.pose();
+        Vector3f p = new Vector3f(), n = new Vector3f();
+        float[] v = vertices;
+        int plain = FastColor.ABGR32.fromArgb32(color);
+        for (int k = 4 * first, end = k + 4 * count, i = k * STRIDE; k < end; k++, i += STRIDE, to += VERTEX_BYTES) {
+            m.transformPosition(v[i], v[i + 1], v[i + 2], p);
+            MemoryUtil.memPutFloat(to, p.x);
+            MemoryUtil.memPutFloat(to + 4, p.y);
+            MemoryUtil.memPutFloat(to + 8, p.z);
+            MemoryUtil.memPutInt(to + 12, tint == null ? plain : FastColor.ABGR32.fromArgb32(FastColor.ARGB32.multiply(color, 0xFF000000 | tint[k])));
+            MemoryUtil.memPutFloat(to + 16, v[i + 3]);
+            MemoryUtil.memPutFloat(to + 20, v[i + 4]);
+            MemoryUtil.memPutInt(to + 24, overlay);
+            MemoryUtil.memPutInt(to + 28, bakedLight == null ? light : brighter(light, bakedLight[k]));
+            if ((k & 3) == 3) {
+                int face = faceNormal(to - 3 * VERTEX_BYTES, n);
+                for (int back = 0; back < 4; back++) MemoryUtil.memPutInt(to - back * VERTEX_BYTES + NORMAL_AT, face);
+            }
+        }
+    }
+
+    /** Across the diagonals of the face written at {@code a}, as three signed bytes; of a face without area: 0. */
+    private static int faceNormal(long a, Vector3f n) {
+        long b = a + VERTEX_BYTES, c = b + VERTEX_BYTES, d = c + VERTEX_BYTES;
+        float x0 = MemoryUtil.memGetFloat(c) - MemoryUtil.memGetFloat(a), y0 = MemoryUtil.memGetFloat(c + 4) - MemoryUtil.memGetFloat(a + 4),
+                z0 = MemoryUtil.memGetFloat(c + 8) - MemoryUtil.memGetFloat(a + 8);
+        float x1 = MemoryUtil.memGetFloat(d) - MemoryUtil.memGetFloat(b), y1 = MemoryUtil.memGetFloat(d + 4) - MemoryUtil.memGetFloat(b + 4),
+                z1 = MemoryUtil.memGetFloat(d + 8) - MemoryUtil.memGetFloat(b + 8);
+        n.set(y0 * z1 - z0 * y1, z0 * x1 - x0 * z1, x0 * y1 - y0 * x1).normalize();
+        return (int) (n.x * 127) & 0xFF | ((int) (n.y * 127) & 0xFF) << 8 | ((int) (n.z * 127) & 0xFF) << 16;
     }
 
     /**

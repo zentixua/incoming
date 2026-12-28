@@ -1,4 +1,4 @@
-#version 330
+#version 150
 
 // World distance behind pixel along view axis (scene/view/SceneDepth): nearer of Minecraft depth and LOD-mod depth,
 // Distant Horizons or Voxy (Sampler1, LodDepth); sky is 1e9. With see-through surfaces (SeeThrough): the
@@ -32,9 +32,11 @@ uniform vec4 CloudAt;
 const float PINNED = 1.0 - 2.0 / 16777215.0;
 
 // r: the distance that hides the layer; g: to the nearest surface, see-through or not (the world's where there is none)
-layout(location = 0) out vec4 fragColor;
+// one array: two outputs with numbers of their own need OpenGL 3.3, the game 3.2
+out vec4 fragData[2];
+#define fragColor fragData[0]
 // the first of them behind a flame
-layout(location = 1) out float bare;
+#define bare fragData[1].r
 
 float along(mat4 inverseProjection, vec2 ndc, float z) {
     vec4 view = inverseProjection * vec4(ndc, z, 1.0);
