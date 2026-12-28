@@ -25,7 +25,7 @@ public final class PackAir {
     /** The switch. */
     public static boolean on = !"false".equals(System.getProperty("zentix.pack_air"));
 
-    private static final int W = 160, H = 90, SLOTS = 3;
+    private static final int W = 96, H = 54, SLOTS = 3;
     private static final long APART = 60_000_000;
     private static final FarAir AIR = new FarAir();
     private static final Matrix4f[] RAYS = {new Matrix4f(), new Matrix4f(), new Matrix4f()};
@@ -114,7 +114,7 @@ public final class PackAir {
             AIR.add(d.x, d.y, d.z, far, LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255], far > 1e6 ? 0 : far * (own[0] * Sight.along(d.y * far * own[3]) + own[1] + own[2]));
         }
         AIR.end(light, seconds);
-        if (TELL && now - told > 2_000_000_000L) { told = now; Base.LOG.info("Far air under a shader pack: {}", AIR.describe()); }
+        if (TELL && now - told > 2_000_000_000L) { told = now; Base.LOG.info("Far air under a shader pack: {}; {} us", AIR.describe(), (System.nanoTime() - now) / 1000); }
     }
 
     /**
