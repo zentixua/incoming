@@ -70,14 +70,20 @@
   },
   "fx_nuke_ball": {
    "code_vert": 476,
-   "code_frag": 40564,
-   "memory_mb": 77,
+   "code_frag": 14920,
+   "memory_mb": 63,
    "scratch": 0
   },
   "fx_probe": {
    "code_vert": 984,
    "code_frag": 5700,
    "memory_mb": 62,
+   "scratch": 0
+  },
+  "fx_rings": {
+   "code_vert": 476,
+   "code_frag": 19568,
+   "memory_mb": 73,
    "scratch": 0
   },
   "fx_water": {
