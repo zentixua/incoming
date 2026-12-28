@@ -11,8 +11,8 @@ import ua.zentix.incoming.Atmosphere.Length;
  * lids stay longest. Everything is over just before the wave, which is the strongest event of the scene.
  */
 public final class SceneClock {
-    /** Reveal as a share of the time the ball takes to roll up ({@code MushroomModel.rollUpSeconds}), 4.3 s at 15 kt: the ball is whole to about .37 of it and gone by .8. */
-    static final double REVEAL = .35;
+    /** Reveal as a share of the time the ball takes to roll up ({@code MushroomModel.rollUpSeconds}), 4.1 s at 15 kt: the ball is whole to about .37 of it, so the arm has let it free while it still is, and gone by .8. */
+    static final double REVEAL = .32;
     /** No later than this however great the yield, s: nobody hides for longer. */
     static final double REVEAL_MOST = 7;
     /** Reveal of a reflex alone, s. */
@@ -21,8 +21,12 @@ public final class SceneClock {
     static final double REVEAL_BY_WAVE = .4;
     /** The hush, s, and its largest share of the way to the wave. */
     static final double HUSH = 3, HUSH_SHARE = .25;
-    /** The roar rises this long, s, and is over this long after that however late the wave. */
-    static final double RISE = 1.5, ROAR = 20;
+    /** Hearing and the roar run ahead of the first sight, s, and the roar is whole so soon after it: the ear is led to the ball, and both are there at once. */
+    static final double LEAD = .9, WHOLE_AFTER = .4;
+    /** The arm and the lids free the view from just before the first sight, s, for so long after it. */
+    static final double FREES = .15, FREE = .65;
+    /** The roar is over this long after it was whole however late the wave, s. */
+    static final double ROAR = 20;
     /** Light at the eye ({@code strength}) from which a person reacts at all, and from which wholly. */
     static final double FELT = .05, WHOLE = .6;
     /** What is left of a flash that is wholly expected. */
@@ -86,24 +90,28 @@ public final class SceneClock {
         double r = reveal(wave, rollUp, fresh, on);
         // over just before the wave
         double end = wave - Math.min(.15, .1 * wave), before = 1 - smooth(end - Math.min(.5, .25 * wave), end, t);
-        double sink = Math.min(1, .4 * (wave - r));
+        double sink = Math.min(1, .4 * (wave - r)), k = Math.min(1, r / 4), from = r - FREES * k, free = r + Math.min(FREE, .4 * (wave - r));
 
         double shut = smooth(.03, .11, t), eyes = switch (on.eyes) {
             case OFF -> 0;
             case SHORT -> shut * (1 - smooth(.25, .5, t));
-            case LONG -> shut * (1 - .5 * smooth(Math.min(1, .6 * r), Math.min(1.6, r), t) - .5 * smooth(r, r + sink, t));
+            case LONG -> shut * (1 - .5 * smooth(Math.min(1, .6 * r), Math.min(1.6, r), t) - .5 * smooth(from, free, t));
         } * smooth(.1, .6, wave);
 
-        double lowered = on.hand == Length.LONG ? r : Math.min(r, REFLEX);
-        double arm = on.hand == Length.OFF ? 0 : smooth(.12, .4, t) * (1 - smooth(lowered, lowered + sink, t)) * smooth(.8, 2.5, wave);
+        double reflex = Math.min(r, REFLEX);
+        double arm = switch (on.hand) {
+            case OFF -> 0;
+            case SHORT -> 1 - smooth(reflex, reflex + sink, t);
+            case LONG -> 1 - smooth(from, free, t);
+        } * smooth(.12, .4, t) * smooth(.8, 2.5, wave);
 
-        double cut = on.deafness ? smooth(.03, .25, t) * (1 - smooth(r, r + sink, t)) * smooth(1, 3, wave) : 0;
+        double cut = on.deafness ? smooth(.03, .25, t) * (1 - smooth(r - LEAD * k, r + WHOLE_AFTER * k, t)) * smooth(1, 3, wave) : 0;
 
         double roar = 0, hush = 0;
         if (on.roar) {
             double quiet = Math.min(HUSH, HUSH_SHARE * wave), over = wave - quiet;
-            double full = r + Math.min(RISE, .4 * (over - r)), gone = Math.min(over, full + ROAR);
-            roar = smooth(r, full, t) * (1 - smooth(full + .25 * (gone - full), gone, t)) * smooth(2, 5, wave);
+            double full = r + WHOLE_AFTER * k, gone = Math.min(over, full + ROAR);
+            roar = smooth(r - LEAD * k, full, t) * (1 - smooth(full + .25 * (gone - full), gone, t)) * smooth(2, 5, wave);
             hush = smooth(over - .35 * quiet, over, t) * (1 - smooth(wave - .1, wave, t)) * smooth(2.5, 6, wave);
         }
         return new Weights(power * (1 - smooth(end, wave, t)), power * eyes * before, power * arm * before, power * cut * before, power * roar, power * hush, r);

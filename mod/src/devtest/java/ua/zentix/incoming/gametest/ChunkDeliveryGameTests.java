@@ -243,7 +243,7 @@ public final class ChunkDeliveryGameTests {
     @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_delivery_unseen_camera", skyAccess = true, manualOnly = true)
     public static void nothingWaitsForTheCameraOfAWeapon(GameTestHelper h) {
         unseen(h, r -> r.player.setData(ua.zentix.incoming.registry.ModAttachments.CAMERA_LINK, java.util.Optional.of(
-                new ua.zentix.incoming.strike.CameraLink(UUID.randomUUID(), new Vec3(1, 0, 0), h.getLevel().getGameTime() + 200))), true);
+                new ua.zentix.incoming.strike.CameraLink(UUID.randomUUID(), new Vec3(1, 0, 0), h.getLevel().getGameTime() + 200, 0))), true);
     }
 
     /** 16 chunks written at once behind two viewers, the first of whom does {@code first}. */

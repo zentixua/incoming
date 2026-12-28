@@ -37,18 +37,25 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
     @Override
     public void correct(CommentedConfig config) {
         IncomingConfig.Client.EffectsQuality old = quality(config.get(OLD_QUALITY));
-        if (!config.contains(QUALITY) && old != null) config.set(QUALITY, old.name());
+        if (!config.contains(QUALITY) && old != null) {
+            config.set(QUALITY, old.name());
+            ConfigMigration.tell(OLD_QUALITY, old, QUALITY, old);
+        }
         IncomingConfig.Client.Glow bloom = parse(IncomingConfig.Client.Glow.class, config.get(OLD_BLOOM));
         if (!config.contains(GLOW) && bloom != null && bloom != IncomingConfig.Client.Glow.AUTO) {
             IncomingConfig.Client.EffectsQuality now = quality(config.get(QUALITY));
             if (bloom != IncomingConfig.Client.Glow.of(now != null ? now : IncomingConfig.CLIENT.effectsQuality.getDefault())) {
                 config.set(GLOW, bloom.name());
+                ConfigMigration.tell(OLD_BLOOM, bloom, GLOW, bloom);
             }
         }
-        config.remove(OLD_QUALITY);
-        config.remove(OLD_BLOOM);
+        // what was not moved is said: a glow that AUTO gives as well, a value no build wrote
+        for (String key : new String[]{OLD_QUALITY, OLD_BLOOM}) if (config.contains(key)) {
+            Object was = config.remove(key);
+            Incoming.LOG.info("Setting {} = {} of an older version left the file; {} and {} stand in its place", key, was, QUALITY, GLOW);
+        }
         IncomingConfig.CLIENT.style.complete(config);
-        delegate.correct(config);
+        correctRest(config);
         IncomingConfig.CLIENT.style.name(config);
     }
 

@@ -67,8 +67,12 @@ class SceneClockTest {
         assertTrue(at(.5, 15, 15, 1, CINEMA).cutOff() > .95);
         assertEquals(.5, at(3, 15, 15, 1, CINEMA).eyesShut(), .05);
         assertTrue(at(3, 15, 15, 1, CINEMA).armUp() > .95);
-        assertEquals(0, at(r, 15, 15, 1, CINEMA).roar(), 1e-9);
-        assertTrue(at(r + 1.6, 15, 15, 1, CINEMA).roar() > .95);
+        // the ear is led to the ball: silent a second before the first sight, most of the roar at it, all of it half a second on, when the arm is all but down
+        assertEquals(0, at(r - 1, 15, 15, 1, CINEMA).roar(), 1e-9);
+        assertTrue(at(r, 15, 15, 1, CINEMA).roar() > .7 && at(r, 15, 15, 1, CINEMA).cutOff() < .3);
+        assertTrue(at(r, 15, 15, 1, CINEMA).armUp() > .85 && at(r + .5, 15, 15, 1, CINEMA).armUp() < .15);
+        assertTrue(at(r + .5, 15, 15, 1, CINEMA).roar() > .95);
+        for (double kt : new double[]{15, 100, 1000}) assertTrue(at(2, 40, kt, 1, CINEMA).reveal() + .65 < .38 * roll(kt), kt + " kt: the ball is whole when the view is free");
         assertTrue(at(13.5, 15, 15, 1, CINEMA).hush() > .95);
         assertTrue(at(13.5, 15, 15, 1, CINEMA).roar() < .02);
         // life: a reflex, the ball almost at once, no device of film
@@ -84,11 +88,11 @@ class SceneClockTest {
         for (double kt : YIELDS) for (double wave : new double[]{4, 12, 30, 90}) {
             String here = kt + " kt, wave " + wave + " s"; double r = at(1, wave, kt, 1, CINEMA).reveal();
             assertTrue(r <= .4 * wave + 1e-9 && r < .8 * roll(kt), here + ": revealed at " + r + " s, the ball gone by " + .8 * roll(kt));
-            Weights before = at(r - .01, wave, kt, 1, CINEMA), after = at(r + .3, wave, kt, 1, CINEMA);
-            assertTrue(after.armUp() < before.armUp() && after.cutOff() < before.cutOff() && after.roar() > 0, here);
+            Weights before = at(r - 1, wave, kt, 1, CINEMA), at = at(r, wave, kt, 1, CINEMA), after = at(r + .3, wave, kt, 1, CINEMA);
+            assertTrue(after.armUp() < at.armUp() && after.cutOff() < at.cutOff() && at.cutOff() < .5 * Math.max(before.cutOff(), .1) && at.roar() > 0, here);
             assertEquals(0, before.roar(), 1e-9, here);
             double[] roar = span(Weights::roar, .05, wave, kt, CINEMA), hush = span(Weights::hush, .05, wave, kt, CINEMA);
-            assertTrue(span(Weights::eyesShut, .05, wave, kt, CINEMA)[0] < r && r < roar[0], here);
+            assertTrue(span(Weights::eyesShut, .05, wave, kt, CINEMA)[0] < roar[0] && roar[0] < r && roar[1] > r, here);
             if (!Double.isNaN(hush[0])) assertTrue(roar[1] < hush[0] + 1 && hush[1] < wave, here);
         }
     }

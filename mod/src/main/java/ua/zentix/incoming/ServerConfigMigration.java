@@ -46,14 +46,24 @@ public record ServerConfigMigration(ModConfigSpec delegate) implements IConfigSp
     @Override
     public void correct(CommentedConfig config) {
         Object old = config.get(OLD);
-        if (!config.contains(CURRENT) && old instanceof Boolean) config.set(CURRENT, old);
-        if (!config.contains(RESTORE) && config.get(OLD_RESTORE) instanceof Number minutes) {
-            config.set(RESTORE, minutes.doubleValue() * 1200 / 1000);
+        if (!config.contains(CURRENT) && old instanceof Boolean) {
+            config.set(CURRENT, old);
+            config.remove(OLD);
+            ConfigMigration.tell(OLD, old, CURRENT, old);
         }
-        if (oldWaveDefault(config)) config.set(WAVE, IncomingConfig.GAME_WAVE_SPEED);
+        if (!config.contains(RESTORE) && config.get(OLD_RESTORE) instanceof Number minutes) {
+            double hours = minutes.doubleValue() * 1200 / 1000;
+            config.set(RESTORE, hours);
+            config.remove(OLD_RESTORE);
+            ConfigMigration.tell(OLD_RESTORE, minutes, RESTORE, hours);
+        }
+        if (oldWaveDefault(config)) {
+            ConfigMigration.tell(WAVE, config.get(WAVE), WAVE, IncomingConfig.GAME_WAVE_SPEED);
+            config.set(WAVE, IncomingConfig.GAME_WAVE_SPEED);
+        }
         // named after the switches it governs: those a world had before it, and those set by hand in the file, stay
         IncomingConfig.SERVER.leaves.complete(config);
-        delegate.correct(config);
+        correctRest(config);
         IncomingConfig.SERVER.leaves.name(config);
     }
 

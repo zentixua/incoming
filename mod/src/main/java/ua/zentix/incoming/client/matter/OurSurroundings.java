@@ -7,6 +7,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.far.ClientStrikeClouds;
@@ -54,12 +56,19 @@ final class OurSurroundings extends OurLand implements Surroundings {
     @Override public boolean tells() { return DIAG; }
     @Override public boolean waits() { return ClientStrikeClouds.waits(); }
 
+    /** Why the engine went off; null: it did not. */
+    static @Nullable Failure off;
+
     /** One line for the player. */
     @Override
     public void off(Failure why) {
+        off = why;
         MatterGame.reset();
+        Minecraft.getInstance().gui.getChat().addMessage(said(why).withStyle(ChatFormatting.YELLOW));
+    }
+
+    static MutableComponent said(Failure why) {
         String line = switch (why) { case NO_GL -> "no_gl"; case STALLED -> "gpu_off"; case BROKEN -> "failed"; };
-        Component what = Component.translatable("incoming.matter.what");
-        Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("incoming.matter." + line, what).withStyle(ChatFormatting.YELLOW));
+        return Component.translatable("incoming.matter." + line, Component.translatable("incoming.matter.what"));
     }
 }

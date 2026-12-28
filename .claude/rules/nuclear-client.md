@@ -14,7 +14,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   column), `GroundWave.nuclear`, `NuclearHaze` (smoke of the fires, columns, whirls), `MatterGame.breach`; aged by
   `ClientNuclear.age`. A detonation still shown that the server's list no longer has (`/incoming clear`): `MatterGame.again` makes the air
   anew without it. Nothing else draws them; at OFF only the cloud is (`Matter.keep`, LOW detail). The engine turns itself off without OpenGL 4.3 or after a
-  stalled frame (`OurSurroundings.off` tells the player): there is no other drawing to fall back to.
+  stalled frame (`OurSurroundings.off` tells the player): there is no other drawing to fall back to. The ball then gives way to nothing
+  and goes out as it rolls up, with the light it casts (`NukeBall.left`).
 - The cloud is given causes, never a shape: the lift that a cloud of the measured size needs, its soil, NO₂ and drops
   (`MushroomModel`, `CloudModel`). A wrong cap or stem is a wrong cause, or the engine's flow: look for it in the lab
   (`strikeLab` `LabMushroom`, `LabStorm`) at life size, prove the cure in the game.
@@ -149,7 +150,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 ## The flash's scene: one moment, one clock (`NukeMoment`, `moment/`)
 - Every effect of a flash (lids, arm, deafness, roar, haze, mobs' answer on the client) reads `NukeMoment`, never a time or a distance of its own:
   - `weights()`: `Weights` now, 0..1 and without jumps: `eyesShut` (.5 half open), `armUp`, `cutOff`, `roar`, `hush`, `power` (how strongly the flash took the person: scales
-    a one-shot); `reveal`: s from the flash to the first sight of the ball, the one instant the arm sinks, hearing returns and the roar rises. No scene: `Weights.QUIET`.
+    a one-shot); `reveal`: s from the flash to the first sight of the ball, hearing and the roar swell towards it from .9 s before, the arm and the lids free the view at it. No scene: `Weights.QUIET`.
   - `lead()`: `Moment` of the flash that leads (null: none), `all()` each: age, light at the eye, the ball's place in the world and on screen, `untilWave` (foretold), `met`.
 - `SceneClock` is the law, pure: a new phase or number goes there and into `SceneClockTest`. A near wave drops hush, roar, deafness, arm, in that order; all is 0 at the wave,
   which `FrontMeeting` judges. A second flash is weaker for minutes; a salvo is one row.
