@@ -183,7 +183,7 @@
   "incoming.config.screen_effects": "Concussion on screen",
   "incoming.config.screen_effects.tooltip": "How strongly a blast wave that stuns you blurs, greys and darkens the picture for one to three seconds; 0 — off. Also scaled by the vanilla Distortion Effects option.",
   "incoming.config.hud": "Show strikes in flight",
-  "incoming.config.hud.tooltip": "Your projectiles in flight with phase and time to impact, top right, and marks over them in the world.",
+  "incoming.config.hud.tooltip": "Your projectiles in flight with phase and time to impact, top left, and marks over them in the world.",
   "incoming.config.zoom": "Binocular zoom",
   "incoming.config.zoom.tooltip": "Magnification when you hold RMB with the designator.",
   "subtitles.incoming.drone": "Shahed buzzes",
