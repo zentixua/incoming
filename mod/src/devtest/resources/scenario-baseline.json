@@ -328,6 +328,150 @@
       "z": -3498.99,
       "hash": "1e7feffd1a26a40f"
     },
+    "kh_101_far.mob.hill.0": {
+      "end": "blast",
+      "tick": 309,
+      "x": -4.07,
+      "y": 0.45,
+      "z": 3.1,
+      "hash": "24f8e991d74ab531"
+    },
+    "kh_101_far.mob.none.0": {
+      "end": "blast",
+      "tick": 431,
+      "x": -1.37,
+      "y": 0.45,
+      "z": 3.36,
+      "hash": "8125cd2f705a32bb"
+    },
+    "kh_101_far.mob.quarry.0": {
+      "end": "blast",
+      "tick": 251,
+      "x": -6.55,
+      "y": 0.45,
+      "z": -11.24,
+      "hash": "b85ec5169d5ca485"
+    },
+    "kh_101_far.mob.retarget.0": {
+      "end": "blast",
+      "tick": 409,
+      "x": 126.82,
+      "y": 0.0,
+      "z": -96.79,
+      "hash": "5975096dae1d4827"
+    },
+    "kh_101_far.mob.target_gone.0": {
+      "end": "blast",
+      "tick": 216,
+      "x": -16.77,
+      "y": 0.45,
+      "z": -6.69,
+      "hash": "b5a8ad2d76f94bb2"
+    },
+    "kh_101_far.mob.teleport_far.0": {
+      "end": "blast",
+      "tick": 484,
+      "x": 5.28,
+      "y": 0.45,
+      "z": 1.2,
+      "hash": "089743b4fa103e89"
+    },
+    "kh_101_far.mob.teleport_near.0": {
+      "end": "blast",
+      "tick": 417,
+      "x": -271.54,
+      "y": 0.45,
+      "z": 120.09,
+      "hash": "a6997c71fdad58a4"
+    },
+    "kh_101_far.player.none.0": {
+      "end": "blast",
+      "tick": 217,
+      "x": -35.39,
+      "y": 0.05,
+      "z": -44.29,
+      "hash": "d0a9bef336541281"
+    },
+    "kh_101_far.player.retarget.0": {
+      "end": "blast",
+      "tick": 379,
+      "x": 43.47,
+      "y": 0.0,
+      "z": -124.84,
+      "hash": "a4fb2f02d1a66396"
+    },
+    "kh_101_far.player.target_gone.0": {
+      "end": "blast",
+      "tick": 455,
+      "x": -26.51,
+      "y": 35.39,
+      "z": -37.87,
+      "hash": "a47b5bd495c03df5"
+    },
+    "kh_101_far.player.teleport_far.0": {
+      "end": "blast",
+      "tick": 434,
+      "x": 43.62,
+      "y": 24.68,
+      "z": 23.5,
+      "hash": "327086326d96adf1"
+    },
+    "kh_101_far.player.teleport_near.0": {
+      "end": "blast",
+      "tick": 758,
+      "x": 147.46,
+      "y": 21.13,
+      "z": 305.9,
+      "hash": "44223a065f924243"
+    },
+    "kh_101_far.point.beside.0": {
+      "end": "blast",
+      "tick": 1176,
+      "x": -43.81,
+      "y": 0.0,
+      "z": -119.05,
+      "hash": "a1aa6f6ed2bb5232"
+    },
+    "kh_101_far.point.hill.0": {
+      "end": "blast",
+      "tick": 320,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "8d866294737a1734"
+    },
+    "kh_101_far.point.none.0": {
+      "end": "blast",
+      "tick": 412,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "ddd56729bd2ee507"
+    },
+    "kh_101_far.point.quarry.0": {
+      "end": "blast",
+      "tick": 400,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "c4f4bdb01f59c14b"
+    },
+    "kh_101_far.point.retarget.0": {
+      "end": "blast",
+      "tick": 375,
+      "x": -117.25,
+      "y": 0.0,
+      "z": 336.5,
+      "hash": "2c2675163c7d2125"
+    },
+    "kh_101_far.point.waypoints.0": {
+      "end": "blast",
+      "tick": 343,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "618c319a431fd9ae"
+    },
     "loiter_far.mob.hill.0": {
       "end": "blast",
       "tick": 868,
@@ -998,23 +1142,23 @@
       "x": -11.43,
       "y": 0.0,
       "z": 315.75,
-      "hash": "56e363cb9e68f19e"
+      "hash": "d37f2c102ed071c2"
     },
     "shahed_238_far.mob.target_gone.0": {
       "end": "blast",
       "tick": 343,
-      "x": 2.97,
+      "x": 3.01,
       "y": 0.45,
-      "z": -4.27,
-      "hash": "8f5f7ad471a6147c"
+      "z": -4.33,
+      "hash": "9f0c4519c2ba47c2"
     },
     "shahed_238_far.mob.teleport_far.0": {
       "end": "blast",
       "tick": 344,
-      "x": -3.49,
+      "x": -3.37,
       "y": 0.45,
-      "z": -5.45,
-      "hash": "9900fca95a3dd3f7"
+      "z": -5.25,
+      "hash": "627722e8c8ccc99c"
     },
     "shahed_238_far.mob.teleport_near.0": {
       "end": "blast",
@@ -1022,7 +1166,7 @@
       "x": 242.05,
       "y": 0.45,
       "z": -169.25,
-      "hash": "b431c74089f64d76"
+      "hash": "4888d8bf889031f9"
     },
     "shahed_238_far.player.none.0": {
       "end": "blast",
@@ -1034,27 +1178,27 @@
     },
     "shahed_238_far.player.retarget.0": {
       "end": "blast",
-      "tick": 275,
+      "tick": 274,
       "x": -206.61,
       "y": 0.0,
       "z": -4.47,
-      "hash": "ce80affaa5318746"
+      "hash": "dd990bf47db01305"
     },
     "shahed_238_far.player.target_gone.0": {
       "end": "blast",
       "tick": 240,
-      "x": -6.3,
+      "x": -4.6,
       "y": 34.12,
-      "z": 56.54,
-      "hash": "871c3758364d7953"
+      "z": 56.71,
+      "hash": "a4f875090fcc6af6"
     },
     "shahed_238_far.player.teleport_far.0": {
       "end": "blast",
       "tick": 503,
-      "x": -19.25,
+      "x": -19.57,
       "y": 14.48,
-      "z": -7.03,
-      "hash": "659d4d2bbcafba89"
+      "z": -6.08,
+      "hash": "1f610c408e1cd513"
     },
     "shahed_238_far.player.teleport_near.0": {
       "end": "blast",
@@ -1062,15 +1206,15 @@
       "x": -247.68,
       "y": 35.75,
       "z": -201.03,
-      "hash": "e457dd931a8fc50b"
+      "hash": "4cdd46968b97fcec"
     },
     "shahed_238_far.point.beside.0": {
       "end": "blast",
-      "tick": 522,
+      "tick": 965,
       "x": 7.36,
       "y": 0.0,
       "z": -125.21,
-      "hash": "26959a3a73c9d9e3"
+      "hash": "d59e53fa61c85ae9"
     },
     "shahed_238_far.point.hill.0": {
       "end": "blast",
@@ -1102,7 +1246,7 @@
       "x": 83.05,
       "y": 0.0,
       "z": -81.68,
-      "hash": "90f2f2fc8b855c0f"
+      "hash": "db5e26c807fbc87a"
     },
     "shahed_238_far.point.waypoints.0": {
       "end": "blast",
@@ -1114,147 +1258,147 @@
     },
     "shahed_238_rail.mob.hill.0": {
       "end": "blast",
-      "tick": 571,
-      "x": -1.48,
+      "tick": 579,
+      "x": -2.73,
       "y": 0.45,
-      "z": -1.85,
-      "hash": "0531665c440ee200"
+      "z": -3.41,
+      "hash": "2d6f91dc3b264dbf"
     },
     "shahed_238_rail.mob.none.0": {
       "end": "blast",
-      "tick": 597,
-      "x": 2.55,
+      "tick": 602,
+      "x": 3.74,
       "y": 0.45,
-      "z": -0.29,
-      "hash": "dce88645835023e3"
+      "z": -0.43,
+      "hash": "163337d53a95d57c"
     },
     "shahed_238_rail.mob.quarry.0": {
       "end": "blast",
-      "tick": 637,
-      "x": -3.25,
+      "tick": 636,
+      "x": -3.18,
       "y": 0.45,
-      "z": -10.48,
-      "hash": "597e9f662c9f8d9e"
+      "z": -10.25,
+      "hash": "7aa24de8b81217eb"
     },
     "shahed_238_rail.mob.retarget.0": {
       "end": "blast",
-      "tick": 624,
+      "tick": 626,
       "x": 120.31,
       "y": 0.0,
       "z": 113.92,
-      "hash": "fd52c4f05cfd98fb"
+      "hash": "4bf4ff25935e50e2"
     },
     "shahed_238_rail.mob.target_gone.0": {
       "end": "blast",
-      "tick": 562,
+      "tick": 568,
       "x": 0.0,
       "y": 0.45,
-      "z": 3.74,
-      "hash": "6faf255e6fbc185e"
+      "z": 16.1,
+      "hash": "65cc112181e526a7"
     },
     "shahed_238_rail.mob.teleport_far.0": {
       "end": "blast",
-      "tick": 678,
-      "x": -2.79,
+      "tick": 675,
+      "x": -3.18,
       "y": 0.45,
-      "z": -4.12,
-      "hash": "8da6c56c6bdcde79"
+      "z": -4.69,
+      "hash": "7de3b8d6126f5fd7"
     },
     "shahed_238_rail.mob.teleport_near.0": {
       "end": "blast",
-      "tick": 591,
-      "x": -166.47,
+      "tick": 593,
+      "x": -166.9,
       "y": 0.45,
-      "z": 251.47,
-      "hash": "91ffe4d93e24ca31"
+      "z": 251.68,
+      "hash": "4f55a699b137478c"
     },
     "shahed_238_rail.player.none.0": {
       "end": "blast",
-      "tick": 738,
-      "x": 17.86,
+      "tick": 739,
+      "x": 17.28,
       "y": 27.4,
-      "z": 16.11,
-      "hash": "e324440efd0e0e30"
+      "z": 16.72,
+      "hash": "60165e49be18d338"
     },
     "shahed_238_rail.player.retarget.0": {
       "end": "blast",
-      "tick": 559,
+      "tick": 554,
       "x": -373.55,
       "y": 0.0,
       "z": -39.67,
-      "hash": "c947c0971f27c8e7"
+      "hash": "dbfb4daa1c1f29af"
     },
     "shahed_238_rail.player.target_gone.0": {
       "end": "blast",
-      "tick": 589,
-      "x": 16.04,
+      "tick": 590,
+      "x": 14.14,
       "y": 26.14,
-      "z": 12.11,
-      "hash": "9b5c966dcfe04c7f"
+      "z": 14.28,
+      "hash": "44ed65c50b29f804"
     },
     "shahed_238_rail.player.teleport_far.0": {
       "end": "blast",
-      "tick": 606,
-      "x": -49.45,
+      "tick": 604,
+      "x": -47.29,
       "y": 33.95,
-      "z": -24.31,
-      "hash": "c81ff9999b0431bb"
+      "z": -28.27,
+      "hash": "ed35eadf0b62ef06"
     },
     "shahed_238_rail.player.teleport_near.0": {
       "end": "blast",
-      "tick": 530,
-      "x": 150.03,
+      "tick": 539,
+      "x": 152.4,
       "y": 21.56,
-      "z": -244.86,
-      "hash": "7f1d67a61015af4c"
+      "z": -250.98,
+      "hash": "3055f558de24d722"
     },
     "shahed_238_rail.point.beside.0": {
       "end": "blast",
-      "tick": 777,
-      "x": 48.85,
+      "tick": 1227,
+      "x": 40.53,
       "y": 0.0,
-      "z": -116.07,
-      "hash": "60db43bf19416352"
+      "z": -119.73,
+      "hash": "700f381bef036d74"
     },
     "shahed_238_rail.point.hill.0": {
       "end": "blast",
-      "tick": 575,
+      "tick": 583,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "dd3798f957126e12"
+      "hash": "6c71ae8f3f098014"
     },
     "shahed_238_rail.point.none.0": {
       "end": "blast",
-      "tick": 547,
+      "tick": 556,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "ce108281af53cd6b"
+      "hash": "beb50ff4f99ce33e"
     },
     "shahed_238_rail.point.quarry.0": {
       "end": "blast",
-      "tick": 578,
+      "tick": 584,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "55ba67299fd8c90b"
+      "hash": "af30369149ca4aae"
     },
     "shahed_238_rail.point.retarget.0": {
       "end": "blast",
-      "tick": 582,
+      "tick": 589,
       "x": -154.54,
       "y": 0.0,
       "z": 349.9,
-      "hash": "76f27de92cd1d968"
+      "hash": "dcd4d88cb9c908ff"
     },
     "shahed_238_rail.point.waypoints.0": {
       "end": "blast",
-      "tick": 632,
+      "tick": 641,
       "x": 0.0,
       "y": 0.0,
       "z": 0.0,
-      "hash": "76a9079b7b01defe"
+      "hash": "24b1ab3a9d24230e"
     }
   }
 }
