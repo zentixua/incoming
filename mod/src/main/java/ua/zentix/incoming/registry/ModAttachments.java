@@ -199,6 +199,10 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Long>> LAST_FIRE = REGISTER.register("last_fire",
             () -> AttachmentType.builder(() -> 0L).build());
 
+    /** Player: the last right click on a fixed launcher (one press, however long, is one link); not saved. */
+    public static final Supplier<AttachmentType<ua.zentix.incoming.launcher.LauncherLinks.Press>> LAST_PRESS = REGISTER.register("last_launcher_press",
+            () -> AttachmentType.builder(() -> ua.zentix.incoming.launcher.LauncherLinks.Press.NONE).build());
+
     /** Player: game time of last retarget from the projectile camera; not saved. */
     public static final Supplier<AttachmentType<Long>> LAST_RETARGET = REGISTER.register("last_retarget",
             () -> AttachmentType.builder(() -> 0L).build());

@@ -954,7 +954,10 @@ public class MapScreen extends Screen {
             MapSymbols.burst(g, c[0], c[1]);
             if (inside(c)) {
                 int minutes = (int) (air / 60);
-                Ui.label(g, minutes < 1 ? Component.translatable("incoming.map.burst_now") : Component.translatable("incoming.map.burst_ago", minutes), c[0], c[1] + 9, Ui.WHITE);
+                Component ago = minutes < 1 ? Component.translatable("incoming.map.burst_now") : Component.translatable("incoming.map.burst_ago", minutes);
+                // the target stays where the burst was: its distance stands under it, so the burst's words go over it
+                boolean aimed = aimPoint().map(map::at).filter(t -> Math.abs(t[0] - c[0]) < 60 && Math.abs(t[1] - c[1]) < 20).isPresent();
+                say(g, ago, c[0], Ui.WHITE, aimed ? new int[]{c[1] - 17, c[1] + 24} : new int[]{c[1] + 9, c[1] - 17});
             }
         }
     }
