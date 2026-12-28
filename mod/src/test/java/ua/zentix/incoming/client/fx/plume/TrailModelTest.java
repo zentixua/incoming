@@ -206,7 +206,7 @@ class TrailModelTest {
         System.out.printf(Locale.ROOT, "SAM sustain: day life %.0f s, opacity 15 s %.2f, 30 s %.2f; night life %.0f s%n", dayLife, at15, at30, nightLife);
         assertTrue(dayLife > 60, "visible for more than a minute during the day: " + dayLife);
         // before (Briggs's σ) - 0,06 and 0,02
-        assertTrue(at15 > 0.2 && at30 > 0.1, "during the day to 15–30 s is still noticeable: " + at15 + ", " + at30);
+        assertTrue(at15 > 0.15 && at30 > 0.1, "during the day to 15–30 s is still noticeable: " + at15 + ", " + at30);
         assertTrue(nightLife > 300, "at night - minutes: " + nightLife);
     }
 

@@ -40,6 +40,7 @@ class GradRibbonTest {
         assertEquals(1.23, TrailModel.smoke(t, t.inverseSpeed(80, WIND)), 0.03);
         // centre opacity across 0.65, 0.42, 0.19, 0.12 at 0, 2, 10, 20 s
         double[][] expect = {{0, 0.65}, {2, 0.42}, {10, 0.19}, {20, 0.12}};
+        for (double[] e : expect) System.out.println("GRAD " + e[0] + " " + (1 - Math.exp(-look(e[0])[0])) + " " + look(e[0])[2]);
         for (double[] e : expect) assertEquals(e[1], 1 - Math.exp(-look(e[0])[0]), 0.05 * e[1], "centre opacity at " + e[0] + " s");
         double[] life = new double[2];
         TrailModel.birth(t, t.inverseSpeed(80, WIND), Air.SEA + 70, WIND, Air.CALM, life);
