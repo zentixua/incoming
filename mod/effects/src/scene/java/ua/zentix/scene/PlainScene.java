@@ -149,7 +149,7 @@ final class PlainScene implements Surroundings, Scene.Host {
         // the fog that only closes the edge of the drawn world hides nothing nearer
         float[] thick = fog.end > fog.start && fog.start < .5 * world ? new float[]{fog.start, fog.end, fog.drum ? 1 : 0} : new float[3];
         Matrix4f camera = new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix());
-        if (own) PackAir.look(mc.level, distance, camera, width, height, partial, thick[1] > 0);
+        if (own) PackAir.look(mc.level, distance, e.getCamera().getPosition(), camera, width, height, partial, thick[1] > 0);
         SceneDepth.bindLayer();
         try {
             matter.draw(view, new Matter.Frame(mc.level, e.getCamera().getPosition(), partial, camera,

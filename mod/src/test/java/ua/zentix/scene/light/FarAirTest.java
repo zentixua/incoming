@@ -50,6 +50,19 @@ class FarAirTest {
         for (int k = 0; k < 3; k++) { assertEquals(was[k], turned[k], .012); assertEquals(was[k], up[k], .012); assertEquals(was[k], hidden[k], .012); }
     }
 
+    /** Over a hill, or with the eye turned up, stands a darker sky that is no horizon. */
+    @Test
+    void aSkyOverAHillIsNoHorizon() {
+        for (double high : new double[]{2, 4, 6, 8, 10}) {
+            FarAir air = new FarAir(); hills = 0; look(air, 0, 0, 60); double[] was = at(air, 0); hills = 3000 * Math.sin(Math.toRadians(high)); look(air, 0, 0, 60); double[] is = at(air, 0);
+            for (int k = 0; k < 3; k++) assertEquals(1, is[k] / was[k], .02, high + " degrees");
+        }
+        for (double up : new double[]{20, 22, 24, 26, 28}) {
+            FarAir air = new FarAir(); hills = 0; look(air, 0, 0, 60); double[] was = at(air, 0); look(air, 0, up, 60); double[] is = at(air, 0);
+            for (int k = 0; k < 3; k++) assertEquals(1, is[k] / was[k], .02, "looking " + up + " degrees up");
+        }
+    }
+
     @Test
     void goesOverWithoutAJump() {
         FarAir air = new FarAir(); air.go(OWN, 1, .016); double[] last = at(air, 0); double most = 0;
@@ -90,10 +103,19 @@ class FarAirTest {
     /** What is more than our air lies low: the land's foot is hidden, a cap far over it much less; and our own air stays as it was. */
     @Test
     void thickerAirLiesLow() {
-        float[] own = {3e-5f, 1e-5f, 0, 1 / 1200f}, same = own.clone(), more = own.clone(); PackAir.thicken(same, 1); PackAir.thicken(more, 10);
+        float[] own = {3e-5f, 1e-5f, 0, 1 / 1200f}, same = own.clone(), more = own.clone(); PackAir.thicken(same, 1, 0); PackAir.thicken(more, 10, 0);
         org.junit.jupiter.api.Assertions.assertArrayEquals(own, same, 1e-9f);
         double ground = depth(more, 4000, 0), high = depth(more, 4000, 2000);
         assertEquals(10, ground / depth(own, 4000, 0), 1e-3); assertTrue(high < .35 * ground && high > depth(own, 4000, 2000), high + " of " + ground);
+    }
+
+    /** From a height the land is as deep in the air as it was read, no more: once the low air was taken for as thick at the eye. */
+    @Test
+    void fromAHeightTheLandIsAsDeepAsRead() {
+        for (double up : new double[]{0, 60, 500, 1000, 2000}) for (double times : new double[]{1, 4, 12}) {
+            float[] own = {3e-5f, 1e-5f, 0, 1 / 1200f}, more = own.clone(); PackAir.thicken(more, times, up);
+            assertEquals(times, depth(more, 4000, -up) / depth(own, 4000, -up), 1e-3 * times, times + " times from " + up);
+        }
     }
 
     private static double depth(float[] air, double d, double rise) { return d * (air[0] * Sight.along(rise * air[3]) + air[1] + air[2]); }

@@ -328,7 +328,7 @@ public final class FxLayer {
         SceneDepth.clouds(VIEW, (float) (level.effects().getCloudHeight() - view.camera().y), FOG.start, FOG.end, FOG.shape == com.mojang.blaze3d.shaders.FogShape.CYLINDER);
         int scene = SceneDepth.update(e.getProjectionMatrix(), FxViews.depth(frame.getDepthTextureId()), FxViews.width(frame.width), FxViews.height(frame.height), !FxViews.secondary());
         // the pack's picture before anything of ours lies on it: its far air is what far smoke sinks into
-        if (!FxViews.secondary()) PackAir.look(level, scene, VIEW_PROJECTION, frame.width, frame.height, view.partial(), FOG.thick(view.world())[1] > 0);
+        if (!FxViews.secondary()) PackAir.look(level, scene, view.camera(), VIEW_PROJECTION, frame.width, frame.height, view.partial(), FOG.thick(view.world())[1] > 0);
         LayerTimes.mark(LayerTimes.Pass.DEPTH);
         // from here the layer is hidden by the opaque world, not by see-through blocks in front of it
         SceneDepth.bindLayer();

@@ -14,8 +14,10 @@ final class FarAir {
     static final double LOWEST = -2, HIGHEST = 14, BAND = 3;
     /** Nearer the sun or the moon than this, degrees, is their light and not the air's. */
     static final double DISC = 8;
+    /** A look less good than this share of the one remembered is left. */
+    static final double WORSE = .85;
     /** Seconds in which a reading and what is shown go over to the new; in which the thickness does; in which what was read from under a clear edge gives way to a worse look. */
-    static final double SOON = .4, SLOW = 3, FORGETS = 60;
+    static final double SOON = .4, SLOW = 3, FORGETS = 240;
     /** Of the thickness, for our own: how much the land's own light and dark may pass for air: .15 of its brightness, against air up to some three times ours either way (est.), and the most and least it is believed. */
     static final double DOUBT = .003, THIN = .3, THICK = 12;
     /** Halves of an octave of distance the land is sorted by, from {@link #NEAR} m on, and the share of the farthest land beyond which a pack may hide the world's end in fog that is no air. */
@@ -65,13 +67,15 @@ final class FarAir {
         for (int w = 0; w < WAYS; w++) {
             known[w] *= Math.exp(-seconds / FORGETS); int n = skies[w]; if (n < 4) continue;
             float[] s = sky[w], ups = new float[n]; for (int i = 0; i < n; i++) ups[i] = s[4 * i];
-            Arrays.sort(ups); double low = ups[n / 20]; int m = 0; Integer[] in = new Integer[n];
-            for (int i = 0; i < n; i++) if (s[4 * i] >= low && s[4 * i] <= low + BAND) in[m++] = i;
+            Arrays.sort(ups); double low = ups[n / 20]; int m = 0; long[] in = new long[n];
+            for (int i = 0; i < n; i++) if (s[4 * i] >= low && s[4 * i] <= low + BAND) in[m++] = (long) Float.floatToIntBits(luma(s, i)) << 32 | i;
             // a cloud, a star or a drop of rain is not the air: the middle half by brightness
-            Arrays.sort(in, 0, m, (a, b) -> Float.compare(luma(s, a), luma(s, b))); double[] c = new double[3]; int from = m / 4, to = Math.max(m - m / 4, from + 1);
-            for (int i = from; i < to; i++) for (int k = 0; k < 3; k++) c[k] += s[4 * in[i] + 1 + k] / (double) (to - from) / light;
-            double good = Math.min(m / 16., 1) * (1 - smooth(4, HIGHEST, low)); if (good < .02) continue;
-            double a = known[w] < .02 ? 1 : 1 - Math.exp(-seconds / SOON * Math.pow(Math.min(good / known[w], 1), 2));
+            Arrays.sort(in, 0, m); double[] c = new double[3]; int from = m / 4, to = Math.max(m - m / 4, from + 1);
+            for (int i = from; i < to; i++) for (int k = 0; k < 3; k++) c[k] += s[4 * (int) in[i] + 1 + k] / (double) (to - from) / light;
+            double good = Math.min(m / 16., 1) * (1 - smooth(0, HIGHEST / 2, low));
+            // over a hill stands the sky and not the horizon, darker by a tenth at 2 degrees: while a better look is remembered a worse one is not asked
+            if (good < .02 || good < WORSE * known[w]) continue;
+            double a = known[w] < .02 ? 1 : 1 - Math.exp(-seconds / SOON);
             for (int k = 0; k < 3; k++) read[3 * w + k] += (c[k] - read[3 * w + k]) * a;
             known[w] = Math.max(known[w], good);
         }
@@ -79,8 +83,9 @@ final class FarAir {
 
     /** The land is darker than the air before it by a share that falls with the air's depth: how fast, against our own air. Where nothing tells, what was known stays. */
     private void thickness(double seconds) {
+        double old = Math.exp(-seconds / FORGETS); sxx *= old; sxy *= old; seconds = Math.min(seconds, .25);      // after a gap one frame tells no more than any other
         double most = 0; for (int k = 0; k < STEPS; k++) if (lands[k] >= 8) most = land[k][2] / lands[k];
-        far = Math.max(far * Math.exp(-seconds / FORGETS), most);
+        far = Math.max(far * old, most);
         double w = 0, x = 0, y = 0, xx = 0, xy = 0;
         for (int k = 0; k < STEPS; k++) {
             int n = lands[k]; if (n < 12 || land[k][2] / n > EDGE * far) continue;
@@ -92,9 +97,12 @@ final class FarAir {
         sxx += (vx - sxx) * a; sxy += (vy - sxy) * a;
     }
 
+    /** So long after the last matter was seen nobody remembers its air: the new is taken at once, s. */
+    static final double GAP = 2;
+
     /** What is shown goes on by {@code seconds}. {@code own}: our own far air, linear, for as long as nothing is known. */
     void go(float[] own, double light, double seconds) {
-        double a = 1 - Math.exp(-seconds / SOON), all = 0; for (double k : known) all += k;
+        boolean anew = !begun || seconds > GAP; double a = begun && anew ? 1 : 1 - Math.exp(-seconds / SOON), all = 0; for (double k : known) all += k;
         for (int w = 0; w < WAYS; w++) {
             double sum = 1e-5; double[] c = {own[0] / light * sum, own[1] / light * sum, own[2] / light * sum};
             if (all > 0) for (int o = 0; o < WAYS; o++) {
@@ -103,7 +111,7 @@ final class FarAir {
             }
             for (int k = 0; k < 3; k++) { double to = c[k] / sum, now = begun ? shown[3 * w + k] : own[k] / light; shown[3 * w + k] = now + (to - now) * a; }
         }
-        begun = true; double to = Math.clamp((sxy + DOUBT) / (sxx + DOUBT), THIN, THICK); thick += (to - thick) * (1 - Math.exp(-seconds / SLOW));
+        boolean begun_ = begun; begun = true; double to = Math.clamp((sxy + DOUBT) / (sxx + DOUBT), THIN, THICK); thick += (to - thick) * (begun_ && anew ? 1 : 1 - Math.exp(-seconds / SLOW));
     }
 
     /** The light of the far air, linear: its mean into {@code mean}, and what each way is more or less ({@code MatterPicture.View.round}). */

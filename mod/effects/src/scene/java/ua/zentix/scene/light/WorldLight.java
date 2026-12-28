@@ -27,11 +27,16 @@ public final class WorldLight {
         ClientLevel level = f.level(); float[] light = new float[3], sky = new float[3];
         Vector3f s = open(Minecraft.getInstance().gameRenderer.lightTexture(), level, f.partial(), new Vector3f());
         Daylight.part(sunY, strength, linear(s.x, s.y, s.z), light, sky);
-        Sight.Air air = Sight.Air.far(f.eye().y - Sea.of(level), Sight.range(level.getRainLevel(f.partial()), level.getThunderLevel(f.partial())));
+        float[] thick = air(level, f.eye(), f.partial());
         float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + light[c] * Math.max(sunY, 0)) / 3;
-        float[] far = linear(haze[0], haze[1], haze[2]), thick = {(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)};
-        float[] open = linear(s.x, s.y, s.z), round = PackAir.into(far, thick, luma(open[0], open[1], open[2]), f.fog()[1] > 0);
+        float[] far = linear(haze[0], haze[1], haze[2]), round = PackAir.into(level, f.eye(), f.partial(), far, thick, f.fog()[1] > 0);
         return new Sky(new Vector3f(sunX, sunY, 0).normalize(), light, sky, far, round, thick, near(level, f.eye(), day));
+    }
+
+    /** Our air at an eye: haze, clean air and weather, 1/m, and 1/height of the haze ({@code Surroundings.Sky.air}). */
+    static float[] air(ClientLevel level, Vec3 eye, float partial) {
+        Sight.Air a = Sight.Air.far(eye.y - Sea.of(level), Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial)));
+        return new float[]{(float) a.haze(), (float) a.clean(), (float) a.weather(), (float) (1 / Sight.HAZE_HEIGHT)};
     }
 
     /** The light of a view with nothing but the game's own sun. */

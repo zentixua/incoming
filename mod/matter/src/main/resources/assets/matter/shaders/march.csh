@@ -41,7 +41,7 @@ uniform vec3 NODES;                                             // a place in th
 uniform vec4 NEARC;                                             // light of the air before the matter; how much it is night, 0..1 (MatterPicture.near)
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
 uniform vec3 AIRS[18];                                          // what that light is more or less by the way, sixteen of them (MatterPicture.way) and the first two again: under a shader pack its own horizon, else 0
-vec3 round_(vec3 d) { float x = d.x / (abs(d.x) + abs(d.z)), u = d.z < 0. ? 12. + 4. * x : 4. - 4. * x; return mix(AIRS[int(u)], AIRS[int(u) + 1], fract(u)); }
+vec3 round_(vec3 d) { float x = d.x / max(abs(d.x) + abs(d.z), 1e-9), u = d.z < 0. ? 12. + 4. * x : 4. - 4. * x; return mix(AIRS[int(u)], AIRS[int(u) + 1], fract(u)); }
 #ifdef COUNT
 layout(std430, binding = 7) buffer Count { uint cnt[12]; };
 uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
@@ -447,7 +447,7 @@ void main() {
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil;
 #ifdef NIGHT
-            { float x = d.x / (abs(d.x) + abs(d.z)), u = d.z < 0. ? 12. + 4. * x : 4. - 4. * x; veil = mix(AIRC.rgb + mix(AIRS[int(u)], AIRS[int(u) + 1], fract(u)), NEARC.rgb, air); }     // round_ written out: called, it takes 96 registers to 111 here, and written out by day to 110
+            { float x = d.x / max(abs(d.x) + abs(d.z), 1e-9), u = d.z < 0. ? 12. + 4. * x : 4. - 4. * x; veil = mix(AIRC.rgb + mix(AIRS[int(u)], AIRS[int(u) + 1], fract(u)), NEARC.rgb, air); }     // round_ written out: called, it takes 96 registers to 111 here, and written out by day to 110
 #else
             veil = mix(AIRC.rgb + round_(d), NEARC.rgb, air);
 #endif
