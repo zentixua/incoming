@@ -60,7 +60,8 @@ or to film (`rigs.md`).
 - **A change from the cloud, tried on the laptop:** push the branch, `git fetch` and switch to it in the laptop's clone, `swap` in the open
   game. No merge and no wait for CI: CI runs once, before `main`.
 - **Cloud.** `export INCOMING_SOFT_HEAP=2g INCOMING_SOFT_UNIT=1 INCOMING_SOFT_RESERVE_MB=1500 INCOMING_SANDBOX_START=900 INCOMING_MATTER_BRICKS=192`
-  (the last: coarser, cheaper smoke), one client at a time, drawn by the CPU: right for looks and behaviour, never for FPS. A sandbox `shot`
+  (the last: coarser, cheaper smoke), one client at a time, drawn by the CPU: right for behaviour and rough tries of a look, never for FPS. A look is
+  proven with players' smoke (`INCOMING_MATTER_BRICKS=448`). A sandbox `shot`
   with `--wav 0` unless the sound is judged: a frame of a blast takes half a minute, its sound several more. Voxy needs OpenGL 4.6: laptop
   only. `--photon` starts, but Photon's own picture does not draw (a shader over the CPU's memory limit): judge it on the laptop.
 - Nuclear takes in the sandbox: `INCOMING_SOFT_HEAP=4g`, a restart between them.

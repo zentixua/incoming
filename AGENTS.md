@@ -22,6 +22,10 @@ there (skill `release`) and to `main` if it has the same fault.
 Like an experienced modding team: Artem sets goals as a player, we decide how and finish the job. Rules are principles with their reasons;
 use judgment where they do not fit, and fix a rule that forces pointless work in the same PR.
 
+**A change of a part is judged by the whole,** against the goal and against what was before; what it broke beside it is not accepted: the parts are
+connected, and a neighbour found broken at the end costs the most. The whole is seen by tests for code and behaviour, by a measured run for
+speed, by the cycle of skill `look` for a picture, a sound, the interface and motion. A small change with a plain outcome needs no cycle.
+
 **The loop.** The game runs from the sources and stays open; a change goes into it and is looked at within seconds.
 ```sh
 cd mod && ./gradlew runClient -PhotSwap -PquickPlay=<save>   # by hand; edited classes: the IDE's "reload changed classes"
@@ -39,18 +43,17 @@ cd mod && ./gradlew runGameTestServer -PgametestOnly=<regex>  # behaviour in a l
 cd mod && ./gradlew runScenarioSweep                          # flight; runScenarioRecord records a new baseline, explained in the PR
 python3 tools/logscan.py --since 18:30                        # a log after play
 ```
-- What a player sees or hears is looked at once in the running game when done, with before/after frames or WAV in the PR.
+- What a player sees or hears goes into the PR as before/after frames or WAV from the running game.
 - **The mod is tested by itself,** never in a modpack: alone every day; beside Sodium, then Sodium, Iris and Photon, for speed and graphics; beside
   a supported mod when its support changed; the same sets once before a release. Another mod is looked at when someone reports a fault with it.
 - **Speed** only for a change that could have touched it: the same scene before and after in one session on Artem's laptop, without a debugger
   (`dev_client.sh probe`, spark).
 - **Bugs:** reproduce the symptom, name the cause from data, fix the cause, add a regression test (skill `deep-debug`). A few attempts without
-  measured progress: stop and go back to the data. When it is unclear why something looks as it does, whatever it is, ask a captured frame first
+  measured progress: back to the data. When it is unclear why something looks as it does, whatever it is, ask a captured frame first
   (RenderDoc, `tools/renderdoc.sh`), then change code: it names the draw and the numbers, a guess does not.
-- **A look is judged whole, then in parts** (skill `look`): its whole life beside the reference (none: beside the take before the change) by eye,
-  then by the digital fingerprint (`tools/fingerprint.py`), which finds what the eye passes over; only then the fault being cured. A clean number
-  never clears a fault the eye sees; a verdict holds only for what was filmed. The bar is that someone who has seen the real thing calls ours
-  plausible; flicker, vanishing, film, cut edges and plastic never pass.
+- **A look** is compared with a reference by eye and by the digital fingerprint (`tools/fingerprint.py`): skill `look`. The bar is that someone who
+  has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic never pass.
+- **A clean number never clears a fault that is seen or heard; a verdict holds only for what was run:** that build, view and settings.
 
 **Work and merge.** Branch, code, draft PR, one independent review by a fresh session, squash on green `Итог`. Serious findings (wrong behaviour,
 crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.

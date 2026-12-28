@@ -180,6 +180,27 @@ class FingerprintTest(unittest.TestCase):
         even = self.write("even", scene=lambda k: np.full((H, W, 3), (200, 160, 130), "u1"))
         self.assertEqual("no body", self.run_tool(even, *body)["form ref"][0]["what"])
 
+    def test_the_whole_life_beside_a_slower_reference(self):
+        def growing(pace):
+            return lambda k: standing(100 if k / pace > 24 else 40)(k)
+
+        def widths(*args):
+            told = io.StringIO()
+            with contextlib.redirect_stdout(told):
+                fingerprint.main([ours, "--life", "0.4,1.6,9", "--body", "0,0,1,1", "--out", str(self.dir / "out"), *args])
+            return {tuple(r.split()[:3:2]): r.split("|")[2].split() for r in told.getvalue().splitlines() if r[:1] == " "}
+
+        ours = self.write("fast", scene=growing(1))
+        ref = self.write("slow", scene=growing(1.2))
+        w = widths("--ref", ref, "--ref-at", "0", "--ref-pace", "1.2", "--ref-body", "0,0,1,1")
+        self.assertEqual({(t, n) for t in ("0.40", "1.60") for n in ("ours", "ref")}, set(w))  # none has a ninth second
+        self.assertGreater(int(w["1.60", "ours"][-1]), int(w["0.40", "ours"][-1]) + 20)
+        for t in ("0.40", "1.60"):
+            self.assertAlmostEqual(int(w[t, "ours"][-1]), int(w[t, "ref"][-1]), delta=5)
+        self.assertEqual((960, 960), cv2.imread(str(self.dir / "out" / "life.jpg")).shape[:2])
+        tall = self.write("tall", scene=lambda k: np.roll(standing(40)(k), -60, 0))
+        self.assertNotIn(("1.60", "ref"), widths("--ref", tall, "--ref-at", "0", "--ref-body", "0,0,1,1"))  # out of the picture's top
+
     def test_frames_in_a_directory_and_a_short_clip(self):
         d = self.dir / "take"
         d.mkdir()
