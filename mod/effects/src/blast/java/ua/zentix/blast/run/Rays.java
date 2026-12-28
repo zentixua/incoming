@@ -143,12 +143,7 @@ public final class Rays {
     public boolean lists(ExplosionDamageCalculator rules, Explosion x, BlockGetter level, BlockPos p, BlockState s, float left, Operation<Boolean> ask) {
         int i = cell(p);
         if (i < 0) return ask.call(rules, x, level, p, s, left);
-        int k = seen[i];
-        if ((k & LISTED) != 0)
-            return false;
-        Boolean yes = ask.call(rules, x, level, p, s, left);
-        if (!yes)
-            return false;
+        if ((seen[i] & LISTED) != 0 || !ask.call(rules, x, level, p, s, left)) return false;
         seen[i] |= LISTED;
         return true;
     }
