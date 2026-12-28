@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
+import ua.zentix.incoming.gametest.PermissionGameTests;
 import ua.zentix.incoming.gametest.StrikeGameTests;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -32,6 +33,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 
 import java.util.UUID;
@@ -256,6 +258,58 @@ public final class VoxyBackpressureGameTests {
             h.assertTrue(viewer.queue.size() == 1, "the second outage's dark copy was not queued after the player received the chunk");
         } finally {
             VoxyLods.testViewer(level.getServer(), player.getUUID(), null);
+        }
+        h.succeed();
+    }
+
+    /** Announcing Voxy again does not start the second's count of overwritten chunks anew: each costs the server a disk read or a copy. */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "voxy_stale_count", manualOnly = true)
+    public static void announcingVoxyAgainDoesNotRenewTheReports(GameTestHelper h) {
+        FakePlayer player = new FakePlayer(h.getLevel(), new GameProfile(UUID.randomUUID(), "lod-again"));
+        player.moveTo(h.absolutePos(BlockPos.ZERO).getCenter());
+        PermissionGameTests.online(h, player);
+        var context = PermissionGameTests.context(player);
+        ChunkPos at = player.chunkPosition();
+        long[] chunks = new long[C2S.VoxyStale.MAX];
+        for (int i = 0; i < chunks.length; i++) chunks[i] = ChunkPos.asLong(at.x + 40 + i % 32, at.z + 40 + i / 32);
+        VoxyLods.lodMods(new C2S.LodMods(true), context);
+        try {
+            h.assertValueEqual(VoxyLods.testStaleLeft(player), VoxyLods.STALE_PER_SECOND, "reports a second");
+            VoxyLods.stale(new C2S.VoxyStale(chunks), context);
+            h.assertValueEqual(VoxyLods.testStaleLeft(player), 0, "reports left after a full packet");
+            VoxyLods.lodMods(new C2S.LodMods(false), context);
+            VoxyLods.lodMods(new C2S.LodMods(true), context);
+            h.assertValueEqual(VoxyLods.testStaleLeft(player), 0, "reports left after Voxy was announced again");
+        } finally {
+            VoxyLods.lodMods(new C2S.LodMods(false), context);
+        }
+        h.succeed();
+    }
+
+    /** A client that says it has Voxy and then takes nothing does not keep the far ruins from the others in its world. */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "voxy_silent", manualOnly = true)
+    public static void aSilentClientDoesNotHoldUpTheOthers(GameTestHelper h) {
+        var level = h.getLevel();
+        UUID silent = UUID.randomUUID(), honest = UUID.randomUUID();
+        VoxyLods.Viewer stuck = new VoxyLods.Viewer(null, (packet, listener) -> {}), free = new VoxyLods.Viewer(null, (packet, listener) -> {});
+        stuck.dimension = free.dimension = level.dimension();
+        VoxyLods.testViewer(level.getServer(), silent, stuck);
+        VoxyLods.testViewer(level.getServer(), honest, free);
+        try {
+            byte[] sections = new byte[64 * 1024];
+            // as the server fills it: while there is room
+            for (int i = 0; VoxyLods.room(level) > 0; i++) stuck.offer(i, new S2C.VoxyChunk(level.dimension().location(), i, 0, sections));
+            for (int tick = 0; tick <= VoxyLods.JUDGE_TICKS; tick++) {
+                h.assertValueEqual(VoxyLods.room(level), 0, "room while the full queue may still be a slow line, tick " + tick);
+                stuck.judge(tick);
+                free.judge(tick);
+            }
+            h.assertTrue(VoxyLods.room(level) > 0, "the silent client still holds up the other");
+            VoxyLods.testViewer(level.getServer(), honest, null);
+            h.assertValueEqual(VoxyLods.room(level), 0, "room for the silent client alone");
+        } finally {
+            VoxyLods.testViewer(level.getServer(), silent, null);
+            VoxyLods.testViewer(level.getServer(), honest, null);
         }
         h.succeed();
     }

@@ -12,6 +12,7 @@ import net.caffeinemc.mods.sodium.client.render.chunk.compile.estimation.UploadR
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkBuilder;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkJobResult;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.tasks.ChunkBuilderMeshingTask;
+import net.caffeinemc.mods.sodium.client.render.chunk.data.BuiltSectionInfo;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
 import net.caffeinemc.mods.sodium.client.world.cloned.ChunkRenderContext;
 import net.caffeinemc.mods.sodium.client.world.cloned.ClonedChunkSectionCache;
@@ -53,13 +54,32 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void incoming$begin(CallbackInfo ci) {
-        RuinsAhead.builder(this);
+        if (incoming$settable()) RuinsAhead.builder(this);
+    }
+
+    /**
+     * A section built ahead is shown with the block entities of its moment, set through {@link BuiltSectionInfoAccess}: without it nothing is built ahead. An accessor whose
+     * field Sodium has renamed still lends its type, only its methods are missing, so they are asked for; all are made or none.
+     */
+    @Unique
+    private static boolean incoming$settable() {
+        try {
+            BuiltSectionInfo.class.getDeclaredMethod("incoming$flags", int.class);
+            return true;
+        } catch (NoSuchMethodException | LinkageError e) {
+            return false;
+        }
     }
 
     @Inject(method = "destroy", at = @At("HEAD"))
     private void incoming$end(CallbackInfo ci) {
         RuinsAhead.gone(this);
-        incoming$store.drop();
+    }
+
+    @WrapOperation(method = "destroy", at = @At(value = "INVOKE",
+            target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkBuilder;shutdown()V"))
+    private void incoming$stop(ChunkBuilder threads, Operation<Void> shutdown) {
+        incoming$store.end(() -> shutdown.call(threads));
     }
 
     @Inject(method = "updateChunks", at = @At("HEAD"))

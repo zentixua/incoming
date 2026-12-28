@@ -112,6 +112,10 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Integer>> FLASH_LAYER = REGISTER.register("flash_layer",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
 
+    /** World of 3.15.2 and earlier: strike fuel that burned when it was saved, as that version wrote it; only read ({@link ua.zentix.incoming.legacy.FuelFire}). */
+    public static final Supplier<AttachmentType<net.minecraft.nbt.CompoundTag>> FUEL_FIRES = REGISTER.register("fuel_fires",
+            () -> AttachmentType.builder(() -> new net.minecraft.nbt.CompoundTag()).serialize(net.minecraft.nbt.CompoundTag.CODEC, t -> !t.isEmpty()).build());
+
     /** Chunk: flash traces on faces — soot and silhouettes ({@link ua.zentix.incoming.nuclear.flash.FlashMarks}); saved with the chunk. */
     public static final Supplier<AttachmentType<ua.zentix.incoming.nuclear.flash.FlashMarks>> FLASH_MARKS = REGISTER.register("flash_marks",
             () -> AttachmentType.builder(() -> ua.zentix.incoming.nuclear.flash.FlashMarks.EMPTY)
@@ -194,6 +198,10 @@ public final class ModAttachments {
     /** Player: game time of last remote launch or cancel (debounce); not saved. */
     public static final Supplier<AttachmentType<Long>> LAST_FIRE = REGISTER.register("last_fire",
             () -> AttachmentType.builder(() -> 0L).build());
+
+    /** Player: the last right click on a fixed launcher (one press, however long, is one link); not saved. */
+    public static final Supplier<AttachmentType<ua.zentix.incoming.launcher.LauncherLinks.Press>> LAST_PRESS = REGISTER.register("last_launcher_press",
+            () -> AttachmentType.builder(() -> ua.zentix.incoming.launcher.LauncherLinks.Press.NONE).build());
 
     /** Player: game time of last retarget from the projectile camera; not saved. */
     public static final Supplier<AttachmentType<Long>> LAST_RETARGET = REGISTER.register("last_retarget",

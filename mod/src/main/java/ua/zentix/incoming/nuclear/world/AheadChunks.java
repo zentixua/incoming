@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongFunction;
 
 /**
@@ -57,15 +58,29 @@ public final class AheadChunks {
     private static final int REFRESH = 20, REFRESH_BURST = 4;
     /** A chunk whose wave is nearer than this, ticks, is left to the wave: its picture would not be ready. */
     private static final int LATE = 10;
+    /** A client that begins anew more often than this, ticks, gets its chunks again only then: they are taken from the same few a tick as everybody's. */
+    static final int ANEW = 200;
     /** Of these, while the wave's own work has filled the tick. */
     private static final int PER_TICK_BUSY = 2;
-    /** How often the player's client has begun to build ahead: it starts from nothing each time ({@link C2S.BuildsAhead}); null: it does not. */
+    /** Which beginning the client is at: it starts from nothing each time ({@link C2S.BuildsAhead}); null: it does not build ahead. */
     private static final AttributeKey<Integer> BUILDS = AttributeKey.valueOf(Incoming.MOD_ID + ":builds_ahead");
+
+    /** Every beginning of every client has its number: one counted on the connection would be the same again after a new login. Only ever differs, so it may outlive a world. */
+    private static final AtomicInteger BEGINNINGS = new AtomicInteger();
 
     private record Built(List<UUID> players, S2C.RuinAhead packet) {}
 
-    /** What one client was sent since its {@code start}. The plans are the server's to keep, not ours. */
-    private record Sent(int start, Long2ObjectOpenHashMap<WeakReference<RuinPlan>> chunks) {
+    /** What one client was sent since its {@code start}, which came after another one at tick {@code since} ({@link #FIRST}: the first of this strike). The plans are the server's to keep, not ours. */
+    record Sent(int start, long since, Long2ObjectOpenHashMap<WeakReference<RuinPlan>> chunks) {
+        static final long FIRST = Long.MIN_VALUE;
+
+        /** The memory for a client that says {@code start} now: a new one where it began anew, but not sooner than {@link #ANEW} after the last time. */
+        static Sent of(@Nullable Sent had, int start, long now) {
+            if (had == null) return new Sent(start, FIRST, new Long2ObjectOpenHashMap<>());
+            if (had.start == start || had.since != FIRST && now - had.since < ANEW) return had;
+            return new Sent(start, now, new Long2ObjectOpenHashMap<>());
+        }
+
         boolean has(long chunk, RuinPlan plan) {
             WeakReference<RuinPlan> had = chunks.get(chunk);
             return had != null && had.get() == plan;
@@ -90,14 +105,20 @@ public final class AheadChunks {
 
     /** The client reported that it builds ahead, from nothing: it entered the world, another dimension, or made its renderer anew. */
     public static void builds(C2S.BuildsAhead packet, IPayloadContext context) {
-        var starts = context.connection().channel().attr(BUILDS);
-        Integer had = starts.get();
-        starts.set(had == null ? 1 : had + 1);
+        begins(context.connection().channel());
+    }
+
+    static void begins(Channel channel) {
+        channel.attr(BUILDS).set(BEGINNINGS.incrementAndGet());
     }
 
     @Nullable
     static Integer builds(ServerPlayer p) {
-        Channel channel = p.connection.getConnection().channel();
+        return beginning(p.connection.getConnection().channel());
+    }
+
+    @Nullable
+    static Integer beginning(@Nullable Channel channel) {
         return channel == null ? null : channel.attr(BUILDS).get();
     }
 
@@ -133,8 +154,8 @@ public final class AheadChunks {
     private void find(ServerPlayer p, Detonation d, LongFunction<RuinPlan> plans, long now) {
         Integer start = builds(p);
         if (start == null) return;
-        Sent had = sent.get(p.getUUID());
-        if (had == null || had.start != start) sent.put(p.getUUID(), had = new Sent(start, new Long2ObjectOpenHashMap<>()));
+        Sent had = Sent.of(sent.get(p.getUUID()), start, now);
+        sent.put(p.getUUID(), had);
         // the client forgets what it no longer holds
         had.chunks.keySet().removeIf(c -> {
             boolean gone = !holds(p, c);

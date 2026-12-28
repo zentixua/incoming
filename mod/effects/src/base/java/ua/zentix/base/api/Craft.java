@@ -170,7 +170,7 @@ public final class Craft {
         }
     }
 
-    /** Craft center in the world. */
+    /** Centre of the box round a craft in the world, as of its last tick: a fast one is past it. */
     public static Vec3 center(SubLevelAccess sub) {
         try {
             Vector3d c = sub.boundingBox().center();
@@ -193,8 +193,15 @@ public final class Craft {
         }
     }
 
-    /** Box of plot cells enclosing a craft's world bounds. */
+    /** Box of plot cells that holds all of a craft's blocks. */
     public static BoundingBox plotBox(SubLevelAccess sub) {
+        if (!broken) try {
+            BoundingBox own = Body.cells(sub);
+            if (own != null) return own;
+        } catch (RuntimeException | LinkageError e) {
+            // no answer, or a Sable that keeps it elsewhere: the way below needs its companion only
+        }
+        // from its box in the world: that is older than its pose, so a craft faster than a block a tick is partly out of it
         var b = sub.boundingBox().toMojang();
         double x0 = Double.POSITIVE_INFINITY, y0 = x0, z0 = x0;
         double x1 = Double.NEGATIVE_INFINITY, y1 = x1, z1 = x1;
@@ -207,15 +214,21 @@ public final class Craft {
         return BoundingBox.fromCorners(net.minecraft.core.BlockPos.containing(x0, y0, z0), net.minecraft.core.BlockPos.containing(x1, y1, z1));
     }
 
-    /** Plot cells enclosing a craft's world bounds. Reading them still requires ready chunks. */
+    /** {@code null} for the box of no blocks: its corners stand the wrong way round at the ends of the int range, and its volume overflows to 8. */
+    @Nullable
+    static BoundingBox box(dev.ryanhcode.sable.companion.math.BoundingBox3ic b) {
+        return b.minX() > b.maxX() || b.minY() > b.maxY() || b.minZ() > b.maxZ() ? null : new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+    }
+
+    /** The cells of {@link #plotBox}. Reading them still requires ready chunks. */
     public static Iterable<net.minecraft.core.BlockPos> plotCells(SubLevelAccess sub) {
         BoundingBox b = plotBox(sub);
         return net.minecraft.core.BlockPos.betweenClosed(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
     }
 
     /**
-     * A blow that gives the whole craft this speed, and a spin if it does not go through its centre; less if it flies so fast already that more would
-     * take it through walls. Server thread.
+     * A blow that gives the whole craft this speed, and a spin if it does not go through its centre; less if more would make it so fast
+     * that it goes through walls. Server thread.
      *
      * @param plot  where it hits, in the craft's frame
      * @param speed m/s, in the craft's frame
@@ -232,13 +245,24 @@ public final class Craft {
     /** Fastest a push makes a craft, m/s: Sable's bodies pass through walls beyond it (est.). */
     private static final double FASTEST = 30;
 
-    /** Sable itself, beyond its companion: loaded only when there is a craft to push. */
+    /** Sable itself, beyond its companion: loaded only when there is a craft. */
     private static final class Body {
+        /** The box Sable keeps in the craft's own frame; {@code null}: it has no blocks. */
+        @Nullable
+        static BoundingBox cells(SubLevelAccess sub) {
+            if (!(sub instanceof dev.ryanhcode.sable.sublevel.SubLevel craft)) return null;
+            return box(craft.getPlot().getBoundingBox());
+        }
+
         static void push(SubLevelAccess sub, Vec3 plot, Vec3 speed) {
             if (!(sub instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel body)) return;
             var handle = dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(body);
             if (handle == null || !handle.isValid()) return;
-            double left = Math.min(1, (FASTEST - handle.getLinearVelocity(new org.joml.Vector3d()).length()) / speed.length());
+            Vec3 blow = sub.logicalPose().transformNormal(speed);
+            var flies = handle.getLinearVelocity(new org.joml.Vector3d());
+            // the largest share of the blow after which it is no faster than FASTEST, or than it was: one against its flight is given whole
+            double a = blow.lengthSqr(), b = flies.dot(blow.x, blow.y, blow.z), c = Math.min(0, flies.lengthSquared() - FASTEST * FASTEST);
+            double left = a > 0 ? Math.min(1, (Math.sqrt(b * b - a * c) - b) / a) : 0;
             if (left > 0) handle.applyImpulseAtPoint(plot, speed.scale(left * body.getMassTracker().getMass()));
         }
     }

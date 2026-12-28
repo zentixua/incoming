@@ -12,7 +12,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.ClaimAsk;
@@ -32,6 +31,10 @@ public final class Claims {
     /** Chunks where any place was refused: claims go by chunk, and an event that comes back later in the same place is not asked again. */
     private final LongOpenHashSet refused = new LongOpenHashSet();
 
+    /** Places allowed in this tick: a writer looks before it changes, and nobody claims land between the two. The next tick asks anew. */
+    private final LongOpenHashSet allowed = new LongOpenHashSet();
+    private int tick = -1;
+
     /** Stands for what exploded, which is gone by the time a wall falls or a fire spreads; never in the world. Some claim mods let through what has no source. */
     private @Nullable Entity by;
 
@@ -47,10 +50,13 @@ public final class Claims {
         var ready = new Long2BooleanOpenHashMap();
         at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p) && !Craft.inPlotGrid(level, new ChunkPos(c))));
         if (at.isEmpty()) return;
-        List<BlockPos> kept = new ArrayList<>(at.size());
-        for (int from = 0; from < at.size(); from += BATCH) kept.addAll(ask(at.subList(from, Math.min(at.size(), from + BATCH))));
-        at.clear();
-        at.addAll(kept);
+        int now = level.getServer().getTickCount();
+        if (now != tick) allowed.clear();
+        tick = now;
+        List<BlockPos> ask = new ArrayList<>();
+        for (BlockPos p : at) if (!allowed.contains(p.asLong())) ask.add(p);
+        for (int from = 0; from < ask.size(); from += BATCH) ask(ask.subList(from, Math.min(ask.size(), from + BATCH)));
+        at.removeIf(p -> !allowed.contains(p.asLong()));
         // a later batch may have closed a chunk an earlier one had passed
         if (!refused.isEmpty()) at.removeIf(p -> refused.contains(ChunkPos.asLong(p)));
     }
@@ -62,23 +68,21 @@ public final class Claims {
         return true;
     }
 
-    private List<BlockPos> ask(List<BlockPos> at) {
+    /** Writes the answer down: what is allowed for this tick, a chunk that refused for good. */
+    private void ask(List<BlockPos> at) {
         var question = question(at.getFirst());
         List<BlockPos> list = question.getToBlow();
         list.addAll(at);
-        EventHooks.onExplosionDetonate(level, question, new ArrayList<>(), 0);
-        if (list.equals(at)) return at;
+        ((ClaimAsk) question).ask(level, new ArrayList<>());
         Set<BlockPos> left = new HashSet<>(list);
-        List<BlockPos> kept = new ArrayList<>(left.size());
-        for (BlockPos p : at) if (left.contains(p)) kept.add(p); else refused.add(ChunkPos.asLong(p));
-        return kept;
+        for (BlockPos p : at) if (left.contains(p)) allowed.add(p.asLong()); else refused.add(ChunkPos.asLong(p));
     }
 
     /** Takes out bodies that may not be hurt. */
     public void spare(List<? extends Entity> bodies) {
         if (bodies.isEmpty()) return;
         List<Entity> list = new ArrayList<>(bodies);
-        EventHooks.onExplosionDetonate(level, question(bodies.getFirst().blockPosition()), list, 0);
+        ((ClaimAsk) question(bodies.getFirst().blockPosition())).ask(level, list);
         if (list.size() == bodies.size()) return;
         Set<Entity> left = new HashSet<>(list);
         bodies.removeIf(b -> !left.contains(b));

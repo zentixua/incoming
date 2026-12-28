@@ -1,6 +1,6 @@
 ---
 name: look
-description: "Work on how anything looks, moves or sounds: an effect, a flight, a collapse, the interface; a new one or a complaint, with a reference or without. How to set the target, choose the mechanism and technique, try it in the running game and judge it: the whole, the part, the whole again."
+description: "Work on how anything looks, moves or sounds: an effect, a flight, a collapse, the interface; a new one or a complaint, with a reference or without. How to set the target, choose the mechanism and technique, try it in the running game and judge it: the whole, the part, the whole again, by eye and by the digital fingerprint (tools/fingerprint.py, clip_metrics.py, audition_sounds.py)."
 ---
 
 # Look work
@@ -15,7 +15,8 @@ before/after of the whole frame, by eye and with `--before`; the full order belo
   corrections amend it. A new model of the same phenomenon keeps the earlier complaints' tests.
 - An approved sketch or prototype shows traits, not a specification: build the traits, don't port it one to one.
 - Reference: whatever is chosen as the model of this phenomenon: footage or a recording, a film, a simulation, another mod. Take
-  the most trustworthy one, as a rule real footage, nearest to ours in cause and conditions. Of several, one leads
+  the most trustworthy one, as a rule real footage, nearest to ours in cause and conditions, and sharp: a blurred
+  one hides the very detail it is taken for. Of several, one leads
   for the whole form; write down which trait each of the others gives. Its frames are copyrighted: keep them out of the repository.
 - Match the reference scene (distance, camera height, framing, time of day) before judging a change.
 
@@ -34,7 +35,7 @@ recording why in the PR. Physics, sound and gameplay read the law, never the dra
 One game stays open and each change goes into it (skill `client-runs`). Flat ground, any part or strike: the sandbox (skill `sandbox`). A real map or
 terrain: the dev client in a copy of it. Hold a moment with `/tick freeze`, move it with `/tick step <n>`; a held burst keeps what was built at its birth,
 so a change there needs a new burst. Numbers tuned by eye live in the config file, reread when it changes. A shader term alone: the Mesa harnesses
-(`tools/see_through_gl.py`). What only a rig outside the game shows is a hint; a take from the game proves it, Photon beside Iris last.
+(`tools/see_through_gl.py`). Shape, motion or light of smoke and dust: many quick trials in the smoke lab (skill `smoke-lab`), then the game. What only a rig outside the game shows is a hint; a take from the game proves it, Photon beside Iris last.
 
 ## Judge in motion
 The cycle, from the whole to the part and back:
@@ -43,7 +44,8 @@ The cycle, from the whole to the part and back:
    `--ref-body` for an effect with an outline: outlines laid over, width by height); then the clips in motion. Name what differs in form (parts and their number, proportions), colour and
    light, texture, motion, heaviest first. A reference from another side still serves for texture, colour, motion and pace.
 2. **The whole in numbers,** the same tool with `--window`, for what the eye passes over: against the reference of the same scene, against the take
-   before, and by itself (flicker, jumps, vanishing, straight borders, copied pieces, holes are faults without any reference).
+   before, and by itself (flicker, jumps, vanishing, straight borders, copied pieces, holes are faults without any reference). Two real
+   bursts never match pixel by pixel: form is compared by its outline, texture by its statistics.
 3. **One change at a time, coarse before fine:** outline and proportions, large volumes, small ones, colour and detail. Close up only to find
    the cause and cure it.
 4. **A step back after each:** a cheap rough run of the whole on the same sheet. What got better, what got worse? A change that spoils
@@ -68,5 +70,5 @@ reference: a recording at a stated distance. Compare loudness over time (`ffmpeg
 and the recording spectra of `tools/build_sounds.py`, never a tuned gain.
 
 ## When it does not converge
-If a few rounds bring no measured progress, stop tweaking and find the cause with data (deep-debug skill; a wrong picture: a captured frame first); the
+A cure without effect: first see whether it was carried out wrongly or the approach is wrong, then change that. If a few rounds bring no measured progress, stop tweaking and find the cause with data (deep-debug skill; a wrong picture: a captured frame first); the
 mechanism (something moving where the real thing stays) is the usual suspect.
