@@ -79,7 +79,7 @@ const float HELD = 8.;
 // Only the bottom of a crease is dark, from DEEP down. Slope and crease go by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and their light and shade were a fur on every knob. In turn: how fast a slope takes light, how much of the sun's and of the sky's it takes, sunlight and skylight that a crease loses.
 const float KNOB = 5., ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
-// So it is with the dust round it: its billows are as wide as it is thick, and they cut it through to the ground.
+// So it is with a wave's dust: its billows are as wide as it is thick, and they cut it through to the ground.
 const float FULL = 3.;
 // presentation: in cells wider than this the dust round the cloud keeps the lumps it has in these. Cells grow for the whole view together, and every billow of a band of dust gave way to one twice as wide within half a second.
 const float ALIKE = 12.;
@@ -153,13 +153,16 @@ const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3., HOTTER = .8;
 // presentation: the hue of what is over white is the drawn ball's on film (NukePass): in neutral white, the smoke that comes out of it early stood beside it as cotton
 const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
-uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle and radius across; how it tints the light it scatters, and how young it is, 0: none and none after it
+uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle and radius across; how it tints the light it scatters, and how young it is, 0: no longer
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
 // within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
 #ifdef VAST
 float round_(vec3 p) { return smoothstep(.9, 1.1, distance(p.xz, SKIN[0].xz) / max(SKIN[0].w, 1e-3)); }
 float great(float cell, vec3 p) { return smoothstep(10., 30., cell * (2. - round_(p))); }
+// The dust a wave throws up, by its colour, dark and brown (blue over red): soot, drops and the pale dust of walls are none. It lies beside the clouds: their caps and stems hold the same.
+float brown(vec4 a) { return 1. - smoothstep(.5, .66, a.b / max(a.r, 1e-9)); }
+float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothstep(.9, 1.1, distance(p.xz, SKIN[b].xz) / max(SKIN[b].w, 1e-3)); return o; }
 #else
 float great(float cell, vec3 p) { return 0.; }
 #endif
@@ -229,8 +232,8 @@ void main() {
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
-        { vec4 y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * mid)) / SZ, high), 0.); READ(1);     // what is no soot (look.csh), beside the cloud
-          lies = smoothstep(.175, .24, max(y.r, y.b) / max(y.w, 1e-9)) * round_(EYE + d * t) * smoothstep(2., 6., size_); size_ = mix(size_, min(size_, ALIKE), lies); }
+        { vec4 y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * mid)) / SZ, high), 0.); READ(1);     // look.csh
+          lies = brown(y) * beside_(EYE + d * mid) * clamp(.25 * size_ - .5, 0., 1.); size_ = mix(size_, min(size_, ALIKE), lies); }
 #endif
         Octaves wa = spread(great(size_, EYE + d * t), size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
@@ -284,7 +287,7 @@ void main() {
                 if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
 #ifdef VAST
-            fl.w = mix(fl.w, max(e, min(fl.w, FULL / cell)), max(vast_, smoothstep(.175, .24, max(a.r, a.b) / max(a.w, 1e-9))));
+            fl.w = mix(fl.w, max(e, min(fl.w, FULL / size_)), max(vast_, brown(a)));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
             wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);

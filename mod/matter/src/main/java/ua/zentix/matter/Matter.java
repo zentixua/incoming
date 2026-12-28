@@ -567,12 +567,12 @@ public final class Matter {
         for (int i = 0; i < Math.min(all.size(), engine.hot.length / 7); i++) System.arraycopy(all.get(i), 0, engine.hot, 7 * i, 7);
     }
 
-    /** The youngest skins among the events in the air. */
+    /** The youngest clouds among the events in the air, their place and their skin. */
     private void skin(double t, double now) {
         List<float[]> all = new ArrayList<>(); java.util.Arrays.fill(engine.skin, 0);
         for (Event s : events) {
             if (s.skin == null || s.age(t, now) < 0) continue;
-            float[] one = s.skin.apply(s.age(t, now)).clone(); if (one[7] <= 0) continue;
+            float[] one = s.skin.apply(s.age(t, now)).clone(); if (one[3] <= 0) continue;     // grown it has a place still: what is brown beside it is a wave's dust, in it is its own
             one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); all.add(one);
         }
         java.util.Collections.reverse(all); all.sort((a, b) -> Float.compare(b[7], a[7]));      // of two as young the later one: the first has the lumps of a young cloud (march.csh, great)
