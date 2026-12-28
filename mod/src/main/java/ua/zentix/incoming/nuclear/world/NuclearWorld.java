@@ -190,6 +190,8 @@ public final class NuclearWorld {
         ruins.int2ObjectEntrySet().removeIf(e -> {
             if (now - e.getValue().used <= RUINS_IDLE || scars.pending(e.getIntKey())) return false;
             e.getValue().cancelTasks();
+            // plans that wait for neighbours hold it too
+            scars.dropParked(e.getIntKey());
             return true;
         });
         // no ruins/preparation: release traversal buffers (tall city window tens of MB)

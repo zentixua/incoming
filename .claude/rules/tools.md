@@ -19,8 +19,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - Other mods in runs are Gradle dependencies from Modrinth (`otherMods` in `mod/build.gradle`: one line per mod and version).
 - Design docs: `docs/DESIGN-nuke.md`, `docs/design/` (`time.md`, `universal-integration.md` with its status table).
   Player guide `docs/guide/` (`/ru`), store texts `docs/store/` (fields `docs/store/modrinth.json`), media `docs/media/`
-  (pixel icon `icon.png`, `incoming.png` wide logo, `banner.jpg`, `hero.webp`, gallery frames), release notes
-  `docs/releases/<version>.md`.
+  (pixel icon `icon.png`, `banner.jpg`, `hero.webp`, gallery frames), wide logo
+  `mod/src/main/resources/incoming.png`, release notes `docs/releases/<version>.md`.
 
 ## Scripts worth knowing
 - `logscan.py`: digest of `logs/latest.log` after play (`--since`); `logtime.py` the shared log-time parser.
