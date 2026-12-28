@@ -1,0 +1,99 @@
+package ua.zentix.incoming.client.matter;
+
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Wind;
+import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.client.matter.source.Mushroom;
+import ua.zentix.incoming.client.matter.source.NuclearHaze;
+import ua.zentix.incoming.client.nuclear.PallField;
+import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.CloudModel;
+import ua.zentix.incoming.nuclear.model.MushroomModel;
+import ua.zentix.matter.Matter;
+import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
+
+import java.util.function.DoubleFunction;
+import java.util.function.DoubleSupplier;
+import java.util.function.DoubleUnaryOperator;
+
+/**
+ * What a detonation gives the matter engine: the one place where that is said. The game ({@link MatterGame#nuclear}) and the lab ({@code LabMushroom}) both make its events here,
+ * so what is seen in the lab is what the game does; nothing here asks for the client.
+ *
+ * @param cap where its cap is at an age, blocks from {@link #at}
+ */
+public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<Shape> cap) {
+    /** Makes an event of a source at a place over ground of height {@code ground}; {@code kept}: seen with the effects switched off too. */
+    public interface Maker { Matter.Event make(MatterSource source, Vec3 at, double ground, long seed, boolean kept); }
+
+    /** Its events: the wave's haze, the cloud, the smoke of its fires; that one is null where it lights none. */
+    public record Given(Matter.Event wave, Matter.Event cloud, Matter.@Nullable Event fires) {}
+
+    /** The way of its cap by the detonation's own wind. */
+    public static DoubleFunction<Shape> cap(Detonation d) {
+        double[] w = wind(d); return Mushroom.cap(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), w[0], w[1]);
+    }
+
+    /** Wind 10 m up at the burst, m/s to the east and the south. */
+    private static double[] wind(Detonation d) { Wind w = new Wind(d.windDir(), d.windSpeed()).low(); return new double[]{w.x() * w.speed(), w.z() * w.speed()}; }
+
+    public Vec3 at() { return new Vec3(d.burst().x, d.groundY(), d.burst().z); }
+
+    /**
+     * All it gives. The cloud goes by the detonation's own clock and size: its law's second is {@code scale} of ours.
+     *
+     * @param shown the exposure its ball is shown with, over the view's
+     * @param burns the fires' clock at an age, s
+     */
+    public Given give(Maker to, DoubleSupplier shown, DoubleUnaryOperator burns) {
+        double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface();
+        Matter.Event wave = to.make(NuclearHaze.wave(d, sea), at(), d.groundY(), d.seed(), false).wide().left(age -> NuclearHaze.left(d, sea, age));
+        Matter.Event cloud = bodies(to.make(source(), at(), d.groundY(), d.seed(), true)).wide().glow(new Ball(d, cap, shown))
+                .hot(age -> Mushroom.hot(age, kt, surface, scale, 1 / scale, cap))
+                .skin(age -> Mushroom.skin(MushroomModel.shape(Math.max(age / scale, .05), kt, hob, surface), kt, surface, cap.apply(age), earth == Ground.WATER));
+        return new Given(wave, cloud, d.fires() ? to.make(NuclearHaze.fires(PallField.parcels(d), scale), at(), d.groundY(), d.seed(), false).wide().emitting(burns) : null);
+    }
+
+    /** What it will give at once, for {@link Matter#expect}: the bricks of its first moments are made for these. */
+    public java.util.List<Matter.Event> coming(Maker to) {
+        return java.util.List.of(bodies(to.make(source(), at(), d.groundY(), d.seed(), true)), to.make(NuclearHaze.wave(d, sea), at(), d.groundY(), d.seed(), false));
+    }
+
+    private MatterSource source() { double[] w = wind(d); return Mushroom.of(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), w[0], w[1], earth); }
+
+    private Matter.Event bodies(Matter.Event e) {
+        double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface();
+        return e.vast(cap, Mushroom.cell(kt, hob, surface, scale)).thin(age -> Mushroom.fine(kt, hob, surface, scale, cap.apply(age)));
+    }
+
+    /**
+     * The words by which the lab plays the same burst from the same place ({@code LabMushroom}): all that its matter depends on but the land. The eye counts too: the cells go by the distance from it.
+     */
+    public String words(Vec3 eye) {
+        return String.format(java.util.Locale.ROOT, "kt=%s hob=%s surface=%d x=%s z=%s base=%s winddir=%s windspeed=%s seed=%d size=%s wave=%s visibility=%s fires=%d earth=%s sea=%d eyes=%.2f:%.2f:%.2f", d.yieldKt(), d.hobMetres(), d.surface() ? 1 : 0,
+                d.burst().x, d.burst().z, d.groundY(), d.windDir(), d.windSpeed(), d.seed(), d.scale(), d.wave(), d.visibility(), d.fires() ? 1 : 0, earth.name().toLowerCase(java.util.Locale.ROOT), sea ? 1 : 0, eye.x, eye.y, eye.z);
+    }
+
+    /** How high above the ground it has mixed the air at an age, blocks. */
+    public static double stirred(Detonation d, double age) { return Mushroom.stirred(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), age); }
+
+    /** The light of a detonation's fire on its smoke ({@link Mushroom#shine}). */
+    private record Ball(Detonation d, DoubleFunction<Shape> cap, DoubleSupplier shown) implements Matter.Glow {
+        private static final double[] LIGHT = new double[8];
+        /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
+        private static final double DARK = 1e-4;
+
+        @Override public double end() { return CloudModel.stabilizationSeconds(d.yieldKt()) * d.scale(); }
+
+        @Override
+        public void at(double age, double[] out) {
+            out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
+            Mushroom.shine(s, d.yieldKt(), d.surface(), cap.apply(age), d.scale(), LIGHT);
+            if (LIGHT[3] <= 0 || Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
+            System.arraycopy(LIGHT, 0, out, 0, 4);
+            double by = shown.getAsDouble(); for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * by; out[7] = LIGHT[7];
+        }
+    }
+}

@@ -255,6 +255,7 @@ neoForge {
                 systemProperty 'zentix.sandbox.exact', 'true'
             }
             if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
+            if (System.getenv('INCOMING_MATTER_STATES')) { systemProperty 'matter.states', System.getenv('INCOMING_MATTER_STATES'); systemProperty 'matter.states.to', System.getenv('INCOMING_MATTER_STATES_TO') ?: '.' }
             if (System.getenv('INCOMING_MATTER_CLEAN')) systemProperty 'matter.clean', System.getenv('INCOMING_MATTER_CLEAN')
             // the nuclear diagnostics (clock CSV, dust wave A1/A4 lines) in scenario and sandbox runs
             if (System.getenv('INCOMING_NUKE_DIAG')) systemProperty 'incoming.nukeDiag', 'true'
