@@ -33,6 +33,11 @@ paths:
   parts to `FarModelsTest` (the entire model fits in the tile sphere `TILE_RADIUS × FarLook.size`). A nearby body shorter than
   `COARSE_BELOW` pixels takes the same simplified parts (`FarModels.coarse`; a Shahed from about 70 blocks at 1080 lines, 100 at 1600): each of its vertices is written anew every
   frame, under a shader pack twice.
+- Under a shader pack the parts go into `WeaponModels.SOLID` whole, through Sodium's `VertexBufferWriter` (`client/sodium/BulkQuads`): single vertices cost
+  twice as much there, Iris works out every face from them. Without a pack both cost the same. Only `QuadMesh.drawAlone` may write that render type:
+  Iris counts single vertices by fours and loses count when a whole mesh follows them, hence a type of our own. Iris gives single vertices their
+  face's normal and leaves a whole mesh's alone: `QuadMesh.write` puts the face's normal itself, else the light on bodies changes. Each piece has a
+  `MemoryStack` frame of its own (the glowing outline copies it there twice).
 - Models are life-size (block = meter); `gen_models.py` builds some models in its own units and scales them down on
   output (`Model(scale=…)`). When resizing, update together: pivots in `WeaponModels`, nozzles, exhaust flames and the
   dropped booster in `ClientWeaponSpec`, `noseLength` in `WeaponSpec`, hitbox size in `ModEntities`, slots in
