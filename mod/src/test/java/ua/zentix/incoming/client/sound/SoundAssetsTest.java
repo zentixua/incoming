@@ -43,7 +43,7 @@ class SoundAssetsTest {
     /** Angles of one explosion: the option selects one seed, so there are equal numbers of options. */
     private static final List<String> PERSPECTIVES = List.of("explosion.near", "explosion.mid", "explosion.far");
     /** Explosions are played at the tick of the arrival of the front: the files are parsed in advance, without delay on the first sound. */
-    private static final List<String> PRELOAD = List.of("explosion.mid", "explosion.far", "explosion.low");
+    private static final List<String> PRELOAD = List.of("explosion.near", "explosion.mid", "explosion.far", "explosion.low");
 
     @Tag("manual")
     @Test

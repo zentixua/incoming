@@ -1016,9 +1016,9 @@ SINK_DB_S = 4.0
 
 
 def sink(x):
-    """What comes after the hit sinks as it does behind a single charge: each octave no slower than SINK_DB_S from its level
-    in the hit. Only what stands above that line is taken down, and by its level over a second: the hit is untouched, the roll
-    stays as uneven as it was. A recording that sinks by itself passes unchanged."""
+    """What comes after the hit sinks as it does behind a single charge: each octave along a line of SINK_DB_S from its level
+    in the hit, or lower. Only what stands above that line is taken down, and by its level over a second: the hit is untouched, the roll
+    stays uneven, so in its first seconds it may sink a little slower than the line."""
     f = np.fft.rfftfreq(len(x), 1 / SR)
     X, octave = np.fft.rfft(x), np.log2(np.maximum(f, 1e-3) / 31.5)
     hop, top = int(0.05 * SR), int(np.log2(SR / 2 / 31.5))
@@ -1062,8 +1062,6 @@ def blasts():
     for fid, a, b, ch in BLASTS:
         x = src(fid, orig=True) if ch is None else src(fid, orig=True, stereo=True)[:, ch]
         x = F(onset(cut(x, a, b), -30), lo=35)
-        if fid in MANY:
-            x = sink(x)
         t = np.arange(len(x)) / SR
         # near: impact and body, echo 10 dB quieter over a second (surrounding slopes supply it in client echo); shock is the
         # Friedlander shape lost by distant recordings (positive phase ~8 ms: ~50 kg charge at two dozen meters)
@@ -1072,6 +1070,8 @@ def blasts():
         n[:len(shock)] += shock * 0.4 * np.max(np.abs(n)) / np.max(np.abs(shock))
         # blast.sub supplies near lows below 60 Hz; without them the near perspective has peak headroom for the impact
         near.append(master(fade(F(n, lo=60), 0, 0.5), NEAR_LUFS))
+        if fid in MANY:
+            x = sink(x)
         # mid distance (hundreds of meters): unchanged recording, impact and slope/house/forest echo
         mid.append(master(trim_tail(gate_hiss(x), -50, 0.6), MID_LUFS))
         # far (about a kilometer): same explosion through air, highs attenuated by ISO 9613-1
@@ -1561,7 +1561,7 @@ def relevel():
 
 def resink():
     """Let the built explosion files of MANY recordings sink (without Freesound recordings): the same sink() as during building.
-    The near perspective stays: it falls by 10 dB a second already."""
+    The near perspective is not sunk in either: its own 10 dB a second (blasts) is enough."""
     for i in (i for i, b in enumerate(BLASTS, 1) if b[0] in MANY):
         for name, lufs in ((f"blast_mid_{i}", MID_LUFS), (f"blast_far_{i}", FAR_LUFS)):
             write(name, level([master(trim_tail(sink(built(name)), -50, 0.8), lufs)], lufs)[0], level=0.2)
