@@ -1260,7 +1260,7 @@ public final class MatterEngine {
                     int e = (k & 1) * 2 - 1, n = k >> 1;
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
                     // no finer than is asked for there: such a brick would go again
-                    int l = b.level; for (; l < grid.deep - 1 && grid.get(l, x, y, z) == null && levelFor(l, x, y, z, 1, aside(l, x, y, z)) > l; l++) { y = MatterGrid.ratioUp(l) == 2 ? y >> 1 : y; x >>= 1; z >>= 1; }
+                    int l = b.level; for (; l < grid.deep - 1 && grid.get(l, x, y, z) == null && levelFor(l, x, y, z, 1, b.aside) > l; l++) { y = MatterGrid.ratioUp(l) == 2 ? y >> 1 : y; x >>= 1; z >>= 1; }
                     { int before = grid.births; Brick q = grid.make(l, x, y, z); aside(before); if (q != null && q.idle > 0) q.idle = 0; }
                 }
             if (b.leaves(patience)) gone.add(b);
