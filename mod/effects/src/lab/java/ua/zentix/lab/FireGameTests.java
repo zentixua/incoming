@@ -1,7 +1,10 @@
 package ua.zentix.lab;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
@@ -38,6 +41,8 @@ import ua.zentix.fire.inside.Field;
 public final class FireGameTests {
     private static final ResourceLocation ORIGIN = Base.id("fire_test");
     private static final Set<BlockPos> THROUGH = new HashSet<>();
+    /** Events named as what chars a block, by its place. */
+    private static final Map<BlockPos, Set<UUID>> NAMED = new HashMap<>();
 
     static {
         // the server of tests has it off
@@ -46,6 +51,11 @@ public final class FireGameTests {
             @Override
             public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
                 if (left == 0) THROUGH.add(at.immutable());
+            }
+
+            @Override
+            public void charred(ServerLevel level, BlockPos at, float much, Cause cause) {
+                NAMED.computeIfAbsent(at.immutable(), k -> new HashSet<>()).add(cause.event());
             }
         });
     }
@@ -116,6 +126,8 @@ public final class FireGameTests {
         });
         t.runAfterDelay(500, () -> {
             t.assertTrue(lit[0] >= 400, "lit only " + lit[0]);
+            // numbers have been given out again many times by now: the fire that never went out is still its own
+            t.assertTrue(Set.of(one.event()).equals(NAMED.get(t.absolutePos(always))), "another strike is named: " + NAMED.get(t.absolutePos(always)));
             t.assertTrue(Field.of(level).held() < 300, Field.of(level).held() + " causes and writers are kept of " + lit[0]);
             t.succeed();
         });

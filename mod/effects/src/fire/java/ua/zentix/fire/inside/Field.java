@@ -235,7 +235,7 @@ public final class Field implements Place, Fire.Told {
         if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
         fresh();
         fire.off = false;
-        // a cause gets its number only with what it warms: most explosions reach nothing that burns, and a number is kept while the world runs
+        // a cause gets its number only with what it warms: most explosions reach nothing that burns
         switch (heat) {
             case Heat.Pulse p -> pulse(p, cause);
             case Heat.Fall f -> fall(f, cause);

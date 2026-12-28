@@ -4,12 +4,13 @@
   tools/soak.py run [--hours 4] [--rounds 3] [--players 2] [--seed 1] [--no-nuke] [--keep]
   tools/soak.py table <dir>          the table of a run again
 
-One hour is `rounds` rounds of dense play (about eight minutes each, some two hundred rounds fired), a measurement after each, one 15 kt burst in the last
-round, then a restart of the server. Players are whole clients that draw nothing (devtest SoakPlayer) under Xvfb, 2.7 GB each; the server answers /soak (devtest SoakProbe), which also counts the bytes sent and holds a checkerboard of claims.
+One hour is `rounds` rounds of dense play (about seven minutes each, some 250 rounds of munition), a measurement after each, one 15 kt burst in every
+third, the first among them, then a restart of the server. More rounds than three: hours without a restart. Players are whole clients that draw nothing (devtest SoakPlayer) under Xvfb, 2.7 GB each; the server answers /soak (devtest SoakProbe), which also counts the bytes sent and holds a checkerboard of claims.
 Everything lands in mod/run/soak: soak.jsonl, histograms <n>.histo (jcmd GC.class_histogram: compare two for who grew), server.log of each hour.
 Who holds what grew: tools/heap.sh. --keep: the world of the last run goes on.
 """
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -55,11 +56,16 @@ def spawn(cmd, out, env):
 
 
 def stop_all():
-    """Every process started here is the head of a session of its own: the whole session goes."""
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        for p in started:
-            subprocess.run(["pkill", f"-{int(sig)}", "-s", str(p.pid)], check=False)
-        time.sleep(8 if sig == signal.SIGTERM else 0)
+    """Every process started here is the head of a session of its own: the whole session goes, KILL after the 20 s a world needs to be saved (rigs.md)."""
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, signal.SIG_IGN)  # a second Ctrl+C does not leave the clients behind
+    for p in started:
+        subprocess.run(["pkill", "-TERM", "-s", str(p.pid)], check=False)
+    until = time.time() + 20
+    while time.time() < until and any(p.poll() is None for p in started):
+        time.sleep(.2)
+    for p in started:
+        subprocess.run(["pkill", "-KILL", "-s", str(p.pid)], check=False)
 
 
 class Rcon:
@@ -111,6 +117,9 @@ class Soak:
     # --- the rig
 
     def prepare(self):
+        RUN.parent.mkdir(parents=True, exist_ok=True)
+        self.lock = open(RUN.parent / "soak.lock", "w")
+        fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # another run's world is not to be swept away
         if not self.args.keep:
             shutil.rmtree(RUN, ignore_errors=True)
         SERVER.mkdir(parents=True, exist_ok=True)
@@ -120,6 +129,9 @@ class Soak:
             "broadcast-rcon-to-ops=false", "enable-query=false", "spawn-protection=0", "level-seed=20260927", "difficulty=normal", "allow-flight=true", "view-distance=10",
             "simulation-distance=8", "max-tick-time=-1", "motd=soak"]))
         (SERVER / "ops.json").write_text(json.dumps([{"uuid": str(offline("Alpha")), "name": "Alpha", "level": 4, "bypassesPlayerLimit": False}]))
+        # spark's own profiler, always on beside the mod in these runs, gathers tens of MB an hour: a line up that is not ours
+        (SERVER / "config/spark").mkdir(parents=True, exist_ok=True)
+        (SERVER / "config/spark/config.json").write_text('{"backgroundProfiler": false}')
         subprocess.check_call([sys.executable, str(ROOT / "tools/rig_config.py"), str(SERVER)])
         gradle = ["./gradlew", "--no-daemon", "--console=plain", "-q", "rigLaunch"]
         subprocess.check_call(gradle + ["-PrigRun=runServer", "-PserverDir=run/soak/server", "-PrigOut=soak-server"], cwd=MOD)
@@ -177,8 +189,8 @@ class Soak:
         self.rcon("stop")
         self.rcon.close()
         t = time.time()
-        while self.pid() and time.time() - t < 300:
-            time.sleep(1)
+        self.server.wait(timeout=300)
+        started.remove(self.server)
         shutil.copy(SERVER / "run.jfr", RUN / f"{time.strftime('%H%M')}.jfr")
         say(f"server stopped in {time.time() - t:.0f} s")
 
@@ -223,7 +235,7 @@ class Soak:
                 c(f"item replace block {x + 1} 152 0 container.{slot} with {item} 16")
         c("setblock -20 151 20 incoming:substation")
         c("fill -25 151 10 -10 151 14 minecraft:glowstone")
-        say("launcher: " + c("incoming launcher 0 151 0 mission rocket 20 25 300 0"))
+        say("launcher: " + c("incoming launcher 0 151 0 mission rocket 20 25 0 220"))
 
     def refill(self):
         for x, item in ((0, "incoming:grad_rockets"), (20, "incoming:interceptor"), (40, "incoming:interceptor")):
@@ -249,6 +261,8 @@ class Soak:
         self.houses()
         self.refill()
         self.home()
+        # an air defence post is fed by its hopper only while its alarm is off (the alarm locks the hopper): its rails and stock first
+        time.sleep(40)
         c("effect give @a minecraft:resistance 5 4")
         for item in ("strike_designator 1", "shahed 16", "lancet 16", "cruise_missile 16", "grad_rockets 16", "bunker_buster 8"):
             c(f"give @a incoming:{item}")
@@ -366,13 +380,13 @@ class Soak:
             for i in range(self.args.rounds):
                 self.rcon("soak")
                 t = time.time()
-                self.play(nuke=not self.args.no_nuke and i == self.args.rounds - 1)
+                self.play(nuke=not self.args.no_nuke and i % 3 == 0)
                 first = dict(p.split("=", 1) for p in self.rcon("soak").split())
                 self.settle()
                 self.measure(hour, f"round {i + 1}", first)
                 say(f"round took {time.time() - t:.0f} s")
             self.stop_server()
-        shutil.copy(SERVER / "logs/latest.log", RUN / f"server-{self.args.hours}.log")
+        shutil.move(SERVER / "logs/latest.log", RUN / f"server-{self.args.hours}.log")
 
 
 def table(d):
