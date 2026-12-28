@@ -67,7 +67,7 @@ final class LabMushroom {
         }
         // the burst is heard of so late: its first step gives what it owes
         begun -= LabScenes.f(set, "owes", 0);
-        if (wave != null) e.wave(wave, X, Z, 0, 5);
+        if (wave != null && !set.containsKey("state")) e.wave(wave, X, Z, 0, 5);
         final float first = dt;
         int run = (int) LabScenes.f(set, "run", 0), drawn = 0;
         while ((e.time() - begun) < end) {
