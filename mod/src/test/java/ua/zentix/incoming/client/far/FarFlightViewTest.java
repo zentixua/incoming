@@ -434,7 +434,7 @@ class FarFlightViewTest {
 
     /**
      * Grad trail covers the real burn segment at any flight speed (F6 decision): at game speed (~80 m/s), the motor burns
-     * for 2 s, ~160 m, while the 9M22U trail is ~650 m (683 m/s at burnout after 1.9 s, spec); it is laid down even after
+     * for 2 s, ~160 m, while the 9M22U trail is 680 m (680 m/s at burnout after 2 s, spec); it is laid down even after
      * the plume (not physical) and ends at the same distance. Material per meter is real consumption over real distance:
      * total smoke is what the fuel produces.
      */
@@ -442,8 +442,8 @@ class FarFlightViewTest {
     void gradTrailCoversTheRealBurnPath() {
         Trail trail = far(WeaponType.ROCKET).stage(FlightPhase.BOOST).trail();
         assertNotNull(trail);
-        assertEquals(683 * 1.9 / 2, trail.reach(), 1, "burnout area according to spec");
-        assertEquals(1.9, trail.burn(), 1e-9);
+        assertEquals(680 * 2 / 2, trail.reach(), 1, "burnout area according to spec");
+        assertEquals(2, trail.burn(), 1e-9);
         // while the phase is burning and after it - the same trace, until the end of the section
         assertEquals(trail, FarFlightView.laying(trail, null, 10));
         assertEquals(trail, FarFlightView.laying(null, trail, 160), "the game engine burned out at 160 m - the smoke is still rising");
@@ -456,8 +456,8 @@ class FarFlightViewTest {
         assertNull(FarFlightView.laying(null, booster, 10), "rocket booster: trail ends with phase");
         // substance: per meter - along the real path, not according to the speed of the projectile; for the entire area - all the fuel smoke
         double perMetre = trail.motor().smokeFlow() * trail.inverseSpeed(80, 3);
-        assertEquals(trail.motor().smokeFlow() * 1.9, perMetre * trail.reach(), 1e-9, "smoke from all fuel - throughout the entire area");
-        assertEquals(trail.inverseSpeed(80, 3), trail.inverseSpeed(683, 3), 1e-12, "and at any flight speed");
+        assertEquals(trail.motor().smokeFlow() * 2, perMetre * trail.reach(), 1e-9, "smoke from all fuel - throughout the entire area");
+        assertEquals(trail.inverseSpeed(80, 3), trail.inverseSpeed(680, 3), 1e-12, "and at any flight speed");
     }
 
     /**

@@ -25,7 +25,7 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
   group and goes into the nested engine of the scenario jar.
 - Incoming takes the libraries as class folders (`libraries` in `build.gradle`), so hot swap and the sandbox see their changes.
 - GameTests of the libraries and of the two mods run by hand, by whoever changes them, and before a release (`release.yml`).
-- Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes; `-PwithSable` adds Sable, else the tests of craft pass over), `runPartsClient`;
+- Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes; `-PwithSable` adds Sable, else the tests of craft pass over; `-PwithLithium` adds Lithium), `runPartsClient`;
   Look loop of every part: the live sandbox, `lab <scene>` (skill `sandbox`).
   Without Incoming, to see that a part lives alone: `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
 - What the parts cost together: Incoming's dev client (`tools/dev_client.sh probe`), with the parts as a player has them.
@@ -35,8 +35,10 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
 - The mods over the libraries (`mod/explosions`, `mod/fires`) share `gradle/world_mod.gradle`. Each alone: `./gradlew :explosions:runExplosionsTest`, `:fires:runFiresTest`. Beside Incoming: any run with `-PworldMods`
   (`WorldModsGameTests`, batches `world_mods_.*`). Real jars, a world of a released Incoming and two clients: `tools/clean_install.py <incoming jar> --beside <jar> <jar> --client --world-of <released jar>`.
 - A round of Incoming that explodes through the game goes on the list `data/zentix_explosions/tags/*/keeps_its_explosion.json` (`everyRoundKeepsItsExplosion`), or the explosions mod takes it for an ordinary one.
-- Other mods' explosions (`mod/explosions`): what no charge is but goes off as one stands by class in `WorldExplosions.NO_CHARGE` (a cannon's shot that strikes); a mod that shows an explosion by a packet of its own keeps still when `Takeover.took` it, through a `@Pseudo` mixin by name, no jar of it on
+- Other mods' explosions (`mod/explosions`): what is left to its author stands by class in `WorldExplosions.KEPT_CLASSES` (no charge but goes off as one, a cannon's shot that strikes; or breaks blocks beside the list others see), by entity in the mod's own tag; a mod that asks
+  by an event of its own whether it may break is heard through `Barred`; a hook into another mod is listed in `OtherMods`, which applies it only beside that mod; a mod that shows an explosion by a packet of its own keeps still when `Takeover.took` it, through a `@Pseudo` mixin by name, no jar of it on
   the class path. A hook that no longer fits lets that mod show its own as well, it never stops the game (`defaultRequire` 0): with a new version of such a mod run `:explosions:runExplosionsTest` with 1 and the jars in `explosions/run/gametest/mods` (`OtherModsGameTests`; without them they pass over).
+  Create Diesel Generators burns fuel by a chain of explosions of its own; what is left of a pool is where that chain runs into a dead end, with us as without (`aPoolOfFuelBurnsAsItsAuthorHasIt`).
 - The fires mod has one hook, in the game's fire block; where another mod has written that anew there is no place for it: the game starts, `Hook` logs a warning and ordinary fire stays the game's.
 - A machine of Incoming is a thin cabin, not the steel its sound tells: its material is in `data/zentix_effects/data_maps/block/facts.json`, so a blast beside it breaks it.
 - The GameTest server has `doFireTick` off: a test of fire turns it on and back.
@@ -44,4 +46,5 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
   mod that carries the same package (Velthoric) would stop the start. Only `destruction/jolt` may name its classes.
 - The jar is open to whoever checks it, a store or a player: `META-INF/CONTENTS.txt` tells its binaries, files it writes and reflection, and `open_contents` (`tools/release_checks.py`, run by `clean_install.py`) holds the jar to it. No packed archives, no `defineClass`, no
   closed field of the game by reflection (an access transformer line with its reason instead). A new binary, file or optional mod read by reflection gets its line there in the same PR.
+- Where mixins are not required, an interface another class has only through one of them is asked for with `instanceof`, never cast (`MixinBorrowTest`). A closed field of the game is opened by the access transformer, not by an accessor: an accessor that found no field still lends its type, without its methods.
 - World state of the base lives in level attachments and objects tied to the level, never statics. `ua.zentix.base.inside` is nobody's to import: parts use `api`.

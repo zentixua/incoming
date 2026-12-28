@@ -19,6 +19,9 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   traces: batch `nuke_scorch`.
 - A flake's rate: `-PgametestOnly=… -PgametestRepeat=N` runs each selected batch N times in one server (copies are
   batches `<batch>#k` on fresh platforms); grep `failed at` in the log.
+  The parts' tests (`mod/effects/src/lab`): `runPartsTest -PwithSable -PpartsOnly=<regex of test names> -PpartsRepeat=N`.
+- The order of a failure: `-PgametestOnly='first>second@20'` runs batches in the order written (`@N`: N times over; `-PgametestRepeat` repeats the
+  chain). Without `>` or `@` the order is that of the batch names' hashes.
 - A red test among others that passes alone usually means order, neighbours or a cold JVM: name the shared state by number, never skip the test.
   Level-wide ledgers are such state (256 earlier clouds filled a joiner's capped list: `strike_clouds_join`, `StrikeClouds.clearForTest`).
 - The runs have no Lithium; `-PwithLithium` adds it. A change to the ticker-removal mixin reruns `be_ticker_.*` with it
@@ -40,6 +43,8 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - `StructureGridSpawner`: 8 platforms per row along +X (5-block gaps), rows along +Z (6-block gaps), placed at batch
   start and left. −X/−Z hold earlier batches' walls and structures; +X/+Z are empty. Tests run at random distant
   coordinates; each nuclear test has its own batch.
+- A full run's rows reach more than 20,000 blocks along +Z: untouched ground lies aside in X (1000 blocks or more, a place of its own per test, and
+  per repeat by a counter if it saves chunks), never straight back along Z, where the first platforms are (`farRuinsGoAheadOfBlackout`).
 - A chunk a test builds on lies wholly inside its template (alignment varies; outside are the air layer and the stone
   start button at origin +1, 0, −2, which a wave knocks off: `farCopyForVoxyLeavesOutOnlyUntouchedSections`).
 - The next row's platform stands ahead toward +Z: missile elevation reads terrain hundreds of blocks ahead
@@ -71,6 +76,9 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   `nuke_prep_border`'s plan readiness otherwise follows the runner.
 - A big charge and a fall are counted on background threads in wall time while an idle GameTest server runs 100 ticks in about a millisecond: wait for
   the end of the work, never a number of ticks (`StrikeWorld.idle()`, which waits for the falls too; for a bare charge `gametest/Charge.done`).
+- `StrikeWorld.idle()` is the whole world's: another test's explosion holds it up while the areas of `CraterFalls` close 10 s after their own. A check of what
+  holds only near a fresh blast asks about its own strike and asserts `CraterFalls.covers`.
+- A check between ticks of what lies in a craft runs in a `LOWEST` `ServerTickEvent.Post`: a tick later the craft has moved.
 - Never assert a fixed tick latency for a wall-time-bounded burst: `dh_front` uses a separate per-preparation send clock
   (stationary: exact section deadline); `dh_front_budget` charges a full send budget per copy (one section per tick).
   Production stays `System.nanoTime`; both wait for completed async copies before arming the front.
@@ -97,7 +105,10 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   temporaries too, into `run/gametest/config/incoming-server.toml`, and FML's watcher reloads it ~500 ms later,
   replacing everything (GameTest's `TestScale.realWaveOnStart` CUSTOM/wave 1.0 is memory-only): later nuclear tests get
   the wrong scale. Set rules in memory (`set()`, `RuleGameTests.setArena`); only `rule_command` proves the file:
-  restores the bytes, waits 2 s of watcher quiet, resets all values (`RuleGameTests.Fence`).
+  restores the bytes once, waits 2 s of watcher quiet, resets all values (`RuleGameTests.Fence`); any write after the wait is reread in the next test.
+- A blast's outage outlives its test: 1 kt at scale 0.25 darkens 600 blocks, and its cascade asks for far copies there. A test that counts copies
+  or needs its lamps ends earlier outages first (`GridGameTests.quiet`, then wait until `PowerGrid.outages` is empty: `DhGameTests.heavyZoneLods`).
+- Active ruin threads fall on a busy server, and the pool's room with them: compare with `RuinPool.capacity`, never with a number.
 - Datapack checks use `DataPackFixture` (world `datapacks/` + `/datapack enable` reload): `reloadResources` finishes in
   the call (2–4 s with Create) and swaps tags/data maps/recipes server-wide, so each has its own batch and unloads the
   pack before succeeding, on failure too. Recipes without Create: `RecipeTagsTest` against classpath tags

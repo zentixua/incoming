@@ -118,7 +118,7 @@ public class RocketEntity extends StrikeProjectile {
     }
 
     @Override
-    protected boolean acceptsRetarget() {
+    public boolean acceptsRetarget() {
         return false;
     }
 

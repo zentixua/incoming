@@ -28,8 +28,9 @@ public final class KeyHints {
             return new Hint(null, Mouse.LEFT, Component.translatable(does));
         }
 
-        public static Hint wheel(String with, String does) {
-            return new Hint(Component.literal(with), Mouse.WHEEL, Component.translatable(does));
+        /** @param with key held while the wheel turns, null for the wheel alone */
+        public static Hint wheel(@Nullable String with, String does) {
+            return new Hint(with == null ? null : Component.literal(with), Mouse.WHEEL, Component.translatable(does));
         }
     }
 

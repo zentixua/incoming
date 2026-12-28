@@ -40,7 +40,7 @@
 # A turn has an end: once the holder has held the lease longer than INCOMING_GPU_TURN (1800 s) while another session
 # waits, its new takes queue behind the waiters and its lease passes to the first of them after INCOMING_GPU_YIELD (90 s)
 # without GPU work; running work is never displaced (it renews every 30 s). The yield is a mechanism, not a note: on
-# a chain of GPU jobs otherwise holds the lease for hours while a waiting mission's request reaches it only as a note.
+# a chain of GPU jobs otherwise holds the lease for hours while a waiting task's request reaches it only as a note.
 # A client of the job that holds the client lock (the bench's next slot) is that job, not a new take.
 # The queue is capped (INCOMING_GPU_QUEUE_MAX other sessions, default 2): a newcomer beyond it is refused (75) at once.
 # The lease serves what needs the GPU to itself (shader packs, DH/Voxy, frame cost); a long queue means a session
@@ -368,7 +368,7 @@ gpu_client_hold() {
     for f in /proc/$BASHPID/fd/*; do n=${f##*/}; [ "$n" -gt 2 ] 2>/dev/null && eval "exec $n>&-" 2>/dev/null; done
     exec </dev/null >/dev/null 2>&1
     # renew only while lock busy (code 1) by this client (its pid file); free, missing or a new holder ends renewal. Each
-    # renewal also appends one GPU sample of this client to its delegated task's load log (laptop-agents mission-load),
+    # renewal also appends one GPU sample of this client to its delegated task's load log (a record, no budget),
     # billed to the task that runs the client (DELEGATE_TASK), not to the lease's name, and only when this client held
     # the lock on both sides of the sensor read:
     #   gpu <epoch> <task> <interval s> <utilization %>

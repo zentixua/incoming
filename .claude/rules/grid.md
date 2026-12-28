@@ -59,7 +59,8 @@ paths:
   read `repairsAt`. Holds are per outage, not district (a district clock would let a Shahed substation hit hold a
   16 km nuclear repair); a command restore releases the hold.
 - Nuclear outage radius = `Detonation.radiusMax` capped by `Blackouts.NUKE_MAX_RADIUS` (cost in its javadoc), not
-  `grid.max_radius`. Cascade build and issue run in budget units; a built cascade waiting for its next due time is not
-  pending work (`Sweep.due`, `SweepsDueTest`), else a weeks-long repair starves impacts and ruins of the grid share. A
-  command restore shrinking a running spread reissues the whole restoration (new times may precede old progress).
+  `grid.max_radius`. A cascade holds districts, not their chunks: a nuclear repair keeps it for weeks of game time, `/incoming clear`
+  included, and each strike has its own (`SweepTest`). Cascade build and issue run in budget units; a built cascade
+  waiting for its next due time is not pending work (`Sweep.due`, `SweepsDueTest`), else a weeks-long repair starves
+  impacts and ruins of the grid share. A command restore shrinking a running spread reissues the whole restoration (new times may precede old progress).
 - Knocked-out substation smoke is transformer oil (`FireSmoke.substation`); its sounds follow the client source law.

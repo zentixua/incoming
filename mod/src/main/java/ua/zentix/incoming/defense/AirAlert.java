@@ -67,11 +67,16 @@ public final class AirAlert {
         Vec3 d = near.position().subtract(listener);
         Component what = near.projectile().getType().getDescription();
         Component dir = Component.translatable("incoming.compass." + compass(d.x, d.z));
-        String km = String.format(Locale.ROOT, "%.1f", Math.hypot(d.x, d.z) / 1000);
+        String km = km(Math.hypot(d.x, d.z));
         MutableComponent line = fresh.size() == 1
                 ? Component.translatable("incoming.sam.alert", what, dir, km)
                 : Component.translatable("incoming.sam.alert_many", String.valueOf(fresh.size()), what, dir, km);
         return line.withStyle(ChatFormatting.RED);
+    }
+
+    /** Kilometres to one decimal, at least 0.1: right over the head is no "0.0 km". */
+    static String km(double blocks) {
+        return String.format(Locale.ROOT, "%.1f", Math.max(0.1, blocks / 1000));
     }
 
     /** Compass direction from an offset (north is −Z, east is +X): “n”, “ne” … “nw”. */

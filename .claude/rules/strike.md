@@ -11,6 +11,8 @@ paths:
 Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides` (`sides.md`).
 
 ## Orders and payment
+- A client packet's sender comes from `ServerActions.sender` (still in the game) or `living` (alive too): a packet read before a disconnect runs after the player was
+  saved. What the same packet asks again must cost nothing (`PickHints`). A limit per player is kept by player, not in state the client can make anew (`ClientPacketGameTests`).
 - `ServerActions.rules` = an order under player rules (every remote, operators' too). Every refusal speaks through
   `ServerActions.refuse` (`RefusalChannelTest`); every key named in code exists in both lang files (`LangTest`).
 - `Munitions`: non-creative `rules` orders are paid in full when issued (a nuclear warhead on a carrier costs an extra
@@ -81,7 +83,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 - Rules apply to remote, binoculars, map, projectile camera, and commands without operator permission
   (`IncomingCommand.rules`); console, command blocks, `dispatch`, bench bypass. Under rules: within `map_range`;
   `ServerActions.sighted` allows a hostile player/ridden entity/craft only if the shooter sees it now
-  (`Sightings.sees`/`seesCraft`, camera `CameraLink.holds`) or the side saw it just now (`Sightings.CURRENT`); seen
+  (`Sightings.sees`/`seesCraft`, camera `CameraLink.aims`) or the side saw it just now (`Sightings.CURRENT`); seen
   earlier: last seen place (`Target.Point`); else `incoming.target.unseen`. Without rules: `OfEntity`/`OfSubLevel`.
 - `WeaponSpec.Tracking`: `CAMERA` (Shahed/Lancet) follows the target only while held in this projectile's camera frame
   (`CameraLink`: fresh `C2S.CameraView`, cone, `REACH`, `Sight.clear`, craft via `SubLevels.visibleFrom`; one view, one

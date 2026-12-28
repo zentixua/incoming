@@ -41,7 +41,6 @@ jar is started in an ordinary game once, before a release.
 cd mod && ./gradlew --daemon build                            # no warnings, unit tests; never `gradlew --stop` (other sessions' daemons)
 cd mod && ./gradlew runGameTestServer -PgametestOnly=<regex>  # behaviour in a loaded game: the touched area
 cd mod && ./gradlew runScenarioSweep                          # flight; runScenarioRecord records a new baseline, explained in the PR
-python3 tools/logscan.py --since 18:30                        # a log after play
 ```
 - What a player sees or hears goes into the PR as before/after frames or WAV from the running game.
 - **The mod is tested by itself,** never in a modpack: alone every day; beside Sodium, then Sodium, Iris and Photon, for speed and graphics; beside
@@ -50,8 +49,8 @@ python3 tools/logscan.py --since 18:30                        # a log after play
   (`dev_client.sh probe`, spark).
 - **Bugs:** reproduce the symptom, name the cause from data, fix the cause, add a regression test (skill `deep-debug`). A few attempts without
   measured progress: back to the data. When it is unclear why something looks as it does, whatever it is, ask a captured frame first
-  (RenderDoc, `tools/renderdoc.sh`), then change code: it names the draw and the numbers, a guess does not.
-- **A look** is compared with a reference by eye and by the digital fingerprint (`tools/fingerprint.py`): skill `look`. The bar is that someone who
+  (RenderDoc), then change code: it names the draw and the numbers, a guess does not.
+- **A look** is compared with a reference by eye and by the digital fingerprint: skill `look`. The bar is that someone who
   has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic never pass.
 - **A clean number never clears a fault that is seen or heard; a verdict holds only for what was run:** that build, view and settings.
 
@@ -73,6 +72,34 @@ networking) follow published industry architecture, written in a design document
 (`mod/matter`, `mod/effects`): their licence is still Artem's to choose.
 
 **Effort:** medium; high for unknown causes, physics, rendering, performance, concurrency. A subagent call names its model by the task (team.md).
+
+## Tools: the job and what does it
+The whole workshop, so look here before making anything of your own, a script for one use too. **How** names the skill to open first, else a rule of
+`.claude/rules/`, a README or the script's header; every script by name: `.claude/rules/tools.md`. A new tool enters its row or `tools.md` in the PR that adds it, a removed one leaves with it.
+
+| The job | The tool | How |
+|---|---|---|
+| Try any change in the running game | dev client on a real map: `tools/dev_client.sh`, by hand `runClient -PhotSwap` | `client-runs` |
+| See or hear one effect: frames, clip, sound at exact seconds | sandbox on flat ground: `tools/sandbox.sh`; a library's part without Incoming: its scenes `lab …` | `sandbox` |
+| Smoke, dust, haze, mushroom: many quick trials without the game; smoke missing or jumping | smoke lab: `tools/matter_lab/run.sh`; hard cases in the game: `tools/matter_scenes/` | `smoke-lab` |
+| Judge a look, a motion or a sound, find what differs from the reference or from before | fingerprint: `tools/fingerprint.py`; motion and repetition: `tools/clip_metrics.py`; sound near, far, on small speakers: `tools/audition_sounds.py` | `look` |
+| Why this pixel, spot, hole or flicker | a captured frame asked in numbers, RenderDoc: `tools/renderdoc.sh` | `deep-debug` |
+| Which pass is slow on the card and what holds it (laptop) | Nsight: `tools/nsight.sh`; without a card, registers: `tools/matter_lab/registers.py` | `deep-debug`, `smoke-lab` |
+| FPS, long frames (laptop) | `tools/dev_client.sh probe` | `client-runs` |
+| Lag, freezes, a busy thread | spark, JFR | `deep-debug` |
+| Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
+| What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug`; its README; `rigs.md` |
+| Shaders on AMD, on macOS's limits, one term alone, without a game | `tools/amd_shader_check.py`, `tools/shader_samplers_gl.py`, `tools/*_gl.py` | `tools.md` |
+| Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |
+| Several players, joining and leaving | `tools/mp_scenario.sh` | `client-runs` |
+| A server over hours of play: heap, ticks, chunks, saved data | `tools/soak.py` | header |
+| A nuke's ruins block by block; an old world, a clean installation | `tools/nuke_survey.py`; `tools/old_world.py`, `tools/clean_install.py` | header; `release` |
+| Make textures, models, interface, sounds | `tools/gen_*.py`, `tools/build_sounds.py`; never edited by hand | `tools.md` |
+| Film: clips, page media, guide pictures, trailer; check a clip before it is shown | `tools/clips/`, `tools/media/`, `tools/guide_images.sh`, `tools/trailer/`; `tools/clip_check.py` | their README, `trailer.md`, `rigs.md` |
+| A long or heavy job, the card's queue (laptop) | `tools/laptop_job.sh`, `tools/gpu_lease.sh` | `rigs.md` |
+| Wait for a PR's checks; check these instructions after a change | `tools/pr_ci.sh`; `tools/check_knowledge.py` | `tools.md` |
+| Publish a version, on Artem's word | the release workflow | `release` |
+| Give a task to another account; game servers | skills `delegate`, `game-servers`, where the session lists them | team.md |
 
 ## Writing
 - Everything in the repository is English; Russian as well, in the same PR, for what players read: README, `docs/guide`, release notes, store pages
@@ -129,7 +156,7 @@ like the best real footage, and the world remembers it.
   observation, not hidden heavy physics.
 - **Presentation is free within plausibility:** light, colour, contrast, detail, motion, sound and camera may be
   strengthened toward the reference, marked `presentation:` in code; sizes and shapes serving the agreed look are the
-  owner's call. Never add what reality lacks (fire on every block, smoke from nowhere, Hollywood craters, cartoon looks).
+  call of whoever owns the part, no question for Artem. Never add what reality lacks (fire on every block, smoke from nowhere, Hollywood craters, cartoon looks).
 - **Reference:** the most trustworthy model of the phenomenon we can find: real footage as a rule, then plausible film VFX,
   a simulation or another mod, for comparison only (nuclear blast wave and haze: Silo S3E09,
   01:00:26–01:00:37).
@@ -192,10 +219,10 @@ Each names its files in `paths:`; open the one that covers what you edit.
   `gametest.md`, `unit-tests.md`, `trailer.md`, `libraries.md`.
 - Strikes: `strike.md`, `entity.md` (flight), `warhead.md`, `defense.md`, `launcher.md`, `sides.md`, `claims.md`, `progress.md`, `settings.md`, `work.md`
   (tick budget).
-- Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-settle.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
+- Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-settle.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
   `grid.md` (blackout).
 - What breaks and burns: `blast.md`, `destruction.md`, `fire.md`.
 - World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.
 - Picture: `client.md`, `client-fx.md`, `client-fx-passes.md`, `client-views.md`, `client-bloom.md`, `client-heat.md`, `client-plume.md`, `client-blast-fx.md`,
-  `client-blast-cloud.md`, `client-smoke.md`, `client-ribbons.md`, `matter.md` (smoke, dust, haze), `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
+  `client-blast-cloud.md`, `client-smoke.md`, `client-ribbons.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
 - Sound: `client-sound.md`, `client-sound-blast.md`, `client-sound-assets.md`, `client-hearing.md`.
