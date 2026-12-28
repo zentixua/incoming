@@ -76,7 +76,7 @@ class FarLookTest {
 
     @Test
     void shahedAndCruiseMissileLeaveOnlyTheirBoosterSmoke() {
-        for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.MISSILE)) {
+        for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.SHAHED_238, WeaponType.MISSILE)) {
             FarLook look = far(w);
             assertNotNull(look.stage(FlightPhase.BOOST).trail(), w + ": the booster's 2–3 s of smoke is a trail");
             for (FlightPhase ph : List.of(FlightPhase.CRUISE, FlightPhase.TERMINAL, FlightPhase.EGRESS))

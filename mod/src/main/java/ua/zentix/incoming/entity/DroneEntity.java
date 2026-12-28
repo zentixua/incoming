@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.guidance.DroneAutopilot;
 import ua.zentix.incoming.guidance.Route;
-import ua.zentix.incoming.strike.WeaponSpec;
+import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
 
@@ -19,13 +19,10 @@ import java.util.UUID;
  * burns ~2 s and is dropped; a pusher propeller then drives the climb and turn onto the route. Cruises above
  * terrain and no lower than target+30; on the final leg dives in an arc when the target is 18° below the horizon
  * and the line to it is clear of blocks; accelerates to 3.5 blocks/tick in the dive. Post-launch flight law: {@link
- * DroneAutopilot}.
+ * DroneAutopilot}. The jet Shahed-238 ({@link ModEntities#SHAHED_238}) flies the same law with its own spec.
  */
 public class DroneEntity extends StrikeProjectile {
-    /** Spec: speeds, route and climb turn limits, cruise height above launch and target, launch. */
-    private static final WeaponSpec.Airframe AIR = WeaponSpec.DRONE.airframe();
-
-    private final DroneAutopilot autopilot = new DroneAutopilot(AIR);
+    private final DroneAutopilot autopilot = new DroneAutopilot(airframe());
 
     /** Its autopilot flies past a target inside the turn circle and comes back ({@code DroneAutopilot}). */
     @Override
@@ -44,7 +41,7 @@ public class DroneEntity extends StrikeProjectile {
 
     @Override
     public WeaponType weapon() {
-        return WeaponType.DRONE;
+        return getType() == ModEntities.SHAHED_238.get() ? WeaponType.SHAHED_238 : WeaponType.DRONE;
     }
 
     /** Already airborne (approach from afar, tests): flight height = max(launch, target+30, terrain+20). */
@@ -53,7 +50,7 @@ public class DroneEntity extends StrikeProjectile {
         double y = autopilot.airborneAltitude(pos, targetPoint, surfaceY(level(), pos.x, pos.z));
         Vec3 start = new Vec3(pos.x, y, pos.z);
         super.launch(start, target, targetPoint, owner);
-        speed = AIR.cruiseSpeed();
+        speed = airframe().cruiseSpeed();
         setPhase(FlightPhase.CRUISE);
     }
 
@@ -75,7 +72,7 @@ public class DroneEntity extends StrikeProjectile {
         if (launchTick(level)) return;
         Vec3 nav = navPoint(aim);
         autopilot.fly(craft, aim, nav, onFinalLeg());
-        advance(level, aim, AIR.reachPad());
+        advance(level, aim, airframe().reachPad());
     }
 
     @Override

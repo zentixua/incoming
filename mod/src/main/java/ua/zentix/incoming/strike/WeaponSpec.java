@@ -982,8 +982,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
     }
 
     /**
-     * Tank contents from article cruise engine: turbofan missile uses JP-10, piston propeller Shahed gasoline; no
-     * impact fuel means none.
+     * Tank contents from article cruise engine: a jet's kerosene or JP-10 ({@code JP10}: one burning law for both), piston
+     * propeller Shahed gasoline; no impact fuel means none.
      */
     public ua.zentix.incoming.nuclear.model.FuelPool.Fuel fuel() {
         Article a = striker().article();
@@ -1090,6 +1090,19 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      */
     public static final Article.Propeller LOITER_MOTOR = new Article.Propeller(800, 9000, 2, 0.65, 0);
 
+    /**
+     * Shahed-238 turbojet: Tolou-10/13, an unlicensed copy of the PBS TJ100/TJ150 (CSIS Missile Threat, "Shahed-238";
+     * Russian builds use a Telefly JT80, unpublished). TJ100: 1250 N, at most 128 kg/h of kerosene (PBS brochure, PBS
+     * TJ100 listing); air flow is unpublished: (est.) 2.0 kg/s at ~620 m/s jet (thrust = flow × jet, no bypass).
+     */
+    public static final Article.Turbofan SHAHED_238_TURBOJET = new Article.Turbofan(1, 1250, 2.0, 620, 128.0 / 3600);
+
+    /**
+     * Shahed-238 booster: a solid booster on a stationary rail (CSIS Missile Threat), otherwise unpublished; the Shahed-136's
+     * ({@link #DRONE_BOOSTER}) grown with the launch mass (est.): 6.2 kN for the same 2.5 s, whole booster ~22 kg.
+     */
+    public static final Article.SolidMotor SHAHED_238_BOOSTER = new Article.SolidMotor(6200, 2100, 2.5, 22);
+
     /** Minuteman III first-stage boost ({@link Ascent}; values/sources in {@link #NUKE}). */
     static final Ascent ICBM_ASCENT = new Ascent(903_700, 36_030, 20_780, 61, 60, 85);
 
@@ -1152,6 +1165,16 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      */
     static final Article DRONE_ARTICLE = new Article(150, 200, 3.5, 0.5, 2.5, 0.3, DRONE_PISTON, DRONE_BOOSTER,
             new Article.Envelope(51.4, 105, 2000), new Article.Impact(99, 60), new Article.Charge(50, 40, 10, 0.4, CONTACT_FUZE, DRONE_NOSE, false), 30, null);
+
+    /**
+     * Shahed-238: length 3.5 m, span 3 m, 250–370 kg at launch, up to 600 km/h, ceiling 9 km, payload 50 kg (CSIS Missile
+     * Threat, "Shahed-238"); taken 300 kg, dry 225 kg (est.), cruise 550 km/h = 153 m/s (Ukrainian intelligence for the
+     * Tolou engine: 550–600), route at 3 km (est.). Body Ø ~0.5 m (est., from photographs). CdA 0.087 m² (est.): full
+     * thrust holds the cruise at sea level. Dive (est.) with the engine idling: weight alone against drag, vertical
+     * 235 m/s, 60° 219 m/s. Warhead: the Shahed-136's 50 kg ({@link #DRONE_ARTICLE}). Impact fuel (est.) 40 kg.
+     */
+    static final Article SHAHED_238_ARTICLE = new Article(225, 300, 3.5, 0.5, 3, 0.087, SHAHED_238_TURBOJET, SHAHED_238_BOOSTER,
+            new Article.Envelope(153, 235, 3000), new Article.Impact(219, 60), new Article.Charge(50, 40, 10, 0.4, CONTACT_FUZE, DRONE_NOSE, false), 40, null);
 
     /**
      * BGM-109 Tomahawk Block IV: 1.3 t without booster, 5.56 m, Ø 0.52 m, span 2.67 m, M0.74 ≈ 250 m/s (880
@@ -1296,6 +1319,24 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             new Noise.Body(MISSILE_ARTICLE.diameter(), MISSILE_ARTICLE.length(), MISSILE_ARTICLE.real().cruise(), Spectra.BOMB_FALL,
                     MISSILE_ARTICLE.span(), MISSILE_WING_AREA), Double.NaN, Double.NaN, 125);
 
+    /** Shahed-238 launcher start (game, not physical): the Shahed-136's with a stronger booster ({@link #SHAHED_238_BOOSTER}). */
+    static final LaunchProfile SHAHED_238_LAUNCH = new LaunchProfile(8, 38, 0.1, 8, -11);
+
+    /**
+     * Shahed-238 ({@link #SHAHED_238_TURBOJET}): idle 0.45, spools up over 3 s of the climb (est.): the whistle rises with it.
+     * Level from the small-turbofan reference as for the Tomahawk ({@link #JET_REF_DBA}), scaled by mechanical jet power
+     * (thrust × jet speed: no bypass air slows and hides the jet, so per newton it is louder). Full thrust holds its real
+     * top speed, 600 km/h. Body from {@link #SHAHED_238_ARTICLE}.
+     */
+    static final Noise SHAHED_238_NOISE = new Noise(
+            new Noise.Jet(SHAHED_238_TURBOJET.thrust(), SHAHED_238_TURBOJET.jet(), SHAHED_238_TURBOJET.count(), 0.45, 60, 600 / 3.6,
+                    Noise.fromMeasured(JET_REF_DBA, Spectra.SHAHED_238_ENGINE, new Propagation.Path(JET_REF_M, JET_REF_M, JET_REF_MIC, Propagation.MEADOW,
+                            Propagation.Weather.NOON)) + 10 * Math.log10(SHAHED_238_TURBOJET.thrust() * SHAHED_238_TURBOJET.jet() / (JET_REF_THRUST * MISSILE_TURBOFAN.jet()))
+                            - 15 * Math.log10(JET_REF_SHARE),
+                    Spectra.SHAHED_238_ENGINE),
+            new Noise.Rocket(SHAHED_238_BOOSTER.thrust(), SHAHED_238_BOOSTER.exhaust(), Spectra.BOOSTER_ENGINE, ThrustCurve.of(SHAHED_238_LAUNCH, SHAHED_238_BOOSTER)),
+            new Noise.Body(SHAHED_238_ARTICLE.diameter(), SHAHED_238_ARTICLE.length(), SHAHED_238_ARTICLE.real().cruise(), Spectra.BOMB_FALL), Double.NaN, Double.NaN, 125);
+
     /** B-2 ({@link #BOMBER_TURBOFANS}): static thrust, upper estimate (engines shielded at altitude). */
     static final Noise BOMBER_NOISE = new Noise(new Noise.Jet(BOMBER_TURBOFANS.thrust(), BOMBER_TURBOFANS.jet(), BOMBER_TURBOFANS.count(), 0.55, 50,
             BOMBER_ARTICLE.real().cruise(), Double.NaN, Spectra.BOMBER_ENGINE), null, null, Double.NaN, Double.NaN, Double.NaN);
@@ -1340,6 +1381,15 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * {@link Handling#TRADE}), acceleration capped at 0.057 blocks/tick².
      */
     static final Handling DRONE_HANDLING = new Handling(2, 11.9, Steering.BANK, 0.5, 190, 0.15, 25, 15, 12, 0.057, 0.05);
+
+    /**
+     * Shahed-238: the Shahed-136's delta, strengthened for its speed (est.: no load factor is published): 4 g sustained, so at
+     * three times the speed it still turns 4.5 times wider (~575 blocks); 14 g in the dive (game value, not physical); roll, response and load onset
+     * ({@link #DRONE_HANDLING}); the turbojet adds up to 0.08 blocks/tick²
+     * (game, not physical): it gathers speed over some three seconds of the climb, and slowly enough in a dive that the arc
+     * planned at cruise speed still holds.
+     */
+    static final Handling SHAHED_238_HANDLING = new Handling(4, 14, Steering.BANK, 0.5, 190, 0.15, 25, 15, 12, 0.08, 0.05);
 
     /**
      * Cruise missile: 4.5 g sustained, 10 g in the dive (chosen game values: no load factor of a Tomahawk or Kh-101 is
@@ -1407,6 +1457,22 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
                     DRONE_LAUNCH, 0, 0,
                     DRONE_NOISE, new Signature(1.0, true), DRONE_ARTICLE, null),
             null, Munition.single(() -> ModItems.SHAHED.get()), null);
+
+    /**
+     * Shahed-238 jet drone ({@link #SHAHED_238_ARTICLE}). Game: 150 m/s (7.5 blocks/tick, near real 153), three times the
+     * Shahed-136, so a SAM has a third of the time; cruise 135 blocks above launch and target (not physical), three times
+     * the Shahed-136's as its speed is: the dive's wide arc then keeps the same seconds to find a clear line; dive to 8.5 blocks/tick (not physical). The last 480 blocks fly in
+     * the world, as the cruise missile's do. Flight time is the fast weapons' setting ({@code missile_flight_time}). Same
+     * rack, warhead, guidance error and camera guidance as the Shahed-136. Salvo wave ({@link Lanes}, game, not
+     * physical): ±64 blocks, entry over 300, convergence over the final leg.
+     */
+    public static final WeaponSpec SHAHED_238 = new WeaponSpec(WeaponType.SirenKind.AIR_RAID, 15, Salvo.gaps(20, 40).inLanes(64, 300, 600), Warhead.CONVENTIONAL,
+            Launch.GUIDED,
+            new Route(() -> IncomingConfig.SERVER.missileFlightTime, 1300, 0, 3, 30_000), Tracking.CAMERA, LauncherRack.DRONE, Blast.DRONE, false, 0.6f,
+            new Airframe(() -> ModEntities.SHAHED_238.get(), 7.5, 8.5, SHAHED_238_HANDLING, 135, 20, 3.2, 1.75, 12, 900 * 7.5, 6.3,
+                    SHAHED_238_LAUNCH, 480, 0,
+                    SHAHED_238_NOISE, new Signature(1.0, true), SHAHED_238_ARTICLE, null),
+            null, Munition.single(() -> ModItems.SHAHED_238.get()), null);
 
     /**
      * Cruise missile arrival angle, degrees below the horizon (chosen game value: no Tomahawk terminal dive angle is

@@ -52,6 +52,7 @@ class FarModelsTest {
         ClientWeaponSpec.ClientAirframe a;
         if (n.startsWith("DRONE_")) a = ClientWeaponSpec.of(WeaponType.DRONE).airframe(false);
         else if (n.startsWith("MISSILE_")) a = ClientWeaponSpec.of(WeaponType.MISSILE).airframe(false);
+        else if (n.startsWith("SHAHED_238_")) a = ClientWeaponSpec.of(WeaponType.SHAHED_238).airframe(false);
         else if (n.startsWith("BOMBER_")) a = ClientWeaponSpec.of(WeaponType.BUNKER).airframe(false);
         else if (n.startsWith("BOMB_")) a = ClientWeaponSpec.of(WeaponType.BUNKER).airframe(true);
         else if (n.startsWith("ICBM_")) a = ClientWeaponSpec.of(WeaponType.NUKE).airframe(false);

@@ -59,6 +59,9 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
     public enum Layer {
         DRONE_NEAR(() -> ModSounds.DRONE_ENGINE.get(), Noise.Part.ENGINE, 0),
         DRONE_FAR(() -> ModSounds.DRONE_ENGINE_FAR.get(), Noise.Part.ENGINE, FAR_AIR),
+        /** Shahed-238 turbojet: compressor whistle over a thin roar, near and far. */
+        SHAHED_238_NEAR(() -> ModSounds.SHAHED_238_ENGINE.get(), Noise.Part.ENGINE, 0),
+        SHAHED_238_FAR(() -> ModSounds.SHAHED_238_ENGINE_FAR.get(), Noise.Part.ENGINE, FAR_AIR),
         /** Cruise missile nearby: fan whistle in front, jet roar behind, piercing whistle in a dive. */
         MISSILE_FRONT(() -> ModSounds.MISSILE_ENGINE.get(), Noise.Part.ENGINE, 0),
         MISSILE_REAR(() -> ModSounds.MISSILE_ENGINE_REAR.get(), Noise.Part.ENGINE, 0),
@@ -110,7 +113,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
             double share = 1;
             double pitch = e.doppler();
             switch (this) {
-                case DRONE_NEAR, DRONE_FAR, LOITER_NEAR, LOITER_FAR, BOMBER_NEAR, BOMBER_FAR -> {
+                case DRONE_NEAR, DRONE_FAR, SHAHED_238_NEAR, SHAHED_238_FAR, LOITER_NEAR, LOITER_FAR, BOMBER_NEAR, BOMBER_FAR -> {
                     share = share(this.air > 0 ? 1 - near(d) : near(d));
                     double n = spooled(track, noise.engine(), e.time());
                     level += spool(noise.engine(), n, ph, age, v);

@@ -24,6 +24,7 @@
             "items": [
               "incoming:strike_designator",
               "incoming:shahed",
+              "incoming:shahed_238",
               "incoming:lancet",
               "incoming:grad_rockets",
               "incoming:cruise_missile",

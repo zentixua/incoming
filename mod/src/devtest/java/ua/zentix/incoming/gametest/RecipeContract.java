@@ -18,7 +18,7 @@ public final class RecipeContract {
 
     /** Output count of every craftable item; tags change no count. */
     public static final Map<String, Integer> COUNTS = Map.ofEntries(
-            Map.entry("incoming:shahed", 1), Map.entry("incoming:lancet", 1), Map.entry("incoming:cruise_missile", 1),
+            Map.entry("incoming:shahed", 1), Map.entry("incoming:shahed_238", 1), Map.entry("incoming:lancet", 1), Map.entry("incoming:cruise_missile", 1),
             Map.entry("incoming:grad_rockets", 1), Map.entry("incoming:bunker_buster", 1), Map.entry("incoming:nuclear_warhead", 1),
             Map.entry("incoming:icbm", 1), Map.entry("incoming:interceptor", 2), Map.entry("incoming:sam", 1),
             Map.entry("incoming:fixed_launcher", 1), Map.entry("incoming:strike_designator", 1), Map.entry("incoming:substation", 1),

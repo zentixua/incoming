@@ -50,7 +50,7 @@ import static org.mockito.Mockito.when;
 
 /** Exercise the registered Brigadier tree and its real permission predicates without starting a server. */
 class IncomingCommandTest {
-    private static final Set<String> WEAPONS = Set.of("drone", "shahed", "missile", "bunker", "rocket", "grad", "loiter", "lancet");
+    private static final Set<String> WEAPONS = Set.of("drone", "shahed", "shahed_238", "missile", "bunker", "rocket", "grad", "loiter", "lancet");
     private CommandDispatcher<CommandSourceStack> dispatcher;
 
     @BeforeAll
@@ -134,7 +134,7 @@ class IncomingCommandTest {
     void rootAndAllWeaponAliasesHaveExecutableTargets() {
         assertEquals(Set.of("incoming"), children(dispatcher.getRoot()));
         assertEquals(Set.of("help", "menu", "clear", "give", "nuke", "grid", "launcher", "radiation", "rule", "salvo", "status",
-                "drone", "shahed", "missile", "bunker", "rocket", "grad", "loiter", "lancet"), children(node("incoming")));
+                "drone", "shahed", "shahed_238", "missile", "bunker", "rocket", "grad", "loiter", "lancet"), children(node("incoming")));
         assertEquals(WEAPONS, children(node("incoming", "salvo")));
         for (String weapon : WEAPONS) {
             for (String target : List.of("", " at 10 64 20", " at ~ ~", " target")) parses("incoming " + weapon + target);
@@ -156,7 +156,7 @@ class IncomingCommandTest {
         ServerActions.Aim aim = new ServerActions.Aim(new Target.Point(point), point, null);
         Map<String, WeaponType> aliases = Map.of("drone", WeaponType.DRONE, "shahed", WeaponType.DRONE,
                 "missile", WeaponType.MISSILE, "bunker", WeaponType.BUNKER, "rocket", WeaponType.ROCKET,
-                "grad", WeaponType.ROCKET, "loiter", WeaponType.LOITER, "lancet", WeaponType.LOITER);
+                "grad", WeaponType.ROCKET, "loiter", WeaponType.LOITER, "lancet", WeaponType.LOITER, "shahed_238", WeaponType.SHAHED_238);
         for (var alias : aliases.entrySet()) {
             try (var actions = mockStatic(ServerActions.class)) {
                 actions.when(() -> ServerActions.dispatch(isNull(), eq(level), eq("test"), eq(0f), eq(alias.getValue()), eq(1), eq(0), eq(aim), eq(Loadout.Nuke.DEFAULT), eq(Waypoints.NONE), isNull(), isNull(), any(), any())).thenAnswer(admits(1));
@@ -289,7 +289,7 @@ class IncomingCommandTest {
         for (String weapon : WEAPONS) {
             parses("incoming salvo " + weapon + " 1 0 at 10 20 from 30 40");
         }
-        for (String weapon : List.of("drone", "shahed", "missile", "loiter", "lancet")) {
+        for (String weapon : List.of("drone", "shahed", "shahed_238", "missile", "loiter", "lancet")) {
             parses("incoming salvo " + weapon + " 1 0 at 10 20 from 30 40 via 50 60");
             parses("incoming launcher 0 64 0 mission " + weapon + " 1 0 10 64 20 via 30 40");
         }
@@ -308,7 +308,7 @@ class IncomingCommandTest {
         for (String weapon : List.of("rocket", "grad")) {
             assertEquals(Set.of("me", "look", "at", "target", "from", "tag"), children(node("incoming", "salvo", weapon, "count", "spread")));
         }
-        assertEquals(Set.of("drone", "shahed", "missile", "rocket", "grad", "loiter", "lancet"),
+        assertEquals(Set.of("drone", "shahed", "shahed_238", "missile", "rocket", "grad", "loiter", "lancet"),
                 children(node("incoming", "launcher", "launcher", "mission")));
     }
 

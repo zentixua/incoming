@@ -1,4 +1,5 @@
 incoming drone at 0 0 0
+incoming shahed_238 at 0 0 0
 incoming loiter at 0 0
 incoming missile at 0 0 0
 incoming rocket at 0 0

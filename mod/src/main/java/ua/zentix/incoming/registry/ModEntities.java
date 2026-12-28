@@ -27,6 +27,9 @@ public final class ModEntities {
 
     public static final DeferredHolder<EntityType<?>, EntityType<DroneEntity>> DRONE =
             projectile("drone", EntityType.Builder.of(DroneEntity::new, MobCategory.MISC).sized(1.6f, 0.6f), 20);
+    /** The jet Shahed: the same flight law ({@link DroneEntity}) with its own spec. */
+    public static final DeferredHolder<EntityType<?>, EntityType<DroneEntity>> SHAHED_238 =
+            projectile("shahed_238", EntityType.Builder.of(DroneEntity::new, MobCategory.MISC).sized(1.6f, 0.6f), 24);
     public static final DeferredHolder<EntityType<?>, EntityType<CruiseMissileEntity>> CRUISE_MISSILE =
             projectile("cruise_missile", EntityType.Builder.of(CruiseMissileEntity::new, MobCategory.MISC).sized(0.8f, 0.8f), 24);
     public static final DeferredHolder<EntityType<?>, EntityType<RocketEntity>> ROCKET =

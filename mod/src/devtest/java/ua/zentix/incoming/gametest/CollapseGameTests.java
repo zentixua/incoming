@@ -72,6 +72,7 @@ public final class CollapseGameTests {
             case LOITER -> ModEntities.LOITER.get();
             case ROCKET -> ModEntities.ROCKET.get();
             case DRONE -> ModEntities.DRONE.get();
+            case SHAHED_238 -> ModEntities.SHAHED_238.get();
             case MISSILE -> ModEntities.CRUISE_MISSILE.get();
             default -> throw new IllegalArgumentException(weapon.name());
         };

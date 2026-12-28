@@ -284,6 +284,14 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
      * (propeller 0.7 × 37 kW against fuel heat).
      */
     static final Motor DRONE_ENGINE = breathing("drone piston", 0.07, WeaponSpec.DRONE_PISTON.fuelFlow(), 50, 1_000, 1.35, 1e-3, 1.35, 43.5e6, 0.13);
+    /** Shahed-238 booster ({@link WeaponSpec#SHAHED_238_BOOSTER}): the Shahed-136's propellant ({@link #DRONE_BOOSTER}). */
+    static final Motor SHAHED_238_BOOSTER = solid("shahed-238 booster", WeaponSpec.SHAHED_238_BOOSTER, 3_000, 1.15, 0.027, 0, Smoke.ALUMINA, alumina(0.10), COMPOSITE_CO, COMPOSITE_H2, 0.09);
+    /**
+     * Shahed-238 turbojet ({@link WeaponSpec#SHAHED_238_TURBOJET}): undiluted exhaust ~950 K (est., small turbojets 900–1000 K);
+     * kerosene: 1.25 kg water per kg and 43.2 MJ/kg, soot ~0.05 g/kg (est.); efficiency 0.12 (1250 N × 153 m/s against fuel heat).
+     */
+    static final Motor SHAHED_238_JET = breathing("shahed-238 turbojet", WeaponSpec.SHAHED_238_TURBOJET.airflow(),
+            WeaponSpec.SHAHED_238_TURBOJET.fuelFlow(), WeaponSpec.SHAHED_238_TURBOJET.jet(), 950, 1.35, 5e-5, 1.25, 43.2e6, 0.12);
     /**
      * Each of the B-2's four F118-GE-100 engines ({@link WeaponSpec#BOMBER_TURBOFANS}: static thrust, cruise fuel flow):
      * at cruise altitude ~60 kg/s exhaust at ~450 m/s and ~700 K (est.) (air is four times less dense than at
@@ -333,6 +341,9 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
      */
     private static final FarLook DRONE_FAR = new FarLook(3.6, 3.6, 0x3C3E42, null, Stage.burning(DRONE_BOOSTER, true, 2),
             new Stage(DRONE_ENGINE, false, null), null);
+    /** Shahed-238: 3.5 m, span 3; delta wing ~5 m² and body Ø 0.5. The booster's smoke is its trail, the turbojet leaves none in cruise. */
+    private static final FarLook SHAHED_238_FAR = new FarLook(3.6, 3.9, 0x1E1F22, null, Stage.burning(SHAHED_238_BOOSTER, true, 2),
+            new Stage(SHAHED_238_JET, false, null), null);
     /** Tomahawk: 5.9 m, with booster 6.2, Ø 0.52, span 2.7; the booster's smoke is its trail, the turbofan leaves none in cruise. */
     private static final FarLook MISSILE_FAR = new FarLook(6.2, 3.1, 0x6E7276, null, Stage.burning(MISSILE_BOOSTER, true, 2),
             new Stage(MISSILE_SUSTAINER, false, null), null);
@@ -359,6 +370,12 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
                     List.of(new At(0, 0.03, -1.95)), new At(0, -0.29, -1.95), 0.55f, DRONE_FAR),
             null, BoosterVoice.SOLID, LaunchCue.BOOSTER, true,
             new SpentBooster(() -> WeaponModels.Mesh.DRONE_BOOSTER, 0.1f, 0.29f, 1.22f), Explosive.TNT, Loudness.Law.QUARTER);
+
+    public static final ClientWeaponSpec SHAHED_238 = new ClientWeaponSpec(
+            new ClientAirframe(WeaponModels::shahed238, List.of(EngineSound.Layer.SHAHED_238_NEAR, EngineSound.Layer.SHAHED_238_FAR, EngineSound.Layer.BOOSTER),
+                    List.of(new At(0, 0.02, -1.75)), new At(0, -0.36, -1.9), 0.6f, SHAHED_238_FAR),
+            null, BoosterVoice.SOLID, LaunchCue.BOOSTER, true,
+            new SpentBooster(() -> WeaponModels.Mesh.SHAHED_238_BOOSTER, 0.1f, 0.36f, 1.17f), Explosive.TNT, Loudness.Law.QUARTER);
 
     public static final ClientWeaponSpec MISSILE = new ClientWeaponSpec(
             new ClientAirframe(WeaponModels::missile, List.of(EngineSound.Layer.MISSILE_FRONT, EngineSound.Layer.MISSILE_REAR, EngineSound.Layer.MISSILE_DIVE,
@@ -396,6 +413,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
     public static ClientWeaponSpec of(WeaponType weapon) {
         return switch (weapon) {
             case DRONE -> DRONE;
+            case SHAHED_238 -> SHAHED_238;
             case MISSILE -> MISSILE;
             case BUNKER -> BUNKER;
             case NUKE -> NUKE;

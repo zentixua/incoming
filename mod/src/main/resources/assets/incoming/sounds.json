@@ -15,6 +15,22 @@
       }
     ]
   },
+  "shahed_238.engine": {
+    "subtitle": "subtitles.incoming.shahed_238",
+    "sounds": [
+      {
+        "name": "incoming:shahed_238_engine"
+      }
+    ]
+  },
+  "shahed_238.engine.far": {
+    "subtitle": "subtitles.incoming.shahed_238",
+    "sounds": [
+      {
+        "name": "incoming:shahed_238_engine_far"
+      }
+    ]
+  },
   "launch.booster": {
     "subtitle": "subtitles.incoming.launch",
     "sounds": [

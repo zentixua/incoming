@@ -54,7 +54,8 @@ public final class WeaponModels {
         /** SAM missile: not drawn at distance (short flight, visible only in world), no simplified copy. */
         INTERCEPTOR_BODY("interceptor_body", false),
         /** SAM container rack above its block: stationary, not drawn at distance, no simplified copy. */
-        SAM_PACK("sam_pack", false);
+        SAM_PACK("sam_pack", false),
+        SHAHED_238_BODY("shahed_238_body", true), SHAHED_238_ENGINE("shahed_238_engine", true), SHAHED_238_BOOSTER("shahed_238_booster", true);
 
         /** OBJ name (models/weapon/&lt;name&gt;.obj). */
         public final String file;
@@ -187,6 +188,13 @@ public final class WeaponModels {
         pose.popPose();
         // Blurred disc: denser at higher propeller speed.
         parts.part(Mesh.DRONE_DISC, pose, p.coarse, Mth.clamp((rate - 0.6f) / 1.6f, 0, 1));
+    }
+
+    /** Shahed-238: nothing on it turns; only the booster leaves it. */
+    public static void shahed238(ProjectilePose p, PoseStack pose, Parts parts) {
+        parts.part(Mesh.SHAHED_238_BODY, pose, p.coarse);
+        parts.part(Mesh.SHAHED_238_ENGINE, pose, p.coarse);
+        if (boosterAttached(p)) parts.part(Mesh.SHAHED_238_BOOSTER, pose, p.coarse);
     }
 
     // ---------------------------------------------------------------- cruise missile

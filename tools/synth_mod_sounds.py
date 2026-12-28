@@ -77,6 +77,32 @@ def jet(dur=8.0):
     return roar / np.std(roar) * env_noise(n, 1.5, 0.35) + 0.12 * wh
 
 
+def spinning(seconds, orders, wander=0.0015):
+    """Rotor tones of exactly periodic length (no loop seam): orders - [(Hz, amplitude)], the speed wandering by a share
+    `wander` over whole periods of the loop; tones of one shaft wander together."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    drift = np.zeros(n)
+    for k in (2, 3, 5):
+        a = rng.uniform(0, 2 * np.pi)
+        drift += (np.cos(2 * np.pi * k * t / seconds + a) - np.cos(a)) * seconds / (2 * np.pi * k) * wander / 3
+    out = np.zeros(n)
+    for f, amp in orders:
+        f = round(f * seconds) / seconds
+        out += amp * np.sin(2 * np.pi * f * (t + drift) + rng.uniform(0, 2 * np.pi))
+    return out
+
+
+def turbojet(seconds=8.0, shaft=1000.0):
+    """Small turbojet without bypass: the shaft's whistle and its orders over a thin tearing jet."""
+    n = int((seconds + 1) * SR)
+    roar = F(rng.standard_normal(n), lo=180, hi=2600, bells=[(420, 5, 0.9)])
+    hiss = F(rng.standard_normal(n), lo=3000, hi=9000)
+    bed = loop(roar / np.std(roar) + 0.3 * hiss / np.std(hiss), seconds, 0.8)
+    tones = spinning(seconds, [(shaft, 1.0), (2 * shaft, 0.55), (3 * shaft, 0.4), (4 * shaft, 0.16), (1.5 * shaft, 0.12)])
+    return bed / np.std(bed) + 1.15 * tones / np.std(tones)
+
+
 def drill(dur=6.0):
     n = int(dur * SR)
     grind = F(rng.standard_normal(n), lo=60, hi=1400, bells=[(180, 6, 0.8), (420, 4, 0.6)])

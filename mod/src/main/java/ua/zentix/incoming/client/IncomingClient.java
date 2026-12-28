@@ -162,6 +162,7 @@ public final class IncomingClient {
     private static void renderers(EntityRenderersEvent.RegisterRenderers e) {
         // model from the client spec: the same one draws the distant projectile (FarModels)
         e.registerEntityRenderer(ModEntities.DRONE.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.DRONE.airframe()));
+        e.registerEntityRenderer(ModEntities.SHAHED_238.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.SHAHED_238.airframe()));
         e.registerEntityRenderer(ModEntities.CRUISE_MISSILE.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.MISSILE.airframe()));
         e.registerEntityRenderer(ModEntities.ROCKET.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.ROCKET.airframe()));
         e.registerEntityRenderer(ModEntities.LOITER.get(), ctx -> new StrikeProjectileRenderer<>(ctx, ClientWeaponSpec.LOITER.airframe()));

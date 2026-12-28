@@ -160,6 +160,7 @@ public final class IncomingCommand {
     private static String[] names(WeaponType w) {
         return switch (w) {
             case DRONE -> new String[]{"drone", "shahed"};
+            case SHAHED_238 -> new String[]{"shahed_238"};
             case MISSILE -> new String[]{"missile"};
             case BUNKER -> new String[]{"bunker"};
             case ROCKET -> new String[]{"rocket", "grad"};

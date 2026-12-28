@@ -125,7 +125,8 @@ class EngineSoundTest {
                 new Expected(WeaponType.BUNKER, BlastSource.Explosive.TNT, 1, -13.5),
                 new Expected(WeaponType.NUKE, BlastSource.Explosive.TNT, 0.7, -19),
                 new Expected(WeaponType.ROCKET, BlastSource.Explosive.TNT, 1.3, -13.5),
-                new Expected(WeaponType.LOITER, BlastSource.Explosive.TNT, 1, -13.5));
+                new Expected(WeaponType.LOITER, BlastSource.Explosive.TNT, 1, -13.5),
+                new Expected(WeaponType.SHAHED_238, BlastSource.Explosive.TNT, 1, -13.5));
         assertEquals(WeaponType.values().length, expected.size());
         for (Expected row : expected) {
             var spec = ClientWeaponSpec.of(row.weapon());

@@ -37,7 +37,7 @@ class AutopilotPropertiesTest {
     private static final double MAX_TURN = 720;
 
     enum Weapon {
-        DRONE(WeaponSpec.DRONE), MISSILE(WeaponSpec.MISSILE);
+        DRONE(WeaponSpec.DRONE), MISSILE(WeaponSpec.MISSILE), SHAHED_238(WeaponSpec.SHAHED_238);
 
         final WeaponSpec spec;
 
@@ -146,6 +146,17 @@ class AutopilotPropertiesTest {
     @Tag("manual")
     @Test
     void randomFlightsHitWithoutCircling() {
+        flightsHit(r -> Weapon.values()[r.nextInt(2)], MIN_OCCLUDED);
+    }
+
+    /** The jet Shahed under the same shared law at three times the speed: its turn, dive and reapproach follow from its airframe. */
+    @Tag("manual")
+    @Test
+    void jetShahedFlightsHitWithoutCircling() {
+        flightsHit(r -> Weapon.SHAHED_238, 0);
+    }
+
+    private static void flightsHit(java.util.function.Function<SplittableRandom, Weapon> weapon, int minOccluded) {
         List<String> failures = new ArrayList<>();
         int[] ends = new int[3];
         int occluded = 0;
@@ -153,7 +164,7 @@ class AutopilotPropertiesTest {
         //  the result is the same as in a row; the test ran ~2 min in a row and was ~85 % of the time of all unit tests
         List<Scenario> scenarios = IntStream.range(0, SCENARIOS).mapToObj(i -> {
             SplittableRandom r = new SplittableRandom(i);
-            return new Scenario(i, Weapon.values()[r.nextInt(2)], Relief.values()[r.nextInt(3)], Aim.values()[r.nextInt(3)], r.nextBoolean());
+            return new Scenario(i, weapon.apply(r), Relief.values()[r.nextInt(3)], Aim.values()[r.nextInt(3)], r.nextBoolean());
         }).toList();
         List<Outcome> outcomes = scenarios.parallelStream().map(AutopilotPropertiesTest::fly).toList();
         for (int i = 0; i < SCENARIOS; i++) {
@@ -172,7 +183,7 @@ class AutopilotPropertiesTest {
         System.out.println("AutopilotPropertiesTest: " + SCENARIOS + " scripts, " + summary);
         assertTrue(failures.isEmpty(), failures.size() + " from " + SCENARIOS + " (" + summary + "):\n"
                 + String.join("\n", failures.subList(0, Math.min(15, failures.size()))));
-        assertTrue(occluded >= MIN_OCCLUDED, "the terrain covered the target on approach only at " + occluded + " scenarios (" + summary + ")");
+        assertTrue(occluded >= minOccluded, "the terrain covered the target on approach only at " + occluded + " scenarios (" + summary + ")");
     }
 
     /**
@@ -370,8 +381,10 @@ class AutopilotPropertiesTest {
         Vec3 start = new Vec3(aim.x + Math.sin(bearing) * distance, 0, aim.z + Math.cos(bearing) * distance);
         double surface = ground.at(start.x, start.z);
 
-        DroneAutopilot drone = s.weapon == Weapon.DRONE ? new DroneAutopilot(air) : null;
+        DroneAutopilot drone = s.weapon != Weapon.MISSILE ? new DroneAutopilot(air) : null;
         MissileAutopilot missile = s.weapon == Weapon.MISSILE ? new MissileAutopilot(air) : null;
+        // the jet Shahed comes in at its own height (StrikeService.fromAfar), which its wide dive arc needs
+        if (s.weapon == Weapon.SHAHED_238) start = new Vec3(start.x, aim.y + air.cruiseHeight(), start.z);
         double y = drone != null ? drone.airborneAltitude(start, aim, surface) : missile.airborneAltitude(aim, surface);
         start = new Vec3(start.x, y, start.z);
         Model c = new Model(ground, start, air.cruiseSpeed());

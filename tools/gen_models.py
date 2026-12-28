@@ -21,6 +21,8 @@ than LOD_TOL of model size to the retained ones, normals from the full mesh, sam
 Models:
   drone   — Shahed-136 (×2): blunt-nose fuselage, clipped delta wing, wingtip fins, pusher propeller
             (blades + blurred disc), launch booster under the tail;
+  shahed_238 — jet Shahed-238 (×2): the same delta stretched to a 3 m span, a pointed black body, dorsal air scoop,
+            turbojet with a glowing nozzle instead of the propeller, launch booster;
   missile — cruise missile (like Tomahawk, ×2): round body, wings extend from body, X-tail,
             belly air intake drops after launch, booster behind nozzle;
   bomber  — B-2: flying wing with sawtooth trailing edge, cockpit and nacelle hump, two pairs of bomb-bay doors;
@@ -1049,6 +1051,74 @@ center, +Y up, +Z forward (block FACING).
     m.write()
 
 
+# ================================================================================= Shahed-238
+
+def shahed_238():
+    m = Model("shahed_238", 512, 768, scale=0.5)        # 3.5 m, span 3.0 m, body 0.5 m (CSIS Missile Threat)
+    black = (27, 28, 31)
+    body = m.cv.alloc(256, 320)
+    prof = [(3.5, 0.0, 0.0), (3.42, 0.07, 0.07), (3.2, 0.16, 0.16), (2.8, 0.26, 0.27), (2.3, 0.35, 0.36), (1.8, 0.42, 0.43),
+            (1.2, 0.47, 0.47), (0.4, 0.5, 0.49), (-1.6, 0.48, 0.47), (-2.2, 0.42, 0.41), (-2.7, 0.33, 0.33), (-2.9, 0.29, 0.29),
+            (-2.92, 0.0, 0.0)]
+    zv = m.lathe("body", prof, body, seg=36)
+    body.paint(black, mottle=0.08)
+    body.rect(0.0, 0.0, 1.0, zv(2.6), (40, 41, 44), 0.7)                     # seeker fairing
+    body.lines_v([zv(2.6), zv(1.6), zv(0.2), zv(-1.3), zv(-2.4)], dark=0.5)
+    body.rivets([zv(1.6) + 0.006, zv(0.2) + 0.006, zv(-1.3) + 0.006], step_px=5)
+    body.rect(0.46, zv(1.5), 0.54, zv(1.0), (20, 21, 23), 0.8)            # warhead hatch
+    body.text("238-04", 0.31, zv(-0.2), 3, (150, 150, 148), rot=True)
+    body.text("238-04", 0.64, zv(-0.2), 3, (150, 150, 148), rot=True)
+    soot(body, zv(-2.2), 0.5)
+
+    # the same clipped delta, wider, its tips bearing the keels
+    wing = m.cv.alloc(256, 256)
+    for side in (1, -1):
+        m.wing("body", v3(0.3 * side, -0.14, 1.5), v3(side, 0, 0), v3(0, 0, -1), v3(0, 1, 0),
+               span=2.7, root_chord=4.3, tip_chord=0.95, sweep=3.45, h_root=0.11, h_tip=0.045, region=wing, ns=8, nc=12)
+    wing.paint((33, 34, 37), mottle=0.07)
+    wing.lines_u([0.3, 0.62, 0.88], dark=0.3)
+    wing.lines_v([0.36, 0.86], dark=0.4)                                       # elevons (top and bottom)
+    edge_wear(wing, 0.03, 0.18)
+    streaks(wing, 0.15)
+    fin = m.cv.alloc(96, 96)
+    for side in (1, -1):
+        m.wing("body", v3(2.97 * side, -0.52, -1.75), v3(0, 1, 0), v3(0, 0, -1), v3(side, 0, 0),
+               span=1.2, root_chord=1.1, tip_chord=0.7, sweep=0.4, h_root=0.05, h_tip=0.035, region=fin, ns=4, nc=8)
+    fin.paint((31, 32, 35))
+    fin.lines_v([0.4, 0.9], dark=0.35)
+    edge_wear(fin, 0.05, 0.18)
+
+    # dorsal air scoop feeding the turbojet: a lipped mouth facing forward, faired into the tail
+    scoop = m.cv.alloc(128, 128)
+    sz = m.lathe("body", [(-0.62, 0.0, 0.0), (-0.6, 0.17, 0.13), (-0.5, 0.21, 0.17), (-0.56, 0.235, 0.195), (-0.9, 0.26, 0.21),
+                          (-1.7, 0.25, 0.19), (-2.4, 0.18, 0.1), (-2.75, 0.0, 0.0)], scoop, seg=20, center=(0.0, 0.44))
+    scoop.paint((31, 32, 35), mottle=0.06)
+    scoop.rect(0, 0, 1, sz(-0.6) * 0.96, (6, 6, 7), 1.0)                     # the mouth
+
+    # turbojet: casing out of the tail, nozzle with a hot inside
+    can = m.cv.alloc(128, 96)
+    cz = m.lathe("engine", [(-2.72, 0.0, 0.0), (-2.74, 0.26, 0.26), (-3.1, 0.25, 0.25), (-3.42, 0.19, 0.19), (-3.5, 0.18, 0.18),
+                            (-3.48, 0.155, 0.155), (-3.2, 0.15, 0.15)], can, seg=24)
+    can.paint((70, 63, 57), mottle=0.14)                                        # heat-tinted steel
+    can.lines_v([cz(-2.95), cz(-3.1)], dark=0.4)
+    soot(can, cz(-3.3), 0.75)
+    glow = m.cv.alloc(32, 32)
+    glow.paint((255, 150, 62), mottle=0.12, grain=0.08)
+    r = 0.15
+    m.plate("engine", [v3(r, r, -3.2), v3(-r, r, -3.2), v3(-r, -r, -3.2), v3(r, -r, -3.2)], glow, v3(0, 0, -1), material="glow", double=False)
+
+    # launch booster under the tail, dropped after it burns out
+    boost = m.cv.alloc(128, 160)
+    bz = m.lathe("booster", [(-0.95, 0.0, 0.0), (-1.02, 0.13, 0.13), (-1.18, 0.2, 0.2), (-3.4, 0.2, 0.2),
+                             (-3.54, 0.15, 0.15), (-3.72, 0.11, 0.11), (-3.8, 0.15, 0.15)], boost, seg=16, center=(0.0, -0.72))
+    boost.paint((62, 66, 56), mottle=0.08)
+    boost.rect(0, bz(-1.5), 1, bz(-1.62), (200, 170, 40), 0.9)
+    boost.lines_v([bz(-1.18), bz(-3.4)], dark=0.5)
+    soot(boost, bz(-3.3), 0.8)
+    m.box("booster", (-0.05, -0.54, -2.8), (0.05, -0.4, -1.4), boost)
+    m.write()
+
+
 if __name__ == "__main__":
     drone()
     missile()
@@ -1060,3 +1130,4 @@ if __name__ == "__main__":
     loiter()
     interceptor()
     sam()
+    shahed_238()

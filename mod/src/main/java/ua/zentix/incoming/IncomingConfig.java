@@ -212,7 +212,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.launch_near_player").define("launch_near_player", true);
             droneFlightTime = b.comment("Shahed flight from launch to target, seconds: a detour and an attack run from behind (never shorter than the direct path).")
                     .translation("incoming.config.drone_flight_time").defineInRange("drone_flight_time", 50, 5, 600);
-            missileFlightTime = b.comment("Cruise missile flight from launch to target, seconds (never shorter than the direct path).")
+            missileFlightTime = b.comment("Cruise missile and Shahed-238 flight from launch to target, seconds (never shorter than the direct path).")
                     .translation("incoming.config.missile_flight_time").defineInRange("missile_flight_time", 30, 5, 600);
             bomberFlightTime = b.comment("B-2 approach until bomb release, seconds.")
                     .translation("incoming.config.bomber_flight_time").defineInRange("bomber_flight_time", 40, 5, 600);

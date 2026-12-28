@@ -1,6 +1,7 @@
 {
   "values": [
     "incoming:drone",
+    "incoming:shahed_238",
     "incoming:cruise_missile",
     "incoming:rocket",
     "incoming:loiter",

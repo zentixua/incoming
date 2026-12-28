@@ -70,7 +70,7 @@ class SalvoLanesTest {
         for (WeaponType w : WeaponType.values()) {
             WeaponSpec spec = w.spec();
             WeaponSpec.Lanes lanes = spec.lanes();
-            boolean routed = w == WeaponType.DRONE || w == WeaponType.MISSILE || w == WeaponType.LOITER;
+            boolean routed = w == WeaponType.DRONE || w == WeaponType.SHAHED_238 || w == WeaponType.MISSILE || w == WeaponType.LOITER;
             assertEquals(routed, lanes.halfWidth() > 0, w + ": stripes " + lanes);
             if (!routed) continue;
             assertTrue(lanes.exit() >= spec.shift(lanes.halfWidth(), 0), w + ": exit to the lane " + lanes.exit() + " shorter than the S-turn");

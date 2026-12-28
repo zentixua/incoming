@@ -13,6 +13,8 @@ public final class ModSounds {
     // Loops: client sets volume, pitch and position each tick (Doppler, sound delay).
     public static final DeferredHolder<SoundEvent, SoundEvent> DRONE_ENGINE = register("drone.engine");
     public static final DeferredHolder<SoundEvent, SoundEvent> DRONE_ENGINE_FAR = register("drone.engine.far");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHAHED_238_ENGINE = register("shahed_238.engine");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHAHED_238_ENGINE_FAR = register("shahed_238.engine.far");
     public static final DeferredHolder<SoundEvent, SoundEvent> MISSILE_ENGINE = register("missile.engine");
     public static final DeferredHolder<SoundEvent, SoundEvent> MISSILE_ENGINE_REAR = register("missile.engine.rear");
     public static final DeferredHolder<SoundEvent, SoundEvent> MISSILE_ENGINE_FAR = register("missile.engine.far");
