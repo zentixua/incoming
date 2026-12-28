@@ -25,7 +25,7 @@ class NukeTonesTest {
     @Test
     void nukeRecordingsAtNativeSpeed() throws Exception {
         double max = shiftMax();
-        float[][] all = {NukeSounds.Schedule.CRACK_TONES, {NukeSounds.Schedule.BOOM_TONE}, NukeAfter.ROAR_TONES, {NukeAfter.WIND_TONE}};
+        float[][] all = {NukeSounds.Schedule.CRACK_TONES, {NukeSounds.Schedule.BOOM_TONE}, NukeAfter.ROAR_TONES, NukeAfter.WIND_TONES};
         for (float[] tones : all) {
             for (float t : tones) assertTrue(t > 0 && Math.max(t, 1 / t) <= max + 1e-6, "tone " + t + " - more ±" + Math.round((max - 1) * 100) + " %");
         }

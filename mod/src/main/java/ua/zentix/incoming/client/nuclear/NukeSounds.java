@@ -507,6 +507,8 @@ public final class NukeSounds {
             // wave sounds heard with pre-wave hearing (hearing damage afterward, hurtEars)
             wave(direct, hit);
             if (echoes != null) echoes.expect(arrivalTick, direct);
+            // each burst a shade of its own, or a second one is the first played again
+            float own = 0.94f + 0.12f * (Math.floorMod(d.seed() >> 1, 97) / 96f);
             if (v >= AUDIBLE) {
                 OwnSources.Anchor start = OwnSources.anchor(this, direct, a::ticks, arrivalTick);
                 // shock itself with model positive phase at any distance: law supplies hit magnitude, not a slowed
@@ -517,7 +519,7 @@ public final class NukeSounds {
                         BlastPulse.render(pa, phaseTicks / 20, front), BlastPulse.RATE, true, true);
                 for (int i = 0; near > 0 && i < (dense ? 1 : CRACK_AT.length); i++) {
                     Vec3 at = WaveShape.beside(from, CRACK_AT[i]);
-                    play(new WaveVoice(ModSounds.NUKE_CRACK.get(), boom, (float) (v * near * CRACK * (dense ? 2 : i == 0 ? 1 : CRACK_ASIDE)), CRACK_TONES[i], 1, highs, t -> at, WaveShape::slam, CRACK_S), hit);
+                    play(new WaveVoice(ModSounds.NUKE_CRACK.get(), boom, (float) (v * near * CRACK * (dense ? 2 : i == 0 ? 1 : CRACK_ASIDE)), CRACK_TONES[i] * own, 1, highs, t -> at, WaveShape::slam, CRACK_S), hit);
                 }
                 if (near < 0.5 && !pulse) {
                     // no own sources (occupied, OpenAL not ready): recorded hit
@@ -530,9 +532,9 @@ public final class NukeSounds {
                     int half = side;
                     Vec3 at = dense ? new Vec3(0, 1, 0) : WaveShape.beside(from, side * PUSH_AT);
                     // two takes of each: one recording from two sides stands in the middle of the head
-                    long take = Quarters.seed(2, (side + 1) / 2);
-                    play(new WaveVoice(ModSounds.NUKE_PUSH.get(), take, (float) (v * PUSH), 1, 1, 1, t -> at, t -> WaveShape.push(t, phase) * WaveShape.gap(t, back), Math.min(PUSH_S, WaveShape.pushed(phase))), hit);
-                    if (rush >= AUDIBLE) play(new WaveVoice(ModSounds.NUKE_RUSH.get(), take, rush, 1, 1, 1, t -> WaveShape.pass(from, dense ? 0 : half, t), t -> 1, RUSH_S), hit);
+                    long take = Quarters.seed(2, (side + 1) / 2 + (int) (d.seed() & 1));
+                    play(new WaveVoice(ModSounds.NUKE_PUSH.get(), take, (float) (v * PUSH), own, 1, 1, t -> at, t -> WaveShape.push(t, phase) * WaveShape.gap(t, back), Math.min(PUSH_S, WaveShape.pushed(phase))), hit);
+                    if (rush >= AUDIBLE) play(new WaveVoice(ModSounds.NUKE_RUSH.get(), take, rush, own, 1, 1, t -> WaveShape.pass(from, dense ? 0 : half, t), t -> 1, RUSH_S), hit);
                 }
                 ClientSounds.start(direct);
             }
