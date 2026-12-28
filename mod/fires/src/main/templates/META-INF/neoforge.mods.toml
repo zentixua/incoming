@@ -42,3 +42,13 @@ type = "required"
 versionRange = "${libraries_range}"
 ordering = "AFTER"
 side = "BOTH"
+
+# "Explosion Overhaul: A new level of destruction", not the other mod of the same id (2.x): land protection is asked by the explosion event of the game,
+# and it takes all blocks out of every such event, so everything reads as protected.
+[[dependencies.${mod_id}]]
+modId = "explosionoverhaul"
+type = "discouraged"
+reason = "beside it every place looks protected by a claim and nothing burns, keep one of the two"
+versionRange = "(,1)"
+ordering = "NONE"
+side = "BOTH"

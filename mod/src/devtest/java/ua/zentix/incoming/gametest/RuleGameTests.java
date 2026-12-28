@@ -282,7 +282,7 @@ public final class RuleGameTests {
                 h.assertTrue(bomb.isRemoved(), "the bomb has not gone off");
                 h.assertTrue(struck[0], "strikes still running");
                 h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, overPlatform(h), d -> !d.lying()).isEmpty(), "debris still falling");
-                h.assertTrue(PowerGrid.get(level).downOutage(node.id(), level.getGameTime()).isEmpty(), "the substation was knocked out");
+                h.assertTrue(PowerGrid.get(level).downOutage(node.id(), ua.zentix.incoming.grid.Blackouts.now(level)).isEmpty(), "the substation was knocked out");
                 List<String> changed = changes(h, was);
                 h.assertTrue(changed.isEmpty(), changed.size() + " blocks changed, first " + changed.subList(0, Math.min(8, changed.size())));
                 held[0] = true;
@@ -317,7 +317,7 @@ public final class RuleGameTests {
             // the checks once (the cleanup below changes what they read), then the cleanup and its waits
             if (!held[0]) {
                 h.assertTrue(StrikeWorld.get(level).idle(), "strikes still running");
-                h.assertTrue(PowerGrid.get(level).downOutage(node.id(), level.getGameTime()).isPresent(), "the substation kept power");
+                h.assertTrue(PowerGrid.get(level).downOutage(node.id(), ua.zentix.incoming.grid.Blackouts.now(level)).isPresent(), "the substation kept power");
                 List<String> changed = changes(h, was);
                 h.assertTrue(changed.size() > 20, "only " + changed.size() + " blocks changed under rounds made with every rule on");
                 held[0] = true;
@@ -475,8 +475,12 @@ public final class RuleGameTests {
                 throw new GameTestAssertException("config file " + file + ": " + e);
             }
             collect(IncomingConfig.SERVER_SPEC.getValues(), values);
-            // a failed test still leaves the file and values as they were (no wait: it has failed)
-            StrikeGameTests.afterTest(h, this::restore);
+            // a failed test still leaves the file and values as they were (no wait: it has failed). Once settle has put the
+            // file back it is not written again: the game would reread it half a second later, in the middle of another test
+            StrikeGameTests.afterTest(h, () -> {
+                if (writtenAt == Long.MIN_VALUE) restore();
+                else values.forEach(RuleGameTests::put);
+            });
         }
 
         static Fence open(GameTestHelper h) {
