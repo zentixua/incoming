@@ -4,8 +4,8 @@ import java.util.Arrays;
 import ua.zentix.matter.MatterPicture;
 
 /**
- * The far air of a finished picture, read from the picture itself: its light by the way it is seen (the lowest of the sky, just over the land), and how thick it is (how fast the land gives way to that
- * light with distance). A shader pack tells neither. What was read is kept by the way in the world, not in the frame, so turning the eye or a hill before the horizon changes nothing;
+ * The light of the far air of a finished picture, read from the picture itself by the way it is seen: that of the lowest sky, just over the land. A shader pack does not tell it. How thick the air is
+ * stays ours: the picture tells of that over the land alone, and unsteadily. What was read is kept by the way in the world, not in the frame, so turning the eye or a hill before the horizon changes nothing;
  * a way never seen takes the nearest known ones'. Pure: {@link PackAir} brings the frame.
  */
 final class FarAir {
@@ -16,55 +16,35 @@ final class FarAir {
     static final double DISC = 8;
     /** A look less good than this share of the one remembered is left. */
     static final double WORSE = .85;
-    /** Seconds in which a reading and what is shown go over to the new; in which the thickness does; in which what was read from under a clear edge gives way to a worse look. */
-    static final double SOON = .4, SLOW = 3, FORGETS = 240;
-    /** Of the thickness, for our own: how much the land's own light and dark may pass for air: .15 of its brightness, against air up to some three times ours either way (est.), and the least and most it is believed. Over three times
-     * what is read is the clouds' shadows on the land: Photon's one air read 5 to 12 times ours, by where the eye stood, and dust in it was whiter than the hills beside; BSL's reads 3. */
-    static final double DOUBT = .003, THIN = .3, THICK = 3;
-    /** Halves of an octave of distance the land is sorted by, from {@link #NEAR} m on, and the share of the farthest land beyond which a pack may hide the world's end in fog that is no air. */
-    static final int STEPS = 18;
-    static final double NEAR = 32, EDGE = .5;
+    /** Seconds in which a reading and what is shown go over to the new; in which what was read from under a clear edge gives way to a worse look. */
+    static final double SOON = .4, FORGETS = 240;
 
     /** By the way, in shares of the open sky's light then: what was read, how good the look was, and what is shown. */
     private final double[] read = new double[3 * WAYS], known = new double[WAYS], shown = new double[3 * WAYS];
     private boolean begun;
-    private double sxx, sxy, far, thick = 1;
 
     // one frame's
     private final float[][] sky = new float[WAYS][4 * 64];
     private final int[] skies = new int[WAYS];
-    private final int[] lands = new int[STEPS];
-    private final double[][] land = new double[STEPS][4];
     private double sunX, sunY, sunZ;
 
-    void reset() { Arrays.fill(known, 0); Arrays.fill(read, 0); begun = false; sxx = sxy = far = 0; thick = 1; }
+    void reset() { Arrays.fill(known, 0); Arrays.fill(read, 0); begun = false; }
 
     /** A frame begins; the sun, and the moon opposite it. */
     void begin(double x, double y, double z) {
-        sunX = x; sunY = y; sunZ = z; Arrays.fill(skies, 0); Arrays.fill(lands, 0); for (double[] l : land) Arrays.fill(l, 0);
+        sunX = x; sunY = y; sunZ = z; Arrays.fill(skies, 0);
     }
 
-    /** One place of it: its direction (unit), distance, m (over 1e6: sky), linear light, and the depth of our own air up to it. */
-    void add(double x, double y, double z, double distance, float r, float g, float b, double depth) {
-        int w = Math.round(MatterPicture.way((float) x, (float) z)) % WAYS;
-        if (distance > 1e6) {
-            double up = Math.toDegrees(Math.asin(Math.clamp(y, -1, 1)));
-            if (up < LOWEST || up > HIGHEST + BAND || Math.abs(x * sunX + y * sunY + z * sunZ) > Math.cos(Math.toRadians(DISC))) return;
-            float[] s = sky[w]; int n = skies[w]++; if (4 * n + 4 > s.length) sky[w] = s = Arrays.copyOf(s, 2 * s.length);
-            s[4 * n] = (float) up; s[4 * n + 1] = r; s[4 * n + 2] = g; s[4 * n + 3] = b; return;
-        }
-        if (distance < NEAR || known[w] < .1) return;
-        int k = (int) (2 * Math.log(distance / NEAR) / Math.log(2)); if (k >= STEPS) return;
-        double air = luma(read[3 * w], read[3 * w + 1], read[3 * w + 2]); if (!(air > 1e-6)) return;
-        lands[k]++; land[k][0] += 1 - luma(r, g, b) / (air * bright); land[k][1] += depth; land[k][2] += distance;
+    /** One place of its sky: the direction (unit) and linear light. */
+    void add(double x, double y, double z, float r, float g, float b) {
+        double up = Math.toDegrees(Math.asin(Math.clamp(y, -1, 1)));
+        if (up < LOWEST || up > HIGHEST + BAND || Math.abs(x * sunX + y * sunY + z * sunZ) > Math.cos(Math.toRadians(DISC))) return;
+        int w = Math.round(MatterPicture.way((float) x, (float) z)) % WAYS, n = skies[w]++; float[] s = sky[w]; if (4 * n + 4 > s.length) sky[w] = s = Arrays.copyOf(s, 2 * s.length);
+        s[4 * n] = (float) up; s[4 * n + 1] = r; s[4 * n + 2] = g; s[4 * n + 3] = b;
     }
-
-    private double bright = 1;
 
     /** All of the frame is told. {@code light}: of the open sky then, which every reading is a share of; {@code seconds} since the last. */
     void end(double light, double seconds) {
-        thickness(seconds);
-        bright = light;
         for (int w = 0; w < WAYS; w++) {
             known[w] *= Math.exp(-seconds / FORGETS); int n = skies[w]; if (n < 4) continue;
             float[] s = sky[w], ups = new float[n]; for (int i = 0; i < n; i++) ups[i] = s[4 * i];
@@ -82,22 +62,6 @@ final class FarAir {
         }
     }
 
-    /** The land is darker than the air before it by a share that falls with the air's depth: how fast, against our own air. Where nothing tells, what was known stays. */
-    private void thickness(double seconds) {
-        double old = Math.exp(-seconds / FORGETS); sxx *= old; sxy *= old; seconds = Math.min(seconds, .25);      // after a gap one frame tells no more than any other
-        double most = 0; for (int k = 0; k < STEPS; k++) if (lands[k] >= 8) most = land[k][2] / lands[k];
-        far = Math.max(far * old, most);
-        double w = 0, x = 0, y = 0, xx = 0, xy = 0;
-        for (int k = 0; k < STEPS; k++) {
-            int n = lands[k]; if (n < 12 || land[k][2] / n > EDGE * far) continue;
-            double dark = land[k][0] / n, depth = land[k][1] / n; if (dark < .05) continue;      // white land, or all of it gone in the air
-            double q = Math.min(n / 100., 1), l = -Math.log(dark); w += q; x += q * depth; y += q * l; xx += q * depth * depth; xy += q * depth * l;
-        }
-        if (w <= 0) return;
-        double vx = Math.max(xx - x * x / w, 0), vy = xy - x * y / w, a = 1 - Math.exp(-seconds / SLOW * Math.min(vx / DOUBT, 1));
-        sxx += (vx - sxx) * a; sxy += (vy - sxy) * a;
-    }
-
     /** So long after the last matter was seen nobody remembers its air: the new is taken at once, s. */
     static final double GAP = 2;
 
@@ -112,7 +76,7 @@ final class FarAir {
             }
             for (int k = 0; k < 3; k++) { double to = c[k] / sum, now = begun ? shown[3 * w + k] : own[k] / light; shown[3 * w + k] = now + (to - now) * a; }
         }
-        boolean begun_ = begun; begun = true; double to = Math.clamp((sxy + DOUBT) / (sxx + DOUBT), THIN, THICK); thick += (to - thick) * (begun_ && anew ? 1 : 1 - Math.exp(-seconds / SLOW));
+        begun = true;
     }
 
     /** The light of the far air, linear: its mean into {@code mean}, and what each way is more or less ({@code MatterPicture.View.round}). */
@@ -122,13 +86,9 @@ final class FarAir {
         return by;
     }
 
-    /** How many times thicker than ours the air is. */
-    double thick() { return thick; }
-
     String describe() {
-        StringBuilder s = new StringBuilder(String.format(java.util.Locale.ROOT, "air x%.2f by %.3f, land to %.0f m; known", thick, sxx, far));
+        StringBuilder s = new StringBuilder("known");
         for (double k : known) s.append(String.format(java.util.Locale.ROOT, " %.1f", k));
-        s.append("; land m:dark:depth:n"); for (int k = 0; k < STEPS; k++) if (lands[k] > 0) s.append(String.format(java.util.Locale.ROOT, " %.0f:%.3f:%.3f:%d", land[k][2] / lands[k], land[k][0] / lands[k], land[k][1] / lands[k], lands[k]));
         return s.toString();
     }
 

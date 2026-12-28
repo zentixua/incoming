@@ -5,13 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** The far air read from a finished picture ({@link FarAir}), on pictures made here: a sky of a known horizon over land that gives way to it at a known rate. */
+/** The far air read from a finished picture ({@link FarAir}), on pictures made here: a sky of a known horizon over land that hides it. */
 class FarAirTest {
     private static final float[] OWN = {.5f, .6f, .8f};
-    private static final double DEPTH = 1e-4;
 
-    /** The world the pictures are of: how thick its air is for ours, how high hills hide the horizon, m; the light of the sky by the way. */
-    private double thick = 3, hills = 0;
+    /** The world the pictures are of: how high hills hide the horizon, m; how bright its clouds are. */
+    private double hills = 0;
     private float cloud;
 
     private static double[] horizon(double x, double z) { double sun = Math.max(x / Math.hypot(x, z), 0); return new double[]{.3 + .4 * sun, .4 + .1 * sun, .5 - .1 * sun}; }
@@ -22,9 +21,9 @@ class FarAirTest {
         for (double v = up - 20; v < up + 20; v += .5) for (double h = yaw - 35; h < yaw + 35; h += .7) {
             double a = Math.toRadians(h), e = Math.toRadians(v), x = Math.cos(e) * Math.cos(a), y = Math.sin(e), z = Math.cos(e) * Math.sin(a); double[] far = horizon(x, z);
             double d = y < -.0005 ? 60 / -y : 1e9; if (d > 6000) d = 1e9; if (hills > 0 && d > 3000 && y < hills / 3000) d = 3000;
-            double left = d > 1e6 ? 0 : Math.exp(-d * DEPTH * thick), lift = d > 1e6 ? Math.exp(-Math.max(v, 0) / 25) : 1;
-            double land = .5 + .4 * Math.sin(h * 37 + v * 91); if (d > 1e6 && cloud > 0 && Math.sin(h * 13 + v * 7) > .8) { left = 1; land = cloud * 10; }
-            air.add(x, y, z, d, (float) (far[0] * lift * (1 - left) + .10 * land * left), (float) (far[1] * lift * (1 - left) + .15 * land * left), (float) (far[2] * lift * (1 - left) + .05 * land * left), d > 1e6 ? 0 : d * DEPTH);
+            if (d < 1e6) continue;
+            double lift = Math.exp(-Math.max(v, 0) / 25); boolean white = cloud > 0 && Math.sin(h * 13 + v * 7) > .8;
+            air.add(x, y, z, white ? cloud : (float) (far[0] * lift), white ? 1.5f * cloud : (float) (far[1] * lift), white ? .5f * cloud : (float) (far[2] * lift));
         }
         air.end(1, seconds);
     }
@@ -77,15 +76,6 @@ class FarAirTest {
     void nothingKnownIsOurOwnAir() {
         FarAir air = new FarAir(); for (int i = 0; i < 50; i++) { air.begin(0, 1, 0); air.end(1, .1); air.go(OWN, 1, .1); }
         for (int k = 0; k < 3; k++) assertEquals(OWN[k], at(air, 5)[k], 1e-6);
-        assertEquals(1, air.thick(), 1e-9);
-    }
-
-    @Test
-    void tellsHowThickTheAirIs() {
-        for (double t : new double[]{1, 2, 3, 8}) {      // no more is believed than three times
-            thick = t; FarAir air = new FarAir(); look(air, 90, -5, 300);
-            assertEquals(1, air.thick() / Math.min(t, FarAir.THICK), .35, t + " times: " + air.describe());
-        }
     }
 
     /** The sun on the horizon is no air. */
@@ -94,29 +84,9 @@ class FarAirTest {
         FarAir air = new FarAir();
         for (int i = 0; i < 40; i++) {
             air.begin(1, 0, 0);
-            for (double v = -1; v < 5; v += .5) for (double h = -11; h < 11; h += .5) { double a = Math.toRadians(h), e = Math.toRadians(v), x = Math.cos(e) * Math.cos(a); float l = h * h + v * v < 49 ? 1 : .2f; air.add(x, Math.sin(e), Math.cos(e) * Math.sin(a), 1e9, l, l, l, 0); }
+            for (double v = -1; v < 5; v += .5) for (double h = -11; h < 11; h += .5) { double a = Math.toRadians(h), e = Math.toRadians(v), x = Math.cos(e) * Math.cos(a); float l = h * h + v * v < 49 ? 1 : .2f; air.add(x, Math.sin(e), Math.cos(e) * Math.sin(a), l, l, l); }
             air.end(1, .1); air.go(OWN, 1, .1);
         }
         assertEquals(.2, at(air, 0)[0], .01);
     }
-
-    /** What is more than our air lies low: the land's foot is hidden, a cap far over it much less; and our own air stays as it was. */
-    @Test
-    void thickerAirLiesLow() {
-        float[] own = {3e-5f, 1e-5f, 0, 1 / 1200f}, same = own.clone(), more = own.clone(); PackAir.thicken(same, 1, 0); PackAir.thicken(more, 10, 0);
-        org.junit.jupiter.api.Assertions.assertArrayEquals(own, same, 1e-9f);
-        double ground = depth(more, 4000, 0), high = depth(more, 4000, 2000);
-        assertEquals(10, ground / depth(own, 4000, 0), 1e-3); assertTrue(high < .35 * ground && high > depth(own, 4000, 2000), high + " of " + ground);
-    }
-
-    /** From a height the land is as deep in the air as it was read, no more: once the low air was taken for as thick at the eye. */
-    @Test
-    void fromAHeightTheLandIsAsDeepAsRead() {
-        for (double up : new double[]{0, 60, 500, 1000, 2000}) for (double times : new double[]{1, 4, 12}) {
-            float[] own = {3e-5f, 1e-5f, 0, 1 / 1200f}, more = own.clone(); PackAir.thicken(more, times, up);
-            assertEquals(times, depth(more, 4000, -up) / depth(own, 4000, -up), 1e-3 * times, times + " times from " + up);
-        }
-    }
-
-    private static double depth(float[] air, double d, double rise) { return d * (air[0] * Sight.along(rise * air[3]) + air[1] + air[2]); }
 }
