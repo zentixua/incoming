@@ -171,7 +171,7 @@ The wave sweeps away any remaining wisps of smoke from flash-heated surfaces as 
 
 With the default ground burst, the dust column joins the mushroom cap. With an explicitly selected air burst
 at the standard burst height, the column is thinner and starts apart from the cloud, with clean air between them, and
-comes up to it later. Under a burst close to the ground a second, smaller brown cap hangs below the first.
+comes up to it later.
 
 The cap stands kilometres above the haze, so it keeps the sun longer than the ground. As the sun sets, its light on the
 cloud turns golden, then red, and the edge of the earth's shadow climbs the stem and the cap; a large cap stays lit for a
