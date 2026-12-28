@@ -25,7 +25,7 @@ Each player has their own, stored in `config/incoming-client.toml`.
 | Prepare map terrain in advance | on | with Distant Horizons, the terrain around you is made ready while a designator is in your inventory or once you have opened the map in this world, so the map opens at once |
 | Hints already shown | empty | first-use hints this game has already shown or whose action you have already used, such as the map hint the first time you hold a designator; clear the list to see them again |
 
-The smoke and dust of strikes, the mushroom cloud and the nuclear dust wave need a graphics card with OpenGL 4.3; without it strikes have fire, light, debris and sound but no smoke or dust, and only thin trails are drawn. The game prepares them during the first seconds after you join a world. If the graphics card spends at least 250 ms but less than one second drawing them in one frame, their detail drops to its lowest until 600 frames in a row take under 50 ms each (after each repeat, twice as many). At one second or more they turn off until you restart the game.
+The smoke and dust of strikes, the mushroom cloud and the nuclear dust wave need a graphics card with OpenGL 4.3; without it strikes have fireballs, light, debris and sound but no smoke or dust, and only thin trails are drawn. The flames on burning blocks need OpenGL 4.4. The game prepares them during the first seconds after you join a world. If the graphics card spends at least 250 ms but less than one second drawing them in one frame, their detail drops to its lowest until 600 frames in a row take under 50 ms each (after each repeat, twice as many). At one second or more they turn off until you restart the game.
 
 Most of the mod's sounds follow the Ambient/Environment volume slider. The nuclear blast wave, the wind after it, the ringing in
 your ears and the siren of a detected nuclear launch follow only Master Volume; black rain follows Weather.
@@ -53,7 +53,7 @@ Operators can also read and change some of these world rules in the game with
 |---|---|---|
 | `launch.designator_for_everyone` | on | the designator works for all players, not only operators; a permission mod can override it per player ([permissions](packs.md#permissions)) |
 | `launch.max_salvo`, `max_spread` | 30, 150 | largest salvo and spread |
-| `launch.max_active_per_player` | 0 | rejects a new order when the player already has this many active rounds; counts flight, rounds on launchers, unfired salvo rounds and nuclear orders waiting for a second key and ICBMs in preparation. One accepted salvo can exceed the limit; operators are exempt; 0: no limit |
+| `launch.max_active_per_player` | 0 | rejects a new order when the player already has this many active rounds; counts flight, rounds on launchers, unfired salvo rounds, nuclear orders waiting for a second key and ICBMs in preparation. One accepted salvo can exceed the limit; operators are exempt; 0: no limit |
 | `launch.sight_rules` | on | [spotting](rules.md#spotting): strike only spotted targets |
 | `world.early_warning` | on | an early-warning network exists: sirens, target banners and nuclear launch notices. Off: only the owner gets flight data/countdowns; other players rely on sight, sound or their SAM radar. Legacy `world.siren` migrates automatically; an explicit new key takes precedence |
 | `world.block_damage`, `world.fire` | on | conventional strike destruction and fires; nuclear strikes have separate switches below. With the game rule `doFireTick` off, strikes light nothing, the fuel in the crater included |

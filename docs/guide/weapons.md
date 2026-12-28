@@ -348,7 +348,7 @@ gravity and drag, so it hits at about 235 m/s instead of about 510 m/s. With `sc
 Dirt right under a concrete slab is twice as hard for the first 5 blocks. Water slows the bomb only a little. Bedrock
 and reinforced deepslate stop it. For rock the equations are good only to within a factor of two. Which block is what
 material is in the data map `incoming:penetration` (`data/incoming/data_maps/block/penetration.json`): a data pack or
-mod can add its own blocks; a block without an entry counts as brick. A thin block (carpet, slab, stairs) counts only
+mod can add its own blocks; a block without an entry counts as a full metre of brick-hard rock, wood as boards or solid timber. A thin block (carpet, slab, stairs) counts only
 its shape path multiplied by the represented thickness above.
 
 **The fuze.** If the bomb breaks into a cave or a bunker room after at least 4 metres of represented solid material, it goes off once
