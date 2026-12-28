@@ -336,7 +336,7 @@ public final class Mushroom {
      * 11 kt on a tower, at 3-9 s); from so many seconds of the law on, given within BEGINS more; its NO₂ over the ball's own, and its buoyancy, m/s² (est.). Without it a white ball stood on a dark stem. Owner's word: no second cap comes of it, as film
      * of Fizeau has; the cloud is one cap on one stem, as in Silo, and what is left of this gas hangs under the cap in torn strands.
      */
-    private static final double UNDER = .47, WIDE = 1.3, FLAT = .5, PARTS = 1.2, BEGINS = 3, LEFT = .15;
+    private static final double UNDER = .47, WIDE = .75, FLAT = .5, PARTS = 1.2, BEGINS = 3, LEFT = .15;
     static final double WARM = 10;
     /** Of a cloud that rolls up sooner than this, s, it is given so much sooner: at .1 kt it came as wide as a cap that had gone up, a second one under it. */
     private static final double YOUNG = 13;
