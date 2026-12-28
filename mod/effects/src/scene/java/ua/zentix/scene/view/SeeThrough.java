@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL33;
@@ -33,6 +34,9 @@ import ua.zentix.base.Base;
  *   <li>{@link Mode#FABULOUS}: vanilla draws translucent terrain into its own target from zero, which holds X (rgb) and
  *       1 − T (alpha); the main depth at {@code AFTER_TRANSLUCENT_BLOCKS} is the opaque world.</li>
  * </ul>
+ * The game's clouds are such a surface too ({@link #clouds}): four fifths opaque, they write their depth, and taken for a wall they
+ * cut the dust off all the land seen through them.
+ * <p>
  * A shader pack composites translucent geometry in its own passes, and a camera mod's view draws into its own target: there
  * the layer keeps the world's depth ({@link Mode#NONE}), hidden behind translucent blocks as before. The copies are made
  * only while the layer drew in the previous frame and a see-through surface is on screen ({@link Drawn} queries, never
@@ -122,24 +126,17 @@ public final class SeeThrough {
                 if (first) return;
                 if (!copyDepth(OPAQUE, world, w, h)) return;
                 RenderTarget t = translucent();
-                if (t == null || t.getColorTextureId() <= 0 || !surfaces(t.getColorTextureId(), -1, w, h, 2f)) return;
+                if (t == null || t.getColorTextureId() <= 0 || !surfaces(t.getColorTextureId(), -1, w, h, 2f, SURFACES, false)) return;
                 mode = Mode.FABULOUS;
                 captured = check("Fabulous depth copy");
             } else if (first) {
                 if (!copyDepth(OPAQUE, world, w, h) || !copyColour(BEFORE, colour, w, h)) return;
                 // alpha 0 under translucent terrain: its blending leaves the coverage there (vanilla and Sodium keep alpha
                 // writes on; the alpha of the world frame is not read by anyone before the layer)
-                GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
-                GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, CLEAR);
-                GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, MASK);
-                GlStateManager._colorMask(false, false, false, true);
-                GL11.glClearColor(0, 0, 0, 0);
-                GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-                GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
-                GlStateManager._colorMask(MASK.get(0) != 0, MASK.get(1) != 0, MASK.get(2) != 0, MASK.get(3) != 0);
+                uncovered(main.frameBufferId);
                 started = check("copy before translucent terrain");
             } else {
-                if (!surfaces(colour, BEFORE.texture, w, h, 1f)) return;
+                if (!surfaces(colour, BEFORE.texture, w, h, 1f, SURFACES, false)) return;
                 mode = Mode.BLEND;
                 captured = check("see-through surfaces");
             }
@@ -147,6 +144,55 @@ public final class SeeThrough {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
         }
+    }
+
+    /** The clouds of this frame are being drawn over cleared alpha. */
+    private static boolean clouding;
+
+    /**
+     * Before and after the game draws its clouds in the primary view: what they cover joins the frame's see-through surfaces, over a pane or water
+     * behind it. Fabulous graphics draw them into a target of their own.
+     */
+    public static void clouds(boolean before) {
+        if (before) clouding = false;
+        if (!wanted || broken || ShaderPack.on() || FxViews.secondary() || Minecraft.useShaderTransparency()) { CLOUDS.end(); return; }
+        if (!before) CLOUDS.end();
+        if (!before && !clouding) return;
+        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+        int world = main.getDepthTextureId(), colour = main.getColorTextureId(), w = main.width, h = main.height;
+        if (world <= 0 || colour <= 0 || w <= 0 || h <= 0) return;
+        int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), read = GlStateManager._getInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        fresh = false;
+        try {
+            if (before) {
+                boolean drawn = CLOUDS.seen(); CLOUDS.begin();
+                if (!drawn) return;
+                // with panes on screen the opaque world is known already, and so is what they hide
+                if (!captured && !copyDepth(OPAQUE, world, w, h) || !copyColour(BEFORE, colour, w, h)) return;
+                uncovered(main.frameBufferId);
+                clouding = check("copy before the clouds");
+            } else {
+                clouding = false;
+                if (!surfaces(colour, BEFORE.texture, w, h, 1f, null, captured)) return;
+                mode = Mode.BLEND;
+                captured = check("clouds as see-through surfaces");
+            }
+        } finally {
+            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
+            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
+        }
+    }
+
+    /** Alpha 0 in the frame: what is blended over it leaves its coverage there. */
+    private static void uncovered(int frame) {
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frame);
+        GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, CLEAR);
+        GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, MASK);
+        GlStateManager._colorMask(false, false, false, true);
+        GL11.glClearColor(0, 0, 0, 0);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+        GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
+        GlStateManager._colorMask(MASK.get(0) != 0, MASK.get(1) != 0, MASK.get(2) != 0, MASK.get(3) != 0);
     }
 
     /**
@@ -184,9 +230,10 @@ public final class SeeThrough {
     /**
      * The see-through surfaces at {@code AFTER_TRANSLUCENT_BLOCKS}, one full-screen pass into {@link #GLASS}: BLEND from the
      * frame now ({@code after}, coverage in its alpha) and the copy before translucent terrain, Fabulous from vanilla's
-     * translucent target ({@code before} −1). Only partly covered pixels are written, under a {@link #SURFACES} query.
+     * translucent target ({@code before} −1). Only partly covered pixels are written, under the query {@code counts}. {@code over}: in front of the surfaces
+     * already there, whose light goes on through these.
      */
-    private static boolean surfaces(int after, int before, int w, int h, float kind) {
+    private static boolean surfaces(int after, int before, int w, int h, float kind, @Nullable Drawn counts, boolean over) {
         net.minecraft.client.renderer.ShaderInstance s = shader;
         if (s == null) return false;
         if (!GLASS.ensure(GL11.GL_RGBA8, w, h)) return fail("see-through surface framebuffer incomplete");
@@ -198,10 +245,16 @@ public final class SeeThrough {
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, CLEAR);
         GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, MASK);
         GlStateManager._colorMask(true, true, true, true);
-        GL11.glClearColor(0, 0, 0, 0);
-        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-        GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        if (!over) {
+            GL11.glClearColor(0, 0, 0, 0);
+            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
+        }
+        int rgbFrom = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), rgbTo = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB), aFrom = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), aTo = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+        if (over) {
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(GL11.GL_ONE, GL11.GL_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+        } else com.mojang.blaze3d.systems.RenderSystem.disableBlend();
         com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
         com.mojang.blaze3d.systems.RenderSystem.setShader(() -> s);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, after);
@@ -214,13 +267,14 @@ public final class SeeThrough {
         b.addVertex(1, 1, 0);
         b.addVertex(-1, 1, 0);
         com.mojang.blaze3d.vertex.MeshData mesh = b.build();
-        SURFACES.begin();
+        if (counts != null) counts.begin();
         if (mesh != null) com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(mesh);
-        SURFACES.end();
+        if (counts != null) counts.end();
+        if (over) com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(rgbFrom, rgbTo, aFrom, aTo);
         GlStateManager._colorMask(MASK.get(0) != 0, MASK.get(1) != 0, MASK.get(2) != 0, MASK.get(3) != 0);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, t0);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, t1);
-        if (blend) com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        if (blend) com.mojang.blaze3d.systems.RenderSystem.enableBlend(); else com.mojang.blaze3d.systems.RenderSystem.disableBlend();
         if (depthTest) com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
         com.mojang.blaze3d.systems.RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
         return true;
@@ -280,7 +334,7 @@ public final class SeeThrough {
 
     /** End of the primary frame's layer: the next frame copies again only if wanted. */
     public static void endFrame() {
-        started = captured = false;
+        started = captured = clouding = false;
     }
 
     private static boolean fail(String why) {
@@ -347,8 +401,8 @@ public final class SeeThrough {
         }
     }
 
-    /** Anything drawn between the stages, and partly covered pixels in the surface pass ({@link #surfaces}). */
-    private static final Drawn DRAWN = new Drawn(), SURFACES = new Drawn();
+    /** Anything drawn between the stages, and partly covered pixels in the surface pass ({@link #surfaces}); clouds. */
+    private static final Drawn DRAWN = new Drawn(), SURFACES = new Drawn(), CLOUDS = new Drawn();
 
     /** A frame-sized copy: texture and its draw framebuffer. */
     private static final class Copy {
