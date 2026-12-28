@@ -92,6 +92,8 @@ public final class Matter {
         private boolean sudden, steady, wide, vast, kept, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
+        /** Where its cloud was at the last step, by the world: middle and radius; null: it has none. */
+        private double @org.jetbrains.annotations.Nullable [] place;
         /** Seconds until it begins, as {@link Matter#expect(List, double)} said last. */
         private double in;
         /** Age at which it could have begun, but a step already had enough to do; NaN: it did not wait. */
@@ -320,12 +322,12 @@ public final class Matter {
     public Collection<Event> events() { return Collections.unmodifiableList(events); }
 
     /** Another world, or none: nothing carries over. */
-    public void reset() { drop(e -> true); leave(b -> true); shown = 1; world = null; free("reset"); }
+    public void reset() { drop(e -> true); grown.clear(); leave(b -> true); shown = 1; world = null; free("reset"); }
 
     /** Begins anew at the present age of every event, as for a joiner: the air's clock has jumped, what hung in the air has moved on unseen. */
     public void again() {
         if (engine != null) { engine.close(); engine = null; }
-        anew(); idle = true; past = false; for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; }
+        anew(); grown.clear(); idle = true; past = false; for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; }
     }
 
     /** The engine's time begins again: bodies that only waited for their blocks are gone. */
@@ -567,14 +569,19 @@ public final class Matter {
         for (int i = 0; i < Math.min(all.size(), engine.hot.length / 7); i++) System.arraycopy(all.get(i), 0, engine.hot, 7 * i, 7);
     }
 
+    /** Clouds in the air whose events are over: middle and radius across, by the world. */
+    private final List<double[]> grown = new ArrayList<>();
+
     /** The youngest clouds among the events in the air, their place and their skin. */
     private void skin(double t, double now) {
         List<float[]> all = new ArrayList<>(); java.util.Arrays.fill(engine.skin, 0);
         for (Event s : events) {
             if (s.skin == null || s.age(t, now) < 0) continue;
             float[] one = s.skin.apply(s.age(t, now)).clone(); if (one[3] <= 0) continue;     // grown it has a place still: what is brown beside it is a wave's dust, in it is its own
+            s.place = new double[]{s.at.x + one[0], s.at.y + one[1], s.at.z + one[2], one[3]};
             one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); all.add(one);
         }
+        for (double[] p : grown) all.addFirst(new float[]{(float) (p[0] - originX), (float) p[1], (float) (p[2] - originZ), (float) p[3], 1, 1, 1, 0});
         java.util.Collections.reverse(all); all.sort((a, b) -> Float.compare(b[7], a[7]));      // of two as young the later one: the first has the lumps of a young cloud (march.csh, great)
         for (int i = 0; i < Math.min(all.size(), engine.skin.length / 8); i++) System.arraycopy(all.get(i), 0, engine.skin, 8 * i, 8);
     }
@@ -871,8 +878,8 @@ public final class Matter {
         if (single && !eases && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
         double real = now - start; slowly = !EXACT && !past && (eases || slowly);
         moment = slowly ? Pairs.shown(moment, real, engine.picture.to(), 2 * taken, frame) : real; slowly &= eases || moment < real - 1e-6;
-        if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given) && s.pent <= Release.NONE);      // the past may begin again
+        if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given) && s.pent <= Release.NONE && (s.place == null || grown.add(s.place)));      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
-        if (idle) { blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
+        if (idle) { grown.clear(); blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
     }
 }
