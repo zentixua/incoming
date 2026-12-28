@@ -74,7 +74,7 @@ void main() {
         // hundreds of m/s and blew the dust up as a lone smooth dome. One side, open ground, is no channel: the winds over it are laws of their own (hurl.csh)
         if (walled(bi)) {
             int i = (a + 1) % 3, j = (a + 2) % 3; ivec3 ei = ivec3(0), ej = ivec3(0); ei[i] = 1; ej[j] = 1; vec4 b4 = whole(bi, t - e, texelFetch(A, t - e, 0));
-            float shut = 1. - .125 * (a4[i] + a4[j] + b4[i] + b4[j] + texelFetch(A, t + ei, 0)[i] + texelFetch(A, t + ej, 0)[j] + texelFetch(A, t - e + ei, 0)[i] + texelFetch(A, t - e + ej, 0)[j]);
+            float shut = 1. - .125 * (a4[i] + a4[j] + b4[i] + b4[j] + whole(bi, t + ei, texelFetch(A, t + ei, 0))[i] + whole(bi, t + ej, texelFetch(A, t + ej, 0))[j] + whole(bi, t - e + ei, texelFetch(A, t - e + ei, 0))[i] + whole(bi, t - e + ej, texelFetch(A, t - e + ej, 0))[j]);
             u[a] /= 1. + DT * RUBS * max(shut - .25, 0.) / .75 * abs(u[a]) / h.x;
         }
         u[a] = clamp(u[a], -400., 400.);
