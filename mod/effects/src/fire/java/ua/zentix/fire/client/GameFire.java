@@ -48,15 +48,15 @@ import ua.zentix.scene.view.FxViews;
  * is never unseen. All of it near an eye, thinner with distance ({@link Sparse}) out to its far edge; a mesh for each chunk, looked at anew by turns, a little in every frame.
  */
 final class GameFire {
-    /** Burning blocks shown at most, for the card's sake, and how far from an eye, m. */
+    /** Burning blocks shown at most, about, for the card's sake: a chunk follows at its next turn. And how far from an eye, m. */
     private static final int MOST = 4000, FAR = 256;
     /** What a frame gives to looking and building: a part of it, and at least so much, ns. */
     private static final int SHARE = 16;
     private static final long LEAST = 500_000, LONGEST = 250_000_000;
     /** How often a chunk is looked at while there is time enough, ns; how old one counts that was never looked at. */
     private static final long LOOK = 500_000_000, NEVER = 60_000_000_000L;
-    /** How far the player may go from where the meshes are counted from before they are made anew, m: a float still tells a tenth of a millimetre there. */
-    private static final int ASTRAY = 1024;
+    /** How far the player may go from where the meshes are counted from before they are made anew, m: a float still tells a millimetre there. */
+    private static final int ASTRAY = 8192;
     /** Blocks or places done between two looks at the clock. */
     private static final int AT_ONCE = 16;
 
@@ -167,6 +167,7 @@ final class GameFire {
             origin = BlockPos.containing(eye.x, 0, eye.z);
         }
         model = fire;
+        if (patches.isEmpty()) origin = BlockPos.containing(eye.x, 0, eye.z);
         for (var all = patches.long2ObjectEntrySet().fastIterator(); all.hasNext(); ) {
             var p = all.next();
             if (Seen.flames(level, p.getLongKey()) != null && p.getValue().distance(eyes) < FAR) continue;
