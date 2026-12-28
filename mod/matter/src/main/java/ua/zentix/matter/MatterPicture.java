@@ -421,7 +421,7 @@ public final class MatterPicture {
     private final float[] lampsEye = new float[3];
 
     /** The shining bodies and the young skins of the earlier solution and of the later ({@link MatterEngine#hot}, {@link MatterEngine#skin}). */
-    private final float[][] hots = {new float[28], new float[28]}, skins = {new float[24], new float[24]};
+    private final float[][] hots = {new float[28], new float[28]}, skins = {new float[3 * MatterEngine.SKIN], new float[3 * MatterEngine.SKIN]};
 
     /**
      * A solution's bodies at the time shown, {@code of} numbers each from its middle and radius on: between itself and the same body in the other solution, {@code share} of the way.
@@ -467,8 +467,8 @@ public final class MatterPicture {
             float[] b = both[h];
             for (int i = 0; i < 4; i++) { int k = 7 * i, n = 4 * h + i; q.f4("HOT[" + n + "]", b[k], b[k + 1], b[k + 2], b[k + 3]); q.f4("CORE[" + n + "]", b[k + 4], b[k + 5], b[k + 6], 0); }
         }
-        float[] s = at(skins[1], skins[0], 1 - share, 8);
-        for (int i = 0; i < 3; i++) { int k = 8 * i; q.f4("SKIN[" + i + "]", s[k], s[k + 1], s[k + 2], s[k + 3]); q.f4("HUE[" + i + "]", s[k + 4], s[k + 5], s[k + 6], s[k + 7]); }
+        float[] s = at(skins[1], skins[0], 1 - share, MatterEngine.SKIN);
+        for (int i = 0; i < 3; i++) { int k = MatterEngine.SKIN * i; q.f4("SKIN[" + i + "]", s[k], s[k + 1], s[k + 2], s[k + 3]); q.f4("HUE[" + i + "]", s[k + 4], s[k + 5], s[k + 6], s[k + 7]); }
     }
 
     private void hot(MatterGl.Program q) {
@@ -670,12 +670,28 @@ public final class MatterPicture {
         tiles.i("JOIN", 0); over(e.grid.slots); tiles.i("JOIN", 1); over((s.tiled[0] + 7) / 8); MatterGl.mark("tiles");
     }
 
+    /** presentation: how strongly the slopes of a great cloud's knobs take the light ({@code march.csh}, SLOPE). */
+    private static final float KNOB = 5;
+
+    /**
+     * Of the youngest cloud and of the next, for the great lobes of their caps ({@code march.csh}, EASE): how far its fire is out, the height at which they begin and one over the height in which they do. They are whole at the
+     * cap's underside, and the stem below keeps its knobs. The older one's begin no lower than the younger cap's top, whose fire may still show: so a second burst takes nothing from the first cap at once.
+     */
+    static float[] ease(float[] skin) {
+        float[] to = new float[6]; float top = Float.NEGATIVE_INFINITY;
+        for (int i = 0; i < 2 && skin[MatterEngine.SKIN * i + 3] > 0; i++) {
+            int k = MatterEngine.SKIN * i; float cap = Math.max(skin[k + 8] - skin[k + 1], 1), deep = .28f * cap;
+            to[3 * i] = Math.clamp(2 - skin[k + 7], 0, 1); to[3 * i + 1] = Math.max(skin[k + 8] - deep, top); to[3 * i + 2] = 1 / deep; top = skin[k + 1] + 3.1f * cap;
+        }
+        return to;
+    }
+
     /**
      * How sharply the slopes of a great cloud take the light, 1 or less with the eye near the nearest of them ({@code march.csh}). By night there is no such law, and at dusk it is gone before
      * the other program comes.
      */
     static float hard(float[] skin, float eyeX, float eyeZ, float light) {
-        double near = 1e9; for (int i = 0; i < skin.length; i += 8) if (skin[i + 3] > 0) near = Math.min(near, Math.hypot(eyeX - skin[i], eyeZ - skin[i + 2]));
+        double near = 1e9; for (int i = 0; i < skin.length; i += MatterEngine.SKIN) if (skin[i + 3] > 0) near = Math.min(near, Math.hypot(eyeX - skin[i], eyeZ - skin[i + 2]));
         float far = (float) Math.clamp((near - 700) / 900, 0, 1), dusk = Math.clamp(2 - light / DUSK, 0, 1); far = far * far * (3 - 2 * far); far += (1 - far) * dusk; return SOFTER + (1 - SOFTER) * far;
     }
 
@@ -699,7 +715,10 @@ public final class MatterPicture {
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
-            bodies(q, share, v); q.f("HARD", s.hard); q.f("DETAIL", detail); if (!f && asked) {
+            bodies(q, share, v); q.f("HARD", s.hard);
+            float[] ease = ease(at(skins[1], skins[0], 1 - share, MatterEngine.SKIN)); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]);
+            q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
+            q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);
                 image(2, s.parted, GL30C.GL_RGBA16F);

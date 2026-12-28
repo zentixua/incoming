@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 /** How sharply a great cloud's slopes take the light ({@link MatterPicture#hard}). */
 class NearLightTest {
-    private static float[] clouds(float... xs) { float[] s = new float[24]; for (int i = 0; i < xs.length; i++) { s[8 * i] = xs[i]; s[8 * i + 3] = 300; } return s; }
+    private static float[] clouds(float... xs) { float[] s = new float[3 * MatterEngine.SKIN]; for (int i = 0; i < xs.length; i++) { s[MatterEngine.SKIN * i] = xs[i]; s[MatterEngine.SKIN * i + 3] = 300; } return s; }
 
     @Test
     void theNearestCloudDecidesWhicheverIsYounger() {
