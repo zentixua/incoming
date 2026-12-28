@@ -29,7 +29,10 @@ const float LAID = 4., RELIEF = 1.75;
 // And in a cap still young, of cells up to YOUNG m: its knobs are a fifth of its radius too. By those of the grown one it stood in a few large patches of light and shade.
 const vec4 KNOBS0 = vec4(0., .5, 1.8, 1.4); const float YOUNG = 35., GROWN = 80.;
 // How far what the ray meets is the dust that lies round such a cloud, 0 to 1 (march.csh).
-float lies = 0.;
+float lies = 0., soft = 0.;                      // soft: the same in cells of any size, lies only in those over 5 m
+// presentation: that dust has soft edges: so much of its lumps' spread is taken for known, the rest softens them (`spread`). Known whole they ended as sharp as smoke's, and under any light every small one had
+// a bright hem: moss, where the film has a mass of soft clubs. The lumps are the same, nothing is blurred
+const float EDGES = .8;
 float full = 0.;                                // the cells' own size where the lumps are drawn as in smaller ones: up to what is lost in them
 #endif
 // Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter-picture.md).
@@ -57,8 +60,12 @@ vec4 weights(float tile, float up_, vec4 grow, float great, float cell, float fo
 // cell: the size the lumps are drawn below, by the nodes (light.csh).
 Octaves spread(float great, float cell, float foot, float least, out float got) {
     got = 0.; vec4 grow = vec4(.558644, .417544, .312082, .233257) * .95 * pow(4. * cell, -.42); Octaves o;
-    o.a = packed_(small(cell) ? weights(.25, .558644, grow, great, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, great, cell, foot, least, got)); o.b = packed_(weights(64., 5.735820, grow, great, cell, foot, least, got));
-    o.c = packed_(broads(cell, foot) ? weights(16384., 58.892700, grow, great, cell, foot, least, got) : weights(4., 1.790050, grow, great, cell, foot, least, got)); return o;
+    vec4 a = small(cell) ? weights(.25, .558644, grow, great, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, great, cell, foot, least, got), b = weights(64., 5.735820, grow, great, cell, foot, least, got),
+         c = broads(cell, foot) ? weights(16384., 58.892700, grow, great, cell, foot, least, got) : weights(4., 1.790050, grow, great, cell, foot, least, got);
+#ifdef VAST
+    { float most = mix(max(got, .985), EDGES, soft); if (got > most) { most /= got; got *= most; most = sqrt(most); a *= most; b *= most; c *= most; } }      // here, once a brick: kept for each sample `soft` takes 96 registers to 112
+#endif
+    o.a = packed_(a); o.b = packed_(b); o.c = packed_(c); return o;
 }
 #ifdef VAST
 float knobs = 0.;                               // billow's lumps of the widest tiling alone, 256 to 32 m: the shape that takes the light
