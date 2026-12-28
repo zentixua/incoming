@@ -41,10 +41,17 @@ public final class PrepUnloadGameTests {
         run(h, 11000, true);
     }
 
+    private static int sites;
+
+    /** Ground of its own for each run: platforms stand 69 blocks apart, and a repeat would find the chunks an earlier run saved. */
+    static ChunkPos site(GameTestHelper h, int away) {
+        return new ChunkPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO).offset(-away, 0, 9000 + 1000 * sites++));
+    }
+
     private static void run(GameTestHelper h, int away, boolean all) {
         ServerLevel level = h.getLevel();
         var chunks = level.getChunkSource();
-        ChunkPos t = new ChunkPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO).offset(-away, 0, 9000));
+        ChunkPos t = site(h, away);
         List<ChunkPos> whole = new ArrayList<>(), far = new ArrayList<>();
         for (int dx = -4; dx <= 8; dx++) for (int dz = -4; dz <= 4; dz++) if (dx <= 4 || Math.abs(dz) <= 3) whole.add(new ChunkPos(t.x + dx, t.z + dz));
         // past the square the launch keeps at the target, their windows whole on disk
