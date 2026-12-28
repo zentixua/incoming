@@ -58,7 +58,7 @@ Launch an ICBM or fit a nuclear warhead to a cruise missile or B-2 bomb, from 1 
 **Minecraft 1.21.1 · NeoForge 21.1.264+ · Java 21.** Incoming is required on the server and every client.
 No other mods are required.
 
-The smoke and dust of strikes and the mushroom cloud need a graphics card with OpenGL 4.3, the flames of burning buildings need 4.4; macOS has neither. Without them strikes keep their fireballs, debris, damage and sound.
+The smoke and dust of strikes and the mushroom cloud need a graphics card with OpenGL 4.3, the flames of burning buildings need 4.4; macOS has neither. Without them strikes keep their fireballs, debris, damage and sound, and fires look like the game's own.
 
 Create, Create Aeronautics with Sable, Distant Horizons, Voxy through Roxy, Iris, Vista, Jade, CC:Tweaked, Mekanism, FTB Teams and Open Parties and Claims are optional.
 See [compatibility and supported versions](docs/guide/compatibility.md).
