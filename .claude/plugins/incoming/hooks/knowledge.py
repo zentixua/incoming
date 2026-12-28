@@ -15,7 +15,7 @@ his other projects' sessions (NagaAI, Almighty). One file for every event (hooks
                       commands that only name a path or a directory get no pointer: a rule costs thousands of tokens and
                       is needed where its files are read or changed, not where they are merely found. Also lints
                       Claude memory files (frontmatter, sizes).
-CLI: `knowledge.py --stale-report DIR` prints the SessionStart text for DIR (used by `delegate` for Codex).
+CLI: `knowledge.py --stale-report DIR` prints the SessionStart text for DIR (for agents without these hooks).
 
 Session state is a directory of small files, each written by one atomic create/append, so concurrent hook processes
 (InstructionsLoaded runs asynchronously) never overwrite each other. Network work at SessionStart is one bounded
