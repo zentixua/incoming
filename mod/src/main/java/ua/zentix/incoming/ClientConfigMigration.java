@@ -35,17 +35,21 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
     @Override
     public void correct(CommentedConfig config) {
         IncomingConfig.Client.EffectsQuality old = quality(config.get(OLD_QUALITY));
-        if (!config.contains(QUALITY) && old != null) config.set(QUALITY, old.name());
+        if (!config.contains(QUALITY) && old != null) {
+            config.set(QUALITY, old.name());
+            ConfigMigration.tell(OLD_QUALITY, old, QUALITY, old);
+        }
         IncomingConfig.Client.Glow bloom = parse(IncomingConfig.Client.Glow.class, config.get(OLD_BLOOM));
         if (!config.contains(GLOW) && bloom != null && bloom != IncomingConfig.Client.Glow.AUTO) {
             IncomingConfig.Client.EffectsQuality now = quality(config.get(QUALITY));
             if (bloom != IncomingConfig.Client.Glow.of(now != null ? now : IncomingConfig.CLIENT.effectsQuality.getDefault())) {
                 config.set(GLOW, bloom.name());
+                ConfigMigration.tell(OLD_BLOOM, bloom, GLOW, bloom);
             }
         }
         config.remove(OLD_QUALITY);
         config.remove(OLD_BLOOM);
-        delegate.correct(config);
+        correctRest(config);
     }
 
     /** The old value as a quality; {@code null} for none or one no build wrote (the spec's correction sets the default). */
