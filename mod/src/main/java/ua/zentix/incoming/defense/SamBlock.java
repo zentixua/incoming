@@ -1,6 +1,7 @@
 package ua.zentix.incoming.defense;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -14,6 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -34,6 +37,8 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.registry.ModBlockEntities;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.util.SignalEdge;
+
+import java.util.List;
 
 /**
  * SAM ({@link SamBlockEntity}): the block is a radar cabin with antennas on four faces; above it the client draws
@@ -144,6 +149,12 @@ public class SamBlock extends BaseEntityBlock {
     }
 
     /** Alarm output: dust connects, adjacent redstone reads it ({@link #getSignal}). */
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable("block.incoming.sam.tip").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("block.incoming.sam.tip.sky").withStyle(ChatFormatting.GRAY));
+    }
+
     @Override
     protected boolean isSignalSource(BlockState state) {
         return true;

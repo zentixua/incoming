@@ -194,25 +194,34 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
 
     /**
      * Status line for {@code viewer} at the launcher: the full line ({@link #status()}) for the owner's side and operators
-     * ({@link Readout#privileged}); for anyone else the rack's weapon and the stock, and the last
-     * result only when it tells nothing about the owner or the mission.
+     * ({@link Readout#privileged}); for anyone else the rack's weapon and the stock. In its place the reason the last signal
+     * did not fire it, for anyone else only when that tells nothing about the owner or the mission.
      */
     public Component status(ServerPlayer viewer) {
-        if (Readout.privileged(viewer.server, owner, viewer)) return status();
-        Component state = mission == null ? Component.translatable("incoming.fixed_launcher.no_mission", stockCount())
-                : Component.translatable("incoming.fixed_launcher.status.public", mission.weapon().displayName(),
+        // one line over the hotbar, which has to fit a small screen: the reason it did not fire, else what it is set to
+        boolean own = Readout.privileged(viewer.server, owner, viewer);
+        if (last != null && mission != null && !ordered(last) && (own || Readout.publicRefusal(last)))
+            return Component.translatable("incoming.fixed_launcher.status.refused", last);
+        if (own) return state();
+        return mission == null ? state() : Component.translatable("incoming.fixed_launcher.status.public", mission.weapon().displayName(),
                 Munitions.held(stock, mission.weapon().spec().munition().item().get(), mission.weapon().spec().munition().rounds()));
-        boolean shown = last != null && (Readout.publicRefusal(last)
-                || last.getContents() instanceof TranslatableContents t && t.getKey().equals("incoming.fixed_launcher.fired"));
-        return shown ? Component.translatable("incoming.fixed_launcher.status.last", state, last) : state;
+    }
+
+    private static boolean ordered(Component report) {
+        return report.getContents() instanceof TranslatableContents t && t.getKey().equals("incoming.fixed_launcher.fired");
+    }
+
+    /** What it is set to fire and its rounds, or that there is no target. */
+    private Component state() {
+        return mission == null ? Component.translatable("incoming.fixed_launcher.no_mission", stockCount())
+                : Component.translatable("incoming.fixed_launcher.status", mission.weapon().displayName(), mission.count(),
+                Math.round(mission.point().x), Math.round(mission.point().z), mission.spread(),
+                Munitions.held(stock, mission.weapon().spec().munition().item().get(), mission.weapon().spec().munition().rounds()));
     }
 
     /** Full status line (owner's side, operators, the operator's {@code /incoming launcher} command). */
     public Component status() {
-        Component state = mission == null ? Component.translatable("incoming.fixed_launcher.no_mission", stockCount())
-                : Component.translatable("incoming.fixed_launcher.status", mission.weapon().displayName(), mission.count(),
-                Math.round(mission.point().x), Math.round(mission.point().z), mission.spread(),
-                Munitions.held(stock, mission.weapon().spec().munition().item().get(), mission.weapon().spec().munition().rounds()));
+        Component state = state();
         return last == null ? state : Component.translatable("incoming.fixed_launcher.status.last", state, last);
     }
 

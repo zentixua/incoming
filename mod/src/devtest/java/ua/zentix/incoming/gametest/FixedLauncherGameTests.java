@@ -2,6 +2,8 @@ package ua.zentix.incoming.gametest;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -146,6 +148,33 @@ public final class FixedLauncherGameTests {
         h.assertValueEqual(key(LauncherOrders.fire(level, be)), "incoming.fixed_launcher.sector", "draw launcher in the walls");
         h.assertTrue(be.stockCount() == 2 && ours(level, be, null).isEmpty(), "failure spent reserve or launched a projectile");
         h.succeed();
+    }
+
+    /** The right button held on a launcher is one link, however long: the game repeats the click every 4 ticks. A new press unlinks. */
+    @GameTest(template = "runway", timeoutTicks = 100, batch = "fixed_link_held", skyAccess = true, manualOnly = true)
+    public static void heldButtonLinksOnce(GameTestHelper h) {
+        FakePlayer player = player(h.getLevel(), "Holder", Vec3.atBottomCenterOf(h.absolutePos(PAD)).add(2, 0, 0));
+        launcher(h, PAD, player.getUUID());
+        ItemStack designator = new ItemStack(ModItems.DESIGNATOR.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, designator);
+        for (int t = 1; t <= 21; t += 4) {
+            int at = t;
+            h.runAfterDelay(at, () -> {
+                click(h, player);
+                h.assertValueEqual(LauncherLinks.of(designator).size(), 1, "links while the button is held, tick " + at);
+            });
+        }
+        h.runAfterDelay(50, () -> {
+            click(h, player);
+            h.assertValueEqual(LauncherLinks.of(designator).size(), 0, "links after a second press");
+            h.succeed();
+        });
+    }
+
+    private static void click(GameTestHelper h, FakePlayer player) {
+        BlockPos at = h.absolutePos(PAD);
+        player.gameMode.useItemOn(player, h.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(at), Direction.EAST, at, false));
     }
 
     /**

@@ -7,6 +7,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModDataComponents;
 import ua.zentix.incoming.strike.Authority;
 import ua.zentix.incoming.target.Sides;
@@ -43,6 +44,17 @@ public final class LauncherLinks {
         if (denied != null && !denied.byDefault()) return denied.line();
         boolean owned = be.owner() == null ? player.hasPermissions(2) : Sides.friendly(player.server, be.owner(), player.getUUID());
         return denied == null && owned ? null : Component.translatable("incoming.fixed_launcher.not_yours");
+    }
+
+    /** The game repeats a held right button every 4 ticks: uses closer than this are one press. */
+    private static final int PRESS_GAP = 10;
+
+    /** Right click on launcher {@code be} with {@code designator}: links or unlinks once a press, however long it is held. */
+    public static void pressed(ServerPlayer player, ItemStack designator, FixedLauncherBlockEntity be) {
+        long now = player.serverLevel().getGameTime();
+        boolean held = player.hasData(ModAttachments.LAST_LINK.get()) && Math.abs(now - player.getData(ModAttachments.LAST_LINK.get())) < PRESS_GAP;
+        player.setData(ModAttachments.LAST_LINK.get(), now);
+        if (!held) player.displayClientMessage(toggle(player, designator, be), true);
     }
 
     /** Link launcher {@code be} to {@code designator} or unlink it; line describes the result. */
