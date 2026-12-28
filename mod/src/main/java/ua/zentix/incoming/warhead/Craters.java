@@ -26,6 +26,8 @@ import ua.zentix.base.api.Stability;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.base.api.UnitQueue;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -147,6 +149,7 @@ final class Craters {
         private int portion(ServerLevel level) {
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
             BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
+            List<BlockPos> lights = new ArrayList<>();
             int done = 0;
             while (!queue.isEmpty() && cells < FIREBALL_CELLS && done < PORTION) {
                 p.set(queue.dequeueLong());
@@ -166,7 +169,7 @@ final class Craters {
                             double share = Warheads.soaked(level, n) ? 0 : PulseIgnition.share(q, fuel(level, n, s, dir.getOpposite()));
                             burns.put(key, share > 0 && level.random.nextDouble() < share);
                         }
-                        if (burns.get(key) && lit.add(key) && area.claims().allows(level, n.immutable())) Fires.light(level, n.immutable(), cause);
+                        if (burns.get(key) && lit.add(key)) lights.add(n.immutable());
                     }
                     if (seen.add(n.asLong())) {
                         if (n.getY() > startY && n.getY() > ceiling(level, n.getX(), n.getZ())) continue;
@@ -177,6 +180,9 @@ final class Craters {
                     }
                 }
             }
+            // one question to the claims for all of them
+            area.claims().filter(level, lights);
+            for (BlockPos at : lights) Fires.light(level, at, cause);
             return done;
         }
 
