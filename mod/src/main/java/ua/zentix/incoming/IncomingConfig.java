@@ -341,6 +341,10 @@ public final class IncomingConfig {
         public final ModConfigSpec.EnumValue<EffectsQuality> effectsQuality;
         public final ModConfigSpec.EnumValue<Glow> glow;
         public final ModConfigSpec.BooleanValue nukeTinnitus;
+        public final ModConfigSpec.EnumValue<Atmosphere> atmosphere;
+        /** The switches as set: only CUSTOM reads them, everyone else asks {@link #flashStrike()} and the like. */
+        public final ModConfigSpec.BooleanValue flashStrikeSet, flashDeafnessSet, mushroomRoarSet, wideHazeSet;
+        public final ModConfigSpec.EnumValue<Atmosphere.Length> flashHandSet, flashEyesSet;
         public final ModConfigSpec.BooleanValue soundMuffling;
         public final ModConfigSpec.BooleanValue mapPrefetch;
         public final ModConfigSpec.BooleanValue blastEffects;
@@ -403,6 +407,22 @@ public final class IncomingConfig {
             nukeTinnitus = b.comment("Hearing damage from a blast wave strong enough to hurt the ears (from about 0.75 psi): muffled hearing and",
                             "ringing ears that recover in real time during the strike's first minutes, then over game hours; from 5 psi torn eardrums, muffled for game weeks or until you die.")
                     .translation("incoming.config.nuke_tinnitus").define("nuke_tinnitus", true);
+            atmosphere = b.comment("How a nuclear flash is shown and heard. LIFE (default): as a person standing there would have it: a white flash, eyes shut by reflex, the arm up for",
+                            "a moment, silence until the blast wave. CINEMA: with the devices of film: a dull blow, deafness, the fireball revealed seconds later, the roar",
+                            "of the cloud and a hush before the wave. CUSTOM: the switches flash_strike to flash_eyes as set.")
+                    .translation("incoming.config.atmosphere").defineEnum("atmosphere", Atmosphere.LIFE);
+            flashStrikeSet = b.comment("Works with atmosphere = CUSTOM. A dull double blow at the flash.")
+                    .translation("incoming.config.flash_strike").define("flash_strike", false);
+            flashDeafnessSet = b.comment("Works with atmosphere = CUSTOM. Deafness and ringing ears from the flash until the fireball is revealed.")
+                    .translation("incoming.config.flash_deafness").define("flash_deafness", false);
+            mushroomRoarSet = b.comment("Works with atmosphere = CUSTOM. The roar of the rising cloud, then a hush before the blast wave.")
+                    .translation("incoming.config.mushroom_roar").define("mushroom_roar", false);
+            wideHazeSet = b.comment("Works with atmosphere = CUSTOM. A wide haze round the blast.")
+                    .translation("incoming.config.wide_haze").define("wide_haze", false);
+            flashHandSet = b.comment("Works with atmosphere = CUSTOM. The player's arm before the eyes at the flash: OFF, SHORT (a reflex), LONG (until the fireball is revealed).")
+                    .translation("incoming.config.flash_hand").defineEnum("flash_hand", Atmosphere.Length.SHORT);
+            flashEyesSet = b.comment("Works with atmosphere = CUSTOM. The player's eyes shut at the flash: OFF, SHORT (a blink), LONG (then half open until the fireball is revealed).")
+                    .translation("incoming.config.flash_eyes").defineEnum("flash_eyes", Atmosphere.Length.SHORT);
             soundMuffling = b.comment("Strike sounds lose high tones with distance and are muffled behind hills and walls, with or without Sound Physics Remastered;",
                             "inside the nuclear dust pall, distant sounds are muffled too.")
                     .translation("incoming.config.sound_muffling").define("sound_muffling", true);
@@ -417,6 +437,52 @@ public final class IncomingConfig {
                     .translation("incoming.config.blast_effects").define("blast_effects", true);
             shownHints = b.comment("First-use hints this client has already shown or whose action the player has used; clear the list to see them again.")
                     .translation("incoming.config.shown_hints").defineListAllowEmpty("shown_hints", List.of(), () -> "", o -> o instanceof String);
+        }
+
+        public boolean flashStrike() { return atmosphere.get().film(flashStrikeSet.get()); }
+
+        public boolean flashDeafness() { return atmosphere.get().film(flashDeafnessSet.get()); }
+
+        public boolean mushroomRoar() { return atmosphere.get().film(mushroomRoarSet.get()); }
+
+        public boolean wideHaze() { return atmosphere.get().film(wideHazeSet.get()); }
+
+        public Atmosphere.Length flashHand() { return atmosphere.get().gesture(flashHandSet.get()); }
+
+        public Atmosphere.Length flashEyes() { return atmosphere.get().gesture(flashEyesSet.get()); }
+
+        /** The setting behind a switch of the {@link #atmosphere}. */
+        public ModConfigSpec.ConfigValue<?> set(Atmosphere.Switch s) {
+            return switch (s) {
+                case FLASH_STRIKE -> flashStrikeSet;
+                case FLASH_DEAFNESS -> flashDeafnessSet;
+                case MUSHROOM_ROAR -> mushroomRoarSet;
+                case WIDE_HAZE -> wideHazeSet;
+                case FLASH_HAND -> flashHandSet;
+                case FLASH_EYES -> flashEyesSet;
+            };
+        }
+
+        /** What a switch does under the present preset. */
+        public Object active(Atmosphere.Switch s) {
+            return switch (s) {
+                case FLASH_STRIKE -> flashStrike();
+                case FLASH_DEAFNESS -> flashDeafness();
+                case MUSHROOM_ROAR -> mushroomRoar();
+                case WIDE_HAZE -> wideHaze();
+                case FLASH_HAND -> flashHand();
+                case FLASH_EYES -> flashEyes();
+            };
+        }
+
+        /**
+         * A player touches a switch: the preset becomes CUSTOM, and all switches but {@code touched} start from what was active. {@code write} stores a value (a screen
+         * remembers the old one for its undo). Nothing happens under CUSTOM.
+         */
+        public void customize(@org.jetbrains.annotations.Nullable Atmosphere.Switch touched, java.util.function.BiConsumer<ModConfigSpec.ConfigValue<?>, Object> write) {
+            if (atmosphere.get() == Atmosphere.CUSTOM) return;
+            for (Atmosphere.Switch s : Atmosphere.Switch.values()) if (s != touched) write.accept(set(s), active(s));
+            write.accept(atmosphere, Atmosphere.CUSTOM);
         }
     }
 }
