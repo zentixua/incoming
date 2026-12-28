@@ -815,15 +815,31 @@ public final class FarSprites implements SmokeRibbons.Out {
         // from one tip along the piece's span on screen to the other, at the share the strip leaves there (1 − its share at a,
         // to 1 − its share at b: a capsule meeting a strip's node takes there what the strip leaves, so the two sum whole)
         blobNode(p, c, xs[0], taus[0], ux, uy, uz);
-        p.tau *= (float) leaves(xs[0], h, wa, wb);
+        leave(p, air, leaves(xs[0], h, wa, wb));
         for (int j = 1; j < nodes; j++) {
             blobNode(n, c, xs[j], taus[j], ux, uy, uz);
-            n.tau *= (float) leaves(xs[j], h, wa, wb);
+            leave(n, air, leaves(xs[j], h, wa, wb));
             if (xs[j] - xs[j - 1] > 1e-6 * sigma) out.ribbon(p, n, seed, joint);
             End swap = p;
             p = n;
             n = swap;
         }
+    }
+
+    /** A capsule's node keeps {@code share} of its depth. */
+    private static void leave(End n, double air, double share) {
+        n.share = (float) layer(air, n.tau, share);
+        n.tau *= (float) share;
+    }
+
+    /**
+     * What a layer holding {@code share} of a piece's depth {@code tau} is drawn with in place of the piece's own {@code air} (haze before it, budget,
+     * eye in the smoke): the light the whole piece lets through is the product of what its layers let through, each to the power of its share. With
+     * {@code air} on every layer two halves of a dense trail in haze covered 1 − (1 − air)² instead of air.
+     */
+    static double layer(double air, double tau, double share) {
+        if (air >= 1 || air <= 0 || share >= 1 || !(tau * share > 1e-6)) return air;
+        return -Math.expm1(share * Math.log1p(air * Math.expm1(-tau))) / -Math.expm1(-tau * share);
     }
 
     /**
@@ -1229,17 +1245,20 @@ public final class FarSprites implements SmokeRibbons.Out {
                 // what the piece holds, so the depth per path is the strip's whichever way the piece is seen
                 blobSigma = 0.5 * (a.sigma + b.sigma);
                 blobMatter = 0.5 * (tauA + tauB) * apart(a, b);
-                blobTau = disc * (blobAxis(a, b, blobAxis) ? blobPeak(blobMatter, blobSigma, blobAxis[6]) : 0);
+                double peak = blobAxis(a, b, blobAxis) ? blobPeak(blobMatter, blobSigma, blobAxis[6]) : 0;
+                blobTau = disc * peak;
                 blobAir = 0.5 * (a.share + b.share) * (1 - inside);
                 blobWA = Math.clamp(1 - shareA, 0, 1);
                 blobWB = Math.clamp(1 - shareB, 0, 1);
                 blobShare = blobAir;
                 halfW = blobSigma * RibbonNoise.edge(blobTau) * 0.5 * (ka + kb);
-                capAlpha = (float) (blobShare * (1 - Math.exp(-blobTau)));
+                capAlpha = (float) (layer(blobAir, peak, disc) * (1 - Math.exp(-blobTau)));
             }
             // the strip's share is a share of its depth, not of its opacity: strip and capsule lie over each other, and what both let through is then
             // what the whole piece lets through. As shares of opacity, two halves of a black trail let a quarter of the sky through, and a trail cut
             // anew at another share changed from pale blue to grey in one frame
+            keepA = (float) layer(keepA, tauA, shareA);
+            keepB = (float) layer(keepB, tauB, shareB);
             codeA = RibbonNoise.code(a.tau * shareA);
             codeB = RibbonNoise.code(b.tau * shareB);
             tauA = shareA > 0 ? RibbonNoise.tau(codeA) : 0;
