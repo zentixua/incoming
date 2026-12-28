@@ -256,7 +256,7 @@ public final class MatterGame {
     }
 
     /**
-     * TRIAL: a tick of a motor's trail as the engine's matter, in place of the ribbon. {@code v}: of the nozzle, blocks a tick; {@code radius}: of the trail
+     * A tick of a motor's trail; it gives way to all other matter. {@code v}: of the nozzle, blocks a tick; {@code radius}: of the trail
      * leaving the flame, m; {@code laid}: matter a metre against that of the motor at this speed; {@code kept}: share the ground does not take.
      */
     public static void trail(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double radius, double laid, double kept, double ground, long late, long seed) {
@@ -269,8 +269,8 @@ public final class MatterGame {
         if (!air.isEmpty()) add(new MatterSource(air, null), at, ground, late, seed).aside();
     }
 
-    /** TRIAL: trails as matter while the file {@code trail-volume} stands in the game's folder. */
-    public static boolean trails() { return new java.io.File(Minecraft.getInstance().gameDirectory, "trail-volume").exists(); }
+    /** The largest cell of a trail a metre from the eye, m ({@link Matter#cell}). */
+    public static double trailCell() { return MATTER.cell(); }
 
     public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); MATTER.reset(); }
 

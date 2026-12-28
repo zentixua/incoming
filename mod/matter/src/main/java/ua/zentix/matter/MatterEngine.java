@@ -286,7 +286,7 @@ public final class MatterEngine {
     /** Bricks of such matter that are finer than is asked of them now: they go some steps later. */
     private int yielding;
     String giving() { return asides + "/" + Math.round(aside * 100) / 100f + " (" + givers + ")"; }
-    private float tight(boolean aside) { return aside ? Math.max(tight, 1) * this.aside : tight; }
+    float tight(boolean aside) { return aside ? Math.max(tight, 1) * this.aside : tight; }
 
     /** Bricks that give way as soon as new matter asks for their slot ({@link MatterGrid#spare}): as good as free. */
     private int ready;

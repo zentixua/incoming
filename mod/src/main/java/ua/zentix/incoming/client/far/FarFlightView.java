@@ -265,6 +265,8 @@ public final class FarFlightView {
         // SAM missiles: trail and launch follow same law as projectiles
         for (FlightTrack track : FlightTracks.interceptors()) see(track);
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+        from = eye;
+        cell = MatterGame.trailCell();
         double world = mc.options.getEffectiveRenderDistance() * 16.0;
         // world frozen: projectiles stand still, trails neither grow nor age (same-place points unnecessary)
         boolean frozen = frozen();
@@ -376,33 +378,32 @@ public final class FarFlightView {
                 f.nozzles = style == null ? List.of() : f.airframe.trailNozzles(phase.boosterLit());
                 f.restart();
             }
-            if (launch != null && volume && style != null) matter(f, t, style, stage);
+            if (launch != null && style != null) matter(f, t, style, stage);
             if (style != null && (!f.started || t - f.chainTick >= style.step())) put(f, points, t, style, light);
         }
         f.cursor = Math.max(f.cursor, horizon);
     }
 
-    /** TRIAL: trails are the engine's ({@link MatterGame#trails}). */
-    private static boolean volume;
+    /** Width of a trail in cells of the volume between which it passes from ribbon to volume, and the age at which it is measured, s (est.). */
+    private static final double FEW = 1.2, MANY = 2.5, GROWN = 5;
+    private static final double[] WIDE = new double[TrailModel.LOOK];
+    /** The eye at this tick, and the volume's largest cell a metre from it, m ({@link MatterGame#trailCell}); infinite: there is no volume. */
+    private static Vec3 from = Vec3.ZERO;
+    private static double cell = Double.POSITIVE_INFINITY;
 
-    /** TRIAL: a cell of the engine a metre from the eye, m; the trail's width in such cells between which it passes from ribbon to matter; its age at which it is measured, s. */
-    private static final double CELL = .011, FEW = 2, MANY = 4, GROWN = 5;
-    private static final double[] WIDE = new double[7];
-
-    /** TRIAL: the engine's share of the trail born at {@code p}: all of it where the trail is several cells wide, none where it is thinner than the cells there. */
+    /** The volume's share of the trail laid at {@code p}: all of it where the trail is a few cells wide, none where it is thinner than a cell. */
     private static double share(Trail style, double speed, double[] p) {
-        if (!volume) return 0;
+        if (cell == Double.POSITIVE_INFINITY) return 0;
         double u = air.speed(p[1]), inv = style.inverseSpeed(speed, u);
         TrailModel.look(style, GROWN, inv, 0, u, TrailModel.excess(p[1], air), TrailModel.riseScale(style, inv, air.brunt()), air.brunt(), air.stability(), WIDE);
-        Vec3 eye = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        double cells = 2.355 * WIDE[4] / Math.max(.5, CELL * Math.sqrt(sq(p[0] - eye.x) + sq(p[1] - eye.y) + sq(p[2] - eye.z)));
+        double cells = 2.355 * WIDE[4] / Math.max(.5, cell * Math.sqrt(sq(p[0] - from.x) + sq(p[1] - from.y) + sq(p[2] - from.z)));
         double x = Math.clamp((cells - FEW) / (MANY - FEW), 0, 1);
         return x * x * (3 - 2 * x);
     }
 
-    /** TRIAL: this tick's trail as the engine's matter, by every nozzle. */
+    /** This tick's trail of every nozzle into the volume. */
     private static void matter(Far f, long t, Trail style, ClientWeaponSpec.Stage stage) {
-        if (!f.track.covers(t) || !f.track.covers(t - 1)) { com.mojang.logging.LogUtils.getLogger().info("TRIAL no trail at {}", t); return; }
+        if (!f.track.covers(t) || !f.track.covers(t - 1)) return;
         Motor motor = stage.flow() != null ? stage.flow() : style.motor();
         Vec3 v = f.track.velocity(t), jet = f.track.forward(t).scale(-1);
         double speed = v.length() * 20, laid = style.inverseSpeed(speed, air.speed(POS[1])) * speed;
@@ -655,7 +656,6 @@ public final class FarFlightView {
 
     /** Collect trails, bodies and plumes for frame; plumes also light frame smoke and ribbons (lights). */
     static void collect(FarView view, FarSprites out, FxLights lights) {
-        volume = MatterGame.trails();
         lit = 0;
         litEye = 0;
         flights = 0;

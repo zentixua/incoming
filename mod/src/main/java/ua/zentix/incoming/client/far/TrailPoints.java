@@ -40,7 +40,7 @@ final class TrailPoints {
     final float[] clearance = new float[CAPACITY];
     /** Point's place at birth from a point of its trail at most {@code FarFlightView.NEAR} m of path before it, m ({@code FarSprites.End.atX}). */
     final float[] atX = new float[CAPACITY], atY = new float[CAPACITY], atZ = new float[CAPACITY];
-    /** TRIAL: share of the point's matter the engine has, 0…1; the ribbon carries the rest. */
+    /** Share of the point's matter the volume has ({@code FarFlightView.share}), 0…1; the ribbon carries the rest. */
     final float[] engine = new float[CAPACITY];
     /**
      * Axis bends ({@code TrailModel.wander}) at the knots k and the next ({@code FarFlightView.knotAfter}), ages in ticks (x, y, z —
