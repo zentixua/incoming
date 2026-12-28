@@ -2,9 +2,11 @@
 # What holds the card back in each pass of the running dev client: NVIDIA Nsight Graphics' GPU Trace, without its window (skill deep-debug).
 #
 #   export INCOMING_JAVA_WRAP="$(tools/nsight.sh wrap)" INCOMING_CLIENT_JVM=-Dmatter.names=true   then start dev_client.sh
-#   tools/nsight.sh take <new folder>        a trace of the running client's next two frames and its tables
+#   tools/nsight.sh take <new folder>        a trace of the running client's next two frames, and its table as `show` prints it
+#   tools/nsight.sh show <folder>            each pass: its time and how busy each part of the card was, in % of the most it can do
 #
-# Needs the laptop's card, Nsight's package unpacked once its owner has agreed to NVIDIA's licence, and the driver's counters open to the user.
+# Needs an NVIDIA card (the laptop's), Nsight's package unpacked in its home once its user has agreed to NVIDIA's licence, and the driver's counters open to the user
+# (https://developer.nvidia.com/ERR_NVGPUCTRPERM).
 # The client has a network of its own, as under renderdoc.sh: no servers, no hot swap.
 # INCOMING_NSIGHT_HOME: where it lives (~/.cache/incoming-nsight).
 set -euo pipefail
@@ -37,6 +39,32 @@ for down in 1, 0:
     x.XSendEvent(d, w, 1, down or 2, C.byref(e)); x.XSync(d, 0); time.sleep(.1)'
     for _ in $(seq 240); do sleep 0.5; [ -s "$HOME_DIR/new/BASE/GPUTRACE_REGIMES.xls" ] && break; done
     [ -s "$HOME_DIR/new/BASE/GPUTRACE_REGIMES.xls" ] || { echo "no trace in 120 s" >&2; exit 1; }
-    sleep 2; mkdir -p "$2"; mv "$HOME_DIR"/new/* "$2"/; find "$2" -type f ;;
-  *) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    sleep 2; mkdir -p "$2"; mv "$HOME_DIR"/new/* "$2"/; exec "$0" show "$2" ;;
+  show) [ $# = 2 ] || { echo "show <folder>" >&2; exit 2; }
+    python3 -I - "$2/BASE" <<'PY'
+import csv, sys
+def table(name):
+    with open(f"{sys.argv[1]}/{name}.xls", encoding="utf-8", newline="") as f: return [r for r in csv.reader(f, delimiter="\t") if r]
+times, (head, *rows) = table("D3DPERF_EVENTS"), table("GPUTRACE_REGIMES")
+frames = len(times[0]) - 1  # each measure stands once a frame
+shown = {"shader": "GPUTrace.sm__throughput", "alu": "sm__inst_executed_pipe_alu_realtime", "tex": "l1tex__throughput", "L2": "lts__throughput", "vram": "dramc__throughput", "pcie": "pcie__throughput",
+    "threads": "tpc__warps_active_shader_cs_realtime", "empty": "tpc__warps_inactive_sm_active_realtime", "regs": "tpc__sm_rf_registers_allocated_shader_cs_realtime"}
+where = {k: [i for i, h in enumerate(head) if v + ".avg.pct_of_peak" in h] for k, v in shown.items()}
+total = {}  # by pass: its runs, its time in each frame, and the measures weighed by time; the later half of the rows has no times
+seen = {}
+for r in rows: seen.setdefault(r[0], []).append(r)
+for name, *ms in times[1:]:
+    row = seen[name].pop(0); t = total.setdefault(name, [0, [0.0] * frames, dict.fromkeys(shown, 0.0), 0.0]); t[0] += 1
+    for f in range(frames):
+        now = float(ms[f] or 0); t[1][f] += now
+        if now <= 0: continue  # it did not run in this frame
+        t[3] += now
+        for k, at in where.items(): t[2][k] += now * float(row[at[f]] or 0)
+print(f"{'pass':<20}{'runs':>5}" + "".join(f"{f'ms {f + 1}':>8}" for f in range(frames)) + "".join(f"{k:>9}" for k in shown))
+for name, (runs, ms, sums, weight) in sorted(total.items(), key=lambda t: -max(t[1][1])):
+    print(f"{name:<20}{runs:>5}" + "".join(f"{m:>8.2f}" for m in ms) + "".join(f"{v / weight if weight else 0:>9.0f}" for v in sums.values()))
+print("whole frame, ms (idle time too):", *(" ".join(r[1:]) for r in table("FRAME") if r[0] == "GPU frame time"))
+PY
+    ;;
+  *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

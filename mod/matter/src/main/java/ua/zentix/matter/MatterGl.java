@@ -117,7 +117,7 @@ final class MatterGl {
         }
 
         int at(String uniform) { return places.computeIfAbsent(uniform, u -> GL20C.glGetUniformLocation(id, u)); }
-        void use() { named(name); GL20C.glUseProgram(id); used = this; }
+        void use() { GL20C.glUseProgram(id); used = this; }
         void i(String u, int v) { GL20C.glUniform1i(at(u), v); }
         void f(String u, float v) { GL20C.glUniform1f(at(u), v); }
         void f2(String u, float x, float y) { GL20C.glUniform2f(at(u), x, y); }
@@ -140,7 +140,7 @@ final class MatterGl {
     private static @org.jetbrains.annotations.Nullable Program used;
 
     /** Runs the program in use over so many groups. */
-    static void run(int x, int y, int z) { if (x > 0 && y > 0 && z > 0 && (used == null || FIRSTS.may(used.key))) GL43C.glDispatchCompute(x, y, z); }
+    static void run(int x, int y, int z) { if (x > 0 && y > 0 && z > 0 && (used == null || FIRSTS.may(used.key))) { named(used == null ? null : used.name); GL43C.glDispatchCompute(x, y, z); } }
 
     /** The programs that are there and never ran. */
     static List<String> strangers() { return java.util.stream.Stream.concat(KEPT.keySet().stream(), DRAWERS.keySet().stream()).filter(k -> !FIRSTS.met(k)).sorted().toList(); }
@@ -262,19 +262,19 @@ final class MatterGl {
         }
     }
 
-    /** Checks ({@code -Dmatter.names=true}): each program's work is a named group, for a tool that looks at the card's work from outside (tools/nsight.sh). */
+    /** Checks ({@code -Dmatter.names=true}): a program's runs in a row are a named group, for a tool that looks at the card's work from outside (tools/nsight.sh). */
     private static final boolean NAMES = Boolean.getBoolean("matter.names");
-    private static boolean open;
+    private static @org.jetbrains.annotations.Nullable String named;
 
     /** What the card is given from here on is {@code name}'s; null: nobody's. */
     static void named(@org.jetbrains.annotations.Nullable String name) {
-        if (!NAMES) return;
-        if (open) GL43C.glPopDebugGroup();
-        open = name != null; if (open) GL43C.glPushDebugGroup(GL43C.GL_DEBUG_SOURCE_APPLICATION, 0, "matter " + name);
+        if (!NAMES || java.util.Objects.equals(name, named)) return;
+        if (named != null) GL43C.glPopDebugGroup();
+        named = name; if (name != null) GL43C.glPushDebugGroup(GL43C.GL_DEBUG_SOURCE_APPLICATION, 0, "matter " + name);
     }
 
     /** The watch in force; null in the game. */
     static @org.jetbrains.annotations.Nullable Watch watch;
 
-    static void mark(@org.jetbrains.annotations.Nullable String pass) { MatterCalls.mark(pass); if (watch != null) watch.mark(pass); }
+    static void mark(@org.jetbrains.annotations.Nullable String pass) { named(null); MatterCalls.mark(pass); if (watch != null) watch.mark(pass); }
 }
