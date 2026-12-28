@@ -19,6 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.MobPanic;
 import ua.zentix.incoming.nuclear.NuclearWarhead;
 import ua.zentix.incoming.registry.ModAttachments;
 
@@ -93,6 +94,14 @@ public final class Frights {
         return d.gameTime() + (long) Math.ceil(f.run() * 20);
     }
 
+    /** The mob does not see the ball: a villager under the open sky runs to hide all the same. */
+    public static void noticed(ServerLevel level, Detonation d, Mob mob) {
+        FrightGoal g = goal(mob);
+        if (g == null || g.met(d) || !Shelters.open(level, mob.blockPosition())) return;
+        long now = level.getGameTime(), runs = g.noticed(d, Fright.of(mob.getUUID(), d.id()), now);
+        if (runs > now) MobPanic.flee(d, mob, now, runs);
+    }
+
     /** The wave shook the shelter the mob is in and did not reach it. */
     public static void shaken(ServerLevel level, Detonation d, LivingEntity e) {
         FrightGoal g = e instanceof Mob mob ? goal(mob) : null;
@@ -124,6 +133,7 @@ public final class Frights {
             double share = NuclearWarhead.seenShare(level, d, e);
             seen.shares.put(e, share);
             if (share > 0) saw(d, mob, level.getGameTime());
+            else noticed(level, d, mob);
         }
     }
 
