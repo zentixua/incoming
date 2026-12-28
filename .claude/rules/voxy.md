@@ -45,6 +45,22 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   rendering): level 4 to 8 km is rescanned once a minute. Voxy holds only what it saw (plus LSS and our packets);
   single-player whole save: `/voxy import current`.
 
+## How it draws a block (`destruction/client/sweep/FarSides`, `Cut.sides`; numbers held by `FarSidesTest`)
+Read in 0.2.16 with Roxy 0.4.2. Pieces that take the place of its terrain follow it (`Cells.far`, set by the source they replace: a chunk nobody holds, or the rim), or a house changes its look before it breaks.
+- **A block is six flat pictures** of 16 by 16 texels, each what is seen of its model straight from that side, at one depth: the mean of what is drawn on a solid block, the nearest on others. Leaves count as
+  solid; a hole takes the colour of the nearest texel, so a crown is brighter than the game's. Mips are means in linear light, down to 2 by 2.
+- **Brightness of a side:** the game's own by direction (`getShade`, 1, .8, .6, .5) if any face of the model is shaded, times the light map looked up at `16 × level + 8`, the middle of its texel. The game looks at
+  `16 × level`, half of the next darker one: in full sun Voxy's land is some 5 % brighter.
+- **Light** is that of the cell before the side; its own where the side lies over 1/100 in or is translucent (slab tops, panes). Block light is at least what the block gives. One value a side; dark corners come from a pass
+  over the screen (`ssao.comp`, 1.5 blocks), which is not repeated in ours.
+- **Tint** by the biome noted in the voxel (bits 47–55, `Mapper.getBiomeEntries`), unblended; on a side partly tinted only the tinted texels.
+- **See-through:** stained glass is blended over what is behind; plain glass and other cutouts drop texels by the unscaled picture, so far off a pane is a quarter of its frame's colour. A side is hidden by a neighbour whose own
+  fills over .9 of it and lies under .1 in, unless it lies over .3 in itself.
+- **Level:** a section (32 voxels) is split while its cube covers more than `subDivisionSize`² pixels (64 by default): a voxel is one to two pixels (`VoxyCells.drawn`). Of eight the most opaque one is shown, so windows
+  thin out by level: read the blocks at the level drawn, never coarser.
+- **Haze:** Roxy sets the world's fog for all that Voxy draws, from 192 blocks (`roxy-fog.json`) to its render distance, `smoothstep`, and Voxy's own pass adds the same. What stands among its terrain keeps that fog
+  (`Sweep.ownEdge`); only fog that ends with the client's own last chunk is taken off. With a shader pack the pack does all of this.
+
 ## Changes to Voxy players (`compat/VoxyLods`, `client/VoxyIngest`)
 - Voxy is client-only, so changed chunks go as `S2C.VoxyChunk` to Voxy players (`C2S.LodMods`) within
   `FarLods.FAR_CHUNKS`, except those viewing the chunk; the client calls static `VoxelIngestService.rawIngest` via

@@ -2,8 +2,10 @@ package ua.zentix.destruction.client.sweep;
 
 import java.util.Arrays;
 import java.util.BitSet;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 
 /** A box of the world in cells of {@code size} blocks as it stands, with a margin of one cell, and which of its cells the wave takes. */
 public final class Cells {
@@ -16,6 +18,12 @@ public final class Cells {
     public final float[] ground;
     /** The same where a column says nothing of use. */
     public float base;
+    /** A far-distance renderer drew these blocks till now, not the game: the pieces look as it drew them ({@link FarSides}). */
+    public boolean far;
+    /** Of those: a block is so small on the screen that a side has one colour. */
+    public boolean flat;
+    /** Of those: the biome of each cell, which gives leaves and grass their colour there; none: the world's own. */
+    private Biome @Nullable [] biomes;
 
     /** {@code x, y, z}: the lowest corner in blocks; {@code n}: cells inside the margin. */
     public Cells(int x, int y, int z, int nx, int ny, int nz, int size) {
@@ -43,6 +51,15 @@ public final class Cells {
         int a = at(i, j, k);
         states[a] = s;
         light[a] = (byte) (sky << 4 | block);
+    }
+
+    public void biome(int i, int j, int k, @Nullable Biome b) {
+        if (biomes == null) biomes = new Biome[states.length];
+        biomes[at(i, j, k)] = b;
+    }
+
+    @Nullable Biome biome(int a) {
+        return biomes == null ? null : biomes[a];
     }
 
     public BlockState state(int i, int j, int k) {

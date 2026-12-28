@@ -3,15 +3,21 @@ package ua.zentix.incoming.client.map;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.compat.HandleFailures;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
 
 /** The far picture as Voxy holds it, cell by cell at one of its levels; for one background thread, between {@link #enter} and {@link #leave}. */
 public final class VoxyCells {
@@ -86,7 +92,10 @@ public final class VoxyCells {
         }
     }
 
-    private static @Nullable MethodHandle config, renders, distance;
+    private static @Nullable MethodHandle config, renders, distance, divides;
+    /** A section has so many voxels along a side; its size on the screen by Voxy's own default, pixels. */
+    private static final int SECTION = 32;
+    private static final double DIVIDES = 64;
 
     /** How far Voxy draws, blocks, by its own settings; 0: it does not. Unknown: as far as it holds the land. */
     public static double shown() {
@@ -99,12 +108,35 @@ public final class VoxyCells {
         }
     }
 
+    /**
+     * The level Voxy draws land at: the finest at which a section covers no more of the screen than its setting says, by the area of the cube as the eye sees it, so that a voxel is one to two pixels.
+     *
+     * @param pixels a block takes a block away
+     */
+    public static int drawn(Vec3 fromEye, double pixels) {
+        double most = DIVIDES;
+        if (divides != null) try {
+            most = (float) divides.invokeExact((Object) config.invokeExact());
+        } catch (Throwable t) {
+            throw HandleFailures.propagate(t);
+        }
+        return drawn(fromEye, pixels, most);
+    }
+
+    static int drawn(Vec3 fromEye, double pixels, double most) {
+        double d = Math.max(1, fromEye.length()), sides = (Math.abs(fromEye.x) + Math.abs(fromEye.y) + Math.abs(fromEye.z)) / d, side = SECTION * pixels / d * Math.sqrt(sides);
+        int level = 0;
+        while (level < SECTIONS.length - 1 && side * (1 << level + 1) <= most) level++;
+        return level;
+    }
+
     private static void settings() throws ReflectiveOperationException {
         Class<?> c = Class.forName("me.cortex.voxy.client.config.VoxyConfig", false, VoxyCells.class.getClassLoader());
         MethodHandles.Lookup l = MethodHandles.publicLookup();
         config = l.unreflectGetter(c.getField("CONFIG")).asType(MethodType.methodType(Object.class));
         renders = l.unreflect(c.getMethod("isRenderingEnabled")).asType(MethodType.methodType(boolean.class, Object.class));
         distance = l.unreflectGetter(c.getField("sectionRenderDistance")).asType(MethodType.methodType(float.class, Object.class));
+        divides = l.unreflectGetter(c.getField("subDivisionSize")).asType(MethodType.methodType(float.class, Object.class));
     }
 
     public static VoxyCells of(Object engine, int level) {
@@ -145,6 +177,26 @@ public final class VoxyCells {
         try {
             int id = (int) access.blockId.invokeExact(v);
             return id == 0 ? Blocks.AIR.defaultBlockState() : (BlockState) (Object) access.stateOf.invokeExact(mapper, id);
+        } catch (Throwable t) {
+            throw HandleFailures.propagate(t);
+        }
+    }
+
+    private Object @Nullable [] biomes;
+    private final Map<Integer, Biome> known = new HashMap<>();
+
+    /** Null: not known, or air. */
+    public @Nullable Biome biome(int x, int y, int z, Function<ResourceLocation, @Nullable Biome> all) {
+        long v = at(x, y, z);
+        try {
+            if ((int) access.blockId.invokeExact(v) == 0) return null;
+            int id = (int) access.biomeId.invokeExact(v);
+            if (known.containsKey(id)) return known.get(id);
+            if (biomes == null) biomes = (Object[]) access.biomes.invokeExact(mapper);
+            ResourceLocation name = id >= biomes.length ? null : ResourceLocation.tryParse((String) access.biomeName.invokeExact(biomes[id]));
+            Biome b = name == null ? null : all.apply(name);
+            known.put(id, b);
+            return b;
         } catch (Throwable t) {
             throw HandleFailures.propagate(t);
         }

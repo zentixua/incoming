@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
@@ -17,9 +18,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -47,6 +50,10 @@ import ua.zentix.scene.view.ShaderPack;
 public final class Sweep {
     /** Of all waves together: faces the card holds, pieces, slabs, boxes; and faces a frame draws of one. */
     private static final int FACES = 3_600_000, DRAWN = 600_000, PIECES = 750_000, SLABS = 300_000, BOXES = 32_768;
+    /** Faces one sees through that a frame draws, beside those. */
+    private static final int SHEER = 100_000;
+    /** Numbers of the drawing calls and their counts, in {@code face.csh}. */
+    private static final int CALLS = 26, MADE = 20;
     /** Groups of 64 one call may start on any card. */
     private static final int CALL = 65_535;
     /** The height map: a square of so many cells, blocks near the middle; below it in the same picture as many cells of {@code FAR} blocks, for what lies farther. */
@@ -63,6 +70,8 @@ public final class Sweep {
         private final double radius;
         /** Seconds after the burst at which its first and last slab let go. */
         private final double near, far;
+        private final int first;
+        private final Cut.Tints tints;
         /** The world no longer shows these cells: they are ours to draw. */
         public boolean shown;
         /** Others took its place: never drawn again. */
@@ -71,10 +80,28 @@ public final class Sweep {
         private Batch(Cut c) {
             pieces = c.pieces.length / Cut.PIECE;
             faces = c.count();
+            first = Sweep.this.faces;
+            tints = c.tints;
             middle = c.middle;
             radius = c.radius;
             near = c.near;
             far = c.far;
+        }
+
+        /** The colours of the ground changed while it stood, as a flash changes them: its leaves are to have those of the world now. */
+        public void tint(BlockAndTintGetter world) {
+            if (freed || tints.faces.isEmpty()) return;
+            GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, faceStore.id);
+            ByteBuffer all = GL30C.glMapBufferRange(GL43C.GL_SHADER_STORAGE_BUFFER, (long) first * Cut.FACE * 4, (long) faces * Cut.FACE * 4, GL30C.GL_MAP_WRITE_BIT | GL30C.GL_MAP_UNSYNCHRONIZED_BIT);
+            if (all == null) return;
+            var colours = Minecraft.getInstance().getBlockColors();
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < tints.faces.size(); i++) {
+                int c = colours.getColor(tints.states.get(i), world, at.set(tints.at.getLong(i)), tints.index.getInt(i)), o = (tints.faces.getInt(i) * Cut.FACE + 10) * 4;
+                // the fourth byte is the face's flags
+                all.put(o, (byte) c).put(o + 1, (byte) (c >> 8)).put(o + 2, (byte) (c >> 16));
+            }
+            GL15C.glUnmapBuffer(GL43C.GL_SHADER_STORAGE_BUFFER);
         }
 
         public double from() {
@@ -319,16 +346,16 @@ public final class Sweep {
             Base.LOG.error("Pieces before the wave are off", e);
             return false;
         }
-        cornerStore = store((long) DRAWN * 4 * words * 4, GL15C.GL_DYNAMIC_COPY);
-        drawStore = store(56, GL15C.GL_DYNAMIC_COPY);
+        cornerStore = store((long) (DRAWN + SHEER) * 4 * words * 4, GL15C.GL_DYNAMIC_COPY);
+        drawStore = store(CALLS * 4, GL15C.GL_DYNAMIC_COPY);
         array = GL30C.glGenVertexArrays();
         GlStateManager._glBindVertexArray(array);
         GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, cornerStore);
         format.setupBufferState();
         indices = GL15C.glGenBuffers();
         GlStateManager._glBindBuffer(GL15C.GL_ELEMENT_ARRAY_BUFFER, indices);
-        IntBuffer i = MemoryUtil.memAllocInt(DRAWN * 6);
-        for (int q = 0; q < DRAWN; q++) i.put(q * 4).put(q * 4 + 1).put(q * 4 + 2).put(q * 4 + 2).put(q * 4 + 3).put(q * 4);
+        IntBuffer i = MemoryUtil.memAllocInt((DRAWN + SHEER) * 6);
+        for (int q = 0; q < DRAWN + SHEER; q++) i.put(q * 4).put(q * 4 + 1).put(q * 4 + 2).put(q * 4 + 2).put(q * 4 + 3).put(q * 4);
         GL15C.glBufferData(GL15C.GL_ELEMENT_ARRAY_BUFFER, i.flip(), GL15C.GL_STATIC_DRAW);
         MemoryUtil.memFree(i);
         GlStateManager._glBindVertexArray(0);
@@ -378,7 +405,7 @@ public final class Sweep {
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         int before = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, drawStore);
-        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[] {0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0});
+        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[] {0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, DRAWN * 6, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0});
         int unit = GL11C.glGetInteger(GL13C.GL_ACTIVE_TEXTURE);
         GL13C.glActiveTexture(GL13C.GL_TEXTURE0);
         int texture = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D), sampler = GL11C.glGetInteger(GL33C.GL_SAMPLER_BINDING);
@@ -418,6 +445,7 @@ public final class Sweep {
         bind(13, drawStore);
         Window window = Minecraft.getInstance().getWindow();
         GL20C.glUniform1i(at(p, "most"), DRAWN);
+        GL20C.glUniform1i(at(p, "mostClear"), SHEER);
         GL20C.glUniform1i(at(p, "all"), sun ? 1 : 0);
         GL20C.glUniform1f(at(p, "pixel"), 2 / (projection.m11() * window.getHeight()));
         GL20C.glUniform3f(at(p, "eye"), (float) (eye.x - origin.getX()), (float) (eye.y - origin.getY()), (float) (eye.z - origin.getZ()));
@@ -431,6 +459,7 @@ public final class Sweep {
         // six indices a face, and never more than there is room for
         GL20C.glUseProgram(countProgram());
         GL20C.glUniform1i(0, DRAWN);
+        GL20C.glUniform1i(1, SHEER);
         GL43C.glDispatchCompute(1, 1, 1);
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         GL20C.glUseProgram(before);
@@ -468,12 +497,16 @@ public final class Sweep {
         GL20C.glShaderSource(s, """
                 #version 430 core
                 layout(local_size_x = 1) in;
-                layout(std430, binding = 13) buffer Draw { uint near[5], far[5], made, nears, fars; };
+                layout(std430, binding = 13) buffer Draw { uint near[5], far[5], clear[5], clearFar[5], made, nears, fars, clears, clearFars, sheers; };
                 layout(location = 0) uniform int most;
+                layout(location = 1) uniform int mostClear;
                 void main() {
                     near[0] = nears * 6u;
                     far[0] = fars * 6u;
                     far[2] = (uint(most) - fars) * 6u;
+                    clear[0] = clears * 6u;
+                    clearFar[0] = clearFars * 6u;
+                    clearFar[2] = (uint(most + mostClear) - clearFars) * 6u;
                 }
                 """);
         GL20C.glCompileShader(s);
@@ -490,9 +523,8 @@ public final class Sweep {
     private void paint(Matrix4f model, Matrix4f projection, @Nullable Matrix4f beyond) {
         RenderType type = RenderType.cutoutMipped();
         type.setupRenderState();
-        // what stands far beyond the world's own last chunk is drawn too, and no fog of its edge lies on it
         float fogFrom = RenderSystem.getShaderFogStart(), fogTo = RenderSystem.getShaderFogEnd();
-        if (net.neoforged.fml.ModList.get().isLoaded("voxy")) {
+        if (net.neoforged.fml.ModList.get().isLoaded("voxy") && ownEdge(fogTo, Minecraft.getInstance().gameRenderer.getRenderDistance())) {
             RenderSystem.setShaderFogStart(1e8f);
             RenderSystem.setShaderFogEnd(2e8f);
         }
@@ -507,17 +539,19 @@ public final class Sweep {
             // a wall still standing lies over the rubble that is already in its place
             RenderSystem.enablePolygonOffset();
             RenderSystem.polygonOffset(-1, -4);
-            // the far ones first: what is near does not stand in their depth
-            if (beyond != null) {
-                shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, beyond, window);
-                shader.apply();
-                boolean among = LodTarget.bind();
-                GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, 20L);
-                if (among) LodTarget.unbind();
+            paint(shader, model, projection, beyond, window, 0);
+            // a pack has them among the others
+            ShaderInstance sheer = pack ? null : GameRenderer.getRendertypeTranslucentShader();
+            if (sheer != null) {
+                shader.clear();
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.setShader(() -> sheer);
+                shader = sheer;
+                if (shader.CHUNK_OFFSET != null) shader.CHUNK_OFFSET.set(0f, 0f, 0f);
+                paint(shader, model, projection, beyond, window, 40);
+                RenderSystem.disableBlend();
             }
-            shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, projection, window);
-            shader.apply();
-            GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, 0L);
             RenderSystem.polygonOffset(0, 0);
             RenderSystem.disablePolygonOffset();
             if (!clamp) GL11C.glDisable(GL33C.GL_DEPTH_CLAMP);
@@ -531,13 +565,36 @@ public final class Sweep {
         type.clearRenderState();
     }
 
+    /** Two calls, {@code at} bytes into the list of them. */
+    private static void paint(ShaderInstance shader, Matrix4f model, Matrix4f projection, @Nullable Matrix4f beyond, Window window, long at) {
+        // the far ones first: what is near does not stand in their depth
+        if (beyond != null) {
+            shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, beyond, window);
+            shader.apply();
+            boolean among = LodTarget.bind();
+            GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, at + 20);
+            if (among) LodTarget.unbind();
+        }
+        shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, projection, window);
+        shader.apply();
+        GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, at);
+    }
+
+    /**
+     * Whether the world's fog is only that of its own last chunk, which must not lie on what stands beyond it. One that reaches farther was set for the far terrain as well (Roxy, over all that
+     * Voxy draws, from 192 blocks on): without it a house far away lost its haze as its pieces took its place.
+     */
+    static boolean ownEdge(float fogTo, float drawn) {
+        return fogTo <= drawn * 1.01f + 1;
+    }
+
     /** For the lab, it stops the card: faces of the last frame. */
     public int drawn() {
         if (drawStore == 0) return 0;
-        int[] n = new int[13];
+        int[] n = new int[CALLS];
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, drawStore);
         GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, n);
-        return n[10];
+        return n[MADE] + n[MADE + 5];
     }
 
     /** For the lab, it stops the card: how many pieces of the last frame are hidden and by what, with some of each. */

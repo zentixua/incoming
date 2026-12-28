@@ -10,13 +10,14 @@ layout(std430, binding = 8) readonly buffer Faces { Face faces[]; };
 layout(std430, binding = 9) readonly buffer Pieces { Piece pieces[]; };
 layout(std430, binding = 10) readonly buffer Poses { Pose poses[]; };
 layout(std430, binding = 12) writeonly buffer Corners { uint corners[]; };
-layout(std430, binding = 13) buffer Draw { uint near[5], far[5], made, nears, fars; };
+layout(std430, binding = 13) buffer Draw { uint near[5], far[5], clear[5], clearFar[5], made, nears, fars, clears, clearFars, sheers; };
 
 // what is seen this frame, in groups of 64: a box and which group of its own; boxes: first piece, pieces, first slab, first face | faces, middle of the event to its corner
 layout(std430, binding = 14) readonly buffer Groups { uvec2 groups[]; };
 layout(std430, binding = 15) readonly buffer Boxes { uvec4 boxes[]; };
 uniform int from;
 uniform int most;
+uniform int mostClear;         // of those one sees through, after all others
 uniform vec3 eye;             // from the middle of the event
 uniform vec4 view[5];         // planes from the eye, inwards
 uniform float pixel;          // size of a pixel a block away
@@ -63,8 +64,22 @@ void main() {
         for (int i = 0; i < 5; i++) if (dot(view[i].xyz, mid) + view[i].w < -r) return;
         if (stage == 2 && area * .5 < pixel * pixel * dot(mid, mid) * .12) return;
     }
-    if (atomicAdd(made, 1u) >= uint(most)) return;
-    uint at = dot(ahead.xyz, mid) + ahead.w > beyond ? uint(most) - 1u - atomicAdd(fars, 1u) : atomicAdd(nears, 1u);
+    float opaque = float(f.n[15] >> 16 & 255u) / 255.;
+    bool among = dot(ahead.xyz, mid) + ahead.w > beyond;
+    uint at;
+#ifndef PACK
+    if ((f.n[15] >> 24 & 1u) != 0u) {
+        if (atomicAdd(sheers, 1u) >= uint(mostClear)) return;
+        at = uint(most) + (among ? uint(mostClear) - 1u - atomicAdd(clearFars, 1u) : atomicAdd(clears, 1u));
+    } else
+#else
+    // a pack draws all of them as solid: what is mostly holes is left out
+    if (opaque < .35) return;
+#endif
+    {
+        if (atomicAdd(made, 1u) >= uint(most)) return;
+        at = among ? uint(most) - 1u - atomicAdd(fars, 1u) : atomicAdd(nears, 1u);
+    }
     vec2 uv[4], midUv = vec2(0);
     for (int i = 0; i < 4; i++) {
         uv[i] = vec2(half16(f.n, 6, i * 2), half16(f.n, 6, i * 2 + 1)) / 65535;
@@ -101,12 +116,12 @@ void main() {
         uint l = f.n[12 + c / 2] >> ((c & 1) * 16);
         float block = float(l & 255u), sky = float(l >> 8 & 255u);
         if ((flags & 8u) != 0u) block = 240;
-        sky = min(240., mix(sky, max(sky, 215.), o.look.x));
-        block = min(240., block * (1 - .8 * o.look.x));
+        sky = min(248., mix(sky, max(sky, 215.), o.look.x));
+        block = min(248., block * (1 - .8 * o.look.x));
         corners[to] = floatBitsToUint(p[i].x);
         corners[to + 1u] = floatBitsToUint(p[i].y);
         corners[to + 2u] = floatBitsToUint(p[i].z);
-        corners[to + 3u] = byte4(vec4(tint * dark[i], 1));
+        corners[to + 3u] = byte4(vec4(tint * dark[i], opaque));
         corners[to + 4u] = floatBitsToUint(uv[i].x);
         corners[to + 5u] = floatBitsToUint(uv[i].y);
         corners[to + 6u] = uint(block) | uint(sky) << 16;
