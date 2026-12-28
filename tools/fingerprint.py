@@ -9,6 +9,7 @@ nothing out of place is missed. One command, whatever there is to compare with (
   ... --ref CLIP --ref-at S                                                   against a reference
   ... --before CLIP [--before-at S]                                           against our take before the change
       [--at S] [--crop x0,y0,x1,y1] [--ref-crop ...] [--before-crop ...] [--empty S] [--fps 24] [--width 960]
+      [--body x0,y0,x1,y1] [--ref-body ...] [--before-body ...]             the outline of the effect as well
 
 A take is a video or a directory of PNG frames evenly apart (their seconds are those in the names, `_<second>s.png`). --at, --ref-at and --before-at are the second of the same event in each
 clip, --window the seconds about it. Crops (fractions of the frame) bring the takes to one framing; they are
@@ -20,11 +21,17 @@ not for looking at the fault alone. The quick loop is a short window of the whol
                about 200 px/s; faster matter is listed though it only moved). With --empty S, a second before the effect
                seen by the same still camera, also in the effect alone: line (a long straight border), repeat (copied
                pieces), hole (background through it). A flash or a spark that belongs there is listed too: the eye says which is a fault.
+  form         with --body, a frame of its own round the effect alone in each take: background on its left, right and above, the
+               bottom edge through its foot, above low dust. The effect is cut out (GrabCut) and its width at ten heights, in
+               shares of its widest, and height by width are compared, so scale and place do not matter. Look at form.jpg first: where the
+               green line does not follow the effect the numbers are void; fire inside its own glow and a thin veil of dust are cut
+               badly. Two real bursts differ in form too: a difference is a question to the eye, not yet a fault.
   differences  the map against --ref or --before by group: what ours has too much and what it lacks, in tolerances.
                --ref: both must show the same scene (distance, lens, second). Tolerances are the spread of the same footage
                looked at 0.08 s early and late, 4 % larger and smaller, with gamma 0.87 and 1.15; ours is first brought to
                its exposure and tint, which is printed. Lumps of two events never match one to one, so a cell takes
-               its nearest likeness among its neighbours. Take sharp footage: a soft one calls our detail a fault.
+               its nearest likeness among its neighbours. Texture against --ref tells soft from sharp, not real from false:
+               two real bursts differ in it as much as ours does (so do the learned measures, LPIPS and DISTS). Take sharp footage: a soft one calls our detail a fault.
                --before: the same camera and seconds; tolerances are the least the eye tells.
 
 DIR gets found.json (every region, heaviest first) and sheets of 8 moments, red where out. The aim is not an empty list:
@@ -56,6 +63,8 @@ FLICKER = 0.02  # log light there and back between frames, mean over half a seco
 JUMP = 0.25  # log light in one frame, and 4 times what the frames about it change
 VANISH = 0.25  # log light left over a quarter of a second once motion is taken out
 LINE = 0.12  # of the picture's width: a straight border this long is not smoke's own (est.)
+HEIGHTS = 10  # of the body, from its top
+FORM = 0.12  # of the body's widest, and log of height by width: less is no other form (est.)
 REPEAT = 0.5  # autocorrelation of the fine detail: a visible repeat
 
 
@@ -281,6 +290,98 @@ def vanish(half: list[np.ndarray], fps: float, pool) -> tuple[np.ndarray, np.nda
     return np.stack(list(pool.map(lambda i: small(abs(carried(half[i - step], half[i]))), at))), at
 
 
+# ---- the outline of the effect
+
+
+def body(take: Take, fps: float, pool) -> list[np.ndarray]:
+    """The effect cut out of every frame: GrabCut told that the borders but the lower one are background, then a vote over a
+    second, for a single frame may take a piece of the sky along."""
+
+    # an even sky has no spread of colour of its own, and a codec's faint halo would count as the effect
+    grain = np.random.default_rng(0).normal(0, 0.5, take.frames[0].shape)
+
+    def cut(f):
+        h, w = f.shape[:2]
+        f = np.uint8(np.clip(f + grain, 0, 255))
+        m = np.full((h, w), cv2.GC_PR_FGD, np.uint8)
+        m[: h // 8] = m[:, : w // 5] = m[:, -(w // 5) :] = cv2.GC_PR_BGD
+        m[: w // 20] = m[:, : w // 20] = m[:, -(w // 20) :] = cv2.GC_BGD
+        cv2.setRNGSeed(0)
+        cv2.grabCut(f, m, None, np.zeros((1, 65)), np.zeros((1, 65)), 5, cv2.GC_INIT_WITH_MASK)
+        return (m == cv2.GC_FGD) | (m == cv2.GC_PR_FGD)
+
+    every = np.stack(list(pool.map(cut, take.frames)))
+    k, out = round(fps / 2), []
+    for i in range(len(every)):
+        m = np.uint8(every[max(0, i - k) : i + k + 1].mean(0) > 0.5)
+        n, piece, stats, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
+        out.append(np.uint8(piece == 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA])) if n > 1 else m * 0)
+    return out
+
+
+def form(masks: list[np.ndarray]) -> np.ndarray:
+    """By time: the width at HEIGHTS heights from the top in shares of the widest, then the log of height by width."""
+    out = np.full((len(masks), HEIGHTS + 1), np.nan)
+    for o, m in zip(out, masks):
+        rows = np.flatnonzero(m.any(1))
+        if len(rows) >= HEIGHTS:
+            wide = m[rows[0] : rows[-1] + 1].sum(1).astype(np.float32)
+            o[:-1] = cv2.resize(wide[:, None], (1, HEIGHTS), interpolation=cv2.INTER_AREA)[:, 0] / wide.max()
+            o[-1] = np.log(len(wide) / wide.max())
+    return out
+
+
+def form_differences(our: np.ndarray, ref: np.ndarray, times: np.ndarray) -> list[dict]:
+    """Where and when the outline is wider or narrower, taller or squatter; `box` is the heights from the top in per cent."""
+    out = []
+    parts_ = [("wider", "narrower", *p) for p in ((0, 3), (3, 7), (7, 10))] + [("taller", "squatter", HEIGHTS, HEIGHTS + 1)]
+    for more, less, i, j in parts_:
+        r = np.nan_to_num((our - ref)[:, i:j].mean(1)) / FORM
+        for sign, name in ((1, more), (-1, less)):
+            pieces, _ = ndimage.label(sign * r > 1)
+            for (s,) in ndimage.find_objects(pieces):
+                v = sign * r[s]
+                if len(v) >= 3:  # half a second: less is the cut's own shiver
+                    t = [round(float(times[s.start]), 2), round(float(times[s.stop - 1]), 2)]
+                    box = [0, 100] if i == HEIGHTS else [100 * i // HEIGHTS, 100 * j // HEIGHTS]
+                    out.append(dict(what=name, weight=round(float((v - 1).sum()), 1), t=t, box=box, mean=round(float(v.mean()), 1), top=round(float(v.max()), 1)))
+    return sorted(out, key=lambda w: -w["weight"])
+
+
+def outlined(take: Take, masks: list[np.ndarray], picks: np.ndarray, times: np.ndarray, title: str) -> np.ndarray:
+    pics = []
+    for i in picks:
+        f = cv2.resize(take.frames[i], None, fx=2, fy=2)
+        m = cv2.resize(masks[i], None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        cv2.drawContours(f, cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], -1, (0, 255, 0), 1)
+        pics.append(caption(f, f"{title} {times[i]:+.1f}"))
+    return cv2.hconcat(pics)
+
+
+def compare_forms(clips: dict[str, Clip], span: tuple[float, float], out: Path, pool) -> dict[str, list[dict]]:
+    """The outlines of ours and of every other take; prints them, writes form.jpg."""
+    fps = 6.0
+    times = np.arange(span[0], span[1] + 1e-6, 1 / fps)
+    picks = np.linspace(0, len(times) - 1, 8).round().astype(int)
+    shapes, rows = {}, []
+    for name, clip in clips.items():
+        size = (200, round(200 / clip.aspect))
+        take = clip.sample(clip.read(*span, size), times)
+        masks = body(take, fps, pool)
+        shapes[name] = form(masks)
+        rows.append(outlined(take, masks, picks, times, name))
+    wide = max(r.shape[1] for r in rows)
+    cv2.imwrite(str(out / "form.jpg"), cv2.vconcat([cv2.copyMakeBorder(r, 0, 0, 0, wide - r.shape[1], cv2.BORDER_CONSTANT) for r in rows]))
+    print("\nform: height by width | width at each tenth of the height from the top, % of the widest")
+    for i in picks:
+        for name, s in shapes.items():
+            print(f"{times[i]:+7.2f} s  {name:7} {np.exp(s[i, -1]):5.2f} |", "".join(f"{100 * v:5.0f}" for v in s[i, :-1]))
+    found = {}
+    for name in list(clips)[1:]:
+        found[name] = form_differences(shapes["ours"], shapes[name], times)
+    return found
+
+
 def shape_faults(frame: np.ndarray, empty: np.ndarray) -> list[tuple[str, float, tuple[int, int, int, int]]]:
     """In the effect alone (what differs from the empty scene): long straight borders, copied pieces, holes."""
     h, w = frame.shape[:2]
@@ -393,6 +494,8 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument(f"--{name}")
         p.add_argument(f"--{name}-at", type=float)
         p.add_argument(f"--{name}-crop", type=lambda t: fractions(t, 4))
+        p.add_argument(f"--{name}-body", type=lambda t: fractions(t, 4))
+    p.add_argument("--body", type=lambda t: fractions(t, 4))
     p.add_argument("--empty", type=float)
     p.add_argument("--window", type=window, required=True)
     p.add_argument("--fps", type=float, default=24.0)
@@ -401,6 +504,8 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     if a.ref and a.ref_at is None:
         p.error("--ref needs --ref-at")
+    if a.ref and bool(a.body) != bool(a.ref_body):
+        p.error("--body and --ref-body go together")
 
     our = Clip(a.our, a.at, a.crop)
     against = {}
@@ -420,6 +525,20 @@ def main(argv: list[str] | None = None) -> int:
     sheets = {i: [] for i in moments}
 
     with ThreadPoolExecutor() as pool:  # OpenCV works outside Python's lock
+        forms = {}
+        if a.body:
+            clips = {"ours": Clip(a.our, a.at, a.body)}
+            if a.ref:
+                clips["ref"] = Clip(a.ref, a.ref_at, a.ref_body)
+            if a.before:
+                clips["before"] = Clip(a.before, against["before"].at, a.before_body or a.body)
+            forms = compare_forms(clips, a.window, a.out, pool)
+        for name, list_ in forms.items():
+            print(f"\nform, ours beside {name}, in tolerances:")
+            for w in list_[:8]:
+                print(f"{w['weight']:9.1f}  {w['what']:8} {w['t'][0]:+.2f}..{w['t'][1]:+.2f} s  at {w['box'][0]}-{w['box'][1]} % from the top  mean {w['mean']}, top {w['top']}")
+            print(f"  {len(list_)} differences" if list_ else "  nothing")
+            found[f"form {name}"] = list_
         every = our.read(*a.window, size)
         mine = our.sample(every, times)
         grid = cells(mine, pool)
