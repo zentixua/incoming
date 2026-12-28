@@ -59,16 +59,14 @@ does not put it out. What it has set alight burns on by itself, a house whole in
 ([what a blast does](weapons.md#what-a-blast-does)).
 
 **Why do blasts break so little?** Each weapon carries the charge of the real one, and a block is a metre. A Shahed
-(50 kg of TNT) leaves a crater in soil about 5 m across and breaks brick walls within about 3 m; a cruise missile (about
-150 kg) within about 7 m; a Grad rocket (6.4 kg) within about 1 m, so trees next to it can stay standing. What the
+(50 kg of TNT) leaves a crater in soil about 5 m across and brings down brick walls within about 6 m; a cruise missile (about 150 kg) within about 8 m; a Grad rocket (6.4 kg) only makes a hole in one, so trees next to it can stay standing. What the
 blast leaves without support then falls: a missile in a ground-floor flat can bring down the storeys above it. Smoke and
 dust reach much farther than the damage, as in real footage. There is no setting to make conventional weapons
-stronger ([the real weapons](weapons.md#the-real-weapons), [what a blast does](weapons.md#what-a-blast-does)). The
-default 15 kt nuke brings down brick buildings out to about 700 m and wooden ones out to about 1.3 km.
+stronger ([the real weapons](weapons.md#the-real-weapons), [what a blast does](weapons.md#what-a-blast-does)). The default 15 kt nuke brings down most houses out to about 1.1 km, and weak wooden walls farther still.
 
 **Nuke too big or too small for my world?** Choose the yield on the map, from 1 kt up to the world's limit
 (100 kt by default). The world owner can raise the limit up to 1 Mt with `nuclear.max_yield` (at most 1000), or
 shrink every nuclear distance: set `scale.scale_preset` to `CUSTOM` and lower `nuclear.effects_scale` (1.0 is true to
-life; at 0.1 a 15 kt blast brings down brick out to about 70 m). Settings open with the button in the lower left corner of the map
+life; at 0.1 a 15 kt blast brings down houses out to about 110 m). Settings open with the button in the lower left corner of the map
 or under Mods → Incoming → Config; world settings can be changed there in a single-player world
 not opened to LAN, otherwise in `incoming-server.toml` ([world settings](settings.md#world-settings)).
