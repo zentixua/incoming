@@ -118,7 +118,7 @@ vec3 beside(vec3 sky, vec3 fire, float night) {
 }
 #endif
 float acrossOf(vec3 d, int l) { d = abs(d) / CELL[l]; return 1. / max(d.x, max(d.y, d.z)); }
-const float NEARLY = 2.;                                         // the longest piece at the eye, m; farther off one is as long as half its way
+const float NEARLY = 2., PIECE = 10.;                            // the longest piece at the eye, m; farther off one is as long as half its way; by great clouds
 float foot(float t) { return max(t * PIX.z, .002) * 1.2; }        // of the detail's finest lumps on their way in the eighth that begins at t, m
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 // The pixel of this ray, and its place in the frame. Asked for again at the end: what a ray keeps through its loop costs registers all the way.
@@ -245,7 +245,13 @@ void main() {
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
 #ifndef FRONT
         // the detail's finest waves are chosen once a piece: one that begins at the eye had those of a hand's breadth all its way, and its side stood as an upright edge in the dust
-        te = min(te, 1.5 * t + NEARLY); float mid = mix(t, te, j);
+        te = min(te, 1.5 * t + NEARLY);
+#ifdef VAST
+        // nor is it longer than one of the finest cells the eye asks for would be: whether smoke or a wave's dust is met is asked at one place of it, and in the wide cells at a stem's foot one ray took the smoke for dust and
+        // saw the white fire through the gaps that dust has, its neighbour did not: a grid of bright dots
+        te = min(te, 1.05 * t + PIECE);
+#endif
+        float mid = mix(t, te, j);
 #endif
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
         float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
