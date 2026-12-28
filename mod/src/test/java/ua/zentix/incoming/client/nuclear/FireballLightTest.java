@@ -114,6 +114,19 @@ class FireballLightTest {
         assertEquals(1, held.call(java.util.Map.of("most", 0.01, "ceiling", 0.4)), 1e-3, "a faint light is left as it is");
     }
 
+    /** No ray is asked of a face turned away from the whole disc (fx_nuke_shadow): it must take none of the beam, or a sealed cave is lit; a face to the ball takes all of it. */
+    @Test
+    void aFaceTurnedAwayTakesNoBeam() throws IOException {
+        String light = Files.readString(SHADERS.resolve("include/ball_light.glsl")).replaceAll("//[^\n]*", "");
+        GlslFunction faces = GlslFunction.parse(light, "ballFaces");
+        for (double wide : new double[]{0.01, 0.07, 0.5}) {
+            for (double nv = -1; nv < -wide; nv += 0.05) assertEquals(0, faces.call(java.util.Map.of("nv", nv, "wide", wide)), "nv " + nv);
+            for (double nv = 0; nv <= 1; nv += 0.05) assertEquals(1, faces.call(java.util.Map.of("nv", nv, "wide", wide)), "nv " + nv);
+        }
+        assertTrue(light.contains("* ballFaces(nv, wide)"));
+        assertTrue(Files.readString(SHADERS.resolve("core/fx_nuke_shadow.fsh")).contains("dot(n, b.xyz - p) < -b.w"), "the same border as the rays'");
+    }
+
     @Test
     void creativePlayersHaveEyesSpectatorsAreCameras() throws IOException {
         String flash = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/nuclear/NukeFlash.java"));

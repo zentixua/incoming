@@ -33,6 +33,12 @@ vec3 ballGentle(vec3 light, float most) {
     return light * ballHeld(max(max(light.r, light.g), light.b), most);
 }
 
+// Whether a face sees any of the ball's disc over its own horizon, 0 to 1 (nv, wide as in nukeBallCosine). fx_nuke_shadow asks no ray of a face that sees none, so nothing may be left
+// for it: a thousandth of the beam, at a thousand noons, lit the walls of a sealed cave
+float ballFaces(float nv, float wide) {
+    return smoothstep(-wide, -0.5 * wide, nv);
+}
+
 // Fireball world light at eye-relative p, normal n, linear, on white wall (like PallSunLight): Lambertian sphere (MushroomModel.light) emits L·R²/max(d², R²).
 // Its beam (nukeBallCosine, nukeBallRough) is held back by what stands in its way: seen is the share of each ball's disc the point sees (BallShadow). What the air
 // scatters and the lit land throws back (nukeBallFace) comes from all round and has no shadow, but for the haze close round the ball (nukeBallNear): a shaded face is dark and warm, not black.
@@ -45,8 +51,8 @@ vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
         vec3 l = b.xyz - p;
         float d2 = dot(l, l), d = sqrt(d2), sd = PallBallLight[i].w * d;
         vec3 v = l / max(d, 1e-3);
-        float nv = dot(n, v), direct = exp(-sd), c = nukeBallCosine(nv, min(b.w / max(d, 1e-3), 1.0));
-        float beam = direct * (c + nukeBallRough(c, n.y)), rest = nukeBallFace(nv, v.y, n.y, sd, PALL_LAND, 1.0, 0.0) - direct * max(nv, 0.0) + nukeBallBounce(sd), near = nukeBallNear(nv, sd);
+        float nv = dot(n, v), wide = min(b.w / max(d, 1e-3), 1.0), direct = exp(-sd), c = nukeBallCosine(nv, wide);
+        float beam = direct * (c + nukeBallRough(c, n.y)) * ballFaces(nv, wide), rest = nukeBallFace(nv, v.y, n.y, sd, PALL_LAND, 1.0, 0.0) - direct * max(nv, 0.0) + nukeBallBounce(sd), near = nukeBallNear(nv, sd);
         sum += ballGentle(PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * (beam * mix(open, seen[i], traced) + (rest - near * traced * (1.0 - seen[i])) * open)), BallHeld[i]);
     }
     return ballGentle(sum, step(1e-9, dot(BallHeld, vec4(1.0))) * 0.7);
