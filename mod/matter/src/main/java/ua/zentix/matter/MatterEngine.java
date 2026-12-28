@@ -337,6 +337,7 @@ public final class MatterEngine {
         p.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); p.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(p.at("ROLL"), roll());
     }
 
+    /** {@code ROLL} of force.csh. */
     private float[] roll() {
         java.util.Arrays.fill(roll, 0);
         for (int i = 0; i < Math.min(rolls.length / 4, 4); i++) { System.arraycopy(whole, 5 * i, roll, 8 * i, 4); System.arraycopy(rolls, 4 * i, roll, 8 * i + 4, 4); }
@@ -508,7 +509,7 @@ public final class MatterEngine {
     boolean busy() { return works.busy(); }
 
     /** End of the step begun last, engine time. */
-    double end;
+    private double end;
 
     /** The moving solids from the next step on, in the engine's coordinates and time. */
     void solids(List<Bodies.Held> now) { bodies.set(now); }
