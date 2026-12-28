@@ -27,6 +27,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import socket
 import tempfile
 import time
@@ -137,7 +138,7 @@ def plain(value):
     if isinstance(value, (bytes, nbt.np.ndarray)):
         flat = list(value) if isinstance(value, bytes) else value.tolist()
         return flat if len(flat) <= 64 else f"{len(flat)} values, {hash(tuple(flat)) & 0xffffffff:08x}"
-    return value
+    return "nan" if value != value else value  # so that it equals itself
 
 
 def read(path):
@@ -323,12 +324,16 @@ class Run:
         try:
             clean_install.wait_for(player, log, rf"{PLAYER} joined the game", 900)
             time.sleep(60)
+            # the game alone is asked to stop, its screen stays: it saves the world on its way out
+            asked = time.time()
+            games = [int(p.name) for p in Path("/proc").glob("[0-9]*") if os.getpgid(int(p.name)) == player.pid and (p / "comm").read_text().strip() == "java"]
+            for game in games: os.kill(game, signal.SIGTERM)
+            for _ in range(120):
+                if not any(Path(f"/proc/{game}").exists() for game in games): break
+                time.sleep(1)
+            if not games or (into / PLAYER / "saves/kept/level.dat").stat().st_mtime < asked: raise RuntimeError(f"The single-player world was not saved; see {log}")
         finally:
             clean_install.terminate(player)
-        for _ in range(60):
-            if "All dimensions are saved" in log.read_text(errors="replace").split("Stopping")[-1]: break
-            time.sleep(1)
-        else: raise RuntimeError(f"The single-player world was not saved; see {log}")
         shutil.copy2(log, self.work / f"{name}.game.log")
         print(f"{name}: {jar.name} ran as a single-player world", flush=True)
         return self.saved(name, into / PLAYER / "saves/kept")
