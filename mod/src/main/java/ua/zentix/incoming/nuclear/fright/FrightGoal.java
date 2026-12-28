@@ -217,14 +217,15 @@ public final class FrightGoal extends Goal {
             search.work(level, now);
             if (!bidden && search.bell() != null && mob instanceof Villager v && !v.isBaby()) {
                 bidden = true;
-                Shelters.of(level).tocsin.bid(d, search.bell(), this, fright.run() + Math.sqrt(search.bell().distSqr(mob.blockPosition())) / (20 * MobPanic.SPEED));
+                Shelters.of(level).tocsin.bid(d, search.bell(), this, fright.soon() + Math.sqrt(search.bell().distSqr(mob.blockPosition())) / (20 * MobPanic.SPEED));
             }
         }
         // the wave ends a stare at the ball
         double run = blown ? Math.min(fright.run(), (up - d.gameTime()) / 20.0) : pulled ? fright.yields() : fright.run();
+        // who thinks of the bell does not stand and stare
+        if (cover && !blown && t >= fright.soon() && search.done() && toBell(level, d, now)) return;
         if (t < run || cover && !search.done() && t < run + WAIT / 20.0) return;
         place = cover ? search.take() : null;
-        if (cover && !blown && toBell(level, d, now)) return;
         if (place == null) {
             end();
             return;
@@ -322,6 +323,7 @@ public final class FrightGoal extends Goal {
             return false;
         }
         all.tocsin.taken(at, this);
+        place = search.take();
         bell = at;
         beat = Beat.TOLL;
         from = mob.blockPosition();

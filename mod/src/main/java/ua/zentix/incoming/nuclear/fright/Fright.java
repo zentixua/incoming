@@ -59,6 +59,11 @@ public record Fright(double start, double hold, double stare, int side, double t
         return start + hold + (stare > 0 ? sink() + stare : Mth.lerp(voice, GO_MIN, GO_MAX));
     }
 
+    /** When it could leave its place if it does not stare: the arms begin to sink. */
+    double soon() {
+        return start + hold + GO_MIN;
+    }
+
     /** When the arms are down. */
     public double end() {
         return start + hold + sink();

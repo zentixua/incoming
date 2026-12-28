@@ -8,29 +8,30 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.sandbox.Command;
 import ua.zentix.sandbox.Sandbox;
 import ua.zentix.sandbox.SandboxPart;
 
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
 /**
  * Mobs under a nuclear flash: {@code fright <village|one|kinds|poses> <kt> [metres] [site]}, an air burst that far north of the point
- * (default 2500 m). {@code village}: a plains village of the game whose villagers all stand in its streets, twenty-two of them;
+ * (default 2500 m). {@code village}: a plains village of the game whose villagers all stand in its streets, sixteen of them;
  * {@code one}: a villager before a house; {@code poses}: four that stand still, seen from the front, the side and behind; {@code kinds}: one of each that covers its eyes, a cow and a zombie. The second 0 is the
- * flash, and the villagers have the same numbers in every take, so a film and its sound, taken apart, have the same gasps and starts. The place is the site's number × 1000 blocks east: a burst leaves ruins, so take a new number, or restart the sandbox
+ * flash, 3 s after all stand ready: a film may begin at −3. The villagers have the same numbers in every take, so a film and its sound, taken apart, have the same gasps and starts. The place is the site's number × 1000 blocks east: a burst leaves ruins, so take a new number, or restart the sandbox
  * between bursts for its memory.
  */
 @SandboxPart.Here
 public final class FrightPart implements SandboxPart {
-    private static final int STREETS = 22;
+    private static final int STREETS = 16, LEAD = 60;
     private static final String[] KINDS = {"wandering_trader", "witch", "villager", "piglin{IsImmuneToZombification:1b}", "vindicator", "cow", "zombie{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}"};
-    private final Set<Integer> known = new HashSet<>();
 
     private boolean listens;
+    /** The burst waits for its tick. */
+    private String burst;
+    private int at;
+    private boolean free;
 
     /** Every voice of the scene to the log: whose, when, how far. */
     private void listen(Sandbox box) {
@@ -38,7 +39,8 @@ public final class FrightPart implements SandboxPart {
         listens = true;
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.sound.PlaySoundSourceEvent e) -> {
             var v = e.getSound();
-            if (!v.getSound().getLocation().getPath().startsWith("mob/")) return;
+            String path = v.getSound().getLocation().getPath();
+            if (!path.startsWith("mob/villager") && !path.startsWith("block/bell")) return;
             Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             ua.zentix.incoming.Incoming.LOG.info("SANDBOX voice at {} s: {} {} pitch {} at {} m", String.format(Locale.ROOT, "%.2f", box.age(0)), v.getLocation(), v.getSound().getLocation(),
                     String.format(Locale.ROOT, "%.2f", v.getPitch()), Math.round(ear.distanceTo(new Vec3(v.getX(), v.getY(), v.getZ()))));
@@ -53,6 +55,11 @@ public final class FrightPart implements SandboxPart {
     @Override
     public Set<String> effects() {
         return Set.of("fright");
+    }
+
+    @Override
+    public boolean foreseen(Command c) {
+        return true;
     }
 
     @Override
@@ -76,19 +83,31 @@ public final class FrightPart implements SandboxPart {
                 box.begin();
                 return;
             }
-            known.clear();
-            ClientNuclear.detonations().forEach(a -> known.add(a.d.id()));
-            box.effect(s -> {
-                // they stand where they were put until now
-                Sandbox.console(s, "execute as @e[tag=fright" + (what.equals("poses") ? ",tag=never" : "") + "] run data merge entity @s {NoAI:0b}");
-                Sandbox.console(s, String.format(Locale.ROOT, "incoming nuke now at %.1f %.1f %.1f %d air", at.x, at.y, at.z - away, (int) c.number(1)));
-            }, () -> ClientNuclear.detonations().stream().filter(a -> !known.contains(a.d.id())).findFirst().ifPresent(a -> box.begin()));
+            burst = String.format(Locale.ROOT, "incoming nuke now at %.1f %.1f %.1f %d air", at.x, at.y, at.z - away, (int) c.number(1));
+            free = !what.equals("poses");
+            this.at = box.tick() + LEAD;
+            box.begin(this.at);
         });
     }
 
     /** What each villager does goes to the log every two seconds after the flash. */
     @Override
     public void tick(Sandbox box) {
+        // the order is carried out within this tick of the server, the client knows of it a tick later
+        if (burst != null && box.tick() >= at - 1) {
+            String order = burst;
+            burst = null;
+            box.onServer(s -> {
+                // they stand where they were put until now
+                if (free) Sandbox.console(s, "execute as @e[tag=fright] run data merge entity @s {NoAI:0b}");
+                // the wave of a player's world: the sandbox's own is that of real life, too early for the scene
+                var server = ua.zentix.incoming.IncomingConfig.SERVER;
+                var scale = server.scalePreset.get();
+                server.scalePreset.set(ua.zentix.incoming.IncomingConfig.ScalePreset.GAME);
+                Sandbox.console(s, order);
+                server.scalePreset.set(scale);
+            });
+        }
         if (Double.isNaN(box.age(0)) || box.tick() % 40 != 0) return;
         Vec3 at = box.site();
         box.onServer(s -> {
