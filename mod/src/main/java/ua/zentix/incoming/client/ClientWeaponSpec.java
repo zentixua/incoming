@@ -367,7 +367,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
     private static final FarLook ICBM_FAR = new FarLook(18.3, 24, 0xD8D6D0, null, ICBM_BURN, ICBM_BURN, null);
     /**
      * Grad rocket: 2.9 m, Ø 0.12; ignition in the tube, trail from the front opening; no fire after burnout. Trail
-     * follows the real burn path (~650 m, {@code Article.burnPath}) at any flight speed: at game speed it is laid
+     * follows the real burn path (680 m, {@code Article.burnPath}) at any flight speed: at game speed it is laid
      * even after the plume ends, not physical.
      */
     private static final FarLook ROCKET_FAR = new FarLook(2.9, 0.28, 0x4E5446, new Stage(ROCKET_MOTOR, false, null),

@@ -84,7 +84,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 - Rules apply to remote, binoculars, map, projectile camera, and commands without operator permission
   (`IncomingCommand.rules`); console, command blocks, `dispatch`, bench bypass. Under rules: within `map_range`;
   `ServerActions.sighted` allows a hostile player/ridden entity/craft only if the shooter sees it now
-  (`Sightings.sees`/`seesCraft`, camera `CameraLink.holds`) or the side saw it just now (`Sightings.CURRENT`); seen
+  (`Sightings.sees`/`seesCraft`, camera `CameraLink.aims`) or the side saw it just now (`Sightings.CURRENT`); seen
   earlier: last seen place (`Target.Point`); else `incoming.target.unseen`. Without rules: `OfEntity`/`OfSubLevel`.
 - `WeaponSpec.Tracking`: `CAMERA` (Shahed/Lancet) follows the target only while held in this projectile's camera frame
   (`CameraLink`: fresh `C2S.CameraView`, cone, `REACH`, `Sight.clear`, craft via `SubLevels.visibleFrom`; one view, one

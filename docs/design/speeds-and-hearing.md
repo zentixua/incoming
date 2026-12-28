@@ -18,7 +18,7 @@ the sound of a weapon flying straight at the listener is first heard, R·(1/v �
 | Lancet | 32, dive 80 | 31, dive 83 | 0.3 / 0.2 km, dive 0.8 / 0.5 km | electric motor; no published range |
 | B-2 | 240 | 250 | ≥ 20.6 / 11.5 km | no data; turbofans at altitude |
 | GBU-57 falling | ballistic from 240 | ~510 at impact | 6.4 / 5.0 km | no data |
-| Grad 9M22U | fire solution: 80 from 600 blocks, 154 from 2 km | 683 | in flight 0.5 / 0.3 km from 600 blocks, 1.7 / 1.2 km from 2 km; launch ≥ 20.6 km | whistle with a rustle a few seconds before; a salvo heard far in good weather (ArmyInform); real rounds are supersonic, heard after they arrive |
+| Grad 9M22U | fire solution: 80 from 600 blocks, 154 from 2 km | 680 | in flight 0.5 / 0.3 km from 600 blocks, 1.7 / 1.2 km from 2 km; launch ≥ 20.6 km | whistle with a rustle a few seconds before; a salvo heard far in good weather (ArmyInform); real rounds are supersonic, heard after they arrive |
 | ICBM | 500 (25 blocks/tick cap) | thousands | launch ≥ 20.6 km (cap) | — |
 | SAM interceptor | 280 | ~1000 | own motor law | — |
 
