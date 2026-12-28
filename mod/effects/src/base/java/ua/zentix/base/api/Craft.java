@@ -193,8 +193,15 @@ public final class Craft {
         }
     }
 
-    /** Box of plot cells enclosing a craft's world bounds. */
+    /** Box of plot cells that holds all of a craft's blocks. */
     public static BoundingBox plotBox(SubLevelAccess sub) {
+        if (!broken) try {
+            BoundingBox own = Body.cells(sub);
+            if (own != null) return own;
+        } catch (RuntimeException | LinkageError e) {
+            fail(e);
+        }
+        // from its box in the world: that is older than its pose, so a craft faster than a block a tick is partly out of it
         var b = sub.boundingBox().toMojang();
         double x0 = Double.POSITIVE_INFINITY, y0 = x0, z0 = x0;
         double x1 = Double.NEGATIVE_INFINITY, y1 = x1, z1 = x1;
@@ -207,7 +214,7 @@ public final class Craft {
         return BoundingBox.fromCorners(net.minecraft.core.BlockPos.containing(x0, y0, z0), net.minecraft.core.BlockPos.containing(x1, y1, z1));
     }
 
-    /** Plot cells enclosing a craft's world bounds. Reading them still requires ready chunks. */
+    /** The cells of {@link #plotBox}. Reading them still requires ready chunks. */
     public static Iterable<net.minecraft.core.BlockPos> plotCells(SubLevelAccess sub) {
         BoundingBox b = plotBox(sub);
         return net.minecraft.core.BlockPos.betweenClosed(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
@@ -232,8 +239,16 @@ public final class Craft {
     /** Fastest a push makes a craft, m/s: Sable's bodies pass through walls beyond it (est.). */
     private static final double FASTEST = 30;
 
-    /** Sable itself, beyond its companion: loaded only when there is a craft to push. */
+    /** Sable itself, beyond its companion: loaded only when there is a craft. */
     private static final class Body {
+        /** The box Sable keeps in the craft's own frame; {@code null}: it has no blocks. */
+        @Nullable
+        static BoundingBox cells(SubLevelAccess sub) {
+            if (!(sub instanceof dev.ryanhcode.sable.sublevel.SubLevel craft)) return null;
+            var b = craft.getPlot().getBoundingBox();
+            return b.volume() <= 0 ? null : new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+        }
+
         static void push(SubLevelAccess sub, Vec3 plot, Vec3 speed) {
             if (!(sub instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel body)) return;
             var handle = dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(body);

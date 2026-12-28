@@ -675,6 +675,35 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** A craft that flies faster than a block a tick still has all its blocks in {@link Craft#plotBox}. Without Sable there is nothing to see. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
+    public static void theBlocksOfAFastCraftAreFound(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!ModList.get().isLoaded("sable")) {
+            test.succeed();
+            return;
+        }
+        BlockPos at = place(test, 28).offset(2, 12, -20);
+        l.setBlock(at, Blocks.IRON_BLOCK.defaultBlockState(), 2);
+        l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l),
+                "sable assemble area %d %d %d %d %d %d".formatted(at.getX(), at.getY(), at.getZ(), at.getX(), at.getY(), at.getZ()));
+        SubLevelAccess[] craft = new SubLevelAccess[1];
+        int[] seen = new int[2];
+        test.onEachTick(() -> {
+            if (craft[0] == null || seen[0] == 20) return;
+            seen[0]++;
+            for (BlockPos p : Craft.plotCells(craft[0])) if (l.getBlockState(p).is(Blocks.IRON_BLOCK)) seen[1]++;
+        });
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(Craft.near(l, Vec3.atCenterOf(at), 1).size() == 1, "no craft yet")).thenExecute(() -> {
+            craft[0] = Craft.near(l, Vec3.atCenterOf(at), 1).getFirst();
+            Craft.push(craft[0], Craft.toPlot(craft[0], Craft.center(craft[0])), new Vec3(0, 0, 30));
+        }).thenWaitUntil(() -> test.assertTrue(seen[0] == 20, "it flies")).thenExecute(() -> {
+            double flown = Craft.center(craft[0]).z - at.getZ();
+            test.assertTrue(flown > 20, "it did not fly: " + flown);
+            test.assertTrue(seen[1] == 20, "its block was found in " + seen[1] + " ticks of 20");
+        }).thenSucceed();
+    }
+
     private static int chestsIn(ServerLevel l, BlockPos o) {
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(37, 24, 29))) if (l.getBlockEntity(p) instanceof ChestBlockEntity c && !c.isEmpty()) n++;
