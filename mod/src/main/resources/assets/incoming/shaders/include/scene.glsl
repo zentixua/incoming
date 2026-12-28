@@ -18,6 +18,28 @@ vec3 sceneStep(vec3 a, vec3 r, vec3 l, vec3 p) {
     return a - p * (lone * dot(a, p) / max(dot(p, p), 1e-6));
 }
 
+// Along the surface at p over several pixels of one screen axis, zero when nothing even is there: farther out the depth buffer tells depths apart
+// only by grain blocks, near neighbours stand on its steps, and the ball's light lay on roofs and water in white strokes. Over a flat face 1/depth
+// runs straight across the screen: the longest such run counts, on the side where it is straighter, so an edge is never stepped over
+vec3 sceneRun(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec2 size, vec3 p, float z, float grain, int most, ivec2 axis) {
+    for (int k = most; k > 1; k /= 2) {
+        float best = 2.5 * grain;
+        int side = 0;
+        for (int i = -1; i < 2; i += 2) {
+            ivec2 end = at + axis * (i * k);
+            if (any(lessThan(end, ivec2(0))) || any(greaterThanEqual(end, size))) continue;
+            float half0 = pallScene(texelFetch(depth, at + axis * (i * k / 2), 0).r), end0 = pallScene(texelFetch(depth, end, 0).r);
+            float off = abs(2.0 / max(half0, 1e-3) - 1.0 / z - 1.0 / max(end0, 1e-3)) * z * z;
+            if (off < best) {
+                best = off;
+                side = i;
+            }
+        }
+        if (side != 0) return (sceneAt(depth, invViewProj, forward, at + axis * (side * k), size) - p) * float(side);
+    }
+    return vec3(0.0);
+}
+
 // Eye-facing world surface normal at p (pixel at) from neighboring pixels: per screen axis choose nearest position
 // (at object edge the other is background or another object); at screen edge choose inward (no outward neighbor:
 // sceneAt would return same pixel, zero difference and zero normal)
@@ -28,7 +50,25 @@ vec3 sceneNormal(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec
     if (at.x <= 0) l = r;
     if (at.y + 1 >= size.y) u = d;
     if (at.y <= 0) d = u;
-    vec3 n = cross(sceneStep(mix(r, l, step(dot(l, l), dot(r, r))), r, l, p), sceneStep(mix(u, d, step(dot(d, d), dot(u, u))), u, d, p));
+    vec3 across = sceneStep(mix(r, l, step(dot(l, l), dot(r, r))), r, l, p), up = sceneStep(mix(u, d, step(dot(d, d), dot(u, u))), u, d, p);
+    // the depth buffer's grain here (24 bits between the planes) against a pixel's width; land past the world's own is the far terrain's, with a grain of its own
+    vec4 near = invViewProj * vec4(0.0, 0.0, -1.0, 1.0), far = invViewProj * vec4(0.0, 0.0, 1.0, 1.0), top = invViewProj * vec4(0.0, 1.0, 1.0, 1.0);
+    vec3 middle = far.xyz / far.w;
+    float z = dot(p, forward), reach = dot(middle, forward), grain = z * z / (max(dot(near.xyz / near.w, forward), 1e-3) * 16777216.0);
+    float coarse = grain / max(z * 2.0 * length(top.xyz / top.w - middle) / (reach * float(size.y)), 1e-6);
+    if (coarse > 0.03 && z < reach * 0.3) {
+        int most = 2;
+        if (coarse > 0.125) most = 4;
+        if (coarse > 0.25) most = 8;
+        if (coarse > 0.5) most = 16;
+        vec3 wide = sceneRun(depth, invViewProj, forward, at, size, p, z, grain, most, ivec2(1, 0)), high = sceneRun(depth, invViewProj, forward, at, size, p, z, grain, most, ivec2(0, 1));
+        if (dot(wide, wide) > 0.0) across = wide;
+        if (dot(high, high) > 0.0) up = high;
+    }
+    vec3 n = cross(across, up);
+    n *= inversesqrt(max(dot(n, n), 1e-20));
+    // blocks are square: what the grain leaves of a tilt goes
+    n = mix(n, n * n * n, clamp((coarse - 0.02) * 10.0, 0.0, 1.0));
     n *= inversesqrt(max(dot(n, n), 1e-20));
     return mix(n, -n, step(0.0, dot(n, p)));
 }
