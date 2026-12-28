@@ -43,6 +43,7 @@ import java.util.concurrent.CompletableFuture;
  * threads ({@link RuinWorkers#executor}), like vanilla (upgrades/parses chunks in background). Server
  * thread only runs {@link ChunkShot#fromDisk}: palette states into property table.
  * <p>
+ * A block or biome of a mod no longer installed is read as the game reads it (air, plains), the rest of its chunk stays.
  * Only final-block chunks accepted ({@link DiskStatus.State#blocksFinal}, including 1.17 chunks with below-zero
  * retrogen); others skipped with reason ({@link Read#skip}), their ruins built after wave. Heightmaps
  * {@link RuinPlan#HEIGHTMAP_TYPES} absent or wrong-sized on disk (editor maps: incomplete
@@ -168,7 +169,7 @@ final class DiskShots {
             CompoundTag section = list.getCompound(i);
             int index = section.getByte("Y") - f.minSection;
             if (index < 0 || index >= f.sections || !section.contains("block_states", Tag.TAG_COMPOUND)) continue;
-            Optional<PalettedContainer<BlockState>> parsed = BLOCK_STATE_CODEC.parse(NbtOps.INSTANCE, section.getCompound("block_states")).result();
+            Optional<PalettedContainer<BlockState>> parsed = BLOCK_STATE_CODEC.parse(NbtOps.INSTANCE, section.getCompound("block_states")).resultOrPartial();
             if (parsed.isEmpty()) return index;
             PalettedContainer<BlockState> c = parsed.get();
             if (c.maybeHas(st -> !st.isAir())) states[index] = c;
@@ -193,7 +194,7 @@ final class DiskShots {
                 for (int i = 0; i < list.size(); i++) {
                     CompoundTag section = list.getCompound(i);
                     if (section.getByte("Y") - f.minSection != index || !section.contains("biomes", Tag.TAG_COMPOUND)) continue;
-                    parsed[index] = codec.parse(NbtOps.INSTANCE, section.getCompound("biomes")).result().orElse(null);
+                    parsed[index] = codec.parse(NbtOps.INSTANCE, section.getCompound("biomes")).resultOrPartial().orElse(null);
                 }
                 if (parsed[index] == null) return null;
             }
@@ -298,7 +299,7 @@ final class DiskShots {
             if (index < 0 || index >= f.sections) continue;
             PalettedContainer<BlockState> states;
             if (section.contains("block_states", Tag.TAG_COMPOUND)) {
-                Optional<PalettedContainer<BlockState>> parsed = BLOCK_STATE_CODEC.parse(NbtOps.INSTANCE, section.getCompound("block_states")).result();
+                Optional<PalettedContainer<BlockState>> parsed = BLOCK_STATE_CODEC.parse(NbtOps.INSTANCE, section.getCompound("block_states")).resultOrPartial();
                 if (parsed.isEmpty()) return new Sections(pos, new LevelChunkSection[0], "section " + index + " not parsed");
                 states = parsed.get();
             } else {
@@ -306,7 +307,7 @@ final class DiskShots {
             }
             PalettedContainerRO<Holder<Biome>> biomes;
             if (section.contains("biomes", Tag.TAG_COMPOUND)) {
-                Optional<PalettedContainerRO<Holder<Biome>>> parsed = biomeCodec.parse(NbtOps.INSTANCE, section.getCompound("biomes")).result();
+                Optional<PalettedContainerRO<Holder<Biome>>> parsed = biomeCodec.parse(NbtOps.INSTANCE, section.getCompound("biomes")).resultOrPartial();
                 if (parsed.isEmpty()) return new Sections(pos, new LevelChunkSection[0], "biomes of section " + index + " not parsed");
                 biomes = parsed.get();
             } else {

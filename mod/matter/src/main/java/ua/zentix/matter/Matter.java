@@ -221,7 +221,7 @@ public final class Matter {
         /** Age after which it is dark, s. */
         double end();
 
-        /** Its state at an age: middle east of the event, over its ground and south of it, radius, m (0: dark), red, green, blue ({@link Surroundings#lights}). */
+        /** Its state at an age: middle east of the event, over its ground and south of it, radius, m (0: dark), red, green, blue ({@link Surroundings#lights}), and the share of that light its own smoke keeps in: a core that shows only from within lights no dust far away. */
         void at(double age, double[] out);
     }
 
@@ -504,7 +504,7 @@ public final class Matter {
 
     boolean any() { return !events.isEmpty() || engine != null && !idle && (engine.bricksInUse() > 0 || engine.busy()); }
 
-    private final double[] light = new double[7];
+    private final double[] light = new double[8];
 
     /** Balls of light at engine places. */
     List<MatterPicture.Ball> lights(double exposure) {
@@ -512,8 +512,8 @@ public final class Matter {
         for (Event s : events) {
             double t = start + engine.time(), age = s.clock == null ? t - s.born : s.age(t, around.now(0));
             if (age >= 0) for (Glow g : s.glow) {
-                g.at(age, light); float r = (float) light[3]; if (r <= 0) continue;
-                out.add(new MatterPicture.Ball((float) (s.at.x + light[0] - originX), (float) (s.ground + light[1]), (float) (s.at.z + light[2] - originZ), r, (float) (light[4] * exposure), (float) (light[5] * exposure), (float) (light[6] * exposure)));
+                light[7] = 0; g.at(age, light); float r = (float) light[3]; if (r <= 0) continue;
+                out.add(new MatterPicture.Ball((float) (s.at.x + light[0] - originX), (float) (s.ground + light[1]), (float) (s.at.z + light[2] - originZ), r, (float) (light[4] * exposure), (float) (light[5] * exposure), (float) (light[6] * exposure), (float) light[7]));
             }
         }
         around.lights((x, y, z, r, red, green, blue) -> out.add(new MatterPicture.Ball((float) (x - originX), (float) y, (float) (z - originZ), (float) r, (float) (red * exposure), (float) (green * exposure), (float) (blue * exposure))));

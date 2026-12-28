@@ -165,7 +165,7 @@ final class Waves {
             float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
             if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
             else {
-                Patch g = patch(ground, w.law, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height; float u = s[k / 2];
+                Patch g = patch(ground, w.law, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
                 m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g.kind);
             }
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
@@ -177,24 +177,31 @@ final class Waves {
     private static final float HALF_HOUSE = 7;
     private static final int POINTS = 5;
 
-    /** The ground of one cell of a wave's map: its mean height, the dust a square metre of it gives, and the dust of the kind that gives most of it. */
-    record Patch(float height, float fine, float coarse, Dust kind) {}
+    /** Of a cell's lowest ground, m under its height, in the map's first number ({@code waves.glsl}). */
+    private static final float UNDER = 4096;
+
+    /** What stands higher over half of its cell than a house does not raise the cell's height, m; ground less far under it has no layer of its own. */
+    private static final float HOUSE = 12;
+
+    /** The ground of one cell of a wave's map: its mean height without its towers, its lowest where that is far down, the dust a square metre of it gives, and the dust of the kind that gives most of it. */
+    record Patch(float height, float low, float fine, float coarse, Dust kind) {}
 
     /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
     static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) {
-        int n = ground.near(x, z) ? Math.clamp((int) Math.ceil(cell / HALF_HOUSE), 1, POINTS) : 1; Dust[] kinds = new Dust[n * n]; int[] times = new int[n * n]; int met = 0; double height = 0;
+        int n = ground.near(x, z) ? Math.clamp((int) Math.ceil(cell / HALF_HOUSE), 1, POINTS) : 1; Dust[] kinds = new Dust[n * n]; int[] times = new int[n * n]; int met = 0; float[] heights = new float[n * n];
         for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
             float px = x + ((i + .5f) / n - .5f) * cell, pz = z + ((j + .5f) / n - .5f) * cell; Dust d = ground.kind(px, pz); int k = 0;
-            height += ground.height(px, pz); while (k < met && kinds[k] != d) k++;
+            heights[j * n + i] = ground.height(px, pz); while (k < met && kinds[k] != d) k++;
             if (k == met) kinds[met++] = d;
             times[k]++;
         }
+        java.util.Arrays.sort(heights); double height = 0; for (float h : heights) height += Math.min(h, heights[n * n / 2] + HOUSE) / (n * n);
         double fine = 0, coarse = 0, most = -1; Dust kind = kinds[0];
         for (int k = 0; k < met; k++) {
             Amounts a = law.lifted(kinds[k], r, 0, 1e9); double share = (double) times[k] / (n * n), f = (a.fine() + a.mist()) * share, c = a.coarse() * share;
             fine += f; coarse += c; if (f + c > most) { most = f + c; kind = kinds[k]; }
         }
-        return new Patch((float) (height / (n * n)), (float) fine, (float) coarse, law.dust(kind));
+        return new Patch((float) height, height - heights[0] > HOUSE ? heights[0] : (float) height, (float) fine, (float) coarse, law.dust(kind));
     }
 
     private static double at(Front law, double[] v, double at) {
@@ -270,7 +277,8 @@ final class Waves {
                 if (a > w.ageAt(until) || a + (thrown ? 1 + LATE : 1) * at(w.law, w.law.duration(), r) < w.ageAt(from)) continue;
                 // one patch may ask for many bricks, and each of them for the blocks where it is
                 if (one && enough.getAsBoolean()) { roomed = n - 1; celled = c; return false; }
-                one = true; e.roomAt(w.x + dx, w.map[k], w.z + dz, w.cell, w.map[k + 3] % 1000, w.map[k + 1] + w.map[k + 2], thrown);
+                one = true; float under = (float) Math.floor(w.map[k] / UNDER + .5f), y = w.map[k] - UNDER * under, top = w.map[k + 3] % 1000, depth = w.map[k + 1] + w.map[k + 2];
+                e.roomAt(w.x + dx, y, w.z + dz, w.cell, top, depth, thrown); if (under > .5f * top) e.roomAt(w.x + dx, y - under, w.z + dz, w.cell, top, depth, thrown);
                 if (e.cramped()) { roomed = celled = 0; return true; }
             }
         }

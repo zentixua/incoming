@@ -9,6 +9,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -33,6 +34,7 @@ import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,8 +44,8 @@ import java.util.function.LongFunction;
 
 /**
  * The chunks a player holds go to them a second time as a wave will leave them, before it is there, a few a tick: the client builds their
- * picture at leisure and only shows it when the wave comes ({@code client/RuinsAhead}). While the missile flies the nearest to the player go
- * first; after the burst, foreseen or not, those the wave reaches first. Nothing depends on it: a chunk not sent, or changed since, is drawn as
+ * picture at leisure and only shows it when the wave comes ({@code client/RuinsAhead}). While the missile flies what falls the most to the
+ * eye goes first; after the burst, foreseen or not, those the wave reaches first. Nothing depends on it: a chunk not sent, or changed since, is drawn as
  * it always was. Server thread; the copies are finished in the background.
  */
 public final class AheadChunks {
@@ -77,7 +79,7 @@ public final class AheadChunks {
     private long next;
     private boolean burst;
 
-    /** @param strike its number, -1 for a burst without a flight */
+    /** @param strike its number, {@link S2C.RuinAhead#sudden} for a burst without a flight */
     AheadChunks(int strike) {
         this.strike = strike;
     }
@@ -90,16 +92,17 @@ public final class AheadChunks {
     }
 
     @Nullable
-    private static Integer builds(ServerPlayer p) {
+    static Integer builds(ServerPlayer p) {
         Channel channel = p.connection.getConnection().channel();
         return channel == null ? null : channel.attr(BUILDS).get();
     }
 
     /**
      * @param d     where and how strong; its time only counts after the {@code burst}
+     * @param when  the tick of the burst, foreseen or past
      * @param plans a chunk's ruins where they are ready
      */
-    void tick(ServerLevel level, Detonation d, boolean burst, LongFunction<RuinPlan> plans, long now, WorkClock clock) {
+    void tick(ServerLevel level, Detonation d, long when, boolean burst, LongFunction<RuinPlan> plans, long now, WorkClock clock) {
         for (Built b; (b = built.poll()) != null; ) {
             for (UUID to : b.players) if (level.getServer().getPlayerList().getPlayer(to) instanceof ServerPlayer p && p.level() == level) PacketDistributor.sendToPlayer(p, b.packet);
         }
@@ -117,7 +120,7 @@ public final class AheadChunks {
                 if (left <= 0 || left <= PER_TICK - PER_TICK_BUSY && !clock.canStart()) return;
                 if (queue.isEmpty()) continue;
                 any = true;
-                if (send(level, queue.popLong(), d, plans, now)) left--;
+                if (send(level, queue.popLong(), d, when, plans, now)) left--;
             }
         }
     }
@@ -140,14 +143,19 @@ public final class AheadChunks {
             if (plan != null && !has.has(c.toLong(), plan) && ChunkDelivery.whole(plan.changedBlocks())) found.add(c);
         });
         if (burst) found.sort((a, b) -> Long.compare(ScarQueue.due(d, b), ScarQueue.due(d, a)));
-        else found.sort((a, b) -> Integer.compare(b.distanceSquared(p.chunkPosition()), a.distanceSquared(p.chunkPosition())));
+        else {
+            // a tower far off before a wood close by: the client cuts what comes first the finest
+            Map<ChunkPos, Double> angle = new HashMap<>();
+            for (ChunkPos c : found) angle.put(c, (1 + plans.apply(c.toLong()).lowered()) / FarAhead.away(p, c.toLong()));
+            found.sort(Comparator.comparingDouble(angle::get));
+        }
         LongArrayList queue = new LongArrayList(found.size());
         for (ChunkPos c : found) queue.add(c.toLong());
         todo.put(p.getUUID(), queue);
     }
 
     /** To all who hold the chunk and lack it; false: nothing to copy. */
-    private boolean send(ServerLevel level, long key, Detonation d, LongFunction<RuinPlan> plans, long now) {
+    private boolean send(ServerLevel level, long key, Detonation d, long when, LongFunction<RuinPlan> plans, long now) {
         ChunkPos pos = new ChunkPos(key);
         long due = burst ? ScarQueue.due(d, pos) : -1;
         RuinPlan plan = burst && due - now <= LATE ? null : plans.apply(key);
@@ -164,11 +172,16 @@ public final class AheadChunks {
         if (copy == null) return false;
         var dimension = level.dimension().location();
         int ticks = burst ? (int) (due - now) : -1;
+        var of = of(strike, d, when);
         Util.backgroundExecutor().execute(() -> {
             byte[] sections = copy.ruined();
-            if (sections != null) built.add(new Built(to, new S2C.RuinAhead(strike, ticks, dimension, pos.x, pos.z, sections)));
+            if (sections != null) built.add(new Built(to, new S2C.RuinAhead(of, ticks, false, dimension, pos.x, pos.z, sections)));
         });
         return true;
+    }
+
+    static S2C.RuinAhead.Of of(int strike, Detonation d, long when) {
+        return new S2C.RuinAhead.Of(strike, d.burst(), Mth.floor(d.groundY()), when);
     }
 
     /** Whether the lamps of the chunk are out when its ruins come: the strike's blackout runs ahead of its wave. */
@@ -202,7 +215,7 @@ public final class AheadChunks {
 
         /** The same with its light, as bytes. */
         @Nullable
-        private byte[] ruined() {
+        byte[] ruined() {
             if (!foresee()) return null;
             return LodSections.ofCopy(new ProtoChunk(chunk.getPos(), UpgradeData.EMPTY, sections, new ProtoChunkTicks<>(), new ProtoChunkTicks<>(),
                     chunk.getHeightAccessorForGeneration(), biomes(), null), sky);

@@ -47,6 +47,8 @@ public final class MatterLab {
                 LOW = make("low", .93f, .12f, .25f, new float[]{2.6f, 1.45f, .62f}, new float[]{.25f, .3f, .42f}, new float[]{.62f, .45f, .33f}, 1.5f),
                 // the sun of the film of Fizeau: from the right, behind the cloud
                 FIZEAU = make("fizeau", .75f, .33f, .57f, new float[]{3.4f, 2.8f, 2.1f}, new float[]{.30f, .42f, .66f}, new float[]{.36f, .46f, .62f}, 1.05f),
+                // as the game has it by day at 3000 ticks
+                MORNING = make("morning", .707f, .707f, 0, new float[]{1.74f, 1.65f, 1.46f}, new float[]{.23f, .27f, .36f}, new float[]{.5f, .67f, 1}, 0),
                 NIGHT = make("night", -.4f, .6f, .5f, new float[]{.035f, .042f, .055f}, new float[]{.012f, .016f, .024f}, new float[]{.012f, .015f, .022f}, 9f);
     }
 

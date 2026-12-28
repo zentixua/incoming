@@ -1401,6 +1401,30 @@ public final class NuclearGameTests {
         h.succeed();
     }
 
+    /**
+     * Two houses wall to wall, with windows between piers of a wall: a pier that falls for want of its house takes the ends of the lintels
+     * with it. They hung in a column over the ruins, storey over storey (27.12.2026).
+     */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_ruins_lintels", skyAccess = true, manualOnly = true)
+    public static void fallenPierLeavesNoLintelsInTheAir(GameTestHelper h) {
+        int floor = CENTER.getY(), floors = 9;
+        Detonation d = atPsi(h, new BlockPos(-60, floor, 32), false, new BlockPos(32, floor + 3, 32), 8);
+        for (int house = 0; house < 2; house++) {
+            BlockState trim = (house == 0 ? Blocks.STONE_BRICKS : Blocks.SMOOTH_STONE).defaultBlockState(), wall = Blocks.SMOOTH_SANDSTONE.defaultBlockState();
+            for (int y = 0; y < floors * 4; y++) for (int x = 0; x < 14; x++) for (int z = 0; z < 16; z++) {
+                boolean ex = x == 0 || x == 13, ez = z == 0 || z == 15;
+                BlockState s = null;
+                if (y % 4 == 3) s = ex || ez ? trim : Blocks.OAK_PLANKS.defaultBlockState();
+                else if (ex || ez) s = !(ex && ez) && y % 4 != 0 && ((ex ? z : x + 2) % 4 >= 2) ? Blocks.GLASS_PANE.defaultBlockState() : wall;
+                else if (z == 7 && x % 5 != 0 || x == 6 && z % 6 != 2) s = Blocks.WHITE_TERRACOTTA.defaultBlockState();
+                if (s != null) h.setBlock(new BlockPos(25 + x, floor + y, 16 + house * 16 + z), s);
+            }
+        }
+        scarAll(h, d, new ColumnScar.Budget(false));
+        nothingHangs(h, d, floor, floor + floors * 4);
+        h.succeed();
+    }
+
     /** A mass of rock in the air (a natural overhang, too far from its support by the ruins' reach) stands when the house on it falls. */
     @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_ruins_rock_mass", skyAccess = true, manualOnly = true)
     public static void groundMassStandsInTheAir(GameTestHelper h) {

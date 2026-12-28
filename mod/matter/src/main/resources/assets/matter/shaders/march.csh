@@ -33,7 +33,9 @@ uniform float FIRE;                                             // their light a
 uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
 #ifdef FLAMES
 layout(rgba16f, binding = 3) uniform readonly image2D FLAMEAT;  // flames in the frame, two layers: distance, cover; the game knows no texture unit past the eleventh
-layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // the ray when it met the flame: share of the scene seen, light; the flame's distance; 1, or 0 for no flame. The further layer in the right half
+layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // in thirds. The ray when it met the flame: share of the scene seen, light; the flame's distance; 1, or 0 for no flame. Then the same of the further layer. Then the ray at the face of a cloud that is not the engine's: share, light by colours
+uniform ivec2 GIVEN;                                            // flames, such clouds
+#include face
 #endif
 uniform vec3 NODES;                                             // a place in the nodes' volumes is (node + c / 2) of these (node.glsl)
 uniform vec4 NEARC;                                             // light of the air before the matter; how much it is night, 0..1 (MatterPicture.near)
@@ -124,13 +126,20 @@ ivec2 pixel() {
 }
 vec2 placeOf(ivec2 q) { return (vec2(q) + .5 + JIT.xy) / PIX.xy; }
 #ifdef FLAMES
-vec4 flames() { ivec2 full = textureSize(DIST, 0); return imageLoad(FLAMEAT, clamp(ivec2(placeOf(pixel()) * vec2(full)), ivec2(0), full - 1)); }
-// Keeps the ray as it is at the flame, and tells of the next; -1: none
-float met(float flame, float T, float light) {
-    vec4 f = flames(); bool far_ = flame == f.z; imageStore(OF, pixel() + ivec2(far_ ? imageSize(OF).x / 2 : 0, 0), vec4(T, light, flame, 1)); return !far_ && f.w > .004 ? f.z : -1.;
+// Where on its way the ray d is asked for: the two flames, the cloud's face
+vec3 stops(vec3 d) {
+    ivec2 full = textureSize(DIST, 0); vec4 f = vec4(0); if (GIVEN.x == 1) f = imageLoad(FLAMEAT, clamp(ivec2(placeOf(pixel()) * vec2(full)), ivec2(0), full - 1));
+    return vec3(f.y > .004 ? f.x : -1., f.w > .004 ? f.z : -1., GIVEN.y == 1 ? max(face(d), .01) : -1.);
+}
+// Keeps the ray as it is at the place it was asked for, and tells of the next; -1: none
+float met(vec3 d, float at, float T, vec3 C) {
+    vec3 s = stops(d); float next = 1e10; int third = imageSize(OF).x / 3;
+    for (int k = 0; k < 3; k++) { if (abs(s[k] - at) <= 1e-5 * at) imageStore(OF, pixel() + ivec2(k * third, 0), k == 2 ? vec4(T, C) : vec4(T, C.r + C.g + C.b, at, 1)); if (s[k] > at + 1e-5 * at) next = min(next, s[k]); }
+    return next < 1e10 ? next : -1.;
 }
 #endif
 #if defined(VAST) && !defined(FRONT)
+#define HOTS 8                                  // the earlier solution's four, then the later one's
 #include hot
 // Light of matter at a temperature, by day's white: the black body round the wavelengths of red, green and blue, each full on its own, as film takes it: red, orange, yellow, white.
 // presentation: FILM: red is two thirds full at this temperature, K; SOFT: light goes with this power of the black body's, or between white and black lay but 200 K; TORN: a knob, that has
@@ -138,6 +147,8 @@ float met(float flame, float T, float light) {
 // HOTTER: what is white hot is by so much over the white of the screen, or it was a dull cream disc;
 // burning gas hides what is behind it so many times more than its smoke does, or the sky stood lilac in its thin places
 const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3., HOTTER = .8;
+// presentation: the hue of what is over white is the drawn ball's on film (NukePass): in neutral white, the smoke that comes out of it early stood beside it as cotton
+const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle and radius across; how it tints the light it scatters, and how young it is, 0: none and none after it
 #endif
@@ -182,7 +193,7 @@ void main() {
     }
     float carry = j, fine = .5, first = t;     // never back behind the eye
 #ifdef FLAMES
-    float flame; { vec4 f = flames(); flame = f.y > .004 ? f.x : f.w > .004 ? f.z : -1.; imageStore(OF, pixel(), vec4(0)); imageStore(OF, pixel() + ivec2(imageSize(OF).x / 2, 0), vec4(0)); }
+    float flame; { vec3 s = stops(d); s = mix(s, vec3(1e10), lessThan(s, vec3(0))); flame = min(s.x, min(s.y, s.z)); if (flame == 1e10) flame = -1.; for (int k = 0; k < 3; k++) imageStore(OF, pixel() + ivec2(k * (imageSize(OF).x / 3), 0), vec4(k == 2 ? -1 : 0)); }
 #endif
 #ifdef FRONT
     ivec2 q = pixel(); int slice = 0;
@@ -217,7 +228,7 @@ void main() {
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FLAMES
-            if (flame > 0. && s >= flame) flame = met(flame, T, C.r + C.g + C.b);     // kept to the end it would cost the loop registers
+            for (int k = 0; k < 3 && flame > 0. && s >= flame; k++) flame = met(d, flame, T, C);     // kept to the end it would cost the loop registers
 #endif
 #ifdef FRONT
             for (; slice < 37 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
@@ -228,12 +239,12 @@ void main() {
 #endif
             // no compiler knows that these stay the same from sample to sample: it would read them once a brick and keep a dozen numbers through the loop, a block of registers more (NIL is 0)
             int h = b + int(NIL) * i;
-            // a brick that begins or ends is seen as its parent, by as many samples as fourths of the way: its matter, light and densest neighbourhood at once, or thin edges leapt when it went.
-            // Not beside walls, where the coarse cell leaves out a room's matter: there only the level it is spread over goes with it
-            bool as_ = fract(j + float(i) * .41421) < .25 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
+            // a brick that begins or ends is seen as its parent, by as many samples as sixteenths of the way: its matter, light and densest neighbourhood at once, or thin edges leapt when it went.
+            // Beside walls the parent does not have all the matter yet: there it is taken as the parent will have it
+            bool as_ = fract(j + float(i) * .41421) < .0625 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
             vec3 lc = (nodeOf(h, high) + cellsOf(h, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[h].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
-            float cell = CELL[br[h].org.w].x; bool empty_ = fl.w * cell < 1e-5 && room > 1.;
+            float cell = CELL[br[h].org.w].x * (as_ ? 2. : 1.); bool empty_ = fl.w * cell < 1e-5 && room > 1.;
 #ifdef FRONT
             // the way on is for both solutions: a burst that only the other has is not to be stepped over
             if (empty_ && seenOr > 0) { empty_ = textureLod(FLOW, vec3(lc.xy, lc.z + .5 - float(high)), 0.).w * cell < 1e-5; READ(1); }
@@ -245,6 +256,9 @@ void main() {
                     if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
                     lc = (nodeOf(h, high) + c * .5) * NODES;
                 }
+                // what the parent's cells will hold there once this brick is gone: the middle of one of the eight around, each as often as it weighs there, and from the brick itself, for till then
+                // the parent does not know of rooms and of the air over roofs (restrict.csh). A read of its own, or its densest matter, costs a card a block of registers more
+                if (as_) { vec3 r = RAT[br[h].org.w], g = c / r - .5; c = clamp((floor(g) + step(fract(j * vec3(7.31, 13.77, 29.13) + float(i) * .7549), fract(g)) + .5) * r, vec3(-.5), vec3(16.5)); }
                 a = cellAt(h, c, high, apart); READ(1);
             }
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
@@ -327,7 +341,7 @@ void main() {
 #endif
             vec3 al = a.rgb / a.w, fire = vec3(0);
 #if defined(VAST) && !defined(FRONT)
-            float out_ = 1., cold = 1., torn = 0.; for (int b = 0; b < 4 && HOT[b].w > 0.; b++) { float r = afar(b, EYE + d * s), in_ = shines(r); out_ *= 1. - inHot(r); cold *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
+            float out_ = 1., cold = 1., torn = 0.; for (int b = two ? 4 : 0, n_ = b + 4; b < n_ && HOT[b].w > 0.; b++) { float r = afar(b, EYE + d * s), in_ = shines(r); out_ *= 1. - inHot(r); cold *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
             if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
 #endif
 #if defined(VAST) && !defined(FRONT)
@@ -361,7 +375,7 @@ void main() {
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
 #if defined(VAST) && !defined(FRONT)
             // on film what is many times brighter than white is white through haze too, and the haze is not seen before it: with the haze's blue added, fire far off was pink. Nor does the thin mist round a young ball dim it
-            float clears = smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T) * (1. - smoothstep(.4, .8, C.r / max(1. - T, 1e-3))); T += (1. - T) * clears; C *= 1. - clears; md *= 1. - clears; fire *= air; float bright = 1. - exp(-fire.r); sc = sc * (1. - bright) + 1. - exp(-fire) + HOTTER * (1. - exp(-fire.b));
+            float clears = smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T) * (1. - smoothstep(.4, .8, C.r / max(1. - T, 1e-3))); T += (1. - T) * clears; C *= 1. - clears; md *= 1. - clears; fire *= air; float bright = 1. - exp(-fire.r); sc = sc * (1. - bright) + 1. - exp(-fire) + HOTTER * HOTTEST_HUE * (1. - exp(-fire.b));
 #endif
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
             md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
@@ -369,7 +383,7 @@ void main() {
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }
 #ifdef FLAMES
-    for (int k = 0; k < 2 && flame > 0.; k++) flame = met(flame, T, C.r + C.g + C.b);
+    for (int k = 0; k < 3 && flame > 0.; k++) flame = met(d, flame, T, C);
 #endif
     float mw = 1. - T; if (T < .025 * 1.4) { C /= 1. - T; T = 0.; }
 #ifdef FRONT

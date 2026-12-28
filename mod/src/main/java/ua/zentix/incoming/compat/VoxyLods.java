@@ -467,6 +467,17 @@ public final class VoxyLods {
         return server.overworld().getData(ModAttachments.VOXY_LODS);
     }
 
+    /** The player's client has Voxy. Server thread. */
+    public static boolean shows(ServerPlayer player) {
+        return get(player.server).viewers.containsKey(player.getUUID());
+    }
+
+    /** The player got these blocks of the chunk by another way and gives them to Voxy itself: the same ones need not go again. */
+    public static void gave(ServerPlayer player, long chunk, byte[] sections) {
+        Viewer viewer = get(player.server).viewers.get(player.getUUID());
+        if (viewer != null) viewer.last.put(chunk, print(sections));
+    }
+
     /** This world has a player with Voxy. Server thread. */
     public static boolean wanted(ServerLevel level) {
         return get(level.getServer()).levels.contains(level.dimension());

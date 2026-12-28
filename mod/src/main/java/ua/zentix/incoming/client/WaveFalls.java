@@ -1,0 +1,830 @@
+package ua.zentix.incoming.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.PriorityQueue;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.zip.Deflater;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.InflaterInputStream;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.PalettedContainerRO;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.level.levelgen.Heightmap;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import ua.zentix.destruction.client.sweep.Cells;
+import ua.zentix.destruction.client.sweep.Cut;
+import ua.zentix.destruction.client.sweep.Law;
+import ua.zentix.destruction.client.sweep.Sweep;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.map.VoxyCells;
+import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.replay.Replay;
+import ua.zentix.incoming.compat.LodSections;
+import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.scene.view.ShaderPack;
+
+/**
+ * Houses break as the nuclear wave reaches them, near and far alike. While the missile flies, what each chunk loses (the world as it stands less its ruins,
+ * {@link RuinsAhead}) is cut into pieces and put on the graphics card ({@link Sweep}). As the front comes to a chunk its picture changes to the ruins, near by the chunk's own
+ * sections, far away Voxy's, and the pieces stand where the blocks stood until the front reaches each. Render thread, but for the cutting.
+ */
+public final class WaveFalls {
+    /**
+     * The smallest thing cut takes about so many pixels, 3 to this; farther off cells of two, four, eight, sixteen blocks go as one, so that at any distance a
+     * house still falls apart in as many pieces as the eye tells. What falls by fewer than {@link #LEAST} pixels only changes to its ruins.
+     */
+    private static final double CELL = Double.parseDouble(System.getProperty("incoming.falls.cell", "6")), LEAST = 2;
+    private static final boolean ON = !Boolean.getBoolean("incoming.falls.off");
+    /** The near picture changes so long before the front, s; the far one, which Voxy makes anew at its own pace. */
+    private static final double NEAR_LEAD = .06, FAR_LEAD = Double.parseDouble(System.getProperty("incoming.falls.lead", "2.5"));
+
+    /**
+     * presentation: the blow itself cannot be seen and what it breaks starts so long before the wall of dust, s. In life too the
+     * dust rises behind the front; ours stands right at it and would hide every break. Longer down the wave's way, where the dust hides
+     * the most, and short beside the player, who feels the blow itself.
+     */
+    private static final double AHEAD = Double.parseDouble(System.getProperty("incoming.falls.ahead", "1.1")), BESIDE = .3, WAY = 150;
+
+    /** When what stands at this distance breaks, s after the burst. */
+    private static double breaks(Event e, double distance) {
+        double comes = e.d.arrivalTicks(distance) / 20, way = Mth.clamp((e.eye - distance) / WAY, 0, 1);
+        return comes - Math.min(BESIDE + (AHEAD - BESIDE) * way * way * (3 - 2 * way), comes * .45);
+    }
+
+    /** So long before its turn a far chunk is given to Voxy already while Voxy has little to do, s: thousands at once would come late. */
+    private static final double FAR_EARLY = Double.parseDouble(System.getProperty("incoming.falls.early", "10"));
+    private static final int VOXY_IDLE = 64;
+
+    /** Pixels a block takes one block away, by the camera as it was in the last frame: a zoom makes everything finer that is cut while it lasts. */
+    private static volatile double pixels = 1000;
+
+    /** Cells of 2^this blocks. The fuller the card, the coarser what comes next, and that is less and less to the eye (the server sends the tallest on the screen first): a city of any size fits. */
+    private static int coarse(double away) {
+        double full = Sweep.full(), cell = CELL / Math.max(.02, 1 - full * full);
+        return Mth.clamp((int) Math.floor(Math.log(Math.max(1, away * cell / pixels)) / Math.log(2)), 0, 4);
+    }
+
+    private static double away(int x, int z) {
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        return Math.hypot(SectionPos.sectionToBlockCoord(x, 8) - eye.x, SectionPos.sectionToBlockCoord(z, 8) - eye.z);
+    }
+
+    /** Pieces ready later than this after their moment are not shown: their house would stand up again, s. */
+    private static final double LATE = .3;
+    /** So long after a burst chunks may still come, s. */
+    private static final double OPEN = 20;
+
+    /** One chunk: its pieces, and what it is changed to: far away for Voxy, near by the sections that change. {@code print}: of the ruins it was made from. */
+    private record Part(int x, int z, int print, @Nullable Cut cut, byte @Nullable [] far, @Nullable Ruins near, List<Land> down) {
+        long key() {
+            return ChunkPos.asLong(x, z);
+        }
+    }
+
+    /** Heights of a chunk down the wind, cells of {@code size} blocks: pieces fly there, and where nothing breaks no cut tells how high it lies. */
+    private record Land(long chunk, int size, float[] heights) {}
+
+    /** The sections of a held chunk that change, made ready in the background: hundreds of chunks change in the first frames after a burst. */
+    private record Ruins(int[] changed, @Nullable LevelChunkSection[] sections) {}
+
+    private static final class Standing {
+        final Part part;
+        final Sweep.@Nullable Batch batch;
+        final double distance;
+        /** When it breaks, s after the burst; known from the burst on. */
+        double breaks;
+
+        Standing(Part part, Sweep.@Nullable Batch batch, double distance) {
+            this.part = part;
+            this.batch = batch;
+            this.distance = distance;
+        }
+    }
+
+    private static final class Event {
+        S2C.RuinAhead.Of at;
+        /** None before the first pieces: without Sodium, or on a card that cannot, there are never any. */
+        @Nullable Sweep sweep;
+        @Nullable Law law;
+        /** It has ended: nothing more is cut for it. */
+        volatile boolean over;
+        /** By chunk: the print of the last ruins that came, and what stands for it. The server sends all again to a renderer made anew. */
+        final Long2IntOpenHashMap prints = new Long2IntOpenHashMap();
+        final Long2ObjectOpenHashMap<Standing> standing = new Long2ObjectOpenHashMap<>();
+        /** Far chunks whose ruins came and are not given to Voxy yet: the server believes they are. */
+        final LongOpenHashSet owed = new LongOpenHashSet();
+        /** Chunks whose heights were read, and those the card has them of a cut for. */
+        final Set<Long> land = ConcurrentHashMap.newKeySet();
+        final LongOpenHashSet cuts = new LongOpenHashSet();
+        /** Chunks that change on their own at their moment. */
+        final List<Standing> waiting = new ArrayList<>();
+        /** While the missile flies: far chunks Voxy was not given yet, the nearest to the burst first. */
+        final PriorityQueue<Standing> next = new PriorityQueue<>(Comparator.comparingDouble(s -> s.distance));
+        /** The chunks Voxy was given while the missile flew, by the square it may keep back ({@link VoxyHold}): each square changes at once. */
+        final Long2ObjectOpenHashMap<List<Standing>> held = new Long2ObjectOpenHashMap<>();
+        final ConcurrentLinkedQueue<Part> cut = new ConcurrentLinkedQueue<>();
+        @Nullable Detonation d;
+        /** How far the player was from the burst at that moment, blocks. */
+        double eye;
+        int near, far, late;
+        /** While the missile flies: chunks given to Voxy, how many more this frame may, when the last piece came, and the last frame, ns. */
+        int given;
+        double turn;
+        long came = System.nanoTime(), frame;
+
+        Event(S2C.RuinAhead.Of at) {
+            this.at = at;
+            CUTTER.execute(VoxyCells::forget);
+        }
+
+        Sweep.@Nullable Batch add(Part p) {
+            Sweep.Batch b = card().add(p.cut);
+            if (b != null) cuts.add(p.key());
+            return b;
+        }
+
+        /** Its heights are read once: they go to the card though the chunk itself comes too late. */
+        void land(Part p) {
+            for (Land l : p.down) if (!cuts.contains(l.chunk)) card().land(ChunkPos.getX(l.chunk) << 4, ChunkPos.getZ(l.chunk) << 4, 16 / l.size, l.size, l.heights);
+        }
+
+        private Sweep card() {
+            if (sweep == null) {
+                sweep = new Sweep(BlockPos.containing(at.burst().x, at.ground(), at.burst().z));
+                if (law != null) sweep.burst(law);
+            }
+            return sweep;
+        }
+
+        /** Other ruins came for this chunk: the older ones are not shown. */
+        void retire(long chunk) {
+            Standing old = standing.remove(chunk);
+            if (old == null) return;
+            if (old.batch != null) old.batch.gone = true;
+            waiting.remove(old);
+            next.remove(old);
+        }
+
+        void end() {
+            over = true;
+            DONE.add(at.strike());
+            if (sweep != null) sweep.free();
+            CUTTER.execute(VoxyCells::forget);
+        }
+
+        int left() {
+            int left = waiting.size() + next.size();
+            for (List<Standing> square : held.values()) left += square.size();
+            return left;
+        }
+    }
+
+    private static final Map<Integer, Event> EVENTS = new HashMap<>();
+    private static final ConcurrentLinkedQueue<S2C.RuinAhead> GOT = new ConcurrentLinkedQueue<>();
+    private static final ArrayDeque<S2C.RuinAhead> TODO = new ArrayDeque<>();
+    /** Strikes that ended or were called off: what is still on its way for them is of no use. */
+    private static final Set<Integer> DONE = new HashSet<>();
+    /** Far chunks Voxy did not get though the server sent them: it is told, or it would never send the same again. */
+    private static final ConcurrentLinkedQueue<Long> LOST = new ConcurrentLinkedQueue<>();
+    private static @Nullable ClientLevel world;
+    private static final ExecutorService CUTTER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "Incoming wave falls");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+    private static long report;
+    /** Tells twice a second how many faces the card draws; asking holds the frame up a little. */
+    private static final boolean COUNTED = Boolean.getBoolean("incoming.falls.count");
+    /** For the lab: the pieces again from this moment after the burst, s; null: the game's own time. Kept as long as {@code keep}. */
+    public static java.util.function.@Nullable DoubleSupplier labClock;
+    public static boolean keep;
+
+    private WaveFalls() {}
+
+    /** Network thread. */
+    static void accept(S2C.RuinAhead p) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (Replay.active()) return;
+        // a city has thousands, and they wait for the one thread that cuts
+        if (ON && level != null && level.dimension().location().equals(p.dimension())) GOT.add(p.far() ? new S2C.RuinAhead(p.of(), p.ticks(), true, p.dimension(), p.x(), p.z(), deflate(p.sections())) : p);
+        else lost(p);
+    }
+
+    private static void lost(S2C.RuinAhead p) {
+        if (p.far()) LOST.add(ChunkPos.asLong(p.x(), p.z()));
+    }
+
+    /** The server sends the land as it stands, and until all of it has come the screen keeps what it shows. */
+    static void cancelled(List<Integer> strikes) {
+        DONE.addAll(strikes);
+        for (int s : strikes) {
+            Event e = EVENTS.remove(s);
+            if (e == null) continue;
+            e.end();
+            for (long square : e.held.keySet()) if (EVENTS.values().stream().noneMatch(o -> o.held.containsKey(square))) UNDONE.put(square, System.nanoTime() + UNDOING);
+        }
+    }
+
+    /** The server told all it knows anew, as after a respawn: only bursts it has forgotten end here. A strike still in flight that ends is told apart ({@link #cancelled}). */
+    static void synced(List<Detonation> known) {
+        if (keep) return;
+        EVENTS.values().removeIf(e -> {
+            if (e.d == null || known.stream().anyMatch(d -> d.id() == e.d.id())) return false;
+            leave(e);
+            return true;
+        });
+    }
+
+    /** Before its wave has passed: what Voxy has not got the server sends when it is time. */
+    private static void leave(Event e) {
+        e.end();
+        for (long square : e.held.keySet()) if (EVENTS.values().stream().noneMatch(o -> o != e && o.held.containsKey(square))) UNDONE.put(square, System.nanoTime());
+        LOST.addAll(e.owed);
+    }
+
+    /** Another world, or none. */
+    private static void clear() {
+        for (Event e : EVENTS.values()) leave(e);
+        EVENTS.clear();
+        for (S2C.RuinAhead p; (p = GOT.poll()) != null; ) lost(p);
+        TODO.forEach(WaveFalls::lost);
+        TODO.clear();
+        DONE.clear();
+    }
+
+    private static void tell() {
+        if (LOST.isEmpty()) return;
+        LongArrayList some = new LongArrayList();
+        for (Long c; some.size() < C2S.VoxyStale.MAX && (c = LOST.poll()) != null; ) some.add((long) c);
+        PacketDistributor.sendToServer(new C2S.VoxyStale(some.toLongArray()));
+    }
+
+    static void burst(int strike, Detonation d) {
+        if (!ON || Replay.active()) return;
+        Vec3 b = d.burst();
+        // unforeseen, or nothing came yet: the chunks sent from now on take the same way, those the wave reaches first go first
+        Event e = EVENTS.computeIfAbsent(strike, k -> new Event(new S2C.RuinAhead.Of(k, b, Mth.floor(d.groundY()), 0)));
+        e.d = d;
+        e.eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(b);
+        double low = b.y - d.groundY();
+        e.law = Law.of(b, Math.max(3200, d.ruinRadius()), r -> {
+            Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);
+            return new Law.At(breaks(e, r), d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
+        });
+        if (e.sweep != null) e.sweep.burst(e.law);
+        e.waiting.addAll(e.next);
+        e.next.clear();
+        for (Standing s : e.waiting) s.breaks = breaks(e, s.distance);
+        for (List<Standing> square : e.held.values()) for (Standing s : square) s.breaks = breaks(e, s.distance);
+        e.waiting.sort(Comparator.comparingDouble(s -> s.distance));
+        Incoming.LOG.info("Wave falls: burst #{}, chunks near {}, far {}, given ahead {}, {}; {}", strike, e.near, e.far, e.given, VoxyHold.state(), e.sweep);
+    }
+
+    /** Before anything of the frame is drawn. */
+    public static void frame(float partial) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != world) {
+            if (world != null && !keep) clear();
+            world = level;
+        }
+        if (level == null) {
+            LOST.clear();
+            return;
+        }
+        tell();
+        for (S2C.RuinAhead p; (p = GOT.poll()) != null; ) TODO.add(p);
+        UNDONE.long2LongEntrySet().removeIf(square -> {
+            if (System.nanoTime() - square.getLongValue() < 0) return false;
+            VoxyHold.release(square.getLongKey(), VoxyCells.engine(level), CUTTER);
+            return true;
+        });
+        prepare(level);
+        for (var all = EVENTS.values().iterator(); all.hasNext(); ) {
+            Event e = all.next();
+            // what is cut goes to the card a little a frame
+            long until = System.nanoTime() + 1_500_000;
+            for (Part p; System.nanoTime() < until && (p = e.cut.poll()) != null; ) {
+                e.land(p);
+                // newer ruins of this chunk are on their way
+                if (e.prints.get(p.key()) != p.print) continue;
+                e.retire(p.key());
+                double away = p.cut == null ? distance(e, p.x, p.z) : p.cut.near();
+                // too late: the wave's own chunk is about to come or came
+                boolean late = e.d != null && seconds(e, partial) > breaks(e, away) + LATE;
+                Standing s = new Standing(p, p.cut == null || late ? null : e.add(p), away);
+                e.standing.put(p.key(), s);
+                if (e.d != null) s.breaks = breaks(e, away);
+                if (e.d == null && p.far != null) e.next.add(s);
+                else e.waiting.add(s);
+                e.came = System.nanoTime();
+                if (late) e.late++;
+            }
+            if (e.d == null) {
+                ahead(level, e, (e.at.when() - level.getGameTime() - partial) / 20);
+                continue;
+            }
+            double now = seconds(e, partial);
+            if (Double.isNaN(now)) {
+                if (keep) continue;
+                leave(e);
+                all.remove();
+                continue;
+            }
+            show(level, e, now);
+            idle = VOXY_IDLE - Math.max(0, VoxyIngest.taskCount());
+            e.waiting.removeIf(s -> due(level, e, s, now));
+            if (!keep && now > OPEN && e.waiting.isEmpty() && e.held.isEmpty() && e.cut.isEmpty() && (e.sweep == null || e.sweep.batches().stream().allMatch(b -> now > b.to() + Sweep.LASTS))) {
+                leave(e);
+                all.remove();
+            }
+        }
+        if (System.nanoTime() - report > (COUNTED ? 500_000_000L : 5_000_000_000L) && !EVENTS.isEmpty()) {
+            if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null && e.sweep != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}; pieces {}", seconds(e, partial), e.sweep.drawn(), e.sweep.hidden());
+            report = System.nanoTime();
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms, given ahead {}, {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, e.given, VoxyHold.state(), e.sweep);
+        }
+    }
+
+    private static double distance(Event e, int x, int z) {
+        double dx = Math.max(0, Math.abs(SectionPos.sectionToBlockCoord(x, 8) - e.at.burst().x) - 8), dz = Math.max(0, Math.abs(SectionPos.sectionToBlockCoord(z, 8) - e.at.burst().z) - 8);
+        double dy = e.at.burst().y - e.at.ground();
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** Seconds since the burst; NaN: it is over. */
+    private static double seconds(Event e, float partial) {
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) if (e.d != null && a.d.id() == e.d.id()) return a.airTicks(partial) / 20;
+        return Double.NaN;
+    }
+
+    /** Sections Voxy may still be given this frame before their turn. */
+    private static int idle;
+
+    /** Far ruins are made ready from so long before the burst at the latest, sooner once no pieces have come for {@link #QUIET}: a chunk cut beside a changed one would show its inside. */
+    private static final double AHEAD_LATEST = 20, QUIET = 2;
+    /** All are given so long before the burst, for the last of them to be meshed, s. */
+    private static final double AHEAD_DONE = 4;
+    /** Voxy shows what waited for a square so long before the first house in it breaks, s: until then the pieces stand in the place of all its houses. */
+    private static final double SHOWN = .3;
+
+    /** While the missile flies: Voxy meshes the ruins at an even pace and keeps them back. */
+    private static void ahead(ClientLevel level, Event e, double left) {
+        long was = e.frame;
+        e.frame = System.nanoTime();
+        int waits = e.far - e.given;
+        if (waits <= 0 || left <= 0 || left > AHEAD_LATEST && (!TODO.isEmpty() || e.frame - e.came < QUIET * 1e9) || !VoxyHold.room()) return;
+        e.turn = Math.min(VOXY_IDLE / 4., e.turn + waits / Math.max(1, left - AHEAD_DONE) * Math.min(.1, (e.frame - was) / 1e9));
+        if (e.turn < 1 || VoxyIngest.taskCount() > VOXY_IDLE) return;
+        for (Standing s; e.turn >= 1 && (s = e.next.poll()) != null; e.turn--) {
+            long square = VoxyHold.square(s.part.x, s.part.z);
+            e.held.computeIfAbsent(square, k -> new ArrayList<>()).add(s);
+            e.given++;
+            UNDONE.remove(square);
+            VoxyHold.hold(square);
+            ruins(level, e, s.part);
+        }
+    }
+
+    /** Squares whose first house is about to break show their ruins. */
+    private static void show(ClientLevel level, Event e, double now) {
+        e.held.long2ObjectEntrySet().removeIf(square -> {
+            // Voxy began anew meanwhile, or another strike let it go: the ruins are on the screen already
+            if (VoxyHold.holds(square.getLongKey())) {
+                if (square.getValue().stream().noneMatch(s -> s.breaks - SHOWN <= now)) return false;
+                VoxyHold.release(square.getLongKey(), VoxyCells.engine(level), CUTTER);
+            }
+            for (Standing s : square.getValue()) if (s.batch != null) s.batch.shown = true;
+            return true;
+        });
+    }
+
+    /** Squares held for a strike that ended, and when they are let go: by then the newest mesh of each section is of the land as it stands. */
+    private static final Long2LongOpenHashMap UNDONE = new Long2LongOpenHashMap();
+    private static final long UNDOING = 240_000_000_000L;
+
+    private static boolean due(ClientLevel level, Event e, Standing s, double now) {
+        double left = s.breaks - now;
+        boolean far = s.part.far != null && s.batch != null, early = far && left <= FAR_EARLY && idle > 0;
+        if (!early && left > (s.batch == null ? 0 : far ? FAR_LEAD : NEAR_LEAD)) return false;
+        if (far) idle -= 4;
+        return change(level, e, s);
+    }
+
+    private static boolean change(ClientLevel level, Event e, Standing s) {
+        if (s.part.near == null) ruins(level, e, s.part);
+        // it is no longer here, or was sent anew and is not foreseen: as if there were no pieces
+        else if (!ruin(level, s.part)) return true;
+        if (s.batch != null) s.batch.shown = true;
+        return true;
+    }
+
+    /** Voxy gets the ruins of a chunk nobody holds. */
+    private static void ruins(ClientLevel level, Event e, Part p) {
+        e.owed.remove(p.key());
+        CUTTER.execute(() -> VoxyIngest.accept(new S2C.VoxyChunk(level.dimension().location(), p.x, p.z, inflate(p.far))));
+    }
+
+    /** The chunk as the server will send it in a moment: its blocks now, so that its finished sections are shown in this very frame. */
+    private static boolean ruin(ClientLevel level, Part p) {
+        LevelChunk chunk = level.getChunkSource().getChunk(p.x, p.z, false);
+        if (RuinsAhead.twin(p.x, p.z) == null || chunk == null) return false;
+        long began = System.nanoTime();
+        LevelChunkSection[] live = chunk.getSections();
+        for (int i = 0; i < live.length; i++) if (p.near.sections[i] != null) live[i] = p.near.sections[i];
+        // signs and chests whose block is gone: they would hang in the air, and the game would complain of each
+        for (var e : List.copyOf(chunk.getBlockEntities().values())) if (!e.getType().isValid(chunk.getBlockState(e.getBlockPos()))) chunk.removeBlockEntity(e.getBlockPos());
+        // the packet with these ruins finds nothing changed any more: Voxy is told from here
+        VoxyIngest.changed(chunk, p.near.changed);
+        RuinsAhead.arrived(chunk);
+        ruined++;
+        ruining += System.nanoTime() - began;
+        return true;
+    }
+
+    /** For the log: chunks changed, and how long the frame thread took over them, ns. */
+    private static int ruined;
+    private static long ruining;
+
+    /** A section of the client's own with the twin's blocks: more blocks are set in it later, so not vanilla's copy, whose palette grows the twin instead. Any thread. */
+    static LevelChunkSection ruined(LevelChunkSection to, PalettedContainerRO<Holder<Biome>> biomes) {
+        return new LevelChunkSection(own(to.getStates()), biomes);
+    }
+
+    private static PalettedContainer<BlockState> own(PalettedContainer<BlockState> of) {
+        var data = of.data;
+        List<BlockState> kinds = new ArrayList<>();
+        // the palette of all states is one for everybody
+        if (data.storage().getBits() <= 8) for (int i = 0; i < data.palette().getSize(); i++) kinds.add(data.palette().valueFor(i));
+        return new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, PalettedContainer.Strategy.SECTION_STATES, data.configuration(), data.storage().copy(), kinds);
+    }
+
+    /** Of these ruins; null: none yet, or no more. A missile whose ruins were not begun in time is a burst nobody saw coming to the server's part that sends them. */
+    private static @Nullable Event event(int strike) {
+        Event e = EVENTS.get(strike);
+        if (e == null && strike < 0) for (Event o : EVENTS.values()) if (o.d != null && S2C.RuinAhead.sudden(o.d.id()) == strike) return o;
+        return e;
+    }
+
+    private static void prepare(ClientLevel level) {
+        long until = System.nanoTime() + 1_500_000;
+        for (int n = TODO.size(); n > 0 && System.nanoTime() < until; n--) {
+            S2C.RuinAhead p = TODO.poll();
+            long key = ChunkPos.asLong(p.x(), p.z());
+            Event e = event(p.strike());
+            // after a burst there is an event as long as there is something to show
+            if (e == null && (p.ticks() >= 0 || DONE.contains(p.strike()))) {
+                lost(p);
+                continue;
+            }
+            if (e == null) EVENTS.put(p.strike(), e = new Event(p.of()));
+            Event of = e;
+            Vec3 burst = p.of().burst();
+            if (e.d == null) e.at = p.of();
+            // the player left it, or came to it: the server sends the other kind
+            if (p.far() == (level.getChunkSource().getChunk(p.x(), p.z(), false) != null)) {
+                lost(p);
+                continue;
+            }
+            int print = Arrays.hashCode(p.sections()) * 31 + (p.far() ? 1 : 0);
+            if (e.prints.containsKey(key) && e.prints.get(key) == print) continue;
+            if (p.far()) {
+                Object voxy = VoxyCells.engine(level);
+                if (voxy == null) {
+                    lost(p);
+                    continue;
+                }
+                e.prints.put(key, print);
+                e.owed.add(key);
+                e.far++;
+                double away = away(p.x(), p.z());
+                boolean seen = away < VoxyCells.shown() && Sweep.able();
+                CUTTER.execute(() -> {
+                    if (of.over) return;
+                    Cut cut = null;
+                    List<Land> down = List.of();
+                    if (seen && VoxyCells.enter(voxy)) try {
+                        cut = far(level, voxy, p, coarse(away), away, burst);
+                        if (cut != null) down = down(of, p.x(), p.z(), burst, c -> land(level, VoxyCells.of(voxy, 2), c));
+                    } catch (RuntimeException ex) {
+                        Incoming.LOG.warn("Wave falls: far chunk {} {} goes without pieces", p.x(), p.z(), ex);
+                    } finally {
+                        VoxyCells.leave(voxy);
+                    }
+                    of.cut.add(new Part(p.x(), p.z(), print, cut, p.sections(), null, down));
+                });
+                continue;
+            }
+            if (!Sweep.able()) continue;
+            if (RuinsAhead.twin(p.x(), p.z()) == null) {
+                // read in the same frame or the next; dropped there, it is of no use here either
+                if (e.d == null || !(seconds(e, 0) > breaks(e, distance(e, p.x(), p.z())))) TODO.add(p);
+                continue;
+            }
+            e.prints.put(key, print);
+            // the player may be gone from here again before the wave
+            if (e.owed.remove(key)) LOST.add(key);
+            e.near++;
+            LevelChunk then = RuinsAhead.twin(p.x(), p.z()).chunk;
+            int[] changed = RuinsAhead.changed(level, RuinsAhead.twin(p.x(), p.z()));
+            Cells c = near(level, p.x(), p.z(), changed);
+            if (c == null) {
+                e.retire(key);
+                continue;
+            }
+            double away = away(p.x(), p.z());
+            List<Land> down = down(e, p.x(), p.z(), burst, at -> land(level, at));
+            List<PalettedContainerRO<Holder<Biome>>> biomes = new ArrayList<>();
+            for (LevelChunkSection own : level.getChunk(p.x(), p.z()).getSections()) biomes.add(own.getBiomes());
+            CUTTER.execute(() -> {
+                if (of.over) return;
+                try {
+                    LevelChunkSection[] ruins = new LevelChunkSection[changed.length];
+                    for (int i = 0; i < ruins.length; i++) if (changed[i] != 0) ruins[i] = ruined(then.getSection(i), biomes.get(i));
+                    Cells cells = c;
+                    for (int i = coarse(away); i > 0; i--) cells = cells.coarser();
+                    of.cut.add(new Part(p.x(), p.z(), print, Cut.of(cells, burst), null, new Ruins(changed, ruins), down));
+                } catch (RuntimeException ex) {
+                    Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);
+                }
+            });
+        }
+    }
+
+    private static boolean taken(BlockState was, BlockState now) {
+        return !was.isAir() && was != now && (now.isAir() || was.getBlock() != now.getBlock() && !now.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+    }
+
+    /** Where rubble lies in the place of a wall, the wall is seen until it goes; ground, which has no free side, only changes. Cells of one block. */
+    private static void walls(Cells c, At ruins) {
+        for (int j = 0; j < c.ny; j++) for (int k = 0; k < c.nz; k++) for (int i = 0; i < c.nx; i++) {
+            BlockState was = c.state(i, j, k);
+            if (was.isAir() || was.getBlock() == ruins.at(i, c.y + j, k).getBlock()) continue;
+            if (open(c.state(i - 1, j, k)) || open(c.state(i + 1, j, k)) || open(c.state(i, j, k - 1)) || open(c.state(i, j, k + 1))) c.take(i, j, k);
+        }
+    }
+
+    private static boolean open(BlockState s) {
+        return !s.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    /** What a loaded chunk loses. */
+    private static @Nullable Cells near(ClientLevel level, int x, int z, int[] changed) {
+        LevelChunk[] round = new LevelChunk[9];
+        for (int i = 0; i < 9; i++) round[i] = level.getChunkSource().getChunk(x + i % 3 - 1, z + i / 3 - 1, false);
+        LevelChunk live = round[4], then = RuinsAhead.twin(x, z).chunk;
+        int min = level.getMinBuildHeight(), low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+        for (int s = 0; s < live.getSections().length; s++) {
+            LevelChunkSection a = live.getSection(s), b = then.getSection(s);
+            if (a.hasOnlyAir() || changed[s] == 0) continue;
+            for (int i = 0; i < 4096; i++) {
+                if (!taken(a.getBlockState(i & 15, i >> 8, i >> 4 & 15), b.getBlockState(i & 15, i >> 8, i >> 4 & 15))) continue;
+                int y = min + s * 16 + (i >> 8);
+                low = Math.min(low, y);
+                high = Math.max(high, y);
+            }
+        }
+        if (low > high) return null;
+        Cells c = new Cells(x << 4, low, z << 4, 16, high - low + 1, 16, 1);
+        var light = level.getLightEngine();
+        Map<Long, DataLayer[]> layers = new HashMap<>();
+        for (int j = -1; j <= c.ny; j++) {
+            int y = low + j;
+            if (y < min || y >= level.getMaxBuildHeight()) continue;
+            for (int k = -1; k <= 16; k++) for (int i = -1; i <= 16; i++) {
+                LevelChunk of = round[(k + 16 >> 4) * 3 + (i + 16 >> 4)];
+                if (of == null) continue;
+                BlockState s = of.getSection(of.getSectionIndex(y)).getBlockState(i & 15, y & 15, k & 15);
+                DataLayer[] l = layers.computeIfAbsent(SectionPos.asLong(of.getPos().x, y >> 4, of.getPos().z), key -> {
+                    SectionPos at = SectionPos.of(key);
+                    return new DataLayer[] {light.getLayerListener(LightLayer.BLOCK).getDataLayerData(at), light.getLayerListener(LightLayer.SKY).getDataLayerData(at)};
+                });
+                c.set(i, j, k, s, l[0] == null ? 0 : l[0].get(i & 15, y & 15, k & 15), l[1] == null ? 15 : l[1].get(i & 15, y & 15, k & 15));
+                if (i >= 0 && k >= 0 && j >= 0 && i < 16 && k < 16 && j < c.ny && taken(s, then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k))) c.take(i, j, k);
+            }
+        }
+        walls(c, (i, y, k) -> then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k));
+        ground(c, (i, y, k) -> y < min || y >= level.getMaxBuildHeight() ? Blocks.AIR.defaultBlockState() : then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k));
+        return c;
+    }
+
+    /** How far a piece flies at most, chunks: off a mountain it is in the air for some five seconds. */
+    private static final int FLIES = 12;
+
+    /** The land behind a chunk as seen from the burst, what of it was not read yet. */
+    private static List<Land> down(Event e, int x, int z, Vec3 burst, java.util.function.LongFunction<@Nullable Land> read) {
+        double dx = (x << 4) + 8 - burst.x, dz = (z << 4) + 8 - burst.z, d = Math.max(1, Math.hypot(dx, dz));
+        List<Land> out = new ArrayList<>();
+        for (int k = 0; k <= FLIES; k++) for (int side = -1; side <= 1; side++) {
+            long c = ChunkPos.asLong(x + (int) Math.round((dx * k - dz * side) / d), z + (int) Math.round((dz * k + dx * side) / d));
+            if (!e.land.add(c)) continue;
+            Land l = read.apply(c);
+            if (l != null) out.add(l);
+            else e.land.remove(c);
+        }
+        return out;
+    }
+
+    /** Of a chunk the client holds. */
+    private static @Nullable Land land(ClientLevel level, long at) {
+        LevelChunk chunk = level.getChunkSource().getChunk(ChunkPos.getX(at), ChunkPos.getZ(at), false);
+        if (chunk == null) return null;
+        float[] h = new float[256];
+        for (int i = 0; i < 256; i++) h[i] = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, i & 15, i >> 4) + 1;
+        return new Land(at, 1, h);
+    }
+
+    /** Of a chunk only Voxy holds, by cells of four blocks. */
+    private static Land land(ClientLevel level, VoxyCells cells, long at) {
+        float[] h = new float[16];
+        int low = level.getMinBuildHeight() >> 2, high = level.getMaxBuildHeight() >> 2;
+        for (int i = 0; i < 16; i++) {
+            int y = high - 1;
+            while (y >= low && cells.state((ChunkPos.getX(at) << 2) + (i & 3), y, (ChunkPos.getZ(at) << 2) + (i >> 2)).isAir()) y--;
+            h[i] = y < low ? -1e5f : y + 1 << 2;
+        }
+        return new Land(at, 4, h);
+    }
+
+    private interface At {
+        BlockState at(int i, int y, int k);
+    }
+
+    /** Where what falls comes to rest: on the heap or the ground of each column. */
+    private static void ground(Cells c, At ruins) {
+        float[] all = c.ground.clone();
+        for (int k = 0; k < c.nz; k++) for (int i = 0; i < c.nx; i++) {
+            int y = c.y, bx = i * c.size, bz = k * c.size;
+            for (int n = 0; n < 24 && ruins.at(bx, y - 1, bz).isAir(); n++) y--;
+            while (y < c.y + c.ny * c.size && !ruins.at(bx, y, bz).isAir()) y++;
+            c.ground[k * c.nx + i] = all[k * c.nx + i] = y;
+        }
+        java.util.Arrays.sort(all);
+        c.base = all[all.length / 4];
+    }
+
+    /** What a chunk nobody holds loses, from the far picture as it stands. */
+    private static @Nullable Cut far(ClientLevel level, Object voxy, S2C.RuinAhead p, int coarse, double away, Vec3 burst) {
+        Map<Integer, LevelChunkSection> then = new HashMap<>();
+        int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+        for (LodSections.Section s : LodSections.read(inflate(p.sections()), level.registryAccess().registryOrThrow(Registries.BIOME))) {
+            then.put(s.y(), s.blocks());
+            low = Math.min(low, s.y() * 16);
+            high = Math.max(high, s.y() * 16 + 16);
+        }
+        int size = 1 << coarse, n = 16 >> coarse, bottom = low;
+        VoxyCells old = VoxyCells.of(voxy, coarse), finer = coarse == 0 ? old : VoxyCells.of(voxy, coarse - 1);
+        At ruins = (i, y, k) -> {
+            LevelChunkSection s = then.get(y >> 4);
+            return s == null ? y < bottom ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState() : s.getBlockState(i, y & 15, k);
+        };
+        // only the layers in which something goes
+        int first = Integer.MAX_VALUE, last = Integer.MIN_VALUE;
+        boolean[] gone = new boolean[n * n * ((high - low) >> coarse)];
+        for (int j = 0; j < (high - low) >> coarse; j++) for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) {
+            BlockState was = old.state((p.x() << 4 >> coarse) + i, (low >> coarse) + j, (p.z() << 4 >> coarse) + k);
+            if (was.isAir()) continue;
+            if (coarse == 0) {
+                if (!taken(was, ruins.at(i, low + j, k))) continue;
+            } else {
+                // by its eighths, before and after alike: a cell goes with most of what fills it, and rubble or ground in a corner of it does not hold a wall up
+                int before = 0, after = 0, half = size / 2;
+                for (int m = 0; m < 8; m++) {
+                    int a = i * 2 + (m & 1), b = j * 2 + (m >> 2), c = k * 2 + (m >> 1 & 1);
+                    if (finer.state((p.x() << 4 >> coarse - 1) + a, (low >> coarse - 1) + b, (p.z() << 4 >> coarse - 1) + c).isAir()) continue;
+                    before++;
+                    for (int n8 = 0; n8 < half * half * half; n8++) {
+                        if (ruins.at(a * half + n8 % half, low + b * half + n8 / half % half, c * half + n8 / half / half).isAir()) continue;
+                        after++;
+                        break;
+                    }
+                }
+                if (before == 0 || after * 2 > before) continue;
+            }
+            gone[(j * n + k) * n + i] = true;
+            first = Math.min(first, j);
+            last = Math.max(last, j);
+        }
+        if (first > last || (last - first + 1) * size * pixels < LEAST * away) return null;
+        Cells c = new Cells(p.x() << 4, low + first * size, p.z() << 4, n, last - first + 1, n, size);
+        for (int j = -1; j <= c.ny; j++) for (int k = -1; k <= n; k++) for (int i = -1; i <= n; i++) {
+            int vx = (p.x() << 4 >> coarse) + i, vy = (low >> coarse) + first + j, vz = (p.z() << 4 >> coarse) + k, l = old.light(vx, vy, vz);
+            c.set(i, j, k, old.state(vx, vy, vz), l >> 4 & 15, l & 15);
+            if (i >= 0 && k >= 0 && j >= 0 && i < n && k < n && j < c.ny && gone[((first + j) * n + k) * n + i]) c.take(i, j, k);
+        }
+        if (coarse == 0) walls(c, ruins);
+        ground(c, ruins);
+        return Cut.of(c, burst);
+    }
+
+    private static byte[] deflate(byte[] b) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(b.length / 8);
+        Deflater d = new Deflater(1);
+        try (DeflaterOutputStream to = new DeflaterOutputStream(out, d)) {
+            to.write(b);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } finally {
+            d.end();
+        }
+        return out.toByteArray();
+    }
+
+    private static byte[] inflate(byte[] b) {
+        try (InflaterInputStream in = new InflaterInputStream(new java.io.ByteArrayInputStream(b))) {
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** This frame has pieces in it: the next one asks its depth what they hid. */
+    public static boolean drawn;
+
+    public static void draw(RenderLevelStageEvent e) {
+        // Voxy has drawn, the entities have not: LodTarget
+        // a pack's shadow map comes by here too, with the sun for an eye: by its pixels a house would be cut into cubes of sixteen blocks
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || ShaderPack.shadows()) return;
+        drawn = false;
+        if (EVENTS.isEmpty()) return;
+        pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;
+        for (Event v : EVENTS.values()) {
+            double now = now(v);
+            if (Double.isNaN(now) || v.sweep == null) continue;
+            v.sweep.draw(now, e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix());
+            drawn |= v.sweep.active > 0;
+        }
+    }
+
+    private static double now(Event v) {
+        if (v.d == null) return Double.NaN;
+        return labClock == null ? seconds(v, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)) : labClock.getAsDouble();
+    }
+
+    /** For the shadow map of a shader pack. */
+    public static void shadows(Matrix4f pose, Vec3 eye) {
+        for (Event v : EVENTS.values()) {
+            double now = now(v);
+            if (!Double.isNaN(now) && v.sweep != null) v.sweep.shadows(now, eye, pose, new Matrix4f(RenderSystem.getProjectionMatrix()));
+        }
+    }
+
+    /** For the lab: every chunk is changed to its ruins now. */
+    public static void changeAll() {
+        ClientLevel level = Minecraft.getInstance().level;
+        for (Event e : EVENTS.values()) {
+            show(level, e, Double.POSITIVE_INFINITY);
+            e.waiting.addAll(e.next);
+            e.next.clear();
+            e.waiting.removeIf(s -> change(level, e, s));
+        }
+    }
+
+    /** For the lab. */
+    public static List<Sweep> sweeps() {
+        return EVENTS.values().stream().map(v -> v.sweep).filter(Objects::nonNull).toList();
+    }
+}

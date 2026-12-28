@@ -1,5 +1,5 @@
 // The fronts' maps (Waves.java): what a wave finds on the ground and when it comes.
-layout(binding = 5) uniform sampler2DArray GROUND;  // by wave: surface height, fine and coarse dust of a square metre, top of its layer + 1000 by the ground's kind
+layout(binding = 5) uniform sampler2DArray GROUND;  // by wave: surface height + 4096 by how far under it the lowest of the cell lies, fine and coarse dust of a square metre, top of its layer + 1000 by the ground's kind
 layout(binding = 6) uniform sampler2DArray COURSE;  // by distance: arrival, seconds it lasts, buoyancy a square metre of heated ground gives (m3/s2) and the seconds it takes; second row: thrown.glsl
 layout(binding = 7) uniform sampler2DArray LARGE;   // the same for wide waves, layers from 16 on
 uniform vec4 WAT[16], WAGE[16]; uniform int WAVES;  // centre xz, reach, layer | age at the step's ends
@@ -8,16 +8,25 @@ vec4 course(int k, float r, int row) {
     return mix(texelFetch(COURSE, ivec3(i, row, l), 0), texelFetch(COURSE, ivec3(min(i + 1, 63), row, l), 0), clamp(n - float(i), 0., 1.));
 }
 vec4 course(int k, float r) { return course(k, r, 0); }
-// Height, fine, coarse, top between the map's places; the kind is the nearest one's.
+// Height, fine, coarse, top between the map's places; the kind is the nearest one's. LOW: the lowest ground hereabouts where it lies far down, else that height. A cell of a great wave's map is forty metres wide: at the foot of a
+// tower its height is not the ground's, and the dust was born at roof height round it, the square before it bare.
+float LOW;
+// Height, m, over the surface at y; under it, over the lowest ground.
+float over(float y, float surface) { return y >= surface ? y - surface : y - LOW; }
+// How much of lo to hi lies in the layer so high on the surface, or in that on the lowest ground.
+float within(float lo, float hi, float surface, float high) {
+    return max(min(hi, surface + high) - max(lo, surface), 0.) + max(min(hi, min(LOW + high, surface)) - max(lo, LOW), 0.);
+}
 vec4 ground(int k, vec2 q, out int kind) {
-    int l = int(WAT[k].w); vec2 p = (q / WAT[k].z * .5 + .5) * (l < 16 ? 128. : 512.) - .5, b = floor(p), f = p - b; vec4 s = vec4(0); kind = 0;
+    int l = int(WAT[k].w); vec2 p = (q / WAT[k].z * .5 + .5) * (l < 16 ? 128. : 512.) - .5, b = floor(p), f = p - b; vec4 s = vec4(0); kind = 0; LOW = 1e9;
     for (int i = 0; i < 4; i++) {
         ivec2 o = ivec2(i & 1, i >> 1), a = ivec2(b) + o;
         vec4 g = l < 16 ? texelFetch(GROUND, ivec3(clamp(a, ivec2(0), ivec2(127)), l), 0) : texelFetch(LARGE, ivec3(clamp(a, ivec2(0), ivec2(511)), l - 16), 0); vec2 e = mix(1. - f, f, vec2(o));
+        float under = floor(g.x / 4096. + .5); g.x -= 4096. * under; if (under > 0.) LOW = min(LOW, g.x - under);
         if (all(greaterThanEqual(e, vec2(.5)))) kind = int(g.w * .001);
         g.w = mod(g.w, 1000.); s += e.x * e.y * g;
     }
-    return s;
+    LOW = min(LOW, s.x); return s;
 }
 // presentation: in cells as wide as the crest of a front that throws is high its ridges and hollows are lost, and the dust ended in a line as straight as the horizon: there it lies in heaps, the highest
 // this many crests high (MatterEngine.HEAPED)

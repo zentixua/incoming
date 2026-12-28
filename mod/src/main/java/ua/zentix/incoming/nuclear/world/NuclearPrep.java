@@ -278,12 +278,14 @@ public final class NuclearPrep {
         final FrontLods lods;
         /** Ruined chunks sent to players ahead of the wave. */
         final AheadChunks ahead;
+        final FarAhead far;
 
         Prep(int strike, long detonateTime, java.util.function.LongConsumer accounting) {
             this.strike = strike;
             this.detonateTime = detonateTime;
             this.lods = new FrontLods(strike, accounting);
             this.ahead = new AheadChunks(strike);
+            this.far = new FarAhead(strike);
             this.reads = new RuinInbox<>(accounting, READ_BYTES);
         }
     }
@@ -382,6 +384,7 @@ public final class NuclearPrep {
             Prep p = it.next();
             try {
                 if (p.draining) {
+                    if (p.detonation < 0) p.far.undo(level);
                     discardPreparation(p);
                     p.lods.clear(level);
                     // before detonation preparation tasks not handed off: abandon
@@ -466,7 +469,8 @@ public final class NuclearPrep {
         if (!p.heapStop && !p.capped) submit(level, p, shared);
         far(level, p, shared);
         frontLods(level, p, now);
-        p.ahead.tick(level, p.geometry, false, p.plans::get, now, clock);
+        p.ahead.tick(level, p.geometry, s.detonateTime(), false, p.plans::get, now, clock);
+        p.far.tick(level, p.geometry, s.detonateTime(), p.plans, now, clock);
         if (!p.announced && p.nextTodo >= p.todo.size() && p.submitted.isEmpty() && p.nextFar >= p.order.length && p.farRunning.isEmpty()) {
             p.announced = true;
             // line for tests/recording: strike ruins prebuilt (later-loaded chunks still picked up)
@@ -709,6 +713,15 @@ public final class NuclearPrep {
             if (claim != FrontLods.NONE) return claim;
         }
         return FrontLods.NONE;
+    }
+
+    /** The chunk went to players ruined ({@link FarAhead}), and the world has not applied these ruins yet. */
+    boolean shownRuined(long chunk, ScarQueue scars) {
+        for (Prep p : preps) {
+            if (p.draining || !p.far.sent(chunk)) continue;
+            if (p.detonation < 0 || !scars.ruined(p.detonation, chunk) && (scars.pendingPlan(p.detonation, chunk) || scars.queued(chunk))) return true;
+        }
+        return false;
     }
 
     /** Chunk loaded: front LOD copy unnecessary, world supplies ruins/LODs. */

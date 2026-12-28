@@ -76,6 +76,8 @@ public final class NukeRenderer {
     static boolean setupFlare() {
         ShaderInstance s = flare;
         if (s == null) return false;
+        // what hides the afterimage (NukeFlash) hides nothing here
+        s.safeGetUniform("NukeSeenOn").set(0f); s.safeGetUniform("MatterFrontOn").set(0f);
         RenderSystem.setShader(() -> s);
         FarDraw.blend(true);
         return true;

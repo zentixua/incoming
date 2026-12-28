@@ -69,7 +69,7 @@ public final class Sandbox {
     /** Top of the grass of the flat world: 1 + 124 + 3 + 1 layers from −64. */
     public static final int GROUND = 64;
     /** An effect that waits for its start does so for no longer than this many ticks. */
-    private static final int START_LIMIT = 1800;
+    private static final int START_LIMIT = 12_000;
     /** Game time an effect begins at ({@code air standard}), the same in every run: winds of the mods are functions of it. */
     public static final long STANDARD_TIME = 6000;
     /** {@code air light}: a day of light wind in our mods' air (2.9 m/s at 10 m, toward the north-north-east like the standard 6.6 m/s; unstable at noon). */
@@ -270,7 +270,8 @@ public final class Sandbox {
                 if (came) i--;
                 else java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
             }
-            behind++;
+            // ticks a busy server missed are not made up for: it would run ahead of the picture at the first long frame
+            behind = Math.max(behind + 1, clientTicks - 4);
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> leaving = true);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn e) -> leaving = false);

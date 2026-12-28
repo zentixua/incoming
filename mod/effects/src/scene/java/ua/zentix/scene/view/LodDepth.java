@@ -25,6 +25,8 @@ public final class LodDepth {
         public int texture;
         /** Depth → view coordinates (inverse of the projection that wrote depth). */
         public final Matrix4f inverseProjection = new Matrix4f();
+        /** The projection itself; only where the depth may be drawn into ({@link LodTarget}). */
+        public final Matrix4f projection = new Matrix4f();
         /** Depth in [0, 1] maps NDC −1 to 1 (ordinary OpenGL), otherwise NDC 0 to 1. */
         public boolean negativeOneToOne;
         /** Depth of pixel without LOD (cleared). */

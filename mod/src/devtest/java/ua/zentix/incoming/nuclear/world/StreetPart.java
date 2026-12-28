@@ -1,0 +1,208 @@
+package ua.zentix.incoming.nuclear.world;
+
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.chunk.storage.ChunkSerializer;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.ticks.ProtoChunkTicks;
+import net.neoforged.neoforge.network.PacketDistributor;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.WaveFalls;
+import ua.zentix.incoming.compat.LodSections;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.nuclear.NuclearStrikes;
+import ua.zentix.sandbox.Command;
+import ua.zentix.sandbox.Sandbox;
+import ua.zentix.sandbox.SandboxPart;
+
+/**
+ * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile,
+ * {@code falls keep|now|info|reload|all}, {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
+ */
+@SandboxPart.Here
+final class StreetPart implements SandboxPart {
+    private static ChunkPos eye = new ChunkPos(2000, 0);
+
+    @Override public String name() { return "street"; }
+    @Override public Set<String> effects() { return Set.of("fallsplay", "streetburst"); }
+    @Override public Set<String> actions() { return Set.of("street", "streetlaunch", "falls", "wave"); }
+    @Override public void check(Command c) { c.need(0, 3); }
+
+    private static final BlockState[] WALLS = {Blocks.BRICKS.defaultBlockState(), Blocks.WHITE_TERRACOTTA.defaultBlockState(), Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState(),
+            Blocks.YELLOW_TERRACOTTA.defaultBlockState(), Blocks.STONE_BRICKS.defaultBlockState(), Blocks.SMOOTH_SANDSTONE.defaultBlockState(), Blocks.BROWN_TERRACOTTA.defaultBlockState()};
+    private static final BlockState[] TRIM = {Blocks.SMOOTH_STONE.defaultBlockState(), Blocks.QUARTZ_BLOCK.defaultBlockState(), Blocks.STONE_BRICKS.defaultBlockState()};
+
+    private static void set(LevelChunk chunk, int x, int y, int z, BlockState st) {
+        chunk.getSection(chunk.getSectionIndex(y)).setBlockState(x, y & 15, z, st, false);
+    }
+
+    /** {@code row}: chunks from the street's own; 0 is the street. */
+    private static LevelChunk chunk(ServerLevel level, ChunkPos pos, int row, int from, int wide, boolean houses) {
+        LevelChunk chunk = new LevelChunk(level, pos);
+        int g = 64;
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            for (int y = level.getMinBuildHeight(); y < g - 3; y++) set(chunk, x, y, z, Blocks.STONE.defaultBlockState());
+            for (int y = g - 3; y < g; y++) set(chunk, x, y, z, Blocks.DIRT.defaultBlockState());
+            BlockState top = Blocks.GRASS_BLOCK.defaultBlockState();
+            int in = x + 16 * from, left = -16 * wide, right = 16 * wide + 15;
+            if (houses && row == 0) top = in < left + 5 || in > right - 5 ? Blocks.SMOOTH_STONE.defaultBlockState() : (in - 7) % 8 == 0 && z % 6 < 3 ? Blocks.WHITE_CONCRETE.defaultBlockState() : Blocks.GRAY_CONCRETE.defaultBlockState();
+            set(chunk, x, g, z, top);
+        }
+        if (houses && row == 0 && wide > 0 && Math.abs(from) == wide && Math.floorMod(pos.z, 2) == 0) {
+            int tx = from > 0 ? 12 : 3;
+            for (int y = g + 1; y < g + 6; y++) set(chunk, tx, y, 8, Blocks.OAK_LOG.defaultBlockState());
+            for (int y = g + 4; y < g + 8; y++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                int far = Math.abs(dx) + Math.abs(dz), out = y < g + 6 ? 3 : y == g + 6 ? 2 : 1;
+                if (far <= out && !(far == 0 && y < g + 6)) set(chunk, tx + dx, y, 8 + dz, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+            }
+        }
+        if (houses && row != 0) house(chunk, g, row, new java.util.Random(pos.toLong() * 7919));
+        Heightmap.primeHeightmaps(chunk, Set.of(RuinPlan.HEIGHTMAP_TYPES));
+        return chunk;
+    }
+
+    private static void house(LevelChunk chunk, int g, int row, java.util.Random r) {
+        int x0 = row == -1 ? 1 : 0, x1 = row == 1 ? 14 : 15, z0 = r.nextInt(4) == 0 ? 2 : 0, z1 = 15, floors = 3 + r.nextInt(5) + (r.nextInt(6) == 0 ? 4 : 0), high = 4, top = g + floors * high;
+        if (Math.abs(row) == 1) { x0 = row == 1 ? 0 : 2; x1 = row == 1 ? 13 : 15; }
+        BlockState wall = WALLS[r.nextInt(WALLS.length)], trim = TRIM[r.nextInt(TRIM.length)], floor = r.nextBoolean() ? Blocks.OAK_PLANKS.defaultBlockState() : Blocks.SMOOTH_STONE.defaultBlockState();
+        boolean gable = r.nextInt(3) != 0;
+        for (int y = g + 1; y <= top; y++) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            boolean ex = x == x0 || x == x1, ez = z == z0 || z == z1;
+            int h = (y - g) % high;
+            BlockState s = null;
+            if (h == 0) s = ex || ez ? trim : floor;
+            else if (ex || ez) {
+                int along = ex ? z : x;
+                boolean corner = ex && ez;
+                s = wall;
+                if (!corner && h != 1 && along % 4 >= 2) s = pane(ex);
+                if (!corner && y == g + 1 && ex && along % 8 == 6) s = null;
+            } else if (z == (z0 + z1) / 2 && x % 5 != 2 || x == (x0 + x1) / 2 && z % 6 != 2) s = Blocks.WHITE_TERRACOTTA.defaultBlockState();
+            if (s != null) set(chunk, x, y, z, s);
+        }
+        if (gable) {
+            BlockState tile = (r.nextBoolean() ? Blocks.BRICK_STAIRS : Blocks.DEEPSLATE_TILE_STAIRS).defaultBlockState(), ridge = tile.is(Blocks.BRICK_STAIRS) ? Blocks.BRICKS.defaultBlockState() : Blocks.DEEPSLATE_TILES.defaultBlockState();
+            for (int n = 0; x0 + n <= x1 - n; n++) for (int z = z0; z <= z1; z++) {
+                int y = top + 1 + n;
+                boolean last = x0 + n + 1 > x1 - n - 1;
+                set(chunk, x0 + n, y, z, last ? ridge : tile.setValue(StairBlock.FACING, net.minecraft.core.Direction.EAST));
+                set(chunk, x1 - n, y, z, last ? ridge : tile.setValue(StairBlock.FACING, net.minecraft.core.Direction.WEST));
+                if (z == z0 || z == z1) for (int x = x0 + n + 1; x < x1 - n; x++) set(chunk, x, y, z, wall);
+            }
+        } else {
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) if (x == x0 || x == x1 || z == z0 || z == z1) set(chunk, x, top + 1, z, trim);
+        }
+    }
+
+    private static BlockState pane(boolean alongZ) {
+        BlockState s = Blocks.GLASS_PANE.defaultBlockState();
+        return alongZ ? s.setValue(IronBarsBlock.NORTH, true).setValue(IronBarsBlock.SOUTH, true) : s.setValue(IronBarsBlock.EAST, true).setValue(IronBarsBlock.WEST, true);
+    }
+
+    @Override
+    public void run(Command c, Sandbox box) {
+        switch (c.verb()) {
+            case "street" -> {
+                int n = (int) c.number(0, 70), rows = (int) c.number(1, 2), wide = (int) c.number(2, 1);
+                eye = new ChunkPos(eye.x + 400, 0);
+                ChunkPos at = eye;
+                box.onServer(server -> {
+                    ServerLevel level = server.overworld();
+                    var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+                    for (int z = -n - 12; z <= 16; z++) for (int x = -18; x <= 18; x++) {
+                        ChunkPos pos = new ChunkPos(at.x + x, z);
+                        boolean houses = Math.abs(x) <= rows + wide && z >= -n && z <= 3;
+                        int row = Math.abs(x) <= wide ? 0 : x - Integer.signum(x) * wide;
+                        LevelChunk chunk = chunk(level, pos, row, x, wide, houses);
+                        ua.zentix.incoming.util.RegionFiles.write(level, pos, ChunkSerializer.write(level, chunk));
+                        // the far picture learns of it as from a server that shares it
+                        var copy = new ProtoChunk(pos, UpgradeData.EMPTY, chunk.getSections(), new ProtoChunkTicks<>(), new ProtoChunkTicks<>(), level, biomes, null);
+                        var packet = new S2C.VoxyChunk(level.dimension().location(), pos.x, pos.z, LodSections.ofCopy(copy, true));
+                        for (ServerPlayer p : level.players()) PacketDistributor.sendToPlayer(p, packet);
+                    }
+                    if (level.getChunkSource().chunkMap.chunkScanner() instanceof net.minecraft.world.level.chunk.storage.IOWorker io) io.synchronize(true).join();
+                    Incoming.LOG.info("STREET written at chunk {}", at);
+                    Sandbox.console(server, "tp @a " + (at.getMinBlockX() + 9.5) + " 65 " + at.getMiddleBlockZ() + " 180 -4");
+                });
+            }
+            case "wave" -> ua.zentix.incoming.IncomingConfig.SERVER.nukeWaveSpeed.set(c.number(0, .35));
+            case "streetlaunch" -> {
+                double kt = c.number(0, 15), far = c.number(1, 1000);
+                int flight = (int) c.number(2, 90) * 20;
+                ChunkPos at = eye;
+                box.onServer(server -> Incoming.LOG.info("STREET launched {}", NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, flight)));
+            }
+            case "streetburst" -> {
+                // the effect begins when the missile sent before goes off
+                var known = new java.util.HashSet<Integer>();
+                for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) known.add(a.d.id());
+                double kt = c.number(0, 15), far = c.number(1, 1000);
+                int flight = (int) c.number(2, 60) * 20;
+                ChunkPos at = eye;
+                WaveFalls.labClock = null;
+                ua.zentix.incoming.client.nuclear.ClientNuclear.filmed = true;
+                box.onServer(server -> { if (flight == 0) NuclearStrikes.detonateNow(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), kt, false, null); else NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, flight); });
+                box.await(() -> {
+                    for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) if (!known.contains(a.d.id())) {
+                        box.begin(box.tick() - (int) Math.round(a.airTicks(1)));
+                        return;
+                    }
+                });
+            }
+            case "falls" -> {
+                switch (c.args().isEmpty() ? "info" : c.args().getFirst()) {
+                    case "keep" -> WaveFalls.keep = true;
+                    case "now" -> WaveFalls.labClock = null;
+                    case "change" -> WaveFalls.changeAll();
+                    case "drop" -> WaveFalls.keep = false;
+                    // what Voxy holds along a row of houses: chunk, height of the roof
+                    case "voxy" -> {
+                        var mc = Minecraft.getInstance();
+                        Object voxy = ua.zentix.incoming.client.map.VoxyCells.engine(mc.level);
+                        ChunkPos at = eye;
+                        Thread.ofPlatform().start(() -> {
+                            var cells = ua.zentix.incoming.client.map.VoxyCells.of(voxy, 0);
+                            StringBuilder b = new StringBuilder();
+                            for (int z = 0; z > -276; z -= 6) {
+                                int most = 0;
+                                for (int x = -80; x < 80; x += 5) {
+                                    int y = 120;
+                                    while (y > most && cells.state((at.x << 4) + x, y, z << 4 | 8).isAir()) y--;
+                                    most = Math.max(most, y);
+                                }
+                                b.append(z).append(':').append(most).append(' ');
+                            }
+                            Incoming.LOG.info("STREET voxy {}", b);
+                        });
+                    }
+                    // with what stands behind other things, or without again
+                    case "all" -> ua.zentix.destruction.client.sweep.Sweep.all ^= true;
+                    case "reload" -> WaveFalls.sweeps().forEach(s -> s.anew = true);
+                    default -> WaveFalls.sweeps().forEach(s -> Incoming.LOG.info("STREET {}; drawn {}; {}", s, s.drawn(), s.hidden()));
+                }
+            }
+            default -> {
+                double from = c.number(0, 0), pace = c.number(1, 1);
+                WaveFalls.sweeps().forEach(s -> s.anew = true);
+                WaveFalls.labClock = () -> from + pace * Math.max(0, box.age(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)));
+                box.begin();
+            }
+        }
+    }
+}
