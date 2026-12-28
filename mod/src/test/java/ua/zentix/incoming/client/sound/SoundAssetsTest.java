@@ -195,6 +195,49 @@ class SoundAssetsTest {
         }
     }
 
+    /**
+     * After the hit a blast only sinks, in every band: one charge gives one wave, and what follows is the land giving it back. The recording of a mine
+     * going off row after row held 20-40 Hz above its own hit for four seconds, seven for a 250 kg charge, which plays it slower.
+     */
+    @Test
+    void aBlastSinksAfterItsHit() throws IOException {
+        // dB a second from the hit, asked two seconds after it; the slowest recording of one charge sinks by 2.9
+        double slowest = 2;
+        int[][] bands = {{20, 80}, {80, 160}, {160, 1000}};
+        JsonObject json = JsonParser.parseReader(new InputStreamReader(open("/assets/zentix_effects/sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        for (String p : List.of("explosion.mid", "explosion.far", "explosion.low")) {
+            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
+                String name = s.getAsJsonObject().get("name").getAsString();
+                float[][] pcm = new float[1][];
+                int rate = Envelope.read(open("/assets/zentix_effects/sounds/" + name.substring("zentix_effects:".length()) + ".ogg"), pcm);
+                // sixteen samples in one: nothing above 1 kHz is asked
+                float[] x = new float[pcm[0].length / 16];
+                for (int i = 0; i < x.length * 16; i++) x[i / 16] += pcm[0][i] / 16;
+                rate /= 16;
+                int half = rate / 2, windows = x.length / half, size = Integer.highestOneBit(2 * half - 1);
+                double[][] level = new double[windows][bands.length];
+                for (int w = 0; w < windows; w++) {
+                    double[] re = new double[size], im = new double[size];
+                    for (int i = 0; i < half; i++) re[i] = x[w * half + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / half));
+                    EchoMix.fft(re, im, false);
+                    for (int b = 0; b < bands.length; b++) {
+                        double e = 0;
+                        for (int i = bands[b][0] * size / rate; i < bands[b][1] * size / rate; i++) e += re[i] * re[i] + im[i] * im[i];
+                        level[w][b] = 10 * Math.log10(e + 1e-15);
+                    }
+                }
+                for (int b = 0; b < bands.length; b++) {
+                    double hit = Math.max(level[0][b], level[1][b]);
+                    for (int w = 4; w < windows; w++) {
+                        double t = w * 0.5, sunk = hit - level[w][b];
+                        assertTrue(sunk >= slowest * t, String.format(java.util.Locale.ROOT, "%s: %d-%d Hz %.1f s after the hit only %.1f dB below it",
+                                name, bands[b][0], bands[b][1], t, sunk));
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     void everyEventHasMonoFiles() throws IOException {
         JsonObject json = JsonParser.parseReader(new InputStreamReader(open(ASSETS + "sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
