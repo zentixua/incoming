@@ -25,6 +25,8 @@ uniform int BYBRICK;                        // where the bricks' own lists stand
 uniform int BIRTH;                          // a new brick takes the parent's
 const float TEAR = 3.;                      // 1/s, the fastest shear a lump follows whole
 const vec2 TORN = vec2(1.15, 1.6);           // presentation: squares of the axes over a ball's, where lumps begin to look drawn out and where none is shown: 1.5 and 2 to 1
+const float LEAD = 1.6;                      // s, half the life of a phase of the first pair (MatterPicture.LONG)
+uniform int GREAT;                          // a great burst is about
 const float LATE = .25;                     // s in which a lump comes back to the way of its bulk
 uniform ivec2 AGAIN;                        // of each pair the phase that begins again with this step, 1 or 2; 0: none
 uniform vec2 PIECE;                         // of the noise, on which it does
@@ -90,6 +92,13 @@ void main() {
     // the bulk's way, eight cells wide: jets and rings are not in it
     int a = bi; vec3 x = c; for (int i = 0; i < 3 && br[a].par >= 0; i++) { x = upf(a, x); a = br[a].par; }
     vec3 bulk = velAt(U, a, x) * DT;
+    // presentation: air that flows back to the fire is drawn out towards it, and in a phase's life the dust's lumps with it, into combed fur. So a phase begins as far drawn together as half a life will draw it out: old
+    // and new ones are off by half as much, and in the middle of its life a lump is round
+    vec3 lead = vec3(0);
+    if (GREAT > 0 && AGAIN.x > 0) for (int k = 0; k < WAVES; k++) {
+        vec2 q = here.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z || WAGE[k].y < course(k, r).x) continue;
+        int n; ground(k, q, n); lead.xz = bulk.xz / DT * LEAD * (1. - smoothstep(200., 500., here.y - LOW)); break;
+    }
     // the phases
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
@@ -108,8 +117,8 @@ void main() {
     bool there = locate(b, p); if (there) deep(b, p); v = go;
     // presentation: a lump goes with its gas and all the while comes back to the bulk's way, so an eddy moves it and never pulls it into hair, and nothing has to begin again for that
     vec3 back = r2.xyz * (1. - exp(-DT / LATE)); r2.xyz -= back + v - bulk;
-    r0.xyz = AGAIN.x == 1 ? lifeSeed(PIECE.x) + r2.xyz : r0.xyz - v - back;
-    r1.xyz = AGAIN.x == 2 ? lifeSeed(PIECE.x) + r2.xyz : r1.xyz - v - back;
+    r0.xyz = AGAIN.x == 1 ? lifeSeed(PIECE.x) + r2.xyz + lead : r0.xyz - v - back;
+    r1.xyz = AGAIN.x == 2 ? lifeSeed(PIECE.x) + r2.xyz + lead : r1.xyz - v - back;
     q0.xyz = AGAIN.y == 1 ? lifeSeed(PIECE.y) + r2.xyz : q0.xyz - v - back;
     q1.xyz = AGAIN.y == 2 ? lifeSeed(PIECE.y) + r2.xyz : q1.xyz - v - back;
     if (AGAIN.x > 0) out_[AGAIN.x - 1] = 0.;

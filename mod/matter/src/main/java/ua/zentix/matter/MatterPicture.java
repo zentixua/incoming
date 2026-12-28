@@ -324,7 +324,7 @@ public final class MatterPicture {
 
     /** Moves what the gas carries for the picture; called by the engine at the end of a part {@code dt} of a step of {@code whole} seconds. */
     void carry(float dt, float whole, Waves waves) {
-        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
+        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("GREAT", e.great() ? 1 : 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
         int[] first = new int[2], piece = new int[2];
         for (int i = 0; i < 2; i++) {
             Turns t = pairs[i].turns; int was = t.ended, phase = (was + 1) % 2; piece[i] = (was + 1) / 2 + (was % 2 == 0 ? 7 : 0) + 3 * i;
@@ -452,7 +452,7 @@ public final class MatterPicture {
 
     private void prepareLight(int n) {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
-        look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
+        look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
         e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
         light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
         GL20C.glUniform2f(light.at("LIFE"), pairs[0].turns.ended, (float) pairs[0].turns.second());

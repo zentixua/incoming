@@ -59,13 +59,28 @@ vec4 before(vec2 uv, float g, float e, vec4 c) {
 // The part before the face of a cloud that is not the engine's, with the engine's own gas inside it, as the rays round there had it when they came to the face. The front volume cannot say: a slice of it is a
 // third of its distance deep and sixteen pixels wide, and the gas inside showed on the face, cut square at its bricks; and it knows no fire: smoke before a ball that hides all changed its strength at
 // the edge of the fire within, a disc in a disc. Of many rays, for each tells one mean of all it met, and by its own the edge of dust before a white ball was grain.
-vec4 beforeFace(vec2 uv, float g, float e, vec4 c) {
-    vec2 at = uv * vec2(textureSize(PIC, 0)) - .5; vec4 s = vec4(0); float sum = 0.; ivec2 m = ivec2(floor(at + .5));
-    for (int k = 0; k < 49; k++) {
-        ivec2 p = m + ivec2(k % 7 - 3, k / 7 - 3); if (any(lessThan(p, PARTS.xy)) || any(greaterThanEqual(p, PARTS.zw)) || !rayed(p)) continue;
-        vec4 v = imageLoad(PARTED, p + ivec2(imageSize(PARTED).x / 3 * 2, 0)); if (!(v.x >= 0.) || !(v.y >= 0.)) continue;
-        vec2 o = vec2(p) - at; float w = exp(-.25 * dot(o, o)); s += w * vec4(v.yzw, log(max(v.x, 1e-3))); sum += w;
+// Forty-nine rays a pixel, and the pixels of a group ask for nearly the same ones: it fetches each once, adds them up along the rows for each of its columns, and a pixel adds up the seven sums of its column. One by one they
+// cost more than all the rest of this pass.
+const int BESIDE = 11;                                       // half pixels that eight pixels ask for: four apart and three to each side
+shared vec4 met[BESIDE * BESIDE], rows[8 * BESIDE]; shared float weighed[8 * BESIDE]; shared uint asked;
+vec2 halfPlace(vec2 q) { return (min(q, PIX.xy - 1.) + .5) / PIX.xy * vec2(textureSize(PIC, 0)) - .5; }
+void gather(ivec2 first) {                                   // all of a group together
+    ivec2 low = ivec2(floor(halfPlace(vec2(first)) + .5)) - 3; int me = int(gl_LocalInvocationIndex), beyond = imageSize(PARTED).x / 3 * 2;
+    for (int k = me; k < BESIDE * BESIDE; k += 64) {
+        ivec2 p = low + ivec2(k % BESIDE, k / BESIDE); vec4 v = vec4(-1); if (all(greaterThanEqual(p, PARTS.xy)) && all(lessThan(p, PARTS.zw)) && rayed(p)) v = imageLoad(PARTED, p + ivec2(beyond, 0));
+        met[k] = v.x >= 0. && v.y >= 0. ? vec4(v.yzw, log(max(v.x, 1e-3))) : vec4(-1);      // light below zero: no such ray
     }
+    barrier();
+    for (int k = me; k < 8 * BESIDE; k += 64) {
+        float at = halfPlace(vec2(first + ivec2(k & 7, 0))).x; int m = int(floor(at + .5)) - 3; vec4 s = vec4(0); float sum = 0.;
+        for (int i = m; i < m + 7; i++) { vec4 v = met[(k >> 3) * BESIDE + i - low.x]; float o = float(i) - at, w = v.x < 0. ? 0. : exp(-.25 * o * o); s += w * v; sum += w; }
+        rows[k] = s; weighed[k] = sum;
+    }
+    barrier();
+}
+vec4 beforeFace(vec2 uv, ivec2 first, float g, float e, vec4 c) {
+    int x = int(gl_LocalInvocationID.x), low = int(floor(halfPlace(vec2(first)).y + .5)) - 3; float at = halfPlace(vec2(first + ivec2(gl_LocalInvocationID.xy))).y; int m = int(floor(at + .5)) - 3; vec4 s = vec4(0); float sum = 0.;
+    for (int i = m; i < m + 7; i++) { int k = (i - low) * 8 + x; float o = float(i) - at, w = exp(-.25 * o * o); s += w * rows[k]; sum += w * weighed[k]; }
     if (sum < 1e-4) return before(uv, g, e, c);
     s /= sum; float left = exp(s.a); return vec4(s.rgb, max(c.a, left * smoothstep(ENDS, .06, left)));      // a ray stops at so little (march.csh)
 }
@@ -120,7 +135,7 @@ const float ROOF = .5;                                       // presentation: of
 uniform float LOWER;                                        // the height of a tall tree; 0 but in a great burst
 uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can show matter: first, one past the last; first pixel of the dispatch
 void main() {
-    ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM; if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, first = ivec2(gl_WorkGroupID.xy) * 8 + FROM; bool beyond = any(greaterThanEqual(vec2(q), PIX.xy)); q = min(q, ivec2(PIX.xy) - 1);      // a group goes on together: gather
     ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
     vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(q >> 1) & NEAR) != 0u; if (matter) c = vec4(0);
     if (matter) for (int k = 0; k < 4; k++) {
@@ -150,10 +165,13 @@ void main() {
     // whole matter's cover, would shine.
     vec3 others = vec3(0); float veil = 1., stands = 1e9, clouds = 0.; bool parted = false; vec3 own = c.rgb; if (MODE.y == 0) own = shownLight(c.rgb, 1. - c.a);
     if (MODE.z == 1) {
-        vec4 x = textureLod(AMONG, uv, 0.);
-        if (x.a >= 0. && x.a < .998) {
-            stands = face(d); veil = x.a; haze *= x.a;
-            vec4 a = beforeFace(uv, min(stands, e), e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+        vec4 x = textureLod(AMONG, uv, 0.); bool there = x.a >= 0. && x.a < .998; if (there) stands = face(d);
+        // the rays round are asked only where matter may stand on both sides of the face: the mist round a great ball takes half the screen
+        bool asks = there && c.a < .999 && e > stands;
+        if (gl_LocalInvocationIndex == 0u) asked = 0u; barrier(); if (asks) atomicOr(asked, 1u); barrier(); if (asked != 0u) gather(first);
+        if (there) {
+            veil = x.a; haze *= x.a;
+            vec4 a = c; if (asks) a = beforeFace(uv, first, stands, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             // Matter that shines white is seen through such a cloud wherever its face is, and no darker than it is alone: the front volume knows no fire, and divided by it a burning ball stood
             // grey while the cloud before it gave way. A cloud that still lets nothing through hides it: white patches with the edge of this test stood on a whole ball. Over white is what is white hot (march.csh: HOTTER) and thin dust against the sun
             float blaze = smoothstep(0., .4, x.a) * smoothstep(1., 1.3, c.r / max(1. - c.a, 1e-3)) * (1. - c.a); vec3 whole = own;
@@ -171,6 +189,7 @@ void main() {
             haze *= x.a;
             vec4 a = before(uv, g, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             own = a.rgb + x.a * (own - a.rgb); clouds *= x.a; others = x.a * others + x.rgb * (a.a - c.a); parted = true;
+            others += x.rgb * c.a * (1. - pow(kept, .4545454) * (1. - haze));      // the shadow lies on the ground behind, not on the pane
         }
     }
     if (parted) { if (MODE.y == 1) c.rgb = own; else { c.rgb = vec3(0); others += own; } }
@@ -179,5 +198,6 @@ void main() {
         o += c.rgb * mix(1., (1. - exp(-(top - .7) / .3) * .3) / max(top, 1e-4), step(.7, top));                // a shoulder on the brightest channel keeps the colour
         c.rgb = pow(min(o, 1.), vec3(1. / 2.2));
     }
+    if (beyond) return;
     imageStore(O, q, c); imageStore(OX, q, vec4(others, clouds)); imageStore(OS, q, vec4(pow(kept, .4545454) * (1. - haze), shownLight(fine * haze, haze)));
 }
