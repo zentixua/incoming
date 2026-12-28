@@ -49,6 +49,18 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   Works in the cloud and on the laptop's card, Photon and Voxy included. On the card take first, stop the game, then ask (both do not fit its memory);
   a city at 1920x1080: up to 0.8 GB a frame, 30-50 s an answer. On the CPU an answer takes minutes: a small window (`--size 640x360`).
   More (steps of a compute shader): RenderDoc's Python API, `run`.
+- **A costly pass, before it is made faster:** ask the card what holds it (Nsight's GPU Trace, the laptop only; the passes of the matter engine have names).
+  ```sh
+  export INCOMING_JAVA_WRAP="$(tools/nsight.sh wrap)" INCOMING_CLIENT_JVM=-Dmatter.names=true   # before the start of dev_client.sh
+  tools/dev_client.sh cmd 'tick freeze'      # at the second in question: take twice, traces of a frozen frame differ by up to 10 %
+  tools/nsight.sh take <new folder>          # 5 s; `show <folder>` prints the table again
+  ```
+  A frozen world draws but does not step: the passes of a step need a take of the running one.
+  In % of the most the card can do: `shader` (`alu` its arithmetic) high: too much to compute; `vram` or `L2` high: memory, smaller textures or fewer reads;
+  `threads` high and `shader` low: threads wait, `tex`, `L2` and `vram` say for what; `regs` near 100: too many values kept, no more threads fit; `empty` high with
+  `regs` low: too little work at once, short runs with waits between them or a few long rays at the end. Fix that one, then compare the pass's time by
+  `-Dmatter.passes=true` (there the second `march` is `front`). Its ms compare only with each other, and only uncapped: under a frame cap the card slows down.
+  All 153 measures: `BASE_UNLOCKED/*.xls` (tab-separated text). No network either, as under RenderDoc.
 - More work or slower work on a thread: `perf stat --per-thread -e instructions:u,cycles:u` joined with the frame log.
 - A cloud that pops or vanishes: `tools/dev_client.sh smoke on`, against the source's law. AMD's compiler: `tools/amd_shader_check.py`.
 - Traps: Dynamic FPS caps at 15 after 300 s idle; `nukeDiag` costs 170-190 ms/s as the wave arrives; in single player the server shares the client's CPU.
