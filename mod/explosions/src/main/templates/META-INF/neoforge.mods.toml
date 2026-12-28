@@ -75,3 +75,12 @@ reason = "it remakes explosions too, keep one of the two"
 versionRange = ""
 ordering = "NONE"
 side = "BOTH"
+
+# Land protection is asked by the explosion event of the game: a mod that acts on every such event acts on every question too.
+[[dependencies.${mod_id}]]
+modId = "shrapnelexplosionsmod"
+type = "discouraged"
+reason = "it answers every question to land protection as if a block had exploded, keep one of the two"
+versionRange = ""
+ordering = "NONE"
+side = "BOTH"
