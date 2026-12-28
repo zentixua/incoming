@@ -11,7 +11,7 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed-136, jet Shah
   into the ground toward it as far as its speed and the rock allow). With spread, the salvo lands on the ground around the point, unless at launch the point is in
   the air over a loaded place.
   from is the launch site (rack weapons set up a launcher there until incoming clear; the ICBM boosts there; B-2 approaches from that side), via is up to 5 waypoints in order (drone,
-  shahed_238, missile, kh_101, loiter, bunker). A single projectile is count 1, spread 0.
+  shahed_238, missile (the Tomahawk), kh_101, loiter, bunker). A single projectile is count 1, spread 0.
 - Nuclear strike: «incoming nuke [at x y z] [kt [air|ground]] [from x z]» launches an ICBM; from selects its ground pad (operator only; no via); «incoming nuke now [at x y z]
   [kt [air|ground]]» detonates immediately (operator only). Without kt, use nuclear.default_yield (15 kt by default);
   without a burst mode, use ground (surface contact, crater and fallout). Explicit «15 air» selects the existing
