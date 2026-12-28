@@ -89,17 +89,21 @@ public final class SceneDepth {
     private static final Vector4f CLOUD_UP = new Vector4f(), CLOUD_AT = new Vector4f();
     /** Height of the game's clouds, blocks; the margin is the depth's error far away. */
     private static final float CLOUD = 4, CLOUD_ERROR = 2;
+    /** Share of the fog's band from where the land has the sky's colour: four fifths of it ({@code smoothstep}). */
+    private static final float LAND = .71f;
 
     /**
      * For the next {@link #update}: past the middle of the fog's band the game's clouds have the sky's colour, and nothing is hidden behind them. Said by who knows
-     * the fog that the clouds were drawn in; not where a shader pack draws them.
+     * the fog that the clouds were drawn in; not where a shader pack draws them. So it is with the last of the land, where the fog only closes the edge of the drawn world: unseen it cut the foot off the smoke
+     * that stands beyond, and clean sky lay between that smoke and the land.
      *
      * @param bottom height of the clouds over the eye, blocks; NaN: the dimension has none
      */
     public static void clouds(Matrix4f view, float bottom, float fogStart, float fogEnd, boolean cylinder) {
-        if (Float.isNaN(bottom) || fogEnd <= fogStart || ShaderPack.on()) { CLOUD_UP.zero(); return; }
+        boolean none = Float.isNaN(bottom), edge = fogStart >= .5f * Minecraft.getInstance().gameRenderer.getRenderDistance();
+        if (none && !edge || fogEnd <= fogStart || ShaderPack.on()) { CLOUD_UP.zero(); return; }
         CLOUD_UP.set(view.m10(), view.m11(), view.m12(), .5f * (fogStart + fogEnd));
-        CLOUD_AT.set(bottom - CLOUD_ERROR, bottom + CLOUD + CLOUD_ERROR, cylinder ? 1 : 0, 0);
+        CLOUD_AT.set(none ? 1e9f : bottom - CLOUD_ERROR, none ? -1e9f : bottom + CLOUD + CLOUD_ERROR, cylinder ? 1 : 0, edge ? fogStart + LAND * (fogEnd - fogStart) : 0);
     }
 
     /**

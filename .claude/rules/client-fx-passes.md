@@ -69,7 +69,7 @@ layer call the same three stages; only the player's own view captures.
 - Cut and rectangle textures upload through an unpack buffer with new storage (from client memory: 14–18 ms a frame,
   `HalfPassUploadTest`, layer line `uploads`).
 - The game's clouds write their depth but are see-through: `SeeThrough.clouds`, round their draw, makes them such a surface, or a cloud shows the land behind it clean of
-  dust. Past the fog they have the sky's colour, and `SceneDepth.clouds`, called before `update`, makes such pixels sky. Neither under a shader pack; the first not with
+  dust. Past the fog they have the sky's colour, and `SceneDepth.clouds`, called before `update`, makes such pixels sky; the last of the land too, where the fog only closes the edge of the world. Whatever is drawn there without the fog must come after `update`, as our far models do. Neither under a shader pack; the first not with
   Fabulous graphics either, which draw them into a target of their own. The dev client films with clouds off: check them by hand (`options.txt`, `renderClouds`).
 
 ## Water decal (`WaterDecal`, `fx_water`: a nuclear wave's dark ring)
