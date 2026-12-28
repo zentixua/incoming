@@ -27,7 +27,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   does not do it by itself, so the motion its law gives it is that of a lobed body (`force.csh` `lobe`, `MatterEngine.lobes`: from one radius of rise to two and a half), turned another way in
   each cloud. Smooth, it was one dome under even knobs, "cotton wool", whatever the light.
   The lobes are of unequal strength (`UNEVEN`), so both sides are not alike, and push the smoke out where they stand and in at the creases (`BULGES`). Over its top the creases are shallow: where one fell there a cap was split in two.
-  Under it air is drawn in from behind to the axis and up into it (`DRAWS`, `drawn`; Turner 1957), and takes back the smoke that the cap lost: without it that smoke made a trunk of the stem. As much goes up as comes in: when more came in, the rest fell, struck the ground at 80 m/s and swept the dust of the foot into mounds that hid the stem.
+  Under it air is drawn in from behind to the axis, up into it and out to the sides within it (`DRAWS`, `drawn`; Turner 1957), and takes back the smoke that the cap lost: without it that smoke made a trunk of the stem. That flow has no source at any height: what comes in without going on falls, strikes the ground at 80 m/s and sweeps the dust of the foot into mounds that hide the stem.
   Look at it from a player's place too (`dist=1900 stand=80`): from ten kilometres the cells are others, and so is the form. The cells of a rising body that cross its edge
   change size one after another along a slant (`MatterEngine.sweep`), or the whole outline jumped in one frame.
 - For the first second its gas and soil are given within the ball, which starts at the burst's height (`Mushroom.inside`, `Rise.high`): what stood out over it was a black ring round the fire.
@@ -65,7 +65,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 - The core inside the rolled cap lights the cloud from within; what leaves the cloud is the light of its skin (`Mushroom.shine`, `Matter.Glow`: the share kept). Lit by the core itself, far dust at night was brighter at 9 s than the cloud, for
   the eye adapts to the skin's light.
 - Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin, the stem's included, is burnt brown beside its fire while the cap is a
-  ball, as on film of Fizeau, and slowly pale from the roll-up on (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): once the fire is out it is dark smoke grey (`ASH`), what hangs under the cap redder with soil (`march.csh`, `UNDER`), then pale (`SLATE`), its lit side twice as light as the shaded one at 21 s. No wider than the cap, or other smoke beside it is burnt too; over water it is white.
+  ball, as on film of Fizeau, and slowly pale from the roll-up on (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): once the fire is out it is dark smoke grey (`ASH`), then pale (`SLATE`), its lit side twice as light as the shaded one at 21 s. No wider than the cap, or other smoke beside it is burnt too; over water it is white.
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
 - `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil

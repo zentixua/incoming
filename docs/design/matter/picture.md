@@ -57,6 +57,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
   neighbour's claim made them again a step after they went, forty at a time. One that is asked for stays while matter beside is about to enter it (`Brick.leaves`).
 - Fire light on matter above a quarter of white is held back (`light.csh` `FIRELIT`) and shaded by the billows' folds: cut at white, a
   cloud at night was one flat orange, brighter than its fire.
+  A great burst lights two things: its own smoke, from within, by that law; and the dust and smoke beyond it, by the light that leaves the cloud, as a wall there is lit
+  (`beyond`), of which what the matter gives back is held back, and less (`BALLLIT`). By one law for both either the dust stood black before the ball or the cap was one flat orange.
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
   of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
 - `w` of the way apart from the bulk's is how broken the matter is: made by shear and wherever a source or a wave gives matter (over a disc or a ring it fades, up to half its radius high and in its outer third: ended at one height, a burning town drew a straight line through its cloud),

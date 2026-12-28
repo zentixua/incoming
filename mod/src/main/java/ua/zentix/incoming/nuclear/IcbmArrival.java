@@ -66,6 +66,14 @@ public record IcbmArrival(int strikeId, long start, long end, Detonation geometr
         return geometry.burst().add(velocity.scale(tick - end));
     }
 
+    /**
+     * Emission tick of the newest wake left at {@code tick}: the head's own, and after the burst that of the first point its shock has not reached. The shock tears the wake; left whole it stood in the fireball
+     * as a bright thin line once the eye got used to the light.
+     */
+    public double newest(double tick) {
+        return tick < end ? tick : end - geometry.frontRadius(tick - end) / Math.max(velocity.length(), 1e-9);
+    }
+
     /** presentation: continuous luminous onset, without a fully formed trail on the first frame. */
     public double light(double emitted) {
         double u = Math.clamp((emitted - start) / Math.min(20.0, Math.max(1, end - start)), 0, 1);

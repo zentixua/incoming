@@ -189,6 +189,7 @@ void main() {
             haze *= x.a;
             vec4 a = before(uv, g, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             own = a.rgb + x.a * (own - a.rgb); clouds *= x.a; others = x.a * others + x.rgb * (a.a - c.a); parted = true;
+            others += x.rgb * c.a * (1. - pow(kept, .4545454) * (1. - haze));      // the shadow lies on the ground behind, not on the pane
         }
     }
     if (parted) { if (MODE.y == 1) c.rgb = own; else { c.rgb = vec3(0); others += own; } }

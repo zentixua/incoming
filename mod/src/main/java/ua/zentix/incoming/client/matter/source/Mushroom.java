@@ -159,7 +159,7 @@ public final class Mushroom {
     /** presentation: what the skin of a young cap leaves of the light, soot and burnt soil among its brown gas: on film of Grable rust brown beside the fire, all but black at 8 s. */
     private static final float[] BURNT = {.3f, .21f, .165f};
     /** presentation: and once its fire is out, from ASHES to ASHEN of the roll-up: smoke, dark and grey, no longer brown (by film of Fizeau at 16 and 20 s, the cap's sunlit side 76 90 117 and 79 88 109 of 255; with {@link #BURNT} till then ours
-     * was 80 78 87 and 101 93 95). What hangs under the cap stays the soil's, redder ({@code march.csh}, {@code UNDER}). */
+     * was 80 78 87 and 101 93 95). */
     private static final float[] ASH = {.42f, .42f, .46f};
     private static final double ASHES = .6, ASHEN = 1.1;
     /** presentation: and what a grown cap's, the soot spread thin among its dust: grey, darker than the sunlit soil at its foot and less yellow (est., by film of Fizeau at 21 to 30 s, beside the dust in the same frame). */
