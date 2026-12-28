@@ -272,7 +272,7 @@ public final class IncomingClient {
         ua.zentix.incoming.client.fx.FireSmoke.tick(mc.level, runs);
         // particles tick after the world, like the vanilla engine
         if (runs) {
-            ua.zentix.incoming.client.fx.Flares.tick(mc.level);
+            ua.zentix.incoming.client.far.FarFlares.tick();
             FxPool.INSTANCE.tick(mc.level);
             Fragments.tick();
             Effects.tick();

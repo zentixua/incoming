@@ -23,7 +23,7 @@ paths:
 - Fuze at closest approach of both tick segments (still closing: wait a tick) within `fuse` + target half-length =
   target down, no dice roll. Kill shares: `InterceptShareTest`, `docs/guide/defense.md`.
 - Decoys (`WeaponSpec.Decoys`, Kh-101; not physical): while the target drops flares, an interceptor within `lure` goes for one (`StrikeProjectile.lures`, once per
-  `fooled`, saved), the target is free for the next shot at once; end `DECOYED`. The client draws the flares from the track alone (`client/fx/Flares`).
+  `fooled`, saved), the target is free for the next shot at once; end `DECOYED`. The client draws the flares from the track alone (`client/far/FarFlares`).
   `SamCruiseGameTests.kh101FoolsTheFirstInterceptor`.
 - `Radar`, `FireControl`, `AirAlert`, `Interceptor` are kept reusable by a future portable SAM.
 - `DefenseWorld` (non-persistent) ticks in `LevelTickEvent.Post` after `StrikeWorld`, so targets have already moved.
