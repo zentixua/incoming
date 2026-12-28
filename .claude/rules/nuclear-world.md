@@ -119,8 +119,11 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   heightmaps (editor maps) are primed from blocks (`DiskShots.Read.primed`, `Read.cost`). Disk planning continues after
   detonation on half the pool.
 - Chunks leave memory in flight (a player walks off, an earlier strike's settlement lets go). What a cursor passed as "in memory"
-  is then read from disk (`far`: the window at the cursor; `Prep.left`: what the near preparation gave up); without that one
-  chunk stopped every later disk plan and its read-ahead held the memory cap (`PrepUnloadGameTests`).
+  is then read from disk (`far`: the window at the cursor; `Prep.left`: what the near preparation gave up or lost, in its place of the wave's
+  order); without that one chunk stopped every later disk plan and its read-ahead held the memory cap (`PrepUnloadGameTests`).
+- A chunk not whole on disk (`Prep.unreadable`) gets another read, and the windows skipped for it another turn, only when it is loaded or saved
+  whole (`Prep.arrived`), never by time. A snapshot no plan will read is not kept; the window whose turn has come is pinned against
+  `trimShots` (`Prep.await`): `PrepFarGameTests`, batches `nuke_prep_far_.*`.
 - One area, one preparation; a prepared detonation takes preparation's location, ground and visibility
   (`NuclearPrep.planned`; changing weather would seam the trace). Plan memory capped at `PLANS_CAP`; front LOD copies
   (`FrontLods`, `dh.md`) use the rest.
