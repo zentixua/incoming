@@ -22,16 +22,17 @@ vec3 conf(ivec3 q) {
 // Air in and round a cloud that rises as one ring: Hill's vortex inside, what flows round a ball outside. xyz: m/s beside the air it is in, w: its share.
 const float EGG = .18;                      // a rising round cloud is narrower above its middle by this share of its radius and wider under it (est., by film)
 // A ring that rises comes apart into lobes with creases between them (Widnall 1974); in cells this large the air does not do it by itself, and the cap was a smooth dome under even knobs.
-const int LOBES = 16; const float LOBED = .12;       // over the ball, none on its axis, or the crown is a point as an onion's; and how far they stand out and the creases go in, of its radius (est., by film of Fizeau: at .24 a cap was split in two where its creases fell so; over its top the creases are shallow, it is always round there)
+const int LOBES = 12; const float LOBED = .2;       // over the ball, none on its axis, or the crown is a point as an onion's; and how far they stand out and the creases go in, of its radius (est., by film of Fizeau: at .24 a cap was split in two where its creases fell so; over its top the creases are shallow, it is always round there)
 // UNEVEN: one lobe stands out by so much more than another, or both sides of the cloud were alike; BULGES: a lobe goes out, and a crease in, at this share of the speed the cloud rises at: smoke slides over
 // a lobed ball in the time it needs to rise by its radius, and with the ring's own wind alone it did not take the shape. None under it: they filled the neck.
-const float UNEVEN = .4, BULGES = .2;
+const float UNEVEN = .4, BULGES = .5;
 // DRAWS: a cloud that rises takes in air from behind (Turner 1957): at most so many times as fast as it rises air goes up its axis there. The flow has no source of its own: what goes up at a height (part x of its most)
 // came in from the sides below it (y: how that part grows downwards), and in the cloud it goes out to the sides again. When more came in than went on, the rest fell, struck the ground at 80 m/s and swept
 // the dust of the foot into two mounds beside the stem. Without it smoke stays under the edge as a cone that fills the neck (est., by the lab, 15 kt to 22 s). CORE: how wide that column of air is, of the cloud's radius, squared.
-const float DRAWS = 2.2, CORE = .25;
-vec2 drawn(float down, float low) {     // down: under the cloud's middle, low: where it begins, of its half height
-    bool under = down > .9; float wide = under ? low - .9 : 1.4, k = clamp((under ? down - .9 : down + .5) / wide, 0., 1.), part = k * k * (3. - 2. * k), grows = 6. * k * (1. - k) / wide; return under ? vec2(1. - part, -grows) : vec2(part, grows);
+const float DRAWS = 2.2, CORE = .25, STEMS = .35, SOUND = 320.;   // SOUND: with the ring's own 2.5 on the axis no faster than this, m/s, or a young cloud's air outran sound
+vec2 part(float down, float from, float to) { float k = clamp((down - from) / (to - from), 0., 1.); return vec2(k * k * (3. - 2. * k), 6. * k * (1. - k) / (to - from)); }
+vec2 drawn(float down, float low) {     // down: under the cloud's middle, low: where the ground is, of its half height: half comes in close under it, half along the ground
+    if (down < .9) return part(down, -.5, .9); vec2 near = part(down, .9, min(low, 1.9)), far = part(down, max(low - 1., .9), low); return .5 * vec2(2. - near.x - far.x, -near.y - far.y);
 }
 float lobe(vec3 n, float turn) {
     float best = -1., second = -1., strong = 1.;
@@ -42,15 +43,15 @@ float lobe(vec3 n, float turn) {
     float up = clamp(1. - (1. - best) * 10., -1., 1.); if (up > 0.) up *= 1. + strong * smoothstep(0., .04, best - second); else up *= 1. - .8 * smoothstep(.4, .85, n.y); return up;      // as strong as each other where two meet
 }
 vec4 roll(vec3 x, int i) {
-    vec4 at = ROLL[i], to = ROLL[i + 1]; if (to.y <= 0.) return vec4(0); vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q), out_ = 0.; if (PARTS[i / 2] > 0. && r > .01 && r < 4. * (1. + LOBED * (1. + UNEVEN)) * (1. + LOBED * (1. + UNEVEN))) { out_ = PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); q /= 1. + LOBED * out_; r = dot(q, q); } if (r >= 4.) return vec4(0); vec3 v;
+    vec4 at = ROLL[i], to = ROLL[i + 1]; if (to.y <= 0.) return vec4(0); vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q), out_ = 0.; if (PARTS[i / 2] > 0. && r > .01 && r < 4. * (1. + LOBED * (1. + UNEVEN)) * (1. + LOBED * (1. + UNEVEN))) { out_ = PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); q /= 1. + LOBED * out_; r = dot(q, q); } vec3 o = (x - at.xyz) / vec3(at.w, to.w, at.w); float low = (at.y - WIND.y) / to.w - .3, stem = o.y < 0. && -o.y < low + .3 ? STEMS * (1. - smoothstep(1., 2.5, dot(o.xz, o.xz))) : 0.; if (r >= 4. && stem <= 0.) return vec4(0); vec3 v;
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
     else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); }
     if (r > .01) { float off = sqrt(r) - 1.; v += q / sqrt(r) * BULGES * out_ * smoothstep(-.8, -.1, q.y / sqrt(r)) * exp(-8. * off * off); }
     v.xz *= at.w / to.w * egg;
-    { vec3 o = (x - at.xyz) / vec3(at.w, to.w, at.w); float low = min(1.9, (at.y - WIND.y) / to.w - .3), much = DRAWS * smoothstep(.4, 1., low - .9), w = CORE / (dot(o.xz, o.xz) + CORE);
+    { float much = min(DRAWS, max(SOUND / to.y - 2.5, 0.)) * smoothstep(.4, 1., low - .9), w = CORE / (dot(o.xz, o.xz) + CORE);
       vec2 d = drawn(-o.y, max(low, 1.)); v += much * vec3(.5 * o.x * d.y * at.w / to.w * w, d.x * w * w, .5 * o.z * d.y * at.w / to.w * w); }
     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
-    v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * (1. - smoothstep(2., 4., r)));
+    v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * max(1. - smoothstep(2., 4., r), stem));
 }
 const float RUBS = .05;                     // a street's own drag: its walls with what stands out of them (est.)
 void main() {

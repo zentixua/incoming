@@ -328,7 +328,7 @@ public final class MatterEngine {
             if (from != null) radii += Math.max(to.y() - from.y(), 0) * 2 / (from.radius() + to.radius());
             from = to;
         }
-        double x = Math.clamp((radii - .5) / 1.5, 0., 1.); return (float) (x * x * (3 - 2 * x));
+        double x = Math.clamp(radii / 1.2, 0., 1.); return (float) (x * x * (3 - 2 * x));
     }
 
     /** {@code ROLL} of force.csh. */
