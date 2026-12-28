@@ -138,7 +138,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   replaced before the first draw); an estimate above its first anchor runs at half speed until the target reaches it.
   Tick callers use `ticks(0)`.
 - Contract: two viewers agree within 10 ticks after 10 s of normal service; a cold join after 60 s at 10 TPS reaches
-  that within 60 s and stays (the reachable gap at +10 s is ≥ 31.733 ticks; calculation in PR 742).
+  that within 60 s and stays (the reachable gap at +10 s is ≥ 31.733 ticks).
 - Ruin packets take server age from the preceding anchor; detonation, epoch, server tick and batch ordinal identify a
   delivery. Stale samples or ones the drawn front reaches later than `DEBRIS_LATE` give no debris or clatter;
   reconstructed shows are silent. Seek and entry rebuild pending and consumed state. Flashback restores the last

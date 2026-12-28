@@ -139,7 +139,7 @@ class FlightScaleTest {
     /**
      * Grad at a distance: the rack is set to the trajectory range for its angle at the scale's launch rail exit speed.
      * At 0, exactly 600 blocks as before; at 1, the firing solution for this range gives launch rail exit at the real
-     * 683 m/s (±2%), range ~20 km, as for 9M22U at maximum range (20.4 km at 53°; here without the powered-flight segment,
+     * 680 m/s (±2%), range ~20 km, as for 9M22U at maximum range (20.4 km at 53°; here without the powered-flight segment,
      * approximately 15–25 km).
      */
     @Test

@@ -12,12 +12,20 @@ import java.util.List;
  *
  * @param emitters causes over time
  * @param wave     what its front lifts from the ground, null for none
+ * @param end      age after which nothing more is released, s: worked out here once, whatever is given, since the engine asks it of every
+ *                 live event each time one is added. Nothing changes a source, its emitters or its front once made
  */
-public record MatterSource(List<Emitter> emitters, @Nullable Front wave) {
+public record MatterSource(List<Emitter> emitters, @Nullable Front wave, double end) {
     public static final MatterSource NONE = new MatterSource(List.of(), null);
 
     public MatterSource {
         emitters = List.copyOf(emitters);
+        end = wave == null ? 0 : wave.end();
+        for (Emitter e : emitters) end = Math.max(end, e.end());
+    }
+
+    public MatterSource(List<Emitter> emitters, @Nullable Front wave) {
+        this(emitters, wave, 0);
     }
 
     public static MatterSource of(Emitter... emitters) {
@@ -45,12 +53,5 @@ public record MatterSource(List<Emitter> emitters, @Nullable Front wave) {
         Amounts sum = Amounts.NONE;
         for (Emitter e : emitters) sum = sum.plus(e.released(from, until));
         return sum;
-    }
-
-    /** Age after which nothing more is released, s. */
-    public double end() {
-        double end = wave == null ? 0 : wave.end();
-        for (Emitter e : emitters) end = Math.max(end, e.end());
-        return end;
     }
 }

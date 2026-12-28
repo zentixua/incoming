@@ -124,7 +124,7 @@ public final class HeatPass {
     /**
      * Skip shadow search for sources whose direct light is below this share of total face illumination (sky/fire): eye contrast
      * threshold ~1–2 % (Blackwell, “Contrast thresholds of the human eye”, JOSA 36, 1946; higher at night, so conservative).
-     * Copy: {@code WEBER} in {@code include/heat.glsl} (evaluated there: visibility pass {@code fx_heat_shadow} searches shadows).
+     * Copy: {@code WEBER} in {@code fx_heat_shadow} (evaluated there: the visibility pass searches shadows).
      */
     static final double WEBER = 0.02;
 
@@ -591,7 +591,7 @@ public final class HeatPass {
     }
 
     /**
-     * Is path a to b occluded (occluder-window coordinates, blocks): mirrors {@code heatBlocked} in {@code include/heat.glsl}
+     * Is path a to b occluded (occluder-window coordinates, blocks): mirrors {@code heatBlocked} in {@code fx_heat_shadow}
      * (opposite result there: 1 means clear path); visit cells
      * along segment in order (Amanatides, Woo, “A fast voxel traversal algorithm”, Eurographics 1987); part outside window
      * size is clear; cell containing point a is its face, not an occluder; at most {@link #SHADOW_CELLS} cells.
@@ -639,7 +639,7 @@ public final class HeatPass {
 
     /**
      * Visible share of ball disk centered at (bx, by, bz), radius r, from occluder-window point (ax, ay, az); mirrors
-     * {@code heatBallSeen} ({@code include/heat.glsl}): meter-scale ball near ground is extended; one ray to center at hill edge
+     * {@code heatBallSeen} ({@code fx_heat_shadow}): meter-scale ball near ground is extended; one ray to center at hill edge
      * would remove all light despite visible top. Ground occluder edge is nearly horizontal; disk share above edge
      * at height y is ∫ 2√(1 − y²): second-kind Gauss–Chebyshev quadrature along vertical diameter, nodes 0 and
      * ±r·cos(π/4), weights ½ and ¼. Edge from below: center visible implies upper node visible, test lower; hidden implies lower
@@ -830,7 +830,7 @@ public final class HeatPass {
         return drawn;
     }
 
-    /** Shared by visibility/light passes: frame world, sources, occluder window. */
+    /** Shared by visibility/light passes: frame world, sources. */
     private static void common(ShaderInstance s, Frame f, double pixel) {
         s.safeGetUniform("InvViewProj").set(INVERSE);
         s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
@@ -839,7 +839,6 @@ public final class HeatPass {
         s.safeGetUniform("HeatLights").set(f.lights);
         double k = f.adapted();
         s.safeGetUniform("HeatLightColor").set(exposed(f.lightColor, k));
-        Solids.bind(s);
         s.safeGetUniform("HeatJet").set(f.jets);
         s.safeGetUniform("HeatJetAxis").set(f.jetAxis);
         s.safeGetUniform("HeatJetSize").set(f.jetSize);
@@ -925,6 +924,7 @@ public final class HeatPass {
         GlStateManager._viewport(0, 0, w, h);
         RenderSystem.setShaderTexture(1, scene);
         common(s, f, pixel);
+        Solids.bind(s);
         // only where balls and jets light the screen; the light pass reads up to a sample beyond its pixel
         boolean drawn = quads(s, AREA, 0, AREA.lit, w, h, 2);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);

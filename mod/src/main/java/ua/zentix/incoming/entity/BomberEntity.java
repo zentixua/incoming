@@ -117,8 +117,8 @@ public class BomberEntity extends StrikeProjectile {
     }
 
     @Override
-    protected boolean acceptsRetarget() {
-        return !released;
+    public boolean acceptsRetarget() {
+        return !released && flightPhase() != FlightPhase.EGRESS; // the client knows only the phase
     }
 
     /** The bomber passes the target and continues: its path does not end there. */

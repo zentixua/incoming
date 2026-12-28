@@ -180,6 +180,52 @@ class ShaderSourceTest {
     }
 
     /**
+     * Every number a program's JSON declares is read by what its {@code main} reaches: the driver drops one that only an uncalled function of an include reads,
+     * and the game warns of it at every start ({@code fx_heat} carried the shadow rays of {@code fx_heat_shadow}).
+     */
+    @Test
+    void everyNumberIsReadByMain() throws Exception {
+        Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
+        Pattern head = Pattern.compile("(?m)^\\w+[ \\t]+(\\w+)[ \\t]*\\([^;{]*\\)\\s*\\{"), word = Pattern.compile("[A-Za-z_]\\w*");
+        List<String> bad = new ArrayList<>();
+        try (Stream<Path> list = Files.list(core)) {
+            for (Path json : list.filter(f -> f.toString().endsWith(".json")).sorted().toList()) {
+                JsonObject program = JsonParser.parseString(Files.readString(json)).getAsJsonObject();
+                Set<String> read = new HashSet<>();
+                for (String[] stage : new String[][]{{"vertex", ".vsh"}, {"fragment", ".fsh"}}) {
+                    String file = program.get(stage[0]).getAsString().replaceFirst("^incoming:", "") + stage[1];
+                    String text = blankComments(withImports(core.resolveSibling("include"), Files.readString(core.resolve(file)), new HashSet<>()));
+                    java.util.Map<String, String> bodies = new java.util.HashMap<>();
+                    Matcher m = head.matcher(text);
+                    while (m.find()) bodies.merge(m.group(1), body(text.substring(m.start()), m.group(1)), String::concat);
+                    var next = new ArrayDeque<>(List.of("main"));
+                    Set<String> seen = new HashSet<>(next);
+                    while (!next.isEmpty()) {
+                        Matcher w = word.matcher(bodies.getOrDefault(next.pop(), ""));
+                        while (w.find()) {
+                            read.add(w.group());
+                            if (bodies.containsKey(w.group()) && seen.add(w.group())) next.add(w.group());
+                        }
+                    }
+                    // what a macro or a constant outside the functions reads
+                    Matcher global = Pattern.compile("(?m)^\\s*(?:#define|const)\\b.*$").matcher(text);
+                    while (global.find()) word.matcher(global.group()).results().forEach(r -> read.add(r.group()));
+                }
+                for (String u : names(program, "uniforms")) if (!read.contains(u)) bad.add(json.getFileName() + ": " + u);
+            }
+        }
+        assertEquals(List.of(), bad, "numbers nothing in the program reads");
+    }
+
+    /** Vanilla's {@code sobel} vertex shader needs {@code InSize} only for {@code oneTexel}: a program that does not read that must not ask for it. */
+    @Test
+    void flashEyeAsksForNoSizeItDoesNotRead() throws Exception {
+        Path program = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/program").toURI());
+        assertFalse(blankComments(Files.readString(program.resolve("flash_eye.fsh"))).contains("oneTexel"));
+        assertFalse(names(JsonParser.parseString(Files.readString(program.resolve("flash_eye.json"))).getAsJsonObject(), "uniforms").contains("InSize"));
+    }
+
+    /**
      * The first-person hand under Iris gets no dust and no pall shadow, but a fireball lights it as it lights the world:
      * skipped by the whole composite, it stayed dark in a world the night flash made bright (3.11.0 check, 09.11).
      */

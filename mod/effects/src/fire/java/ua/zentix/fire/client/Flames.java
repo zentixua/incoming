@@ -152,7 +152,7 @@ final class Flames {
         eyes.values().removeIf(o -> Math.abs(tick - o.tick) > LOOKS);
         List<Vec3> all = eyes.values().stream().map(Eye::at).toList();
         if (!able()) {
-            plain.draw(level, e, view, eye, all, tick);
+            plain.draw(level, e, view, eye, all);
             return;
         }
         boolean look = tick >= looked + 4 || tick < looked;
