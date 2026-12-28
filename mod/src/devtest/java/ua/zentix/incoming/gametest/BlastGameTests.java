@@ -78,9 +78,9 @@ public final class BlastGameTests {
     /**
      * The missile crater follows the charge law (D = 0,65·∛W, depth is a quarter) in its own soil: dry soil
      * (earth, sand, gravel embankments) has multiplier 1 (complaint 23.10: gravel under tracks was treated as rock,
-     * ×0,7, and sand as water-saturated, ×1,3). One missile crater removes ~4 m³ in whole blocks with a random
-     * fractional addition (1–8 blocks), so use nine craters on a grid 12 m apart and their sum: average
-     * 9 × 4,0 = 36 m³ by the law, eight times that as all craters are dug twice as large ({@link Blast#CRATER}); rock would give a third, saturated soil twice as much. Debris does not settle as blocks during the check:
+     * ×0,7, and sand as water-saturated, ×1,3). Whole blocks round one missile crater off
+     * by where it stands, so use nine craters on a grid 12 m apart and their sum: by the law 9 × 4,0 = 36 m³, eight
+     * times that as all craters are dug twice as large ({@link Blast#CRATER}); rock would give a third, saturated soil twice as much. Debris does not settle as blocks during the check:
      * only removed soil is counted; each hole stays within the rim (2 r + 1).
      */
     private static void craterTest(GameTestHelper h, Block ground, CraterModel.Soil soil) {
@@ -117,7 +117,7 @@ public final class BlastGameTests {
             String got = String.format(Locale.ROOT, "%s: removed %d blocks in %d crater up to %.1f m (law: %.1f m³, r %.1f)",
                     ground, dug, hits.size(), far, law, rc);
             Incoming.LOG.info("BLASTBENCH crater {}", got);
-            // which edge blocks go hangs on the place, and the tests stand elsewhere each run: 38-54 in ten runs, 42 on average with what the wave breaks beside the bowl
+            // which edge blocks go hangs on the place, and the tests stand elsewhere each run: 279-317 in 150 runs by a law of 291, with what the wave breaks beside the bowl
             h.assertTrue(dug >= 0.6 * law && dug <= 1.7 * law, got);
             h.assertTrue(far <= 2 * rc + 1, got);
         });

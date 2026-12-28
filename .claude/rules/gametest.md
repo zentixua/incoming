@@ -19,6 +19,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   traces: batch `nuke_scorch`.
 - A flake's rate: `-PgametestOnly=… -PgametestRepeat=N` runs each selected batch N times in one server (copies are
   batches `<batch>#k` on fresh platforms); grep `failed at` in the log.
+  The parts' tests (`mod/effects/src/lab`): `runPartsTest -PwithSable -PpartsOnly=<regex of test names> -PpartsRepeat=N`.
 - A red test among others that passes alone usually means order, neighbours or a cold JVM: name the shared state by number, never skip the test.
   Level-wide ledgers are such state (256 earlier clouds filled a joiner's capped list: `strike_clouds_join`, `StrikeClouds.clearForTest`).
 - The runs have no Lithium; `-PwithLithium` adds it. A change to the ticker-removal mixin reruns `be_ticker_.*` with it
@@ -71,6 +72,9 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   `nuke_prep_border`'s plan readiness otherwise follows the runner.
 - A big charge and a fall are counted on background threads in wall time while an idle GameTest server runs 100 ticks in about a millisecond: wait for
   the end of the work, never a number of ticks (`StrikeWorld.idle()`, which waits for the falls too; for a bare charge `gametest/Charge.done`).
+- `StrikeWorld.idle()` is the whole world's: another test's explosion holds it up while the areas of `CraterFalls` close 10 s after their own. A check of what
+  holds only near a fresh blast waits for its own craters and asserts `CraterFalls.covers`.
+- A check between ticks of what lies in a craft runs in a `LOWEST` `ServerTickEvent.Post`: a tick later the craft has moved.
 - Never assert a fixed tick latency for a wall-time-bounded burst: `dh_front` uses a separate per-preparation send clock
   (stationary: exact section deadline); `dh_front_budget` charges a full send budget per copy (one section per tick).
   Production stays `System.nanoTime`; both wait for completed async copies before arming the front.

@@ -41,6 +41,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
@@ -2828,6 +2829,9 @@ public final class StrikeGameTests {
     @GameTest(template = "range", timeoutTicks = 12000, batch = "crater_falls", skyAccess = true, manualOnly = true)
     public static void craterFallsStayUnderCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
+        // the sand the bomb brings down flies in wall time, and the detonation waits for it 1200 ticks at most, a second or two on an idle server:
+        // the area would close with sand still in the air
+        gameSpeed(h);
         // only chunks whose neighbors are also on the pad (x and z from 16 to 47): they need not wait for background
         // loading
         BlockPos lo = new BlockPos(16, 1, 16), hi = new BlockPos(47, 22, 47);
@@ -2862,19 +2866,23 @@ public final class StrikeGameTests {
         AABB column = new AABB(box.minX, level.getMinBuildHeight(), box.minZ, box.maxX, level.getMaxBuildHeight(), box.maxZ);
         int[] loose = {-1};
         long[] settledShelf = {-1};
+        boolean[] fell = {false};
         h.onEachTick(() -> {
             int live = level.getEntitiesOfClass(FallingBlockEntity.class, box).size();
             h.assertTrue(live <= CraterFalls.LIVE_CAP, "live falling blocks " + live + " more than the limit " + CraterFalls.LIVE_CAP);
-            // The detonation and all its work (cavity, crushing, fractures, collapse pipe — in units) ended, and the
+            // Everything this bomb brought down lies again (its own falls, not the whole world's rest), and the
             // ejecta debris landed: they land as a block of ground — sand, and the tallest fly for more than 120 ticks.
             // Then the count, then the shelf, later. Sand and gravel only slump; the area is still open (until the end
             // of the detonation + GRACE) and nothing is falling: a falling block whose place the slumping has already
             // taken would be counted twice.
-            if (loose[0] >= 0 || h.getTick() < 120 || !StrikeWorld.get(level).idle()
+            boolean falls = Destruction.falls(level, BlockPos.containing(charge), 32);
+            fell[0] |= falls;
+            if (loose[0] >= 0 || h.getTick() < 120 || !fell[0] || falls
                     || !level.getEntitiesOfClass(DebrisEntity.class, column, d -> !d.lying()).isEmpty()
                     || !level.getEntitiesOfClass(FallingBlockEntity.class, box).isEmpty()) return;
             loose[0] = looseCount(level, box);
             settledShelf[0] = CraterFalls.get(level).settled();
+            h.assertTrue(CraterFalls.get(level).covers(level, h.absolutePos(shelfLo)), "the blast area over the shelf is closed: its limit cannot act");
             for (BlockPos p : BlockPos.betweenClosed(shelfLo, shelfHi)) level.setBlock(h.absolutePos(p), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         });
         h.succeedWhen(() -> {
