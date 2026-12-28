@@ -38,7 +38,7 @@ import java.util.UUID;
  * and nearby players see it as a boss bar ({@link S2C.SecondKey}). Timeout means no launch and payment refunded. Alone online: no key
  * needed. Operator, host, console, command block bypass key ({@link #trusted});
  * <li><b>at least 90 s flight/delay</b> ({@link #MIN_WARNING}): ICBM flies at least 90 s (launch starts target
- * owner countdown); carrier (cruise missile, B-2) launches after a 90 s delay. With the early-warning network, target siren and line within
+ * owner countdown); carrier (Tomahawk, B-2) launches after a 90 s delay. With the early-warning network, target siren and line within
  * warning radius; non-operator cannot retarget nuclear projectile from camera;
  * <li><b>launch detected</b>: with the early-warning network, all players receive “ICBM launch detected from area X, Z” ({@link #AREA_CELL}-block
  * cell) and air-raid siren.
@@ -532,7 +532,7 @@ public final class NuclearKeys {
         }
     }
 
-    /** Order weapon for messages: “ICBM, 15 kt”, “Cruise missile with nuclear warhead, 15 kt”. */
+    /** Order weapon for messages: “ICBM, 15 kt”, “Tomahawk with nuclear warhead, 15 kt”. */
     private static Component what(Loadout l) {
         return Component.translatable(l.weapon().spec().warhead().always() ? "incoming.nuke.key.what" : "incoming.nuke.key.what.carrier",
                 item(l).getDescription(), l.nuke().yieldKt());

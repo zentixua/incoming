@@ -197,6 +197,8 @@ missile takes a chosen game value (no published load factor for a Tomahawk or Kh
 | Weapon | v cruise / dive, m/s | n / n_d | R cruise / dive, blocks | bank | p, °/s | τ, s |
 |---|---|---|---|---|---|---|
 | Cruise missile | 160 / 200 | 4.5 / 10 | 580 / 408 | 77° | 90 (est.) | 0.15 (est.) |
+| Kh-101 | 160 / 200 | the cruise missile's airframe numbers | 580 / 408 | 77° | 90 (est.) | 0.15 (est.) |
+| Shahed-238 | 150 / 170 | 4 (est.) / 14 | 574 / 211 | 76° | 190 | 0.15 |
 | Shahed | 50 / 70 | 2 (est.) / 11.9 | 128 / 42 | 63° | 190 | 0.15 |
 | Lancet | 32 / 80 | 3 (est.) / 22.8 | 35 / 29 | 0 (skid) | 400 (est.) | 0.1 |
 | B-2 | 240 | 8.55 | 687 | 83° | 160 | 0.25 |

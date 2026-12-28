@@ -426,7 +426,7 @@ record SandboxCommand(Verb verb, Command line) {
         for (WeaponType t : WeaponType.values()) {
             if (t.getSerializedName().equals(name)) return t;
         }
-        throw new IllegalArgumentException("no weapon " + name + " (drone, missile, bunker, rocket, loiter)");
+        throw new IllegalArgumentException("no weapon " + name + " of " + java.util.Arrays.toString(WeaponType.values()));
     }
 
     long seed() {
