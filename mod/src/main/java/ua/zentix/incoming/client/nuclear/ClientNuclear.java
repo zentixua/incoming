@@ -74,7 +74,7 @@ public final class ClientNuclear {
         final long epoch = playbackEpoch;
         private double lastFrameAge = Double.NaN;
         private long lastFrameNanos;
-        private boolean discarded;
+        boolean discarded;
         /**
          * The last anchors the server told ({@link #ANCHORS}), or the estimate when it has not (a recording made before the
          * server sent them); null — neither yet.

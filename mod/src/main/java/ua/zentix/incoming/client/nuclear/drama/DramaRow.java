@@ -13,7 +13,7 @@ public final class DramaRow {
     static final double WHOLE = 27, BACK = 7;
     /**
      * A wave that comes later than this, s, finds the ears clear, with time left for the cloud's roar before it ({@link #CLEAR_SHARE}
-     * of its way). One that comes sooner strikes through the dullness: its own sounds are heard whole, and the ears clear after it.
+     * of its way). One that comes sooner strikes through the dullness: its blow is heard whole, the wind behind it dull, and the ears clear after it.
      */
     static final double SOON = 7, CLEAR_SHARE = 0.6, AFTER = 14;
     /** Full dullness, dB: of everything, and of the highs besides. */
@@ -31,7 +31,7 @@ public final class DramaRow {
     }
 
     private final List<Spell> spells = new ArrayList<>();
-    private double now, pitch = RING_AT, level, highs, hum, ring, open = 1;
+    private double now, pitch = RING_AT, level, highs, hum, ring, open = 1, calm = 1;
 
     /** When the ears are clear again after a flash of strength {@code v} (0..1) whose wave comes in {@code wave} s (NaN or infinite: never). */
     static double clear(double v, double wave) {
@@ -63,7 +63,7 @@ public final class DramaRow {
         now += 0.05;
         spells.removeIf(s -> now >= s.end());
         level = highs = hum = ring = 0;
-        open = 1;
+        open = calm = 1;
         Spell loudest = null;
         for (Spell s : spells) {
             double t = now - s.at, in = smooth(0, s.onset, t) * s.depth, u = (t - s.hold) / s.back;
@@ -75,6 +75,7 @@ public final class DramaRow {
             // the hum gives way to the cloud: no silence between them
             hum = Math.max(hum, in * smooth(0.4, 2, t) * (1 - smooth(0.45, 1, u)));
             open = Math.min(open, smooth(0.45, 1, u));
+            calm = Math.min(calm, smooth(2.5, 5, t));
             double r = ring(t, s.hold + s.back) * s.depth;
             if (r > ring) {
                 ring = r;
@@ -109,7 +110,7 @@ public final class DramaRow {
     public void clear() {
         spells.clear();
         now = level = highs = hum = ring = 0;
-        open = 1;
+        open = calm = 1;
         pitch = RING_FROM;
     }
 
@@ -138,9 +139,12 @@ public final class DramaRow {
         return (float) (pitch / RECORDED);
     }
 
-    /** How far the cloud may be heard, 0..1: 0 while the ears are stopped by a flash, 1 once clear. */
-    public double open() {
-        return open;
+    /**
+     * How far the cloud may be heard, 0..1: 0 while the ears are stopped by a flash, 1 once clear. For a player who switched the stopped ears off
+     * ({@code dull} false) there is nothing to wait for but the end of the strike.
+     */
+    public double open(boolean dull) {
+        return dull ? open : calm;
     }
 
     public static double smooth(double from, double to, double x) {

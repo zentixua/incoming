@@ -31,6 +31,6 @@ Deafness and ringing after nuclear and conventional waves. Sound laws and filter
   excluded from deafness, non-positional `MASTER` excluded from pall.
 - Dramatic mode (`NukeDrama`, per player, off by default; presentation): `drama/DramaRow` is the clock of the ears, `drama/DramaLaw` the loudness from its causes (light at
   the eye, the cloud's size, rise and heat, the front's way to the ear). One more effect: a line in `IncomingConfig.Client.Drama` (`on()`), its two strings per lang file; the
-  settings page lists the enum. Its dullness meets the hurt ear in `SoundFilters.Hearing` (the deeper of the two is heard), never enters the dose, returns to exactly 1; the real wave's sounds are exempt (`whole`). A wave
+  settings page lists the enum. Its dullness meets the hurt ear in `SoundFilters.Hearing` (the deeper of the two is heard), never enters the dose, returns to exactly 1; the real wave's blow is exempt (`whole`), its wind is not. A wave
   over `DramaRow.SOON` s away finds the ears clear; a nearer one strikes through, and the strike makes way for it (`DramaLaw.before`). Levels between its sounds live in the
   files (`build_sounds.py`, section `drama`, against `DRAMA_HIT_DB`): the client only turns them down.

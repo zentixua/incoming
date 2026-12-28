@@ -27,6 +27,7 @@ class DramaLawTest {
         assertTrue(strikeAt(20_000, 1000) > strikeAt(20_000, 15), "a greater ball is heard from farther");
         assertEquals(0, DramaLaw.strike(0), "deep underground");
         assertTrue(DramaLaw.strikeHighs(0.05) < 0.35 && DramaLaw.strikeHighs(1) == 1, "dull in a house");
+        assertTrue(DramaLaw.strikeWalls(0.05) < 0.6 && DramaLaw.strikeWalls(1) == 1, "and quieter");
     }
 
     @Test

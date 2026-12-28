@@ -19,7 +19,7 @@ class DramaRowTest {
         assertEquals(1f, r.gain());
         assertEquals(1f, r.highs());
         assertEquals(0f, r.hum() + r.ring());
-        assertEquals(1.0, r.open());
+        assertEquals(1.0, r.open(true));
     }
 
     @Test
@@ -40,7 +40,7 @@ class DramaRowTest {
                         if (ring > 0 && r.ring() > 0) assertTrue(Math.abs(r.ringPitch() - pitch) < 0.01, "tone jumps");
                     }
                     assertTrue(r.gain() > 0.05 && r.gain() <= 1 && r.highs() > 0.004 && r.highs() <= 1);
-                    assertTrue(r.ring() <= 1 && r.hum() <= 1 && r.open() >= 0 && r.open() <= 1);
+                    assertTrue(r.ring() <= 1 && r.hum() <= 1 && r.open(true) >= 0 && r.open(true) <= 1);
                     g = ng;
                     h = nh;
                     ring = r.ring();
@@ -64,7 +64,7 @@ class DramaRowTest {
             r.flash(1, wave);
             run(r, wave - 1);
             assertEquals(1f, r.gain(), "wave " + wave);
-            assertEquals(1.0, r.open(), "wave " + wave);
+            assertEquals(1.0, r.open(true), "wave " + wave);
         }
         DramaRow near = new DramaRow();
         near.flash(1, 3);
@@ -77,7 +77,7 @@ class DramaRowTest {
         DramaRow r = new DramaRow();
         r.flash(1, Double.NaN);
         run(r, 3);
-        assertTrue(r.gain() < 0.1 && r.highs() < 0.03 && r.open() == 0);
+        assertTrue(r.gain() < 0.1 && r.highs() < 0.03 && r.open(true) == 0);
         run(r, 5);
         assertTrue(r.ring() > 0.95, "highest at 5-13 s");
         assertTrue(r.ringPitch() * DramaRow.RECORDED > 4660 && r.ringPitch() * DramaRow.RECORDED < 4820);
@@ -85,7 +85,19 @@ class DramaRowTest {
         assertTrue(r.ring() < 0.05 && r.gain() > 0.2, "the ring is gone as the world returns");
         assertTrue(r.gain() / 1 > r.highs(), "mids before highs");
         run(r, 3.05);
-        assertEquals(1.0, r.open());
+        assertEquals(1.0, r.open(true));
+    }
+
+    /** With the stopped ears switched off the cloud waits only for the end of the strike. */
+    @Test
+    void withoutStoppedEarsTheRoarComesSoon() {
+        DramaRow r = new DramaRow();
+        r.flash(1, Double.NaN);
+        run(r, 2);
+        assertEquals(0.0, r.open(false));
+        run(r, 3.1);
+        assertEquals(1.0, r.open(false));
+        assertEquals(0.0, r.open(true));
     }
 
     /** A second flash prolongs the one dullness and lifts nothing before its time; ten make no more than one. */

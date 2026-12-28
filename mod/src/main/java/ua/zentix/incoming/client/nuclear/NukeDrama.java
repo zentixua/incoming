@@ -45,9 +45,11 @@ public final class NukeDrama {
     static final float RING = 0.126f;
     /** Ticks between rays that ask how open the ear is, and before a loop the engine refused is tried again. */
     private static final int LOOK = 4, RETRY = 20;
+    /** The show stands still after this many ticks without a step of its age. */
+    private static final int STILL = 3;
 
     private static final DramaRow ROW = new DramaRow();
-    private static final DramaLaw.Strikes STRIKES = new DramaLaw.Strikes();
+    private static final DramaLaw.Strikes STRIKES = new DramaLaw.Strikes(), PUSHES = new DramaLaw.Strikes();
     /** What each detonation's front and cloud did last tick. */
     private static final Map<ClientNuclear.Active, Watch> WATCHED = new IdentityHashMap<>();
     private static final List<Shot> SHOTS = new ArrayList<>();
@@ -70,6 +72,7 @@ public final class NukeDrama {
     /** One detonation as the ear follows it. */
     private static final class Watch {
         double age = Double.NaN, late = Double.NaN;
+        int still;
     }
 
     // ---------------------------------------------------------------- the flash
@@ -85,10 +88,10 @@ public final class NukeDrama {
         if (v <= 0) return;
         running = true;
         ROW.flash(v, wave);
-        double volume = STRIKES.admit(v * DramaLaw.before(wave));
+        double in = open <= 0 ? 0 : light / open, volume = STRIKES.admit(v * DramaLaw.before(wave) * DramaLaw.strikeWalls(in));
         if (ClientNuclear.DIAG) Incoming.LOG.info("nukeDrama,flash,{}", String.format(Locale.ROOT, "light %.3f of %.3f strength %.2f wave %.1f s strike %.2f", light, open, v, wave, volume));
         if (volume > 0 && Drama.STRIKE.on())
-            shot(ModSounds.DRAMA_STRIKE.get(), Drama.STRIKE, d.burst(), volume, DramaLaw.strikeHighs(open <= 0 ? 0 : light / open), DramaLaw.yields(wave) ? a : null);
+            shot(ModSounds.DRAMA_STRIKE.get(), Drama.STRIKE, d.burst(), volume, DramaLaw.strikeHighs(in), DramaLaw.yields(wave) ? a : null);
     }
 
     static boolean on() {
@@ -108,6 +111,7 @@ public final class NukeDrama {
         if (level == null || !running && ClientNuclear.detonations().isEmpty()) return;
         running = true;
         STRIKES.tick();
+        PUSHES.tick();
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
         air(level, ear);
         ROW.tick();
@@ -126,11 +130,14 @@ public final class NukeDrama {
         Vec3 from = Vec3.ZERO, passing = null;
         DramaLaw.Air rush = null;
         for (ClientNuclear.Active a : all) {
+            // a replay is being sought: its old position rings no more
+            if (a.discarded) continue;
             Watch w = WATCHED.computeIfAbsent(a, k -> new Watch());
             double age = a.ticks(0);
-            boolean still = age == w.age;
+            w.still = age == w.age ? w.still + 1 : 0;
             w.age = age;
-            if (still) continue;
+            // a held or paused show falls silent; a tick or two without a step is only the clock's
+            if (w.still > STILL) continue;
             Detonation d = a.d;
             Vec3 way = d.burst().subtract(ear);
             double dist = way.length();
@@ -163,9 +170,10 @@ public final class NukeDrama {
             passing = ear.add(flat.scale(late > turn ? -8 : off)).add(0, -5, 0);
         }
         shelter(level, ear, from);
-        boolean roars = power > 1e-5 && ROW.open() > 0;
+        double clear = ROW.open(Drama.EARS.on());
+        boolean roars = power > 1e-5 && clear > 0;
         roared = roars ? roared + 0.05 : power > 1e-5 && roared > 0 ? roared : 0;
-        double v = roars && Drama.ROAR.on() ? DramaLaw.roar(power, DramaLaw.unrest(roared, seed)) * ROW.open() * unlit : 0;
+        double v = roars && Drama.ROAR.on() ? DramaLaw.roar(power, DramaLaw.unrest(roared, seed)) * clear * unlit : 0;
         Vec3 toward = ear.add(from.lengthSqr() < 1e-9 ? new Vec3(0, 10, 0) : from.normalize().scale(10));
         float gain = SoundFilters.blockedGain((float) shelter), high = SoundFilters.blockedHighs((float) shelter);
         BODY.play(ear, toward, v * gain, high, 1);
@@ -179,7 +187,8 @@ public final class NukeDrama {
         for (Shot s : SHOTS) if (s.until == a) s.cut(6);
         ROW.cover(strength * unlit);
         double v = strength * unlit * (0.4 + 0.6 * shelter);
-        if (v > 0.03 && Drama.WAVE.on()) shot(ModSounds.DRAMA_PUSH.get(), Drama.WAVE, d.burst(), v, 1, null);
+        v = PUSHES.admit(v);
+        if (v > 0 && Drama.WAVE.on()) shot(ModSounds.DRAMA_PUSH.get(), Drama.WAVE, d.burst(), v, 1, null);
         if (ClientNuclear.DIAG) Incoming.LOG.info("nukeDrama,wave,{}", String.format(Locale.ROOT, "at %.2f s strength %.2f", a.ticks(0) / 20, strength));
     }
 
@@ -289,6 +298,7 @@ public final class NukeDrama {
         shelter = unlit = want = wantLit = 1;
         ROW.clear();
         STRIKES.clear();
+        PUSHES.clear();
         WATCHED.clear();
         WAVE.clear();
         for (Loop l : List.of(HUM, TONE, BODY, FIRE, RUSH)) l.stop();
@@ -298,7 +308,7 @@ public final class NukeDrama {
 
     static String describe() {
         return String.format(Locale.ROOT, "gain %.3f highs %.3f hum %.2f ring %.3f x%.3f roar %.2f rush %.2f open %.2f shelter %.2f lit %.2f shots %d", gain, highs, ROW.hum(), ring, ROW.ringPitch(),
-                BODY.volume(), RUSH.volume(), ROW.open(), shelter, unlit, SHOTS.size());
+                BODY.volume(), RUSH.volume(), ROW.open(true), shelter, unlit, SHOTS.size());
     }
 
     // ---------------------------------------------------------------- voices
@@ -320,7 +330,10 @@ public final class NukeDrama {
         void play(Vec3 ear, Vec3 toward, double volume, float highs, float pitch) {
             Minecraft mc = Minecraft.getInstance();
             if (wait > 0) wait--;
-            if (sound != null && !sound.playing()) sound = null;
+            if (sound != null && !sound.playing()) {
+                forget(mc, sound);
+                sound = null;
+            }
             if (volume <= 0.0005) {
                 if (sound != null) sound.end();
                 sound = null;
@@ -370,12 +383,18 @@ public final class NukeDrama {
         }
     }
 
+    /** A slider at zero took the sound's channel: the engine goes on ticking it, silent, until it is taken out by hand. */
+    private static void forget(Minecraft mc, SoundInstance sound) {
+        mc.getSoundManager().soundEngine.tickingSounds.remove(sound);
+    }
+
     private static void shot(SoundEvent event, Drama effect, Vec3 source, double volume, double highs, @Nullable Object until) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.getSoundSourceVolume(SoundSource.AMBIENT) <= 0 || mc.options.getSoundSourceVolume(SoundSource.MASTER) <= 0) return;
         Shot s = new Shot(event, effect, source, (float) volume, (float) highs, until);
-        SHOTS.add(s);
         mc.getSoundManager().play(s);
+        // no channel free: the engine has dropped it
+        if (mc.getSoundManager().soundEngine.instanceToChannel.containsKey(s)) SHOTS.add(s);
     }
 
     /** The strike or the push: once, from the burst's side; ends early, never as if cut, when its switch goes off or the real wave takes its place. */
@@ -386,7 +405,6 @@ public final class NukeDrama {
         @Nullable
         private final Object until;
         private float step;
-        private int age;
 
         Shot(SoundEvent event, Drama effect, Vec3 burst, float volume, float highs, @Nullable Object until) {
             super(event, SoundSource.AMBIENT, SoundInstance.createUnseededRandom());
@@ -413,7 +431,6 @@ public final class NukeDrama {
 
         @Override
         public void tick() {
-            age++;
             place();
             if (!effect.on()) cut(3);
             if (step <= 0) return;
@@ -422,7 +439,9 @@ public final class NukeDrama {
         }
 
         boolean done(Minecraft mc) {
-            return isStopped() || age > 5 && !mc.getSoundManager().soundEngine.instanceToChannel.containsKey(this);
+            if (!isStopped() && mc.getSoundManager().soundEngine.instanceToChannel.containsKey(this)) return false;
+            forget(mc, this);
+            return true;
         }
 
         @Override

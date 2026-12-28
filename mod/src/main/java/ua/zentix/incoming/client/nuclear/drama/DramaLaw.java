@@ -27,6 +27,11 @@ public final class DramaLaw {
         return 0.08 + 0.92 * Math.sqrt(Math.clamp(in, 0, 1));
     }
 
+    /** Volume left of it there. */
+    public static double strikeWalls(double in) {
+        return 0.4 + 0.6 * Math.sqrt(Math.clamp(in, 0, 1));
+    }
+
     /**
      * Share of the strike when the real wave comes {@code wave} s after the flash. Both would be one blow near the burst: under half a second
      * only the wave strikes, at a second the flash is the lesser blow before it, from five seconds on they are two events and both whole.
@@ -46,7 +51,7 @@ public final class DramaLaw {
         return t < 0 ? 0 : t < 1.2 ? 1 : Math.exp(-(t - 1.2) / 1.9);
     }
 
-    /** The strikes together: a burst in the same moment is no second strike, and those apart never sum above one. */
+    /** The strikes together, or the pushes of the waves: a burst in the same moment is no second blow, and those apart never sum above one. */
     public static final class Strikes {
         /** Flashes nearer in time than this, s, are one strike. */
         static final double APART = 2;
