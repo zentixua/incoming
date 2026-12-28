@@ -445,53 +445,6 @@
       }
     ]
   },
-  "drama.strike": {
-    "subtitle": "subtitles.incoming.nuke.blast",
-    "sounds": [
-      {
-        "name": "incoming:drama_strike",
-        "preload": true
-      }
-    ]
-  },
-  "drama.hum": {
-    "sounds": [
-      {
-        "name": "incoming:drama_hum"
-      }
-    ]
-  },
-  "drama.roar": {
-    "subtitle": "subtitles.incoming.drama.roar",
-    "sounds": [
-      {
-        "name": "incoming:drama_roar"
-      }
-    ]
-  },
-  "drama.fire": {
-    "sounds": [
-      {
-        "name": "incoming:drama_fire"
-      }
-    ]
-  },
-  "drama.rush": {
-    "subtitle": "subtitles.incoming.drama.rush",
-    "sounds": [
-      {
-        "name": "incoming:drama_rush"
-      }
-    ]
-  },
-  "drama.push": {
-    "sounds": [
-      {
-        "name": "incoming:drama_push",
-        "preload": true
-      }
-    ]
-  },
   "rocket.launch": {
     "subtitle": "subtitles.incoming.rocket",
     "sounds": [
@@ -633,6 +586,53 @@
     "sounds": [
       {
         "name": "incoming:sonic_boom",
+        "preload": true
+      }
+    ]
+  },
+  "drama.strike": {
+    "subtitle": "subtitles.incoming.nuke.blast",
+    "sounds": [
+      {
+        "name": "incoming:drama_strike",
+        "preload": true
+      }
+    ]
+  },
+  "drama.hum": {
+    "sounds": [
+      {
+        "name": "incoming:drama_hum"
+      }
+    ]
+  },
+  "drama.roar": {
+    "subtitle": "subtitles.incoming.drama.roar",
+    "sounds": [
+      {
+        "name": "incoming:drama_roar"
+      }
+    ]
+  },
+  "drama.fire": {
+    "sounds": [
+      {
+        "name": "incoming:drama_fire"
+      }
+    ]
+  },
+  "drama.rush": {
+    "subtitle": "subtitles.incoming.drama.rush",
+    "sounds": [
+      {
+        "name": "incoming:drama_rush"
+      }
+    ]
+  },
+  "drama.push": {
+    "sounds": [
+      {
+        "name": "incoming:drama_push",
         "preload": true
       }
     ]

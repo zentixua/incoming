@@ -303,7 +303,6 @@ SHIFT_MAX = 1.25
 # client laws: pressure jump at the ear with the modeled positive phase (BlastPulse), terrain echo, post-front wind, glass and
 # debris removed by the wave (Clatter), storm roar from its heat.
 NATIVE = {"sirens", "nuke", "after"}
-NATIVE |= {"drama"}
 SECTION = None  # section currently being built
 
 
@@ -1299,6 +1298,7 @@ def after():
 
 # ================================================================ dramatic mode
 
+NATIVE |= {"drama"}
 DRAMA_HIT_DB = -10.0  # loudest half second of the strike at the flash, dBFS; the rest of the row is set against it
 
 
@@ -1531,11 +1531,11 @@ ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine",
          "bomber.engine.far", "bomb.fall", "bomb.fall.far", "bomb.drill", "siren", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
          "designator.lock", "silent", "nuke.alarm", "nuke.launch", "nuke.crack", "nuke.boom_far",
          "nuke.wind", "nuke.glass", "nuke.tinnitus", "nuke.rain", "nuke.crack_far", "nuke.fire",
-         "nuke.fire_wind", "nuke.collapse", "geiger.click",
-         "drama.strike", "drama.hum", "drama.roar", "drama.fire", "drama.rush", "drama.push", "rocket.launch",
+         "nuke.fire_wind", "nuke.collapse", "geiger.click", "rocket.launch",
          "rocket.incoming", "loiter.engine",
          "loiter.engine.far", "loiter.dive", "loiter.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
-         "grid.power_up", "sonic.crack", "sonic.boom"]
+         "grid.power_up", "sonic.crack", "sonic.boom",
+         "drama.strike", "drama.hum", "drama.roar", "drama.fire", "drama.rush", "drama.push"]
 
 
 def write_json(old=None):
