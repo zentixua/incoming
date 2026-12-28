@@ -238,9 +238,11 @@ public final class ClientNuclear {
 
     /** For the lab: a film is rendered slower than it plays, the wall clock tells nothing of missed ticks there. */
     public static boolean filmed;
+    /** The same where every step of the matter is waited for: a burst must age alike in every run. */
+    private static final boolean EXACT = Boolean.getBoolean("matter.exact");
 
-    /** Live presentation runs on processed client ticks, with bounded steering toward confirmed server time. */
-    static final class AgeClock {
+    /** Live presentation runs on processed client ticks, with bounded steering toward confirmed server time. The matter lab's detonations age by it too. */
+    public static final class AgeClock {
         /** Plan 4.11 presentation contract (ticks and nominal speed, not physical). SLEW is 0.2× per second. */
         static final double LEAD = 200, DELAY = 2;
         private static final double RESPONSE = 40, BRAKE = 60, SLEW = 0.2 / 20;
@@ -253,7 +255,7 @@ public final class ClientNuclear {
         private long lastTickNanos, expectedOwn;
         private double lastRate = 1;
 
-        AgeClock(long start, boolean live) {
+        public AgeClock(long start, boolean live) {
             this(start, live, null, () -> 0);
         }
 
@@ -267,7 +269,7 @@ public final class ClientNuclear {
             estimated = !live && !over;
         }
 
-        void anchor(long age) {
+        public void anchor(long age) {
             if (age < 0 || age < confirmed) return;
             confirmed = age;
             if (replayPosition != null || over || !estimated && age <= anchor) return;
@@ -294,8 +296,8 @@ public final class ClientNuclear {
             resyncUntil = 0;
         }
 
-        void tick() {
-            if (filmed) advance(++own);
+        public void tick() {
+            if (filmed || EXACT) advance(++own);
             else tick(System.nanoTime(), ua.zentix.incoming.client.ClientTicks.nanos());
         }
 
@@ -318,7 +320,7 @@ public final class ClientNuclear {
             return replayPosition == null ? shown : Math.max(0, replayPosition.getAsDouble() - birth.getAsDouble());
         }
 
-        double at(double partial) {
+        public double at(double partial) {
             if (replayPosition != null) return shown();
             sampled = true;
             advance(own + partial);
