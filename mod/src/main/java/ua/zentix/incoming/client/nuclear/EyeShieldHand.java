@@ -103,7 +103,8 @@ public final class EyeShieldHand {
         HumanoidArm side = e.getHand() == InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
         if (side == r.side() || e.getItemStack().isEmpty()) {
             // what this hand held goes down as at a change of item, and so does the other hand when it has nothing to do
-            shifted = (float) (0.9 * EyeShield.smooth(r.arm().lift() * 1.6));
+            // it comes back when the arm has left the picture
+            shifted = (float) (0.75 * EyeShield.smooth(r.arm().lift() / 0.42));
             pose.translate(0, -shifted, 0);
         }
     }
@@ -114,9 +115,11 @@ public final class EyeShieldHand {
         float m = left ? 1 : -1, lift = (float) a.lift(), cover = (float) (a.cover() / Math.max(a.lift(), 1e-6));
         follow();
         Place at = down().to(across(r.gesture(), (float) r.phase(), m * atX, atY, 1 - cover), lift);
-        Vector3f hand = at.hand.add(0.040f * (float) a.x(), 0.034f * (float) a.y(), 0);
+        Vector3f hand = at.hand.add(0.050f * (float) a.x(), 0.044f * (float) a.y() - 0.085f * (float) a.sag(), 0);
+        // drawn in: nearer to the eye, along the same line of sight
+        hand.mul(1 - 0.15f * (float) a.pull());
         // y of the arm's box: from the elbow to the hand; z: its wide side to the eye
-        Vector3f y = at.elbow.normalize().add(0, 0.05f * (float) a.roll(), 0).normalize().negate();
+        Vector3f y = at.elbow.normalize().add(0, 0.05f * (float) a.roll() - 0.05f * (float) a.sag(), 0).normalize().negate();
         Vector3f z = new Vector3f(0, 0, 1).fma(-y.z, y).normalize();
         Vector3f x = new Vector3f(y).cross(z);
         x.x *= m; y.x *= m; z.x *= m; hand.x *= m;

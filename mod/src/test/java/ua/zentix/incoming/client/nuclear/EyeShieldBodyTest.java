@@ -57,20 +57,24 @@ class EyeShieldBodyTest {
         }
     }
 
-    /** At full cover the forearm crosses before the eyes, the hand past the far temple; the head is bowed, the body leans. */
+    /** At full cover the forearm crosses before the eyes; the head is bowed, the body leans. */
     @Test
     void theForearmLiesAcrossTheEyes() {
         for (int side : new int[]{1, -1}) {
             EyeShieldBody.Pose p = standing(0, 0, 0, side);
-            EyeShieldBody.apply(p, new EyeShield.Arm(1, 1, 0, 0, 0), side, 1);
+            EyeShieldBody.apply(p, new EyeShield.Arm(1, 1, 0, 0, 0, 0, 0), side, 1);
             double bow = Math.toDegrees(p.headPitch);
             assertTrue(bow >= 34 && bow <= 50, "bowed by " + bow);
             assertTrue(p.bodyPitch > 0.2, "leans");
-            // past the far eye and above both, from where the light comes
-            Vector3f eyes = place(p.headX, p.headY, p.headZ, p.headPitch, p.headYaw, p.headRoll).transformPosition(new Vector3f(0, -4, -4));
-            Vector3f hand = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll).transformPosition(new Vector3f(side, 10, 0));
-            assertTrue((hand.x - eyes.x) * side < -2, "hand at " + hand + ", eyes at " + eyes);
-            assertTrue(hand.y < eyes.y - 1 && hand.y > eyes.y - 5 && hand.z < eyes.z - 4, "hand at " + hand + ", eyes at " + eyes);
+            // a line across the view, not along it: before both eyes, a hand's breadth from them
+            Matrix4f head = place(p.headX, p.headY, p.headZ, p.headPitch, p.headYaw, p.headRoll).invert(), arm = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll);
+            Vector3f from = head.transformPosition(arm.transformPosition(new Vector3f(0, 0, 0))), hand = head.transformPosition(arm.transformPosition(new Vector3f(0, 10, 0)));
+            Vector3f way = new Vector3f(hand).sub(from).normalize();
+            assertTrue(-way.x * side > 0.9, "goes " + way);
+            for (float x = -2; x <= 2; x += 2) {
+                Vector3f on = new Vector3f(from).fma((x - from.x) / way.x, way);
+                assertTrue(on.y > -6 && on.y < -2.5 && on.z < -6 && on.z > -8.5, "before the eyes at " + on);
+            }
         }
     }
 

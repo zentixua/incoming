@@ -21,17 +21,18 @@ final class EyeShield {
 
     /**
      * The arm now. {@code lift} 0..~1.06: hanging to raised; {@code cover} 0..~1.06: under the free view to across it;
-     * {@code x}, {@code y}, {@code roll} about −1..1: drift and breath, already faded with the lift.
+     * {@code x}, {@code y}, {@code roll} about −1..1: drift, breath and tremble; {@code sag} 0..1: it grows heavy and sinks a little; {@code pull} 0..1: drawn back up and
+     * closer to the face. All faded with the lift.
      */
-    record Arm(double lift, double cover, double x, double y, double roll) {
-        static final Arm DOWN = new Arm(0, 0, 0, 0, 0);
+    record Arm(double lift, double cover, double x, double y, double roll, double sag, double pull) {
+        static final Arm DOWN = new Arm(0, 0, 0, 0, 0, 0, 0);
 
         boolean down() {
             return lift <= 1e-4;
         }
 
         Arm times(double k) {
-            return k == 1 ? this : new Arm(lift * k, cover * k, x * k, y * k, roll * k);
+            return k == 1 ? this : new Arm(lift * k, cover * k, x * k, y * k, roll * k, sag * k, pull * k);
         }
     }
 
@@ -49,11 +50,13 @@ final class EyeShield {
         double k = 1 + 0.06 * over * over;
         // up first, then across: past the face, not through it
         double across = smooth((t - 0.28) / 0.22);
-        // a slow drift with the breath, and only a trace of a tremble: the arm never stands still and never shudders
-        double x = 0.08 * shiver(t, 5.3, p) + 0.92 * Math.sin(1.7 * t + p) * Math.cos(0.7 * t + 2 * p);
-        double y = 0.08 * shiver(t, 6.1, p + 1.7) + 0.92 * Math.sin(1.4 * t + 3 * p);
-        double roll = 0.06 * shiver(t, 5.7, p + 4.1) + 0.94 * Math.sin(1.1 * t + 5 * p);
-        return new Arm(held * k, Math.min(cover, held) * k * across, held * x, held * y, held * roll);
+        // a slow drift with the breath under a slight tremble that swells and dies down: the arm never stands still and never shudders
+        double x = 0.17 * shiver(t, 5.3, p) + 0.83 * Math.sin(1.7 * t + p) * Math.cos(0.7 * t + 2 * p);
+        double y = 0.17 * shiver(t, 6.1, p + 1.7) + 0.83 * Math.sin(1.4 * t + 3 * p);
+        double roll = 0.12 * shiver(t, 5.7, p + 4.1) + 0.88 * Math.sin(1.1 * t + 5 * p);
+        // once, no loop: heavy, then gathered again
+        double tired = 2.35 + 0.15 * Math.sin(p), pull = smooth((t - tired) / 0.55), sag = smooth((t - 0.75) / (tired - 0.75)) * (1 - pull);
+        return new Arm(held * k, Math.min(cover, held) * k * across, held * x, held * y, held * roll, held * sag, held * pull);
     }
 
     /**

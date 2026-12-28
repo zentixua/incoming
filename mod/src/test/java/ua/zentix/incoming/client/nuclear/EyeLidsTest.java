@@ -12,8 +12,8 @@ class EyeLidsTest {
             assertEquals(0, EyeLids.cover(x, y, 0), .02, "open at " + x + " " + y);
             assertEquals(1, EyeLids.cover(x, y, 1), .02, "shut at " + x + " " + y);
         }
-        assertTrue(EyeLids.cover(.5f, .5f, .5f) < .02, "half open the middle is clear");
-        assertTrue(EyeLids.cover(.5f, 0, .5f) > .8 && EyeLids.cover(.5f, 1, .5f) > .5);
+        assertTrue(EyeLids.cover(.5f, .5f, .4f) < .1, "at the first sight the middle is clear");
+        assertTrue(EyeLids.cover(.5f, .57f, .74f) < .45 && EyeLids.cover(.5f, .2f, .74f) > .95 && EyeLids.cover(.5f, .9f, .74f) > .95, "a slit");
     }
 
     @Test

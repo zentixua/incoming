@@ -166,14 +166,14 @@ public final class NukeMoment {
     private static double smooth(double a, double b, double x) { return MushroomModel.smooth(a, b, x); }
 
     /** The columns of {@link #describe}. */
-    public static final String COLUMNS = "age,until_wave,met,strength,felt,power,eyes_shut,arm_up,arm_held,cut_off,roar,hush,reveal";
+    public static final String COLUMNS = "age,until_wave,met,strength,felt,power,eyes_shut,glare,arm_up,arm_held,cut_off,roar,hush,reveal";
 
     /** Diagnostics: the lead and the weights as one line of a table, seconds; empty without a scene. */
     public static String describe() {
         Moment m = lead();
         if (m == null) return "";
         Weights w = weights;
-        return String.format(java.util.Locale.ROOT, "%.3f,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f", m.age(), m.untilWave(), m.met() ? 1 : 0, m.strength(), m.felt(),
-                w.power(), w.eyesShut(), w.armUp(), w.armHeld(), w.cutOff(), w.roar(), w.hush(), w.reveal());
+        return String.format(java.util.Locale.ROOT, "%.3f,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f", m.age(), m.untilWave(), m.met() ? 1 : 0, m.strength(), m.felt(),
+                w.power(), w.eyesShut(), w.glare(), w.armUp(), w.armHeld(), w.cutOff(), w.roar(), w.hush(), w.reveal());
     }
 }

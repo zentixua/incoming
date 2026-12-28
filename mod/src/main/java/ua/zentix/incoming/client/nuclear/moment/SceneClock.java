@@ -25,6 +25,10 @@ public final class SceneClock {
     static final double LEAD = .9, WHOLE_AFTER = .4;
     /** The arm and the lids free the view from just before the first sight, s, for so long after it. */
     static final double FREES = .15, FREE = .65;
+    /** The lids are a slit through the hold, and slowly open to this from two thirds of the way to the first sight. */
+    static final double SLIT = .74, HALF = .40;
+    /** The eyes get used to the light so long after the first sight, s. */
+    static final double ADAPTS = 1.4;
     /** The arm sinks on so long after the view is free, s (a film reference lowers it in 2.5 s). */
     static final double SINKS = 1.6;
     /** The roar is over this long after it was whole however late the wave, s. */
@@ -58,7 +62,7 @@ public final class SceneClock {
 
     /** The scene now: one row, however many flashes there are. */
     public static Weights at(List<Flash> flashes, Devices on) {
-        double power = 0, eyes = 0, arm = 0, held = 0, cut = 0, roar = 0, hush = 0, reveal = Double.NaN;
+        double power = 0, eyes = 0, glare = 0, arm = 0, held = 0, cut = 0, roar = 0, hush = 0, reveal = Double.NaN;
         for (Flash f : flashes) {
             // one without a wave to come (seen before a respawn) is only remembered
             if (f.age < 0 || f.strength <= 0 || Double.isInfinite(f.wave)) continue;
@@ -76,10 +80,10 @@ public final class SceneClock {
             // a later flash of the same salvo shuts the eyes again, and starts nothing else anew
             double own = 1 - joined;
             if (Double.isNaN(reveal) || w.power() * own > power) reveal = w.reveal();
-            power = Math.max(power, w.power()); eyes = Math.max(eyes, w.eyesShut()); arm = Math.max(arm, w.armUp() * own); held = Math.max(held, w.armHeld() * own);
+            power = Math.max(power, w.power()); eyes = Math.max(eyes, w.eyesShut()); glare = Math.max(glare, w.glare() * own); arm = Math.max(arm, w.armUp() * own); held = Math.max(held, w.armHeld() * own);
             cut = Math.max(cut, w.cutOff() * own); roar = Math.max(roar, w.roar() * own); hush = Math.max(hush, w.hush() * own);
         }
-        return Double.isNaN(reveal) ? Weights.QUIET : new Weights(power, eyes, arm, held, cut, roar * (1 - hush), hush, reveal);
+        return Double.isNaN(reveal) ? Weights.QUIET : new Weights(power, eyes, glare, arm, held, cut, roar * (1 - hush), hush, reveal);
     }
 
     /** The instant of the reveal, s after the flash. {@code fresh}: 1 a flash out of the blue, less for an expected one. */
@@ -96,11 +100,13 @@ public final class SceneClock {
         double end = wave - Math.min(.15, .1 * wave), before = 1 - smooth(end - Math.min(.5, .25 * wave), end, t);
         double sink = Math.min(1, .4 * (wave - r)), k = Math.min(1, r / 4), from = r - FREES * k, free = r + Math.min(FREE, .4 * (wave - r));
 
-        double shut = smooth(.03, .11, t), eyes = switch (on.eyes) {
+        double first = Math.min(1.1, .25 * r), shut = smooth(.03, .11, t), eyes = switch (on.eyes) {
             case OFF -> 0;
             case SHORT -> shut * (1 - smooth(.25, .5, t));
-            case LONG -> shut * (1 - .5 * smooth(Math.min(1, .6 * r), Math.min(1.6, r), t) - .5 * smooth(from, free, t));
+            case LONG -> shut * (1 - (1 - SLIT) * smooth(first, first + .17 * r, t) - (SLIT - HALF) * smooth(.68 * r, from, t) - HALF * smooth(from, free, t)
+                    + k * (.10 * flutter(t, .50 * r) + .07 * flutter(t, .86 * r)));
         } * smooth(.1, .6, wave);
+        double glare = on.eyes == Length.LONG ? smooth(.1, .3, t) * (1 - smooth(r, r + Math.min(ADAPTS, .5 * (wave - r)), t)) * smooth(.5, 2, wave) : 0;
 
         double reflex = Math.min(r, REFLEX);
         double raised = on.hand == Length.OFF ? 0 : smooth(.12, .4, t) * smooth(.8, 2.5, wave);
@@ -116,8 +122,11 @@ public final class SceneClock {
             roar = smooth(r - LEAD * k, full, t) * (1 - smooth(full + .25 * (gone - full), gone, t)) * smooth(2, 5, wave);
             hush = smooth(over - .35 * quiet, over, t) * (1 - smooth(wave - .1, wave, t)) * smooth(2.5, 6, wave);
         }
-        return new Weights(power * (1 - smooth(end, wave, t)), felt * eyes * before, felt * arm * before, felt * held * before, power * cut * before, power * roar, power * hush, r);
+        return new Weights(power * (1 - smooth(end, wave, t)), felt * eyes * before, felt * glare * before, felt * arm * before, felt * held * before, power * cut * before, power * roar, power * hush, r);
     }
+
+    /** The lids give way for a moment: up and back within a sixth of a second. */
+    private static double flutter(double t, double at) { return smooth(at - .09, at, t) * (1 - smooth(at, at + .09, t)); }
 
     /** 0 below {@code a}, 1 above {@code b}, smooth between. */
     static double smooth(double a, double b, double x) {

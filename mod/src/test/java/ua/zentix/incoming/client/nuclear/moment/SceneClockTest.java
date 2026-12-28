@@ -13,7 +13,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 class SceneClockTest {
     private static final SceneClock.Devices CINEMA = new SceneClock.Devices(Length.LONG, Length.LONG, true, true), LIFE = new SceneClock.Devices(Length.SHORT, Length.SHORT, false, false);
     private static final double[] WAVES = {1, 4, 12, 30, 90}, YIELDS = {1, 15, 100, 1000};
-    private static final List<ToDoubleFunction<Weights>> EACH = List.of(Weights::power, Weights::eyesShut, Weights::armUp, Weights::armHeld, Weights::cutOff, Weights::roar, Weights::hush);
+    private static final List<ToDoubleFunction<Weights>> EACH = List.of(Weights::power, Weights::eyesShut, Weights::glare, Weights::armUp, Weights::armHeld, Weights::cutOff, Weights::roar, Weights::hush);
 
     private static double roll(double kt) { return MushroomModel.rollUpSeconds(kt, true); }
 
@@ -66,7 +66,10 @@ class SceneClockTest {
         assertTrue(r >= 4 && r <= 5, "reveal " + r);
         assertTrue(at(.5, 15, 15, 1, CINEMA).eyesShut() > .95);
         assertTrue(at(.5, 15, 15, 1, CINEMA).cutOff() > .95);
-        assertEquals(.5, at(3, 15, 15, 1, CINEMA).eyesShut(), .05);
+        // a slit through the hold, wider only towards the first sight; past it everything is overexposed until the eyes get used to it
+        for (double t = 1.8; t < 2.8; t += .05) { double e = at(t, 15, 15, 1, CINEMA).eyesShut(); assertTrue(e > .7 && e < .86, "lids at " + t + ": " + e); }
+        assertTrue(at(r - .2, 15, 15, 1, CINEMA).eyesShut() < .5);
+        assertTrue(at(r, 15, 15, 1, CINEMA).glare() > .99 && at(r + 2, 15, 15, 1, CINEMA).glare() < .01 && at(1, 15, 15, 1, LIFE).glare() == 0);
         assertTrue(at(3, 15, 15, 1, CINEMA).armUp() > .95);
         // the ear is led to the ball: silent a second before the first sight, most of the roar at it, all of it half a second on, when the arm is all but down
         assertEquals(0, at(r - 1, 15, 15, 1, CINEMA).roar(), 1e-9);
@@ -174,11 +177,11 @@ class SceneClockTest {
 
     @Test
     void theWatchedWeightsGoAsFastAsTheyMay() {
-        Weights on = new Weights(1, 1, 1, 1, 1, 1, 1, 4);
+        Weights on = new Weights(1, 1, 1, 1, 1, 1, 1, 1, 4);
         assertEquals(.1, on.near(Weights.QUIET, .1).eyesShut(), 1e-12);
         assertEquals(on, on.near(Weights.QUIET, 1));
         assertTrue(Weights.QUIET.near(on, 2).quiet());
-        assertEquals(0, on.bodiless().eyesShut() + on.bodiless().armUp() + on.bodiless().armHeld(), 0);
+        assertEquals(0, on.bodiless().eyesShut() + on.bodiless().glare() + on.bodiless().armUp() + on.bodiless().armHeld(), 0);
         assertEquals(1, on.bodiless().roar(), 0);
     }
 }

@@ -1,28 +1,34 @@
 package ua.zentix.incoming.client.nuclear;
 
+import com.mojang.blaze3d.platform.GlStateManager.DestFactor;
+import com.mojang.blaze3d.platform.GlStateManager.SourceFactor;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.fx.Flash;
 import ua.zentix.incoming.client.nuclear.moment.Moment;
+import ua.zentix.scene.view.FxViews;
 
 /**
- * The player's own eyelids at a nuclear flash, by {@code eyesShut} of the scene's clock: shut, the light comes red through them, white-hot at first; half open, two soft dark
- * edges round the view. Presentation. Never black: what covers the picture is lit skin. Under the crosshair and the rest of the interface, first person only.
+ * The player's own eyes at a nuclear flash, by the scene's clock. {@code eyesShut}: shut, the light comes red through the lids, white-hot at first; then a blurred slit between
+ * two soft edges. Never black: what covers the picture is lit skin. {@code glare}: what the eyes see is overexposed and golden, drawn before the hand, so the arm stays dark
+ * against it. Presentation. First person only.
  */
 public final class EyeLids {
     private static final int COLUMNS = 40, ROWS = 36;
     /** How far a lid's edge fades, share of the screen's height. */
-    private static final float SOFT = .30f;
+    private static final float SOFT = .40f;
 
     private EyeLids() {}
 
@@ -63,18 +69,67 @@ public final class EyeLids {
         b.addVertex(m, x * w, y * h, 0).setColor(c[0] * bright, c[1] * bright, c[2] * bright, cover(x, y, shut));
     }
 
+    /** The world past the arm, before the hand is drawn: it burns out into gold, most round the ball. */
+    public static void glare(RenderLevelStageEvent e) {
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        float k = (float) NukeMoment.weights().glare() * IncomingConfig.CLIENT.flash.get().floatValue() * (Flash.calm() ? .3f : 1);
+        if (k <= .004f || FxViews.secondary() || !Minecraft.getInstance().options.getCameraType().isFirstPerson()) return;
+        Moment lead = NukeMoment.lead();
+        float x = lead == null || Double.isNaN(lead.x()) ? .5f : (float) Math.clamp(lead.x(), -.5, 1.5), y = lead == null || Double.isNaN(lead.y()) ? .4f : (float) Math.clamp(lead.y(), -.5, 1.5);
+        var window = Minecraft.getInstance().getWindow();
+        float wide = window.getWidth() / (float) Math.max(1, window.getHeight());
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(new Matrix4f(), VertexSorting.ORTHOGRAPHIC_Z);
+        RenderSystem.getModelViewStack().pushMatrix().identity();
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.enableBlend();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        // less of the picture's blue and green, then it all times (1 + gain), then the light scattered in the eye itself; the ball stays the brightest thing in it
+        RenderSystem.blendFuncSeparate(SourceFactor.DST_COLOR, DestFactor.ZERO, SourceFactor.ZERO, DestFactor.ONE);
+        field(x, y, wide, near -> new float[]{1, 1 - k * (.40f - .04f * near), 1 - k * (.74f - .08f * near)});
+        RenderSystem.blendFuncSeparate(SourceFactor.DST_COLOR, DestFactor.ONE, SourceFactor.ZERO, DestFactor.ONE);
+        field(x, y, wide, near -> new float[]{k * .50f, k * .42f, k * .30f});
+        RenderSystem.blendFuncSeparate(SourceFactor.ONE, DestFactor.ONE, SourceFactor.ZERO, DestFactor.ONE);
+        field(x, y, wide, near -> new float[]{k * (.09f + .07f * near), k * (.035f + .035f * near), k * .01f * near});
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+        RenderSystem.getModelViewStack().popMatrix();
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.restoreProjectionMatrix();
+    }
+
+    private interface Tint { float[] at(float near); }
+
+    /** The whole screen, coloured by how near a place is to the ball's. */
+    private static void field(float ballX, float ballY, float wide, Tint tint) {
+        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        for (int j = 0; j < ROWS; j++) for (int i = 0; i < COLUMNS; i++) for (int c = 0; c < 4; c++) {
+            float x = (i + (c == 2 || c == 3 ? 1 : 0)) / (float) COLUMNS, y = (j + (c == 1 || c == 2 ? 1 : 0)) / (float) ROWS;
+            float dx = (x - ballX) * wide, dy = y - ballY;
+            float[] t = tint.at((float) Math.exp(-(dx * dx + dy * dy) / .16f));
+            b.addVertex(2 * x - 1, 1 - 2 * y, 0).setColor(t[0], t[1], t[2], 1);
+        }
+        BufferUploader.drawWithShader(b.buildOrThrow());
+    }
+
     /** How much of the picture the lids take at this place of the screen (fractions of it, y down), 0..1. */
     static float cover(float x, float y, float shut) {
-        // an eye's slit: the corners close first
-        float corner = (2 * x - 1) * (2 * x - 1) * .16f;
-        float upper = lid(shut, -.17f, .11f, .95f) + corner * Math.min(1, shut * 4), lower = lid(shut, -.17f, .04f, .75f) + corner * Math.min(1, shut * 4);
-        float a = 1 - smooth((y - upper + SOFT / 2) / SOFT), c = 1 - smooth((1 - y - lower + SOFT / 2) / SOFT);
+        float in = Math.min(1, shut * 4);
+        // no drawn oval: the two edges bend differently, neither in the middle, and the lashes blur them unevenly
+        float u = 2 * x - .86f, l = 2 * x - 1.22f;
+        float upper = lid(shut, -.24f, .19f, .50f, 1.02f) + in * (.055f * u * u + .012f * (float) Math.sin(9 * x + 1)), lower = lid(shut, -.24f, .11f, .36f, .84f) + in * (.035f * l * l + .010f * (float) Math.sin(7 * x));
+        float soft = SOFT + .05f * (float) Math.sin(5 * x + 2);
+        float a = 1 - smooth((y - upper + soft / 2) / soft), c = 1 - smooth((1 - y - lower + soft / 2) / soft);
         return 1 - (1 - a) * (1 - c);
     }
 
-    /** Where the middle of a lid's edge is: open, half open, shut. */
-    private static float lid(float shut, float open, float half, float closed) {
-        return shut < .5f ? open + (half - open) * shut * 2 : half + (closed - half) * (shut - .5f) * 2;
+    /** Where the middle of a lid's edge is: open, as the ball is first seen, a slit, shut. */
+    private static float lid(float shut, float open, float half, float slit, float closed) {
+        return shut < .4f ? open + (half - open) * shut / .4f : shut < .74f ? half + (slit - half) * (shut - .4f) / .34f : slit + (closed - slit) * (shut - .74f) / .26f;
     }
 
     /** The lit skin: {@code near} 1 before the ball, {@code glare} the ball's share of the light, {@code hot} how white the flash still is. */

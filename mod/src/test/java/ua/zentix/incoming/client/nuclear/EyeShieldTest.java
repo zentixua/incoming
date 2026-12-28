@@ -47,7 +47,7 @@ class EyeShieldTest {
                 assertEquals(before.lift(), a.lift(), 0.04, "lift at " + t);
                 assertEquals(before.cover(), a.cover(), 0.04, "cover at " + t);
                 for (double[] d : new double[][]{{before.x(), a.x()}, {before.y(), a.y()}, {before.roll(), a.roll()}}) {
-                    assertEquals(d[0], d[1], 0.05, "drift at " + t);
+                    assertEquals(d[0], d[1], 0.07, "drift at " + t);
                     assertTrue(Math.abs(d[1]) <= 1.1);
                 }
                 assertTrue(a.lift() >= 0 && a.lift() <= 1.07 && a.cover() >= 0 && a.cover() <= a.lift() + 1e-9);
