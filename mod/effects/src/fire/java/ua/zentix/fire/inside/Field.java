@@ -2,6 +2,7 @@ package ua.zentix.fire.inside;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -68,9 +69,12 @@ public final class Field implements Place, Fire.Told {
 
     private final ServerLevel level;
     private final Fire fire;
+    /** By number. One that is {@link #free} names its last cause until it is given out again. */
     private final List<Cause> causes = new ArrayList<>(List.of(NOBODY));
     private final Map<UUID, Integer> numbers = new HashMap<>();
-    /** One for a cause: a chunk that refused it refuses it to the end. */
+    /** Numbers without a cause, to be given out again. */
+    private final IntArrayList free = new IntArrayList();
+    /** One for a cause while anything of it burns: a chunk that refused it refuses it to the end. Each holds a stand-in of the projectile, some KB. */
     private final Int2ObjectOpenHashMap<BlockWriter> writers = new Int2ObjectOpenHashMap<>();
     /** Fuel that was poured and has not asked the claims yet. */
     private final LongOpenHashSet poured = new LongOpenHashSet();
@@ -231,7 +235,7 @@ public final class Field implements Place, Fire.Told {
         if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
         fresh();
         fire.off = false;
-        // a cause gets its number only with what it warms: most explosions reach nothing that burns, and a number is kept while the world runs
+        // a cause gets its number only with what it warms: most explosions reach nothing that burns
         switch (heat) {
             case Heat.Pulse p -> pulse(p, cause);
             case Heat.Fall f -> fall(f, cause);
@@ -358,9 +362,45 @@ public final class Field implements Place, Fire.Told {
 
     private int number(Cause cause) {
         return numbers.computeIfAbsent(cause.event(), k -> {
-            causes.add(cause);
-            return causes.size() - 1;
+            if (free.isEmpty()) {
+                causes.add(cause);
+                return causes.size() - 1;
+            }
+            int n = free.popInt();
+            causes.set(n, cause);
+            return n;
         });
+    }
+
+    /** Fewer causes and writers than this are not looked through. */
+    private static final int FEW = 64;
+    private int many = FEW;
+
+    /**
+     * Lets go of causes nothing carries and of writers of fires that are out, between two steps. In a world at war something always burns: waiting for the
+     * last flame would keep every strike since the start. Looked through each time they have doubled, so the price is spread over the strikes.
+     */
+    private void forget() {
+        if (held() < many) return;
+        IntOpenHashSet used = new IntOpenHashSet();
+        for (var carried : aloft.values()) for (Cell c : carried.values()) used.add(c.by());
+        for (Cell c : gone.values()) used.add(c.by());
+        // lit since the last step; its block may be gone already, but the step still asks and tells of it
+        for (Cell c : news) used.add(c.by());
+        fire.acting(used::add);
+        writers.keySet().removeIf((int n) -> !used.contains(n));
+        for (Cell c : fire.cells()) used.add(c.by());
+        numbers.values().removeIf(n -> {
+            if (used.contains((int) n)) return false;
+            free.add((int) n);
+            return true;
+        });
+        many = Math.max(FEW, 2 * held());
+    }
+
+    /** Causes and writers kept now; public for tests. */
+    public int held() {
+        return numbers.size() + writers.size();
     }
 
     // ---- the law's world ----
@@ -516,6 +556,7 @@ public final class Field implements Place, Fire.Told {
         }
         long now = level.getGameTime();
         if (now - last < EVERY && now >= last) return false;
+        forget();
         double dt = Math.min(LONGEST, (now - last) / 20.);
         last = now;
         if (dt <= 0) return false;
