@@ -145,6 +145,8 @@ public final class RuinSettleRingGameTests {
         run(h, field, List.of(a, b), -1);
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger RESUMED = new java.util.concurrent.atomic.AtomicInteger();
+
     /**
      * A pass resumed after a restart: the chunks behind its cursor were settled before (scar on disk) and are never
      * visited again, so the chunks applied next to them keep no old blocks once the pass is done.
@@ -153,7 +155,8 @@ public final class RuinSettleRingGameTests {
     public static void resumedPassKeepsNothingAlongItsRestartRing(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
-        ChunkPos center = new ChunkPos(pad.x + 1300, pad.z + 1300);
+        // ground of its own for each run: a repeat stands four chunks on, and the pass would load the field an earlier one saved
+        ChunkPos center = new ChunkPos(pad.x + 1300, pad.z + 1300 + 400 * RESUMED.getAndIncrement());
         NuclearEvents events = NuclearEvents.get(level);
         int id = events.nextId();
         Detonation d = near(id, level, center, -100);

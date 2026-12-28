@@ -140,9 +140,9 @@ public final class Matter {
 
         /**
          * The same, and it is a round body, a ball at an age, blocks from its place (radius 0: not there): no cells there finer than {@code cell} of its radius of the moment, m, or it falls
-         * apart. Called again, one more body.
+         * apart; {@code grown}: how far its small lobes have come at an age, 0 to 1 ({@link MatterEngine#smalls}). Called again, one more body.
          */
-        public Event vast(DoubleFunction<Shape> body, DoubleUnaryOperator cell) { vast = true; round.add(new Round(body, cell)); return this; }
+        public Event vast(DoubleFunction<Shape> body, DoubleUnaryOperator cell, DoubleUnaryOperator grown) { vast = true; round.add(new Round(body, cell, grown)); return this; }
         /** Its cells give way to all other matter's: they have a share of the bricks ({@link MatterEngine#ASIDE}), and a small one as soon as others need theirs. */
         public Event aside() { aside = true; return this; }
 
@@ -563,18 +563,18 @@ public final class Matter {
      * and it takes the card no longer than coarse cells, whose bricks are nearly as many. */
     static final double YOUNG = 90;
 
-    /** A round body of an event at an age, and the finest cells for its radius. */
-    private record Round(DoubleFunction<Shape> body, DoubleUnaryOperator cell) {}
+    /** A round body of an event at an age, the finest cells for its radius, and how far its small lobes have come. */
+    private record Round(DoubleFunction<Shape> body, DoubleUnaryOperator cell, DoubleUnaryOperator grown) {}
 
     /** The round bodies in the air ({@link MatterEngine#whole}, {@link MatterEngine#rolls}), the first of each event before the others: the engine moves only so many; and the ground under them in the step of {@code step} s. */
     private void whole(double t, double now, float step) {
-        List<Event> in = events.stream().filter(s -> !s.round.isEmpty() && s.age(t, now) + STEP > 0).toList(); int most = in.stream().mapToInt(s -> s.round.size()).max().orElse(0), n = 0; float[] all = new float[5 * most * in.size()], rolls = new float[4 * most * in.size()], parts = new float[most * in.size()], turns = new float[most * in.size()]; double[] over = new double[most * in.size()];
+        List<Event> in = events.stream().filter(s -> !s.round.isEmpty() && s.age(t, now) + STEP > 0).toList(); int most = in.stream().mapToInt(s -> s.round.size()).max().orElse(0), n = 0; float[] all = new float[5 * most * in.size()], rolls = new float[4 * most * in.size()], parts = new float[most * in.size()], turns = new float[most * in.size()], smalls = new float[most * in.size()]; double[] over = new double[most * in.size()];
         for (int k = 0; k < most; k++) for (Event s : in) {
             if (k >= s.round.size()) continue;
             Round r = s.round.get(k); double age = s.age(t, now); if (!round(s, r, age, all, 5 * n)) continue;
-            over[n] = s.ground; parts[n] = MatterEngine.lobes(r.body, age); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
+            over[n] = s.ground; smalls[n] = (float) r.grown.applyAsDouble(age); parts[n] = MatterEngine.great(r.body, age, smalls[n]); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
         }
-        engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n);
+        engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n); engine.smalls = Arrays.copyOf(smalls, n);
         // else the wind's ground is the last one's that gives, whoever waits; what gives way changes nothing under other smoke
         double last = engine.law.ground; boolean alone = engine.givers.alone(); for (Event s : events) if (!Double.isNaN(s.ground) && (alone || !s.aside) && s.age(t, now) + step > 0 && !(s.age(t, now) + step <= s.given)) last = s.ground;
         engine.law.ground = (float) ground(engine.rolls, over, last);

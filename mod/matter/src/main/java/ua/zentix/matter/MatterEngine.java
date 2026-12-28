@@ -351,26 +351,38 @@ public final class MatterEngine {
     public float[] lobes = {};
     /** Which way the lobes of each stand, radians: no two clouds have the same. */
     public float[] turns = {};
+    /** How far the small lobes of each have come, 0 to 1: its source says it, for they come as its fire goes out ({@link Matter.Event#vast(java.util.function.DoubleFunction, java.util.function.DoubleUnaryOperator, java.util.function.DoubleUnaryOperator)}). */
+    public float[] smalls = {};
 
     /**
      * {@link #lobes} of a body that is {@code body} at an age: from its first rise on, whole once it has risen by its radius and a fifth, each stretch
-     * of the way over the radius it had there: a great cloud widens as fast as it rises, and by its last radius alone it never came apart. From one and a half radii to three, three quarters of it go:
-     * a burning ball is torn into great masses, the grown cap is round again (est., by film of Fizeau at 4 and at 15 s).
+     * of the way over the radius it had there: a great cloud widens as fast as it rises, and by its last radius alone it never came apart. From one and a half radii to three they go:
+     * a burning ball is torn into great masses, the grown cap is round again (est., by film of Fizeau at 4 and at 15 s), with {@link #smalls} over it.
      */
     public static float lobes(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
-        ua.zentix.matter.source.Shape b = body.apply(Math.max(age, 0)); if (b.radius() <= 0) return 0;
+        double radii = risen(body, age); return (float) (smooth(radii / 1.2) * (1 - smooth((radii - 1.5) / 1.5)));
+    }
+
+    /** {@link #lobes} of a body whose small lobes have come so far: these take their place, whatever the yield. By the way risen alone the great ones of 1 kt and of 1 Mt stayed whole under them, and the two together stood out by half a radius. */
+    static float great(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float small) { return lobes(body, age) * (1 - small); }
+
+    private static double smooth(double x) { x = Math.clamp(x, 0., 1.); return x * x * (3 - 2 * x); }
+
+    /** By how many of its radii a body has risen by an age, each stretch of the way over the radius it had there. */
+    private static double risen(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
+        if (body.apply(Math.max(age, 0)).radius() <= 0) return 0;
         double radii = 0; ua.zentix.matter.source.Shape from = null;
         for (int i = 0; i <= 24; i++) {
             ua.zentix.matter.source.Shape to = body.apply(Math.max(age, 0) * i * i / 576); if (to.radius() <= 0) continue;
             if (from != null) radii += Math.max(to.y() - from.y(), 0) * 2 / (from.radius() + to.radius());
             from = to;
         }
-        double x = Math.clamp(radii / 1.2, 0., 1.), late = Math.clamp((radii - 1.5) / 1.5, 0., 1.); return (float) (x * x * (3 - 2 * x) * (1 - .75 * late * late * (3 - 2 * late)));
+        return radii;
     }
 
     /** Gives a program the uniforms of lobes.glsl. */
     void lobes(MatterGl.Program p) {
-        p.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); p.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(p.at("ROLL"), roll());
+        p.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); p.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); p.f4("SMALLS", of(smalls, 0), of(smalls, 1), of(smalls, 2), of(smalls, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(p.at("ROLL"), roll());
     }
 
     /** {@code ROLL} of force.csh. */

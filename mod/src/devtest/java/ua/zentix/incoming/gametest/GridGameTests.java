@@ -459,9 +459,9 @@ public final class GridGameTests {
                     // a gust of wind charge (radius 1.2, “hit blocks”) is not an explosion for a substation
                     level.explode(null, null, null, c.x, c.y, c.z, 1.2f, false, Level.ExplosionInteraction.TRIGGER,
                             ParticleTypes.GUST_EMITTER_SMALL, ParticleTypes.GUST_EMITTER_LARGE, SoundEvents.WIND_CHARGE_BURST);
-                    h.assertTrue(PowerGrid.get(level).downOutage(node.id(), level.getGameTime()).isEmpty(), "a wind charge knocked out a substation");
+                    h.assertTrue(PowerGrid.get(level).downOutage(node.id(), Blackouts.now(level)).isEmpty(), "a wind charge knocked out a substation");
                     level.explode(null, c.x, c.y, c.z, 2f, Level.ExplosionInteraction.NONE);
-                    h.assertTrue(PowerGrid.get(level).downOutage(node.id(), level.getGameTime()).isPresent(), "the explosion did not knock out the substation");
+                    h.assertTrue(PowerGrid.get(level).downOutage(node.id(), Blackouts.now(level)).isPresent(), "the explosion did not knock out the substation");
                 })
                 .thenWaitUntil(() -> {
                     h.assertFalse(h.getBlockState(CENTER).getValue(SubstationBlock.POWERED), "the substation is knocked out, but “under current”");
@@ -517,7 +517,7 @@ public final class GridGameTests {
                 15, false, level.getGameTime(), 0, 0, 20_000, 7, 0.1f, false, Detonation.OLD_WAVE);
         h.assertTrue(d.radiusMax() > 64, "detonation radius " + d.radiusMax() + " does not cover the area");
         Blackouts.nuke(level, d, ua.zentix.incoming.IncomingConfig.SERVER.gridEnabled.get());
-        h.assertTrue(PowerGrid.get(level).downOutage(node.id(), level.getGameTime()).isPresent(), "nuclear strike did not knock out the substation");
+        h.assertTrue(PowerGrid.get(level).downOutage(node.id(), Blackouts.now(level)).isPresent(), "nuclear strike did not knock out the substation");
         h.startSequence()
                 .thenWaitUntil(() -> {
                     h.assertFalse(h.getBlockState(CENTER).getValue(SubstationBlock.POWERED), "substation within the blast radius “under current”");
@@ -988,7 +988,7 @@ public final class GridGameTests {
                     // a lamp of the grid back lit (as a chunk from an old save), then a full pass over the chunk
                     level.setBlock(first, Blocks.LANTERN.defaultBlockState(), Block.UPDATE_ALL);
                     ChunkLights.applyInPlace(level, level.getChunk(mid.x, mid.z), true, Integer.MAX_VALUE, 0, true, new LongArrayList(),
-                            PowerGrid.get(level).keepsLit(mid.x, mid.z, level.getGameTime()));
+                            PowerGrid.get(level).keepsLit(mid.x, mid.z, Blackouts.now(level)));
                     h.assertTrue(GridLights.isUnlit(level.getBlockState(first)), "the grid's lantern stayed lit");
                     h.assertTrue(level.getBlockState(placed).is(Blocks.LANTERN), "the pass put out the placed lantern");
                     Blackouts.blackout(level, Vec3.atCenterOf(h.absolutePos(CENTER)), 200, 1000, -1);

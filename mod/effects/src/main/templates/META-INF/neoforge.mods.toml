@@ -6,13 +6,18 @@ issueTrackerURL = "${mod_url}/issues"
 [[mods]]
 modId = "zentix_effects"
 version = "${library_version}"
-displayName = "Zentix Effects"
+# a player whose game lacks it is refused by a server under this name: it says what to install
+displayName = "Zentix Effects (Explosions, Fires)"
 authors = "${mod_authors}"
 displayURL = "${mod_url}"
 description = '''Common laws of blasts, destruction and fires. A library: it does nothing by itself.'''
 
 [[mixins]]
 config = "zentix_effects.mixins.json"
+
+# not required: without it a new chunk may lose its animals and joined fences beside a mod that loads chunks when it hears an explosion
+[[mixins]]
+config = "zentix_effects.base.mixins.json"
 
 # not required: where another mod has written the game's explosion anew, that one stays
 [[mixins]]

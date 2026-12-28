@@ -12,22 +12,31 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.chunk.ImposterProtoChunk;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -162,6 +171,233 @@ public final class BaseGameTests {
             NeoForge.EVENT_BUS.unregister(claim);
         }
         t.succeed();
+    }
+
+    /** Mods that answer an explosion with splinters, thrown blocks, sounds or a blast of their own leave the world as it was when it is only a question. */
+    @GameTest(template = "pad", batch = "aquestionisquiet")
+    public static void aQuestionIsQuiet(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2)), chest = p.east();
+        level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIAMOND, 7));
+        // the chunks round a place must be there, or nobody is asked
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        Cause cause = cause();
+        int[] heard = new int[4];
+        java.util.function.Consumer<ExplosionEvent.Detonate> loud = e -> {
+            if (!cause.equals(OwnExplosions.cause(e.getExplosion()))) return;
+            heard[0]++;
+            if (e.getExplosion().interactsWithBlocks()) heard[1]++;
+            net.minecraft.world.entity.item.FallingBlockEntity.fall(level, p, level.getBlockState(p));
+            level.destroyBlock(chest, true);
+            level.playSound(null, p, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.BLOCKS, 1, 1);
+            level.explode(null, p.getX(), p.getY(), p.getZ(), 3, net.minecraft.world.level.Level.ExplosionInteraction.BLOCK);
+        };
+        java.util.function.Consumer<ExplosionEvent.Start> second = e -> heard[2]++;
+        java.util.function.Consumer<net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition> sound = e -> heard[3]++;
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, loud);
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Start.class, second);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition.class, sound);
+        try {
+            var writer = BlockWriter.of(level, cause);
+            t.assertTrue(writer.may(p) && writer.may(chest) && heard[0] == 2, "allowed, for nobody protects it");
+            t.assertTrue(heard[1] == 0, "the question says that it breaks blocks");
+            t.assertTrue(heard[2] == 0 && heard[3] == 0, "a blast or a sound came of a question");
+            t.assertTrue(level.getBlockState(p).is(Blocks.BRICKS) && level.getBlockState(chest).is(Blocks.CHEST), "a question took blocks away");
+            t.assertTrue(((ChestBlockEntity) level.getBlockEntity(chest)).getItem(0).getCount() == 7, "the chest was emptied");
+            t.assertTrue(level.getEntities((net.minecraft.world.entity.Entity) null, new AABB(p).inflate(4)).isEmpty(), "a question brought something into the world");
+            t.assertTrue(!level.captureBlockSnapshots && level.capturedBlockSnapshots.isEmpty(), "the world still takes snapshots");
+            t.assertTrue(writer.may(p) && writer.set(new BlockWriter.Portion().add(p, Blocks.BRICKS.defaultBlockState(), Blocks.AIR.defaultBlockState())).size() == 1 && heard[0] == 2,
+                    "what was answered in this tick is asked again");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(loud);
+            NeoForge.EVENT_BUS.unregister(second);
+            NeoForge.EVENT_BUS.unregister(sound);
+        }
+        level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, p.getX(), p.getY() + 1, p.getZ(), new ItemStack(Items.STICK)));
+        t.assertTrue(!level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(4)).isEmpty(), "after the question nothing comes into the world");
+        t.killAllEntitiesOfClass(ItemEntity.class);
+        t.succeed();
+    }
+
+    /** A listener that fails leaves nothing switched off, and what the game was capturing when we asked stays its own. */
+    @GameTest(template = "pad", batch = "aquestionthatfails")
+    public static void aQuestionThatFailsLeavesTheWorldAsItWas(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        Cause cause = cause();
+        java.util.function.Consumer<ExplosionEvent.Detonate> fails = e -> {
+            if (!cause.equals(OwnExplosions.cause(e.getExplosion()))) return;
+            level.removeBlock(p, false);
+            throw new IllegalStateException("a listener of the test fails");
+        };
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, fails);
+        level.captureBlockSnapshots = true;
+        boolean failed = false, capturing;
+        int kept;
+        try {
+            level.setBlock(p.above(), Blocks.STONE.defaultBlockState(), 2);
+            BlockWriter.of(level, cause).may(p);
+        } catch (IllegalStateException e) {
+            failed = true;
+        } finally {
+            NeoForge.EVENT_BUS.unregister(fails);
+            capturing = level.captureBlockSnapshots;
+            kept = level.capturedBlockSnapshots.size();
+            level.captureBlockSnapshots = false;
+            level.capturedBlockSnapshots.clear();
+        }
+        t.assertTrue(failed && capturing && kept == 1, "the game's own capture is lost: " + capturing + ", " + kept);
+        t.assertTrue(level.getBlockState(p).is(Blocks.BRICKS) && level.getBlockState(p.above()).is(Blocks.STONE), "the blocks are not as they were");
+        level.addFreshEntity(new ItemEntity(level, p.getX(), p.getY() + 2, p.getZ(), new ItemStack(Items.STICK)));
+        t.assertTrue(!level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(4)).isEmpty(), "nothing comes into the world any more");
+        t.killAllEntitiesOfClass(ItemEntity.class);
+        t.succeed();
+    }
+
+    /** A new chunk that becomes ready while a listener's look loads another one keeps what the game does to it then: once only, for it crosses that off its list. */
+    @GameTest(template = "pad", batch = "achunkmeanwhile", timeoutTicks = 400)
+    public static void aChunkFinishedDuringAQuestionKeepsItsWork(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        Finished without = finished(level, new ChunkPos((p.getX() >> 4) + 300, (p.getZ() >> 4) + 300), Runnable::run);
+        t.assertTrue(without.equals(new Finished(true, true, true)), "the game itself does not finish the chunk of this test: " + without);
+        Cause cause = cause();
+        boolean[] answer = new boolean[2];
+        Finished with = finished(level, new ChunkPos((p.getX() >> 4) + 400, (p.getZ() >> 4) + 300), look -> {
+            java.util.function.Consumer<ExplosionEvent.Detonate> reads = e -> {
+                if (!cause.equals(OwnExplosions.cause(e.getExplosion()))) return;
+                look.run();
+                // what the listener does itself, after the chunk is finished, still goes back
+                level.removeBlock(p, false);
+                answer[1] = true;
+            };
+            level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+            NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, reads);
+            try {
+                answer[0] = BlockWriter.of(level, cause).may(p);
+            } finally {
+                NeoForge.EVENT_BUS.unregister(reads);
+            }
+        });
+        t.assertTrue(answer[0] && answer[1], "the question was not asked");
+        t.assertTrue(with.equals(without), "a question undid what the game did to a chunk of its own: " + with);
+        t.assertTrue(level.getBlockState(p).is(Blocks.BRICKS), "after the chunk the question is no longer quiet");
+        t.assertTrue(!level.captureBlockSnapshots && level.capturedBlockSnapshots.isEmpty(), "the world still takes snapshots");
+        t.succeed();
+    }
+
+    /** The animals of a chunk that a listener's look has just generated come into the world: the game brings them once only. */
+    @GameTest(template = "pad", batch = "achunkwithanimals", timeoutTicks = 400)
+    public static void aChunkMadeDuringAQuestionKeepsItsAnimals(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        Came without = came(level, unmade(level, p), Runnable::run);
+        t.assertTrue(without.equals(new Came(1, 1, 1)), "the game itself does not bring the animal of this test: " + without);
+        Cause cause = cause();
+        Came with = came(level, unmade(level, p), look -> {
+            java.util.function.Consumer<ExplosionEvent.Detonate> reads = e -> {
+                if (cause.equals(OwnExplosions.cause(e.getExplosion()))) look.run();
+            };
+            NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, reads);
+            try {
+                BlockWriter.of(level, cause).may(p);
+            } finally {
+                NeoForge.EVENT_BUS.unregister(reads);
+            }
+        });
+        t.assertTrue(with.equals(new Came(1, 1, 0)), "of a new chunk's animal and what the listener throws there, not the first alone came: " + with);
+        t.succeed();
+    }
+
+    /** A far chunk that is not whole yet: one that another test had made brings nothing any more. */
+    private static ChunkPos unmade(ServerLevel level, BlockPos p) {
+        ChunkPos at = new ChunkPos((p.getX() >> 4) + 300, (p.getZ() >> 4) + 600);
+        // the second look alone is not enough: the game keeps the half-made chunk at hand for a while after the whole one is there
+        while (level.getChunkSource().getChunkNow(at.x, at.z) != null || level.getChunk(at.x, at.z, ChunkStatus.SPAWN) instanceof ImposterProtoChunk) at = new ChunkPos(at.x, at.z + 40);
+        return at;
+    }
+
+    private record Came(int looks, int animals, int thrown) {}
+
+    /** What comes into the world when {@code by} has a chunk made with an animal in it and throws something there. */
+    private static Came came(ServerLevel level, ChunkPos at, java.util.function.Consumer<Runnable> by) {
+        var cow = EntityType.COW.create(level);
+        cow.setPos(at.getMiddleBlockX(), 200, at.getMiddleBlockZ());
+        ((ProtoChunk) level.getChunk(at.x, at.z, ChunkStatus.SPAWN)).addEntity(cow);
+        int[] came = new int[3];
+        java.util.function.Consumer<EntityJoinLevelEvent> joins = e -> {
+            if (e.getEntity().getUUID().equals(cow.getUUID())) came[0]++;
+            if (e.getEntity() instanceof ItemEntity && e.getEntity().chunkPosition().equals(at)) came[1]++;
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EntityJoinLevelEvent.class, joins);
+        try {
+            by.accept(() -> {
+                came[2]++;
+                level.getChunk(at.x, at.z);
+                level.addFreshEntity(new ItemEntity(level, at.getMiddleBlockX(), 200, at.getMiddleBlockZ(), new ItemStack(Items.STICK)));
+            });
+        } finally {
+            NeoForge.EVENT_BUS.unregister(joins);
+        }
+        return new Came(came[2], came[0], came[1]);
+    }
+
+    private record Finished(boolean fenceJoined, boolean waterRan, boolean torchDropped) {}
+
+    /** A far chunk with a fence to join and water to start beside a torch becomes ready while others are loaded by {@code by}. */
+    private static Finished finished(ServerLevel level, ChunkPos at, java.util.function.Consumer<Runnable> by) {
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk(at.x + x, at.z + z);
+        BlockPos fence = at.getBlockAt(4, 200, 8), water = at.getBlockAt(10, 200, 8), torch = water.east();
+        int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        level.setBlock(fence, Blocks.OAK_FENCE.defaultBlockState(), quiet);
+        level.setBlock(fence.east(), Blocks.OAK_FENCE.defaultBlockState(), quiet);
+        for (BlockPos floor : BlockPos.betweenClosed(water.offset(-3, -1, -3), water.offset(3, -1, 3))) level.setBlock(floor, Blocks.STONE.defaultBlockState(), quiet);
+        level.setBlock(torch, Blocks.TORCH.defaultBlockState(), quiet);
+        level.setBlock(water, Blocks.WATER.defaultBlockState(), quiet);
+        var chunk = level.getChunk(at.x, at.z);
+        for (BlockPos todo : List.of(fence, water)) chunk.addPackedPostProcess(ProtoChunk.packOffsetCoordinates(todo), level.getSectionIndex(todo.getY()));
+        boolean[] dropped = new boolean[1];
+        java.util.function.Consumer<EntityJoinLevelEvent> joins = e -> dropped[0] |= e.getEntity() instanceof ItemEntity i && i.getItem().is(Items.TORCH) && i.chunkPosition().equals(at);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EntityJoinLevelEvent.class, joins);
+        try {
+            by.accept(() -> {
+                level.getChunkSource().addRegionTicket(TicketType.FORCED, at, 3, at);
+                for (int i = 0; i < 6; i++) level.getChunk(at.x + 40 + 12 * i, at.z);
+            });
+            return new Finished(level.getBlockState(fence).getValue(FenceBlock.EAST), level.getFluidState(torch).is(FluidTags.WATER), dropped[0]);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(joins);
+            level.getChunkSource().removeRegionTicket(TicketType.FORCED, at, 3, at);
+        }
+    }
+
+    /** A claim made between two ticks is seen by an event that goes on. */
+    @GameTest(template = "pad", batch = "aclaiminflight")
+    public static void aClaimMadeMeanwhileHolds(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        Cause cause = cause();
+        java.util.function.Consumer<ExplosionEvent.Detonate> claim = e -> {
+            if (cause.equals(OwnExplosions.cause(e.getExplosion()))) e.getAffectedBlocks().clear();
+        };
+        var writer = BlockWriter.of(level, cause);
+        t.assertTrue(writer.may(p), "nobody protects it yet");
+        t.runAfterDelay(1, () -> {
+            NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, claim);
+            try {
+                t.assertTrue(!writer.may(p), "the answer of an earlier tick is kept");
+            } finally {
+                NeoForge.EVENT_BUS.unregister(claim);
+            }
+            t.succeed();
+        });
     }
 
     /** Alone, as {@link #windowRemembers}. */
