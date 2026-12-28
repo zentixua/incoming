@@ -22,6 +22,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -104,6 +105,10 @@ public final class Lanes {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, Lanes::beforeWorld);
         // after what other listeners of the tick have put into the queues, before what tells clients of it
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, Lanes::afterWorlds);
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> {
+            // a server that failed at its start has no worlds
+            if (e.getServer().overworld() != null) LANES.forEach(l -> l.work.clock(e.getServer()).release());
+        });
         // the last of all, so registered after every mod's own: their work after the worlds counts into the reserve
         bus.addListener((FMLCommonSetupEvent s) -> s.enqueueWork(() -> NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Lanes::end)));
     }

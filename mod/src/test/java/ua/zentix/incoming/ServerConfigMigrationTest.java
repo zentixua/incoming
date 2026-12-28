@@ -104,4 +104,27 @@ class ServerConfigMigrationTest {
             assertTrue(migration.isCorrect(config));
         }
     }
+
+    /** What the correction does not keep of a player's file is said in the log, one line a setting. */
+    @Test
+    void whatIsNotKeptIsSaid() {
+        java.util.List<String> said = new java.util.ArrayList<>();
+        var appender = new org.apache.logging.log4j.core.appender.AbstractAppender("said", null, null, true, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+            @Override
+            public void append(org.apache.logging.log4j.core.LogEvent e) { said.add(e.getMessage().getFormattedMessage()); }
+        };
+        appender.start();
+        var log = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger(Incoming.LOG.getName());
+        log.addAppender(appender);
+        try {
+            migration.correct(new TomlParser().parse("[world]\nsiren = false\nblast_power = 3\n[air_defense]\nrails = 99\n[nuclear]\nwave_speed = 0.35\n"));
+        } finally {
+            log.removeAppender(appender);
+        }
+        assertEquals(java.util.List.of("Setting of an older version: world.siren = false is now world.early_warning = false",
+                "Setting of an older version: nuclear.wave_speed = 0.35 is now nuclear.wave_speed = 0.6"), said.subList(0, 2));
+        assertTrue(said.contains("Setting world.blast_power = 3 is no more, left out"), said.toString());
+        assertTrue(said.stream().anyMatch(l -> l.startsWith("Setting air_defense.rails cannot be 99")), said.toString());
+        assertEquals(4, said.size(), said.toString());
+    }
 }
