@@ -17,7 +17,7 @@ of your projectiles you are looking through and how far it has flown.
 - **LMB**: new target, whatever is under the crosshair. Grad rockets, a bomb already dropped and the ICBM cannot be given one; a nuclear
   missile or a B-2 with a nuclear bomb only by an operator or the host.
 - **F5**: switch to an outside view using the normal perspective key.
-- The Shahed and the Lancet follow a moving target while you keep it in frame. Other weapons hit where the target was
+- The Shaheds and the Lancet follow a moving target while you keep it in frame. Other weapons hit where the target was
   at launch.
 - To have the camera start by itself at every launch, turn on "Projectile camera on launch" in the
   [settings](settings.md).

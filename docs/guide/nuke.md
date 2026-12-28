@@ -2,7 +2,7 @@
 
 English · [Русский](ru/nuke.md)
 
-A nuclear warhead of 1 kt to 1 Mt on an ICBM, a cruise missile or a B-2 bomb: flash, mushroom cloud, blast wave, fires, and
+A nuclear warhead of 1 kt to 1 Mt on an ICBM, a Tomahawk or a B-2 bomb: flash, mushroom cloud, blast wave, fires, and
 with a ground burst a crater and a fallout trail. By default, one block represents one meter and the distant wave is slowed so you can see it coming.
 Distances below assume full radii.
 See [Not physical](not-physical.md) and [world settings](settings.md#world-settings).
@@ -15,9 +15,9 @@ come first; [what happens](#what-happens) describes the strike.
 
 By default operators and the host of a single-player or LAN world can, cheats on or off.
 
-1. You need an ICBM item, or a missile or bomb plus a Nuclear Warhead ([recipes](munitions.md#recipes)).
-2. On the [map](map.md) pick the ICBM, or the missile or the B-2 with **Warhead: nuclear**. Set the yield from 1 kt up to
-   the world's limit (`nuclear.max_yield`, 100 kt by default, at most 1 Mt); for the ICBM and the missile, a burst on the
+1. You need an ICBM item, or a Tomahawk or bomb plus a Nuclear Warhead ([recipes](munitions.md#recipes)).
+2. On the [map](map.md) pick the ICBM, or the Tomahawk or the B-2 with **Warhead: nuclear**. Set the yield from 1 kt up to
+   the world's limit (`nuclear.max_yield`, 100 kt by default, at most 1 Mt); for the ICBM and the Tomahawk, a burst on the
    ground (the default, with a crater and a fallout trail) or in the air (wider destruction). The bomb explodes
    underground.
 3. Pick the target. The map shows at once what the strike will do there.
@@ -69,7 +69,7 @@ approach.
 If the world owner has allowed nuclear weapons for everyone, a player without operator rights needs a second key
 whenever someone else is online: another player within 16 blocks presses `.` within 30 seconds. A bar at the top of the screen shows both of you the time left. With `world.early_warning = true`, every player is told
 about such a launch. With it off, the second-key request still goes to nearby players who can authorize it; there is no automatic launch notice or target alarm. Once ordered, the ordinary launching player cannot recall the nuclear strike, even while it waits for a second key, except an ICBM still in preparation; an operator or the host can
-abort it with `/incoming clear`. The non-operator ICBM still flies for at least 90 seconds, and a missile or B-2
+abort it with `/incoming clear`. The non-operator ICBM still flies for at least 90 seconds, and a Tomahawk or B-2
 with a nuclear warhead still waits 90 seconds before launch, even with early warning off. The owner keeps their countdown and launch confirmations.
 
 ## How to survive

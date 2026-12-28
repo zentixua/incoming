@@ -51,7 +51,7 @@ set on yourself is the place where you stand.
 
 **How do I get rid of the smoke?** After a nuclear blast the host or an operator runs `/incoming clear`
 ([what it ends](nuke.md#ending-the-aftermath)). The smoke of an ordinary strike comes from fuel burning in the crater
-or from a knocked-out substation's oil, and stops by itself when it burns out: about 2.5 minutes after a Shahed, about
+or from a knocked-out substation's oil, and stops by itself when it burns out: about 2.5 minutes after a Shahed-136, nearly 5 after a Shahed-238, about
 a quarter of an hour after a cruise missile ([burning craters](weapons.md#what-a-blast-looks-like)).
 
 **The crater fire won't go out.** It is the fuel left in the crater; it burns out by itself in the time given
@@ -61,7 +61,7 @@ does not put it out. What it has set alight burns on by itself, a house whole in
 ([what a blast does](weapons.md#what-a-blast-does)).
 
 **Why do blasts break so little?** Each weapon carries the charge of the real one, and a block is a metre. A Shahed
-(50 kg of TNT) leaves a crater in soil about 5 m across and brings down brick walls within about 6 m; a cruise missile (about 150 kg) within about 8 m; a Grad rocket (6.4 kg) only makes a hole in one, so trees next to it can stay standing. What the
+(50 kg of TNT) leaves a crater in soil about 5 m across and brings down brick walls within about 6 m; a Tomahawk (about 150 kg) within about 8 m; a Grad rocket (6.4 kg) only makes a hole in one, so trees next to it can stay standing. What the
 blast leaves without support then falls: a missile in a ground-floor flat can bring down the storeys above it. Smoke and
 dust reach much farther than the damage, as in real footage. There is no setting to make conventional weapons
 stronger ([the real weapons](weapons.md#the-real-weapons), [what a blast does](weapons.md#what-a-blast-does)). The default 15 kt nuke brings down most houses out to about 1.1 km, and weak wooden walls farther still.
