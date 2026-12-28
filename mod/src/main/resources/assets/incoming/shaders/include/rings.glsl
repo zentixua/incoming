@@ -28,7 +28,7 @@ float ringBent(float n) {
     return 1.0 + 0.3 * n;
 }
 
-// Light l of the mist held under cap, what the ball beside it shows, by day a white wall if that is more
+// Light l of the mist held under cap, what the picture shows of the fire beside it
 float ringUnder(float l, float cap) {
     return cap * (1.0 - exp(-l / max(cap, 1e-6)));
 }

@@ -189,7 +189,7 @@ class CondensationRingsTest {
         assertTrue(a[6] > 0); assertEquals(.25 * a[6], b[6], .05 * a[6], "reach in blocks");
     }
 
-    /** Mist lit by a ball is held under what the ball shows (by day: under a white wall), at any light. */
+    /** Mist lit by a ball is held under what the picture shows of its fire at that second, at any light. */
     @Test
     void neverOutshinesTheBall() throws IOException {
         String s = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/rings.glsl"));
@@ -199,8 +199,15 @@ class CondensationRingsTest {
             assertTrue(shown <= cap && shown <= l * (1 + 1e-9), l + " under " + cap + ": " + shown);
         }
         String core = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/core/fx_rings.fsh"));
-        assertTrue(core.contains("l *= ringUnder(most, under) / max(most, 1e-6);"), "the light of the mist goes under the ball's");
-        assertTrue(core.contains("under = RINGS_UNDER * max(top,") && s.contains("const float RINGS_UNDER = 0.85;"), "and under by a share of it");
+        assertTrue(core.contains("* ringUnder(nukeFilm(key), RINGS_UNDER * fire);") && s.contains("const float RINGS_UNDER = 0.85;"), "the light of the mist goes under the fire's by a share of it");
+        // the fire on the picture: white at 2.5 s of 15 kt, dimmer every second after, never brighter again
+        double before = 1;
+        for (double t = 2; t < 30; t += .25) {
+            double fire = NukeRings.shown(NukeBall.fire(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 500, false), 15, false));
+            assertTrue(fire <= before + 1e-9 && fire >= 0, "dims with the fire: " + fire + " at " + t);
+            if (t == 8) assertTrue(fire > .15 && fire < .32, "a dark red cap at 8 s: " + fire);
+            before = fire;
+        }
         GlslFunction bent = GlslFunction.parse(s, "ringBent");
         for (double n = 0; n <= 1; n += .1) assertTrue(bent.call(Map.of("n", n)) >= 1, "no mist before the front");
         GlslFunction across = GlslFunction.parse(s, "ringAcross");

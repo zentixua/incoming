@@ -37,7 +37,7 @@ public final class RingPass {
         public final float[] table;
         final int width, height;
         public int rows;
-        /** Ball or cap of each detonation from the eye, and its radius; its light on a white wall at its surface. */
+        /** Ball or cap of each detonation from the eye, and its radius; its light on a white wall at its surface, and how bright the picture shows its fire. */
         public final Matrix4f balls = new Matrix4f().zero(), light = new Matrix4f().zero();
         /** As in {@link NukePass.Frame}. */
         public final Vector4f air = new Vector4f(), airFog = new Vector4f(0, 0, 0, 1);

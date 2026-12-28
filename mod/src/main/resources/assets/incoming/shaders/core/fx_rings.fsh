@@ -31,7 +31,7 @@ uniform mat4 NukeLook;
 uniform mat4 NukeGlow;
 // exposure of the frame and of a glowing body in it
 uniform vec2 NukeExposure;
-// ball or cap of each detonation from the eye, and its radius; its light on a white wall at its surface, exposure not in it
+// ball or cap of each detonation from the eye, and its radius; its light on a white wall at its surface, exposure not in it, and how bright the picture shows its fire
 uniform mat4 RingBall;
 uniform mat4 RingLight;
 uniform vec4 PallAir;
@@ -55,20 +55,19 @@ vec2 ringNode(int row, float share) {
 vec3 ringLight(int column, vec3 dir, float t) {
     // presentation: the sun as in a mist of many scatterings with bright land under it (.9 for the quarter of one): with one alone the rings, white by day in life, are hardly seen at noon
     vec3 l = PallSunLight * (0.9 * hg(PALL_MIST_G, dot(dir, PallSun)));
+    // toward the sun too no brighter than a white wall in it
+    float day = dot(PallSunLight + PallSkyLight, PALL_LUMA), most = max(max(l.r, l.g), max(l.b, 1e-6));
+    l *= ringUnder(most, RINGS_UNDER * day) / most;
     float radius = RingBall[column].w;
     if (radius > 0.0) {
         vec3 to = RingBall[column].xyz - dir * t, light = RingLight[column].rgb;
         float d = max(length(to), 1e-3), s = min(radius / d, 1.0);
-        vec3 cap = min(light * NukeExposure.x, nukeBallCap(light * NukeExposure.y, NukeExposure.y));
-        // presentation: on the ball's own film, at three times the light and its colour drawn toward white-gold where it is bright, not channel by channel (that was green): in life rims beside a hot ball are white-gold as it is,
-        // and by its colour alone they were the sky's orange
+        // The light falls as it does with distance, and what the picture shows of it is held under the fire as the picture shows that at this second (RingLight.w, NukeRings.shown):
+        // mist has no light of its own, so it dims and reddens with the fire. It is drawn toward white-gold only while the fire is white, as rims beside a hot ball are in life
         vec3 ball = light * (3.0 * NukeExposure.x * nukeBallShare(radius, d) * 0.25 * hgDisc(PALL_MIST_G, dot(dir, to / d), sqrt(1.0 - s * s)));
-        float key = max(max(max(ball.r, ball.g), ball.b), 1e-6);
-        l += mix(ball / key, 0.65 * sqrt(ball / key) + 0.35, 2.8 * nukeFilmWhite(key)) * nukeFilm(key);
-        // The light falls as it does, and only what the picture shows of it is held under the ball: that is hundreds of whites bright, and by its light in full the mist and the ball were one
-        // white disc; with the ball cut to white first, mist a few of its radii away was not lit at all, where on the photographs it glows
-        float top = max(max(cap.r, cap.g), cap.b), most = max(max(l.r, l.g), l.b), under = RINGS_UNDER * max(top, dot(PallSunLight + PallSkyLight, PALL_LUMA) + 0.02);
-        l *= ringUnder(most, under) / max(most, 1e-6);
+        float key = max(max(max(ball.r, ball.g), ball.b), 1e-6), fire = RingLight[column].w;
+        vec3 hue = ball / key;
+        l += mix(hue, 0.65 * sqrt(hue) + 0.35, smoothstep(0.15, 0.7, fire)) * ringUnder(nukeFilm(key), RINGS_UNDER * fire);
     }
     return l;
 }
@@ -183,7 +182,7 @@ void main() {
                     vec2 node = ringNode(row, length(p) * ringBent(n.g) / body.z);
                     if (node.r <= 0.0) continue;
                     float y = (dir.y * t - at.y - (n.g * 2.0 - 1.0) * body.y) / body.x;
-                    float mist = node.r * exp(-y * y) * ringTorn(n.r, node.g) * stride;
+                    float mist = node.r * exp(-y * y) * ringTorn(n.r, node.g) * (0.5 + n.g) * stride;
                     sum += mist;
                     mean += mist * t;
                 }

@@ -21,6 +21,15 @@ public final class NukeRings {
     /** Off only for a measurement as a pair (the dev client's and the sandbox's {@code diag rings=0}). */
     public static boolean enabled = true;
 
+    /** The fire is white on the picture from this temperature on, K; below it its brightness there goes by this power of its light. */
+    private static final double WHITE_K = 2440, SHOWS = .23;
+
+    /**
+     * How bright the picture shows fire of {@code kelvin}, linear, white 1 (fitted to the game's frames of 15 kt by night: the cap's mean is .4 at 5 s, .28 at 8 s). The mist beside
+     * it is held under this: by the light in full, at a night's exposure of a thousand days, rings stood cream round a cap already dark red.
+     */
+    static double shown(double kelvin) { return Math.min(1, Math.pow(BlackBody.luminance(kelvin) / BlackBody.luminance(WHITE_K), SHOWS)); }
+
     /** Null: no ring in the world. */
     @Nullable
     public static RingPass.Frame frame(ClientLevel level, Vec3 eye, float partial) {
@@ -41,10 +50,11 @@ public final class NukeRings {
             MushroomModel.Shape s = NukeBall.shape(a, partial);
             if (s == null) continue;
             // presentation: the mist is lit by the fire that is seen in the cloud, not by its dark skin, whose light is gone at 6 s of 15 kt while the cap still glows
-            BlackBody.light(NukeBall.fire(s, a.d.yieldKt(), a.d.surface()), BALL);
+            double kelvin = NukeBall.fire(s, a.d.yieldKt(), a.d.surface());
+            BlackBody.light(kelvin, BALL);
             NukeBall.centre(a, s, CENTRE);
             f.balls.setColumn(mine, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) a.d.blocks(s.capR())));
-            f.light.setColumn(mine, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], 0));
+            f.light.setColumn(mine, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) shown(kelvin)));
         }
         if (f.rows == 0) return null;
         double range = Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial));
