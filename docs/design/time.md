@@ -10,12 +10,12 @@ How this note was made:
 - an inventory of every time-dependent phenomenon (§3);
 - twelve candidate principles (§5), run through twelve player stories (§6);
 - four player personas, briefed only on the stories and real-life facts, never on the candidates (§7; their answers
-  are in the mission folder `personas/`);
+  are in the task folder `personas/`);
 - the choice with its root cause and rules (§8), and the one conflict no principle removes, by number (§8.2);
 - the follow-up changes (§9) and the pack-condition mismatches (§10).
 
 Four independent review rounds shaped it: two on an earlier draft, two on this one. Each round's probes are in its
-mission folder. The choice is P4, "the air in real time, the ground on the world's day". Another candidate, P12
+task folder. The choice is P4, "the air in real time, the ground on the world's day". Another candidate, P12
 (compress only the sources and sinks of everything), was refuted by probes (§8.1).
 
 ## 1. The question
@@ -213,7 +213,7 @@ Notes on the cells:
   cannot know who was watching, and fallout or fire cannot differ between two players standing side by side.
 - P10 ignores the pack's day, so a 24-hour day no longer plays as real life (Artem's own way to get long effects).
 - P11 ties the outcome to random weather; on a dry day it is P4.
-- P12 was the first choice of this note; the independent review's probes (`review-probes/` in the mission folder)
+- P12 was the first choice of this note; the independent review's probes (`review-probes/` in the task folder)
   refuted it by number (§8.1). What ends the dust is dilution and transport, so P12 leaves it ~1 h like P4, or, read as
   compressing that term too, loses 1/245 of the drawn mass by 92 s with nowhere to land. Compressing deposition shrinks
   every footprint by about k: 29 % of all fallout activity dumps on a 2 km stretch at 8 km (12× the law's dose there),
