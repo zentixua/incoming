@@ -235,7 +235,7 @@ public final class MatterPicture {
         MatterGl.run(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier();
         seen = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 2 * half(), GL15C.GL_DYNAMIC_COPY);
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
-        shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, 2 * SHADOW * (NEAR + 1));
+        shadowMap = flat(GL30C.GL_RGBA16F, 2 * SHADOW, 2 * SHADOW * (NEAR + 1));
     }
 
     void constants() { for (MatterGl.Program q : marches) e.pictured(q); for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, shade, resolve, composite, halves, halfNodes, place, raise, tiles}) e.pictured(q); }
@@ -686,7 +686,7 @@ public final class MatterPicture {
         if (o[2] > o[0] && o[3] > o[1]) MatterGl.run((o[2] - o[0] + 7) / 8, (o[3] - o[1] + 7) / 8, 1);
         MatterGl.barrier(); MatterGl.mark("resolve");
         composite.use(); half(composite, s); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); composite.f("LOWER", e.great() ? 20 : 0); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
-        GL20C.glUniform4fv(composite.at("AT"), squares); GL20C.glUniform1fv(composite.at("ON"), on); GL20C.glUniform1fv(composite.at("AHEAD"), ahead); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), across); GL20C.glUniform3fv(composite.at("SV"), upward); GL20C.glUniform2f(composite.at("SHARE"), late == 1 ? 1 - share : share, late == 1 ? share : 1 - share); composite.f("SUNSHARE", sunShare); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
+        GL20C.glUniform4fv(composite.at("AT"), squares); GL20C.glUniform1fv(composite.at("ON"), on); GL20C.glUniform1fv(composite.at("AHEAD"), ahead); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), across); GL20C.glUniform3fv(composite.at("SV"), upward); GL20C.glUniform2f(composite.at("SHARE"), late == 1 ? 1 - share : share, late == 1 ? share : 1 - share); composite.f("SUNSHARE", sunShare); GL20C.glUniform3fv(composite.at("SUNC"), v.sunLight); GL20C.glUniform3fv(composite.at("SKYC"), v.skyLight); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
         tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
         Open open = behind.open; composite.f4("OPENAT", open == null ? 0 : open.x, open == null ? 0 : open.y, open == null ? 0 : open.z, open == null ? 0 : 1);
         if (open != null) { composite.f3("OPENWRAP", open.wx, open.wy, open.wz); composite.f("DAY", open.day); MatterGl.read(8, open.texture); }

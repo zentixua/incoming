@@ -197,6 +197,8 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 - The shadow is drawn in squares of 384 texels across the sun (`MatterPicture.shadow`, `shade.csh`): one round all the matter, and once that is
   over 1.5 times as wide, squares round the eye of 96, 384 and 1536 m to a side before it, each fading into the next. With one alone, two strikes
   3 km apart drew the shadow at the eye in cells of 16 m, a dark patch with straight edges. A frame draws only those in use: one for a lone cloud.
+- In a great burst what stands in its dust or above it also loses the sky's light the dust hides (`roofed`), and is veiled by the finest dust in the dust's own colour and light
+  (`HAZY`, `DUSTY`, presentation; the colour is the right half of the shadow's squares). By the sun's shadow alone ruins stood grey and sharp on the brown, as if cut from paper.
 - The shadow takes only light the surface has from the open sky (`Behind.open`, in the game `OpenAir`): nothing in a room, and
   lamps keep theirs.
 

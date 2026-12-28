@@ -105,11 +105,31 @@ float shaded(vec3 at) {
     for (int o = 0; o < 2; o++) { float left = 1., tau = 0.; if (SHARE[o] > 0.) for (int k = 4 * o; k < 4 * o + 4 && left > .001; k++) {            // the finest square that holds the place, over its edge the next
             if (AT[k].w <= 0.) continue;
             vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])) / AT[k].w; float on = ON[k] * smoothstep(1., .92, max(abs(h.x), abs(h.y))); if (on <= 0.) continue;
-            vec4 m = textureLod(SHADOW, vec2(h.x * .5 + .5, (h.y * .5 + .5 + float(k)) / 8.), 0.); float w = AHEAD[k] - dot(p, SUN);
+            vec4 m = textureLod(SHADOW, vec2(h.x * .25 + .25, (h.y * .5 + .5 + float(k)) / 8.), 0.); float w = AHEAD[k] - dot(p, SUN);
             tau += left * on * m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.); left *= 1. - on;
         } lost += SHARE[o] * (1. - exp(-.42 * tau)); }
     return lost;
 }
+// presentation: over the dust of a great burst and among it the air is full of the finest of it, and it lies on all that still stands. What the solution's cells hold ends at their face, and
+// the ruins above it stood clean, sharp and grey on the brown like a cutting. How far over the dust, m; the most it covers.
+const float HAZY = 100., DUSTY = .7;
+uniform vec3 SUNC, SKYC;                                     // march.csh
+// Share of the open sky the matter over a place hides, by the shadow's widest square, five looks some way apart: near by it hides all of it, from high above little. The square is
+// seen along the sun, so by a low one it tells of what stands beside, not above, and is not asked. By the sun's shadow alone ruins in brown dust kept all the sky's light, and stood grey as if cut from paper.
+// With it the matter's colour there, and how near the place is to it.
+float roofed(vec3 at, out float amid, out vec3 hue) {
+    float hid = 0.; amid = 0.; vec4 all = vec4(0);
+    for (int o = 0; o < 2; o++) if (SHARE[o] > 0. && AT[4 * o + 3].w > 0.) for (int i = 0; i < 5; i++) {
+        int k = 4 * o + 3; vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])); if (i > 0) h += (i < 3 ? vec2(24, 0) : vec2(0, 24)) * float(2 * (i & 1) - 1);
+        h /= AT[k].w; if (max(abs(h.x), abs(h.y)) > .99) continue;
+        vec2 uv = vec2(h.x * .25 + .25, (h.y * .5 + .5 + float(k)) / 8.);
+        vec4 m = textureLod(SHADOW, uv, 0.); float w = AHEAD[k] - dot(p, SUN), up = max(w - m.y, 0.) / 150.; all += SHARE[o] * textureLod(SHADOW, uv + vec2(.5, 0), 0.);
+        amid += SHARE[o] * .2 * (1. - exp(-.42 * m.z)) * exp(-max(max(m.x - w, w - m.y), 0.) / HAZY);
+        hid += SHARE[o] * .2 * (1. - exp(-.42 * m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.))) / (1. + up * up);
+    }
+    hue = all.rgb / max(all.w, 1e-6); return hid;
+}
+const float ROOF = .5;                                       // presentation: of the sky's light, what the ground and lit dust near by do not give back (est.)
 // presentation: what is turned away from the sun has none of it to lose, only the bright low sky round it, and that goes with the light on the ground near by: its shadow is that of a place so
 // many m lower. By its own height the crowns of trees stood pale over ground already dark before a wave at sunset, as if cut from paper.
 uniform float LOWER;                                        // the height of a tall tree; 0 but in a great burst
@@ -126,17 +146,21 @@ void main() {
     }
     if (matter) c /= s;
     vec4 flame[2] = vec4[2](vec4(0), vec4(0)), flameAt = vec4(0); if (SHINES == 1) { flame[0] = texelFetch(FLAME, q, 0); flame[1] = imageLoad(FLAME2, q); flameAt = texelFetch(FLAMEAT, q, 0); }
-    float kept = 1.;
+    float kept = 1., haze = 0.; vec3 fine = vec3(0);
     if (e < 11000.) {
         vec3 at = EYE + d * e; float lost = shaded(at), low = LOWER > 0. ? shaded(at - vec3(0, LOWER, 0)) : lost;
         // of what stands upright before the sun only the side turned from it is seen, whatever the ragged leaves of a crown say of their slope
         if (low > lost + .01) { vec3 n = side(q, d * e, e); lost = mix(lost, low, max(1. - smoothstep(-.25, .05, dot(n, SUN)), smoothstep(0., .4, dot(d, SUN)) * (1. - smoothstep(.4, .8, n.y)))); }
-        if (lost > 0.) {
-            lost *= SUNSHARE;
-            if (FOG.y > 0.) lost *= 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
-            if (lost > .004) kept = 1. - lost * daylight(q, d * e, e) * (1. - flame[0].a) * (1. - flame[1].a);
+        float amid = 0., roof = LOWER > 0. ? roofed(at, amid, fine) * ROOF * smoothstep(.15, .5, SUN.y) : 0.;
+        if (max(max(lost, roof), amid) > 0.) {
+            fine *= .12 * SUNC * (1. - lost) + .2 * SKYC * (1. - roof);      // (est.) as bright as the dust by it
+            lost = (lost + roof * (1. / .62 - 1.)) * SUNSHARE;      // .62: SUNSHARE by day, none by night
+            float seen = 1.; if (FOG.y > 0.) seen = 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
+            lost *= seen; haze = amid * DUSTY * seen;
+            if (max(lost, haze) > .004) { float sky = daylight(q, d * e, e); haze *= sky; kept = 1. - lost * sky * (1. - flame[0].a) * (1. - flame[1].a); }
         }
     }
+    c.rgb += c.a * haze * fine; c.a *= 1. - haze;
     // Among the matter the parts are divided in the values they are laid in: a thin part before a dark cloud, brightened with the
     // whole matter's cover, would shine.
     vec3 others = vec3(0); float veil = 1., stands = 1e9, clouds = 0.; bool parted = false; vec3 own = c.rgb; if (MODE.y == 0) own = shownLight(c.rgb, 1. - c.a);
