@@ -14,6 +14,8 @@ final class FarAir {
     static final double LOWEST = -2, HIGHEST = 14, BAND = 3;
     /** Nearer the sun or the moon than this, degrees, is their light and not the air's. */
     static final double DISC = 8;
+    /** What was read is a share of the open sky's light, and a horizon at dawn or in rain is no such share of a noon's: by a change of that light of this much (natural logarithm) it is forgotten as by {@link #FORGETS}. */
+    static final double TURNS = .25;
     /** A look less good than this share of the one remembered is left. */
     static final double WORSE = .85;
     /** Seconds in which a reading and what is shown go over to the new; in which what was read from under a clear edge gives way to a worse look. */
@@ -22,13 +24,14 @@ final class FarAir {
     /** By the way, in shares of the open sky's light then: what was read, how good the look was, and what is shown. */
     private final double[] read = new double[3 * WAYS], known = new double[WAYS], shown = new double[3 * WAYS];
     private boolean begun;
+    private double lit;
 
     // one frame's
     private final float[][] sky = new float[WAYS][4 * 64];
     private final int[] skies = new int[WAYS];
     private double sunX, sunY, sunZ;
 
-    void reset() { Arrays.fill(known, 0); Arrays.fill(read, 0); begun = false; }
+    void reset() { Arrays.fill(known, 0); Arrays.fill(read, 0); begun = false; lit = 0; }
 
     /** A frame begins; the sun, and the moon opposite it. */
     void begin(double x, double y, double z) {
@@ -67,9 +70,10 @@ final class FarAir {
 
     /** What is shown goes on by {@code seconds}. {@code own}: our own far air, linear, for as long as nothing is known. */
     void go(float[] own, double light, double seconds) {
-        boolean anew = !begun || seconds > GAP; double a = begun && anew ? 1 : 1 - Math.exp(-seconds / SOON), all = 0; for (double k : known) all += k;
+        boolean anew = !begun || seconds > GAP; if (lit > 0) { double keeps = Math.exp(-Math.abs(Math.log(light / lit)) / TURNS); for (int w = 0; w < WAYS; w++) known[w] *= keeps; } lit = light;
+        double a = begun && anew ? 1 : 1 - Math.exp(-seconds / SOON), all = 0; for (double k : known) all += k;
         for (int w = 0; w < WAYS; w++) {
-            double sum = 1e-5; double[] c = {own[0] / light * sum, own[1] / light * sum, own[2] / light * sum};
+            double sum = 1e-9; double[] c = {own[0] / light * sum, own[1] / light * sum, own[2] / light * sum};
             if (all > 0) for (int o = 0; o < WAYS; o++) {
                 int by = Math.min(Math.abs(o - w), WAYS - Math.abs(o - w)); double q = known[o] * known[o] * (by == 0 ? 1 : .06 / Math.pow(by, 4));
                 sum += q; for (int k = 0; k < 3; k++) c[k] += q * read[3 * o + k];

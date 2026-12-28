@@ -9,23 +9,26 @@ import org.junit.jupiter.api.Test;
 class FarAirTest {
     private static final float[] OWN = {.5f, .6f, .8f};
 
-    /** The world the pictures are of: how high hills hide the horizon, m; how bright its clouds are. */
+    /** The world the pictures are of: how high hills hide the horizon, m; how bright its clouds are; and its horizon, for the usual. */
     private double hills = 0;
     private float cloud;
+    private double bright = 1;
 
     private static double[] horizon(double x, double z) { double sun = Math.max(x / Math.hypot(x, z), 0); return new double[]{.3 + .4 * sun, .4 + .1 * sun, .5 - .1 * sun}; }
 
     /** A frame of the eye 60 m up, looking {@code yaw} degrees round from east, {@code up} over the level, 70 by 40 degrees wide. */
-    private void frame(FarAir air, double yaw, double up, double seconds) {
+    private void frame(FarAir air, double yaw, double up, double seconds) { frame(air, yaw, up, seconds, 1); }
+
+    private void frame(FarAir air, double yaw, double up, double seconds, double open) {
         air.begin(.05, .9987, 0);
         for (double v = up - 20; v < up + 20; v += .5) for (double h = yaw - 35; h < yaw + 35; h += .7) {
             double a = Math.toRadians(h), e = Math.toRadians(v), x = Math.cos(e) * Math.cos(a), y = Math.sin(e), z = Math.cos(e) * Math.sin(a); double[] far = horizon(x, z);
             double d = y < -.0005 ? 60 / -y : 1e9; if (d > 6000) d = 1e9; if (hills > 0 && d > 3000 && y < hills / 3000) d = 3000;
             if (d < 1e6) continue;
-            double lift = Math.exp(-Math.max(v, 0) / 25); boolean white = cloud > 0 && Math.sin(h * 13 + v * 7) > .8;
+            double lift = bright * Math.exp(-Math.max(v, 0) / 25); boolean white = cloud > 0 && Math.sin(h * 13 + v * 7) > .8;
             air.add(x, y, z, white ? cloud : (float) (far[0] * lift), white ? 1.5f * cloud : (float) (far[1] * lift), white ? .5f * cloud : (float) (far[2] * lift));
         }
-        air.end(1, seconds);
+        air.end(open, seconds);
     }
 
     private static double[] at(FarAir air, int way) {
@@ -77,6 +80,17 @@ class FarAirTest {
         FarAir air = new FarAir(); for (int i = 0; i < 50; i++) { air.begin(0, 1, 0); air.end(1, .1); air.go(OWN, 1, .1); }
         for (int k = 0; k < 3; k++) assertEquals(OWN[k], at(air, 5)[k], 1e-6);
     }
+
+    /** Seen all round at sunrise, then only the east as the day comes: once the west, not looked at since, had its dawn share of the day's light, five times over the truth. */
+    @Test
+    void aHorizonOfTheDawnIsNoShareOfTheDay() {
+        FarAir air = new FarAir(); double open = .1; bright = .5; for (double yaw = 0; yaw < 360; yaw += 45) for (int i = 0; i < 20; i++) step(air, yaw, open);
+        for (int i = 0; i < 650; i++) { double t = i / 650.; bright = .5 + .5 * t; open = .1 * Math.pow(10, t); step(air, 0, open); }
+        float[] mean = new float[3], by = air.light(open, mean); double most = 0; for (int w = 0; w < 16; w++) most = Math.max(most, mean[0] + by[3 * w]);
+        assertTrue(most < .85, "no way is brighter than the brightest there is, .7: " + most);
+    }
+
+    private void step(FarAir air, double yaw, double open) { frame(air, yaw, 0, .1, open); air.go(OWN, open, .1); }
 
     /** The sun on the horizon is no air. */
     @Test

@@ -1,6 +1,7 @@
 package ua.zentix.scene.light;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
@@ -34,6 +35,7 @@ public final class PackAir {
     private static int from, to, colour, distance, next;
     private static long looked, read, went, told;
     private static @Nullable ClientLevel world;
+    private static WeakReference<Object> pack = new WeakReference<>(null);
     /** Of each frame that is asked for: the open sky's light. */
     private static final double[] LIGHTS = new double[SLOTS];
     private static final boolean TELL = Boolean.getBoolean("matter.exact");
@@ -48,24 +50,25 @@ public final class PackAir {
      * @param hidden thick fog (water, lava, blindness) is before the eye: that is no far air
      */
     public static void look(ClientLevel level, int scene, Matrix4f camera, int width, int height, float partial, boolean hidden) {
-        if (level != world) { forget(); world = level; }
-        if (!active()) { if (looked != 0) forget(); return; }
+        if (!active()) { if (world != null) forget(); return; }
+        Object with = ShaderPack.which(); if (level != world || with != pack.get()) { forget(); world = level; pack = new WeakReference<>(with); }
         arrived(level, partial);
         long now = System.nanoTime(); if (scene <= 0 || hidden || now - looked < APART || FENCE[next] != 0) return;
         looked = now;
         int drawn = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), was = GL11C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING), bound = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
-        int[] pack = {GL11C.GL_PACK_ALIGNMENT, GL11C.GL_PACK_ROW_LENGTH, GL11C.GL_PACK_SKIP_ROWS, GL11C.GL_PACK_SKIP_PIXELS}, kept = new int[4];
-        for (int i = 0; i < 4; i++) { kept[i] = GL11C.glGetInteger(pack[i]); GL11C.glPixelStorei(pack[i], i == 0 ? 4 : 0); }
+        int[] packing = {GL11C.GL_PACK_ALIGNMENT, GL11C.GL_PACK_ROW_LENGTH, GL11C.GL_PACK_SKIP_ROWS, GL11C.GL_PACK_SKIP_PIXELS}, kept = new int[4];
+        for (int i = 0; i < 4; i++) { kept[i] = GL11C.glGetInteger(packing[i]); GL11C.glPixelStorei(packing[i], i == 0 ? 4 : 0); }
         boolean cut = GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST); if (cut) GL11C.glDisable(GL11C.GL_SCISSOR_TEST);
         if (colour == 0) make();
         // the frame's buffer is what is drawn to; one place of it for each, the same for the light and the distance
         small(drawn, colour, width, height); GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, from);
         GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, scene, 0); small(from, distance, width, height);
+        GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, 0, 0);      // held here, it would outlive a change of the window's size
         GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, BUFFER[next]); GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, to);
         GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RED, GL11C.GL_FLOAT, 4L * W * H);
         GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, colour, 0); GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, 0);
         FENCE[next] = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0); new Matrix4f(camera).invert(RAYS[next]); LIGHTS[next] = open(level, partial); next = (next + 1) % SLOTS;
-        GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, bound); for (int i = 0; i < 4; i++) GL11C.glPixelStorei(pack[i], kept[i]);
+        GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, bound); for (int i = 0; i < 4; i++) GL11C.glPixelStorei(packing[i], kept[i]);
         if (cut) GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
         GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, was); GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, drawn);
     }
@@ -130,9 +133,9 @@ public final class PackAir {
     /** Light of the open sky, linear, by the hour and the weather alone: a flash of lightning or a potion lights the game's map and not the pack's horizon. */
     private static double open(ClientLevel level, float partial) { return Math.pow(WorldLight.ambient(level, partial), 2.2); }
 
-    /** What is on its way from the card is of another world or pack. */
-    private static void forget() {
+    /** The world is left, or another pack is on: what was read and what is on its way from the card is no more. */
+    public static void forget() {
         for (int i = 0; i < SLOTS; i++) if (FENCE[i] != 0) { GL32C.glDeleteSync(FENCE[i]); FENCE[i] = 0; }
-        AIR.reset(); looked = read = went = 0;
+        AIR.reset(); looked = read = went = 0; world = null;
     }
 }
