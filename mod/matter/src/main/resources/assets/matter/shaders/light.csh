@@ -197,7 +197,7 @@ void main() {
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
         // a ray to a fire's middle ends at the first dense cell, and held back so the light is even up to there: in a hollow of a great cloud it stood as a patch
         // cut off along the nodes. Smoke hands light on from grain to grain: a node takes part of what its neighbours had a step before
-        float share = WAS != HIGH && nBall.x > 0 ? PASSED * smoothstep(10., 30., size) : 0.;
+        float share = RIM == 0 && WAS != HIGH && nBall.x > 0 ? PASSED * smoothstep(10., 30., size) : 0.;
         if (share > 0.) {
             vec4 near = vec4(0);
             for (int i = 0; i < 6; i++) { ivec3 o = ivec3(0); o[i >> 1] = 1 - 2 * (i & 1); if (texelFetch(LIT, was_ + o, 0).x < NONE) near += vec4(texelFetch(GLOWN, was_ + o, 0).rgb, 1.); } READ(12);
