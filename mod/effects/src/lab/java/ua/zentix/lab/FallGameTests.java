@@ -650,6 +650,30 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** A blow makes no craft faster than 30 m/s, but one against its flight slows it at any speed. Without Sable there is nothing to see. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
+    public static void aBlowSlowsAFastCraft(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!ModList.get().isLoaded("sable")) {
+            test.succeed();
+            return;
+        }
+        BlockPos at = place(test, 25).offset(2, 8, 2);
+        l.setBlock(at, Blocks.IRON_BLOCK.defaultBlockState(), 2);
+        l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l),
+                "sable assemble area %d %d %d %d %d %d".formatted(at.getX(), at.getY(), at.getZ(), at.getX(), at.getY(), at.getZ()));
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(Craft.near(l, Vec3.atCenterOf(at), 1).size() == 1, "no craft yet")).thenExecute(() -> {
+            SubLevelAccess c = Craft.near(l, Vec3.atCenterOf(at), 1).getFirst();
+            Vec3 mid = Craft.toPlot(c, Craft.center(c));
+            Craft.push(c, mid, new Vec3(60, 0, 0));
+            double on = Craft.velocity(l, c, mid).x;
+            Craft.push(c, mid, new Vec3(-20, 0, 0));
+            double back = Craft.velocity(l, c, mid).x;
+            test.assertTrue(Math.abs(on - 30) < 1, "a blow of 60 m/s gave it " + on);
+            test.assertTrue(Math.abs(back - 10) < 1, "a blow of 20 m/s against 30 leaves " + back);
+        }).thenSucceed();
+    }
+
     private static int chestsIn(ServerLevel l, BlockPos o) {
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(37, 24, 29))) if (l.getBlockEntity(p) instanceof ChestBlockEntity c && !c.isEmpty()) n++;
