@@ -1,10 +1,13 @@
 package ua.zentix.lab;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
@@ -25,11 +28,13 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.fire.Fires;
@@ -109,6 +114,15 @@ public final class FireGameTests {
         Cause one = cause(true);
         var spots = BlockPos.betweenClosedStream(0, 2, 0, 4, 2, 4).map(BlockPos::immutable).toList();
         int[] lit = {0};
+        // strikes whose blocks went before they burnt; one of them must not be asked about for a block that another lit
+        Set<UUID> gone = new HashSet<>();
+        List<String> wrong = new ArrayList<>();
+        Consumer<ExplosionEvent.Detonate> asked = e -> {
+            Cause who = OwnExplosions.cause(e.getExplosion());
+            if (e.getLevel() != level || who == null || !gone.contains(who.event())) return;
+            for (BlockPos p : e.getAffectedBlocks()) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) wrong.add(p.toShortString());
+        };
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, asked);
         t.onEachTick(() -> {
             if (!Fires.burns(level, t.absolutePos(always))) {
                 t.setBlock(always, Blocks.AIR);
@@ -119,12 +133,18 @@ public final class FireGameTests {
             for (BlockPos a : spots) {
                 t.setBlock(a, Blocks.AIR);
                 t.setBlock(a, Blocks.OAK_PLANKS);
-                Fires.light(level, t.absolutePos(a), Cause.of(ORIGIN, null, EntityType.CREEPER, WorldRules.ALL));
-                // some are gone before the fire's next step, which still tells of them
-                if (++lit[0] % 2 == 0) t.setBlock(a, Blocks.AIR);
+                Cause strike = Cause.of(ORIGIN, null, EntityType.CREEPER, WorldRules.ALL);
+                Fires.light(level, t.absolutePos(a), strike);
+                // some are gone before the fire's next step, which still asks and tells of them
+                if (++lit[0] % 2 == 0) {
+                    t.setBlock(a, Blocks.AIR);
+                    gone.add(strike.event());
+                }
             }
         });
         t.runAfterDelay(500, () -> {
+            NeoForge.EVENT_BUS.unregister(asked);
+            t.assertTrue(wrong.isEmpty(), "claims are asked in the name of a strike that is gone: " + wrong);
             t.assertTrue(lit[0] >= 400, "lit only " + lit[0]);
             // numbers have been given out again many times by now: the fire that never went out is still its own
             t.assertTrue(Set.of(one.event()).equals(NAMED.get(t.absolutePos(always))), "another strike is named: " + NAMED.get(t.absolutePos(always)));
