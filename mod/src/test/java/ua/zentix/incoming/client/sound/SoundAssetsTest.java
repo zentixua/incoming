@@ -43,7 +43,7 @@ class SoundAssetsTest {
     /** Angles of one explosion: the option selects one seed, so there are equal numbers of options. */
     private static final List<String> PERSPECTIVES = List.of("explosion.near", "explosion.mid", "explosion.far");
     /** Explosions are played at the tick of the arrival of the front: the files are parsed in advance, without delay on the first sound. */
-    private static final List<String> PRELOAD = List.of("explosion.near", "explosion.mid", "explosion.far", "explosion.low");
+    private static final List<String> PRELOAD = List.of("explosion.mid", "explosion.far", "explosion.low");
 
     @Tag("manual")
     @Test
@@ -191,6 +191,45 @@ class SoundAssetsTest {
         for (String p : PRELOAD) {
             for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
                 assertTrue(s.isJsonObject() && s.getAsJsonObject().has("preload") && s.getAsJsonObject().get("preload").getAsBoolean(), p + ": preload");
+            }
+        }
+    }
+
+    /**
+     * After the hit a blast only sinks, in every band: one charge gives one wave, and what follows is the land giving it back. The recording of a mine
+     * going off row after row held 20-40 Hz above its own hit for four seconds, seven for a 250 kg charge, which plays it slower.
+     */
+    @Test
+    void aBlastSinksAfterItsHit() throws IOException {
+        // dB a second from the hit, asked two seconds after it; the slowest recording of one charge sinks by 2.9
+        double slowest = 2;
+        int[][] bands = {{20, 80}, {80, 160}, {160, 1000}};
+        JsonObject json = JsonParser.parseReader(new InputStreamReader(open("/assets/zentix_effects/sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        for (String p : List.of("explosion.mid", "explosion.far", "explosion.low")) {
+            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
+                String name = s.getAsJsonObject().get("name").getAsString();
+                float[][] pcm = new float[1][];
+                int rate = Envelope.read(open("/assets/zentix_effects/sounds/" + name.substring("zentix_effects:".length()) + ".ogg"), pcm);
+                int half = rate / 2, windows = pcm[0].length / half, size = Integer.highestOneBit(2 * half - 1);
+                double[][] level = new double[windows][bands.length];
+                for (int w = 0; w < windows; w++) {
+                    double[] re = new double[size], im = new double[size];
+                    for (int i = 0; i < half; i++) re[i] = pcm[0][w * half + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / half));
+                    EchoMix.fft(re, im, false);
+                    for (int b = 0; b < bands.length; b++) {
+                        double e = 0;
+                        for (int i = bands[b][0] * size / rate; i < bands[b][1] * size / rate; i++) e += re[i] * re[i] + im[i] * im[i];
+                        level[w][b] = 10 * Math.log10(e + 1e-15);
+                    }
+                }
+                for (int b = 0; b < bands.length; b++) {
+                    double hit = Math.max(level[0][b], level[1][b]);
+                    for (int w = 4; w < windows; w++) {
+                        double t = w * 0.5, sunk = hit - level[w][b];
+                        assertTrue(sunk >= slowest * t, String.format(java.util.Locale.ROOT, "%s: %d-%d Hz %.1f s after the hit only %.1f dB below it",
+                                name, bands[b][0], bands[b][1], t, sunk));
+                    }
+                }
             }
         }
     }

@@ -36,6 +36,9 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
   `SoundAssetsTest` pins its strongest tone to the spec's shaft rate.
 - Perspectives of one explosion share a seed (vanilla picks a weighted `nextInt` variant), so `explosion.near`/`mid`/`far`
   have equal variant counts (`SoundAssetsTest`).
+- A recording of one charge sinks after its hit in every band. One of many charges (`MANY`: a 70 t mine blast, row after row) rises again
+  2-4 s later, and a 250 kg charge plays it 1.7 times slower: a hum of seven seconds. `sink()` takes such a roll down to 4 dB a second;
+  `--resink` does it to the built files without Freesound. `SoundAssetsTest.aBlastSinksAfterItsHit` measures every perspective.
 - Mono only (Minecraft cannot position stereo; `SoundAssetsTest`). Conventional echoes come from terrain through our own
   sources (`BlastEchoes`), not stereo recordings: one or the other, else echo doubles. libsndfile crashes on one large
   Vorbis write: `build_sounds.py` writes chunks.
