@@ -20,3 +20,12 @@ float ringTorn(float n, float dried) {
 float ringUnder(float l, float cap) {
     return cap * (1.0 - exp(-l / max(cap, 1e-6)));
 }
+
+// presentation: mist shows no brighter than this share of the ball it stands round
+const float RINGS_UNDER = 0.7;
+
+// presentation: depth along a sheet seen edge on is no more than this: it is ragged, and through its gaps the stem behind it is seen; whole, it cut the stem in two
+const float RINGS_EDGE = 0.8;
+float ringAcross(float tau) {
+    return RINGS_EDGE * (1.0 - exp(-tau / RINGS_EDGE));
+}

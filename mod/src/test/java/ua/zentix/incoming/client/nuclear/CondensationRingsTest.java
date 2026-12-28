@@ -165,6 +165,9 @@ class CondensationRingsTest {
         }
         String core = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/core/fx_rings.fsh"));
         assertTrue(core.contains("l *= ringUnder(most, under) / max(most, 1e-6);"), "the light of the mist goes under the ball's");
+        assertTrue(core.contains("under = RINGS_UNDER * max(top,") && s.contains("const float RINGS_UNDER = 0.7;"), "and under by a share of it");
+        GlslFunction across = GlslFunction.parse(s, "ringAcross");
+        for (double tau = 0; tau < 50; tau += .1) assertTrue(across.call(Map.of("tau", tau)) <= Math.min(tau, .8) + 1e-9, "the ball and the stem are seen through a sheet from its edge");
         for (double n = 0; n <= 1; n += .1) {
             double last = Double.MAX_VALUE;
             for (int i = 0; i <= 50; i++) {

@@ -37,7 +37,7 @@ public final class CondensationRings {
      * presentation: depth straight through a sheet, and through the dome, is no more than these. By the law mist close to the ball is as thick as a cloud for a second or two; on
      * the photographs of Dominic Sunset and Yeso higher rings and the sky show through the lower ones, and a thicker dome hides the burst by day (it nears its most as its own depth passes {@code DOME_FILLS}).
      */
-    static final double SHEET = .34, DOME = .12, DOME_IN_RAIN = .4, DOME_FILLS = 3;
+    static final double SHEET = .3, DOME = .12, DOME_IN_RAIN = .4, DOME_FILLS = 3;
 
     /** Extinction gained in a second at a supersaturation of 1, 1/m. */
     private static final double RATE = 4 * Math.PI * DROPLETS * GROWTH;
