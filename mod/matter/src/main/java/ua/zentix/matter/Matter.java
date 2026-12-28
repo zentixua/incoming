@@ -94,7 +94,7 @@ public final class Matter {
         private @Nullable DoubleFunction<Front> left;
         private Glow[] glow = {};
         private final List<Round> round = new ArrayList<>(2); private @Nullable DoubleFunction<float[]> thin, skin, hot;
-        private boolean sudden, steady, wide, vast, kept, live;
+        private boolean sudden, steady, wide, vast, aside, kept, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
         /** Where its cloud was at the last step, by the world: middle and radius; null: it has none. */
@@ -143,6 +143,9 @@ public final class Matter {
          * apart. Called again, one more body.
          */
         public Event vast(DoubleFunction<Shape> body, DoubleUnaryOperator cell) { vast = true; round.add(new Round(body, cell)); return this; }
+        /** Its cells give way to all other matter's: they have a share of the bricks ({@link MatterEngine#ASIDE}), and a small one as soon as others need theirs. */
+        public Event aside() { aside = true; return this; }
+
         /** Where at an age it needs finer cells than the eye's distance asks for ({@link MatterEngine#thin}), blocks from its place. */
         public Event thin(DoubleFunction<float[]> thin) { this.thin = thin; return this; }
 
@@ -873,7 +876,7 @@ public final class Matter {
                 double x = s.at.x - originX, z = s.at.z - originZ; List<Release> of = new ArrayList<>();
                 for (Emitter e : s.source.emitters()) {
                     Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, ahead(s.burning, s.given, s.age(now, now)), ahead(s.burning, until, s.age(now, now)), until - s.given);
-                    if (r != null) of.add(r);
+                    if (r != null) of.add(s.aside ? r.giving() : r);
                 }
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
