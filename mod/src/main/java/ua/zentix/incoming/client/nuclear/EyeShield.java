@@ -34,6 +34,10 @@ final class EyeShield {
         boolean down() {
             return lift <= 1e-4;
         }
+
+        Arm times(double k) {
+            return k == 1 ? this : new Arm(lift * k, cover * k, x * k, y * k, roll * k);
+        }
     }
 
     /** One flash as this player takes it. {@code phase}: own tremble. */

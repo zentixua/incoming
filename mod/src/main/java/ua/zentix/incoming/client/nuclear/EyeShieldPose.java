@@ -41,7 +41,7 @@ public final class EyeShieldPose {
 
     /** End of the player model's animation. */
     public static void pose(PlayerModel<?> m, LivingEntity of, ModelPart cloak) {
-        if (drawn == null || drawn != of || m.swimAmount > 0 || drawn.isFallFlying() || drawn.isAutoSpinAttack()) return;
+        if (drawn == null || drawn != of || m.swimAmount >= 1 || drawn.isFallFlying() || drawn.isAutoSpinAttack()) return;
         EyeShields.Raised r = EyeShields.of(drawn);
         if (r == null) return;
         cape = cloak;
@@ -65,7 +65,8 @@ public final class EyeShieldPose {
         float neckY = p.headY, neckZ = p.headZ, back = p.bodyPitch;
         // wings stay upright behind the back, whatever the body does
         boolean wings = drawn.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ElytraItem;
-        EyeShieldBody.apply(p, r.arm(), side, wings ? 0.2f : m.crouching ? 0.35f : 1);
+        // the arms swim: ours gives way as the body lies down
+        EyeShieldBody.apply(p, r.arm().times(1 - m.swimAmount), side, wings ? 0.2f : m.crouching ? 0.35f : 1);
         m.head.y = p.headY;
         m.head.z = p.headZ;
         m.head.xRot = p.headPitch;

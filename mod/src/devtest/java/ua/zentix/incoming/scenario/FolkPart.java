@@ -35,6 +35,7 @@ import java.util.UUID;
 public final class FolkPart implements SandboxPart {
     private static final int FIRST_ID = -77_000;
     private final List<RemotePlayer> folk = new ArrayList<>();
+    private final List<Command> places = new ArrayList<>();
     private final List<Command> acts = new ArrayList<>();
     private double last = Double.NaN;
 
@@ -97,6 +98,7 @@ public final class FolkPart implements SandboxPart {
                 if (off) {
                     folk.forEach(p -> p.remove(Entity.RemovalReason.DISCARDED));
                     folk.clear();
+                    places.clear();
                 } else stand(mc, mc.level, box, c);
             }
         }
@@ -124,17 +126,8 @@ public final class FolkPart implements SandboxPart {
                 return false;
             }
         };
-        double yaw = Math.toRadians(mc.player.getYRot());
-        Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
-        Vec3 at = mc.player.position().add(ahead.scale(c.number(0))).add(right.scale(c.number(1)));
-        Vec3 to = box.site().subtract(at);
-        float turn = (float) (Math.toDegrees(Math.atan2(-to.x, to.z)) + c.number(2, 0));
         p.setId(FIRST_ID - n);
-        p.moveTo(at.x, Sandbox.GROUND + 1, at.z, turn, 0);
-        p.yHeadRot = p.yHeadRotO = p.yBodyRot = p.yBodyRotO = turn;
-        p.xCloak = p.xCloakO = at.x;
-        p.yCloak = p.yCloakO = Sandbox.GROUND + 1;
-        p.zCloak = p.zCloakO = at.z;
+        place(mc, box, p, c);
         p.setItemInHand(InteractionHand.MAIN_HAND, held(c, 3));
         p.setItemInHand(InteractionHand.OFF_HAND, held(c, 4));
         if (wears.contains("iron")) {
@@ -147,6 +140,21 @@ public final class FolkPart implements SandboxPart {
         p.setShiftKeyDown(wears.contains("sneak"));
         level.addEntity(p);
         folk.add(p);
+        places.add(c);
+    }
+
+    /** Before the camera where it stands now: an effect takes it to a new place. */
+    private static void place(Minecraft mc, Sandbox box, RemotePlayer p, Command c) {
+        double yaw = Math.toRadians(mc.player.getYRot());
+        Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        Vec3 at = mc.player.position().add(ahead.scale(c.number(0))).add(right.scale(c.number(1)));
+        Vec3 to = box.site().subtract(at);
+        float turn = (float) (Math.toDegrees(Math.atan2(-to.x, to.z)) + c.number(2, 0));
+        p.moveTo(at.x, Sandbox.GROUND + 1, at.z, turn, 0);
+        p.yHeadRot = p.yHeadRotO = p.yBodyRot = p.yBodyRotO = turn;
+        p.xCloak = p.xCloakO = at.x;
+        p.yCloak = p.yCloakO = Sandbox.GROUND + 1;
+        p.zCloak = p.zCloakO = at.z;
     }
 
     private static ItemStack held(Command c, int i) {
@@ -157,6 +165,7 @@ public final class FolkPart implements SandboxPart {
     public void tick(Sandbox box) {
         double age = box.age(0);
         Minecraft mc = Minecraft.getInstance();
+        if (!(age >= 0)) for (int i = 0; i < folk.size(); i++) place(mc, box, folk.get(i), places.get(i));
         for (Command c : acts) {
             double at = c.number(0);
             if (!(age >= at) || last >= at) continue;

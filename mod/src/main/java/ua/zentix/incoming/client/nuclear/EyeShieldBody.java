@@ -31,9 +31,9 @@ final class EyeShieldBody {
      */
     static void apply(Pose p, EyeShield.Arm a, int side, float room) {
         float lift = (float) a.lift(), cover = (float) a.cover(), up = Math.min(1, lift);
-        // the head: bowed from wherever it looked, drawn in a little and turned into the crook of the arm
-        p.headPitch = lerp(Math.min(1, cover), p.headPitch, p.headPitch * 0.12f) + 0.55f * cover + 0.06f * up + 0.05f * (float) a.y();
-        p.headYaw = clamp(p.headYaw, lerp(up, 1.6f, 0.12f)) - side * (0.52f * cover + 0.03f * (float) a.x());
+        // the head: bowed, toward the light and not to the feet, drawn in a little and turned into the crook of the arm
+        p.headPitch = p.headPitch * (1 - 0.88f * up) + 0.55f * cover + 0.06f * up + 0.05f * (float) a.y();
+        p.headYaw = clamp(p.headYaw, lerp(up, 1.6f, 0.1f)) - side * (0.52f * cover + 0.03f * (float) a.x());
         p.headZ += 2.4f * cover;
         p.headRoll += side * 0.10f * cover;
 
@@ -41,16 +41,18 @@ final class EyeShieldBody {
 
         Limb arm = p.arm;
         float k = Math.min(1, cover / Math.max(lift, 1e-4f));
-        // the shoulder comes forward, for there is no elbow to do it; the points it aims past are found by search, so that the arm lies as near
-        // to the face as a helmet allows
+        // across the brow: the shoulder comes up and forward, for there is no elbow to do it; it and the point the arm is aimed at are found by
+        // search, so that the arm lies as near to the face as a helmet allows
         arm.x += side * 0.7f * cover;
-        arm.y -= 2.4f * up;
-        arm.z -= 1.1f * cover + 2.7f * up;
-        Vector3f open = aim(p, arm, side * 6.9f, -6.2f, -13.5f), across = aim(p, arm, -side * 2.5f, -6.3f, -7);
-        Vector3f to = open.lerp(across, k).normalize();
+        arm.y -= 2.4f * cover;
+        arm.z -= 3.3f * cover + 1.3f * up;
+        Vector3f across = aim(p, arm, -side * 2.5f, -6.3f, -7);
+        // open: before the chest under the chin, the eyes over it; never straight ahead, which is a salute
+        Vector3f to = new Vector3f(-side * 0.60f, 0.36f, -0.71f).lerp(across, k).normalize();
         float pitch = -(float) Math.acos(clamp(to.y, 1)), yaw = (float) Math.atan2(-to.x, -to.z);
         arm.pitch = lerp(lift, arm.pitch, pitch + 0.045f * (float) a.y());
-        arm.yaw = lerp(lift, arm.yaw, yaw + 0.05f * (float) a.x());
+        // inward first, then up; and down the same way
+        arm.yaw = lerp((float) EyeShield.smooth(lift / 0.45), arm.yaw, yaw + 0.05f * (float) a.x());
         arm.roll = lerp(up, arm.roll, 0.06f * (float) a.roll());
     }
 

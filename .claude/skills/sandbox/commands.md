@@ -79,6 +79,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   distance, last and distant explosions, ear sound with pressure/echo/hearing, fires, `describe` lines of the same
   classes as the log; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
   `NukeDust.describe`); `clear` removes everything (each part its own: Incoming's `IncomingClient.resetSession`, like a world exit).
+- `folk <ahead> <right> [turn] [main] [off] [slim,cape,iron,wings,sneak]`: another player before the camera, of this client alone, facing the point (`folk off`); `act <second>
+  attack|use|slot|screen|swing`: the player's own hands (`swing`: the others') at that second (`act off`); `view first|back|front`.
 - `air standard|light|<tick> [real]`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
   standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed. `real`: server strikes and launches
   take it too, and `real` strikes a fixed seed (same crater and fragments every run).
