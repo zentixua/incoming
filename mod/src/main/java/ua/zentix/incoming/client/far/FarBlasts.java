@@ -334,7 +334,7 @@ public final class FarBlasts {
                 return null;
             }
             CloudModel model = CloudModel.buried(source, air(level, pos, resent), ground.isWater());
-            MatterGame.buried(law, model, source.explosive().freeCarbon(), ground, top, BlastSource.hole(), resent == null ? 0 : resent.ticks(), p.seed());
+            MatterGame.buried(law, source, model, ground, top, resent == null ? 0 : resent.ticks(), p.seed());
             return cloud(level, source, model, top, ground, p.seed(), source, resent);
         }
         // The impact is on whatever is under the point (ground, roof, wall — it does not matter; above a craft in the air — the terrain far below): what

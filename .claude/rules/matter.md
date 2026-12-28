@@ -129,9 +129,9 @@ The engine is a product of its own inside this repository; Incoming is its first
 - A heat source narrower than its cell is given along its plume's way (`Release.fitted`), unless blocks stand over it.
 
 ## Checks
-- **The lab runs the game's code, never a copy of it.** A copy fell behind the game with every change (its own steps, seeds, wind, height of burst), and what it showed was taken for the game's. What a detonation gives the engine is said once, in `Detonated`, and stepped once, by `Matter`,
-  for both (`LabMushroom`); the lab gives only the world: the burst, the land, the eye, a clock. A new input of the engine goes into `Detonated` or `Matter`, its word into `Detonated.words`; a new land into the lab's `WorldBlocks`. After a change of these: `tools/matter_lab/same.sh`. A look seen in a game is tried from the line its log says (`[matter] in the lab:`).
-  The scenes of ordinary strikes still have a loop of their own: they judge the engine and a source; a take is judged in the sandbox.
+- **The lab runs the game's code, never a copy of it.** A copy fell behind the game with every change (its own steps, seeds, wind, height of burst), and what it showed was taken for the game's. What a strike gives the engine is said once, in `Struck`, a detonation in `Detonated`, and stepped once, by `Matter`,
+  for both (`LabPlay`; `LabStrikes`, `LabMushroom`); the lab gives only the world: the strike, the land, the eye, a clock. A new input of the engine goes into one of these three, its word into `words` there; a new land into the lab's `WorldBlocks`. After a change of these: `tools/matter_lab/same.sh`. A look seen in a game is tried from the line its log says (`[matter] in the lab:`).
+  Only scenes that try the engine itself (`surge`, `rooms`, `bodies`, `bench` and such) step it by themselves: they judge its laws, never a take.
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
   waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments; the `[matter]` lines come each second.
 - Every game's log has `[matter]` lines, one a second while an event is younger than 15 s, then one in 10 s. Smoke that is missing: `matter` (soot/fine/coarse the card
@@ -139,7 +139,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   by the picture: the second far under the first is a wrong depth, the third under the second is not drawn, and `missing` counts such rays. `refused`: no
   slot was left; `read`: how old the allocator's reading is. Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.
 - Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
-- The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1`) of before and after.
+- The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1:2`) of before and after.
 - No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
   then `columns`, `estimate`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes some frames (`Matter.Start`,
   its memory four volumes a frame by `MatterEngine.stock`; one made afresh in an unseen past does not wait, or that past is judged again each frame). What prepares a step (bricks, waves, blocks, records)
