@@ -298,6 +298,46 @@ public final class FrightGameTests {
                 .thenSucceed();
     }
 
+    /** Burnt again and again on the way (vanilla's panic of the hurt sends a villager elsewhere): it still finds its house, a chat it was in is over. */
+    @GameTest(template = "range", timeoutTicks = 700, batch = "nuke_fright_hurt", skyAccess = true, manualOnly = true)
+    public static void theHurtKeepTheirWay(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        house(h);
+        List<Villager> all = new ArrayList<>();
+        for (int i = 0; i < 4; i++) all.add(villager(h, new BlockPos(14 + i % 2 * 2, 12, 28 + i / 2 * 6)));
+        for (int i = 0; i < 4; i++) all.get(i).getBrain().setMemory(MemoryModuleType.INTERACTION_TARGET, all.get(i ^ 1));
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        for (Villager v : all) NuclearWarhead.expose(level, d, v, null);
+        h.onEachTick(() -> {
+            for (Villager v : all) if (level.getGameTime() % 25 == 0 && v.isAlive()) v.hurt(level.damageSources().onFire(), 0.2f);
+        });
+        h.startSequence()
+                .thenExecuteAfter(330, () -> {
+                    for (Villager v : all) h.assertTrue(goal(v).hiding() && inside(h, v), "not hidden: " + goal(v) + ", at " + h.relativePos(v.blockPosition()));
+                    clean(h, all);
+                })
+                .thenSucceed();
+    }
+
+    /** One outdoors behind a wall does not see the ball: it does not cover its eyes at the clients, but runs to hide with the others. */
+    @GameTest(template = "range", timeoutTicks = 700, batch = "nuke_fright_shade", skyAccess = true, manualOnly = true)
+    public static void whoStandsInTheShadeHidesToo(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        house(h);
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(18, 12, 28), new BlockPos(18, 25, 36))) h.setBlock(p, Blocks.OBSIDIAN);
+        Villager v = villager(h, new BlockPos(20, 12, 32));
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        h.assertFalse(NuclearWarhead.sees(level, d, v), "sees the ball through the wall");
+        NuclearWarhead.expose(level, d, v, null);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(goal(v).hiding(), "not hidden: " + goal(v)))
+                .thenExecute(() -> {
+                    for (BlockPos p : BlockPos.betweenClosed(new BlockPos(18, 12, 28), new BlockPos(18, 25, 36))) h.setBlock(p, Blocks.AIR);
+                    clean(h, List.of(v));
+                })
+                .thenSucceed();
+    }
+
     /** Two detonations: who flees from the first covers its eyes at the second and flees on; who hides stays for the wave of the second. */
     @GameTest(template = "range", timeoutTicks = 2400, batch = "nuke_fright_two", skyAccess = true, manualOnly = true)
     public static void aSecondBurstStartsNothingAnewAndEndsNothing(GameTestHelper h) {

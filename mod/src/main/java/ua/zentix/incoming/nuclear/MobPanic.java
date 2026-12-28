@@ -81,6 +81,11 @@ public final class MobPanic {
         if (!(e instanceof Mob mob)) return;
         // who covers its eyes first runs only then
         long from = Frights.saw(d, mob, now);
+        flee(d, mob, now, from);
+    }
+
+    /** Panic after the flash, running no earlier than {@code from}. */
+    public static void flee(Detonation d, Mob mob, long now, long from) {
         scare(mob, d.burst(), now, (int) (from - now) + FLASH + spread(mob, FLASH_SPREAD));
         Flee f = flee(mob);
         if (f != null && from > now) f.startAt = from;

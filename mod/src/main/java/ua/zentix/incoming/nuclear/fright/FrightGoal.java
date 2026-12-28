@@ -77,6 +77,9 @@ public final class FrightGoal extends Goal {
     private Beat beat = Beat.COVER;
     @Nullable
     private Vec3 stood;
+    /** The way to its shelter. */
+    @Nullable
+    private Path way;
     private Shelters.@Nullable Search search;
     private Shelters.@Nullable Place place;
     /** Where it stood when it began to run. */
@@ -139,6 +142,16 @@ public final class FrightGoal extends Goal {
     /** Whether it already runs to a shelter or hides: a further flash only makes it stay longer. */
     boolean busy() {
         return d != null && (beat == Beat.TOLL || beat == Beat.RUN || beat == Beat.HIDE);
+    }
+
+    /**
+     * It did not see the ball itself, a house stands before it, but it is outdoors and all around it blazes: it looks about, then runs to hide
+     * as the others do, its eyes uncovered. @return game time at which it runs; {@code now}: it does not
+     */
+    long noticed(Detonation d, Fright f, long now) {
+        if (busy() || this.d != null || !shelters() || !mob.isAlive() || mob.isSleeping()) return now;
+        saw(d, f);
+        return runs();
     }
 
     private long comeOut(Detonation d) {
@@ -364,14 +377,19 @@ public final class FrightGoal extends Goal {
             Shelters.shut(level, mob, place.doors());
             return;
         }
-        if (!mob.getNavigation().isDone()) {
+        // vanilla's panic of the hurt sends a burnt villager elsewhere for a tick or two: back to its own way
+        if (way != null && !way.isDone() && !ours(mob.getNavigation().getPath()) && way.getNextNodePos().closerToCenterThan(mob.position(), 3)) {
+            mob.getNavigation().moveTo(way, MobPanic.speed(mob));
+        }
+        if (ours(mob.getNavigation().getPath()) && !mob.getNavigation().isDone()) {
+            way = mob.getNavigation().getPath();
             Shelters.open(level, mob);
             giveWay(level, now);
             pull(level, now);
             sidestep(level, now);
             // by this memory a villager holds a door for one behind it and shuts it (InteractWithDoor); vanilla's panic of the hurt forgets it
             Brain<?> b = mob.getBrain();
-            if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.VALUE_ABSENT)) b.setMemory(MemoryModuleType.PATH, mob.getNavigation().getPath());
+            if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.REGISTERED)) b.setMemory(MemoryModuleType.PATH, way);
             return;
         }
         if (!mob.onGround() || !Shelters.of(level).admit(now)) return;
@@ -577,7 +595,13 @@ public final class FrightGoal extends Goal {
         return true;
     }
 
+    /** A way that ends in its cell: the game makes a path anew by itself when blocks change. */
+    private boolean ours(@Nullable Path path) {
+        return path != null && place != null && path.getTarget().equals(place.cell());
+    }
+
     private void go(@Nullable Path path) {
+        way = path;
         if (path == null) return;
         aim = path.getTarget();
         Brain<?> b = mob.getBrain();
@@ -610,6 +634,9 @@ public final class FrightGoal extends Goal {
         brain.eraseMemory(MemoryModuleType.HEARD_BELL_TIME);
         brain.eraseMemory(MemoryModuleType.HIDING_PLACE);
         if (!brain.isActive(ModActivities.TAKE_COVER.get())) {
+            // what already runs outlives its activity: two in a chat would go on walking to each other under the cloud
+            brain.eraseMemory(MemoryModuleType.INTERACTION_TARGET);
+            brain.eraseMemory(MemoryModuleType.BREED_TARGET);
             brain.setActiveActivityIfPossible(ModActivities.TAKE_COVER.get());
             if (!brain.isActive(ModActivities.TAKE_COVER.get())) {
                 // a brain that does not know it yet: every villager before its first flash, or after it changed its profession
