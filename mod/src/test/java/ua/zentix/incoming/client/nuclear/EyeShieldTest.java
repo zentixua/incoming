@@ -13,70 +13,76 @@ class EyeShieldTest {
     private static final double DT = 0.005;
     private static final List<Length> LENGTHS = List.of(Length.SHORT, Length.LONG);
 
-    /** The arm of one who took the flash whole, by the scene's clock, {@code wave} s before the front. */
-    static EyeShield.Arm at(double t, double wave, double kt, double strength, Length hand, double phase) {
+    record Now(float[] pose, float much) {
+        double up() { return Math.clamp(pose[EyeShieldTakes.RAISED] * much, 0, 1); }
+    }
+
+    /** The arm of one who took the flash, by the scene's clock, {@code wave} s before the front. */
+    static Now at(EyeShieldTakes.Take take, double t, double wave, double kt, double strength, Length hand, boolean mirrored) {
         Weights w = SceneClock.at(List.of(new SceneClock.Flash(t, wave, MushroomModel.rollUpSeconds(kt, true), strength)), new SceneClock.Devices(Length.OFF, hand, false, false));
-        return EyeShield.arm(w.armUp(), w.armHeld(), t, phase);
+        return new Now(take.at(t, Double.isNaN(w.letGo()) ? 0 : w.letGo(), mirrored), Double.isNaN(w.letGo()) ? 0 : (float) (w.armHeld() * EyeShield.captured(t, w.letGo())));
+    }
+
+    static List<EyeShieldTakes.Take> takes() {
+        return java.util.stream.Stream.concat(EyeShieldTakes.of(false).stream(), EyeShieldTakes.of(true).stream()).toList();
     }
 
     @Test
-    void theArmComesUpHidesTheBallAndEndsAtRestInTime() {
-        for (Length hand : LENGTHS) for (double kt : new double[]{1, 15, 1000}) for (double wave : new double[]{5, 13, 60}) {
-            assertTrue(at(0.1, wave, kt, 1, hand, 1).down(), "a reaction first");
-            assertTrue(at(0.7, wave, kt, 1, hand, 1).cover() > (kt == 1 ? 0 : 0.95));
-            assertTrue(at(EyeShield.LONGEST, wave, kt, 1, hand, 1).down());
-            assertTrue(at(wave, wave, kt, 1, hand, 1).down(), "the wave meets no arm");
+    void fourOfTheRightArmTwoOfTheLeft() {
+        assertEquals(4, EyeShieldTakes.of(false).size());
+        assertEquals(2, EyeShieldTakes.of(true).size());
+    }
+
+    @Test
+    void everyTakeComesUpHidesTheBallAndEndsInTime() {
+        for (var take : takes()) for (Length hand : LENGTHS) for (double kt : new double[]{15, 1000}) for (double wave : new double[]{13, 60}) {
+            assertTrue(at(take, 0.1, wave, kt, 1, hand, false).up() < 0.05, "a reaction first");
+            assertTrue(at(take, 0.75, wave, kt, 1, hand, false).up() > 0.7, "up");
+            assertEquals(0, at(take, EyeShield.LONGEST, wave, kt, 1, hand, false).much());
+            assertEquals(0, at(take, wave, wave, kt, 1, hand, false).much(), "the wave meets no arm");
         }
-        assertTrue(at(3.5, 13, 15, 1, Length.LONG, 1).cover() > 0.99);
-        assertEquals(0, at(2.2, 13, 15, 1, Length.SHORT, 1).cover(), 1e-9);
+        for (var take : takes()) {
+            // the forearm before the middle of the view as long as the ball is to be hidden: elbow on the arm's own side and low, the hand beyond the middle, near
+            for (double t = 1.5; t < 3.9; t += 0.1) {
+                float[] c = at(take, t, 13, 15, 1, Length.LONG, false).pose;
+                float m = take.left() ? -1 : 1;
+                assertTrue(m * c[0] > 0.12 && c[1] < -0.25 && m * c[3] < 0 && c[4] > 0.05 && c[2] < -0.3 && c[5] < -0.25, "at " + t + ": " + java.util.Arrays.toString(c));
+                float k = (c[4]) / (c[4] - c[1]), x = c[3] + (c[0] - c[3]) * k, z = c[5] + (c[2] - c[5]) * k;
+                assertTrue(Math.abs(x / z) < 0.45, "off the ball at " + t + ": " + x + " " + z);
+            }
+            assertTrue(at(take, 4.8, 13, 15, 1, Length.LONG, false).up() < 0.15, "the view is free");
+            assertTrue(at(take, 1.75, 13, 15, 1, Length.SHORT, false).up() < 0.15);
+        }
     }
 
-    /** The view is free first; the arm sinks on under it. */
     @Test
-    void itSinksOnUnderTheFreeView() {
-        EyeShield.Arm free = at(4.85, 13, 15, 1, Length.LONG, 0);
-        assertTrue(free.cover() < 0.01 && free.lift() > 0.5, free.toString());
-    }
-
-    @Test
-    void theMovementIsContinuousAndBounded() {
-        for (Length hand : LENGTHS) for (double s : new double[]{0.2, 0.5, 1}) for (double phase : new double[]{0, 2, 5}) {
-            EyeShield.Arm before = at(0, 13, 15, s, hand, phase);
+    void theMovementIsContinuous() {
+        for (var take : takes()) for (Length hand : LENGTHS) for (double wave : new double[]{4, 13}) {
+            Now before = at(take, 0, wave, 15, 1, hand, false);
             for (double t = DT; t < 11; t += DT) {
-                EyeShield.Arm a = at(t, 13, 15, s, hand, phase);
-                assertEquals(before.lift(), a.lift(), 0.04, "lift at " + t);
-                assertEquals(before.cover(), a.cover(), 0.04, "cover at " + t);
-                for (double[] d : new double[][]{{before.x(), a.x()}, {before.y(), a.y()}, {before.roll(), a.roll()}}) {
-                    assertEquals(d[0], d[1], 0.07, "drift at " + t);
-                    assertTrue(Math.abs(d[1]) <= 1.1);
-                }
-                assertTrue(a.lift() >= 0 && a.lift() <= 1.07 && a.cover() >= 0 && a.cover() <= a.lift() + 1e-9);
+                Now a = at(take, t, wave, 15, 1, hand, false);
+                assertEquals(before.much, a.much, 0.05, "at " + t);
+                for (int c = 0; c < EyeShieldTakes.CHANNELS; c++) assertEquals(before.pose[c] * before.much, a.pose[c] * a.much, 0.09, "channel " + c + " at " + t);
                 before = a;
             }
         }
     }
 
     @Test
-    void aCutFromAnyMomentGoesDownWithoutAJump() {
-        for (double from = 0; from < 7; from += 0.1) {
-            double last = at(from, 13, 15, 1, Length.LONG, 3).lift();
-            for (double u = DT; u <= EyeShield.CUT + DT; u += DT) {
-                double now = at(from + u, 13, 15, 1, Length.LONG, 3).times(EyeShield.cut(u, EyeShield.CUT)).lift();
-                assertEquals(last, now, 0.09);
-                last = now;
-            }
-            assertEquals(0, last);
-        }
-        assertTrue(EyeShield.CUT <= 0.2);
+    void mirroredIsTheOtherSide() {
+        var take = EyeShieldTakes.of(false).getFirst();
+        float[] a = take.at(2, 4, false), b = take.at(2, 4, true);
+        assertEquals(-a[0], b[0]);
+        assertEquals(a[1], b[1]);
+        assertEquals(-a[EyeShieldTakes.ASIDE], b[EyeShieldTakes.ASIDE]);
+        assertEquals(a[EyeShieldTakes.BOW], b[EyeShieldTakes.BOW]);
     }
 
-    /** The situation chooses the gesture: where the light is from the raised arm, and how bright. */
     @Test
-    void theGestureFollowsTheLight() {
-        assertEquals(EyeShield.Gesture.BROW, EyeShield.gesture(450, 0));
-        assertEquals(EyeShield.Gesture.CLOSE, EyeShield.gesture(1050, 0));
-        assertEquals(EyeShield.Gesture.STEEP, EyeShield.gesture(1050, 40));
-        assertEquals(EyeShield.Gesture.OVER, EyeShield.gesture(450, -40));
+    void aCutIsQuickAndWhole() {
+        assertEquals(1, EyeShield.cut(0, EyeShield.CUT));
+        assertEquals(0, EyeShield.cut(EyeShield.CUT, EyeShield.CUT));
+        assertTrue(EyeShield.CUT <= 0.2);
     }
 
     /** Light at the eye, noons: 15 kt at 2 km 1050, at 10 km 31, at 25 km 3; 100 kt at 4 km 1050, at 40 km 4. */

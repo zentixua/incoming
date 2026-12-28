@@ -76,7 +76,7 @@ public final class EyeShieldPose {
         // wings stay upright behind the back, whatever the body does
         boolean wings = drawn.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ElytraItem;
         // the arms swim: ours gives way as the body lies down
-        EyeShieldBody.apply(p, r.arm().times(1 - m.swimAmount), side, wings ? 0.2f : m.crouching ? 0.35f : 1);
+        EyeShieldBody.apply(p, r.pose(), r.much() * (1 - m.swimAmount), side, wings ? 0.2f : m.crouching ? 0.35f : 1);
         m.head.y = p.headY;
         m.head.z = p.headZ;
         m.head.xRot = p.headPitch;

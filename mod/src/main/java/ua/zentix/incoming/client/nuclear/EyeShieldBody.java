@@ -26,34 +26,43 @@ final class EyeShieldBody {
     private EyeShieldBody() {}
 
     /**
+     * @param c    the capture's channels ({@link EyeShieldTakes}), for that arm
+     * @param much how much of them, 0..1
      * @param side 1 the left arm, −1 the right one
      * @param room how much of the lean this body has room for, 0..1 (wings and packs on the back do not follow a leaning body; a sneaking one leans already)
      */
-    static void apply(Pose p, EyeShield.Arm a, int side, float room) {
-        float lift = (float) a.lift(), cover = (float) a.cover(), up = Math.min(1, lift);
-        // the head: bowed, toward the light and not to the feet, drawn in a little and turned into the crook of the arm
-        p.headPitch = p.headPitch * (1 - 0.88f * up) + 0.60f * cover + 0.06f * up + 0.05f * (float) a.y() + 0.04f * (float) a.pull();
-        p.headYaw = clamp(p.headYaw, lerp(up, 1.6f, 0.1f)) - side * (0.30f * cover + 0.04f * (float) a.x());
+    static void apply(Pose p, float[] c, float much, int side, float room) {
+        float lift = Math.clamp(c[EyeShieldTakes.RAISED], 0, 1.1f) * much, up = Math.min(1, lift);
+        // up first, then across: past the face, not through it
+        float cover = lift * (float) EyeShield.smooth((lift - 0.62f) / 0.33f);
+        // the head as the actor's: bowed, turned aside and tilted, not to the feet for one who looked down already
+        p.headPitch = p.headPitch * (1 - 0.88f * up) + (c[EyeShieldTakes.BOW] - 0.02f) * (0.12f * up + 0.88f * Math.min(1, cover));
+        p.headYaw = clamp(p.headYaw, lerp(up, 1.6f, 0.1f)) - c[EyeShieldTakes.ASIDE] * 0.8f * cover;
+        p.headRoll -= c[EyeShieldTakes.TILT] * 0.6f * cover;
         p.headZ += 1.2f * cover;
-        p.headRoll += side * 0.10f * cover;
 
-        lean(p, room * (0.22f * cover + 0.05f * up) + 0.015f * room * (float) a.y());
+        lean(p, room * 0.75f * c[EyeShieldTakes.LEAN] * cover);
 
+        // the hand's own sway, of a real arm's size on this one
+        float swayX = c[EyeShieldTakes.SWAY] * 100 / 3 * cover, swayY = c[EyeShieldTakes.SWAY + 1] * 100 / 3 * cover;
         Limb arm = p.arm;
         float k = Math.min(1, cover / Math.max(lift, 1e-4f));
-        // level across the eyes: the shoulder comes up, inward and well before the chest, for there is no elbow to do it; it and the point the arm is aimed at
+        // level across the eyes: the shoulder comes up, inward and before the chest, for there is no elbow to do it; it and the point the arm is aimed at
         // are found by search, so that the arm crosses the line of sight as near to the face as a helmet allows
         arm.x -= side * 0.5f * cover;
-        arm.y -= 1.3f * cover - 0.5f * (float) a.sag();
-        arm.z -= 4.2f * cover + 1.3f * up;
-        Vector3f across = aim(p, arm, -side * 4, -3.0f + 0.8f * (float) a.sag(), -6.8f);
+        arm.y -= 1.3f * cover;
+        arm.z -= 4.6f * cover + 1.3f * up;
+        Vector3f across = aim(p, arm, -side * 4 - 0.3f * clamp(swayX, 2), -3.0f - 0.2f * clamp(swayY, 2), -7.4f);
         // open: before the chest under the chin, the eyes over it; never straight ahead, which is a salute
         Vector3f to = new Vector3f(-side * 0.60f, 0.36f, -0.71f).lerp(across, k).normalize();
         float pitch = -(float) Math.acos(clamp(to.y, 1)), yaw = (float) Math.atan2(-to.x, -to.z);
-        arm.pitch = lerp(lift, arm.pitch, pitch + 0.06f * (float) a.y());
+        arm.pitch = lerp(Math.min(1, lift), arm.pitch, pitch);
         // inward first, then up; and down the same way
-        arm.yaw = lerp((float) EyeShield.smooth(lift / 0.45), arm.yaw, yaw + 0.07f * (float) a.x());
-        arm.roll = lerp(up, arm.roll, 0.06f * (float) a.roll());
+        arm.yaw = lerp((float) EyeShield.smooth(lift / 0.45), arm.yaw, yaw);
+        arm.roll = lerp(up, arm.roll, 0);
+        // the free arm drawn back and in, as the actor's
+        p.other.pitch = lerp(0.7f * up, p.other.pitch, -c[EyeShieldTakes.SWING]);
+        p.other.roll = lerp(0.7f * up, p.other.roll, side * c[EyeShieldTakes.SPREAD] * 0.6f);
     }
 
     /** From the shoulder to a point given in the head's own space. */

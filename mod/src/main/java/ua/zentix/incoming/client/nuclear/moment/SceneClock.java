@@ -29,8 +29,8 @@ public final class SceneClock {
     static final double SLIT = .74, HALF = .40;
     /** The eyes get used to the light so long after the first sight, s. */
     static final double ADAPTS = 1.4;
-    /** The arm sinks on so long after the view is free, s (a film reference lowers it in 2.5 s). */
-    static final double SINKS = 1.6;
+    /** The arm is down and out of the picture so long after it let go, s (motion capture: .2-.4 s, and the hand comes to rest). */
+    public static final double SINKS = 1.1;
     /** The roar is over this long after it was whole however late the wave, s. */
     static final double ROAR = 20;
     /** Light at the eye ({@code strength}) from which a person reacts at all, and from which wholly. */
@@ -62,7 +62,7 @@ public final class SceneClock {
 
     /** The scene now: one row, however many flashes there are. */
     public static Weights at(List<Flash> flashes, Devices on) {
-        double power = 0, eyes = 0, glare = 0, arm = 0, held = 0, cut = 0, roar = 0, hush = 0, reveal = Double.NaN;
+        double power = 0, eyes = 0, glare = 0, arm = 0, held = 0, cut = 0, roar = 0, hush = 0, letGo = Double.NaN, reveal = Double.NaN;
         for (Flash f : flashes) {
             // one without a wave to come (seen before a respawn) is only remembered
             if (f.age < 0 || f.strength <= 0 || Double.isInfinite(f.wave)) continue;
@@ -79,11 +79,11 @@ public final class SceneClock {
             Weights w = one(f.age, wave, f.rollUp, smooth(FELT, WHOLE, f.strength), fresh, on);
             // a later flash of the same salvo shuts the eyes again, and starts nothing else anew
             double own = 1 - joined;
-            if (Double.isNaN(reveal) || w.power() * own > power) reveal = w.reveal();
+            if (Double.isNaN(reveal) || w.power() * own > power) { reveal = w.reveal(); letGo = w.letGo(); }
             power = Math.max(power, w.power()); eyes = Math.max(eyes, w.eyesShut()); glare = Math.max(glare, w.glare() * own); arm = Math.max(arm, w.armUp() * own); held = Math.max(held, w.armHeld() * own);
             cut = Math.max(cut, w.cutOff() * own); roar = Math.max(roar, w.roar() * own); hush = Math.max(hush, w.hush() * own);
         }
-        return Double.isNaN(reveal) ? Weights.QUIET : new Weights(power, eyes, glare, arm, held, cut, roar * (1 - hush), hush, reveal);
+        return Double.isNaN(reveal) ? Weights.QUIET : new Weights(power, eyes, glare, arm, held, cut, roar * (1 - hush), hush, letGo, reveal);
     }
 
     /** The instant of the reveal, s after the flash. {@code fresh}: 1 a flash out of the blue, less for an expected one. */
@@ -98,7 +98,7 @@ public final class SceneClock {
         double r = reveal(wave, rollUp, fresh, on);
         // over just before the wave
         double end = wave - Math.min(.15, .1 * wave), before = 1 - smooth(end - Math.min(.5, .25 * wave), end, t);
-        double sink = Math.min(1, .4 * (wave - r)), k = Math.min(1, r / 4), from = r - FREES * k, free = r + Math.min(FREE, .4 * (wave - r));
+        double k = Math.min(1, r / 4), from = r - FREES * k, free = r + Math.min(FREE, .4 * (wave - r));
 
         double first = Math.min(1.1, .25 * r), shut = smooth(.03, .11, t), eyes = switch (on.eyes) {
             case OFF -> 0;
@@ -109,9 +109,9 @@ public final class SceneClock {
         double glare = on.eyes == Length.LONG ? smooth(.1, .3, t) * (1 - smooth(r, r + Math.min(ADAPTS, .5 * (wave - r)), t)) * smooth(.5, 2, wave) : 0;
 
         double reflex = Math.min(r, REFLEX);
-        double raised = on.hand == Length.OFF ? 0 : smooth(.12, .4, t) * smooth(.8, 2.5, wave);
-        double lowers = on.hand == Length.SHORT ? reflex : from, clear = on.hand == Length.SHORT ? reflex + .8 * sink : free;
-        double arm = raised * (1 - smooth(lowers, clear, t)), held = raised * (1 - smooth(lowers, clear + Math.min(SINKS, .5 * (wave - r)), t));
+        double raised = on.hand == Length.OFF ? 0 : smooth(.8, 2.5, wave), letGo = on.hand == Length.SHORT ? reflex : from + .1 * k;
+        double arm = raised * smooth(.12, .5, t) * (1 - smooth(letGo - .1 * k, letGo + Math.min(FREE, .4 * (wave - r)), t));
+        double held = raised * smooth(0, .12, t) * (1 - smooth(letGo + Math.min(FREE, .4 * (wave - r)), letGo + Math.min(SINKS, .5 * (wave - r)), t));
 
         double cut = on.deafness ? smooth(.03, .25, t) * (1 - smooth(r - LEAD * k, r + WHOLE_AFTER * k, t)) * smooth(1, 3, wave) : 0;
 
@@ -122,7 +122,7 @@ public final class SceneClock {
             roar = smooth(r - LEAD * k, full, t) * (1 - smooth(full + .25 * (gone - full), gone, t)) * smooth(2, 5, wave);
             hush = smooth(over - .35 * quiet, over, t) * (1 - smooth(wave - .1, wave, t)) * smooth(2.5, 6, wave);
         }
-        return new Weights(power * (1 - smooth(end, wave, t)), felt * eyes * before, felt * glare * before, felt * arm * before, felt * held * before, power * cut * before, power * roar, power * hush, r);
+        return new Weights(power * (1 - smooth(end, wave, t)), felt * eyes * before, felt * glare * before, felt * arm * before, felt * held * before, power * cut * before, power * roar, power * hush, letGo, r);
     }
 
     /** The lids give way for a moment: up and back within a sixth of a second. */

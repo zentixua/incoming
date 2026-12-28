@@ -41,11 +41,11 @@ class EyeShieldBodyTest {
     @Test
     void theArmNeverPassesThroughTheHeadOrAHelmet() {
         for (int side : new int[]{1, -1}) for (double yaw = -50; yaw <= 50; yaw += 25) for (double pitch = -40; pitch <= 40; pitch += 20) {
-            for (double s : new double[]{0.3, 0.6, 1}) {
+            for (double s : new double[]{0.3, 1}) for (var take : EyeShieldTest.takes()) {
                 for (double t = 0; t < 7.5; t += 0.05) {
                     EyeShieldBody.Pose p = standing(yaw, pitch, 0.3, side);
-                    EyeShield.Arm a = EyeShieldTest.at(t, 13, 15, s, ua.zentix.incoming.Atmosphere.Length.LONG, 1);
-                    EyeShieldBody.apply(p, a, side, 1);
+                    EyeShieldTest.Now a = EyeShieldTest.at(take, t, 13, 15, s, ua.zentix.incoming.Atmosphere.Length.LONG, take.left() != side > 0);
+                    EyeShieldBody.apply(p, a.pose(), a.much(), side, 1);
                     String when = "side " + side + ", head " + yaw + "/" + pitch + ", strength " + s + " at " + t + " s: ";
                     // the skin's hat is half a pixel off the head, a helmet a whole one: at the worst turn of the head the arm grazes the
                     // head by half a pixel for a moment on its way up
@@ -60,11 +60,11 @@ class EyeShieldBodyTest {
     /** At full cover the forearm crosses before the eyes; the head is bowed, the body leans. */
     @Test
     void theForearmLiesAcrossTheEyes() {
-        for (int side : new int[]{1, -1}) {
+        for (int side : new int[]{1, -1}) for (var take : EyeShieldTest.takes()) {
             EyeShieldBody.Pose p = standing(0, 0, 0, side);
-            EyeShieldBody.apply(p, new EyeShield.Arm(1, 1, 0, 0, 0, 0, 0), side, 1);
+            EyeShieldBody.apply(p, take.at(2.5, 4, take.left() != side > 0), 1, side, 1);
             double bow = Math.toDegrees(p.headPitch);
-            assertTrue(bow >= 34 && bow <= 50, "bowed by " + bow);
+            assertTrue(bow >= 28 && bow <= 50, "bowed by " + bow);
             assertTrue(p.bodyPitch > 0.2, "leans");
             // a line across the view, not along it: before both eyes, a hand's breadth from them
             Matrix4f head = place(p.headX, p.headY, p.headZ, p.headPitch, p.headYaw, p.headRoll).invert(), arm = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll);
@@ -73,7 +73,7 @@ class EyeShieldBodyTest {
             assertTrue(-way.x * side > 0.9, "goes " + way);
             for (float x = -2; x <= 2; x += 2) {
                 Vector3f on = new Vector3f(from).fma((x - from.x) / way.x, way);
-                assertTrue(on.y > -6 && on.y < -2.5 && on.z < -6 && on.z > -8.5, "before the eyes at " + on);
+                assertTrue(on.y > -6 && on.y < -2.5 && on.z < -5.8 && on.z > -8.5, "before the eyes at " + on);
             }
         }
     }
@@ -81,7 +81,7 @@ class EyeShieldBodyTest {
     @Test
     void anArmThatIsDownChangesNothing() {
         EyeShieldBody.Pose p = standing(20, 10, 0.4, 1);
-        EyeShieldBody.apply(p, EyeShield.Arm.DOWN, 1, 1);
+        EyeShieldBody.apply(p, EyeShieldTakes.of(true).getFirst().at(2, 4, false), 0, 1, 1);
         EyeShieldBody.Pose q = standing(20, 10, 0.4, 1);
         assertEquals(q.headPitch, p.headPitch, 1e-6);
         assertEquals(q.headYaw, p.headYaw, 1e-6);

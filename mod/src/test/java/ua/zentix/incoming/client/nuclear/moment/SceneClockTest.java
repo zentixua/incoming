@@ -177,7 +177,7 @@ class SceneClockTest {
 
     @Test
     void theWatchedWeightsGoAsFastAsTheyMay() {
-        Weights on = new Weights(1, 1, 1, 1, 1, 1, 1, 1, 4);
+        Weights on = new Weights(1, 1, 1, 1, 1, 1, 1, 1, 4, 4);
         assertEquals(.1, on.near(Weights.QUIET, .1).eyesShut(), 1e-12);
         assertEquals(on, on.near(Weights.QUIET, 1));
         assertTrue(Weights.QUIET.near(on, 2).quiet());

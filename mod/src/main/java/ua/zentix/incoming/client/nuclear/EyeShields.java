@@ -10,11 +10,13 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.InputEvent;
+import org.joml.Vector3f;
 import ua.zentix.incoming.Atmosphere.Length;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.cam.ProjectileCamera;
@@ -44,6 +46,9 @@ public final class EyeShields {
     /** Client ticks: the body's clock, for interruptions; it goes on under {@code /tick freeze}, where players move. */
     private static long ticks;
 
+    /** For looking at one take: the number the choice is made by, −1: any. */
+    public static int pinned = -1;
+
     private EyeShields() {}
 
     /** One flash taken by one player. */
@@ -55,8 +60,9 @@ public final class EyeShields {
         /** Those the arm is up for: one movement, however many. */
         final List<Taken> taken = new ArrayList<>(2);
         HumanoidArm arm = HumanoidArm.LEFT;
-        EyeShield.Gesture gesture = EyeShield.Gesture.BROW;
-        double phase;
+        EyeShieldTakes.Take take;
+        /** The main hand was drawing, eating or blocking when the flash came, and goes on with it. */
+        boolean using;
         /** The flash that began the movement: its age is the movement's, also when only a later one still holds the arm up. */
         ClientNuclear.Active first;
         /** When the movement was cut short (body's clock, ticks), and over how long, s. */
@@ -79,8 +85,11 @@ public final class EyeShields {
         }
     }
 
-    /** What a player's arm does in this frame. */
-    record Raised(HumanoidArm side, EyeShield.Arm arm, EyeShield.Gesture gesture, double phase) {}
+    /** What a player's arm does in this frame: the capture's channels ({@link EyeShieldTakes}) for that arm, and how much of them. */
+    record Raised(HumanoidArm side, float[] pose, Vector3f roll, float much) {
+        /** How far it is up, 0..1. */
+        float up() { return Math.clamp(pose[EyeShieldTakes.RAISED] * much, 0, 1); }
+    }
 
     static void reset() {
         SHIELDS.clear();
@@ -121,28 +130,29 @@ public final class EyeShields {
     private static void answer(Minecraft mc, ClientLevel level, AbstractClientPlayer p, Shield s, ClientNuclear.Active a) {
         s.answered.add(a);
         // one that came into view with the arm long due does not start from nothing
-        if (!able(p) || busy(mc, p) || a.ticks(0) > EyeShield.LATE * 20 && !Replay.active()) return;
+        boolean using = p.isUsingItem() && p.getUsedItemHand() == InteractionHand.MAIN_HAND && p.getOffhandItem().isEmpty();
+        if (!able(p) || busy(mc, p) || p.isUsingItem() && !using || a.ticks(0) > EyeShield.LATE * 20 && !Replay.active()) return;
         Vec3 eye = p.getEyePosition();
         double angle = angle(p, eye, a);
         if (EyeShield.aside(angle) <= 0) return;
         FlashLight.Eye light = NukeLight.sample(level, a, eye, 0);
         double strength = EyeShield.strength(light.peakLight(), NukeLight.dayShare(FarView.ambient(level, 0)), angle, light.seen());
         if (strength <= 0) return;
+        // the arm of an earlier flash is down again: this one has its own
+        if (!s.taken.isEmpty() && s.first.ticks(0) / 20 > weights(p, s, 0).letGo() + SceneClock.SINKS) {
+            s.taken.clear();
+            s.cutAt = Double.NaN;
+        }
         if (s.taken.isEmpty()) {
-            s.arm = arm(p);
+            int any = pinned >= 0 ? pinned : Math.floorMod((p.getUUID().hashCode() * 31 + a.d.id()) * 0x9E3779B9 >>> 8, 1 << 20);
+            s.using = p.isUsingItem();
+            boolean other = s.using || any % EyeShield.RARELY == 0 && p.getOffhandItem().isEmpty();
+            s.arm = other ? p.getMainArm().getOpposite() : p.getMainArm();
+            var takes = EyeShieldTakes.of(other);
+            s.take = takes.get(any / EyeShield.RARELY % takes.size());
             s.first = a;
-            Vec3 to = a.d.burst().subtract(eye);
-            double right = Mth.wrapDegrees(Math.toDegrees(Math.atan2(-to.x, to.z)) - p.getYRot());
-            s.gesture = EyeShield.gesture(light.peakLight(), s.arm == HumanoidArm.RIGHT ? right : -right);
-            s.phase = Math.floorMod(p.getUUID().hashCode() * 31L + a.d.id(), 628) / 100.0;
         }
         s.taken.add(new Taken(a, strength));
-    }
-
-    /** The arm that holds nothing, the off hand first; both busy: the off hand, and what it holds goes with it. */
-    private static HumanoidArm arm(AbstractClientPlayer p) {
-        boolean main = !p.getOffhandItem().isEmpty() && p.getMainHandItem().isEmpty();
-        return main ? p.getMainArm() : p.getMainArm().getOpposite();
     }
 
     private static boolean able(AbstractClientPlayer p) {
@@ -151,7 +161,7 @@ public final class EyeShields {
 
     /** The hands or the eyes are at something else: no arm, and one already up goes away at once. */
     private static boolean busy(Minecraft mc, AbstractClientPlayer p) {
-        if (p.swinging || p.isUsingItem() || p.isAutoSpinAttack()) return true;
+        if (p.swinging || p.isAutoSpinAttack()) return true;
         // a map is held before the eyes by both hands
         if (p.getMainHandItem().getItem() instanceof MapItem && p.getOffhandItem().isEmpty()) return true;
         return p instanceof LocalPlayer && (mc.screen != null || ProjectileCamera.isActive() || mc.getCameraEntity() != p);
@@ -160,7 +170,8 @@ public final class EyeShields {
     private static void interrupt(Minecraft mc, AbstractClientPlayer p, Shield s, List<ClientNuclear.Active> now) {
         boolean other = look(mc, p, s);
         if (s.taken.isEmpty()) return;
-        if (other || !able(p) || busy(mc, p)) s.cut(ticks, EyeShield.CUT);
+        s.using &= p.isUsingItem();
+        if (other || !able(p) || busy(mc, p) || p.isUsingItem() && !s.using) s.cut(ticks, EyeShield.CUT);
         Vec3 eye = p.getEyePosition();
         // turned from every one of them, or they were taken away by /incoming clear, where their clock stands still
         if (s.taken.stream().allMatch(t -> !now.contains(t.of) || EyeShield.aside(angle(p, eye, t.of)) <= 0)) s.cut(ticks, EyeShield.TURNED);
@@ -206,7 +217,7 @@ public final class EyeShields {
         LocalPlayer p = Minecraft.getInstance().player;
         if (none() || p == null || !own(p)) return 0;
         Raised r = of(p);
-        return r == null ? 0 : (float) Math.min(1, r.arm.cover());
+        return r == null ? 0 : r.up();
     }
 
     /** Nobody's arm is up: the way out for every frame without a flash. */
@@ -223,9 +234,17 @@ public final class EyeShields {
         double body = now() * 20;
         double left = s.left(body), age = s.first.ticks(world) / 20;
         if (left <= 0) return null;
-        Weights w = own(p) ? NukeMoment.weights() : theirs(p, s, world);
-        EyeShield.Arm arm = EyeShield.arm(w.armUp(), w.armHeld(), age, s.phase).times(left);
-        return arm.down() ? null : new Raised(s.arm, arm, s.gesture, s.phase);
+        Weights w = weights(p, s, world);
+        float much = (float) (w.armHeld() * left * EyeShield.captured(age, w.letGo()));
+        if (much <= 1e-3) return null;
+        boolean mirrored = s.take.left() != (s.arm == HumanoidArm.LEFT);
+        float[] pose = s.take.at(age, w.letGo(), mirrored), roll = new float[3];
+        s.take.roll(pose, mirrored, roll);
+        return new Raised(s.arm, pose, new Vector3f(roll), much);
+    }
+
+    private static Weights weights(AbstractClientPlayer p, Shield s, float partial) {
+        return own(p) ? NukeMoment.weights() : theirs(p, s, partial);
     }
 
     /** The eyes this picture is seen by: the scene's own weights hold for them. */

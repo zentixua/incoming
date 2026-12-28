@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
@@ -16,6 +17,8 @@ import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
@@ -31,17 +34,10 @@ import java.util.function.Function;
 
 /**
  * The player's own arm before their eyes at a nuclear flash ({@link EyeShield}): the skin's arm by the game's own way of drawing it, so other
- * mods' arms take part. It lies across the ball's place on the screen and goes with it, the elbow behind the eye, so its cut end is off the screen in any
- * window; freeing the view it sinks, and the ball is first seen over its edge. The light is behind it: the side we see goes dark and its edges burn (presentation: the vanilla hand does not get the ball's light).
+ * mods' arms take part. Elbow and fingertips are where motion capture has them before
+ * the eyes, turned after the ball's place on the screen; what the hand holds goes with it. The light is behind it: the side we see goes dark and its edges burn (presentation: the vanilla hand does not get the ball's light).
  */
 public final class EyeShieldHand {
-    /** Where the hand's end is and which way the elbow lies from it, for a left arm, in the eye's space (x right, y up, z back), blocks. */
-    private record Place(Vector3f hand, Vector3f elbow) {
-        Place to(Place o, float k) {
-            return new Place(new Vector3f(hand).lerp(o.hand, k), new Vector3f(elbow).lerp(o.elbow, k));
-        }
-    }
-
     /** The view these hands were drawn in: a hand's shift must not reach the next one, and the arm is drawn once, with the first hand no other mod draws. */
     private static PoseStack view;
     private static boolean drawn;
@@ -52,20 +48,10 @@ public final class EyeShieldHand {
     /** The hand's own view, whatever the player's: 70 degrees high (GameRenderer.renderItemInHand). */
     private static final double HIGH = Math.tan(Math.toRadians(35));
     /** How far the arm reaches after the ball, as slopes of the view, and how quickly, s. */
-    private static final float ASIDE = 0.70f, UP = 0.42f, FOLLOWS = 0.09f;
+    private static final float ASIDE = 0.60f, UP = 0.36f, FOLLOWS = 0.09f;
     /** Where the arm lies now, as slopes from the middle of the view, right and up; the time of it, s. */
     private static float atX, atY;
     private static double atTime = Double.NaN;
-
-    private static Place down() { return new Place(new Vector3f(-0.45f, -1.35f, -0.80f), new Vector3f(-0.55f, -0.70f, 0.30f)); }
-
-    /** Across the ball's place {@code x}, {@code y} (slopes, for a left arm), or {@code under} it. */
-    private static Place across(EyeShield.Gesture g, float phase, float x, float y, float under) {
-        // no two arms lie quite alike
-        Vector3f elbow = new Vector3f(g.x, g.y + 0.07f * (float) Math.sin(phase * 3), g.z).normalize();
-        Vector3f on = new Vector3f(x * (1 - 0.4f * under), y - 0.62f * under, -1).mul(g.depth);
-        return new Place(on.fma(-g.past, elbow), elbow);
-    }
 
     /** The arm goes after the ball, as far as it reaches and not at once. */
     private static void follow() {
@@ -103,43 +89,47 @@ public final class EyeShieldHand {
         drawn = true;
         HumanoidArm side = e.getHand() == InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
         if (side == r.side() || e.getItemStack().isEmpty()) {
-            // what this hand held goes down as at a change of item, and so does the other hand when it has nothing to do
-            // it comes back when the arm has left the picture
-            shifted = (float) (0.75 * EyeShield.smooth(r.arm().lift() / 0.42));
+            // the game's own picture of this hand goes down as at a change of item, here behind shut lids, and comes back when the arm has left the picture; so does the other
+            // hand when it has nothing to do
+            shifted = 0.75f * (float) EyeShield.smooth(r.much() / 0.42);
             pose.translate(0, -shifted, 0);
         }
     }
 
+    /** Where the arm is when it is not up, for a right one: under the picture. */
+    private static final Vector3f ELBOW = new Vector3f(0.80f, -1.15f, -0.10f), TIP = new Vector3f(0.50f, -0.95f, -0.60f);
+    /** Thickness of the arm, and its length over that: the elbow's end stays off the screen. */
+    private static final float SIZE = 1.15f, LONGER = 1.6f;
+
     private static void arm(LocalPlayer p, EyeShields.Raised r, PoseStack pose, RenderHandEvent e) {
-        EyeShield.Arm a = r.arm();
         boolean left = r.side() == HumanoidArm.LEFT;
-        float m = left ? 1 : -1, lift = (float) a.lift(), cover = (float) (a.cover() / Math.max(a.lift(), 1e-6));
+        float m = left ? -1 : 1, much = r.much();
+        float[] c = r.pose();
         follow();
-        Place at = down().to(across(r.gesture(), (float) r.phase(), m * atX, atY, 1 - cover), lift);
-        Vector3f hand = at.hand.add(0.050f * (float) a.x(), 0.044f * (float) a.y() - 0.085f * (float) a.sag(), 0);
-        // drawn in: nearer to the eye, along the same line of sight
-        hand.mul(1 - 0.15f * (float) a.pull());
-        // y of the arm's box: from the elbow to the hand; z: its wide side to the eye
-        Vector3f y = at.elbow.normalize().add(0, 0.05f * (float) a.roll() - 0.05f * (float) a.sag(), 0).normalize().negate();
-        Vector3f z = new Vector3f(0, 0, 1).fma(-y.z, y).normalize();
-        Vector3f x = new Vector3f(y).cross(z);
-        x.x *= m; y.x *= m; z.x *= m; hand.x *= m;
-        if (!left) x.negate(); // mirrored axes turned back into a right-handed set
-        Quaternionf turn = new Quaternionf().setFromNormalized(new Matrix3f(x, y, z)).rotateY(m * (r.gesture().turn + 0.05f * (float) a.roll()));
+        // the capture lies over the middle of the view: turned to where the ball is
+        Quaternionf after = new Quaternionf().rotateY(-(float) Math.atan(atX) * r.up()).rotateX((float) Math.atan(atY) * r.up());
+        Vector3f elbow = new Vector3f(ELBOW).mul(m, 1, 1).lerp(after.transform(at(c, EyeShieldTakes.ELBOW)), much);
+        Vector3f tip = new Vector3f(TIP).mul(m, 1, 1).lerp(after.transform(at(c, EyeShieldTakes.TIP)), much);
+        // y of the arm's box: from the elbow to the hand. The fist is turned so that a blade in it stands up in the picture, not along the look (presentation); its roll about
+        // that is the actor's
+        Vector3f y = new Vector3f(tip).sub(elbow).normalize(), z = new Vector3f(-y.y, y.x, 0).mul(m).add(0, 0, 0.35f).fma(0.7f * much, r.roll());
+        z.fma(-z.dot(y), y).normalize();
+        Quaternionf turn = new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(y).cross(z), y, z));
 
         boolean slim = p.getSkin().model() == PlayerSkin.Model.SLIM;
-        float middle = m * (slim ? 0.5f : 1) / 16, size = 1.9f, longer = 1.35f;
+        float middle = (left ? 1 : -1) * (slim ? 0.5f : 1) / 16;
         pose.pushPose();
-        pose.translate(hand.x, hand.y, hand.z);
+        pose.translate(tip.x, tip.y, tip.z);
         pose.mulPose(turn);
-        pose.scale(size, size * longer, size);
+        pose.pushPose();
+        pose.scale(SIZE, SIZE * LONGER, SIZE);
         pose.translate(-middle, -10 / 16f, 0);
         // the game's arm hangs from the shoulder, a little outward (PlayerRenderer.renderHand): back to its own axis
-        pose.mulPose(new Quaternionf().rotationZ(m * 0.1f));
-        pose.translate(-m * 5 / 16f, -2 / 16f, 0);
+        pose.mulPose(new Quaternionf().rotationZ((left ? 1 : -1) * 0.1f));
+        pose.translate((left ? -1 : 1) * 5 / 16f, -2 / 16f, 0);
 
         // while it hides the ball its near side is in the arm's own shadow and the light burns round it, also when the eye has got used to the light (presentation)
-        float glare = Math.max(glare(), 0.9f * (float) Math.min(1, a.cover()));
+        float glare = Math.max(glare(), 0.9f * r.up());
         int light = dimmed(e.getPackedLight(), 1 - 0.84f * glare);
         PlayerRenderer renderer = (PlayerRenderer) Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(p);
         PlayerModel<?> model = renderer.getModel();
@@ -161,7 +151,21 @@ public final class EyeShieldHand {
             edges.of(left ? model.leftSleeve : model.rightSleeve, pose);
         }
         pose.popPose();
+        ItemStack held = left == (p.getMainArm() == HumanoidArm.LEFT) ? p.getMainHandItem() : p.getOffhandItem();
+        if (!held.isEmpty()) {
+            // in the fist as on the body others see (ItemInHandLayer)
+            pose.scale(SIZE, SIZE, SIZE);
+            pose.translate(0, -10 / 16f, 0);
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            pose.mulPose(Axis.YP.rotationDegrees(180));
+            pose.translate(0, 0.125f, -0.625f);
+            Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer().renderItem(p, held,
+                    left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, left, pose, to, light);
+        }
+        pose.popPose();
     }
+
+    private static Vector3f at(float[] c, int i) { return new Vector3f(c[i], c[i + 1], c[i + 2]); }
 
     /** Share of the light at the eye that is the ball's, 0..1. */
     static float glare() {
