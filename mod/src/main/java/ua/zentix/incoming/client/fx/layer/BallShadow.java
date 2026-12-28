@@ -114,8 +114,8 @@ final class BallShadow {
     static boolean draw(NukePass.Frame f, int scene, Matrix4f inverse, Vector3f forward, ClientLevel level, Vec3 eye, float partial, int w, int h) {
         drawn = false;
         // what is not read yet holds nothing back: till all of it is, the open sky says what part of the beam comes in (ball_light.glsl)
-        strength = BallGround.read(AT_ONCE) * Solids.read(SEES, SEES_UP);
-        boolean rehearsal = f == NukePass.NONE;
+        strength = (float) Mth.smoothstep(Mth.clamp((BallGround.read(AT_ONCE) * Solids.read(SEES, SEES_UP) - .8) / .2, 0, 1));
+        boolean rehearsal = f == NukePass.NONE && !FxViews.secondary();
         if (rehearsal && on()) { BallGround.update(level, eye, 0); Solids.update(level, eye); }
         if (!on() || strength <= 0 && !rehearsal || !targets.ready((w + 1) / 2, (h + 1) / 2)) return false;
         ShaderInstance a = rays, b = soft;

@@ -106,5 +106,7 @@ vec4 sceneLevel(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec2
     }
     float far = length(p[0]), slack = 0.02 + 1e-3 * far;
     if (p[0].y > -0.05 || far >= 1e8 || abs(p[1].y - p[0].y) > slack || abs(p[2].y - p[0].y) > slack) return vec4(0.0);
+    // near, two pixels of an upright pane are lower than the slack too: of level water a step is all to the side
+    for (int i = 1; i < 3; i++) if (abs(p[i].y - p[0].y) > 0.3 * length(p[i] - p[0])) return vec4(0.0);
     return vec4(p[0], 1.0);
 }

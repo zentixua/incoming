@@ -47,7 +47,6 @@ void main() {
     if (BallShade.x > 0.5) {
         seen = vec4(0.0);
         for (int i = 0; i < 16; i++) seen += texelFetch(Sampler6, ivec2(i & 3, i >> 2), 0) / 16.0;
-        seen = mix(vec4(1.0), seen, BallShade.y);
     }
     vec3 added = ballLight(p, n, seen, flashOpening(nukeOpen(vec3(0.0))), BallShade.x * BallShade.y);
     vec3 world = texelFetch(Sampler9, full, 0).rgb, open = PallOpenSky * faceShade(PallFaceShade, n);

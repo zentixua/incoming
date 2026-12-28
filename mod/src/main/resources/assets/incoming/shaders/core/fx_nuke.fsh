@@ -62,7 +62,7 @@ vec4 ballShades(ivec2 full, ivec2 size, vec3 p, vec3 n) {
         sum += w * texelFetch(Sampler5, t, 0);
         weight += w;
     }
-    return mix(vec4(1.0), sum / weight, BallShade.y);
+    return sum / weight;
 }
 
 // What the eye sees of the balls: for the hand
@@ -70,7 +70,7 @@ vec4 ballEye() {
     if (BallShade.x < 0.5) return vec4(1.0);
     vec4 sum = vec4(0.0);
     for (int i = 0; i < 16; i++) sum += texelFetch(Sampler6, ivec2(i & 3, i >> 2), 0);
-    return mix(vec4(1.0), sum / 16.0, BallShade.y);
+    return sum / 16.0;
 }
 
 // Burning-city surface flame at eye-relative p, dist to it, pixel width there (blocks): where burning, noise patches (houses, yards) at map-cell
@@ -210,7 +210,7 @@ void main() {
             if (level.w > 0.5) {
                 if (!whole) ballLit = ballLitWorld(full, n, 1.0, vec3(0.0));
                 whole = true;
-                vec3 lit = pallWashWhite(pallLinear3(ballLit) + ballGlitter(level.xyz, shades) * seen);
+                vec3 lit = pallWashWhite(pallLinear3(ballLit) + ballGlitter(level.xyz, shades, flashOpening(nukeOpen(level.xyz + vec3(0.0, 0.1, 0.0))), BallShade.x * BallShade.y) * seen);
                 ballLit = min(vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b)), vec3(1.0));
             }
         }

@@ -22,7 +22,7 @@ float nukeOpen(vec3 p) {
 // Fireball world light at eye-relative p, normal n, linear, on white wall (like PallSunLight): Lambertian sphere (MushroomModel.light) emits L·R²/max(d², R²).
 // Its beam (nukeBallCosine, nukeBallRough) is held back by what stands in its way: seen is the share of each ball's disc the point sees (BallShadow). What the air
 // scatters and the lit land throws back (nukeBallFace) comes from all round and has no shadow, but for the haze close round the ball (nukeBallNear): a shaded face is dark and warm, not black.
-// open: how open to the sky the air here is; without shadows (traced 0) it alone says how much of the beam comes in too
+// open: how open to the sky the air here is; without shadows (traced 0) it alone says how much of the beam comes in too, and the one answer gives way to the other
 vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
     vec3 sum = vec3(0.0);
     for (int i = 0; i < 4; i++) {
@@ -33,7 +33,7 @@ vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
         vec3 v = l / max(d, 1e-3);
         float nv = dot(n, v), direct = exp(-sd), c = nukeBallCosine(nv, min(b.w / max(d, 1e-3), 1.0));
         float beam = direct * (c + nukeBallRough(c, n.y)), rest = nukeBallFace(nv, v.y, n.y, sd, PALL_LAND, 1.0, 0.0) - direct * max(nv, 0.0) + nukeBallBounce(sd), near = nukeBallNear(nv, sd);
-        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * (beam * seen[i] * mix(open, 1.0, traced) + (rest - near * (1.0 - seen[i])) * open));
+        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * (beam * mix(open, seen[i], traced) + (rest - near * traced * (1.0 - seen[i])) * open));
     }
     return sum;
 }
@@ -46,7 +46,7 @@ float ballGold(vec3 world) {
 
 // The balls in level water at p, seen from the eye, linear on white: a path of light toward the eye. The slopes of small waves are spread evenly round zero (Cox and Munk 1954,
 // mean square .04: a fresh breeze, est.), the disc spreads them more; Fresnel by Schlick. Light on a white wall is E, so of a mirror E·F·exp(-tan²/s)/(4·s·cos·cos⁴)
-vec3 ballGlitter(vec3 p, vec4 seen) {
+vec3 ballGlitter(vec3 p, vec4 seen, float open, float traced) {
     vec3 sum = vec3(0.0), toEye = -normalize(p);
     for (int i = 0; i < 4; i++) {
         vec4 b = PallBalls[i];
@@ -59,7 +59,7 @@ vec3 ballGlitter(vec3 p, vec4 seen) {
         vec3 h = normalize(v + toEye);
         float up = max(h.y, 0.05), spread = 0.04 + 0.25 * wide * wide, mirror = 0.02 + 0.98 * pow(1.0 - clamp(dot(h, v), 0.0, 1.0), 5.0);
         float slope = (1.0 - up * up) / (up * up);
-        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * exp(-PallBallLight[i].w * d) * seen[i] * mirror * exp(-slope / spread) / (4.0 * spread * max(toEye.y, 0.15) * up * up * up * up));
+        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * exp(-PallBallLight[i].w * d) * mix(open, seen[i], traced) * mirror * exp(-slope / spread) / (4.0 * spread * max(toEye.y, 0.15) * up * up * up * up));
     }
     return sum;
 }
