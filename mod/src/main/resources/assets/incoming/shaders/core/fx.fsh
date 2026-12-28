@@ -18,6 +18,8 @@ uniform sampler2D Sampler3;
 uniform sampler2D Sampler6;
 // 1: there are some
 uniform float NukeOn;
+// where the balls stand from the eye, and their radii
+uniform mat4 NukeAt;
 // place of the halo far/glow on the sheet (u0, v0, u1, v1; FxAtlas.glow)
 uniform vec4 FxGlow;
 // Ball: frame size (u, v), start (v), number of frames. Fire maps are mixed to alpha-over: without loss of opacity.
@@ -529,6 +531,7 @@ void main() {
         glow = bloomLight(vec4(color.rgb - vertexColor.rgb * lit * cut, color.a), cover, emitGain);
     }
     vec4 clouds = vec4(0.0);      // their light, and how much of them stands before the square
+    float closed = 0.0;           // the matter's picture ends at a ball that hides all behind it (the engine's face.glsl, ends)
     if (NukeOn > 0.5) {
         // a ball or a shell in front of the square dims it, and what the square covers is already their light: by the square's share of all they cover on the
         // frame, which reaches up to the world
@@ -538,13 +541,21 @@ void main() {
         clouds = vec4(frame.rgb, (1.0 - front) / max(1.0 - frame.a, 1e-3));
         color.rgb = color.rgb * front + color.a * clouds.rgb * clouds.a;
         glow *= front;
+        closed = 1.0 - smoothstep(0.0, 0.15, frame.a);
     }
     if (MatterFrontOn > 0.0) {
         float eyeWay = length(eyeAt);
         vec4 matter = vec4(0.0);
         if (FxScene > 0.5) {
             float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * eyeWay / max(viewDistance, 1e-3);
-            matter = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, clouds, frag / ScreenSize, eyeWay, min(world, 15600.0));
+            world = min(world, 15600.0);
+            // short of the face by the volume's slice, which holds the ball's own fire too
+            if (closed > 0.0) for (int k = 0; k < 4; k++) if (NukeAt[k].w > 0.0) {
+                vec3 way = eyeAt / max(eyeWay, 1e-3), c = cross(NukeAt[k].xyz, way);
+                float r2 = NukeAt[k].w * NukeAt[k].w, face = dot(NukeAt[k].xyz, way) - sqrt(max(r2 - dot(c, c), 0.0));
+                if (dot(c, c) < r2 && face > 0.0) world = min(world, mix(world, 0.8 * face, closed));
+            }
+            matter = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, clouds, frag / ScreenSize, eyeWay, world);
         } else {
             matter = matterFront(MatterFront, frag / ScreenSize, eyeWay);
         }
