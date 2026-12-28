@@ -271,6 +271,9 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** Client: server positions, one per tick ({@link ArrivalQueue}); server-tick packets arrive unevenly. */
     private final ArrivalQueue arrivals = new ArrivalQueue();
+    /** Client: how it left its carrier in flight, while shown from there ({@link Release}). */
+    @Nullable
+    private Release released;
 
     protected StrikeProjectile(EntityType<? extends StrikeProjectile> type, Level level) {
         super(type, level);
@@ -1250,6 +1253,13 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         if (v.distanceToSqr(cur.x, cur.y, cur.z) > 1.0e-6) entityData.set(DATA_VELOCITY, v.toVector3f());
     }
 
+    /** Released at {@code velocity}: it flies from its first moment, for those who learn of it before its first tick too. */
+    final void flying(Vec3 velocity) {
+        setDeltaMovement(velocity);
+        entityData.set(DATA_VELOCITY, velocity.toVector3f());
+        syncSpeed();
+    }
+
     private void syncSpeed() {
         if (Math.abs(entityData.get(DATA_SPEED) - speed) > 0.01) entityData.set(DATA_SPEED, (float) speed);
     }
@@ -1845,7 +1855,25 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         arrivals.diving(flightPhase() == FlightPhase.TERMINAL);
         ArrivalQueue.Sample s = arrivals.next(getX(), getY(), getZ(), getYRot(), getXRot());
         if (clientRail()) return;
-        if (s != null) lerpPositionAndRotationStep(1, s.x(), s.y(), s.z(), s.yRot(), s.xRot());
+        if (s == null) return;
+        Vec3 seat = released == null ? Vec3.ZERO : released.offset(arrivals.shown());
+        lerpPositionAndRotationStep(1, s.x() + seat.x, s.y() + seat.y, s.z() + seat.z, s.yRot(), s.xRot());
+    }
+
+    /** Client: server positions played out ({@link ArrivalQueue}). */
+    final ArrivalQueue arrivals() {
+        return arrivals;
+    }
+
+    /** Client: it came with the way it left its carrier ({@link Release}). */
+    final void showRelease(CompoundTag tag) {
+        Release r = Release.load(tag);
+        if (r != null && r.begin(this, arrivals)) released = r;
+    }
+
+    /** Where players who have no entity of it see it ({@code strike.FarFlights}): its position, but for one just released from a carrier. */
+    public Vec3 seenPosition() {
+        return position();
     }
 
     /**
