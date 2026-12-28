@@ -64,6 +64,7 @@ public final class MissionPrivacyGameTests {
         h.assertFalse(line.contains(Long.toString(z)), "the empty-hand status line gives anyone the target: " + line);
         h.assertValueEqual(status.get("reason"), Automation.PRIVATE, "the computer's reason for a shortage of the mission");
         h.assertValueEqual(List.of(Automation.fire(level, be)), List.of(false, Automation.PRIVATE), "the computer's fire refusal");
+        h.assertFalse(be.shown(stranger).getString().contains(Long.toString(z)), "the line over the hotbar gives anyone the target");
         String own = be.status(owner).getString();
         h.assertTrue(own.contains(Long.toString(z)), "the owner's status line lacks the target: " + own);
         h.succeed();

@@ -1,12 +1,14 @@
 package ua.zentix.incoming.launcher;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModDataComponents;
 import ua.zentix.incoming.strike.Authority;
 import ua.zentix.incoming.target.Sides;
@@ -43,6 +45,22 @@ public final class LauncherLinks {
         if (denied != null && !denied.byDefault()) return denied.line();
         boolean owned = be.owner() == null ? player.hasPermissions(2) : Sides.friendly(player.server, be.owner(), player.getUUID());
         return denied == null && owned ? null : Component.translatable("incoming.fixed_launcher.not_yours");
+    }
+
+    /** The game repeats a held right button every 4 ticks: clicks on the same launcher closer than this are one press. */
+    private static final int PRESS_GAP = 10;
+
+    /** A player's last right click on a launcher. */
+    public record Press(BlockPos at, long time) {
+        public static final Press NONE = new Press(BlockPos.ZERO, -PRESS_GAP);
+    }
+
+    /** Whether this right click of {@code player} on the launcher at {@code at} begins a press, not a held button's repeat. */
+    static boolean begins(ServerPlayer player, BlockPos at) {
+        Press before = player.getData(ModAttachments.LAST_PRESS.get());
+        long now = player.serverLevel().getGameTime();
+        player.setData(ModAttachments.LAST_PRESS.get(), new Press(at.immutable(), now));
+        return !before.at().equals(at) || Math.abs(now - before.time()) >= PRESS_GAP;
     }
 
     /** Link launcher {@code be} to {@code designator} or unlink it; line describes the result. */
