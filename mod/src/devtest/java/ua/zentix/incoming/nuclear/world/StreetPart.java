@@ -32,17 +32,19 @@ import ua.zentix.sandbox.Sandbox;
 import ua.zentix.sandbox.SandboxPart;
 
 /**
- * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile,
+ * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows] [wide] [floors of towers]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile,
  * {@code falls keep|now|info|reload|all}, {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
  */
 @SandboxPart.Here
 final class StreetPart implements SandboxPart {
     private static ChunkPos eye = new ChunkPos(2000, 0);
+    /** Every third house is so many floors higher, about. */
+    private static int towers;
 
     @Override public String name() { return "street"; }
     @Override public Set<String> effects() { return Set.of("fallsplay", "streetburst"); }
     @Override public Set<String> actions() { return Set.of("street", "streetlaunch", "falls", "wave"); }
-    @Override public void check(Command c) { c.need(0, 3); }
+    @Override public void check(Command c) { c.need(0, 4); }
 
     private static final BlockState[] WALLS = {Blocks.BRICKS.defaultBlockState(), Blocks.WHITE_TERRACOTTA.defaultBlockState(), Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState(),
             Blocks.YELLOW_TERRACOTTA.defaultBlockState(), Blocks.STONE_BRICKS.defaultBlockState(), Blocks.SMOOTH_SANDSTONE.defaultBlockState(), Blocks.BROWN_TERRACOTTA.defaultBlockState()};
@@ -78,7 +80,7 @@ final class StreetPart implements SandboxPart {
     }
 
     private static void house(LevelChunk chunk, int g, int row, java.util.Random r) {
-        int x0 = row == -1 ? 1 : 0, x1 = row == 1 ? 14 : 15, z0 = r.nextInt(4) == 0 ? 2 : 0, z1 = 15, floors = 3 + r.nextInt(5) + (r.nextInt(6) == 0 ? 4 : 0), high = 4, top = g + floors * high;
+        int x0 = row == -1 ? 1 : 0, x1 = row == 1 ? 14 : 15, z0 = r.nextInt(4) == 0 ? 2 : 0, z1 = 15, floors = 3 + r.nextInt(5) + (r.nextInt(6) == 0 ? 4 : 0) + (towers > 0 && r.nextInt(3) == 0 ? towers / 2 + r.nextInt(towers) : 0), high = 4, top = g + floors * high;
         if (Math.abs(row) == 1) { x0 = row == 1 ? 0 : 2; x1 = row == 1 ? 13 : 15; }
         BlockState wall = WALLS[r.nextInt(WALLS.length)], trim = TRIM[r.nextInt(TRIM.length)], floor = r.nextBoolean() ? Blocks.OAK_PLANKS.defaultBlockState() : Blocks.SMOOTH_STONE.defaultBlockState();
         boolean gable = r.nextInt(3) != 0;
@@ -120,6 +122,7 @@ final class StreetPart implements SandboxPart {
         switch (c.verb()) {
             case "street" -> {
                 int n = (int) c.number(0, 70), rows = (int) c.number(1, 2), wide = (int) c.number(2, 1);
+                towers = (int) c.number(3, 0);
                 eye = new ChunkPos(eye.x + 400, 0);
                 ChunkPos at = eye;
                 box.onServer(server -> {
