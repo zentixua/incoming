@@ -156,6 +156,39 @@ class AutopilotPropertiesTest {
         flightsHit(r -> Weapon.SHAHED_238, 0);
     }
 
+    /**
+     * Off its launcher the jet Shahed climbs to its cruise height and levels off there, not a hundred blocks above: the push that
+     * levels it turns on a circle nine times the piston Shahed's. The time announced on the rail is the time it flies.
+     */
+    @Test
+    void jetShahedLevelsOffAtItsHeight() {
+        WeaponSpec.Airframe air = WeaponSpec.SHAHED_238.airframe();
+        Vec3 rail = new Vec3(0, 2.5, 0), aim = new Vec3(0, 0.5, 5000);
+        DroneAutopilot drone = new DroneAutopilot(air);
+        drone.fromLauncher(rail, aim);
+        FlightController onRail = new FlightController(0, -15);
+        int plan = MissileForecast.of(air, drone, onRail, rail, 0, FlightPhase.READY, 0, null, aim, false).ticks();
+        Model c = new Model((x, z) -> 0, rail, 0);
+        c.flight.set(0, -15);
+        WeaponSpec.LaunchProfile launch = air.launchProfile();
+        for (int age = 1; age <= launch.boostTicks(); age++) {
+            c.speed = launch.boost(c.flight, c.speed, age);
+            c.pos = c.pos.add(c.flight.forward().scale(c.speed));
+        }
+        c.phase = FlightPhase.CLIMB;
+        c.phaseStart = c.tick = launch.boostTicks();
+        double top = 0;
+        while (c.tick < 2000 && c.pos.distanceTo(aim) > c.speed + air.reachPad() && c.pos.y > 0) {
+            drone.fly(c, aim, aim, true);
+            c.pos = c.pos.add(c.flight.forward().scale(c.speed));
+            top = Math.max(top, c.pos.y);
+            c.tick++;
+        }
+        assertTrue(c.pos.distanceTo(aim) <= c.speed + air.reachPad(), "missed: " + c.pos);
+        assertTrue(top > drone.cruiseAlt() - 10 && top < drone.cruiseAlt() + 50, "top " + top + ", cruise height " + drone.cruiseAlt());
+        assertTrue(Math.abs(c.tick - plan) <= 20, c.tick + " ticks, announced " + plan);
+    }
+
     private static void flightsHit(java.util.function.Function<SplittableRandom, Weapon> weapon, int minOccluded) {
         List<String> failures = new ArrayList<>();
         int[] ends = new int[3];

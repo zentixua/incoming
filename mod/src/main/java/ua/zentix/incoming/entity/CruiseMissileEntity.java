@@ -8,6 +8,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.entity.flight.FlightAhead;
 import ua.zentix.incoming.guidance.MissileAutopilot;
 import ua.zentix.incoming.guidance.MissileForecast;
 import ua.zentix.incoming.guidance.Route;
@@ -65,63 +66,35 @@ public class CruiseMissileEntity extends StrikeProjectile {
         return autopilot.extending();
     }
 
-    /** Flight ahead as last computed ({@link #forecast}); unsaved: computed again after load. */
-    @Nullable
-    private MissileForecast forecast;
-    /** What {@link #forecast} was computed for: {@link #age}, on the launcher or not, airburst or not, target point, route and its passed points. */
-    private int forecastAge, forecastPoint;
-    private boolean forecastWaiting, forecastAirBurst;
-    private Vec3 forecastAim = Vec3.ZERO;
-    @Nullable
-    private Route forecastRoute;
+    /** The rest of the flight, flown ahead by the autopilot itself ({@link MissileForecast}). */
+    private final FlightAhead ahead = new FlightAhead();
 
     /** Nuclear warhead set to burst above the target: it ends the flight on the first pass over it. */
     private boolean airBurst() {
         return nuclear != null && nuclear.airBurst();
     }
 
-    /** Ticks flown since {@link #forecast} was computed. */
-    private int forecastFlown() {
-        return forecastWaiting ? 0 : age - forecastAge;
-    }
-
-    /**
-     * The rest of the flight, flown ahead by the autopilot itself ({@link MissileForecast}). Computed again once a
-     * twentieth of it has passed, at every turn point and when the target moves by as much: some twenty simulated ticks
-     * per tick of flight at any range.
-     */
-    private MissileForecast forecast() {
+    private void forecast() {
         Vec3 aim = tracker.point();
-        int point = route == null ? 0 : route.index();
         boolean waiting = flightPhase().onLauncher();
-        boolean fresh = forecast != null && age >= forecastAge && age - forecastAge <= forecast.ticks() / 20 && forecastWaiting == waiting
-                && forecastRoute == route && forecastAirBurst == airBurst() && forecastPoint == point && aim.distanceTo(forecastAim) <= forecast.blocks() / 20;
-        if (!fresh) {
-            forecast = MissileForecast.of(airframe(), autopilot, flight, position(), waiting ? releaseSpeed() : speed, flightPhase(), phaseAge(), route, aim, airBurst());
-            forecastAirBurst = airBurst();
-            forecastAge = age;
-            forecastWaiting = waiting;
-            forecastRoute = route;
-            forecastPoint = point;
-            forecastAim = aim;
-        }
-        return forecast;
+        ahead.at(age, waiting, airBurst(), aim, route, () -> MissileForecast.of(airframe(), autopilot, flight, position(), waiting ? releaseSpeed() : speed,
+                flightPhase(), phaseAge(), route, aim, airBurst()));
     }
 
     /** Path to the target as the autopilot will fly it, launch climb and a pass over a target too near included. */
     @Override
     protected double pathToAim() {
         if (tracker == null) return super.pathToAim();
-        MissileForecast f = forecast();
-        return Math.max(position().distanceTo(tracker.point()), f.blocks() * (1 - (double) forecastFlown() / Math.max(1, f.ticks())));
+        forecast();
+        return Math.max(position().distanceTo(tracker.point()), ahead.blocksLeft(age));
     }
 
     @Override
     public int etaTicks() {
         if (tracker == null) return 0;
-        int flight = Math.max(0, forecast().ticks() - forecastFlown());
+        forecast();
         // the forecast flies the boost itself: what is left on the launcher comes before it
-        return flightPhase().onLauncher() ? flight + launchTicksLeft() - airframe().launchProfile().boostTicks() : flight;
+        return ahead.ticksLeft(age) + (flightPhase().onLauncher() ? launchTicksLeft() - airframe().launchProfile().boostTicks() : 0);
     }
 
     public CruiseMissileEntity(EntityType<? extends CruiseMissileEntity> type, Level level) {

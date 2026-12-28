@@ -512,6 +512,17 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             return delay + r * Math.sin(gamma) + climb + commitX;
         }
 
+        /**
+         * Its time to impact is its autopilot flown ahead ({@code guidance.MissileForecast}), not the route's straight legs at cruise: a
+         * pop-up attacker, or a turn circle of the size of a route leg (Shahed-238), where one more loop doubles the flight.
+         */
+        public boolean flownAhead() {
+            return impactAngle > 0 || handling != null && handling.loiter() == null && handling.bombing() == null && handling.radius(gameCruise) > LEG;
+        }
+
+        /** Turn radius from which straight legs misjudge a flight, blocks: a route's final leg begins at 300 (Shahed-136). */
+        private static final double LEG = 300;
+
         /** Terrain sensor reach on world flight scale, blocks: {@link #reliefSeconds} at cruise. */
         public double reliefLookahead() {
             return reliefSeconds * 20 * cruiseSpeed();
@@ -1445,12 +1456,13 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
 
     /**
      * Shahed-238: the Shahed-136's delta, strengthened for its speed (est.: no load factor is published): 4 g sustained, so at
-     * three times the speed it still turns 4.5 times wider (~575 blocks); 14 g in the dive (game value, not physical); roll, response and load onset
-     * ({@link #DRONE_HANDLING}); the turbojet adds up to 0.08 blocks/tick²
-     * (game, not physical): it gathers speed over some three seconds of the climb, and slowly enough in a dive that the arc
-     * planned at cruise speed still holds.
+     * three times the speed it still turns 4.5 times wider (~575 blocks); 14 g in the dive (game value, not physical); roll,
+     * response and load onset of the Shahed-136 ({@link #DRONE_HANDLING}). It climbs at up to 10° and pushes down to a quarter of its
+     * weight in lift (est.): levelling off at this speed takes a wide arc, and from the Shahed-136's 15° at half its weight it overshot
+     * its height by 120 blocks. The turbojet adds up to 0.08 blocks/tick² (game, not physical): it gathers speed over some three seconds
+     * of the climb, and slowly enough in a dive that the arc planned at cruise speed still holds.
      */
-    static final Handling SHAHED_238_HANDLING = new Handling(4, 14, Steering.BANK, 0.5, 190, 0.15, 25, 15, 12, 0.08, 0.05);
+    static final Handling SHAHED_238_HANDLING = new Handling(4, 14, Steering.BANK, 0.25, 190, 0.15, 25, 10, 12, 0.08, 0.05);
 
     /**
      * Cruise missile: 4.5 g sustained, 10 g in the dive (chosen game values: no load factor of a Tomahawk or Kh-101 is

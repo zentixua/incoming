@@ -6,9 +6,12 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.entity.flight.FlightAhead;
 import ua.zentix.incoming.guidance.DroneAutopilot;
+import ua.zentix.incoming.guidance.MissileForecast;
 import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.registry.ModEntities;
+import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
 
@@ -23,6 +26,30 @@ import java.util.UUID;
  */
 public class DroneEntity extends StrikeProjectile {
     private final DroneAutopilot autopilot = new DroneAutopilot(airframe());
+
+    /** A fast wide-turning one's flight ahead ({@link WeaponSpec.Airframe#flownAhead}): straight legs misjudge its loops. */
+    private final FlightAhead ahead = new FlightAhead();
+
+    private void forecast() {
+        Vec3 aim = tracker.point();
+        boolean waiting = flightPhase().onLauncher();
+        ahead.at(age, waiting, false, aim, route, () -> MissileForecast.of(airframe(), autopilot, flight, position(), waiting ? releaseSpeed() : speed,
+                flightPhase(), phaseAge(), route, aim, false));
+    }
+
+    @Override
+    protected double pathToAim() {
+        if (tracker == null || !airframe().flownAhead()) return super.pathToAim();
+        forecast();
+        return Math.max(position().distanceTo(tracker.point()), ahead.blocksLeft(age));
+    }
+
+    @Override
+    public int etaTicks() {
+        if (tracker == null || !airframe().flownAhead()) return super.etaTicks();
+        forecast();
+        return ahead.ticksLeft(age) + (flightPhase().onLauncher() ? launchTicksLeft() - airframe().launchProfile().boostTicks() : 0);
+    }
 
     /** Its autopilot flies past a target inside the turn circle and comes back ({@code DroneAutopilot}). */
     @Override

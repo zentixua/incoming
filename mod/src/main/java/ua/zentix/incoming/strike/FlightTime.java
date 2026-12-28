@@ -9,8 +9,10 @@ import ua.zentix.incoming.entity.LoiterEntity;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.guidance.FlightController;
+import ua.zentix.incoming.guidance.DroneAutopilot;
 import ua.zentix.incoming.guidance.MissileAutopilot;
 import ua.zentix.incoming.guidance.MissileForecast;
+import ua.zentix.incoming.guidance.Pilot;
 import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.util.Local;
 
@@ -77,15 +79,23 @@ public final class FlightTime {
         FlightController flight = new FlightController(FlightController.anglesTo(start, start.add(heading))[0], launcher ? -spec.rack().elevation() : 0);
         FlightPhase phase = launcher ? FlightPhase.READY : FlightPhase.CRUISE;
         int wait = launcher ? waiting(spec) : 0;
-        if (air.impactAngle() > 0) {
-            // a pop-up attacker: flown ahead by its own autopilot; one released from the air starts as the entity does
+        if (air.flownAhead()) {
+            // flown ahead by its own autopilot; one released from the air starts as the entity does
             boolean released = spec.rack() == null && CruiseMissileEntity.dropped(air, start, aim);
             if (released) start = start.add(0, CruiseMissileEntity.RELEASE_ABOVE, 0);
-            return wait + MissileForecast.of(air, new MissileAutopilot(air), flight, start, launcher ? 0 : released ? CruiseMissileEntity.RELEASE_SPEED * cruise : cruise,
+            return wait + MissileForecast.of(air, pilot(air, start, aim, launcher), flight, start, launcher ? 0 : released ? CruiseMissileEntity.RELEASE_SPEED * cruise : cruise,
                     released ? FlightPhase.CLIMB : phase, 0, route, aim, airBurst).ticks();
         }
         double path = route.flown(start, flight.forward(), aim, Route.Turning.of(air, cruise, false, phase, flight.pitch(), start.y - aim.y));
         return wait + (launcher ? air.launchProfile().boostTicks() : 0) + (int) Math.ceil(path / cruise);
+    }
+
+    private static Pilot pilot(WeaponSpec.Airframe air, Vec3 start, Vec3 aim, boolean launcher) {
+        if (air.impactAngle() > 0) return new MissileAutopilot(air);
+        DroneAutopilot drone = new DroneAutopilot(air);
+        if (launcher) drone.fromLauncher(start, aim);
+        else drone.airborneAltitude(start, aim, aim.y);
+        return drone;
     }
 
     /** From the order to the round leaving a launcher that has yet to be set up. */
