@@ -542,13 +542,13 @@ public final class Matter {
 
     /** The round bodies in the air ({@link MatterEngine#whole}, {@link MatterEngine#rolls}), the first of each event before the others: the engine moves only so many. */
     private void whole(double t, double now) {
-        List<Event> in = events.stream().filter(s -> !s.round.isEmpty() && s.age(t, now) + STEP > 0).toList(); int most = in.stream().mapToInt(s -> s.round.size()).max().orElse(0), n = 0; float[] all = new float[5 * most * in.size()], rolls = new float[4 * most * in.size()], parts = new float[most * in.size()], turns = new float[most * in.size()];
+        List<Event> in = events.stream().filter(s -> !s.round.isEmpty() && s.age(t, now) + STEP > 0).toList(); int most = in.stream().mapToInt(s -> s.round.size()).max().orElse(0), n = 0, tops = 0; float[] all = new float[5 * most * in.size()], rolls = new float[4 * most * in.size()], parts = new float[most * in.size()], turns = new float[most * in.size()];
         for (int k = 0; k < most; k++) for (Event s : in) {
             if (k >= s.round.size()) continue;
             Round r = s.round.get(k); double age = s.age(t, now); if (!round(s, r, age, all, 5 * n)) continue;
-            parts[n] = MatterEngine.lobes(r.body, age); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
+            parts[n] = MatterEngine.lobes(r.body, age); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++); if (k == 0) tops = n;
         }
-        engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n);
+        engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n); engine.tops = tops;
     }
 
     /** A round body at an age, as {@link MatterEngine#whole} has it; false: it is not there. */

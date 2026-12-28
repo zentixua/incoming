@@ -10,6 +10,7 @@ layout(binding = 4) uniform sampler3D S2;
 uniform float LOAD;     // weight of thrown grains over the air's, by their extinction, m
 uniform float MIXES;    // STIRRED from now on
 uniform vec4 ROLL[8];   // round clouds that rise (MatterEngine.whole), two each: middle and radius; how fast it widens, rises and grows in half its height, m/s, and that half height in w. Radius 0: no more
+uniform int TOPS;               // so many of them, from the first, are the top one of their event
 uniform vec4 PARTS, TURNS;      // how far each of them has come apart into lobes, 0 to 1, and which way they stand, radians
 uniform float ROLLS;    // how much of its own law's motion such a cloud takes on in the time it rises by its radius
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
@@ -40,7 +41,7 @@ float lobe(vec3 n, float turn) {
 vec4 roll(vec3 x, int i) {
     vec4 at = ROLL[i], to = ROLL[i + 1]; if (to.y <= 0.) return vec4(0); vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q), out_ = 0.; if (PARTS[i / 2] > 0. && r > .01 && r < 4. * (1. + LOBED * (1. + UNEVEN)) * (1. + LOBED * (1. + UNEVEN))) { out_ = PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); q /= 1. + LOBED * out_; r = dot(q, q); } if (r >= 4.) return vec4(0); vec3 v;
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
-    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); if (i == 0 && n.y < 0.) { float w = length(q.xz); v.xz -= q.xz / max(w, .05) * DRAWS * smoothstep(0., .5, -n.y) * smoothstep(.1, .4, w); } }
+    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); if (i < 2 * TOPS && n.y < 0.) { float w = length(q.xz); v.xz -= q.xz / max(w, .05) * DRAWS * smoothstep(0., .5, -n.y) * smoothstep(.1, .4, w); } }
     if (r > .01) { float off = sqrt(r) - 1.; v += q / sqrt(r) * BULGES * out_ * smoothstep(-.8, -.1, q.y / sqrt(r)) * exp(-8. * off * off); }
     v.xz *= at.w / to.w * egg;
     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
