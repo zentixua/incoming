@@ -34,7 +34,7 @@ import ua.zentix.sandbox.SandboxPart;
 /**
  * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows] [wide] [floors of towers]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile, {@code streetnext} is
  * the effect of its burst,
- * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue} ({@code blue}: stained windows in the streets built from now on), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
+ * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue|late|sheer <n>} ({@code blue}: stained windows in the streets built from now on), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
  */
 @SandboxPart.Here
 final class StreetPart implements SandboxPart {
@@ -137,6 +137,43 @@ final class StreetPart implements SandboxPart {
 
     private static boolean blue;
 
+    /** {@code falls late}: a chunk as it stood, and some blocks of its walls. */
+    private record Stood(net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket whole, java.util.Map<BlockPos, BlockState> walls) {}
+
+    private static final java.util.Map<ChunkPos, Stood> LATE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean listens;
+    /** Chunks given to the client after their blow, those in which walls that were gone stand again; the same of single blocks. */
+    private static int given, back, blocks, hang;
+
+    /**
+     * Every tick between the blow and the ruins half of the chunks come from the server once more with their houses, and of the others some blocks of the walls: the worst order there can be.
+     * What stands then is asked of the blocks the client draws from.
+     */
+    private static void late(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
+        var mc = Minecraft.getInstance();
+        if (LATE.isEmpty() || mc.level == null || mc.getConnection() == null) return;
+        int was = given + blocks;
+        for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) for (var one : LATE.entrySet()) {
+            ChunkPos at = one.getKey();
+            double left = ScarQueue.due(a.d, at) - a.d.gameTime() - a.airTicks(1);
+            var walls = one.getValue().walls;
+            if (left < .5 || left > 4.5 || walls.isEmpty() || mc.level.getChunkSource().getChunk(at.x, at.z, false) == null) continue;
+            if (Math.floorMod(at.z, 2) == 0) {
+                // what the ruins keep of a wall stands before and after
+                var down = walls.entrySet().stream().filter(w -> mc.level.getBlockState(w.getKey()) != w.getValue()).toList();
+                mc.getConnection().handleLevelChunkWithLight(one.getValue().whole);
+                given++;
+                if (down.stream().anyMatch(w -> mc.level.getBlockState(w.getKey()) == w.getValue())) back++;
+            } else for (var w : walls.entrySet()) {
+                if (mc.level.getBlockState(w.getKey()) == w.getValue()) continue;
+                mc.level.setServerVerifiedBlockState(w.getKey(), w.getValue(), 19);
+                blocks++;
+                if (mc.level.getBlockState(w.getKey()) == w.getValue()) hang++;
+            }
+        }
+        if (given + blocks != was) Incoming.LOG.info("STREET late: chunks given after the blow {}, houses stand again in {}; blocks given {}, hang there {}", given, back, blocks, hang);
+    }
+
     private static BlockState pane(boolean alongZ) {
         if (blue) return Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
         BlockState s = Blocks.GLASS_PANE.defaultBlockState();
@@ -208,7 +245,30 @@ final class StreetPart implements SandboxPart {
                 switch (c.args().isEmpty() ? "info" : c.args().getFirst()) {
                     case "keep" -> WaveFalls.keep = true;
                     // near houses as the far renderer shows them: from the next strike on
+                    case "late" -> {
+                        if (!listens) net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(StreetPart::late);
+                        listens = true;
+                        LATE.clear();
+                        given = back = blocks = hang = 0;
+                        ChunkPos at = eye;
+                        box.onServer(server -> {
+                            ServerLevel level = server.overworld();
+                            for (int z = -24; z <= 3; z++) for (int x = -4; x <= 4; x++) {
+                                LevelChunk chunk = level.getChunkSource().getChunkNow(at.x + x, z);
+                                if (chunk == null) continue;
+                                var walls = new java.util.HashMap<BlockPos, BlockState>();
+                                for (int i = 0; i < 256; i += 3) for (int y = 70; y < 86; y += 5) {
+                                    BlockPos p = new BlockPos(chunk.getPos().getBlockX(i & 15), y, chunk.getPos().getBlockZ(i >> 4));
+                                    if (chunk.getBlockState(p).isSolidRender(level, p)) walls.put(p, chunk.getBlockState(p));
+                                }
+                                LATE.put(chunk.getPos(), new Stood(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null), walls));
+                            }
+                            Incoming.LOG.info("STREET late: {} chunks remembered", LATE.size());
+                        });
+                    }
                     case "blue" -> blue ^= true;
+                    // so many faces one sees through may be drawn: what goes first
+                    case "sheer" -> ua.zentix.destruction.client.sweep.Sweep.sheer = Math.min(100_000, Integer.parseInt(c.args().get(1)));
                     case "far" -> WaveFalls.labFar ^= true;
                     case "now" -> WaveFalls.labClock = null;
                     case "change" -> WaveFalls.changeAll();
@@ -236,7 +296,7 @@ final class StreetPart implements SandboxPart {
                     // with what stands behind other things, or without again
                     case "all" -> ua.zentix.destruction.client.sweep.Sweep.all ^= true;
                     case "reload" -> WaveFalls.sweeps().forEach(s -> s.anew = true);
-                    default -> WaveFalls.sweeps().forEach(s -> Incoming.LOG.info("STREET {}; drawn {}; {}", s, s.drawn(), s.hidden()));
+                    default -> WaveFalls.sweeps().forEach(s -> Incoming.LOG.info("STREET {}; drawn {}, one sees through {}; {}", s, s.drawn(), s.clear(), s.hidden()));
                 }
             }
             default -> {

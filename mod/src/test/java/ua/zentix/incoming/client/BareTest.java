@@ -144,4 +144,26 @@ class BareTest {
         int[] touched = RuinsAhead.touched(marks, -4, 24);
         for (int i = 0; i < 24; i++) assertEquals(i == 8 ? SectionMarks.SELF | SectionMarks.bit(-1, 0, 0) : 0, touched[i]);
     }
+
+    /** The server holds a whole chunk back for its light: what the flash did to it may come with the house standing after its pieces took over, and the house stood again among its rubble. */
+    @Test
+    void aHouseThatComesAfterTheBlowIsTakenOutAgain() {
+        LevelChunkSection[] sent = {section(), section()};
+        for (int y = 0; y < 8; y++) for (int x = 2; x < 9; x++) {
+            stands[1].setBlockState(x, y, 3, BRICKS, false);
+            sent[1].setBlockState(x, y, 3, BRICKS, false);
+            gone[1].set(Bare.cell(x, y, 3));
+        }
+        // rubble in the place of its lowest wall, and what the light did to the ground
+        ruins[1].setBlockState(2, 0, 3, RUBBLE, false);
+        sent[0].setBlockState(5, 15, 5, DIRT, false);
+        assertTrue(RuinsAhead.stands(sent, ruins, gone));
+        RuinsAhead.fell(sent, ruins, gone);
+        assertFalse(RuinsAhead.stands(sent, ruins, gone), "looked at again it is no house");
+        assertSame(AIR, sent[1].getBlockState(4, 5, 3));
+        assertSame(RUBBLE, sent[1].getBlockState(2, 0, 3), "no hole where rubble takes a wall's own place");
+        assertSame(DIRT, sent[0].getBlockState(5, 15, 5), "the flash's work stays");
+        assertFalse(RuinsAhead.stands(ruins, ruins, gone), "the ruins themselves are not taken for it");
+        assertFalse(RuinsAhead.stands(sent, ruins, null), "no pieces, nothing to take out");
+    }
 }
