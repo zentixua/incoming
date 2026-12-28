@@ -146,7 +146,7 @@ suit of its own.
 
 In life a far burst is silent until its wave comes. In the **cinematic** style (the default) you hear it as in a film: a dull double blow with
 the light, weaker than the wave to come; a few seconds of near deafness with a faint ringing; hearing returns as the fireball shows and its
-cloud roars; and in the last seconds before the wave all falls quiet. The wave comes at its own time and is the loudest of all in every style.
+cloud roars; and in the last seconds before the wave all falls quiet. The wave comes at its own time and is the strongest of all in the open, in every style.
 A nearer wave presses all this together; a second burst within minutes brings less of it. The switches are **Blow at the flash**
 (`flash_strike`), **Deafness from the flash** (`flash_deafness`) and **Roar of the cloud** (`mushroom_roar`, with the quiet before the wave);
 the ringing also needs **Hearing damage** (`nuke_tinnitus`). Only you hear it, and it injures nobody. The **realistic** style has none of it.

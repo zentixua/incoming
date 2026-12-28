@@ -71,6 +71,21 @@ class WaveShapeTest {
         assertEquals(1, WaveShape.gap(10, 0), 0);
     }
 
+    /** However many weak far waves: few thunders come back, and each wave brings fewer voices. */
+    @Test
+    void aSalvoRollsBackAsOneSky() {
+        int rolls = 0;
+        for (int i = 0; i < 12; i++) {
+            WaveCrowd.add(0.3);
+            if (WaveCrowd.roll()) rolls++;
+        }
+        assertEquals(3, rolls);
+        assertTrue(WaveCrowd.dense());
+        for (int i = 0; i < 400; i++) WaveCrowd.tick();
+        assertTrue(WaveCrowd.roll());
+        assertFalse(WaveCrowd.dense());
+    }
+
     /** Any number of waves at once is as loud as one; when they have passed the volume comes back without a jump. */
     @Test
     void manyWavesShareTheCeiling() {

@@ -15,7 +15,6 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Atmosphere;
@@ -52,8 +51,8 @@ public final class FlashSounds {
     private static final int STILL = 3;
     /** The hush lets the world go over this share a tick, or the world would be back a moment before the front. */
     private static final double RELEASE = 0.1;
-    /** The game's music stays away for this long after the last scene, ticks: until the ears have come back to themselves. */
-    private static final int UNTIL_MUSIC = 20 * 150;
+    /** The game's music stays away for this long after the last scene, ticks: until the ears have come back to themselves; no fixed time, for the game starts a track at the end of it. */
+    private static final int UNTIL_MUSIC = 20 * 150, UNTIL_MUSIC_MOST = 20 * 300;
     /** Light at the eye from which the music breaks off. */
     private static final double STARTLED = 0.2;
 
@@ -77,7 +76,7 @@ public final class FlashSounds {
     private static volatile float gain = 1, highs = 1;
     private static boolean running;
     private static float ring;
-    private static double hush, shelter = Double.NaN, wanted = 1, age = Double.NaN;
+    private static double present, clock = Double.NaN, hush, shelter = Double.NaN, wanted = 1, age = Double.NaN;
     private static int look, still, music;
 
     private FlashSounds() {}
@@ -93,11 +92,15 @@ public final class FlashSounds {
         Weights w = NukeMoment.weights();
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
         BLOWS.tick();
-        still = lead != null && lead.age() == age ? still + 1 : 0;
+        // by the detonations' clock, which a tick moves: the moment's own age moves by frames, and those may take many ticks
+        double shown = 0;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) shown += a.ticks(0);
+        still = shown == clock ? still + 1 : 0;
+        clock = shown;
         age = lead == null ? Double.NaN : lead.age();
         // a held or paused show falls silent; a tick or two without a step is only the clock's
         boolean goes = lead != null && still <= STILL;
-        if (goes && lead.felt() >= STARTLED && !lead.met() && IncomingConfig.CLIENT.atmosphere.get() != Atmosphere.SOFT) music = UNTIL_MUSIC;
+        if (goes && lead.felt() >= STARTLED && !lead.met() && IncomingConfig.CLIENT.atmosphere.get() != Atmosphere.SOFT) music = Math.max(music, UNTIL_MUSIC + (int) (Math.floorMod(lead.id() * 0x9E3779B9L, 1000) / 1000.0 * (UNTIL_MUSIC_MOST - UNTIL_MUSIC)));
         if (lead != null) shelter(ear, lead.ball());
         for (Shot s : SHOTS) for (Moment m : NukeMoment.all()) if (m.met() && s.until == m.id()) s.cut(6);
         ears(mc, w, goes);
@@ -125,8 +128,11 @@ public final class FlashSounds {
 
     /** Deafness, hush, the hum and the ring. */
     private static void ears(Minecraft mc, Weights w, boolean goes) {
-        hush = Math.max(w.hush(), hush - RELEASE);
-        float g = FlashLaw.gain(w.cutOff(), hush), h = FlashLaw.highs(w.cutOff(), hush);
+        // while the show stands still ({@code /tick freeze}) the world is heard again: it would seem broken
+        present = Math.clamp(goes ? present + 0.34 : present - 0.1, 0, 1);
+        double cut = present * w.cutOff();
+        hush = Math.max(present * w.hush(), hush - RELEASE);
+        float g = FlashLaw.gain(cut, hush), h = FlashLaw.highs(cut, hush);
         boolean was = gain < 1 || highs < 1;
         gain = g;
         highs = h;
@@ -176,15 +182,12 @@ public final class FlashSounds {
     }
 
     /**
-     * Sounds that play once keep the filter they started with ({@link SoundFilters}: loops alone are followed): while the ears close and open they are
-     * followed here, or a long one would stay clear, or dull to its end. With Sound Physics Remastered only ours: the filter it gave the others is not known.
+     * Our own sounds that play once keep the filter they started with ({@link SoundFilters#loops} follows all others): while the ears close and open they are
+     * followed here, or a long one would stay clear, or dull to its end.
      */
     private static void playing(Minecraft mc) {
-        boolean physics = ModList.get().isLoaded("sound_physics_remastered");
         for (SoundInstance s : mc.getSoundManager().soundEngine.instanceToChannel.keySet()) {
-            if (s.isLooping() || own(s)) continue;
-            if (s instanceof SoundFilters.Muffled m) SoundFilters.update(s, m.lowpassGain(), m.lowpassHighs());
-            else if (!physics && !apart(s)) SoundFilters.update(s, 1, 1);
+            if (!s.isLooping() && !own(s) && s instanceof SoundFilters.Muffled m) SoundFilters.update(s, m.lowpassGain(), m.lowpassHighs());
         }
     }
 
@@ -192,7 +195,7 @@ public final class FlashSounds {
 
     /** The game's music breaks off at the flash and stays away until the scene is long over; records in a jukebox play on. */
     public static void music(SelectMusicEvent e) {
-        if (music > 0) e.overrideMusic(null);
+        if (music > 0 && IncomingConfig.CLIENT.atmosphere.get() != Atmosphere.SOFT) e.overrideMusic(null);
     }
 
     // ---------------------------------------------------------------- what the world is heard with
@@ -216,7 +219,6 @@ public final class FlashSounds {
 
     /** {@code sound} is the real wave's, coming now: whole, whatever the scene has left of the world. */
     static void whole(SoundInstance sound) {
-        if (!running) return;
         WAVE.put(sound, true);
         waveAt = ClientNuclear.ticked();
     }
@@ -247,11 +249,11 @@ public final class FlashSounds {
         hush = 0;
         shelter = Double.NaN;
         wanted = 1;
-        age = Double.NaN;
+        age = clock = Double.NaN;
+        present = 0;
         still = look = 0;
         BLOWS.clear();
         STRUCK.clear();
-        WAVE.clear();
         HUM.stop();
         TONE.stop();
         AIR.stop();
@@ -264,6 +266,7 @@ public final class FlashSounds {
     static void leave() {
         reset();
         music = 0;
+        WAVE.clear();
     }
 
     static String describe() {

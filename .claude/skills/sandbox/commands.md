@@ -42,7 +42,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   below.
 - `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
   beside the wave met, and each weight a take can be checked against; beside it `moment-sounds.txt`, every sound that holds a channel in that frame. `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`. `moment wave .6`:
-  the wave at a new world's speed (the sandbox's is life's).
+  the wave at a new world's speed (the sandbox's is life's). `moment music` starts the game's own music.
   `moment page|settings|all` opens the settings.
 - `airburst`: SAM burst 30 m above the point. `sam`: a loaded SAM at the point and a Shahed from 1400 blocks north
   through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`

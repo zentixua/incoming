@@ -77,6 +77,15 @@ class FlashLawTest {
         assertEquals(0, FlashLaw.blow(1, 0, false));
     }
 
+    /** A flash long after another begins whole too, whatever the frame rate: the blow is taken from its first frame. */
+    @Test
+    void powerBeginsAtOnce() {
+        Weights flash = SceneClock.at(List.of(new SceneClock.Flash(0, 12.6, 12.8, 1), new SceneClock.Flash(420, Double.NEGATIVE_INFINITY, 12.8, 1)), CINEMA);
+        assertTrue(flash.power() > .9);
+        assertEquals(flash.power(), flash.near(Weights.QUIET, 25 / 240.0).power());
+        assertTrue(Weights.QUIET.near(flash, .1).power() > .7, "but it does not break off");
+    }
+
     @Test
     void tenBlowsStayUnderOne() {
         for (double apart : new double[]{0, 0.3, 1, 2.1, 3, 5}) {

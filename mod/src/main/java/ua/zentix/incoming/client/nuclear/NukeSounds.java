@@ -189,7 +189,7 @@ public final class NukeSounds {
         /** Where the three cracks stand round the burst's direction, rad: from one side alone the other ear hears nothing. */
         private static final double[] CRACK_AT = {0, Math.toRadians(75), Math.toRadians(-75)};
         /** Volumes of the parts of a front at full pressure (presentation): together no louder than the near blast of a bomb. */
-        private static final double CRACK = 0.42, CRACK_ASIDE = 0.7, PUSH = 0.69, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, THUNDER = 0.8, RUSH = 0.8, FRONT_NEAR = 0.45, FRONT_FAR = 0.85;
+        private static final double CRACK = 0.38, CRACK_ASIDE = 0.7, PUSH = 0.69, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, THUNDER = 0.8, RUSH = 0.8, FRONT_NEAR = 0.42, FRONT_FAR = 0.85;
         /** The push stands to both sides of the burst's direction, rad: a wave this size has no edge. */
         private static final double PUSH_AT = Math.toRadians(70);
         /** The thunder that comes back stands to both sides of it, rad. */
@@ -424,9 +424,13 @@ public final class NukeSounds {
 
         /** The thunder comes back from the burst's half of the sky. */
         private void roll(Vec3 ear, Thunder t) {
+            // one sky: of a salvo only the first few come back, or the same two recordings would pile up
+            if (!WaveCrowd.roll()) return;
+            WaveCrowd.add(t.volume);
+            boolean dense = t.dense || WaveCrowd.dense();
             Vec3 from = d.burst().subtract(ear).normalize();
-            for (int side = t.dense ? 1 : -1; side <= 1; side += 2) {
-                Vec3 at = t.dense ? new Vec3(0, 1, 0) : WaveShape.beside(from, side * ROLL_AT).add(0, 0.6, 0).normalize();
+            for (int side = dense ? 1 : -1; side <= 1; side += 2) {
+                Vec3 at = dense ? new Vec3(0, 1, 0) : WaveShape.beside(from, side * ROLL_AT).add(0, 0.6, 0).normalize();
                 play(new WaveVoice(ModSounds.NUKE_THUNDER.get(), Quarters.seed(2, (side + 1) / 2), t.volume, 1, 1, t.highs, s -> at, s -> WaveShape.thunder(s, t.km), THUNDER_S), false);
             }
         }
@@ -508,7 +512,7 @@ public final class NukeSounds {
                 float front = path == null || !IncomingConfig.CLIENT.soundMuffling.get() ? 1 : Outdoor.highs(path);
                 riseMs = 1000 * BlastPulse.riseSeconds(pa);
                 pulse = OwnSources.play(this, start, 0, Math.atan2(b.z - ear.z, b.x - ear.x), (float) (v * Mth.lerp(near, FRONT_FAR, FRONT_NEAR) * WaveCrowd.factor()),
-                        BlastPulse.render(pa, phaseTicks / 20, front), BlastPulse.RATE, true, hit);
+                        BlastPulse.render(pa, phaseTicks / 20, front), BlastPulse.RATE, true, true);
                 for (int i = 0; near > 0 && i < (dense ? 1 : CRACK_AT.length); i++) {
                     Vec3 at = WaveShape.beside(from, CRACK_AT[i]);
                     play(new WaveVoice(ModSounds.NUKE_CRACK.get(), boom, (float) (v * near * CRACK * (dense ? 2 : i == 0 ? 1 : CRACK_ASIDE)), CRACK_TONES[i], 1, highs, t -> at, WaveShape::slam, CRACK_S), hit);
