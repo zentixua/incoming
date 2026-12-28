@@ -15,6 +15,10 @@ description = '''Common laws of blasts, destruction and fires. A library: it doe
 [[mixins]]
 config = "zentix_effects.mixins.json"
 
+# not required: without it single blocks of a new chunk may stay unjoined beside a mod that loads chunks when it hears an explosion
+[[mixins]]
+config = "zentix_effects.base.mixins.json"
+
 # not required: where another mod has written the game's explosion anew, that one stays
 [[mixins]]
 config = "zentix_effects.blast.mixins.json"

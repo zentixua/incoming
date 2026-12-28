@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
@@ -63,6 +64,27 @@ public final class Hush {
                 level.captureBlockSnapshots = captured;
                 asking = outer;
             }
+        }
+    }
+
+    /**
+     * The game's own work on a chunk that became ready while a listener's look waits for another: it is no answer to the question and is done once only
+     * (the game crosses it off its list), so it is neither caught nor put back.
+     */
+    public static void aside(Level level, Runnable work) {
+        ServerLevel asked = asking;
+        if (asked == null || asked != level) {
+            work.run();
+            return;
+        }
+        boolean captured = asked.captureBlockSnapshots;
+        asking = null;
+        asked.captureBlockSnapshots = false;
+        try {
+            work.run();
+        } finally {
+            asked.captureBlockSnapshots = captured;
+            asking = asked;
         }
     }
 

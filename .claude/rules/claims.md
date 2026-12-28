@@ -18,6 +18,7 @@ paths:
 - Every question goes out by `ClaimAsk.ask` alone, says `KEEP` and has no radius. Of ten claim mods read none spares `KEEP`
   (Open Parties and Claims spares only `TRIGGER_BLOCK`); mods that throw or drop blocks leave it alone. For those that
   look at neither (Shrapnel Explosions) `Hush` keeps a listener's entities, sounds, explosions and block changes out of the world while it is asked.
+  What the game does to a chunk that becomes ready meanwhile is let through (`Hush.aside`): it is done once only.
   Out of its reach: particles and packets, direct harm, a mod's own data (ShieldGrid's shields wear by questions), work put off to a later tick. Do not move the centre of a strike's question away from the strike: a shield mod
   finds its shields round it.
 - `Claims.offer` batches by `BATCH` (OPAC removes via the iterator, n² for a fully protected batch); positions in

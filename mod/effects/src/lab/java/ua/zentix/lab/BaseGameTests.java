@@ -12,22 +12,29 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -247,6 +254,68 @@ public final class BaseGameTests {
         t.assertTrue(!level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(4)).isEmpty(), "nothing comes into the world any more");
         t.killAllEntitiesOfClass(ItemEntity.class);
         t.succeed();
+    }
+
+    /** A new chunk that becomes ready while a listener's look loads another one keeps what the game does to it then: once only, for it crosses that off its list. */
+    @GameTest(template = "pad", batch = "achunkmeanwhile", timeoutTicks = 400)
+    public static void aChunkFinishedDuringAQuestionKeepsItsWork(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        Finished without = finished(level, new ChunkPos((p.getX() >> 4) + 300, (p.getZ() >> 4) + 300), Runnable::run);
+        t.assertTrue(without.equals(new Finished(true, true, true)), "the game itself does not finish the chunk of this test: " + without);
+        Cause cause = cause();
+        boolean[] answer = new boolean[2];
+        Finished with = finished(level, new ChunkPos((p.getX() >> 4) + 400, (p.getZ() >> 4) + 300), look -> {
+            java.util.function.Consumer<ExplosionEvent.Detonate> reads = e -> {
+                if (!cause.equals(OwnExplosions.cause(e.getExplosion()))) return;
+                look.run();
+                // what the listener does itself, after the chunk is finished, still goes back
+                level.removeBlock(p, false);
+                answer[1] = true;
+            };
+            level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+            NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, reads);
+            try {
+                answer[0] = BlockWriter.of(level, cause).may(p);
+            } finally {
+                NeoForge.EVENT_BUS.unregister(reads);
+            }
+        });
+        t.assertTrue(answer[0] && answer[1], "the question was not asked");
+        t.assertTrue(with.equals(without), "a question undid what the game did to a chunk of its own: " + with);
+        t.assertTrue(level.getBlockState(p).is(Blocks.BRICKS), "after the chunk the question is no longer quiet");
+        t.assertTrue(!level.captureBlockSnapshots && level.capturedBlockSnapshots.isEmpty(), "the world still takes snapshots");
+        t.succeed();
+    }
+
+    private record Finished(boolean fenceJoined, boolean waterRan, boolean torchDropped) {}
+
+    /** A far chunk with a fence to join and water to start beside a torch becomes ready while others are loaded by {@code by}. */
+    private static Finished finished(ServerLevel level, ChunkPos at, java.util.function.Consumer<Runnable> by) {
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk(at.x + x, at.z + z);
+        BlockPos fence = at.getBlockAt(4, 200, 8), water = at.getBlockAt(10, 200, 8), torch = water.east();
+        int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        level.setBlock(fence, Blocks.OAK_FENCE.defaultBlockState(), quiet);
+        level.setBlock(fence.east(), Blocks.OAK_FENCE.defaultBlockState(), quiet);
+        for (BlockPos floor : BlockPos.betweenClosed(water.offset(-3, -1, -3), water.offset(3, -1, 3))) level.setBlock(floor, Blocks.STONE.defaultBlockState(), quiet);
+        level.setBlock(torch, Blocks.TORCH.defaultBlockState(), quiet);
+        level.setBlock(water, Blocks.WATER.defaultBlockState(), quiet);
+        var chunk = level.getChunk(at.x, at.z);
+        for (BlockPos todo : List.of(fence, water)) chunk.addPackedPostProcess(ProtoChunk.packOffsetCoordinates(todo), level.getSectionIndex(todo.getY()));
+        boolean[] dropped = new boolean[1];
+        java.util.function.Consumer<EntityJoinLevelEvent> joins = e -> dropped[0] |= e.getEntity() instanceof ItemEntity i && i.getItem().is(Items.TORCH) && i.chunkPosition().equals(at);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EntityJoinLevelEvent.class, joins);
+        try {
+            by.accept(() -> {
+                level.getChunkSource().addRegionTicket(TicketType.FORCED, at, 3, at);
+                for (int i = 0; i < 6; i++) level.getChunk(at.x + 40 + 12 * i, at.z);
+            });
+            return new Finished(level.getBlockState(fence).getValue(FenceBlock.EAST), level.getFluidState(torch).is(FluidTags.WATER), dropped[0]);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(joins);
+            level.getChunkSource().removeRegionTicket(TicketType.FORCED, at, 3, at);
+        }
     }
 
     /** A claim made between two ticks is seen by an event that goes on. */
