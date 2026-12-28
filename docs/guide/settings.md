@@ -28,6 +28,22 @@ The smoke and dust of strikes, the mushroom cloud and the nuclear dust wave need
 
 The mod's sounds follow the Ambient/Environment volume slider.
 
+### Style
+
+`atmosphere` in the file answers one question: how you want to see and hear strikes. What the machine can do is Effects quality, and the
+map scale belongs to the world.
+
+| Style | What it is |
+|---|---|
+| CINEMA, cinematic (default) | a nuclear flash with the devices of film |
+| LIFE, lifelike | as a person standing there would have it |
+| CUSTOM, custom | every setting below as you set it |
+
+CINEMA and LIFE fix `flash_strike`, `flash_deafness`, `mushroom_roar`, `wide_haze`, `flash_hand`, `flash_eyes`, Flash brightness, Camera shake,
+Concussion on screen and Hearing damage. Change any of them in the settings and the style becomes CUSTOM by itself, the rest staying as it was; in the
+file, set `atmosphere = "CUSTOM"` too. Values of your own from an older version are kept: your style is then CUSTOM. The six switches of
+the flash belong to effects that are not in the mod yet; until the first of them is, the settings do not show the style.
+
 ## Keys
 
 Options → Controls → Key Binds → Incoming: launch in the binoculars (LMB), projectile camera (`N`), targeting map
