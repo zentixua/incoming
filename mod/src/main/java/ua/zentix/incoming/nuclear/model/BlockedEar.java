@@ -14,10 +14,10 @@ public final class BlockedEar {
     public static final double LOW_DB = 12;
     /**
      * Depth of the high shelf below the lows, dB. OpenAL's low-pass is a shelf round 5 kHz; measured in the game's sound, 2–4 kHz lose
-     * three quarters of it, 1–2 kHz over half: with {@link #LOW_DB} about 38 and 32 dB. At 58 dB nothing was left above 1 kHz, and it
+     * three quarters of it, 1–2 kHz about half. At 58 dB nothing was left above 1 kHz, and it
      * read as sound switched off, not as water in the ears.
      */
-    public static final double SHELF_DB = 36;
+    public static final double SHELF_DB = 46;
     /** The ear closes by e in this many seconds: whole by about 2 s. */
     static final double CLOSE_S = 0.6;
     /** The whole blocked ear holds this long, s; a weaker one a proportionate share. */

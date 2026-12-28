@@ -685,8 +685,8 @@ lows/15 highs, heals 4–8 game weeks. In-game muffling less than whole threshol
 normal loudness by 100 dB, game sound ~70 dB quieter by 30·S/(100 − S) dB; conductive loss attenuates by its full value.
 OpenAL EFX low-pass each new source via `PlaySoundSourceEvent`, own sources, every tick other loops (water/beacon/
 minecart, `SoundFilters.loops`: pre-wave loops otherwise clear through deafness hours): `GAIN` low loss, `GAINHF`
-high/low difference. What plays (`BlockedEar`, presentation): share = shift/50 dB closes the ear within 2 s (lows −12 dB, 5 kHz shelf −36,
-so about −38 dB at 2–4 kHz), holds 5 s, lows return by e in 5 s, highs in 9; the lasting loss is held to 3 dB of lows and 9 of highs.
+high/low difference. What plays (`BlockedEar`, presentation): share = shift/50 dB closes the ear within 2 s (lows −12 dB, 5 kHz shelf −46,
+so about −30 dB at 1–2 kHz, −45 at 2–4), holds 5 s, lows return by e in 5 s, highs in 9; the lasting loss is held to 3 dB of lows and 9 of highs.
 Wave's own sounds use the pre-wave ear (`Deafness.before`), the long ones close with the ear from 1.2 s on.
 `nuke.tinnitus` non-positional head loop after a close blast whose own shift rings (from 25 dB): starts at −50 dB under game sound
 (tone 15 dB above the shifted threshold through recruitment, `HearingModel.ringing`), reaches its −20 dB ceiling at 5 psi already
