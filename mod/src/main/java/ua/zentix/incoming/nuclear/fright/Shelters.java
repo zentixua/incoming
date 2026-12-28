@@ -75,7 +75,12 @@ public final class Shelters {
     private record Room(List<BlockPos> cells, List<BlockPos> doors, long seen) {}
 
     /** A cell in a room, the way there and the room's doors. */
-    record Place(BlockPos cell, Path path, List<BlockPos> doors) {}
+    record Place(BlockPos cell, @Nullable Path path, List<BlockPos> doors) {}
+
+    /** Where somebody already stands, promised to nobody. */
+    static Place here(BlockPos cell) {
+        return new Place(cell, null, List.of());
+    }
 
     /** Whether a step fits this tick. */
     boolean admit(long now) {

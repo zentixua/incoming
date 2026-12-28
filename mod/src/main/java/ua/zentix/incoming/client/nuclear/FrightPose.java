@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
@@ -125,17 +126,23 @@ public final class FrightPose {
         // the server gives this pose to them alone; a player who sneaks has it too, and vanilla draws that
         float low = e instanceof AbstractVillager ? sits(e, partial) : 0;
         if (up <= 0 && low <= 0) return;
-        float shiver = 0, bow = 0, side = 1;
+        float shiver = 0, bow = 0, side = 1, high = 0, duck = 0;
         if (a != null) {
             // two rates that never meet: a shiver, not a swing
-            shiver = up * (float) (Math.sin(t * 41) + Math.sin(t * 57 + 1)) * 0.012f;
-            bow = (float) told.fright.bow();
+            Fright f = told.fright;
+            shiver = up * (float) (Math.sin(t * 41) + Math.sin(t * 57 + 1)) * 0.022f;
+            // it gives way at the start, then breathes hard: no statue
+            float flinch = (float) f.flinch(t), breath = up * (float) Math.sin(t * 8.5 + 6 * f.lot(1));
+            bow = (float) f.bow() + 0.22f * flinch + 0.045f * breath;
+            // no two hold the arms alike, and some duck low
+            high = 0.3f * (float) (f.lot(2) - 0.5) - 0.12f * flinch;
+            duck = up * (0.15f + 0.6f * (float) (f.lot(3) * f.lot(3))) + 0.35f * flinch + 0.03f * breath;
             side = told.fright.side();
         }
         if (low > 0) shiver += low * (float) (Math.sin((e.tickCount + partial) * 1.7 + e.getId()) + Math.sin((e.tickCount + partial) * 2.3)) * 0.008f;
-        if (model instanceof VillagerModel<?> v) villager(v.root(), pose, up, low, bow, side, shiver);
-        else if (model instanceof IllagerModel<?> v) illager(e, v.root(), pose, up, low, bow, side, shiver);
-        else if (model instanceof HumanoidModel<?> h) humanoid(e, h, pose, up, low, bow, side, shiver);
+        if (model instanceof VillagerModel<?> v) villager(v.root(), pose, up, low, bow, side, shiver, high, duck);
+        else if (model instanceof IllagerModel<?> v) illager(e, v.root(), up, low, bow, side, shiver, high);
+        else if (model instanceof HumanoidModel<?> h) humanoid(h, up, low, bow, side, shiver, high);
     }
 
     /** How low it sits, 0…1. */
@@ -161,19 +168,23 @@ public final class FrightPose {
         return s.down ? x : 1 - x;
     }
 
-    private static void villager(ModelPart root, PoseStack pose, float up, float low, float bow, float side, float shiver) {
+    private static void villager(ModelPart root, PoseStack pose, float up, float low, float bow, float side, float shiver, float high, float duck) {
         if (!root.hasChild("head") || !root.hasChild("arms") || !root.hasChild("body") || !root.hasChild("left_leg") || !root.hasChild("right_leg")) return;
         ModelPart head = root.getChild("head"), arms = root.getChild("arms"), body = root.getChild("body");
         move(head, arms, body, root.getChild("left_leg"), root.getChild("right_leg"));
-        cower(root, pose, up, low);
+        // a game's body follows its head half a second late, and turned about when the arms had long been up: here they are one
+        float turn = head.yRot * up;
+        pose.mulPose(Axis.YP.rotation(turn));
+        head.yRot -= turn;
+        cower(root, up, low, duck);
         head(head, up, low, bow, side, shiver);
         float raise = Math.max(up, low * 0.35f);
-        arms.xRot = Mth.lerp(raise, arms.xRot, -2.2f) + shiver;
+        arms.xRot = Mth.lerp(raise, arms.xRot, -2.2f + high) + shiver;
         arms.y = Mth.lerp(raise, arms.y, arms.y - 1);
-        arms.z = Mth.lerp(raise, arms.z, -4.5f);
+        arms.z = Mth.lerp(raise, arms.z, -5);
     }
 
-    private static void illager(LivingEntity e, ModelPart root, PoseStack pose, float up, float low, float bow, float side, float shiver) {
+    private static void illager(LivingEntity e, ModelPart root, float up, float low, float bow, float side, float shiver, float high) {
         if (!root.hasChild("head") || !root.hasChild("arms") || !root.hasChild("left_arm") || !root.hasChild("right_arm")) return;
         ModelPart head = root.getChild("head"), arms = root.getChild("arms"), left = root.getChild("left_arm"), right = root.getChild("right_arm");
         move(head, arms, left, right);
@@ -188,14 +199,14 @@ public final class FrightPose {
             left.yRot = 0.5f;
             right.yRot = -0.5f;
         }
-        shield(left, right, up, side, shiver);
+        shield(left, right, up, side, shiver, high);
     }
 
-    private static void humanoid(LivingEntity e, HumanoidModel<?> h, PoseStack pose, float up, float low, float bow, float side, float shiver) {
+    private static void humanoid(HumanoidModel<?> h, float up, float low, float bow, float side, float shiver, float high) {
         move(h.head, h.hat, h.leftArm, h.rightArm);
         head(h.head, up, low, bow, side, shiver);
         h.hat.copyFrom(h.head);
-        shield(h.leftArm, h.rightArm, up, side, shiver);
+        shield(h.leftArm, h.rightArm, up, side, shiver, high);
         if (h instanceof PlayerModel<?> p) {
             move(p.leftSleeve, p.rightSleeve);
             p.leftSleeve.copyFrom(p.leftArm);
@@ -204,9 +215,9 @@ public final class FrightPose {
     }
 
     /** Two free arms before the eyes, one a little above the other. */
-    private static void shield(ModelPart left, ModelPart right, float up, float side, float shiver) {
-        left.xRot = Mth.lerp(up, left.xRot, -2.0f - 0.18f * side) + shiver;
-        right.xRot = Mth.lerp(up, right.xRot, -2.0f + 0.18f * side) + shiver;
+    private static void shield(ModelPart left, ModelPart right, float up, float side, float shiver, float high) {
+        left.xRot = Mth.lerp(up, left.xRot, -2.0f + high - 0.18f * side) + shiver;
+        right.xRot = Mth.lerp(up, right.xRot, -2.0f + high + 0.18f * side) + shiver;
         left.yRot = Mth.lerp(up, left.yRot, 0.75f);
         right.yRot = Mth.lerp(up, right.yRot, -0.75f);
         left.zRot = Mth.lerp(up, left.zRot, 0);
@@ -218,15 +229,15 @@ public final class FrightPose {
     private static void head(ModelPart head, float up, float low, float bow, float side, float shiver) {
         head.xRot = Mth.lerp(up, head.xRot, bow) + 0.45f * low * (1 - up) + shiver;
         head.yRot = Mth.lerp(up, head.yRot, head.yRot * 0.4f + 0.12f * side);
-        head.zRot += 0.1f * up * side;
+        head.zRot += 0.06f * up * side;
     }
 
-    /** The body bends and, for one who hides, sinks. */
-    private static void cower(ModelPart root, PoseStack pose, float up, float low) {
-        float bend = 0.12f * up + 0.3f * low;
+    /** The body bends a little and sinks: the robe hides the knees. */
+    private static void cower(ModelPart root, float up, float low, float duck) {
+        float bend = 0.05f * up + 0.06f * duck + 0.3f * low;
         ModelPart body = root.getChild("body");
         // about the hips: the shoulders come forward and down, the feet stay
-        float fwd = 12 * Mth.sin(bend), down = 12 * (1 - Mth.cos(bend)) + 4.5f * low;
+        float fwd = 12 * Mth.sin(bend), down = 12 * (1 - Mth.cos(bend)) + 4.5f * Math.max(low, 0.75f * duck);
         body.xRot = bend;
         for (String s : new String[]{"head", "arms", "body"}) {
             ModelPart p = root.getChild(s);

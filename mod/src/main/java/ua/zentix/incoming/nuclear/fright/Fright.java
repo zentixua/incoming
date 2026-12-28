@@ -17,7 +17,7 @@ import java.util.UUID;
  * @param hold  how long the arms stay up
  * @param stare how long it then stands and looks at the ball; 0: it runs while the arms still sink
  * @param side  which side it turns aside to, −1 or 1
- * @param turn  how far from the ball it turns, rad
+ * @param turn  how far from the ball it turns, rad: more than square, so that a crowd turns its backs to one light and not its faces to each other
  * @param bow   how far the head goes down, rad
  * @param voice 0…1, for what is drawn by lot (who gasps, whose voice)
  */
@@ -46,7 +46,7 @@ public record Fright(double start, double hold, double stare, int side, double t
         }
         double stare = u[2] < 1.0 / STARERS ? Mth.lerp(u[3], STARE_MIN, STARE_MAX) : 0;
         return new Fright(Mth.lerp(u[0], FIRST, LAST), Mth.lerp(u[1], HOLD_MIN, HOLD_MAX), stare, u[4] < 0.5 ? -1 : 1,
-                Math.toRadians(Mth.lerp(u[5], 45, 95)), Math.toRadians(Mth.lerp(u[6], 20, 35)), u[7]);
+                Math.toRadians(Mth.lerp(u[5], 105, 155)), Math.toRadians(Mth.lerp(u[6], 14, 32)), u[7]);
     }
 
     /** The same, begun no earlier than {@code at}: the server came to this mob only then. */
@@ -74,6 +74,18 @@ public record Fright(double start, double hold, double stare, int side, double t
         }
         double x = (t - start - hold) / SINK;
         return x <= 0 ? 1 : 1 - x * x * (3 - 2 * x);
+    }
+
+    /** The start itself at {@code t}, 0…1: the whole body gives way at once and comes back in part of a second, sharper than the arms. */
+    public double flinch(double t) {
+        double x = (t - start) / 0.55;
+        return x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * Math.sqrt(x)) * (1 - 0.4 * x);
+    }
+
+    /** One more lot of this mob, 0…1, for the look of its pose. */
+    public double lot(int which) {
+        double x = voice * 7919 + which * 0.6180339887498949;
+        return x - Math.floor(x);
     }
 
     /** A startled jerk of an animal's head at {@code t}, 0…1: up at once, back over two thirds of a second. */
