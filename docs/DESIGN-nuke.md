@@ -599,13 +599,15 @@ roll 0.75, build hit/roll slowed 0.62/0.7 “eyeballed Sachs” (Sachs from reco
 |---|---|---|
 | `nuke.alarm` | launch to detonation | wartime civil-defense siren recording, steady howl loop, pitch spin-up/down |
 | `nuke.launch` | “here” launch | solid-rocket roar/crackle, fades over 20 s |
-| `nuke.crack` | front arrival, `P` ≥ 1 psi | point-blank front hit (huge explosion/close thunder at native speed + synthesized clatter), three directions, intentionally clipped near epicenter |
+| `nuke.crack` | front arrival, from 0.7 psi, whole at 3 | point-blank front hit (huge explosion/close thunder at native speed + synthesized clatter) from the burst and 75° to either side, giving way to the rush |
+| `nuke.push` | front arrival | deep push: a thud sinking to 24 Hz and rolling lows, two takes to either side of the head; fades by e in 3.6 s per second of positive phase (2.5–7 s) |
+| `nuke.rush` | front arrival | air rushing past, two takes led from the burst's side over the head and away in 1.5 s (`WaveShape.pass`), highs last to come and first to go; volume ∝ wind at the ear |
 | front hit (`base/api/sound/BlastPulse`) | front arrival | modeled own-OpenAL-source track from `nuke.boom_far` start: `P`-based rise, listener positive phase, 20 Hz cut (single front click tens of ms, 0.25 s track), hill/shadow highs by `Outdoor`, starts at beginning even frame-late; no own source means distant `nuke.crack_far` recording (same for 2 kt beyond 5 km/15 kt beyond 25 km) |
-| `nuke.boom_far` | front arrival | distant explosion native-speed recording, then roll |
+| `nuke.boom_far` | front arrival | distant explosion native-speed recording: its blow, then the roll held 9 dB down and overhead (`WaveShape.roll`, `sky`) |
 | terrain echo | after hit, by geometry | same hit recording from each returning slope, own OpenAL sources below |
-| `nuke.wind` | positive then negative phase | hurricane loop: wind follows pressure (weak wave u = p/ρc), gust/phase decay, weak reverse rarefaction; volume ∝ u (ear wind noise ∝ ρu², Strasberg 1988), full at 33 m/s (hurricane recording) |
+| `nuke.wind` | positive then negative phase | hurricane loop from 50° to either side, the draught of the rarefaction from the other side: wind follows pressure (weak wave u = p/ρc), gust/phase decay, weak reverse rarefaction; volume ∝ u (ear wind noise ∝ ρu², Strasberg 1988), full at 33 m/s (hurricane recording) |
 | `nuke.glass`, `debris.fall` | local front arrival + sound travel | actually removed nearby glass/debris (“Destruction” below) |
-| `nuke.tinnitus` | close blast (acute phase) | 4.87 kHz pure beating tone, 10 s loop, 15 dB above shifted threshold through recruitment, fades in ~35 s at most |
+| `nuke.tinnitus` | close blast (acute phase) | 4.75 kHz pure tone drifting ±60 Hz, 20 s loop, rises 0.6–2.8 s after the blast, fades in ~35 s at most |
 | `nuke.rain` | black rain | heavy drops, thinner than vanilla |
 | `geiger.click` | meter | single click, Poisson rate by dose rate |
 | `nuke.fire` | city burning | real house-fire recordings (Yle archive 1978, house burned for filming), native speed, four cardinal loops, volume by burning heat below |
@@ -683,12 +685,13 @@ lows/15 highs, heals 4–8 game weeks. In-game muffling less than whole threshol
 normal loudness by 100 dB, game sound ~70 dB quieter by 30·S/(100 − S) dB; conductive loss attenuates by its full value.
 OpenAL EFX low-pass each new source via `PlaySoundSourceEvent`, own sources, every tick other loops (water/beacon/
 minecart, `SoundFilters.loops`: pre-wave loops otherwise clear through deafness hours): `GAIN` low loss, `GAINHF`
-high/low difference. Wave's own hit/pops/glass/shock use pre-wave ear (`Deafness.before`). While threshold shifted,
-`nuke.tinnitus` non-positional head loop after a close blast: a tone 15 dB above the shifted threshold (matched temporary
-tinnitus after intense sound, normal hearing ~15 dB SL), heard through the same recruitment as game sound 70 dB
-(`HearingModel.ringing`: −49 dB under it at a 30 dB shift, −20 dB at most), so masked by any louder world sound; a blast
-whose own shift rings (from ~25 dB) restarts it, and it fades by e every 10 seconds of client ticks (presentation, not physical: real
-transient tinnitus lasts minutes to hours) until −50 dB, at most ~35 s, while dulling continues. Player category sliders
+high/low difference. What plays (`BlockedEar`, presentation): share = shift/50 dB closes the ear within 2 s (lows −12 dB, 5 kHz shelf −58,
+so ~−38 dB around 4 kHz), holds 5 s, lows return by e in 5 s, highs in 9; the lasting loss is held to 3 dB of lows and 9 of highs.
+Wave's own sounds use the pre-wave ear (`Deafness.before`), the long ones close with the ear from 1.2 s on.
+`nuke.tinnitus` non-positional head loop after a close blast whose own shift rings (from 25 dB): starts at −50 dB under game sound
+(tone 15 dB above the shifted threshold through recruitment, `HearingModel.ringing`), reaches its −20 dB ceiling at 5 psi already
+(`ringPlayed`, presentation: by the law it stood at −40 there, unheard); fades by e every 10 seconds of client ticks (real
+transient tinnitus lasts minutes to hours), at most ~35 s. Player category sliders
 untouched.
 
 ## 6. Client effects (`client/nuclear`)

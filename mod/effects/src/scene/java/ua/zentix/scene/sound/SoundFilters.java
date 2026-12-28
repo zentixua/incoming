@@ -88,6 +88,10 @@ public final class SoundFilters {
 
     private static final Logger LOG = LogUtils.getLogger();
 
+    /** Fewest highs a filter leaves: of the way, and of hurt ears (OpenAL Soft goes no lower), whose shelf must reach far below its 5 kHz middle. */
+    private static final float WAY_FLOOR = 0.01f;
+    static final float HEARING_FLOOR = 0.001f;
+
     /** What lies between any sound and the player's mind: hurt ears, dust round the head. Read on the sound thread too. */
     public interface Hearing {
         /** Whether air and walls on the way muffle (a player's setting). */
@@ -379,7 +383,7 @@ public final class SoundFilters {
             highs = m.lowpassHighs();
         }
         gain *= BOTH.gain(sound);
-        highs *= Math.max(0.01f, BOTH.highs(sound));
+        highs = Math.max(WAY_FLOOR, highs) * Math.max(HEARING_FLOOR, BOTH.highs(sound));
         boolean ours = gain < 0.999f || highs < 0.999f;
         // Sound Physics Remastered just set this sound's filter (at start of Channel.play, event immediately
         // afterward in the same sound-thread task)
@@ -421,7 +425,7 @@ public final class SoundFilters {
     public static void update(SoundInstance sound, float gain, float highs) {
         ChannelAccess.ChannelHandle handle = Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.get(sound);
         if (handle == null) return;
-        float g = gain * BOTH.gain(sound), h = highs * Math.max(0.01f, BOTH.highs(sound));
+        float g = gain * BOTH.gain(sound), h = Math.max(WAY_FLOOR, highs) * Math.max(HEARING_FLOOR, BOTH.highs(sound));
         // sound is ours ({@link Muffled}): path ours, Sound Physics start filter omitted ({@link #direct});
         // {@link #loops} overwrites its new evaluations after this tick
         handle.execute(channel -> {
@@ -455,11 +459,11 @@ public final class SoundFilters {
                 continue;
             }
             if (!sound.isLooping()) continue;
-            float g = BOTH.gain(sound), h = Math.max(0.01f, BOTH.highs(sound));
+            float g = BOTH.gain(sound), h = Math.max(HEARING_FLOOR, BOTH.highs(sound));
             boolean on = g < 0.999f || h < 0.999f;
             float[] was = LOOPS.get(sound);
             if (!on && was == null && !all) continue;
-            if (on && was != null && !soundPhysics() && Math.abs(g - was[0]) < LOOP_STEP && Math.abs(h - was[1]) < LOOP_STEP) continue;
+            if (on && was != null && !soundPhysics() && same(g, was[0], LOOP_STEP) && same(h, was[1], LOOP_STEP)) continue;
             if (on) LOOPS.put(sound, new float[]{g, h});
             else LOOPS.remove(sound);
             e.getValue().execute(channel -> {
@@ -470,6 +474,11 @@ public final class SoundFilters {
                 else if (filter > 0) AL10.alSourcei(channel.source, EXTEfx.AL_DIRECT_FILTER, EXTEfx.AL_FILTER_NULL);
             });
         }
+    }
+
+    /** Whether two filter values are within {@code step}, or within a tenth of the smaller of them: a step of 0.005 at 0.005 is an audible jump. */
+    static boolean same(float a, float b, float step) {
+        return Math.abs(a - b) < Math.min(step, 0.1f * Math.min(a, b) + 1e-6f);
     }
 
     /** Hearing returned at once: next {@link #loops} restores filters to all others' loops. Client thread. */
@@ -538,7 +547,7 @@ public final class SoundFilters {
         if (filter == 0) filter = create();
         if (filter < 0) return;
         EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAIN, Math.max(0, Math.min(1, gain)));
-        EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAINHF, Math.max(0.01f, Math.min(1, highs)));
+        EXTEfx.alFilterf(filter, EXTEfx.AL_LOWPASS_GAINHF, Math.max(HEARING_FLOOR, Math.min(1, highs)));
         AL10.alSourcei(source, EXTEfx.AL_DIRECT_FILTER, filter);
     }
 

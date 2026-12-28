@@ -192,15 +192,53 @@ def hurricane(dur=9.0):
     return x + 0.7 * rumble / np.std(rumble) * env_noise(n, 1.0, 0.4) + 0.2 * hiss / np.std(hiss) * env_noise(n, 2, 0.6)
 
 
-def nuke_tinnitus(dur=10.0):
-    """Tinnitus loop: pure 4870 Hz tone (near the post-impulse threshold-shift notch, 4 kHz), with slight wobble and
-beating, steady; the game controls loudness by threshold shift. With dur = 10 s, the tone, beats and wobble (0.1 Hz)
-have integer cycle counts: loop seam without a click. Quiet: −29 plus ~3 dB from the norm limiter ≈ −26."""
+def nuke_tinnitus(dur=20.0):
+    """Ringing loop: one quiet tone near 4750 Hz (by the post-impulse threshold-shift notch, 4 kHz) that drifts by about ±60 Hz over
+5–10 s, as a real ring does, without beats; the game controls loudness by threshold shift. The drift's two periods (10 and 20/3 s) and the
+tone itself have whole counts in dur: a seam without a click. Quiet: −29 plus ~3 dB from the norm limiter ≈ −26."""
     n = int(dur * SR)
     t = np.arange(n) / SR
-    ph = 4870 * (t - 0.0008 / (2 * np.pi * 0.1) * (np.cos(2 * np.pi * 0.1 * t) - 1))
-    x = np.sin(2 * np.pi * ph) + 0.35 * np.sin(2 * np.pi * (ph + 3.1 * t) + 1)
-    return norm(x, -29, 0.5)
+    drift = 38 * np.sin(2 * np.pi * 2 / dur * t) + 24 * np.sin(2 * np.pi * 3 / dur * t + 1.1)
+    drift -= np.mean(drift)
+    return norm(np.sin(2 * np.pi * np.cumsum(4750 + drift) / SR), -29, 0.5)
+
+
+def swell(t, up, start, end):
+    """Rise from 0 over up = (from, to) s, then a fall between start and end s, both smooth."""
+    def s(x):
+        x = np.clip(x, 0, 1)
+        return x * x * (3 - 2 * x)
+    return s((t - up[0]) / (up[1] - up[0])) * (1 - s((t - start) / (end - start)))
+
+
+def unit(x):
+    return x / max(np.std(x), 1e-9)
+
+
+def nuke_push(dur=22.0, tau=7.0):
+    """The deep push behind a nuclear front: at once a heavy thud sinking from 46 to 24 Hz, then rolling lows (20–130 Hz) that fade by e in
+tau s, the rolls slower and farther apart as they thin out. Fades over its last third to nothing."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    thud = np.sin(2 * np.pi * np.cumsum(24 + 22 * np.exp(-t / 0.35)) / SR) * np.exp(-t / 0.7)
+    deep = unit(F(rng.standard_normal(n), lo=24, hi=60)) * env_noise(n, 1.1, 0.35)
+    body = unit(F(rng.standard_normal(n), lo=45, hi=130, bells=[(80, 4, 0.6)])) * env_noise(n, 1.6, 0.45)
+    # lows a small speaker still gives; they go first
+    chest = unit(F(rng.standard_normal(n), lo=90, hi=260)) * env_noise(n, 2.5, 0.4)
+    x = 2.0 * thud + (deep + 0.85 * body * (0.35 + 0.65 * np.exp(-t / 5)) + 0.5 * chest * np.exp(-t / 2.2)) * (0.75 + 0.25 * np.exp(-t / 1.1))
+    x *= np.minimum(1, t / 0.006) * np.exp(-t / tau)
+    return x * np.cos(np.pi / 2 * np.clip((t - dur * 0.62) / (dur * 0.38), 0, 1)) ** 2
+
+
+def nuke_rush(dur=4.0):
+    """Air rushing past behind a nuclear front: lows swell first over half a second and go last, highs come last and leave first; torn by gusts,
+no tone in it. The game leads it over the head."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    low = unit(F(rng.standard_normal(n), lo=45, hi=220)) * env_noise(n, 5, 0.35) * swell(t, (0, 0.45), 1.5, 3.7)
+    mid = unit(F(rng.standard_normal(n), lo=220, hi=1100, bells=[(420, 4, 0.8)])) * env_noise(n, 9, 0.45) * swell(t, (0.02, 0.6), 1.3, 3.0)
+    high = unit(F(rng.standard_normal(n), lo=1300, hi=5500)) * env_noise(n, 14, 0.5) * swell(t, (0.25, 0.85), 1.0, 2.1)
+    return 1.0 * low + 1.0 * mid + 0.32 * high
 
 
 def black_rain(dur=7.0):

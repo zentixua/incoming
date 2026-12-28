@@ -1,0 +1,90 @@
+package ua.zentix.incoming.nuclear.model;
+
+/**
+ * The ear just after a close blast, as if water got into it: the world falls away within a second or two, highs far more than lows, holds so
+ * for some seconds, then comes back, lows first and highs last. What stays for the game hours of {@link HearingModel}'s threshold shift is a
+ * mild dullness ({@link #mild}): the shift's own loudness loss, true to life, was minutes of cotton wool in a player's headphones, and
+ * players switched the feature off.
+ * <p>
+ * presentation: depth, times and the ceilings are chosen for the ear, not physical. How strong it is follows the blast's own threshold
+ * shift ({@link #share}): whole at the trauma threshold (5 psi of a nuclear wave), nothing where the shift begins.
+ */
+public final class BlockedEar {
+    /** Lows lost by the whole blocked ear, dB. */
+    public static final double LOW_DB = 12;
+    /**
+     * Depth of the high shelf below the lows, dB. OpenAL's low-pass is a shelf with its middle at 5 kHz: at 4 kHz it gives less than half of
+     * this, so with {@link #LOW_DB} the band around 4 kHz loses about 38 dB.
+     */
+    public static final double SHELF_DB = 58;
+    /** The ear closes by e in this many seconds: whole by about 2 s. */
+    static final double CLOSE_S = 0.6;
+    /** The whole blocked ear holds this long, s; a weaker one a proportionate share. */
+    static final double HOLD_S = 5;
+    /** Then lows and highs come back by e in this many seconds; a weaker blast's faster ({@link #pace}). */
+    static final double LOW_S = 5, HIGH_S = 9;
+    /** The most the hours-long shift and torn eardrums take from lows and from highs (whole, not below the lows), dB. */
+    public static final double MILD_LOW_DB = 3, MILD_HIGH_DB = 9;
+    /** Below this share of the whole nothing is left to hear. */
+    private static final double GONE = 0.01;
+
+    /** The last blast's share, seconds since it, and how far the ear is closed now (0..1). */
+    private double share, since;
+    private double low, high;
+
+    /** Share of the whole blocked ear for a blast whose own threshold shift is {@code shift} dB. */
+    public static double share(double shift) {
+        return Math.max(0, Math.min(1, shift / HearingModel.TRAUMA_SHIFT));
+    }
+
+    /** What a lasting loss of {@code loss} dB plays as: itself while small, never above {@code most} dB. */
+    public static double mild(double loss, double most) {
+        return most * (1 - Math.exp(-Math.max(0, loss) / most));
+    }
+
+    /** A blast of share {@code s} reached the ear: it closes anew unless it is closed deeper already. */
+    public void blast(double s) {
+        if (s <= 0 || s < share * left(since, share, LOW_S)) return;
+        share = s;
+        since = 0;
+    }
+
+    /** {@code seconds} passed. */
+    public void step(double seconds) {
+        if (share <= 0) return;
+        since += seconds;
+        double k = 1 - Math.exp(-seconds / CLOSE_S);
+        low += k * (share * left(since, share, LOW_S) - low);
+        high += k * (share * left(since, share, HIGH_S) - high);
+        if (since > HOLD_S && Math.max(low, high) < GONE) clear();
+    }
+
+    /** How much of its depth a blocked ear of share {@code s} still keeps after {@code t} seconds. */
+    private static double left(double t, double s, double fall) {
+        return Math.exp(-Math.max(0, t - HOLD_S * s) / (fall * pace(s)));
+    }
+
+    /** A weak blast's ear opens sooner. */
+    private static double pace(double s) {
+        return 0.3 + 0.7 * s;
+    }
+
+    /** Loss of lows, dB, over a lasting loss of {@code lasting} dB (already {@link #mild}). */
+    public double lowLoss(double lasting) {
+        return lasting + Math.max(0, LOW_DB - lasting) * low;
+    }
+
+    /** Depth of the high shelf, dB, over a lasting one of {@code lasting} dB. */
+    public double shelf(double lasting) {
+        return lasting + Math.max(0, SHELF_DB - lasting) * high;
+    }
+
+    /** Whether the ear is still closed by a blast. */
+    public boolean closed() {
+        return share > 0;
+    }
+
+    public void clear() {
+        share = since = low = high = 0;
+    }
+}

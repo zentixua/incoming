@@ -330,7 +330,8 @@
     "subtitle": "subtitles.incoming.nuke.blast",
     "sounds": [
       {
-        "name": "incoming:nuke_crack"
+        "name": "incoming:nuke_crack",
+        "preload": true
       }
     ]
   },
@@ -338,10 +339,38 @@
     "subtitle": "subtitles.incoming.nuke.blast",
     "sounds": [
       {
-        "name": "incoming:nuke_boom_far_1"
+        "name": "incoming:nuke_boom_far_1",
+        "preload": true
       },
       {
-        "name": "incoming:nuke_boom_far_2"
+        "name": "incoming:nuke_boom_far_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.push": {
+    "subtitle": "subtitles.incoming.nuke.blast",
+    "sounds": [
+      {
+        "name": "incoming:nuke_push_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_push_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.rush": {
+    "subtitle": "subtitles.incoming.nuke.wind",
+    "sounds": [
+      {
+        "name": "incoming:nuke_rush_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_rush_2",
+        "preload": true
       }
     ]
   },
@@ -349,7 +378,8 @@
     "subtitle": "subtitles.incoming.nuke.wind",
     "sounds": [
       {
-        "name": "incoming:nuke_wind"
+        "name": "incoming:nuke_wind",
+        "preload": true
       }
     ]
   },

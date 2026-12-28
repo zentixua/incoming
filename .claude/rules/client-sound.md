@@ -128,6 +128,9 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   a file has one rise for all ranges. Hills and shadow cut its highs (own filters are ear-local); air does
   not soften the shock (`farAir` only on the recording). Hit voice is `whole`: late starts play from the beginning (a
   mid-track start has no shock). No free own source: `nuke.crack_far`. Direct hit (`ClientSounds.loudShot`) uses
-  `openToward` (12 blocks); farther terrain `Sightline`. Post-front wind is an `AmbientLoop` rising by 1 a tick, ∝ air
-  speed through the Friedlander phase, removed by `NukeSounds.Schedule.stop`.
+  `openToward` (12 blocks); farther terrain `Sightline`.
+- The wave's recordings are `WaveVoice` (place, volume, walls and ear led every tick) by the laws of `WaveShape`: crack near, push and roll
+  everywhere, the rush over the head, two halves of wind (`AmbientLoop`, ∝ air speed through the Friedlander phase, the draught from the other
+  side). Nothing of it stands at one point beside the listener: OpenAL leaves the other ear 30–60 dB lower, which is no wave of
+  this size. Two halves of one sound are two takes (`Quarters.seed`). Waves within seconds share one ceiling (`WaveCrowd`).
 - Deafness, its clock and ringing: `client-hearing.md`.
