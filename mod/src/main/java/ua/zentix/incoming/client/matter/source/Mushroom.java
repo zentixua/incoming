@@ -101,6 +101,8 @@ public final class Mushroom {
     /** And from when to when it goes out for good, of the roll-up. The engine holds bright light back to its fourth root ({@code light.csh}, {@code FIRELIT}): by the hotter of its bodies alone a hundredth of it still stood in the cap's hollow as a red patch at
      * 20 s, brighter by night than at 14; taken to the fourth power it goes out evenly to the eye. */
     private static final double DIMS = .8, DARK = 1.4;
+    /** From when to when the light of the ball becomes that of a core within a cap ({@code light.csh}, {@code SPENT}), of the roll-up: once the fire is no longer seen on its outside (est.). */
+    private static final double ROUND0 = .68, ROUND1 = .8;
 
     /**
      * What of the cloud shines on its smoke, by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap rolls round and that shows under it, orange up to
@@ -109,13 +111,13 @@ public final class Mushroom {
      * cloud that lit it, and than at 5 s.
      *
      * @param s    the cloud by its law, {@code cap} where it is at that age, {@code scale} blocks to a metre
-     * @param out  its middle from the burst's axis and over the ground, radius, blocks; red, green, blue over noon white; the share of it that the cloud keeps in
+     * @param out  its middle from the burst's axis and over the ground, radius, blocks; red, green, blue over noon white; the share of it that the cloud keeps in; how far the cap has rolled round it, 0 to 1, then how far it has gone out, 1 to 2
      */
     public static void shine(MushroomModel.Shape s, double kt, boolean surface, Shape cap, double scale, double[] out) {
         double seconds = MushroomModel.rollUpSeconds(kt, surface), roll = MushroomModel.rollUp(s.t(), kt, surface), own = FlashLight.coreTemperature(s, kt, surface); light(own + Math.max(ORANGE - own, 0) * roll, out);
         double late = s.t() / (OPENS * seconds), dim = 1 - MushroomModel.smooth(DIMS, DARK, s.t() / seconds), shown = (1 + (SHOWN - 1) * Math.cbrt(roll)) * Math.exp(-late * late * roll) * dim * dim * dim * dim; for (int c = 4; c < 7; c++) out[c] *= shown;
         out[0] = cap.x(); out[1] = cap.y() - LOW * roll * (s.top() - s.capBottom()) * scale; out[2] = cap.z(); out[3] = s.capR() * (1 - (1 - CORE) * roll) * scale;
-        double all = out[4]; FlashLight.source(s, kt, surface, SKIN); out[7] = all > 0 ? Math.clamp(1 - SKIN[0] * (s.capR() * s.capR() * scale * scale) / (out[3] * out[3]) / all, 0, 1) : 0;
+        double all = out[4]; FlashLight.source(s, kt, surface, SKIN); out[7] = all > 0 ? Math.clamp(1 - SKIN[0] * (s.capR() * s.capR() * scale * scale) / (out[3] * out[3]) / all, 0, 1) : 0; out[8] = MushroomModel.smooth(ROUND0, ROUND1, s.t() / seconds) + 1 - dim * dim;
     }
 
     private static final double[] SKIN = new double[4];
@@ -168,8 +170,9 @@ public final class Mushroom {
     /**
      * How far its smoke stands out, of the law's cap, and how far its skin is burnt: narrower, a lump that stood out through it was a pale spot on the brown face; and from when to when it turns pale, of the roll-up: on film of Fizeau (11 kt) it is dark to 14 s, its
      * sunlit side twice as light as the shaded one at 21 s and as light as the soil's dust at 24. By PALE it has the grey of {@link #SLATE}, by CLEARS its own dust's.
+     * From EASES to EASED its small knobs give way to great lobes ({@code detail.glsl}, EASED): while its fire shows they are the dark crust that it breaks through.
      */
-    private static final double OUTER = 1.3, BURNS = 1.6, TURNS = 1.3, PALE = 2.8, CLEARS = 8;
+    private static final double EASES = .71, EASED = .86, OUTER = 1.3, BURNS = 1.6, TURNS = 1.3, PALE = 2.8, CLEARS = 8;
 
     /**
      * The skin of the cloud while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: cap and stem, whole until it has rolled up, then slowly gone; {@code s} null: the cloud has dispersed.
@@ -177,7 +180,7 @@ public final class Mushroom {
      */
     public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap, boolean water) {
         if (s == null) return new float[8];
-        double rolled = s.t() / MushroomModel.rollUpSeconds(kt, surface), ash = MushroomModel.smooth(ASHES, ASHEN, rolled), pale = MushroomModel.smooth(TURNS, PALE, rolled); float[] skin = {(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (BURNS * cap.radius()), 1, 1, 1, (float) (1 - MushroomModel.smooth(PALE, CLEARS, rolled))};
+        double rolled = s.t() / MushroomModel.rollUpSeconds(kt, surface), ash = MushroomModel.smooth(ASHES, ASHEN, rolled), pale = MushroomModel.smooth(TURNS, PALE, rolled); float[] skin = {(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (BURNS * cap.radius()), 1, 1, 1, (float) (2 - MushroomModel.smooth(EASES, EASED, rolled) - MushroomModel.smooth(PALE, CLEARS, rolled))};
         if (!water) for (int c = 0; c < 3; c++) skin[4 + c] = (float) (BURNT[c] + (ASH[c] - BURNT[c]) * ash + (SLATE[c] - ASH[c]) * pale);
         return skin;
     }

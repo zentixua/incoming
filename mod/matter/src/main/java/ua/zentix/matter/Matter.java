@@ -231,7 +231,7 @@ public final class Matter {
         /** Age after which it is dark, s. */
         double end();
 
-        /** Its state at an age: middle east of the event, over its ground and south of it, radius, m (0: dark), red, green, blue ({@link Surroundings#lights}), and the share of that light its own smoke keeps in: a core that shows only from within lights no dust far away. */
+        /** Its state at an age: middle east of the event, over its ground and south of it, radius, m (0: dark), red, green, blue ({@link Surroundings#lights}), and the share of that light its own smoke keeps in: a core that shows only from within lights no dust far away; how far it is a core that a cap has rolled round, 0 to 1, then how far that has gone out to the eye, 1 to 2. */
         void at(double age, double[] out);
     }
 
@@ -532,7 +532,7 @@ public final class Matter {
 
     boolean any() { return !events.isEmpty() || engine != null && !idle && (engine.bricksInUse() > 0 || engine.busy()); }
 
-    private final double[] light = new double[8];
+    private final double[] light = new double[9];
 
     /** Balls of light at engine places. */
     List<MatterPicture.Ball> lights(double exposure) {
@@ -540,8 +540,8 @@ public final class Matter {
         for (Event s : events) {
             double t = start + engine.time(), age = s.clock == null ? t - s.born : s.age(t, around.now(0));
             if (age >= 0) for (Glow g : s.glow) {
-                light[7] = 0; g.at(age, light); float r = (float) light[3]; if (r <= 0) continue;
-                out.add(new MatterPicture.Ball((float) (s.at.x + light[0] - originX), (float) (s.ground + light[1]), (float) (s.at.z + light[2] - originZ), r, (float) (light[4] * exposure), (float) (light[5] * exposure), (float) (light[6] * exposure), (float) light[7]));
+                light[7] = light[8] = 0; g.at(age, light); float r = (float) light[3]; if (r <= 0) continue;
+                out.add(new MatterPicture.Ball((float) (s.at.x + light[0] - originX), (float) (s.ground + light[1]), (float) (s.at.z + light[2] - originZ), r, (float) (light[4] * exposure), (float) (light[5] * exposure), (float) (light[6] * exposure), (float) light[7], (float) light[8]));
             }
         }
         around.lights((x, y, z, r, red, green, blue) -> out.add(new MatterPicture.Ball((float) (x - originX), (float) y, (float) (z - originZ), (float) r, (float) (red * exposure), (float) (green * exposure), (float) (blue * exposure))));
@@ -595,8 +595,11 @@ public final class Matter {
         for (int i = 0; i < Math.min(all.size(), engine.hot.length / 7); i++) System.arraycopy(all.get(i), 0, engine.hot, 7 * i, 7);
     }
 
-    /** Clouds in the air whose events are over: middle and radius across, by the world. */
+    /** Clouds in the air whose events are over: middle, radius across and the height of the cap's underside, by the world. */
     private final List<double[]> grown = new ArrayList<>();
+
+    /** Height of a cap's underside over that of its middle: by the law of the cloud .75 to .78 at any yield and age, and the smoke hangs somewhat lower. */
+    private static final double UNDER = .68;
 
     /** The youngest clouds among the events in the air, their place and their skin. */
     private void skin(double t, double now) {
@@ -604,12 +607,12 @@ public final class Matter {
         for (Event s : events) {
             if (s.skin == null || s.age(t, now) < 0) continue;
             float[] one = s.skin.apply(s.age(t, now)).clone(); if (one[3] <= 0) continue;     // grown it has a place still: what is brown beside it is a wave's dust, in it is its own
-            one[1] *= MatterEngine.FOOT; s.place = new double[]{s.at.x + one[0], s.at.y + one[1], s.at.z + one[2], one[3]};
-            one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); all.add(one);
+            double under = s.at.y + UNDER * one[1]; one[1] *= MatterEngine.FOOT; s.place = new double[]{s.at.x + one[0], s.at.y + one[1], s.at.z + one[2], one[3], under};
+            one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); one = java.util.Arrays.copyOf(one, MatterEngine.SKIN); one[8] = (float) under; all.add(one);
         }
-        for (double[] p : grown) all.addFirst(new float[]{(float) (p[0] - originX), (float) p[1], (float) (p[2] - originZ), (float) p[3], 1, 1, 1, 0});
+        for (double[] p : grown) all.addFirst(new float[]{(float) (p[0] - originX), (float) p[1], (float) (p[2] - originZ), (float) p[3], 1, 1, 1, 0, (float) p[4]});
         java.util.Collections.reverse(all); all.sort((a, b) -> Float.compare(b[7], a[7]));      // of two as young the later one: the first has the lumps of a young cloud (march.csh, great)
-        for (int i = 0; i < Math.min(all.size(), engine.skin.length / 8); i++) System.arraycopy(all.get(i), 0, engine.skin, 8 * i, 8);
+        for (int i = 0; i < Math.min(all.size(), engine.skin.length / MatterEngine.SKIN); i++) System.arraycopy(all.get(i), 0, engine.skin, MatterEngine.SKIN * i, MatterEngine.SKIN);
     }
 
     /** The places of the events in the air that need finer cells ({@link MatterEngine#thin}). */
