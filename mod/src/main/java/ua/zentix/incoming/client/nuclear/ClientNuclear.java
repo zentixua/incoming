@@ -49,6 +49,7 @@ public final class ClientNuclear {
         public final boolean live;
         /** The blast wave: its shock front and the Wilson cloud ({@link BlastWall}; the dust it lofts is the matter engine's, {@link MatterGame#nuclear}). */
         public final BlastWall wall;
+        private @org.jetbrains.annotations.Nullable CondensationRings rings;
         /** Water under burst ({@link NukeWater#resolve}): the column in the mushroom volume; the base surge is the matter engine's. */
         final BurstWater water;
         /**
@@ -106,6 +107,7 @@ public final class ClientNuclear {
                 this.clock = new AgeClock(start, live);
             }
             this.wall = known == null ? new BlastWall(d) : known.wall;
+            this.rings = known == null ? null : known.rings;
             this.water = known == null ? new BurstWater() : known.water;
             this.pall = known == null ? new PallField(d) : known.pall;
             this.pall.clock(this::clockTicksAt);
@@ -143,6 +145,9 @@ public final class ClientNuclear {
         public double ticks(float partialTick) {
             return clock.at(partialTick);
         }
+
+        /** The mist its wave leaves in moist air. */
+        CondensationRings rings() { return rings == null ? rings = new CondensationRings(d, ua.zentix.incoming.client.fx.ClientAir.now().sea()) : rings; }
 
         /** Model seconds since detonation (world scale applied). */
         public double seconds(float partialTick) {
@@ -718,7 +723,8 @@ public final class ClientNuclear {
             boolean surface = i % 2 == 0;
             // each round another one: a detonation's own tables are kept
             Detonation d = new Detonation(-1 - i, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
-            new BlastWall(d, false);
+            new BlastWall(d);
+            new CondensationRings(d, 63);
             PallGround.warm(d, new PallField(d));
             NuclearHaze.wave(d, false);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);

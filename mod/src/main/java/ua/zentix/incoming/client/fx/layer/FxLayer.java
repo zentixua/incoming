@@ -29,6 +29,7 @@ import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.particle.FxPool;
 import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.nuclear.NukePall;
+import ua.zentix.incoming.client.nuclear.NukeRings;
 import ua.zentix.incoming.client.nuclear.NukeWater;
 import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.scene.light.WorldLight;
@@ -74,7 +75,7 @@ public final class FxLayer {
      */
     private static int rehearsed;
     /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the ring on water. */
-    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, WATER_PASS = 5, PASSES = 6;
+    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, WATER_PASS = 5, RINGS_PASS = 6, PASSES = 7;
 
     /**
      * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
@@ -127,6 +128,12 @@ public final class FxLayer {
             Incoming.LOG.error("Nuclear light shaders failed to load: no fireball, no light of it on the world", ex);
         }
         try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_rings"), DefaultVertexFormat.POSITION), s -> RingPass.shader = s);
+        } catch (IOException ex) {
+            RingPass.shader = null;
+            Incoming.LOG.error("Condensation ring shader failed to load: no mist round a nuclear burst", ex);
+        }
+        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_heat"), DefaultVertexFormat.POSITION), s -> HeatPass.shader = s);
         } catch (IOException ex) {
             HeatPass.shader = null;
@@ -170,6 +177,7 @@ public final class FxLayer {
             lastCleanCpu = cleanCpu / 1e6;
             lastCollected = collected;
             NukePass.second();
+            RingPass.second();
             GPU.second();
             HEAT.second();
             FxBloom.second();
@@ -307,8 +315,10 @@ public final class FxLayer {
         if (!FxViews.secondary()) NukePass.seen(false);
         // the pass's first draw compiles its programs: with nothing in it the frame stays as it is
         if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
+        RingPass.Frame rings = NukeRings.frame(level, view.camera(), view.partial());
+        if (rings == null && warmup == RINGS_PASS) rings = RingPass.NONE;
         lastQuads = QUADS.size();
-        if (QUADS.size() == 0 && nuke == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
+        if (QUADS.size() == 0 && nuke == null && rings == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
             if (!FxViews.secondary()) {
                 SeeThrough.drew(false);
                 SceneDepth.quiet();
@@ -354,6 +364,8 @@ public final class FxLayer {
             LayerTimes.mark(LayerTimes.Pass.HEAT);
             // matter engine: over the frame, under the quads
             if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, among ? NukePass.picture() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), FOG.color, FOG.thick(view.world()));
+            // mist round a burst stands behind its cloud and before it: over the engine's picture, by its depth
+            if (rings != null) RingPass.draw(rings, scene, front, VIEW, e.getProjectionMatrix());
             int seen = PROBES.update(scene, front, VIEW, e.getProjectionMatrix(), view.pixel());
             LayerTimes.mark(LayerTimes.Pass.PROBES);
             RenderSystem.setShader(() -> s);

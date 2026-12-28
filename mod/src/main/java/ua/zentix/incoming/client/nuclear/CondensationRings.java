@@ -1,0 +1,270 @@
+package ua.zentix.incoming.client.nuclear;
+
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.api.Air;
+import ua.zentix.incoming.client.fx.smoke.Condensation;
+import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.FireballModel;
+import ua.zentix.incoming.nuclear.model.ThermalModel;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The mist a nuclear wave leaves in moist air: rings where thin moist layers lie ({@link MoistLayers}), and a faint dome in the air between them (a Wilson
+ * cloud). One law for both. Behind the front the air is rarer than before it and colder ({@link Condensation#temperature}); while it is supersaturated
+ * droplets grow on the dust of the air, and when the pressure is back they dry again, all by diffusion: the square of a droplet's radius goes with the
+ * integral of the supersaturation, d(r²)/dt = 2·G·s (Rogers and Yau, A Short Course in Cloud Physics, ch. 7), and the mist's extinction is 2·π·N·r².
+ * All else follows from it. Droplets have a second to grow, so a sheet is seen through; the shock leaves the air near the ball warmer for good, so mist
+ * there dries first and the middle opens; a sheet nearer to saturation is cooled below its dew point by a weaker wave, so its ring is wider and lasts
+ * longer. Metres and seconds of the model; {@link Detonation#blocks} makes blocks of them.
+ */
+public final class CondensationRings {
+    /** Growth of droplets by diffusion of vapour and heat near 15 °C, m²/s (Rogers and Yau, fig. 7.1), and droplets in a cubic metre of clean air (est., sea air). */
+    static final double GROWTH = 1e-10, DROPLETS = 1.5e8;
+    /** Extinction by all the water there can be in the air, 1/m (est.: 2 g/m³ in that many droplets). */
+    static final double FULL = 2 * Math.PI * DROPLETS * Math.pow(3 * 2e-3 / (4 * Math.PI * 1000 * DROPLETS), 2 / 3.0);
+    /** Nodes of a ring from its axis to its reach, and the phases of the wave from the end of the positive one to calm air. */
+    public static final int NODES = 96;
+    private static final int PHASES = 40;
+    private static final double CALM = 9;
+    /** Rows of the picture's table a detonation takes at most: its dome and its rings. */
+    public static final int ROWS = 9;
+    /** (est.) Turbulence mixes a sheet with the drier air round it in about this many seconds for a half-thickness of 30 m. */
+    private static final double MIXES = 28;
+    /**
+     * presentation: depth straight through a sheet, and through the dome, is no more than these. By the law mist close to the ball is as thick as a cloud for a second or two; on
+     * the photographs of Dominic Sunset and Yeso higher rings and the sky show through the lower ones, and a thicker dome hides the burst by day (it nears its most as its own depth passes {@code DOME_FILLS}).
+     */
+    static final double SHEET = .34, DOME = .12, DOME_IN_RAIN = .4, DOME_FILLS = 3;
+
+    /** Extinction gained in a second at a supersaturation of 1, 1/m. */
+    private static final double RATE = 4 * Math.PI * DROPLETS * GROWTH;
+
+    /** (est.) No air stays more supersaturated than this: more droplets form then and take the vapour. */
+    private static final double KEPT = .25;
+
+    /**
+     * What is left of {@code sigma} after {@code step} s at {@code s} below saturation. Droplets are of many sizes (est.: exponentially by the square of their radius), so the small
+     * go first and the mist thins ever slower; of one size all of it would go out at once.
+     */
+    private static double dry(double sigma, double most, double s, double step) { return most <= 0 ? 0 : sigma * Math.exp(RATE * s * step / most); }
+
+    /** One body of mist. Radii of a sheet are from the burst's axis, of the dome from the burst itself. */
+    final class Mist {
+        /** The sheet, null: the dome. */
+        final MoistLayers.Layer layer;
+        /** Middle above the ground, and what its nodes reach to, m. */
+        final double height, reach;
+        /** Time of the front, length of the positive phase, s; humidity of the calm air after the wave, less one; extinction it had at its thickest, and when. */
+        private final double[] front = new double[NODES], phase = new double[NODES], calm = new double[NODES], most = new double[NODES], peak = new double[NODES];
+        /** Extinction at the phases of the wave. */
+        private final double[][] grown = new double[NODES][PHASES + 1];
+        /** Seconds after the burst when all of it has dried. */
+        double until;
+
+        Mist(MoistLayers.Layer layer, double height, double humidity, double reach) {
+            this.layer = layer; this.height = height; this.reach = reach;
+            double lasts = mixes();
+            for (int i = 0; i < NODES; i++) {
+                double r = reach * i / (NODES - 1), up = height - hob, slant = layer == null ? Math.max(r, 1) : Math.max(1, Math.hypot(r, up));
+                Vec3 at = place(layer == null ? slant : r, height);
+                double kpa = d.overpressureKpa(at);
+                front[i] = d.arrivalTicks(d.blocks(slant)) / (20 * d.scale()); phase[i] = d.positivePhaseSeconds(at);
+                double w = Table.at(kpa); int q = Math.min((int) w, Table.FRONTS - 2);
+                calm[i] = humidity * Mth.lerp(w - q, Table.RATIO[q][PHASES], Table.RATIO[q + 1][PHASES]) - 1;
+                // no air is left where the ball was, only its own gas
+                double air = BlastWall.smooth(1, 1.25, slant / ball);
+                double sigma = 0, step = (CALM - 1) / PHASES * phase[i];
+                for (int k = 1; k <= PHASES; k++) {
+                    double s = humidity * Mth.lerp(w - q, Table.RATIO[q][k - 1], Table.RATIO[q + 1][k - 1]) - 1;
+                    sigma = s >= 0 ? Math.min(sigma + RATE * Math.min(s, KEPT) * step, FULL) : dry(sigma, most[i], s, step);
+                    grown[i][k] = air * sigma;
+                    if (air * sigma > most[i]) { most[i] = air * sigma; peak[i] = front[i] + k * step + phase[i]; }
+                }
+                sigma *= air;
+                if (most[i] <= 0) continue;
+                // the last thousandth is not seen
+                double left = calm[i] < 0 ? Math.max(0, Math.log(1000 * sigma / most[i])) * most[i] / (-RATE * calm[i]) : 1e9;
+                until = Math.max(until, front[i] + CALM * phase[i] + (sigma > 0 ? Math.min(3 * lasts, left) : 0));
+            }
+        }
+
+        /** (est.) A thicker sheet, and a greater burst's, holds together longer. */
+        double mixes() { return MIXES * Math.sqrt((layer == null ? 30 : layer.half()) / 30 * ys); }
+
+        /** Extinction at node {@code i}, 1/m, {@code t} s after the burst. */
+        double extinction(int i, double t) {
+            double x = (t - front[i]) / phase[i];
+            if (x <= 1 || most[i] <= 0) return 0;
+            double mixed = Math.exp(-(t - front[i]) * (t - front[i]) / (mixes() * mixes()));
+            if (x < CALM) {
+                double k = (x - 1) / (CALM - 1) * PHASES; int j = Math.min((int) k, PHASES - 1);
+                return Mth.lerp(k - j, grown[i][j], grown[i][j + 1]) * mixed;
+            }
+            return dry(grown[i][PHASES], most[i], Math.min(calm[i], 0), t - front[i] - CALM * phase[i]) * mixed;
+        }
+
+        /** How much of its mist node {@code i} has lost since it was thickest, 0..1: by this it tears. */
+        double dried(int i, double t) { return most[i] <= 0 || t < peak[i] ? 0 : 1 - Math.min(1, extinction(i, t) / most[i]); }
+    }
+
+    final Detonation d;
+    /** Height of the burst, m; its size against 15 kt; radius of its ball, m. */
+    private final double hob, ys, ball;
+    final List<Mist> mists = new ArrayList<>();
+    /** Humidity of the air between the layers. */
+    final double humidity;
+    private double until;
+
+    public CondensationRings(Detonation d, double sea) { this(d, sea, humidity(d)); }
+
+    CondensationRings(Detonation d, double sea, double humidity) {
+        this.d = d; this.humidity = humidity;
+        hob = Math.max(0, d.hobMetres()); ys = Math.cbrt(d.yieldKt() / 15); ball = FireballModel.maxRadius(d.yieldKt(), d.surface());
+        double ground = d.metres(d.groundY() - sea);
+        add(null, hob, humidity);
+        for (MoistLayers.Layer l : MoistLayers.over(d.burst().x, d.burst().z, d.gameTime(), humidity))
+            if (l.height() - ground > 2.5 * l.half() + 20) add(l, l.height() - ground, l.humidity());
+        // more than the picture takes: those of the least mist go, once for the burst's life
+        while (mists.size() > ROWS) mists.remove(mists.stream().skip(1).min(java.util.Comparator.comparingDouble(CondensationRings::weight)).orElseThrow());
+        for (Mist m : mists) until = Math.max(until, m.until);
+    }
+
+    private static double weight(Mist m) { return java.util.Arrays.stream(m.most).sum() * m.reach; }
+
+    private void add(MoistLayers.Layer layer, double height, double humidity) {
+        if (humidity <= 0) return;
+        // the weakest wave that still brings such air below its dew point says how far its mist reaches
+        double weak = weakest(humidity);
+        if (Double.isInfinite(weak)) return;
+        double lo = 1, hi = 60_000 * ys;
+        for (int i = 0; i < 24; i++) {
+            double r = Math.sqrt(lo * hi);
+            if (d.overpressureKpa(place(r, height)) > weak) lo = r;
+            else hi = r;
+        }
+        if (lo < 30) return;
+        Mist m = new Mist(layer, height, humidity, lo);
+        if (m.until > 0) mists.add(m);
+    }
+
+    private Vec3 place(double r, double height) { return new Vec3(d.burst().x + d.blocks(r), d.groundY() + d.blocks(height), d.burst().z); }
+
+    /** The world's air at the burst, as the server told everybody by its visibility: a late player's own weather may be another. */
+    static double humidity(Detonation d) { return d.visibility() < .5 * (ThermalModel.VISIBILITY_CLEAR + ThermalModel.VISIBILITY_RAIN) ? 1 : Air.SURFACE_CLEAR; }
+
+    /** Pressure against calm air, Pa, at {@code x} positive phases after a front of {@code kpa}: Friedlander's wave, as deep as a nuclear one gets ({@link BlastWall#UNDER_MAX_KPA}). */
+    static double under(double kpa, double x) {
+        double tail = Math.clamp(CALM - x, 0, 1);
+        return -1000 * Math.min(BlastWall.UNDER_MAX_KPA * (x - 1) * Math.exp(2 - x), kpa * (x - 1) * Math.exp(-x)) * tail * tail * (3 - 2 * tail);
+    }
+
+    /** Vapour pressure over the saturated one in air saturated before the wave, after a front of {@code kpa} at {@code pa} against calm air. */
+    static double saturated(double kpa, double pa) {
+        double calm = 1000 * ua.zentix.incoming.nuclear.model.BlastModel.P0;
+        return (calm + pa) / calm * Condensation.saturation(Condensation.temperature(0, 0)) / Condensation.saturation(Condensation.temperature(kpa, pa));
+    }
+
+    /** {@link #saturated} by the front, kPa, and the middle of each phase, the last: calm air. The same for every burst. */
+    private static final class Table {
+        static final int FRONTS = 200;
+        static final double LEAST = .3, MOST = 4000, STEP = Math.log(MOST / LEAST) / (FRONTS - 1);
+        static final double[][] RATIO = new double[FRONTS][PHASES + 1];
+
+        static {
+            for (int i = 0; i < FRONTS; i++) {
+                double kpa = LEAST * Math.exp(STEP * i);
+                for (int k = 0; k < PHASES; k++) RATIO[i][k] = saturated(kpa, under(kpa, 1 + (CALM - 1) * (k + .5) / PHASES));
+                RATIO[i][PHASES] = saturated(kpa, 0);
+            }
+        }
+
+        static double at(double kpa) { return Math.clamp(Math.log(Math.max(kpa, 1e-9) / LEAST) / STEP, 0, FRONTS - 1.0); }
+    }
+
+    /** The weakest front, kPa, behind which air of {@code humidity} is ever supersaturated; infinite: none. */
+    static double weakest(double humidity) {
+        for (int i = 0; i < Table.FRONTS; i++) for (int k = 0; k < PHASES; k++)
+            if (humidity * Table.RATIO[i][k] > 1) return Table.LEAST * Math.exp(Table.STEP * i);
+        return Double.POSITIVE_INFINITY;
+    }
+
+    /** Makes ready what every burst shares. */
+    static void warm() { weakest(0); }
+
+    // ---------------------------------------------------------------- the picture ({@code rings.glsl})
+
+    /** Texels of a row: its numbers, then its nodes. */
+    public static final int HEAD = 3, TEXELS = HEAD + NODES;
+    private final double[] sigma = new double[NODES];
+
+    /**
+     * Its mist {@code t} s after the burst as rows of the picture's table into {@code out} from row {@code row}, at most {@link #ROWS}; returns how many. {@code column}: its ball's
+     * place among the frame's. The nearest to the height of the eye comes last: from there it lies before the others.
+     */
+    int write(double t, Vec3 eye, int column, float[] out, int row) {
+        if (!on(t)) return 0;
+        int n = 0;
+        mists.sort((a, b) -> a.layer == null ? -1 : b.layer == null ? 1 : Double.compare(Math.abs(metresUp(eye) - b.height), Math.abs(metresUp(eye) - a.height)));
+        for (Mist m : mists) if (t < m.until && t > m.front[0] * .5 && put(m, t, eye, column, out, (row + n) * TEXELS * 4)) n++;
+        return n;
+    }
+
+    private double metresUp(Vec3 eye) { return d.metres(eye.y - d.groundY()); }
+
+    private boolean put(Mist m, double t, Vec3 eye, int column, float[] out, int at) {
+        boolean any = false;
+        for (int i = 0; i < NODES; i++) any |= (sigma[i] = m.extinction(i, t)) > 0;
+        if (!any) return false;
+        MoistLayers.Layer l = m.layer;
+        // the wind takes the mist along as it takes the cloud, stronger with height (the power law of neutral air)
+        double way = l == null ? 0 : d.blocks(d.windSpeed() * Math.pow(Math.clamp(m.height / 10, 1, 100), .14) * t);
+        out[at] = (float) (d.burst().x + Math.cos(d.windDir()) * way - eye.x); out[at + 1] = (float) (d.groundY() + d.blocks(m.height) - eye.y);
+        out[at + 2] = (float) (d.burst().z + Math.sin(d.windDir()) * way - eye.z); out[at + 3] = l == null ? 2 : 1;
+        double half = l == null ? 0 : l.half();
+        out[at + 4] = (float) d.blocks(half); out[at + 5] = (float) d.blocks(SWAY * half); out[at + 6] = (float) d.blocks(m.reach); out[at + 7] = column;
+        int k = l == null ? 0 : l.number() + 1;
+        out[at + 8] = (float) Mth.frac(k * .754877 + d.id() * .37); out[at + 9] = (float) Mth.frac(k * .569840 + d.id() * .61);
+        // eight patches of the noise across: as large as the burst's own size makes its eddies, and no finer than its sheet is thick
+        out[at + 10] = (float) (1 / d.blocks(Math.max(2600 * ys, 40 * half))); out[at + 11] = (float) (d.groundY() - eye.y);
+        int nodes = at + 4 * HEAD;
+        if (l == null) {
+            dome(m, out, nodes);
+            return true;
+        }
+        double across = Math.sqrt(Math.PI) * half;
+        for (int i = 0; i < NODES; i++) {
+            out[nodes + 4 * i] = (float) (veil(sigma[i] * across, SHEET) / across / d.scale());
+            out[nodes + 4 * i + 1] = (float) m.dried(i, t);
+            out[nodes + 4 * i + 2] = out[nodes + 4 * i + 3] = 0;
+        }
+        return true;
+    }
+
+    /** (est.) A sheet sways up and down by so many of its half-thicknesses: seen from the side it is strokes, not a line. */
+    private static final double SWAY = 1.1;
+
+    /** Depth {@code tau} as it is shown, less than {@code most}. */
+    static double veil(double tau, double most) { return most * (1 - Math.exp(-tau / most)); }
+
+    /** The dome is round, so a ray's depth goes by its nearest way to the middle alone: half of it on each side of there, and where along that half the mist lies. */
+    private void dome(Mist m, float[] out, int at) {
+        double step = m.reach / (NODES - 1), most = humidity > .99 ? DOME_IN_RAIN : DOME;
+        for (int i = 0; i < NODES; i++) {
+            double q = i * step, depth = 0, way = 0, last = 0;
+            for (int k = i; k < NODES - 1; k++) {
+                double b = Math.sqrt((k + 1) * step * (k + 1) * step - q * q), s = .5 * (sigma[k] + sigma[k + 1]) * (b - last);
+                depth += s; way += s * .5 * (b + last); last = b;
+            }
+            out[at + 4 * i] = (float) (most * (1 - Math.exp(-depth / DOME_FILLS))); out[at + 4 * i + 1] = (float) (depth > 0 ? way / depth / m.reach : 0);
+            out[at + 4 * i + 2] = out[at + 4 * i + 3] = 0;
+        }
+    }
+
+    /** Some of it may be seen {@code t} s after the burst. */
+    boolean on(double t) { return t > 0 && t < until; }
+
+    double until() { return until; }
+}
