@@ -23,7 +23,7 @@ import java.util.List;
  */
 public final class MatterPicture {
     /** Nodes of a brick's side in the light volumes, with the apron. */
-    private static final float SOFT = .6f;
+    private static final float KNOB = 5;
     static final int NODES = 10; private static final int NOISE = 128, SHADOW = 384, NEAR = 3, FRONT_SLICES = 37, FRONT_STEP = 8;
     /** How far from the dust of a great burst its haze lies on things, m ({@code composite.csh}). */
     private static final float HAZY = 100;
@@ -470,8 +470,6 @@ public final class MatterPicture {
         }
         float[] s = at(skins[1], skins[0], 1 - share, 8);
         for (int i = 0; i < 3; i++) { int k = 8 * i; q.f4("SKIN[" + i + "]", s[k], s[k + 1], s[k + 2], s[k + 3]); q.f4("HUE[" + i + "]", s[k + 4], s[k + 5], s[k + 6], s[k + 7]); }
-        // presentation: once the lowest one's fire is out its cap has great lobes (EASED in detail.glsl), and they take light by SOFT of the small knobs' slope, or its face was a hide of two colours
-        float eased = Math.clamp(2 - s[7], 0, 1); q.f("eased", eased); q.f("SOFTER", 1 - (1 - SOFT) * eased);
     }
 
     private void hot(MatterGl.Program q) {
@@ -702,7 +700,9 @@ public final class MatterPicture {
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
-            bodies(q, share, v); q.f("HARD", s.hard); q.f("DETAIL", detail); if (!f && asked) {
+            bodies(q, share, v); q.f("HARD", s.hard);
+            q.f("EASE", Math.clamp(2 - at(skins[1], skins[0], 1 - share, 8)[7], 0, 1)); q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
+            q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);
                 image(2, s.parted, GL30C.GL_RGBA16F);

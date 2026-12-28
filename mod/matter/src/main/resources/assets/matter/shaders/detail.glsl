@@ -22,6 +22,9 @@ const float HOLDS = .47, HOLD0 = 30., HOLD1 = 100.;
 const float HOLDS = .6, HOLD0 = 15., HOLD1 = 60.;
 // presentation: share of lumps 256, 128, 64 and 32 m wide in those clouds. On film a cap of 900 m is covered by round knobs 60 to 130 m wide, not by larger patches.
 const vec4 KNOBBED = vec4(.9, 1.8, 1.2, .7);
+// EASED: and in a cap whose fire is out (`great` over 1, march.csh): few great lobes with finer relief on them. On film of Fizeau at 13 to 19 s and of Grable at 12 s the light and shade of small sizes (a 32nd to an 8th of the cap)
+// is half to three quarters of that of great ones; with equal knobs of 32 to 64 m it was as strong as theirs, and the cap a brain.
+const vec4 EASED = vec4(1.8, 1.3, .65, .4);
 // And in a cap still young, of cells up to YOUNG m: its knobs are a fifth of its radius too. By those of the grown one it stood in a few large patches of light and shade.
 const vec4 KNOBS0 = vec4(0., .5, 1.8, 1.4); const float YOUNG = 35., GROWN = 80.;
 // presentation: how far what the ray meets is the dust that lies round such a cloud, 0 to 1 (march.csh). It is tens of metres thick and has billows as wide; with the lumps below them as plain as in small smoke it was
@@ -46,7 +49,7 @@ vec4 weights(float tile, float up_, vec4 grow, float great, float cell, float fo
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / most) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 #ifdef VAST
     w *= mix(vec4(1.), mix(vec4(FAINT), vec4(1.), smoothstep(vec4(.3), vec4(1.6), l / cell)), lies);
-    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)) : vec4(0.), great);
+    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)), EASED, max(great - 1., 0.)) : vec4(0.), min(great, 1.));
 #endif
     float s = dot(w, w); if (s < 4e-4) return vec4(0);
     got += s; return w * mix(1., HOLDS, smoothstep(HOLD0, HOLD1, cell));
