@@ -45,8 +45,10 @@ void main() {
     n = mix(n, -n, step(0.0, dot(n, p)));
     vec4 seen = vec4(1.0);
     if (BallShade.x > 0.5) seen = texelFetch(Sampler6, ivec2(0), 2);
-    vec3 added = ballGentle(ballLight(p, n, seen, flashOpening(nukeOpen(vec3(0.0))), BallShade.x * BallShade.y), PallFlash.w);
+    vec3 added = ballLight(p, n, seen, flashOpening(nukeOpen(vec3(0.0))), BallShade.x * BallShade.y);
     vec3 world = texelFetch(Sampler9, full, 0).rgb, open = PallOpenSky * faceShade(PallFaceShade, n);
+    vec3 over = world / max(open, vec3(1e-3));
+    open *= max(max(max(over.r, over.g), over.b), 1.0);
     float kept = pallDisplay(PallFlash.x);
     added.r *= ballGold(pallLinear3(world));
     vec3 lit = vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g), relit(world.b, kept, open.b, added.b));

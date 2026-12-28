@@ -185,7 +185,7 @@ public final class NukePall {
         light(level, eye, partial, f);
         openSky(level, f.openSky, f.faceShade);
         double open = 0.2126 * PallLight.linear(f.openSky.x) + 0.7152 * PallLight.linear(f.openSky.y) + 0.0722 * PallLight.linear(f.openSky.z);
-        f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight, f.ballUnder);
+        f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight, f.ballUnder, f.ballHeld);
         flash(all, eye, partial, f);
         List<ClientNuclear.Active> near = new ArrayList<>(all);
         near.sort(Comparator.comparingDouble(a -> a.d.burst().distanceToSqr(eye)));
@@ -395,7 +395,7 @@ public final class NukePall {
         // the eye's veil only while it can show: its peak (at the ball's disc) above VEIL_FLOOR of white, else the composite
         // skips its per-pixel term (+0.24 ms at 1080p while it runs, RTX 4060 under the shader pack)
         boolean veil = f.ballsLit && veilPeak(f) >= VEIL_FLOOR;
-        f.flash.set((float) NukeLight.daylight(), veil ? (float) NukeLight.day() : 0, amber, (float) NukeLight.ceiling());
+        f.flash.set((float) NukeLight.daylight(), veil ? (float) NukeLight.day() : 0, amber, 0);
         f.amber.set((float) toward.x, (float) toward.y, (float) toward.z);
     }
 

@@ -141,7 +141,7 @@ public final class NukeBall {
      * (brightness, linear); otherwise the composite pass skips it.
      */
     static boolean balls(List<ClientNuclear.Active> all, Vec3 eye, float partial, double airSigma, double exposure, double open,
-                         Matrix4f balls, Matrix4f light, Vector4f under) {
+                         Matrix4f balls, Matrix4f light, Vector4f under, Vector4f held) {
         balls.zero();
         light.zero();
         java.util.Arrays.fill(BALL_WEIGHT, 0);
@@ -165,6 +165,7 @@ public final class NukeBall {
             seen = true;
             balls.setColumn(slot, COLUMN.set((float) dx, (float) dy, (float) dz, (float) r));
             under.setComponent(slot, (float) (d.groundY() - eye.y));
+            held.setComponent(slot, (float) NukeLight.ceiling(a.seconds(partial) * d.scale()));
             light.setColumn(slot, COLUMN.set((float) (BALL[0] * exposure), (float) (BALL[1] * exposure), (float) (BALL[2] * exposure),
                     (float) (airSigma / d.scale())));
         }

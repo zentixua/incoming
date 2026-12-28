@@ -42,8 +42,7 @@ uniform vec4 PallFaceShade;
 // Minecraft's light map of this frame: block light across, skylight up
 uniform sampler2D Sampler2;
 // The frame's one exposure under a nuclear flash (NukeLight): x, daylight multiplier (linear) for all the vanilla frame drew; y, share of the sky's
-// daylight for the eye's veil (0: no veil); z, strength of the amber sky dome (NukeSky), whose light is the ball's and keeps its own exposure;
-// w, the ceiling of the balls' light with the flash switched off (ballGentle; 0: none)
+// daylight for the eye's veil (0: no veil); z, strength of the amber sky dome (NukeSky), whose light is the ball's and keeps its own exposure
 uniform vec4 PallFlash;
 // direction to the brightest detonation
 uniform vec3 PallAmber;
@@ -235,7 +234,7 @@ void main() {
         vec4 shades = vec4(1.0);
         if (hand) shades = ballEye();
         else shades = ballShades(full, size, p, n);
-        vec3 added = ballGentle(ballLight(p, n, shades, flashOpening(nukeOpen(air)), BallShade.x * BallShade.y), PallFlash.w) * seen;
+        vec3 added = ballLight(p, n, shades, flashOpening(nukeOpen(air)), BallShade.x * BallShade.y) * seen;
         if (dot(added, PALL_LUMA) > 1e-6) {
             ballLit = ballLitWorld(full, hand ? vec3(0.0) : p, n, 1.0, added);
             whole = true;
@@ -246,7 +245,7 @@ void main() {
             if (level.w > 0.5) {
                 if (!whole) ballLit = ballLitWorld(full, p, n, 1.0, vec3(0.0));
                 whole = true;
-                vec3 lit = pallWashWhite(pallLinear3(ballLit) + ballGentle(ballGlitter(level.xyz, shades, flashOpening(nukeOpen(level.xyz + vec3(0.0, 0.1, 0.0))), BallShade.x * BallShade.y), PallFlash.w) * seen);
+                vec3 lit = pallWashWhite(pallLinear3(ballLit) + ballGlitter(level.xyz, shades, flashOpening(nukeOpen(level.xyz + vec3(0.0, 0.1, 0.0))), BallShade.x * BallShade.y) * seen);
                 ballLit = min(vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b)), vec3(1.0));
             }
         }

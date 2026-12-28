@@ -3,6 +3,8 @@
 // the strongest balls and caps at the eye: place from it and radius; light on a white wall at the surface, the frame's exposure in it, and the air's extinction
 uniform mat4 PallBalls;
 uniform mat4 PallBallLight;
+// ceiling of each one's light, 0: none
+uniform vec4 BallHeld;
 // outdoor air near the eye (scene/view/OpenAir)
 uniform sampler3D PallOpen;
 uniform vec4 PallOpenAt;
@@ -19,6 +21,18 @@ float nukeOpen(vec3 p) {
     return texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).r;
 }
 
+// What a light whose strongest channel is most is taken by to stay under a ceiling: one share for all channels, so the hue stays. Each channel held by itself turns orange light
+// white, then green, in rings
+float ballHeld(float most, float ceiling) {
+    return 1.0 / sqrt(1.0 + most * most / (ceiling * ceiling));
+}
+
+// A ball's light for a player who switched the flash off (NukeLight.GENTLE): brought under the ceiling most as a whole, so that no land near the ball is white; most 0: as it is
+vec3 ballGentle(vec3 light, float most) {
+    if (most <= 0.0) return light;
+    return light * ballHeld(max(max(light.r, light.g), light.b), most);
+}
+
 // Fireball world light at eye-relative p, normal n, linear, on white wall (like PallSunLight): Lambertian sphere (MushroomModel.light) emits L·R²/max(d², R²).
 // Its beam (nukeBallCosine, nukeBallRough) is held back by what stands in its way: seen is the share of each ball's disc the point sees (BallShadow). What the air
 // scatters and the lit land throws back (nukeBallFace) comes from all round and has no shadow, but for the haze close round the ball (nukeBallNear): a shaded face is dark and warm, not black.
@@ -33,21 +47,9 @@ vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
         vec3 v = l / max(d, 1e-3);
         float nv = dot(n, v), direct = exp(-sd), c = nukeBallCosine(nv, min(b.w / max(d, 1e-3), 1.0));
         float beam = direct * (c + nukeBallRough(c, n.y)), rest = nukeBallFace(nv, v.y, n.y, sd, PALL_LAND, 1.0, 0.0) - direct * max(nv, 0.0) + nukeBallBounce(sd), near = nukeBallNear(nv, sd);
-        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * (beam * mix(open, seen[i], traced) + (rest - near * traced * (1.0 - seen[i])) * open));
+        sum += ballGentle(PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * (beam * mix(open, seen[i], traced) + (rest - near * traced * (1.0 - seen[i])) * open)), BallHeld[i]);
     }
-    return sum;
-}
-
-// What a light whose strongest channel is most is taken by to stay under a ceiling: one share for all channels, so the hue stays. Each channel held by itself turns orange light
-// white, then green, in rings
-float ballHeld(float most, float ceiling) {
-    return 1.0 / sqrt(1.0 + most * most / (ceiling * ceiling));
-}
-
-// The balls' light for a player who switched the flash off (NukeLight.GENTLE): brought under the ceiling most as a whole, hue kept, so that no land near the ball is white; most 0: as it is
-vec3 ballGentle(vec3 light, float most) {
-    if (most <= 0.0) return light;
-    return light * ballHeld(max(max(light.r, light.g), light.b), most);
+    return ballGentle(sum, step(1e-9, dot(BallHeld, vec4(1.0))) * 0.7);
 }
 
 // presentation: how much more red a green thing gives back in the balls' light than its colour under the sky says: on film of a burst over a field the grass is golden, and by
@@ -71,7 +73,7 @@ vec3 ballGlitter(vec3 p, vec4 seen, float open, float traced) {
         vec3 h = normalize(v + toEye);
         float up = max(h.y, 0.05), spread = 0.04 + 0.25 * wide * wide, mirror = 0.02 + 0.98 * pow(1.0 - clamp(dot(h, v), 0.0, 1.0), 5.0);
         float slope = (1.0 - up * up) / (up * up);
-        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * exp(-PallBallLight[i].w * d) * mix(open, seen[i], traced) * mirror * exp(-slope / spread) / (4.0 * spread * max(toEye.y, 0.15) * up * up * up * up));
+        sum += ballGentle(PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * exp(-PallBallLight[i].w * d) * mix(open, seen[i], traced) * mirror * exp(-slope / spread) / (4.0 * spread * max(toEye.y, 0.15) * up * up * up * up)), BallHeld[i]);
     }
-    return sum;
+    return ballGentle(sum, step(1e-9, dot(BallHeld, vec4(1.0))) * 0.7);
 }
