@@ -273,7 +273,7 @@ final class LabScenes {
 
     /**
      * Smoke before the edge of the drawn land, whose ground has the sky's colour there: the world's distance leaps along a level row, and nothing of that may be seen in the smoke. The picture is held against that of the same matter told
-     * of no world: from row to row it may step at the edge by no more than {@code off} of 255 otherwise. From under, at and over the smoke's middle, near and far, and with the smoke close to the edge.
+     * of no world: from row to row it may step at the edge by no more than {@code off} of 255 otherwise. From under, at and over the smoke's middle, near and far.
      */
     static void brink(File out, Map<String, String> set) throws Exception {
         words(set, "soot dust off"); LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, 300, out); MatterEngine e = lab.engine;

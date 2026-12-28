@@ -148,7 +148,8 @@ void main() {
             if (abs(a[k].y - e) < abs(a[own].y - e)) own = k;
         }
         for (int k = 0; k < 4; k++) {
-            vec2 g = mix(1. - f, f, vec2(k & 1, k >> 1)); float o = off[k]; if (hidden(a[k], v[k].a, a[own], v[own].a)) o = min(o, off[own]);
+            vec2 g = mix(1. - f, f, vec2(k & 1, k >> 1)); float o = off[k], more = a[k].y < a[own].y ? v[k].a - v[own].a : v[own].a - v[k].a;     // that the one going further meets
+            if (hidden(a[k], v[k].a, a[own], v[own].a)) o = mix(min(o, off[own]), o, smoothstep(.02, .06, more));      // or the sky behind a chip in dark smoke drew its outline
             float w = (g.x * g.y + 1e-4) / (1. + o); c += w * v[k]; s += w;
         }
     }
