@@ -2,6 +2,8 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/nuclear/Deafness.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/model/HearingModel.java"
+  - "mod/src/main/java/ua/zentix/incoming/nuclear/model/BlockedEar.java"
+  - "mod/src/test/java/ua/zentix/incoming/nuclear/model/BlockedEarTest.java"
   - "mod/src/test/java/ua/zentix/incoming/nuclear/model/HearingModelTest.java"
   - "mod/src/test/java/ua/zentix/incoming/nuclear/model/RaidHearingTest.java"
   - "mod/src/test/java/ua/zentix/incoming/nuclear/model/RingingTest.java"
@@ -21,9 +23,14 @@ Deafness and ringing after nuclear and conventional waves. Sound laws and filter
   Respawn: `ClientPlayerNetworkEvent.Clone` with old player dead (a dimension change also clones; hearing remains).
 - Waves within 2 minutes are one dose (`HearingModel.Ear`, event time: real plus counted jumps). Wave sounds (hit, pops, glass, own shock `before`) use
   `Deafness.before`, else a decoding recording is muffled by its own wave.
-- Ringing only after a close blast (`HearingModel.Ring`, `ringingAfter`): heard through the same recruitment (≤ −20 dB
-  under it), fading by e per 10 client-tick seconds (presentation, ≤ ~35 s; ticks, not the wall clock: a client stall at the
+- What the player hears of the shift is `BlockedEar` (presentation): the ear closes within 2 s, as under water, opens within half a minute, highs
+  last; the hours-long shift and torn eardrums stay a mild dullness (at most 3 dB of lows, 9 of highs): played in full they were minutes of
+  cotton wool, and players turned hearing damage off. The model's shift itself stays true (dose, server, recovery). EFX low-pass is a shelf
+  round 5 kHz: `SHELF_DB` was set by what the game's WAV loses per band, not by its number.
+- Long sounds of the wave itself are `WaveVoice`: they close with the ear from `OWN_CLEAR` on; a plain one-shot keeps the filter it started with.
+- Ringing only after a close blast (`HearingModel.Ring`, `ringingAfter`): starts where the law does (−50 dB under game sound), is at its −20 dB
+  ceiling from 5 psi (`ringPlayed`), rises 0.6–2.8 s after the blast, fades by e per 10 client-tick seconds (presentation, ≤ ~35 s; ticks, not the wall clock: a client stall at the
   blast would spend the ring unheard), never from the hours-long shift: a tone for
   minutes makes players turn hearing damage off (`RingingTest`). Its own `relative` loop inside the head (an
-  ear-positioned source lags a tick and pans while walking; `nuke.tinnitus`, a steady 10 s loop of whole periods),
+  ear-positioned source lags a tick and pans while walking; `nuke.tinnitus`, a steady 20 s loop of whole periods),
   excluded from deafness, non-positional `MASTER` excluded from pall.

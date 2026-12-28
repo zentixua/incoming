@@ -632,6 +632,7 @@ public final class ClientNuclear {
         APPROACHES.reset();
         NukeFlash.reset();
         NukeMoment.reset();
+        WaveCrowd.reset();
         Deafness.reset();
         NukeDust.reset();
         NukePall.reset();

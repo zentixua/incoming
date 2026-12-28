@@ -13,8 +13,8 @@
                                             assets/incoming/sounds.json, SOUND-CREDITS.md
   uv run tools/build_sounds.py blasts    → rebuild only these sections' files (leave other files unchanged;
                                             sounds.json and credits cover all sections)
-  uv run tools/build_sounds.py --alone after → only these sections, without other recordings (synthesis when Freesound
-                                            is unavailable): retain other sounds.json events and credits
+  uv run tools/build_sounds.py --alone after → only these sections, from synthesis and recordings already credited:
+                                            retain other sounds.json events and credits
   uv run tools/build_sounds.py --relevel  → bring built motor and launch files (MOTOR) to MOTOR_LUFS
                                             (loudness changed, Freesound recordings unavailable)
   uv run tools/build_sounds.py --measure  → write only source-sound spectra and loudness (SOURCES_AT) from built
@@ -302,7 +302,7 @@ SHIFT_MAX = 1.25
 # Sachs scaling from the recorded charge to kilotons would shift tens of times; 0.62 and 0.7 were chosen by eye. Nuke scale comes from
 # client laws: pressure jump at the ear with the modeled positive phase (BlastPulse), terrain echo, post-front wind, glass and
 # debris removed by the wave (Clatter), storm roar from its heat.
-NATIVE = {"sirens", "nuke", "after"}
+NATIVE = {"sirens", "nuke", "wave", "after"}
 SECTION = None  # section currently being built
 
 
@@ -1248,6 +1248,9 @@ def nuke():
             (syn.hurricane(32.5)[:int(32.5 * SR)], 0.35))
     write("nuke_wind", norm(loop(w, 10.0, 1.0), -11.5), "nuke.wind", "subtitles.incoming.nuke.wind")
 
+    # the front must sound on its tick: nothing of it is decoded at first use
+    PRELOAD.update(["nuke.crack", "nuke.boom_far", "nuke.wind"])
+
     # glass: windows shatter along the street, many shards out of sync
     shards = [cut(src(758207), 0, 1.9), cut(src(336425), 0, 3.6), cut(src(453499), 1.0, 4.7),
               cut(src(583065), 0.3, 1.2), cut(src(583065), 4.0, 5.6)]
@@ -1279,16 +1282,38 @@ def nuke():
     variants("geiger.click", "subtitles.incoming.geiger", "geiger_click", clicks)
 
 
+def wave():
+    """A nuclear wave at the listener: the deep push behind the front and the air rushing past, two takes of each (one to either
+    side of the head), and the ringing after it. Lows of real rolling thunder and gusts of a real storm, both already in the nuke section, over synthesis."""
+    thunder, storm = src(243782), src(438346)
+    pushes, rushes = [], []
+    # the far explosion's file holds this thunder from 4 s on: the same rolls again would be heard 6 s apart, so one take has its other half,
+    # the other runs backwards (only its lows are left)
+    for peal, b in [(cut(thunder, 14.5), 20.0), (cut(thunder, 4.0, 20.0)[::-1], 33.0)]:
+        x = syn.nuke_push()
+        t = np.arange(len(x)) / SR
+        roll = pad(F(peal, lo=24, hi=220), int(16 * SR))
+        roll = pad(roll * np.exp(-t[:len(roll)] / 5) * np.clip((16 - t[:len(roll)]) / 5, 0, 1) * np.minimum(1, t[:len(roll)] / 0.5), len(x))
+        pushes.append(x / np.max(np.abs(x)) + 0.35 * roll / np.max(np.abs(roll)))
+        y = syn.nuke_rush()
+        t = np.arange(len(y)) / SR
+        gust = F(cut(storm, b, b + len(y) / SR + 0.1)[:len(y)], lo=80, hi=6000)
+        rushes.append(y + 0.6 * syn.unit(gust) * syn.swell(t, (0.05, 0.7), 1.2, 3.2))
+    variants("nuke.push", "subtitles.incoming.nuke.blast", "nuke_push", [fade(master(x, -13.5), 0, 0.2) for x in pushes])
+    variants("nuke.rush", "subtitles.incoming.nuke.wind", "nuke_rush", [fade(master(x, -13.5), 0.002, 0.2) for x in rushes])
+    write("nuke_tinnitus", syn.nuke_tinnitus(), "nuke.tinnitus")
+    PRELOAD.update(["nuke.push", "nuke.rush"])
+
+
 def after():
     """After a nuclear strike: distant front hit (model synthesis; recording as fallback without own OpenAL sources),
-    tinnitus (synthesized loop), burning-city roar from real house-fire recordings at native speed (loops; volume
+    burning-city roar from real house-fire recordings at native speed (loops; volume
     from fire heat, Sources.NUKE_FIRE), ruin collapses (synthesis). Inflow wind uses hurricane loop nuke_wind
     (nuke section) under its own subtitle."""
     # 2 kt at 5 km (0.3 psi, 0.73 s phase) and 15 kt at 25 km (0.12 psi, 1.66 s): BlastModel
     cracks = [syn.nuke_crack_far(4.0, t_plus=tp, pa=pa) for tp, pa in [(0.73, 2060.0), (1.66, 800.0)]]
     variants("nuke.crack_far", "subtitles.incoming.nuke.blast", "nuke_crack_far", cracks)
     PRELOAD.add("nuke.crack_far")
-    write("nuke_tinnitus", syn.nuke_tinnitus(), "nuke.tinnitus")
     # steadiest 13 s of each recording (momentary loudness varies by less than 1 dB): steady roar, client controls volume
     fires = [norm(loop(F(cut(src(fid), a, a + 13.0), lo=25), 12.0, 1.0), -15.5) for fid, a in [(257371, 33.0), (871765, 0.0)]]
     variants("nuke.fire", "subtitles.incoming.nuke.fire", "nuke_fire", fires)
@@ -1396,7 +1421,7 @@ ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine",
          "missile.engine.rear", "missile.dive", "missile.engine.far", "missile.whistle", "bomber.engine",
          "bomber.engine.far", "bomb.fall", "bomb.fall.far", "bomb.drill", "siren", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
          "designator.lock", "silent", "nuke.alarm", "nuke.launch", "nuke.crack", "nuke.boom_far",
-         "nuke.wind", "nuke.glass", "nuke.tinnitus", "nuke.rain", "nuke.crack_far", "nuke.fire",
+         "nuke.push", "nuke.rush", "nuke.wind", "nuke.glass", "nuke.tinnitus", "nuke.rain", "nuke.crack_far", "nuke.fire",
          "nuke.fire_wind", "nuke.collapse", "geiger.click", "rocket.launch",
          "rocket.incoming", "loiter.engine",
          "loiter.engine.far", "loiter.dive", "loiter.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
@@ -1485,7 +1510,7 @@ def relevel():
 
 
 if __name__ == "__main__":
-    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, misc, sam, landing, rocket, loiter, grid,
+    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, wave, after, misc, sam, landing, rocket, loiter, grid,
              sonic)
     args = sys.argv[1:]
     if args == ["--measure"]:
@@ -1496,7 +1521,7 @@ if __name__ == "__main__":
         sys.exit(0)
     PREVIEWS = "--previews" in args
     args = [a for a in args if a != "--previews"]
-    # --alone: only named sections (no Freesound recordings, e.g. synthesis in cloud); retain other
+    # --alone: only named sections (synthesis, recordings already credited); retain other
     # sounds.json events and credits
     alone = "--alone" in args
     only = set(a for a in args if a != "--alone")
@@ -1520,8 +1545,10 @@ if __name__ == "__main__":
         syn.rng = np.random.default_rng(zlib.crc32(("syn." + part.__name__).encode()))
         part()
     if alone:
-        if USED:
-            sys.exit("--alone: sections use recordings, which would change SOUND-CREDITS.md attribution; build without --alone")
+        with open(os.path.join(ROOT, "SOUND-CREDITS.md"), encoding="utf-8") as fh:
+            credited = fh.read()
+        if any(isinstance(i, str) or f"/s/{i}/" not in credited for i in USED):
+            sys.exit("--alone: sections use recordings not credited yet, which would change SOUND-CREDITS.md attribution; build without --alone")
         stale = {f["name"].split(":")[1] + ".ogg" for ev in EVENTS if ev in old for f in old[ev]["sounds"]}
         old = {ev: entry for ev, entry in old.items() if ev not in EVENTS}
         write_json(old)

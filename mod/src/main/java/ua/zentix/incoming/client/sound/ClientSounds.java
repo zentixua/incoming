@@ -51,7 +51,7 @@ import java.util.stream.Stream;
  * layers play (hold an OpenAL channel), at most {@link VoiceBudget#CAP} simultaneously.
  */
 public final class ClientSounds {
-    /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens. */
+    /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens. A front's own ten ({@code NukeSounds.Schedule}) last seconds and come out of the world's reserve. */
     static final int NUKE = 4 + 1 + 1 + 2;
     /** What the mod plays beside the shared mix ({@link Ear}). */
     static final BlastVoices.Others OTHERS = new BlastVoices.Others(VoiceBudget.CAP + NUKE, OwnSources.MAX);
@@ -450,19 +450,6 @@ public final class ClientSounds {
      */
     public static SoundInstance loudShot(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
         return shot(event, source, volume, pitch, SoundSource.MASTER, RandomSource.create(seed));
-    }
-
-    /**
-     * Like {@link #loudShot(SoundEvent, Vec3, float, float, long)}, but caller supplies the path filter
-     * ({@link Outdoor} already computed intervening hill, ground, weather, air): no ray to source or own air.
-     * Barrier at the ear itself (house walls and roof, {@link SoundFilters#openToward}: 12 blocks toward source;
-     * {@code Sightline} handles terrain beyond 16 blocks) is ours; omitted when sound path is disabled in settings.
-     */
-    public static SoundInstance loudShot(SoundEvent event, Vec3 source, float volume, float pitch, long seed, float gain, float highs) {
-        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        float open = SoundFilters.pathEffects() ? SoundFilters.openToward(ear, Math.atan2(source.z - ear.z, source.x - ear.x)) : 1;
-        return new Shot(event.getLocation(), SoundSource.MASTER, volume, pitch, RandomSource.create(seed), SoundInstance.Attenuation.NONE,
-                Ear.toward(ear, source), false, gain * SoundFilters.blockedGain(open), highs * SoundFilters.blockedHighs(open));
     }
 
     /**

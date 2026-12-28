@@ -9,6 +9,7 @@ import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.scene.sound.SoundFilters;
+import ua.zentix.incoming.nuclear.model.BlockedEar;
 import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.registry.ModSounds;
 
@@ -29,7 +30,8 @@ import java.util.WeakHashMap;
  * shift from audible energy at the ear, recovery on the ear's recovery clock (one hour — 1000 ticks), eardrum rupture. All game sounds are muffled by an OpenAL EFX
  * low-pass filter ({@link ua.zentix.scene.sound.SoundFilters}; own sources —
  * {@link ua.zentix.scene.sound.OwnSources}): lows lose volume through cochlear and conductive loss, highs lose
- * the high–low difference on top of that. Ears ring faintly for seconds to tens of seconds after a close blast
+ * the high–low difference on top of that: for the first half a minute after a close blast as through water, then a mild dullness while the
+ * shift lasts ({@link BlockedEar}). Ears ring faintly for seconds to tens of seconds after a close blast
  * ({@link HearingModel#ringingAfter}).
  * The player's category volumes are unchanged.
  * <p>
@@ -81,6 +83,17 @@ public final class Deafness {
     private static boolean told;
     /** A blast just hurt the ear: tell the server on the next tick. */
     private static boolean tellNow;
+    /** The ear closed by the last close blast. */
+    private static final BlockedEar BLOCKED = new BlockedEar();
+    /** Client ticks, the clock of {@link #BEFORE}; also read by the sound thread. */
+    private static volatile int ticks;
+    /**
+     * The wave's own long sounds are heard whole for this long after they start, then the ear closes on them too within {@link #OWN_CLOSE} s
+     * (presentation): a roll of ten seconds heard clear over a deaf world told the ear that nothing happened to it.
+     */
+    private static final double OWN_CLEAR = 1.2, OWN_CLOSE = 1.8;
+    /** Share of the lost lows the wave's own sounds lose: its push is felt with the body as well, a second wave's through blocked ears too. */
+    private static final double OWN_LOWS = 0.15;
     /** Current filter: volume and highs (also read by the sound thread). */
     private static volatile float gain = 1, highs = 1;
     /** Current high-frequency shift, dB (for ringing and the scenario line). */
@@ -94,9 +107,13 @@ public final class Deafness {
     /**
      * Sounds of the wave itself (impact, cracks, glass): heard with the hearing that preceded it. Otherwise chance would decide: on its first play
      * in the game, a recording without preload starts on the sound thread after the wave hits the ears, muting the impact by its own effect,
-     * while later plays would not. Weak keys; also read by the sound thread.
+     * while later plays would not. A sound whose filter is set anew as it plays ({@link WaveVoice}) then follows the closing ear
+     * ({@link #own}). Weak keys; also read by the sound thread.
      */
-    private static final Map<SoundInstance, float[]> BEFORE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<SoundInstance, Before> BEFORE = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Hearing before the wave (volume, highs) and when it came, {@link #ticks}. */
+    private record Before(float gain, float highs, int at) {}
 
     private Deafness() {}
 
@@ -151,6 +168,7 @@ public final class Deafness {
         // the server holds the ear from the hurting blast on: a relog seconds later cures nothing
         tellNow = true;
         EAR.blast(exposure, clock / HOUR_TICKS, event / HOUR_TICKS);
+        BLOCKED.blast(BlockedEar.share(HearingModel.shift(exposure)));
         // only a blast close enough to ring by itself starts the ringing again: a far one adds to the dose, not a ring
         RING.blast(exposure);
         // ruptured eardrums that have not healed rupture again — restart healing
@@ -162,24 +180,26 @@ public final class Deafness {
 
     /** Sound of a wave about to reach the ear: heard as before it ({@link #BEFORE}). Call before {@link #blast}. */
     public static void before(SoundInstance sound) {
-        BEFORE.put(sound, new float[]{gain, highs});
+        BEFORE.put(sound, new Before(gain, highs, ticks));
     }
 
     /** Client tick: hearing clock, filter, ringing. */
     static void tick(ClientLevel level) {
         Minecraft mc = Minecraft.getInstance();
+        ticks++;
         // the jump counters are per dimension: those the server last told, for the dimension it told them for
         recovery.step(level.getGameTime(), ClientClock.rateClock(), ClientClock.counted(), ClientClock.unseen(), ClientClock.dimension(),
                 ClientNuclear::showEnd);
         clock = recovery.clock();
         event = recovery.event();
         tell(level.getGameTime());
-        if (!EAR.any() && rupturedAt < 0) return;
+        if (!EAR.any() && rupturedAt < 0 && !BLOCKED.closed()) return;
         // hearing damage disabled in settings — immediately restore hearing
         if (!IncomingConfig.CLIENT.nukeTinnitus.get()) {
             reset();
             return;
         }
+        BLOCKED.step(1 / 20.0);
         update();
         ring(mc);
     }
@@ -225,8 +245,9 @@ public final class Deafness {
         double lossHigh = HearingModel.loudnessLoss(high) + torn * HearingModel.rupturedLoss(true, days);
         double lossLow = HearingModel.loudnessLoss(HearingModel.low(high)) + torn * HearingModel.rupturedLoss(false, days);
         if (rupturedAt >= 0 && HearingModel.rupturedLoss(false, days) <= 0) rupturedAt = -1;
-        gain = (float) Math.pow(10, -lossLow / 20);
-        highs = (float) Math.pow(10, -Math.max(0, lossHigh - lossLow) / 20);
+        double low = BlockedEar.mild(lossLow, BlockedEar.MILD_LOW_DB), all = BlockedEar.mild(lossHigh, BlockedEar.MILD_HIGH_DB);
+        gain = (float) Math.pow(10, -BLOCKED.lowLoss(low) / 20);
+        highs = (float) Math.pow(10, -BLOCKED.shelf(Math.max(0, all - low)) / 20);
     }
 
     /** Ringing in the ears: loop in the head, a faint tone after a close blast ({@link HearingModel#ringingAfter}). */
@@ -257,6 +278,7 @@ public final class Deafness {
         recovery = new RecoveryClock(0);
         clock = event = 0;
         shiftNow = 0;
+        BLOCKED.clear();
         RING.clear();
         ringNow = 0;
         rupturedAt = -1;
@@ -273,15 +295,21 @@ public final class Deafness {
     /** Current volume of this sound (lows), 1 — heard normally. Called from the sound thread. */
     public static float gain(SoundInstance sound) {
         if (!deaf(sound)) return 1;
-        float[] b = BEFORE.get(sound);
-        return b == null ? gain : b[0];
+        Before b = BEFORE.get(sound);
+        return b == null ? gain : own((float) Math.pow(b.gain, OWN_LOWS), (float) Math.pow(gain, OWN_LOWS), b.at);
     }
 
     /** Current high-to-low share of this sound. Called from the sound thread. */
     public static float highs(SoundInstance sound) {
         if (!deaf(sound)) return 1;
-        float[] b = BEFORE.get(sound);
-        return b == null ? highs : b[1];
+        Before b = BEFORE.get(sound);
+        return b == null ? highs : own(b.highs, highs, b.at);
+    }
+
+    /** The wave's own sound: hearing before it, then closing (or opening) with the ear. */
+    private static float own(float before, float now, int at) {
+        double w = Math.max(0, Math.min(1, ((ticks - at) / 20.0 - OWN_CLEAR) / OWN_CLOSE));
+        return now >= before ? now : w <= 0 ? before : (float) (before * Math.pow(now / before, w));
     }
 
     /** Current world-sound volume — including own OpenAL sources ({@link ua.zentix.scene.sound.OwnSources}). */
@@ -296,8 +324,8 @@ public final class Deafness {
 
     /** {@code SCENARIO} line: threshold shift, eardrums, filter, ringing. */
     public static String describe() {
-        return String.format(Locale.ROOT, "hearing shift %.1fdB torn %s gain %.2f highs %.2f ringing %s %.1fdB", shiftNow,
-                rupturedAt >= 0, gain, highs, ringing != null, ringNow > 0 ? 20 * Math.log10(ringNow) : Double.NEGATIVE_INFINITY);
+        return String.format(Locale.ROOT, "hearing shift %.1fdB torn %s blocked %s gain %.2f highs %.3f ringing %s %.1fdB", shiftNow,
+                rupturedAt >= 0, BLOCKED.closed(), gain, highs, ringing != null, ringNow > 0 ? 20 * Math.log10(ringNow) : Double.NEGATIVE_INFINITY);
     }
 
     /**
