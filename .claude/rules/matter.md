@@ -141,6 +141,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   slot was left; `read`: how old the allocator's reading is. Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.
 - Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
 - The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1:2`) of before and after.
+- A look is judged on a run from the burst, not from a loaded state (`state=`): the same second drew differently from one, with fire in a mushroom's cap already out and shreds beside it. Cause not found yet.
 - No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
   then `columns`, `estimate`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes some frames (`Matter.Start`,
   its memory four volumes a frame by `MatterEngine.stock`; one made afresh in an unseen past does not wait, or that past is judged again each frame). What prepares a step (bricks, waves, blocks, records)
