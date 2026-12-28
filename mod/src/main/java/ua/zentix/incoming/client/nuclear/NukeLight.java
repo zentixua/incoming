@@ -195,13 +195,16 @@ public final class NukeLight {
         return Math.max(shown, LEAST) * Math.exp(Math.clamp(step, -most, most));
     }
 
+    /** The share {@link #ease} came to as light: at its {@link #LEAST} exactly none, or a thousandth of a ball filled a sealed shelter with amber fog. */
+    static double taken(double shown) { return Math.max(0, (shown - LEAST) / (1 - LEAST)); }
+
     /** With the flash off: the light at the eye by the share {@link #ease} allows. */
     private static FlashLight.Eye eased(ClientNuclear.Active a, FlashLight.Eye eye, Vec3 camera, float partial, double dt) {
         double clear = unhidden(a, camera, partial);
         if (clear <= 0) return eye;
         double share = Math.min(1, eye.light() / clear);
         a.eyeShare = a.eyeShare < 0 ? Math.max(share, LEAST) : ease(a.eyeShare, share, dt);
-        return new FlashLight.Eye(clear * a.eyeShare, eye.peakLight(), eye.fluence(), eye.transmitted(), eye.seen());
+        return new FlashLight.Eye(clear * taken(a.eyeShare), eye.peakLight(), eye.fluence(), eye.transmitted(), eye.seen());
     }
 
     /** The ball's light at {@code eye} with nothing before it. */

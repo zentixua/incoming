@@ -78,6 +78,15 @@ class NukeLightGentleTest {
         assertEquals(0.3, NukeLight.ease(0.3, 1, 0), 1e-12, "a paused moment stands");
     }
 
+    /** An eye in a sealed shelter takes no light at all, from the burst on and after a door has closed; one that sees the ball takes it whole. */
+    @Test void aSealedShelterStaysDark() {
+        assertEquals(0, NukeLight.taken(NukeLight.LEAST));
+        double shown = 1;
+        for (int i = 0; i < 90; i++) shown = NukeLight.ease(shown, 0, DT);
+        assertEquals(0, NukeLight.taken(shown), 1e-15);
+        assertEquals(1, NukeLight.taken(1), 1e-12);
+    }
+
     /** Each ball has its own rise: a second burst is as slow as the first, and takes nothing from the first's ceiling. */
     @Test void aBallRisesByItsOwnAge() {
         NukeLight.setting = 0;
