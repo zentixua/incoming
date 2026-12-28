@@ -2,6 +2,7 @@ package ua.zentix.explosions;
 
 import java.lang.reflect.Constructor;
 import java.util.Arrays;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -16,11 +17,15 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.blast.run.Blasts;
 import ua.zentix.blast.run.Takeover;
 
@@ -28,7 +33,7 @@ import ua.zentix.blast.run.Takeover;
 @GameTestHolder(WorldExplosions.ID)
 @PrefixGameTestTemplate(false)
 public final class OtherModsGameTests {
-    private static final String CANNONS = "createbigcannons", POINT_BLANK = "pointblank";
+    private static final String CANNONS = "createbigcannons", POINT_BLANK = "pointblank", DIESEL = "createdieselgenerators";
 
     /** Point Blank counts its explosions by code of its own and sends no event. */
     @GameTest(template = "pad", batch = "point_blank", timeoutTicks = 4000)
@@ -75,6 +80,49 @@ public final class OtherModsGameTests {
     @GameTest(template = "pad", batch = "cannon_hit", timeoutTicks = 4000)
     public static void aCannonsShotThatStrikesIsNoCharge(GameTestHelper t) {
         with(t, CANNONS, false, (level, at) -> t.assertTrue(!Takeover.took(cannon("munitions.ImpactExplosion", level, at, 2)), "taken"));
+    }
+
+    /**
+     * Its fuel burns by a chain of its own: every explosion takes one block of fuel beside its middle and sets the next one off there. Taken or not, the chain
+     * goes the same way and stops at the same place: in the plain game too 22 explosions leave 4 of these 25 blocks, on stone and on dirt.
+     */
+    @GameTest(template = "pad", batch = "fuel_pool", timeoutTicks = 4000)
+    public static void aPoolOfFuelBurnsAsItsAuthorHasIt(GameTestHelper t) {
+        pool(t, 3000, 22, 4);
+    }
+
+    /** Its way over the pool depends on the sign of the coordinates: here the plain game's 25 explosions leave one block. */
+    @GameTest(template = "pad", batch = "fuel_pool_west", timeoutTicks = 4000)
+    public static void aPoolOfFuelInTheWestToo(GameTestHelper t) {
+        pool(t, -3000, 25, 1);
+    }
+
+    private static void pool(GameTestHelper t, int place, int explosions, int stays) {
+        if (!ModList.get().isLoaded(DIESEL)) {
+            t.succeed();
+            return;
+        }
+        ServerLevel level = t.getLevel();
+        Block fuel = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath(DIESEL, "gasoline"));
+        BlockPos o = new BlockPos(place, 100, place);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
+        int[] blasts = new int[1];
+        int before = Blasts.ALL.runs;
+        Consumer<ExplosionEvent.Detonate> count = e -> {
+            if (!OwnExplosions.is(e.getExplosion()) && e.getExplosion().center().distanceTo(o.getCenter()) < 20) blasts[0]++;
+        };
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(o), "the place is loading")).thenExecute(() -> {
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-6, -5, -6), o.offset(10, -1, 10))) level.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(0, -1, 0), o.offset(4, -1, 4))) level.setBlockAndUpdate(p, fuel.defaultBlockState());
+            NeoForge.EVENT_BUS.addListener(count);
+            level.explode(null, o.getX() + 2.5, o.getY(), o.getZ() + 2.5, 3, Level.ExplosionInteraction.MOB);
+        }).thenIdle(100).thenExecute(() -> {
+            NeoForge.EVENT_BUS.unregister(count);
+            int left = 0;
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(0, -1, 0), o.offset(4, -1, 4))) if (level.getFluidState(p).isSource()) left++;
+            t.assertTrue(Blasts.ALL.runs - before == blasts[0], "ours: " + (Blasts.ALL.runs - before) + " of " + blasts[0]);
+            t.assertTrue(blasts[0] == explosions && left == stays, blasts[0] + " explosions left " + left + " blocks of fuel");
+        }).thenSucceed();
     }
 
     private interface Goes {
