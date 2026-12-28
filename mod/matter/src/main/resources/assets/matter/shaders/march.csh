@@ -84,7 +84,7 @@ const float FULL = 3.;
 // presentation: in cells wider than this, m, and by the way from the eye, the dust round the cloud keeps the lumps it has in such ones. Cells grow for the whole view together, and every billow of a band of dust gave way to one
 // twice as wide within half a second. By one width everywhere the far dust was an even bristle.
 // Nor are they narrower by the eye, where cells are of a metre or two.
-const float ALIKE = 12., AFAR = .01, GATHERS = 3.;
+const float ALIKE = 12., AFAR = .01, GATHERS = 3., VEIL = .3;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over.
 const float SUNNY = .78, OPEN = .65, WITHIN = .7;
@@ -301,8 +301,6 @@ void main() {
             fl.w = mix(fl.w, max(e, min(fl.w, FULL / (size_ * (1. + .4 * smoothstep(7., 12., size_) * (1. - vast_))))), max(vast_, brown(a)));
             // presentation: thin dust by the eye gathers in its lumps, as much as before in all: spread evenly it was a smooth pale hump among billows
             fl.w = max(fl.w, min(GATHERS / size_, 5. * e) * dusty(a) * (1. - vast_) * (1. - smoothstep(150., 350., s)));
-            // presentation: far off, thin dust against a slope is an even veil: cut into lumps it lay on a dark hill as rags with hard edges
-            k *= 1. - brown(a) * smoothstep(300., 600., s) * (1. - smoothstep(2., 6., (end - s) / size_)) * (1. - smoothstep(1., 3., e * size_));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
             wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
@@ -329,6 +327,11 @@ void main() {
                 const float vast = 0.; vec3 to = SUN * cell * .18;
 #endif
                 float nz = billow(x0, wa, size_, foot(mid)), e0 = broken(e, fl.w, nz, got, k);
+#ifdef VAST
+                // presentation: far off a gap between the lumps of dust on a slope is never clear air, or it lay on a dark hill as rags with hard edges.
+                // The lumps stay: without them hills and trees stood printed in thick dust
+                e0 = max(e0, VEIL * e * brown(a) * smoothstep(300., 600., s) * (1. - vast_) * (1. - smoothstep(1., 5., (end - s) / size_)));
+#endif
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
                 nz = mix(nz, knobs, vast); heat = -nz;
