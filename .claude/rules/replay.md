@@ -49,8 +49,7 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
 - Video export draws frames without `RenderFrameEvent`: state reset only there keeps its pre-export value
   (`NukeLight.fresh` samples by game time). Export (`FlashbackReplay.exporting`, `Flashback.EXPORT_JOB` non-null) is not
   real-time, so frame-budget controls must not lower quality. The frame has the video's size
-  (`ExportJob` resizes it): `NukePass` targets, `SceneDepth`, shader `ScreenSize` use it (headless: `INCOMING_EXPORT`,
-  `client-runs` skill). Diagnostics: `incoming.dev.inbox` (`DevHands`) works in export.
+  (`ExportJob` resizes it): `NukePass` targets, `SceneDepth`, shader `ScreenSize` use it. Diagnostics: `incoming.dev.inbox` (`DevHands`) works in export.
 - A recording (Flashback or Replay Mod) holds only the recording client's server→client packets: nothing beyond its
   view, no server-only facts, FOV, screens or aim-down-sights. A camera past recorded chunks shows holes, so film paths
   stay over recorded ground; players'-eyes film moves the viewer on Flashback's server (`tools/replayscan`
