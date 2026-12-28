@@ -967,6 +967,294 @@
       "y": 0.0,
       "z": -0.56,
       "hash": "a0be0b76a252aee7"
+    },
+    "shahed_238_far.mob.hill.0": {
+      "end": "blast",
+      "tick": 560,
+      "x": -0.99,
+      "y": 0.45,
+      "z": -5.95,
+      "hash": "4e23bffff259dc6a"
+    },
+    "shahed_238_far.mob.none.0": {
+      "end": "blast",
+      "tick": 329,
+      "x": 14.93,
+      "y": 0.45,
+      "z": 3.52,
+      "hash": "b7a3b39fba59abf6"
+    },
+    "shahed_238_far.mob.quarry.0": {
+      "end": "blast",
+      "tick": 535,
+      "x": -12.04,
+      "y": 0.45,
+      "z": -9.5,
+      "hash": "222d206e881e7473"
+    },
+    "shahed_238_far.mob.retarget.0": {
+      "end": "blast",
+      "tick": 439,
+      "x": -11.43,
+      "y": 0.0,
+      "z": 315.75,
+      "hash": "56e363cb9e68f19e"
+    },
+    "shahed_238_far.mob.target_gone.0": {
+      "end": "blast",
+      "tick": 343,
+      "x": 2.97,
+      "y": 0.45,
+      "z": -4.27,
+      "hash": "8f5f7ad471a6147c"
+    },
+    "shahed_238_far.mob.teleport_far.0": {
+      "end": "blast",
+      "tick": 344,
+      "x": -3.49,
+      "y": 0.45,
+      "z": -5.45,
+      "hash": "9900fca95a3dd3f7"
+    },
+    "shahed_238_far.mob.teleport_near.0": {
+      "end": "blast",
+      "tick": 323,
+      "x": 242.05,
+      "y": 0.45,
+      "z": -169.25,
+      "hash": "b431c74089f64d76"
+    },
+    "shahed_238_far.player.none.0": {
+      "end": "blast",
+      "tick": 291,
+      "x": -12.05,
+      "y": 12.28,
+      "z": -32.25,
+      "hash": "fcb7ab3fbc3343b9"
+    },
+    "shahed_238_far.player.retarget.0": {
+      "end": "blast",
+      "tick": 275,
+      "x": -206.61,
+      "y": 0.0,
+      "z": -4.47,
+      "hash": "ce80affaa5318746"
+    },
+    "shahed_238_far.player.target_gone.0": {
+      "end": "blast",
+      "tick": 240,
+      "x": -6.3,
+      "y": 34.12,
+      "z": 56.54,
+      "hash": "871c3758364d7953"
+    },
+    "shahed_238_far.player.teleport_far.0": {
+      "end": "blast",
+      "tick": 503,
+      "x": -19.25,
+      "y": 14.48,
+      "z": -7.03,
+      "hash": "659d4d2bbcafba89"
+    },
+    "shahed_238_far.player.teleport_near.0": {
+      "end": "blast",
+      "tick": 230,
+      "x": -247.68,
+      "y": 35.75,
+      "z": -201.03,
+      "hash": "e457dd931a8fc50b"
+    },
+    "shahed_238_far.point.beside.0": {
+      "end": "blast",
+      "tick": 522,
+      "x": 7.36,
+      "y": 0.0,
+      "z": -125.21,
+      "hash": "26959a3a73c9d9e3"
+    },
+    "shahed_238_far.point.hill.0": {
+      "end": "blast",
+      "tick": 369,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "c6cf07a595bd77e1"
+    },
+    "shahed_238_far.point.none.0": {
+      "end": "blast",
+      "tick": 533,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "f8601c8afe964ea2"
+    },
+    "shahed_238_far.point.quarry.0": {
+      "end": "blast",
+      "tick": 295,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "edbe95a93946202f"
+    },
+    "shahed_238_far.point.retarget.0": {
+      "end": "blast",
+      "tick": 328,
+      "x": 83.05,
+      "y": 0.0,
+      "z": -81.68,
+      "hash": "90f2f2fc8b855c0f"
+    },
+    "shahed_238_far.point.waypoints.0": {
+      "end": "blast",
+      "tick": 894,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "c7be9a59005b3990"
+    },
+    "shahed_238_rail.mob.hill.0": {
+      "end": "blast",
+      "tick": 571,
+      "x": -1.48,
+      "y": 0.45,
+      "z": -1.85,
+      "hash": "0531665c440ee200"
+    },
+    "shahed_238_rail.mob.none.0": {
+      "end": "blast",
+      "tick": 597,
+      "x": 2.55,
+      "y": 0.45,
+      "z": -0.29,
+      "hash": "dce88645835023e3"
+    },
+    "shahed_238_rail.mob.quarry.0": {
+      "end": "blast",
+      "tick": 637,
+      "x": -3.25,
+      "y": 0.45,
+      "z": -10.48,
+      "hash": "597e9f662c9f8d9e"
+    },
+    "shahed_238_rail.mob.retarget.0": {
+      "end": "blast",
+      "tick": 624,
+      "x": 120.31,
+      "y": 0.0,
+      "z": 113.92,
+      "hash": "fd52c4f05cfd98fb"
+    },
+    "shahed_238_rail.mob.target_gone.0": {
+      "end": "blast",
+      "tick": 562,
+      "x": 0.0,
+      "y": 0.45,
+      "z": 3.74,
+      "hash": "6faf255e6fbc185e"
+    },
+    "shahed_238_rail.mob.teleport_far.0": {
+      "end": "blast",
+      "tick": 678,
+      "x": -2.79,
+      "y": 0.45,
+      "z": -4.12,
+      "hash": "8da6c56c6bdcde79"
+    },
+    "shahed_238_rail.mob.teleport_near.0": {
+      "end": "blast",
+      "tick": 591,
+      "x": -166.47,
+      "y": 0.45,
+      "z": 251.47,
+      "hash": "91ffe4d93e24ca31"
+    },
+    "shahed_238_rail.player.none.0": {
+      "end": "blast",
+      "tick": 738,
+      "x": 17.86,
+      "y": 27.4,
+      "z": 16.11,
+      "hash": "e324440efd0e0e30"
+    },
+    "shahed_238_rail.player.retarget.0": {
+      "end": "blast",
+      "tick": 559,
+      "x": -373.55,
+      "y": 0.0,
+      "z": -39.67,
+      "hash": "c947c0971f27c8e7"
+    },
+    "shahed_238_rail.player.target_gone.0": {
+      "end": "blast",
+      "tick": 589,
+      "x": 16.04,
+      "y": 26.14,
+      "z": 12.11,
+      "hash": "9b5c966dcfe04c7f"
+    },
+    "shahed_238_rail.player.teleport_far.0": {
+      "end": "blast",
+      "tick": 606,
+      "x": -49.45,
+      "y": 33.95,
+      "z": -24.31,
+      "hash": "c81ff9999b0431bb"
+    },
+    "shahed_238_rail.player.teleport_near.0": {
+      "end": "blast",
+      "tick": 530,
+      "x": 150.03,
+      "y": 21.56,
+      "z": -244.86,
+      "hash": "7f1d67a61015af4c"
+    },
+    "shahed_238_rail.point.beside.0": {
+      "end": "blast",
+      "tick": 777,
+      "x": 48.85,
+      "y": 0.0,
+      "z": -116.07,
+      "hash": "60db43bf19416352"
+    },
+    "shahed_238_rail.point.hill.0": {
+      "end": "blast",
+      "tick": 575,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "dd3798f957126e12"
+    },
+    "shahed_238_rail.point.none.0": {
+      "end": "blast",
+      "tick": 547,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "ce108281af53cd6b"
+    },
+    "shahed_238_rail.point.quarry.0": {
+      "end": "blast",
+      "tick": 578,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "55ba67299fd8c90b"
+    },
+    "shahed_238_rail.point.retarget.0": {
+      "end": "blast",
+      "tick": 582,
+      "x": -154.54,
+      "y": 0.0,
+      "z": 349.9,
+      "hash": "76f27de92cd1d968"
+    },
+    "shahed_238_rail.point.waypoints.0": {
+      "end": "blast",
+      "tick": 632,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "hash": "76a9079b7b01defe"
     }
   }
 }
