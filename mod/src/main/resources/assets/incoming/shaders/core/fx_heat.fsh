@@ -29,7 +29,7 @@
 //   three uniform glowing axial segments (core, flame, tail to Draper point): direct light is exact segment integral
 //   above a face (heatSegment); scattered/reflected light as a sphere at each part's center.
 // - Shadows: blocks occlude direct light — world point to source ray through the block window around the eye
-//   (heatBlocked, HeatPass.blocked; window — Solids): occluder known exactly, on-screen or not. No shadows beyond window.
+//   (fx_heat_shadow, HeatPass.blocked; window — Solids): occluder known exactly, on-screen or not. No shadows beyond window.
 
 // frame copy (linear sampling) and world distance behind pixel
 uniform sampler2D Sampler0;

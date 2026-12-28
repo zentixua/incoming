@@ -6,6 +6,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -127,6 +128,8 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(MapScreen::heard);
         NeoForge.EVENT_BUS.addListener(BossBars::onBar);
         NeoForge.EVENT_BUS.addListener(IncomingClient::hideLayers);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, IncomingClient::liftMessage);
+        NeoForge.EVENT_BUS.addListener(IncomingClient::messageDrawn);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.hud.StyleHint::command);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
@@ -332,6 +335,17 @@ public final class IncomingClient {
     /** Binoculars have their own crosshair and weapons in place of the hotbar. */
     private static void hideLayers(RenderGuiLayerEvent.Pre e) {
         if (Designator.covers(e.getName()) || ProjectileCamera.isActive() && BODY.contains(e.getName())) e.setCanceled(true);
+    }
+
+    /** The line over the hotbar while its layer is drawn: moved off the binoculars' own words. Last, so that a layer another mod cancels is not moved. */
+    private static void liftMessage(RenderGuiLayerEvent.Pre e) {
+        if (!e.getName().equals(VanillaGuiLayers.OVERLAY_MESSAGE)) return;
+        e.getGuiGraphics().pose().pushPose();
+        e.getGuiGraphics().pose().translate(0, -Designator.messageLift(), 0);
+    }
+
+    private static void messageDrawn(RenderGuiLayerEvent.Post e) {
+        if (e.getName().equals(VanillaGuiLayers.OVERLAY_MESSAGE)) e.getGuiGraphics().pose().popPose();
     }
 
     /**

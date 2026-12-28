@@ -10,8 +10,6 @@ import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.gametest.PackExamples;
 import ua.zentix.incoming.nuclear.world.BlockResponse;
 import ua.zentix.incoming.strike.WeaponSpec;
-import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.BreachModel;
 import ua.zentix.incoming.warhead.Penetration;
 
 import java.nio.file.Files;
@@ -26,8 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The guide's datapack examples for pack makers ({@code docs/guide/packs.md}, {@code docs/guide/ru/packs.md}) are
  * the files {@code PackExampleGameTests} loads into the game ({@link PackExamples}), and the numbers the guide gives for
  * the reinforced-concrete example are the laws' and appear in both pages: the B-2 bomb's path (Young, a full metre per
- * block) and the breach radius of each warhead's charge in reinforced concrete (FM 5-250), against walls of whole blocks;
- * and the pressure that strips plants.
+ * block), and the pressure that strips plants. What a charge blows through is the destruction library's, by a block's material in
+ * {@code zentix_effects:facts}, which this example does not name: {@code OpeningTest} and {@code BreachGameTests} hold it.
  */
 class PackDocsTest {
     private static final List<Path> PAGES = List.of(Path.of("../docs/guide/packs.md"), Path.of("../docs/guide/ru/packs.md"));
@@ -61,20 +59,11 @@ class PackDocsTest {
         Penetration.Body mop = BunkerBusterEntity.body();
         long game = Math.round(Penetration.depth(mop, 0.84, GAME_IMPACT));
         long real = Math.round(Penetration.depth(mop, 0.84, WeaponSpec.BUNKER.payload().article().impact().speed()));
-        // walls of whole blocks each charge blows through: the largest whole number below its breach radius
-        Map<WeaponType, Integer> walls = new java.util.EnumMap<>(WeaponType.class);
-        for (WeaponType w : List.of(WeaponType.MISSILE, WeaponType.DRONE, WeaponType.ROCKET, WeaponType.LOITER)) {
-            walls.put(w, (int) Math.ceil(BreachModel.Material.REINFORCED.radius(w.spec().charge(), BreachModel.UNTAMPED)) - 1);
-        }
-        assertEquals(List.of(2, 1, 0, 0), List.of(walls.get(WeaponType.MISSILE), walls.get(WeaponType.DRONE),
-                walls.get(WeaponType.ROCKET), walls.get(WeaponType.LOITER)), "the guide's sentence names missile, Shahed, Grad and Lancet so");
         String en = flat(PAGES.get(0)), ru = flat(PAGES.get(1));
-        for (String s : List.of("goes about " + game + " blocks into this concrete", "(about " + real + " with real ones",
-                "through a wall of up to " + walls.get(WeaponType.MISSILE) + " blocks of it", "a Shahed-136's through " + walls.get(WeaponType.DRONE) + " block")) {
+        for (String s : List.of("goes about " + game + " blocks into this concrete", "(about " + real + " with real ones")) {
             assertTrue(en.contains(s), "packs.md lacks \"" + s + "\"");
         }
-        for (String s : List.of("примерно на " + game + " блока при игровых", "(примерно на " + real + " при настоящих",
-                "стену до " + walls.get(WeaponType.MISSILE) + " блоков", "«Шахеда-136» — в " + walls.get(WeaponType.DRONE) + " блок")) {
+        for (String s : List.of("примерно на " + game + " блока при игровых", "(примерно на " + real + " при настоящих")) {
             assertTrue(ru.contains(s), "ru/packs.md lacks \"" + s + "\"");
         }
         // against the threshold the game reads

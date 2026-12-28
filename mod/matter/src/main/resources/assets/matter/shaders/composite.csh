@@ -27,6 +27,7 @@ uniform int SHINES; uniform ivec4 PARTS;                     // those four are g
 #include face
 #include front
 #include shown
+#include alike
 uniform vec3 EYE, SUN; uniform mat4 RAYS; uniform vec4 PIX;
 // The shadow's squares of the two solutions the time shown lies between, four each; SHARE: of each
 uniform vec4 AT[8]; uniform float ON[8], AHEAD[8]; uniform vec3 SU[2], SV[2]; uniform vec2 SHARE; uniform float SUNSHARE; uniform vec3 FOG; uniform ivec3 MODE;                   // glass given, frame given, clouds given
@@ -138,11 +139,20 @@ void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, first = ivec2(gl_WorkGroupID.xy) * 8 + FROM; bool beyond = any(greaterThanEqual(vec2(q), PIX.xy)); q = min(q, ivec2(PIX.xy) - 1);      // a group goes on together: gather
     ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
     vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(q >> 1) & NEAR) != 0u; if (matter) c = vec4(0);
-    if (matter) for (int k = 0; k < 4; k++) {
-        ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), n - 1); vec2 a = texelFetch(AUX, p, 0).zx, g = mix(1. - f, f, vec2(o));
-        // another surface behind matters only as far as the matter reaches it
-        float far_ = abs(a.y - e) / (.04 * e + .3); vec4 v = texelFetch(PIC, p, 0);
-        float w = (g.x * g.y + 1e-4) / (1. + pow(far_, 4.) * max(smoothstep(.35, .9, a.x / min(a.y, e)), a.y < e ? smoothstep(.03, .2, v.a) : 0.)); c += w * v; s += w;
+    if (matter) {
+        // Another surface behind matters only as far as the matter reaches it (`off`), and not where the matter hides both: then the half pixel counts as the one whose surface is nearest to this pixel's
+        vec4 v[4]; vec2 a[4]; float off[4]; int own = 0;
+        for (int k = 0; k < 4; k++) {
+            ivec2 p = clamp(ivec2(b) + ivec2(k & 1, k >> 1), ivec2(0), n - 1); a[k] = texelFetch(AUX, p, 0).zx; v[k] = texelFetch(PIC, p, 0);
+            float far_ = abs(a[k].y - e) / (.04 * e + .3); off[k] = pow(far_, 4.) * max(smoothstep(.35, .9, a[k].x / min(a[k].y, e)), a[k].y < e ? smoothstep(.03, .2, v[k].a) : 0.);
+            if (abs(a[k].y - e) < abs(a[own].y - e)) own = k;
+        }
+        for (int k = 0; k < 4; k++) {
+            vec2 g = mix(1. - f, f, vec2(k & 1, k >> 1)); float w = 1. / (1. + off[k]);
+            // faded, or the sky behind a chip in dark smoke drew its outline
+            if (hidden(a[k], v[k].a, a[own], v[own].a)) w = mix(max(w, 1. / (1. + off[own])), w, smoothstep(.02, .06, pastEnd(a[k], v[k].a, a[own], v[own].a)));
+            w *= g.x * g.y + 1e-4; c += w * v[k]; s += w;
+        }
     }
     if (matter) c /= s;
     vec4 flame[2] = vec4[2](vec4(0), vec4(0)), flameAt = vec4(0); if (SHINES == 1) { flame[0] = texelFetch(FLAME, q, 0); flame[1] = imageLoad(FLAME2, q); flameAt = texelFetch(FLAMEAT, q, 0); }

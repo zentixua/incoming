@@ -316,7 +316,7 @@ public final class NukeFlash {
         if (eyes(viewer)) {
             // permanent retinal burns are an injury: survival only, as the server gives them (a burnt survivor in creative
             // sees none)
-            if (!scars.isEmpty() && !viewer.isCreative()) scars(g, w, h);
+            if (!scars.isEmpty() && !viewer.isCreative()) scars(g, w, h, IncomingConfig.CLIENT.flash.get().floatValue());
             veil(g, partial, w, h);
         }
         if (afterLeft > 0) afterimage(g, partial, w, h);
@@ -495,7 +495,8 @@ public final class NukeFlash {
      * the retina: spyglass and sprinting do not move them). Near gaze center the spot is noticeable; to the side the brain mostly fills it in
      * (§12.85: off-center burns usually go unnoticed), so it is fainter.
      */
-    private static void scars(GuiGraphics g, int w, int h) {
+    private static void scars(GuiGraphics g, int w, int h, float shown) {
+        if (shown <= 0) return;
         Minecraft mc = Minecraft.getInstance();
         double sy = 0.5 / Math.tan(Math.toRadians(mc.options.fov().get()) / 2), sx = sy * h / Math.max(1, w);
         Matrix4f m = g.pose().last().pose();
@@ -508,12 +509,17 @@ public final class NukeFlash {
             float x = (float) ((0.5 + s.x() * sx) * w), y = (float) ((0.5 - s.y() * sy) * h), r = (float) Math.max(2, s.r() * sy * h);
             // 20° off-axis — three times fainter than at the center
             double off = Math.toDegrees(Math.atan(Math.hypot(s.x(), s.y())));
-            float a = (float) (0.85 / (1 + Math.pow(off / 14, 2)));
+            float a = scarOpacity(off, shown);
             any |= disc(b, m, x, y, r, a, w, h);
         }
         if (any) BufferUploader.drawWithShader(b.buildOrThrow());
         else b.build();
         RenderSystem.disableBlend();
+    }
+
+    /** Opacity of a blind spot {@code off}° from the middle; {@code shown}: the player's Flash brightness, which fades it as all the flash does to the eyes. */
+    static float scarOpacity(double off, float shown) {
+        return (float) (0.85 / (1 + Math.pow(off / 14, 2))) * shown;
     }
 
     /** Dark circle of radius r with an extra half-radius fade to transparent; not drawn off screen. */
