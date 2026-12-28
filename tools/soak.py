@@ -135,7 +135,7 @@ class Soak:
         subprocess.check_call([sys.executable, str(ROOT / "tools/rig_config.py"), str(SERVER)])
         gradle = ["./gradlew", "--no-daemon", "--console=plain", "-q", "rigLaunch"]
         subprocess.check_call(gradle + ["-PrigRun=runServer", "-PserverDir=run/soak/server", "-PrigOut=soak-server"], cwd=MOD)
-        env = dict(os.environ, INCOMING_SCENARIO="soak", INCOMING_MP_PORT=str(self.port), INCOMING_CLIENT_HEAP="1200m", INCOMING_SIZE="320x240")
+        env = dict(os.environ, INCOMING_SCENARIO="soak", INCOMING_MP_PORT=str(self.port), INCOMING_CLIENT_HEAP="1200m", INCOMING_MATTER_BRICKS="64", INCOMING_SIZE="320x240")
         for name in self.names:
             subprocess.check_call(gradle + ["-PrigRun=runClientScenario", f"-PscenarioDir=run/soak/{name}", f"-PscenarioUser={name}", f"-PrigOut=soak-{name}"], cwd=MOD, env=env)
 
@@ -156,7 +156,7 @@ class Soak:
             self.rcon("gamerule " + rule)
 
     def start_clients(self):
-        env = dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1", PIPEWIRE_REMOTE="none", PULSE_SERVER="none", INCOMING_MATTER_BRICKS="64", MALLOC_ARENA_MAX="2")
+        env = dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1", PIPEWIRE_REMOTE="none", PULSE_SERVER="none", MALLOC_ARENA_MAX="2")
         for name in self.names:
             d = RUN / name
             d.mkdir(parents=True, exist_ok=True)
@@ -399,7 +399,7 @@ def table(d):
         r = json.loads(line)
         p = r["play"] or r["rest"]
         print(f"| {r['hour']} | {r['at']} | {r['fired']} | {r['heap_mb']} | {r['ours_kb']} | {r['threads']} | {r['chunks']} | {r['tickets']} | {r['entities']} | {p['avg']} / {p['p95']} / {p['worst']} "
-              f"| {r['data_kb']} | {r['world_mb']} | {r["sent_kbs"] or ""} |")
+              f"| {r['data_kb']} | {r['world_mb']} | {r['sent_kbs'] or ''} |")
 
 
 def main():
