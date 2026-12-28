@@ -27,12 +27,8 @@ public final class FlightList {
     /** @param seconds to the first one's arrival (to lift-off for an ICBM on the ground), NaN: not shown. @param progress share of the way behind each, 0..1 */
     public record Kind(WeaponType weapon, Component name, double seconds, double[] progress) {
         static Kind of(WeaponType weapon, int count, double seconds, double[] progress) {
-            return new Kind(weapon, count > 1 ? Component.translatable("incoming.map.flights", brief(weapon), count) : brief(weapon), seconds, progress);
+            return new Kind(weapon, count > 1 ? Component.translatable("incoming.map.flights", weapon.displayName(), count) : weapon.displayName(), seconds, progress);
         }
-    }
-
-    private static Component brief(WeaponType weapon) {
-        return weapon == WeaponType.MISSILE ? Component.translatable("incoming.map.flights.missile") : weapon.displayName();
     }
 
     /** One round alone: which of its kind it is. */
@@ -43,7 +39,7 @@ public final class FlightList {
             all++;
             if (o.number < f.number) number++;
         }
-        Component name = all > 1 ? Component.translatable("incoming.map.flights", brief(f.weapon()), Component.translatable("incoming.map.count", number, all)) : brief(f.weapon());
+        Component name = all > 1 ? Component.translatable("incoming.map.flights", f.weapon().displayName(), Component.translatable("incoming.map.count", number, all)) : f.weapon().displayName();
         return new Kind(f.weapon(), name, Double.NaN, new double[]{f.progress(partial)});
     }
 
