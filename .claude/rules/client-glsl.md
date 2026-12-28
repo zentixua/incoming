@@ -13,8 +13,6 @@ inside Veil's jar inside Sable's). Failures show only in game, never in AMD's co
 - A `?:` nested in an expression loses its parentheses: `a * (c ? x : y)` prints as `a * c ? x : y` and silently
   computes something else (neighbour weights stopped being bilinear). Use `?:` only as a
   whole right-hand side, a return value or a call argument; inside an expression use `if` or `mix`.
-- `clamp` and `mix` take one type: `clamp(f, 0, 1.0)` with an int among floats passes Mesa (the cloud) and fails to compile
-  on NVIDIA. Write every literal as a float.
 - `smooth` is a reserved word: a variable so named fails the program in game.
 - A `#` in a comment ("review #441") is a node label; with a label, printing hashes each function and a value-less
   `return;` hashes to an NPE (`GlslReturnNode.hashCode`). A function prototype fails the same way (`this.body` null):
@@ -28,3 +26,5 @@ inside Veil's jar inside Sable's). Failures show only in game, never in AMD's co
   texture or zero.
 - `ShaderSourceTest` checks the rules above and `veilPrintsEveryProgram` runs every program through
   `GlslParser.parse(…).toSourceString()` (glsl-processor is in the tests): do the same to see what a shader became.
+- Write float literals in `clamp` and `mix`: the language allows an int there, and Mesa (the cloud) takes `clamp(f, 0, 1.0)`,
+  but NVIDIA refused it. No test catches this.
