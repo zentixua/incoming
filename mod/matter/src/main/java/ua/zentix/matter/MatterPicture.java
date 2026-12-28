@@ -23,6 +23,7 @@ import java.util.List;
  */
 public final class MatterPicture {
     /** Nodes of a brick's side in the light volumes, with the apron. */
+    private static final float SOFT = .6f;
     static final int NODES = 10; private static final int NOISE = 128, SHADOW = 384, NEAR = 3, FRONT_SLICES = 37, FRONT_STEP = 8;
     /** How far from the dust of a great burst its haze lies on things, m ({@code composite.csh}). */
     private static final float HAZY = 100;
@@ -444,6 +445,8 @@ public final class MatterPicture {
         }
         float[] s = at(skins[1], skins[0], 1 - share, 8);
         for (int i = 0; i < 3; i++) { int k = 8 * i; q.f4("SKIN[" + i + "]", s[k], s[k + 1], s[k + 2], s[k + 3]); q.f4("HUE[" + i + "]", s[k + 4], s[k + 5], s[k + 6], s[k + 7]); }
+        // presentation: once the lowest one's fire is out its cap has great lobes (EASED in detail.glsl), and they take light by SOFT of the small knobs' slope, or its face was a hide of two colours
+        float eased = Math.clamp(2 - s[7], 0, 1); q.f("eased", eased); q.f("SOFTER", 1 - (1 - SOFT) * eased);
     }
 
     private void hot(MatterGl.Program q) {
