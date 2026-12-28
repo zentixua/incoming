@@ -309,7 +309,10 @@ public final class FxLayer {
         if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
         lastQuads = QUADS.size();
         if (QUADS.size() == 0 && nuke == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
-            if (!FxViews.secondary()) SeeThrough.drew(false);
+            if (!FxViews.secondary()) {
+                SeeThrough.drew(false);
+                SceneDepth.quiet();
+            }
             // the quiet world before the first strike: nothing of the layer is measured in this frame
             ua.zentix.incoming.client.fx.StrikeRehearsal.frame(level, view);
             return;

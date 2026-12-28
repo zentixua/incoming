@@ -112,7 +112,8 @@ vec3 balls(vec3 p, float tau) {
         if (r <= 0.0) continue;
         vec3 v = FxBalls[i].xyz - p;
         float d2 = max(dot(v, v), r * r), reach = BALL_REACH * r * BALL_REACH * r;
-        float near = 1.0 - 0.45 * (1.0 - exp(-0.5 * tau)) * (1.0 + dot(normalize(v), normalize(p)));
+        float near = 1.0;
+        if (tau > 0.0) near -= 0.45 * (1.0 - exp(-0.5 * tau)) * (1.0 + dot(v, p) / max(length(v) * length(p), 1e-4));
         vec3 add = near * FxBallLight[i].rgb * (r * r / d2) * (1.0 - smoothstep(0.25 * reach, reach, d2));
         sum += add / (1.0 + dot(add, LUMA) / max(FxBallLight[i].w, 1e-4));
     }

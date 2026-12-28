@@ -14,7 +14,7 @@ package ua.zentix.incoming.client.fx.layer;
  * {@link #BOIL}), L the noise length stepping ×{@link #STEP} from {@link #LENGTH} m with the trail's width ({@link #scale}): the
  * two fixed fields about its width cross-faded, so the pattern never slides along and its lumps are as long as they are wide,
  * about the trail's own width (eddies of the trail's size tear it; one length along with cells fixed per σ across drew a wide
- * trail as streaks); the axis wanders by {@link #WOBBLE} σ. g = max(0, 1 − shift + c·z) / M,
+ * trail as streaks); the axis wanders by {@link #WOBBLE} σ. g = max({@link #LEAST}, 1 − shift + c·z) / M,
  * z = (n − ½)/σ_n(p), c = {@link #CONTRAST} + {@link #CONTRAST_AGE}·s, shift {@link #SHIFT}·s for the trail's break-up s
  * ({@code TrailModel.torn}); M is the numerator's mean for a Gaussian z, and σ_n(p) is the noise's own spread at its place
  * ({@link #fbmSpread}: value noise is most varied on its lattice planes, so with one constant spread the clipping took up to a
@@ -39,6 +39,11 @@ public final class RibbonNoise {
     public static final double WOBBLE = 0.4;
     /** Clump contrast of a whole trail and its growth with break-up, and the threshold shift of a torn one. */
     public static final double CONTRAST = 0.35, CONTRAST_AGE = 1.25, SHIFT = 1.0;
+    /**
+     * Least clump of a whole trail, and how fast break-up takes it away. The noise falls 2.9 spreads low once in some hundred cells: with no least an ICBM's column of
+     * depth 11 had a clear hole there, a dark sharp-edged shape in the white. It adds under 0.3 % to the mean ({@link #mean} leaves it out).
+     */
+    public static final double LEAST = 0.25, LEAST_AGE = 8;
     /** Optical depth where the strip ends ({@link #edge}): below the 8-bit frame's step even in a clump. */
     public static final double EDGE_TAU = 0.004;
     /**
@@ -405,7 +410,7 @@ public final class RibbonNoise {
      */
     public static double clump(double z, double s, double kurtosis) {
         double c = CONTRAST + CONTRAST_AGE * s, mu = 1 - SHIFT * s;
-        return Math.max(0, mu + c * z) / mean(mu, c, kurtosis);
+        return Math.max(LEAST * Math.max(1 - LEAST_AGE * s, 0), mu + c * z) / mean(mu, c, kurtosis);
     }
 
     /**

@@ -65,8 +65,11 @@ public final class SceneDepth {
     private static int layerFbo = -1, layerDraw = -1, layerRead = -1;
     /** This frame looks through see-through surfaces. */
     private static boolean see, lodDrawn;
-    /** As {@link #lodDrawn}, of the last frame of the player's own eyes: a lens or a map drawn after it tells nothing of the far land. */
+    /** As {@link #lodDrawn}, of the player's own eyes ({@link #land}): a lens or a map drawn after them tells nothing of the far land. */
     private static boolean landDrawn;
+    /** Frames in a row that said otherwise than {@link #landDrawn}, and how many settle it: a single frame the other mod skips changes nothing. */
+    private static int landOther;
+    private static final int LAND_SETTLES = 10;
     /** 1×1 stand-in for {@code FxGlass} with nothing to read (a sampler on the frame being drawn is a feedback loop, on 0 incomplete). */
     private static int idle = -1;
     /** The other texture holds the frame before this one: the last two updates both succeeded at this size. */
@@ -134,7 +137,7 @@ public final class SceneDepth {
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         boolean lod = primary && LodDepth.current(LOD);
         lodDrawn = lod;
-        if (primary) landDrawn = lod;
+        if (primary) land(lod);
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
         RenderSystem.viewport(0, 0, width, height);
         int flames = OwnLight.after(w, h);
@@ -356,6 +359,19 @@ public final class SceneDepth {
     /** Whether this frame's scene depth holds an LOD mod's far ground ({@link LodDepth}). */
     public static boolean lod() {
         return lodDrawn;
+    }
+
+    private static void land(boolean lod) {
+        landOther = lod == landDrawn ? 0 : landOther + 1;
+        if (landOther >= LAND_SETTLES) {
+            landDrawn = lod;
+            landOther = 0;
+        }
+    }
+
+    /** A frame of the player's own eyes in which nothing asks for the depth ({@link #update} is not called): {@link #landBeyond} is known before the first strike. */
+    public static void quiet() {
+        land(LodDepth.current(LOD));
     }
 
     /** Whether another mod draws the land beyond the render distance. */
