@@ -305,6 +305,7 @@ public final class IncomingClient {
         Concussion.reset();
         Alerts.reset();
         ClientNuclear.rewound();
+        ua.zentix.incoming.client.nuclear.FrightPose.rewound();
         // conventional clouds and crater smoke at the new position's ages, from the last list read
         ClientStrikeClouds.rewound();
         ClientStall.reset();

@@ -81,6 +81,10 @@ public final class Frights {
         if (!arms && !(mob instanceof Animal) || mob.isSleeping()) return now;
         FrightGoal goal = arms ? goal(mob) : null;
         if (goal != null && goal.met(d)) return goal.runs();
+        if (goal != null && goal.busy()) {
+            goal.saw(d, Fright.of(mob.getUUID(), d.id()));
+            return goal.runs();
+        }
         // told next tick at best: a mob the pulse came to late flinches late, never from the middle
         Fright f = Fright.of(mob.getUUID(), d.id()).from((now - d.gameTime() + 1) / 20.0);
         mob.level().getData(ModAttachments.FRIGHTS).list.add(new Seen.One(mob, d.id(), (int) Math.round(f.start() * 20)));

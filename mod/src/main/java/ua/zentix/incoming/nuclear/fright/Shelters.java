@@ -64,7 +64,7 @@ public final class Shelters {
 
     private final Map<BlockPos, Room> rooms = new HashMap<>();
     /** Cells promised to someone, across rooms: two beds of one house make two rooms of the same cells. */
-    private final Set<BlockPos> taken = new HashSet<>();
+    private final Map<BlockPos, PathfinderMob> taken = new HashMap<>();
     private long tick = Long.MIN_VALUE, spent, worst;
 
     public static Shelters of(ServerLevel level) {
@@ -156,7 +156,7 @@ public final class Shelters {
             Path path = path(mob, cell);
             if (path == null || !path.canReach() || best != null && path.getNodeCount() >= best.path.getNodeCount()) return;
             if (best != null) leave(best.cell);
-            taken.add(cell);
+            taken.put(cell, mob);
             best = new Place(cell, path, rooms.get(at).doors);
         }
 
@@ -168,9 +168,20 @@ public final class Shelters {
         }
     }
 
+    /** A way anew for one already running or hiding, within the same share of a tick; {@code null}: none, ask {@link #admit} first. */
+    @Nullable
+    Path again(PathfinderMob mob, BlockPos cell) {
+        long t0 = System.nanoTime();
+        try {
+            return path(mob, cell);
+        } finally {
+            charge(t0);
+        }
+    }
+
     /** The way to a cell; a wandering trader sees 16 blocks far, too few to cross a village. */
     @Nullable
-    static Path path(PathfinderMob mob, BlockPos cell) {
+    private static Path path(PathfinderMob mob, BlockPos cell) {
         AttributeInstance sight = mob.getAttribute(Attributes.FOLLOW_RANGE);
         boolean lend = sight != null && sight.getValue() < REACH && !sight.hasModifier(FAR.id());
         if (lend) {
@@ -216,10 +227,12 @@ public final class Shelters {
             List<BlockPos> doors = new ArrayList<>();
             rooms.put(at, room = new Room(cells(level, at, doors), doors, now));
         }
+        // one who died, was unloaded or became a zombie has no goal left to give its cell back
+        taken.values().removeIf(m -> m.isRemoved() || !m.isAlive());
         int guests = 0;
-        for (BlockPos p : room.cells) if (taken.contains(p)) guests++;
+        for (BlockPos p : room.cells) if (taken.containsKey(p)) guests++;
         if (guests >= GUESTS) return null;
-        for (BlockPos p : room.cells) if (!taken.contains(p)) return p;
+        for (BlockPos p : room.cells) if (!taken.containsKey(p)) return p;
         return null;
     }
 

@@ -152,12 +152,37 @@ public final class FrightGameTests {
         h.startSequence()
                 .thenExecuteAfter(260, () -> {
                     IncomingConfig.SERVER.villagersTakeCover.set(was);
+                    // a busy server's pulse comes to a villager when its fright is long over: it does not begin again
+                    Frights.saw(d, all.getFirst(), h.getLevel().getGameTime());
+                    h.assertFalse(goal(all.getFirst()).covering(), "covers its eyes twice for one flash");
                     for (int i = 0; i < all.size(); i++) {
                         Incoming.LOG.info("GameTest fright off: villager {} is {} farther from the ball", i, String.format(Locale.ROOT, "%.1f", all.get(i).position().distanceTo(d.burst()) - start[i]));
                         h.assertTrue(all.get(i).position().distanceTo(d.burst()) > start[i] + 2, "did not flee");
                     }
                     clean(h, all);
                 })
+                .thenSucceed();
+    }
+
+    /** Six fill the house and are gone (killed, unloaded) while they hide: their places are free for the next six. */
+    @GameTest(template = "range", timeoutTicks = 1600, batch = "nuke_fright_again", skyAccess = true, manualOnly = true)
+    public static void theLostGiveTheirPlacesBack(GameTestHelper h) {
+        house(h);
+        List<Villager> all = new ArrayList<>();
+        Runnable flash = () -> {
+            all.clear();
+            for (int i = 0; i < 6; i++) all.add(villager(h, new BlockPos(24 + i % 2 * 4, 12, 26 + 3 * i)));
+            Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+            for (Villager v : all) NuclearWarhead.expose(h.getLevel(), d, v, null);
+        };
+        Runnable hidden = () -> {
+            for (Villager v : all) h.assertTrue(goal(v).hiding(), "not hidden: " + goal(v));
+        };
+        h.startSequence()
+                .thenExecute(flash).thenWaitUntil(hidden)
+                .thenExecute(() -> all.forEach(Mob::discard))
+                .thenExecute(flash).thenWaitUntil(hidden)
+                .thenExecute(() -> clean(h, all))
                 .thenSucceed();
     }
 

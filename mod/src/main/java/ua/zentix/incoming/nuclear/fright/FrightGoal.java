@@ -43,7 +43,7 @@ public final class FrightGoal extends Goal {
     /** Hidden this long after the wave passed, ticks: least, and what each adds by its own lot, so they come out one by one. */
     public static final int AFTER = 400, AFTER_SPREAD = 400;
     /** A search not finished when it is time to run is waited for this long; ticks to reach the room; ways tried. */
-    private static final int WAIT = 40, RUN = 600, TRIES = 3;
+    private static final int WAIT = 40, RUN = 600, TRIES = 5;
     /** How long one waits for another at a door, ticks. */
     private static final int GIVE_WAY = 12;
     /** The least time one the wave threw needs to get up, ticks; as much again by its number. By then the ruins of its house stand as they will. */
@@ -66,7 +66,7 @@ public final class FrightGoal extends Goal {
     @Nullable
     private BlockPos from;
     private long out, since, waits, up;
-    private int tries;
+    private int tries, last = -1;
     private float aside;
     private boolean blown;
 
@@ -78,7 +78,8 @@ public final class FrightGoal extends Goal {
 
     /** It saw the ball of {@code d}. A later flash begins the story anew unless it already hides. */
     void saw(Detonation d, Fright fright) {
-        if (this.d != null && beat != Beat.COVER) {
+        last = d.id();
+        if (busy()) {
             out = Math.max(out, comeOut(d));
             return;
         }
@@ -93,14 +94,19 @@ public final class FrightGoal extends Goal {
         place = null;
     }
 
-    /** Whether it already reacts to {@code d}. */
+    /** Whether it has already reacted to {@code d}: the pulse may come to it when the story is long over. */
     boolean met(Detonation d) {
-        return this.d != null && this.d.id() == d.id();
+        return last == d.id();
     }
 
     /** Game time at which it leaves its place. */
     long runs() {
-        return d == null ? now(mob) : d.gameTime() + (long) Math.ceil(fright.run() * 20);
+        return d == null ? now(mob) : Math.max(now(mob), d.gameTime() + (long) Math.ceil(fright.run() * 20));
+    }
+
+    /** Whether it already runs to a shelter or hides: a further flash only makes it stay longer. */
+    boolean busy() {
+        return d != null && (beat == Beat.RUN || beat == Beat.HIDE);
     }
 
     private long comeOut(Detonation d) {
@@ -210,23 +216,24 @@ public final class FrightGoal extends Goal {
     private void run(ServerLevel level, long now) {
         assert place != null;
         if (now - since > RUN) {
-            end();
+            over(now);
             return;
         }
         if (blown) {
             // thrown down by the wave: on its feet again it runs on to the house, if that still stands
-            if (now < up || !mob.onGround()) return;
+            if (now < up || !mob.onGround() || !Shelters.of(level).admit(now)) return;
             blown = false;
             if (Shelters.open(level, place.cell())) {
                 end();
                 return;
             }
             tries = 0;
-            go(Shelters.path(mob, place.cell()));
+            go(Shelters.of(level).again(mob, place.cell()));
             return;
         }
         if (mob.blockPosition().distManhattan(place.cell()) <= 1 && mob.getNavigation().isDone()) {
             beat = Beat.HIDE;
+            tries = 0;
             since = now;
             halt();
             Shelters.shut(level, mob, place.doors());
@@ -244,7 +251,7 @@ public final class FrightGoal extends Goal {
         }
         if (!mob.onGround() || !Shelters.of(level).admit(now)) return;
         if (++tries > TRIES) end();
-        else go(Shelters.path(mob, place.cell()));
+        else go(Shelters.of(level).again(mob, place.cell()));
     }
 
     /**
@@ -273,34 +280,42 @@ public final class FrightGoal extends Goal {
         assert place != null;
         if (now >= out) {
             MobPanic.calm(mob);
-            // a villager opens its door by itself, a wandering trader would stay in the house for ever
-            if (mob instanceof WanderingTrader && from != null) {
-                beat = Beat.LEAVE;
-                since = now;
-                if (mob.getPose() == Pose.CROUCHING) mob.setPose(Pose.STANDING);
-            } else {
-                end();
-            }
+            over(now);
             return;
         }
         if ((now + mob.getId()) % CHECK == 0) {
             // the roof is gone: nothing to stay for. A villager hurt by the wave under a roof that holds stays.
             if (Shelters.open(level, mob.blockPosition())) {
-                end();
+                over(now);
                 return;
             }
             Shelters.shut(level, mob, place.doors());
-            if (mob.getNavigation().isDone() && mob.blockPosition().distManhattan(place.cell()) > 2 && mob.onGround()
-                    && Shelters.of(level).admit(now)) go(Shelters.path(mob, place.cell()));
+            if (tries < TRIES && mob.getNavigation().isDone() && mob.blockPosition().distManhattan(place.cell()) > 2 && mob.onGround()
+                    && Shelters.of(level).admit(now)) {
+                tries++;
+                go(Shelters.of(level).again(mob, place.cell()));
+            }
         }
         if (mob.getNavigation().isDone()) lookAlong((float) Math.toDegrees(Math.atan2(-(mob.getX() - d.burst().x), mob.getZ() - d.burst().z)));
+    }
+
+    /** Nothing more to hide for or in. A villager opens its door by itself, a wandering trader would stay in the house for ever: it is led out. */
+    private void over(long now) {
+        if (!(mob instanceof WanderingTrader) || from == null) {
+            end();
+            return;
+        }
+        beat = Beat.LEAVE;
+        since = now;
+        blown = false;
+        if (mob.getPose() == Pose.CROUCHING) mob.setPose(Pose.STANDING);
     }
 
     /** Back to where it stood, through the doors. */
     private void leave(ServerLevel level, long now) {
         if (now - since > RUN || from == null || mob.blockPosition().distManhattan(from) <= 2) end();
         else if (!mob.getNavigation().isDone()) Shelters.open(level, mob);
-        else if ((now - since) % CHECK == 1 && mob.onGround()) mob.getNavigation().moveTo(Shelters.path(mob, from), 0.6);
+        else if ((now - since) % CHECK == 1 && mob.onGround()) mob.getNavigation().moveTo(Shelters.of(level).again(mob, from), 0.6);
     }
 
     private void go(net.minecraft.world.level.pathfinder.@Nullable Path path) {

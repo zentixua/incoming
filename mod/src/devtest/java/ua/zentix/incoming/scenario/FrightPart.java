@@ -30,6 +30,21 @@ public final class FrightPart implements SandboxPart {
     private static final String[] KINDS = {"wandering_trader", "witch", "villager", "piglin{IsImmuneToZombification:1b}", "vindicator", "cow", "zombie{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}"};
     private final Set<Integer> known = new HashSet<>();
 
+    private boolean listens;
+
+    /** Every voice of the scene to the log: whose, when, how far. */
+    private void listen(Sandbox box) {
+        if (listens) return;
+        listens = true;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.sound.PlaySoundSourceEvent e) -> {
+            var v = e.getSound();
+            if (!v.getSound().getLocation().getPath().startsWith("mob/")) return;
+            Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            ua.zentix.incoming.Incoming.LOG.info("SANDBOX voice at {} s: {} {} pitch {} at {} m", String.format(Locale.ROOT, "%.2f", box.age(0)), v.getLocation(), v.getSound().getLocation(),
+                    String.format(Locale.ROOT, "%.2f", v.getPitch()), Math.round(ear.distanceTo(new Vec3(v.getX(), v.getY(), v.getZ()))));
+        });
+    }
+
     @Override
     public String name() {
         return "fright";
@@ -49,6 +64,7 @@ public final class FrightPart implements SandboxPart {
 
     @Override
     public void run(Command c, Sandbox box) {
+        listen(box);
         String what = c.args().getFirst();
         double away = c.number(2, 2500);
         box.site(Sandbox.HOME.add(c.number(3, 1) * 1000, 0, 0));

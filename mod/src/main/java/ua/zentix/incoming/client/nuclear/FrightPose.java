@@ -16,6 +16,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
@@ -49,7 +50,10 @@ public final class FrightPose {
     private static final Int2ObjectMap<Told> TOLD = new Int2ObjectOpenHashMap<>();
     private static final Int2ObjectMap<Sat> SAT = new Int2ObjectOpenHashMap<>();
     private static final List<ModelPart> MOVED = new ArrayList<>();
-    private static final List<PartPose> BEFORE = new ArrayList<>();
+    private static final List<Kept> BEFORE = new ArrayList<>();
+
+    /** A part as it was; {@link PartPose} leaves out the scale and sets it to one. */
+    private record Kept(PartPose pose, float x, float y, float z) {}
 
     private FrightPose() {}
 
@@ -86,6 +90,11 @@ public final class FrightPose {
         FrightVoices.tick();
     }
 
+    /** A replay jumped: who sat since when belongs to the moment left. */
+    public static void rewound() {
+        SAT.clear();
+    }
+
     public static void reset() {
         TOLD.clear();
         SAT.clear();
@@ -113,7 +122,8 @@ public final class FrightPose {
             }
             return;
         }
-        float low = sits(e, partial);
+        // the server gives this pose to them alone; a player who sneaks has it too, and vanilla draws that
+        float low = e instanceof AbstractVillager ? sits(e, partial) : 0;
         if (up <= 0 && low <= 0) return;
         float shiver = 0, bow = 0, side = 1;
         if (a != null) {
@@ -228,13 +238,20 @@ public final class FrightPose {
     private static void move(ModelPart... parts) {
         for (ModelPart p : parts) {
             MOVED.add(p);
-            BEFORE.add(p.storePose());
+            BEFORE.add(new Kept(p.storePose(), p.xScale, p.yScale, p.zScale));
         }
     }
 
     private static void restore() {
         // backwards: a part moved twice ends as it was first
-        for (int i = MOVED.size() - 1; i >= 0; i--) MOVED.get(i).loadPose(BEFORE.get(i));
+        for (int i = MOVED.size() - 1; i >= 0; i--) {
+            ModelPart p = MOVED.get(i);
+            Kept k = BEFORE.get(i);
+            p.loadPose(k.pose);
+            p.xScale = k.x;
+            p.yScale = k.y;
+            p.zScale = k.z;
+        }
         MOVED.clear();
         BEFORE.clear();
     }
