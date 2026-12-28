@@ -90,6 +90,12 @@ public final class FrightPose {
             });
         }
         if (!SAT.isEmpty()) SAT.int2ObjectEntrySet().removeIf(e -> mc.level == null || mc.level.getEntity(e.getIntKey()) == null);
+        // what happens out of sight happens all the same: it is not played late when the camera turns there
+        if (mc.level != null && active()) for (int id : TOLD.keySet()) {
+            if (!(mc.level.getEntity(id) instanceof AbstractVillager v)) continue;
+            sits(v, 0);
+            strikes(v, v.tickCount);
+        }
         FrightVoices.tick();
     }
 

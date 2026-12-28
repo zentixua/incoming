@@ -92,7 +92,8 @@ final class FrightVoices {
             double far = mob.position().distanceTo(ear);
             if (far > HEARD) continue;
             Say say = due(mob, one.getValue().fright(), a, was, t);
-            if (say == null || say == Say.MURMUR && far > MURMUR_HEARD) continue;
+            // an animal has no word of ours, and takes nobody else's
+            if (say == null || event(mob, say) == null || say == Say.MURMUR && far > MURMUR_HEARD) continue;
             if (next == null || say.ordinal() < next.say.ordinal() || say == next.say && far < next.distance) next = new Due(mob, say, far);
         }
         if (next == null || VOICES.size() >= MOST || wait > 0 && next.say != Say.GASP) return;

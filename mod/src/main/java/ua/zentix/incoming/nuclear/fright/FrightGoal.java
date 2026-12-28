@@ -107,13 +107,14 @@ public final class FrightGoal extends Goal {
             out = Math.max(out, comeOut(d));
             return;
         }
+        long before = this.d == null ? 0 : out;
         this.d = d;
         this.fright = fright;
         beat = Beat.COVER;
         blown = bidden = pulled = heard = false;
         bell = null;
         led = inside;
-        out = comeOut(d);
+        out = Math.max(before, comeOut(d));
         aside = aside(d);
         if (search != null) search.drop();
         search = null;
@@ -542,7 +543,7 @@ public final class FrightGoal extends Goal {
         }
         beat = Beat.LEAVE;
         since = now;
-        looks = 0;
+        looks = next = 0;
         blown = false;
         if (mob.getPose() == Pose.CROUCHING) mob.setPose(Pose.STANDING);
     }
@@ -559,7 +560,10 @@ public final class FrightGoal extends Goal {
         }
         if (looks != 0 || now - since > RUN || from == null || mob.blockPosition().distManhattan(from) <= 2) end();
         else if (!mob.getNavigation().isDone()) Shelters.open(level, mob);
-        else if ((now - since) % CHECK == 1 && mob.onGround()) mob.getNavigation().moveTo(Shelters.of(level).again(mob, from), 0.6);
+        else if (now >= next && mob.onGround() && Shelters.of(level).admit(now)) {
+            next = now + CHECK;
+            mob.getNavigation().moveTo(Shelters.of(level).again(mob, from), 0.6);
+        }
     }
 
     /**
