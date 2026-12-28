@@ -64,6 +64,20 @@ class NukeLightGentleTest {
         }
     }
 
+    /** A trunk before the ball, or a far hill read late: the frame goes over to it, on screen by less than a tenth a frame, and gets there within a second. */
+    @Test void whatHidesTheBallIsNoBlink() {
+        for (double[] way : new double[][]{{1, 0}, {0.05, 1}, {0, 1}}) {
+            double shown = Math.max(way[0], NukeLight.LEAST);
+            for (int i = 0; i < 60; i++) {
+                double next = NukeLight.ease(shown, way[1], DT);
+                assertTrue(Math.abs(Math.log(next / shown)) / 2.2 < 0.1, shown + " to " + next);
+                shown = next;
+            }
+            assertEquals(Math.max(way[1], NukeLight.LEAST), shown, 1e-9);
+        }
+        assertEquals(0.3, NukeLight.ease(0.3, 1, 0), 1e-12, "a paused moment stands");
+    }
+
     /** Each ball has its own rise: a second burst is as slow as the first, and takes nothing from the first's ceiling. */
     @Test void aBallRisesByItsOwnAge() {
         NukeLight.setting = 0;

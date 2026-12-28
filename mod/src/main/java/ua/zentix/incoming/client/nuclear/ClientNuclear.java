@@ -144,6 +144,9 @@ public final class ClientNuclear {
             return clock.at(partialTick);
         }
 
+        /** Share of the ball's light the eye takes, eased ({@code NukeLight.ease}); below 0: not asked yet. */
+        double eyeShare = -1;
+
         /** Model seconds since detonation (world scale applied). */
         public double seconds(float partialTick) {
             return ticks(partialTick) / (20.0 * d.scale());
