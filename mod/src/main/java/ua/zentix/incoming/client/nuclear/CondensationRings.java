@@ -212,7 +212,7 @@ public final class CondensationRings {
     // ---------------------------------------------------------------- the picture ({@code rings.glsl})
 
     /** Texels of a row: its numbers, then its nodes. */
-    public static final int HEAD = 3, TEXELS = HEAD + NODES;
+    public static final int HEAD = 4, TEXELS = HEAD + NODES;
     private final double[] sigma = new double[NODES];
 
     /**
@@ -244,6 +244,7 @@ public final class CondensationRings {
         out[at + 8] = (float) Mth.frac(k * .754877 + d.id() * .37); out[at + 9] = (float) Mth.frac(k * .569840 + d.id() * .61);
         // patches of the noise outward: as large as the burst's own size makes its eddies, and no finer than its sheet is thick
         out[at + 10] = (float) (1 / d.blocks(Math.max(2600 * ys, 40 * half))); out[at + 11] = (float) (d.groundY() - eye.y);
+        out[at + 12] = (float) uneven(t); out[at + 13] = out[at + 14] = out[at + 15] = 0;
         int nodes = at + 4 * HEAD;
         if (l == null) {
             dome(m, out, nodes);
@@ -257,6 +258,12 @@ public final class CondensationRings {
         }
         return true;
     }
+
+    /**
+     * How far a ring has grown uneven round its circle {@code t} s after the burst, 0..1. Smooth and closed while young, as on the photograph of Dominic Yeso; then its long stretches
+     * part (est.), at the pace of the burst's size.
+     */
+    double uneven(double t) { return BlastWall.smooth(2.8, 5.2, t / ys); }
 
     /** (est.) A sheet sways up and down by so many of its half-thicknesses: seen from the side it is strokes, not a line. */
     private static final double SWAY = 1.1;

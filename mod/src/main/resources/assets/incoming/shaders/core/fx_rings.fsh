@@ -142,6 +142,7 @@ void main() {
         vec4 at = texelFetch(Sampler0, ivec2(0, row), 0);
         if (at.w < 0.5) continue;
         vec4 body = texelFetch(Sampler0, ivec2(1, row), 0), own = texelFetch(Sampler0, ivec2(2, row), 0);
+        float uneven = texelFetch(Sampler0, ivec2(3, row), 0).r;
         // depth and place of the mist beyond the axis of the burst and on this side of it
         vec2 tau = vec2(0.0), place = vec2(1.0);
         // past the drawn land the ground still hides what is under it
@@ -177,12 +178,17 @@ void main() {
                 for (int k = 0; k < RINGS_STEPS; k++) {
                     float t = s0 + (float(k) + 0.5) * stride;
                     vec2 p = dir.xz * t - at.xz;
-                    vec2 n = textureLod(Sampler2, ringNoise(p, own), lod).rg;
+                    vec2 spot = ringNoise(p, own);
+                    vec2 n = textureLod(Sampler2, spot, lod).rg;
+                    // the ring's long stretches: how dense, how far out its rim wavers, how soft it is there
+                    float a = (spot.x - own.x) * 6.2831853, dense = ringStretch(a, own.x), waver = ringStretch(a, own.y), soft = uneven * smoothstep(0.35, 0.75, ringStretch(a, own.x + own.y));
                     // the sheet's moisture is uneven, so its rim and its hollow are no circles
-                    vec2 node = ringNode(row, length(p) * ringBent(n.g) / body.z);
+                    float way = length(p) * (ringBent(n.g) + 0.12 * uneven * waver) / body.z;
+                    vec2 node = ringNode(row, way);
+                    node = mix(node, (node + ringNode(row, way * 1.1) + ringNode(row, way * 1.2)) / 3.0, soft);
                     if (node.r <= 0.0) continue;
                     float y = (dir.y * t - at.y - (n.g * 2.0 - 1.0) * body.y) / body.x;
-                    float mist = node.r * exp(-y * y) * ringTorn(n.r, node.g) * (0.5 + n.g) * stride;
+                    float mist = node.r * exp(-y * y) * ringTorn(mix(n.r, dense, 0.75 * uneven), node.g) * ringDense(dense, uneven) * (0.5 + n.g) * stride;
                     sum += mist;
                     mean += mist * t;
                 }

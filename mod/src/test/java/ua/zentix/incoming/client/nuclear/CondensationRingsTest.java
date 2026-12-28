@@ -223,6 +223,27 @@ class CondensationRingsTest {
         }
     }
 
+    /** Whole while young; later two or three dense stretches and thin ones round every ring, no two rings alike, without a seam and in no hurry. */
+    @Test
+    void unevenRoundItsCircleOnlyLater() throws IOException {
+        String s = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/rings.glsl"));
+        GlslFunction stretch = GlslFunction.parse(s, "ringStretch"), dense = GlslFunction.parse(s, "ringDense");
+        CondensationRings r = of(15, 500, 0, CLEAR);
+        assertEquals(0, r.uneven(2.5), 0); assertEquals(1, r.uneven(6), 0);
+        for (double t = 0; t < 8; t += .02) assertTrue(Math.abs(r.uneven(t + .02) - r.uneven(t)) < .02);
+        for (int k = 1; k <= 10; k++) {
+            double seed = k * .754877 % 1, low = 9, high = 0, turn = 2 * Math.PI, last = 0;
+            for (double a = 0; a < turn; a += .02) {
+                double d = dense.call(Map.of("stretch", stretch.call(Map.of("a", a, "seed", seed)), "uneven", 1.0));
+                assertEquals(1, dense.call(Map.of("stretch", .1, "uneven", 0.0)), 1e-9);
+                assertTrue(a == 0 || Math.abs(d - last) < .09, "long stretches, no tears");
+                low = Math.min(low, d); high = Math.max(high, d); last = d;
+            }
+            assertTrue(low < .5 && high > 1.1, "ring " + k + ": " + low + " to " + high);
+            assertEquals(stretch.call(Map.of("a", 0.0, "seed", seed)), stretch.call(Map.of("a", turn, "seed", seed)), 1e-6);
+        }
+    }
+
     /** The mist takes the sun at its own height: at a low sun that is several times the ground's. */
     @Test
     void theSunAtItsHeight() throws IOException {
