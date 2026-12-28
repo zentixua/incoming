@@ -30,7 +30,7 @@ float boxed(vec3 p, vec3 d, float most, out vec3 n) {
 }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID); if (any(greaterThanEqual(vec2(q), PIX.xy))) return;
-    if (PASS == 1) { vec4 m = texelFetch(M, q, 0); vec3 o = imageLoad(C, q).rgb * texelFetch(K, q, 0).r * m.a + m.rgb; if (EXPO == 0.) { imageStore(OUT_, q, vec4(shownLight(m.rgb, 1. - m.a) + pow(min(imageLoad(C, q).rgb, 1.), vec3(1. / 2.2)) * m.a * pow(texelFetch(K, q, 0).r, .4545454), 1)); return; }
+    if (PASS == 1) { vec4 m = texelFetch(M, q, 0); vec3 o = (imageLoad(C, q).rgb * pow(texelFetch(K, q, 0).r, 2.2) + pow(texelFetch(K, q, 0).gba, vec3(2.2))) * m.a + m.rgb; if (EXPO == 0.) { imageStore(OUT_, q, vec4(shownLight(m.rgb, 1. - m.a) + pow(min(imageLoad(C, q).rgb, 1.), vec3(1. / 2.2)) * m.a * texelFetch(K, q, 0).r + texelFetch(K, q, 0).gba * m.a, 1)); return; }
         o = 1. - exp(-o * EXPO); imageStore(OUT_, ivec2(q.x, q.y), vec4(pow(o, vec3(1. / 2.2)), 1)); return; }
     vec4 r = RAYS * vec4((vec2(q) + .5) / PIX.xy * 2. - 1., 1, 1); vec3 d = normalize(r.xyz / r.w), n = vec3(0, 1, 0); d += vec3(equal(d, vec3(0))) * 1e-6;
     vec3 inv = 1. / d, o = sky(d); float t = 0., e = 20000.; bool hit = false;

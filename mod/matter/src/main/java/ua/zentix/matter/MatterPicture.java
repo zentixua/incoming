@@ -24,6 +24,8 @@ import java.util.List;
 public final class MatterPicture {
     /** Nodes of a brick's side in the light volumes, with the apron. */
     static final int NODES = 10; private static final int NOISE = 128, SHADOW = 384, NEAR = 3, FRONT_SLICES = 37, FRONT_STEP = 8;
+    /** How far from the dust of a great burst its haze lies on things, m ({@code composite.csh}). */
+    private static final float HAZY = 100;
     /** Seconds in which broken matter in cells of a metre smooths once it is calm; in wider ones by the law of eddies longer (coords.csh). */
     public float calm = 14;
     /** Strength of the detail below the cell, 0..1. */
@@ -91,7 +93,7 @@ public final class MatterPicture {
             for (int i = 0; i < 2; i++) { past[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); pastAux[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); }
             wide = flat(GL30C.GL_RGBA16F, (halfW + 1) / 2 * 2, (halfH + 1) / 2 * 2); folds = flat(GL30C.GL_RG16F, (halfW + 1) / 2, (halfH + 1) / 2);
             parted = flat(GL30C.GL_RGBA16F, 3 * halfW, halfH);
-            picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
+            picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL11C.GL_RGBA8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
             front = MatterGl.volume(GL30C.GL_RGBA16F, frontW(), frontH(), FRONT_SLICES, true);
             int x = (halfW + 15) / 16, y = (halfH + 15) / 16, all = 0; for (int i = 0; i < 8; i++) all += (x + (1 << i) - 1 >> i) * (y + (1 << i) - 1 >> i);
             tiled[0] = x * y; tiled[1] = all; tiles = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 4L * (x * y + all), GL15C.GL_DYNAMIC_COPY); 
@@ -102,7 +104,7 @@ public final class MatterPicture {
         /** What the constructor takes, to be made ahead ({@link MatterGl#stock}): format, width, height, depth. */
         static int[][] textures(int width, int height) {
             int w = (width + 1) / 2, h = (height + 1) / 2, f = GL30C.GL_RGBA16F; int[] half = {f, w, h, 0}, full = {f, width, height, 0};
-            return new int[][]{half, half, half, half, half, half, {f, 3 * w, h, 0}, {f, (w + 1) / 2 * 2, (h + 1) / 2 * 2, 0}, {GL30C.GL_RG16F, (w + 1) / 2, (h + 1) / 2, 0}, full, full, {GL30C.GL_R8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
+            return new int[][]{half, half, half, half, half, half, {f, 3 * w, h, 0}, {f, (w + 1) / 2 * 2, (h + 1) / 2 * 2, 0}, {GL30C.GL_RG16F, (w + 1) / 2, (h + 1) / 2, 0}, full, full, {GL11C.GL_RGBA8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
         }
 
         int frontW() { return (halfW + FRONT_STEP - 1) / FRONT_STEP; }
@@ -235,7 +237,7 @@ public final class MatterPicture {
         MatterGl.run(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier();
         seen = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 2 * half(), GL15C.GL_DYNAMIC_COPY);
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
-        shadowMap = flat(GL30C.GL_RGBA16F, SHADOW, 2 * SHADOW * (NEAR + 1));
+        shadowMap = flat(GL30C.GL_RGBA16F, 2 * SHADOW, 2 * SHADOW * (NEAR + 1));
     }
 
     void constants() { for (MatterGl.Program q : marches) e.pictured(q); for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, shade, resolve, composite, halves, halfNodes, place, raise, tiles}) e.pictured(q); }
@@ -539,7 +541,7 @@ public final class MatterPicture {
             for (float[] a : new float[][]{su, sv}) { float c = a[0] * at[0] + a[1] * at[1] + a[2] * at[2], d = Math.round(c / step) * step - c; for (int i = 0; i < 3; i++) at[i] += a[i] * d; }
             ahead[s] = (float) (front - sun[0] * (double) at[0] - sun[1] * (double) at[1] - sun[2] * (double) at[2]); System.arraycopy(at, 0, squares, 4 * s, 4);
             shade.use(); pages(shade); GL20C.glUniform4fv(shade.at("AT"), at); GL20C.glUniform3fv(shade.at("SUN"), sun); GL20C.glUniform3fv(shade.at("SU"), su); GL20C.glUniform3fv(shade.at("SV"), sv);
-            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s);
+            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n == NEAR ? 1 : 0);
             MatterGl.read(2, looks); image(0, shadowMap, GL30C.GL_RGBA16F); MatterGl.run(SHADOW / 8, SHADOW / 8, 1);
         }
         MatterGl.barrier(); MatterGl.mark("shade");
@@ -691,14 +693,15 @@ public final class MatterPicture {
         if (o[2] > o[0] && o[3] > o[1]) MatterGl.run((o[2] - o[0] + 7) / 8, (o[3] - o[1] + 7) / 8, 1);
         MatterGl.barrier(); MatterGl.mark("resolve");
         composite.use(); half(composite, s); composite.f4("PIX", s.width, s.height, 0, 0); composite.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); composite.f("LOWER", e.great() ? 20 : 0); GL20C.glUniformMatrix4fv(composite.at("RAYS"), false, v.rays);
-        GL20C.glUniform4fv(composite.at("AT"), squares); GL20C.glUniform1fv(composite.at("ON"), on); GL20C.glUniform1fv(composite.at("AHEAD"), ahead); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), across); GL20C.glUniform3fv(composite.at("SV"), upward); GL20C.glUniform2f(composite.at("SHARE"), late == 1 ? 1 - share : share, late == 1 ? share : 1 - share); composite.f("SUNSHARE", sunShare); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
+        GL20C.glUniform4fv(composite.at("AT"), squares); GL20C.glUniform1fv(composite.at("ON"), on); GL20C.glUniform1fv(composite.at("AHEAD"), ahead); GL20C.glUniform3fv(composite.at("SUN"), sun); GL20C.glUniform3fv(composite.at("SU"), across); GL20C.glUniform3fv(composite.at("SV"), upward); GL20C.glUniform2f(composite.at("SHARE"), late == 1 ? 1 - share : share, late == 1 ? share : 1 - share); composite.f("SUNSHARE", sunShare); GL20C.glUniform3fv(composite.at("SUNC"), v.sunLight); GL20C.glUniform3fv(composite.at("SKYC"), v.skyLight); composite.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
         tex(0, distance); tex(1, s.past[is]); tex(2, s.pastAux[is]); tex(3, shadowMap); tex(4, behind.glass); tex(5, behind.near); tex(6, behind.world); MatterGl.read(7, s.front);
         Open open = behind.open; composite.f4("OPENAT", open == null ? 0 : open.x, open == null ? 0 : open.y, open == null ? 0 : open.z, open == null ? 0 : 1);
         if (open != null) { composite.f3("OPENWRAP", open.wx, open.wy, open.wz); composite.f("DAY", open.day); MatterGl.read(8, open.texture); }
-        composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(9, behind.among); tex(10, behind.shine == null ? 0 : behind.shine.light()); tex(11, behind.shine == null ? 0 : behind.shine.at()); composite.i("SHINES", behind.shine == null ? 0 : 1); seen(3, s.parted, GL30C.GL_RGBA16F); if (behind.shine != null) seen(4, behind.shine.further(), GL11C.GL_RGBA8); GL20C.glUniform4iv(composite.at("PARTS"), part); GL20C.glUniform2i(composite.at("HALF"), keep > 1 ? sparse / 2 : 0, v.frame & 3); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL30C.GL_R8);
+        composite.i("MatterFront", 7); GL20C.glUniform3i(composite.at("MODE"), behind.glass != 0 && behind.near != 0 ? 1 : 0, behind.world != 0 ? 1 : 0, behind.among != 0 ? 1 : 0); tex(9, behind.among); tex(10, behind.shine == null ? 0 : behind.shine.light()); tex(11, behind.shine == null ? 0 : behind.shine.at()); composite.i("SHINES", behind.shine == null ? 0 : 1); seen(3, s.parted, GL30C.GL_RGBA16F); if (behind.shine != null) seen(4, behind.shine.further(), GL11C.GL_RGBA8); GL20C.glUniform4iv(composite.at("PARTS"), part); GL20C.glUniform2i(composite.at("HALF"), keep > 1 ? sparse / 2 : 0, v.frame & 3); if (behind.among != 0) GL20C.glUniform4fv(composite.at("PLACES"), behind.places); image(2, s.others, GL30C.GL_RGBA16F); image(0, s.picture, GL30C.GL_RGBA16F); image(1, s.shadow, GL11C.GL_RGBA8);
         // only where matter or its shadow can be, and where the last frame left some
         int[] seen_ = {Math.max(2 * part[0] - 4, 0), Math.max(2 * part[1] - 4, 0), Math.min(2 * part[2] + 4, s.width), Math.min(2 * part[3] + 4, s.height)}; if (part[2] <= part[0] || part[3] <= part[1]) seen_ = new int[4];
         float way = squares[4 * NEAR + 3] <= 0 && squares[4 * (2 * NEAR + 1) + 3] <= 0 || sunShare <= 0 ? 0 : Math.min((box1[1] + SOLE) / Math.max(sun[1], .02f), e.reach());
+        float[] box0 = this.box0, box1 = this.box1; if (e.great()) { box0 = box0.clone(); box1 = box1.clone(); for (int i = 0; i < 3; i++) { box0[i] -= HAZY; box1[i] += HAZY; } }
         s.area = way > 0 ? both(seen_, area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, -sun[0] * way, -sun[1] * way, -sun[2] * way, s.width, s.height, 8)) : seen_;
         if (behind.world != 0) s.area = new int[]{0, 0, s.width, s.height};      // the finished frame is wanted whole
         int[] c = both(s.area, s.laid); s.laid = s.area;

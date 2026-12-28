@@ -71,6 +71,20 @@ def cloud(mark=None):
     return frame
 
 
+def standing(foot, scale=1.0, at=0):
+    """A lumpy round cap on a foot `foot` px wide at the bottom, before an even sky."""
+
+    def frame(k: float) -> np.ndarray:
+        y, x = np.mgrid[:H, :W]
+        x, y = (x - 240 - at) / scale, (y - H) / scale + H
+        inside = (np.hypot(x - 0, y - 100) < 60) | ((y > 100) & (abs(x) < foot / 2))
+        f = np.full((H, W, 3), (200, 160, 130), "u1")
+        soft = cv2.GaussianBlur(inside.astype("f4"), (0, 0), 1.5)[..., None]
+        return np.uint8(f * (1 - soft) + (CLOUD * 0.4 + 30)[..., None] * soft)
+
+    return frame
+
+
 class FingerprintTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -154,6 +168,17 @@ class FingerprintTest(unittest.TestCase):
         for mark, told in ((None, set()), ("cut", {"line"}), ("repeat", {"repeat"}), ("hole", {"hole"})):
             found = self.run_tool(self.write("cloud", scene=cloud(mark)), "--empty", "0.1")["by itself"]
             self.assertEqual(told, {w["what"] for w in found} & {"line", "repeat", "hole"}, mark)
+
+    def test_a_wide_foot_is_told_as_form(self):
+        ref = self.write("ref", scene=standing(40))
+        body = ("--body", "0,0,1,1", "--ref", ref, "--ref-at", "1", "--ref-body", "0,0,1,1")
+        w = self.run_tool(self.write("pear", scene=standing(100)), *body)["form ref"][0]
+        self.assertEqual(("wider", [70, 100]), (w["what"], w["box"]))
+        found = self.run_tool(self.write("moved", scene=standing(40, 0.8, 50)), *body)["form ref"]
+        self.assertLess(sum(w["weight"] for w in found), 2, found)
+        self.assertTrue((self.dir / "out" / "form.jpg").exists())
+        even = self.write("even", scene=lambda k: np.full((H, W, 3), (200, 160, 130), "u1"))
+        self.assertEqual("no body", self.run_tool(even, *body)["form ref"][0]["what"])
 
     def test_frames_in_a_directory_and_a_short_clip(self):
         d = self.dir / "take"

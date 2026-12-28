@@ -2028,7 +2028,7 @@ public final class RuinBackgroundGameTests {
     }
 
     /** tick is no shorter than 50 ms, as in the game: {@code tickAt} - when the last such tick ended. */
-    static void gamePace(long[] tickAt) {
+    public static void gamePace(long[] tickAt) {
         long deadline = tickAt[0] + 50_000_000L, left;
         while ((left = deadline - System.nanoTime()) > 0) java.util.concurrent.locks.LockSupport.parkNanos(left);
         tickAt[0] = System.nanoTime();
