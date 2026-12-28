@@ -127,7 +127,7 @@ class MushroomTest {
 
     @Test
     void skinIsDarkWhileTheCapIsABallAndPaleOnceItHasRolledUp() {
-        var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 1;
+        var cap = Mushroom.cap(15, 160, false, 1, 1, 4, 0); float was = 2; // 2 while the fire shows, 1 once it is out, 0 when paled
         for (double t = 1; t <= 60; t += .5) {
             float[] skin = Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 160, false), 15, false, cap.apply(t), false);
             assertEquals(cap.apply(t).radius(), skin[3], .4 * skin[3], "no wider than the cap, or the smoke beside it is burnt too"); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
