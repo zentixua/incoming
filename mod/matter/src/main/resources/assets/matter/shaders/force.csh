@@ -26,11 +26,12 @@ const int LOBES = 16; const float LOBED = .12;       // over the ball, none on i
 // UNEVEN: one lobe stands out by so much more than another, or both sides of the cloud were alike; BULGES: a lobe goes out, and a crease in, at this share of the speed the cloud rises at: smoke slides over
 // a lobed ball in the time it needs to rise by its radius, and with the ring's own wind alone it did not take the shape. None under it: they filled the neck.
 const float UNEVEN = .4, BULGES = .2;
-// DRAWS: a cloud that rises takes in air from behind (Turner 1957): under it the air goes to its axis, at about this share of the speed it rises at, and along the axis up into it. What comes in goes up, all of it (drawn: x how much comes in at
-// a height, of the cloud's half height from its middle, y what has come in below that): when more came in than went up the rest fell, struck the ground at 80 m/s and swept the dust of the foot into two mounds beside the stem (est.).
-const float DRAWS = .4;
-vec2 drawn(float y) {
-    float a = clamp(y + 1.7, 0., .5), b = clamp(y + 1.2, 0., .4), c = clamp(y + .8, 0., .5); return vec2(a * 2. - c * 2., a * a + b + c - c * c);
+// DRAWS: a cloud that rises takes in air from behind (Turner 1957): at most so many times as fast as it rises air goes up its axis there. The flow has no source of its own: what goes up at a height (part x of its most)
+// came in from the sides below it (y: how that part grows downwards), and in the cloud it goes out to the sides again. When more came in than went on, the rest fell, struck the ground at 80 m/s and swept
+// the dust of the foot into two mounds beside the stem. Without it smoke stays under the edge as a cone that fills the neck (est., by the lab, 15 kt to 22 s). CORE: how wide that column of air is, of the cloud's radius, squared.
+const float DRAWS = 2.2, CORE = .25;
+vec2 drawn(float down, float low) {     // down: under the cloud's middle, low: where it begins, of its half height
+    bool under = down > .9; float wide = under ? low - .9 : 1.4, k = clamp((under ? down - .9 : down + .5) / wide, 0., 1.), part = k * k * (3. - 2. * k), grows = 6. * k * (1. - k) / wide; return under ? vec2(1. - part, -grows) : vec2(part, grows);
 }
 float lobe(vec3 n, float turn) {
     float best = -1., second = -1., strong = 1.;
@@ -43,12 +44,11 @@ float lobe(vec3 n, float turn) {
 vec4 roll(vec3 x, int i) {
     vec4 at = ROLL[i], to = ROLL[i + 1]; if (to.y <= 0.) return vec4(0); vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q), out_ = 0.; if (PARTS[i / 2] > 0. && r > .01 && r < 4. * (1. + LOBED * (1. + UNEVEN)) * (1. + LOBED * (1. + UNEVEN))) { out_ = PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); q /= 1. + LOBED * out_; r = dot(q, q); } if (r >= 4.) return vec4(0); vec3 v;
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
-    else {
-        vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); float w = dot(q.xz, q.xz), inner = exp(-4. * w), much = DRAWS * smoothstep(.3, 1.2, (at.y - to.w - WIND.y) / at.w);
-        if (q.y < -.3) { v.xz -= q.xz * much * drawn(q.y).x * (1. - inner) / max(w, 1e-6); v.y += 8. * much * drawn(q.y).y * inner; }
-    }
+    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); }
     if (r > .01) { float off = sqrt(r) - 1.; v += q / sqrt(r) * BULGES * out_ * smoothstep(-.8, -.1, q.y / sqrt(r)) * exp(-8. * off * off); }
     v.xz *= at.w / to.w * egg;
+    { vec3 o = (x - at.xyz) / vec3(at.w, to.w, at.w); float low = min(1.9, (at.y - WIND.y) / to.w - .3), much = DRAWS * smoothstep(.4, 1., low - .9), w = CORE / (dot(o.xz, o.xz) + CORE);
+      vec2 d = drawn(-o.y, max(low, 1.)); v += much * vec3(.5 * o.x * d.y * at.w / to.w * w, d.x * w * w, .5 * o.z * d.y * at.w / to.w * w); }
     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
     v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * (1. - smoothstep(2., 4., r)));
 }

@@ -200,8 +200,8 @@ class NukeGlslTest {
     @Test
     void theBallIsGoneWhileItsSmokeIsStillWhite() {
         for (double kt : new double[]{.1, 1, 15, 100, 1000}) {
-            double seconds = MushroomModel.rollUpSeconds(kt, false), last = 1; var cap = Mushroom.cap(kt, 0, false, 1, 1, 0, 0); var bell = Mushroom.bell(kt, 0, false, 1, cap);
-            for (double t = 0; t < seconds; t += .002 * seconds) { double left = NukeBall.stands(t, kt, false); assertTrue(left <= last && last - left < .05); last = left; if (left > 0) assertTrue(Mushroom.hot(t, kt, false, 1, 1, cap, bell)[4] > 3500, kt + " kt, " + t + " s"); }
+            double seconds = MushroomModel.rollUpSeconds(kt, false), last = 1; var cap = Mushroom.cap(kt, 0, false, 1, 1, 0, 0);
+            for (double t = 0; t < seconds; t += .002 * seconds) { double left = NukeBall.stands(t, kt, false); assertTrue(left <= last && last - left < .05); last = left; if (left > 0) assertTrue(Mushroom.hot(t, kt, false, 1, 1, cap)[4] > 3500, kt + " kt, " + t + " s"); }
             assertEquals(0, last, 0);
         }
     }

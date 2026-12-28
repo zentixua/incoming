@@ -129,6 +129,9 @@ The engine is a product of its own inside this repository; Incoming is its first
 - A heat source narrower than its cell is given along its plume's way (`Release.fitted`), unless blocks stand over it.
 
 ## Checks
+- **The lab runs the game's code, never a copy of it.** A copy fell behind the game with every change (its own steps, seeds, wind, height of burst), and what it showed was taken for the game's. What a detonation gives the engine is said once, in `Detonated`, and stepped once, by `Matter`,
+  for both (`LabMushroom`); the lab gives only the world: the burst, the land, the eye, a clock. A new input of the engine goes into `Detonated` or `Matter`, its word into `Detonated.words`; a new land into the lab's `WorldBlocks`. After a change of these: `tools/matter_lab/same.sh`. A look seen in a game is tried from the line its log says (`[matter] in the lab:`).
+  The scenes of ordinary strikes still have a loop of their own: they judge the engine and a source; a take is judged in the sandbox.
 - Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
   waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments; the `[matter]` lines come each second.
 - Every game's log has `[matter]` lines, one a second while an event is younger than 15 s, then one in 10 s. Smoke that is missing: `matter` (soot/fine/coarse the card

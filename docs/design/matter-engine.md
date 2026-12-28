@@ -51,7 +51,7 @@ draws with the eight, to the same bit. With them matter is drawn to 48 km (`REAC
 the picture hears of the new levels as their pages come (`run.sh vast` checks that smoke in the air stays seen); lumps in cells over 80 m come from a tiling of 16 km (`detail.glsl` `BROAD`). The page window of a level is 32 bricks high: over 4 km from the eye the march finds
 matter through the coarsest one, and the light of a node there asks the coarser bricks.
 
-`Event.vast(body)` also names a round body of the cloud, a ball at each age (called again, one more: the mushroom's second cap): within 1.3 of its radius no cells are finer than the event says for
+`Event.vast(body)` also names a round body of the cloud, a ball at each age (called again, one more): within 1.3 of its radius no cells are finer than the event says for
 that radius (`MatterEngine.whole`; for the mushroom a tenth of it while it is a ball, a fifth once it has grown), wherever the eye is. With cells that follow the eye alone the cap of a mushroom held together from 1400 m and parted into
 three or four towers from 700 m (lab and game); the lumps on it are of the picture's detail either way, and there are fewer bricks.
 The other way round, `Event.thin` names upright columns that need finer cells than the eye's distance asks for (`MatterEngine.thin`; coarser again as bricks run short): a stem two cells wide is a chain of lumps with
@@ -80,7 +80,7 @@ All levels step together at 1/20 s: coarse levels hold few bricks, and one clock
 different length. A frame takes the steps that are due (at most three; more than 1 s late, or .3 s and a frame where the card already makes the frames slow, the past is let go), and a moment whose gas or
 speed would cross more than six of its own cells (none counted under .7 m) is cut into up to six parts.
 The steps are twice as long once nothing seen is younger than 2 s (4 s while some air, a great burst's or a jet's, would need more parts than the step may have) and no front has still to pass the eye: of 15 kt in such steps from second 6 on, dust and widths by
-height at seconds 20 and 30 are within a few percent (`run.sh mushroom game=1 state= dt=.1`), and from second 2 on its height at seconds 4 to 8 is within .5 % and the dust in the air the same (`calm=2` against `calm=4`); a step costs the same.
+height at seconds 20 and 30 are within a few percent (measured in the lab with the step held), and from second 2 on its height at seconds 4 to 8 is within .5 % and the dust in the air the same (long steps from second 2 against from second 4); a step costs the same.
 
 1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). Beside ground or a wall, a face where the air is faster than both
    before and behind it gets no correction: a jet does not close again behind an opening, so what the air gained on its way in is lost there (Borda and Carnot). With the correction it got

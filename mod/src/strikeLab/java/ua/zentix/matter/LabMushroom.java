@@ -1,9 +1,8 @@
 package ua.zentix.matter;
 
+import ua.zentix.base.api.Wind;
+import ua.zentix.incoming.client.matter.Detonated;
 import ua.zentix.incoming.client.matter.source.Ground;
-import ua.zentix.incoming.client.matter.source.Mushroom;
-import ua.zentix.incoming.client.matter.source.NuclearHaze;
-import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.CloudModel;
@@ -12,7 +11,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
-import ua.zentix.matter.source.Shape;
+import ua.zentix.matter.source.MatterSource;
 
 import net.minecraft.world.phys.Vec3;
 
@@ -23,94 +22,116 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** A detonation's cloud, {@code size} times smaller than life: heat falls by its fourth power, the time and the air's stability stay, so the flow is alike.
- * {@code game=1}: as the game has it, in its haze and fires, life size, steps, cells and wind; a fault of long steps or few fine cells hides itself elsewhere. */
+/**
+ * A detonation as the game has it. Nothing of it is made here: the events are the game's ({@link Detonated}), and the game's own {@link Matter} steps them: steps, seeds, wind, cells, bodies. The lab gives only what is the
+ * world's in the game: the burst, the land, the eye, a clock. The log of a game says a burst's words ("in the lab"), and {@code tools/matter_lab/same.sh} holds the two together.
+ */
 final class LabMushroom {
     private LabMushroom() {}
 
-    /** Seconds of life in a second of the scene. */
-    private static float pace = 1;
+    /** What the scene understands. Another word is an error: one that is silently without effect was taken for a result. */
+    private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes",       // the burst
+            "relief", "town", "map", "origin", "pit", "read", "view", "storm",                                                                                                                // the land, its fires
+            "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
+            "end", "state", "states", "where", "since", "cost",
+            "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define");
+    /** What the scene had before it ran the game's code. */
+    private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
-    /** Engine's time at the burst. */
-    private static float begun;
+    /** The game's air over the lab's land: a clock that is set by hand, one wind. */
+    private static final class Air implements Surroundings {
+        double now; float windX, windZ; MatterSettings settings = MatterSettings.MEDIUM; java.util.function.DoubleUnaryOperator stirred = age -> 0;
+
+        @Override public double now(float partial) { return now; }
+        @Override public Wind wind(net.minecraft.client.multiplayer.ClientLevel level, double ago) { return new Wind(windX, windZ, stirred.applyAsDouble(now - ago)); }
+        @Override public MatterSettings settings() { return settings; }
+        @Override public Sky sky(Matter.Frame frame) { throw new UnsupportedOperationException("the lab draws by itself"); }
+    }
+
+    /** The clock stands so far past a step's beginning when it is taken, s: a frame of the game comes a little after it too. */
+    private static final double AFTER = .004;
 
     static void run(File out, Map<String, String> set) throws Exception {
-        boolean game = LabScenes.f(set, "game", 0) > 0; float kt = LabScenes.f(set, "kt", 15), size = LabScenes.f(set, "size", game ? 1 : .125f), hob = LabScenes.f(set, "hob", 0), dt = LabScenes.f(set, "dt", game ? .05f : .1f), end = LabScenes.f(set, "end", 120);
-        pace = LabScenes.f(set, "pace", 1); boolean surface = LabScenes.f(set, "surface", hob < FireballModel.maxRadius(kt, true) ? 1 : 0) > 0; // as NuclearWarhead.geometry
-        double r = FireballModel.maxRadius(kt, surface), top = (hob + CloudModel.stabilizedTop(kt)) * size;
-        float X = LabScenes.f(set, "x", 0), Z = LabScenes.f(set, "z", 0); int base = (int) LabScenes.f(set, "base", 65); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16 - (int) (2 * LabScenes.f(set, "relief", 0)), base + 32); Ground earth = LabScenes.f(set, "water", 0) > 0 ? Ground.WATER : Ground.valueOf(set.getOrDefault("earth", "turf").toUpperCase()); w.ground = earth.dust; double relief = LabScenes.f(set, "relief", 0); if (set.containsKey("map")) { var world = map(set.get("map")); int off = (int) LabScenes.f(set, "origin", 0); java.util.function.IntBinaryOperator bare = (x, z) -> world.applyAsInt(x + off, z + off); double town = LabScenes.f(set, "town", 0); w.hills = town > 0 ? (x, z) -> bare.applyAsInt(x, z) + houses(x + off, z + off, town) : bare; } else w.hills = relief > 0 ? (x, z) -> land(x, z, base, relief, LabScenes.f(set, "town", 0)) : (x, z) -> base;
-        // over the crater of an earlier burst of the same yield: its floor is zero
-        if (LabScenes.f(set, "pit", 0) > 0) { double wide = CraterModel.radius(kt, CraterModel.Soil.DRY) * size, deep = CraterModel.depth(kt, CraterModel.Soil.DRY) * size; w.hills = (x, z) -> { double d = Math.hypot(x - X, z - Z); return base + (int) Math.round(deep - CraterModel.bowl(d, wide, deep) + CraterModel.rim(d, wide, deep)); }; } if (LabScenes.f(set, "read", 0) > 0) w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", game ? 448 : 256), out); MatterEngine e = lab.engine; e.law.ground = base;
-        e.law.windX = LabScenes.f(set, "wind", game ? -3.1f : 0); e.law.windZ = LabScenes.f(set, "windz", 0); e.law.ground = base; e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.angle = LabScenes.f(set, "angle", .011f); e.law.finest = (int) LabScenes.f(set, "finest", game ? 0 : 4);
-        List<Emitter> all = new ArrayList<>(Mushroom.of(kt, hob, surface, size, pace, e.law.windX, e.law.windZ, earth).emitters());
-        var body = Mushroom.cap(kt, hob, surface, size, pace, e.law.windX, e.law.windZ);
-        // as the game has it: its wave and the smoke of its fires
-        ua.zentix.matter.source.Front wave = null;
-        if (game) {
-            Detonation d = new Detonation(1, new Vec3(0, hob * size, 0), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
-            wave = NuclearHaze.wave(d, false).wave(); all.addAll(NuclearHaze.fires(PallField.parcels(d), size).emitters());
-        }
-        LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(new Detonation(1, new Vec3(X, hob * size, Z), 0, kt, surface, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true)) : null;
+        for (String k : set.keySet()) if (GAMES.contains(k)) throw new IllegalArgumentException(k + "= is the game's to say (Matter, Detonated): leave it out; what it should be is changed there"); else if (!WORDS.contains(k)) throw new IllegalArgumentException("no word " + k + "=; there are " + new java.util.TreeSet<>(WORDS));
+        if (!Boolean.getBoolean("matter.exact")) throw new IllegalStateException("-Dmatter.exact=true is missing (run.sh gives it): without it a step is shared out by the clock on the wall");
+        float end = LabScenes.f(set, "end", 120); Detonated of = burst(set); Detonation d = of.d(); Ground earth = of.earth(); double kt = d.yieldKt(), hob = d.hobMetres(), r = FireballModel.maxRadius(kt, d.surface()); float size = d.scale(); boolean surface = d.surface();
+        double top = (hob + CloudModel.stabilizedTop(kt)) * size, x = d.burst().x, z = d.burst().z; int base = (int) Math.round(d.groundY());
         // from which side it is seen, as the sandbox's `cam` has it: 0 the south, 90 the west
-        double side = Math.toRadians(LabScenes.f(set, "azimuth", 180)); float east = (float) -Math.sin(side), south = (float) Math.cos(side);
-        float far = LabScenes.f(set, "dist", (float) (top * LabScenes.f(set, "far", 1.6f))); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m, lift %.3g m4/s2%n", r * size, top, all.stream().mapToDouble(x -> x.total().heat()).sum());
-        e.vast = LabScenes.f(set, "vast", top > 2000 ? 1 : 0) > 0; if (set.containsKey("eyes")) { String[] at = set.get("eyes").split(":"); e.eye(Float.parseFloat(at[0]), Float.parseFloat(at[1]), Float.parseFloat(at[2])); } else e.eye(X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south);
+        double side = Math.toRadians(LabScenes.f(set, "azimuth", 180)); float east = (float) -Math.sin(side), south = (float) Math.cos(side), far = LabScenes.f(set, "dist", (float) (top * LabScenes.f(set, "far", 1.6f)));
+        Vec3 eye = new Vec3(x + far * east, base + LabScenes.f(set, "stand", 30), z + far * south);
+        if (set.containsKey("eyes")) { String[] at = set.get("eyes").split(":"); eye = new Vec3(Double.parseDouble(at[0]), Double.parseDouble(at[1]), Double.parseDouble(at[2])); }
+        // a state keeps the origin it was made with, as the game does while there is matter, and the engine's time of its burst
+        int ox = Matter.origin(eye.x), oz = Matter.origin(eye.z); double burst = 0;
+        if (set.containsKey("state")) { String[] kept = LabState.head(new File(set.get("state"))).scene().split("@"); if (kept.length < 2) throw new IllegalArgumentException("this state is of the lab before it ran the game's code: make it anew"); kept = kept[1].split(":"); ox = Integer.parseInt(kept[0]); oz = Integer.parseInt(kept[1]); burst = Double.parseDouble(kept[2]); }
+        float X = (float) (x - ox), Z = (float) (z - oz);
+
+        MatterLab lab = new MatterLab(land(set, X, Z, ox, oz, base, kt, size, earth), (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine;
+        e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); for (String k : new String[]{"stable", "rolls", "angle"}) if (set.containsKey(k)) System.out.println("NOT THE GAME'S: " + k + "=" + set.get(k));
+        Air air = new Air(); MatterSettings m = MatterSettings.MEDIUM; air.settings = new MatterSettings(e.grid.slots, m.few(), LabScenes.f(set, "angle", m.angle()), m.budget()); air.stirred = age -> Detonated.stirred(d, age);
+        Wind near = new Wind(d.windDir(), d.windSpeed()).low(); air.windX = (float) (near.x() * near.speed()); air.windZ = (float) (near.z() * near.speed());
+        if (set.containsKey("state")) { LabState.load(e, new File(set.get("state"))); air.now = e.time() - burst; }
+        // the burst is at 0 of the clock
+        Matter matter = new Matter(air); Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed), () -> 1, age -> age, () -> of.sea()); matter.take(e, lab.world, ox, oz);
+        System.out.println("[matter] in the lab: " + of.words(eye)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m; the engine's zero at %d %d%n", r * size, top, ox, oz);
+        LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(d) : null; double fed = air.now;
+
         if (set.containsKey("light")) lab.light = MatterLab.Light.of(set.get("light"));
-        lab.haze = LabScenes.f(set, "haze", lab.haze); String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0; long t0 = System.nanoTime();
-        double dust = LabScenes.f(set, "dust", game ? 0 : 1.5f), reach = LabScenes.f(set, "reach", 6) * r * size;
-        // goes on from a state saved before, whatever its cells
-        if (set.containsKey("state")) { LabState.load(e, new File(set.get("state"))); while (shot < shots.length && Float.parseFloat(shots[shot]) <= (e.time() - begun)) shot++; }
-        // over the smoke that fires of an earlier burst left in the air, so many seconds old
-        float warm = LabScenes.f(set, "warm", 0); for (int k = 0; warm > 0 && e.time() < warm; k++) {
-            List<Release> old = new ArrayList<>(); if (e.time() < 2) for (int f = 0; f < 24; f++) { double turn = f * 2.4, away = LabScenes.f(set, "about", 900) * Math.sqrt((f + .5) / 24); old.add(new Release(X + (float) (away * Math.cos(turn)), base, Z + (float) (away * Math.sin(turn)), Shape.ball(0, 12, 0, 16), new Amounts(4 * dt / .1, 0, 0, 0, 0, 2e4 * dt / .1, 0, 0, 0, 0, 0), .5f, f, Dust.EARTH, false)); }
-            e.step(dt, old); begun = e.time(); if (k % 20 == 0) lab.log("warm");
-        }
-        // the burst is heard of so late: its first step gives what it owes
-        begun -= LabScenes.f(set, "owes", 0);
-        if (wave != null) e.wave(wave, X, Z, 0, 5);
-        final float first = dt;
-        int run = (int) LabScenes.f(set, "run", 0), drawn = 0;
-        while ((e.time() - begun) < end) {
-            List<Release> now = new ArrayList<>(); float t = (e.time() - begun);
-            // calm=: when the long steps begin, unless its gas is still fast
-            if (set.containsKey("calm")) dt = t > (e.violent(2 * first) ? Matter.GREAT : LabScenes.f(set, "calm", 4)) - 1e-3 ? 2 * first : first;
-            // the wave's dust round zero, what the air drawn in takes up
-            if (t < 2 - 1e-3) now.add(new Release(X, base, Z, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
-            for (Emitter o : all) { Release l = Release.of(o, X, base, Z, n == 0 ? 0 : t, t + dt); if (l != null) now.add(l); }
-            if (storm != null) for (Emitter o : storm.give(t, dt, 7 + n)) { Release l = Release.of(o, X, base, Z, 0, dt); if (l != null) now.add(l); }
-            e.law.stirred = (float) Mushroom.stirred(kt, hob, surface, size, pace, t) * LabScenes.f(set, "stirs", 1);
-            Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius(), (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(cap.radius())} : new float[0]; e.rolls = new float[4]; if (e.whole.length > 0) MatterEngine.rolls(body, t, e.rolls, 0);
-            Shape bell = Mushroom.bell(kt, hob, surface, pace, body).apply(t); if (e.whole.length > 0 && bell.radius() > 0 && LabScenes.f(set, "bell", 1) > 0) {
-                e.whole = java.util.Arrays.copyOf(e.whole, 10); e.whole[5] = X + (float) bell.x(); e.whole[6] = base + (float) bell.y(); e.whole[7] = Z + (float) bell.z(); e.whole[8] = (float) bell.radius(); e.whole[9] = (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(bell.radius());
-                e.rolls = java.util.Arrays.copyOf(e.rolls, 8); MatterEngine.rolls(Mushroom.bell(kt, hob, surface, pace, body), t, e.rolls, 4); }
-            System.arraycopy(Mushroom.skin(MushroomModel.shape(Math.max(t * pace, .05), kt, hob, surface), kt, surface, cap, false), 0, e.skin, 0, 8); e.skin[0] += X; e.skin[1] += base; e.skin[2] += Z;
-            float[] hot = Mushroom.hot(t + dt, kt, surface, size, pace, body, Mushroom.bell(kt, hob, surface, pace, body)); java.util.Arrays.fill(e.hot, 0); System.arraycopy(hot, 0, e.hot, 0, hot.length);
-            for (int i = 0; i < hot.length; i += 7) { e.hot[i] += X; e.hot[i + 1] += base; e.hot[i + 2] += Z; e.hot[i + 4] *= LabScenes.f(set, "hotter", 1); }
-            float[] fine = Mushroom.fine(kt, hob, surface, size, cap, bell); for (int i = 0; i < fine.length; i += 6) { fine[i] += X; fine[i + 1] += Z; fine[i + 2] += base; fine[i + 3] += base; } e.thin = LabScenes.f(set, "fine", 1) > 0 ? fine : new float[0];
-            float lobed = LabScenes.f(set, "lobed", 1); e.lobes = new float[]{lobed * MatterEngine.lobes(body, t), lobed * MatterEngine.lobes(Mushroom.bell(kt, hob, surface, pace, body), t)};
-            e.turns = new float[]{LabScenes.f(set, "turn", 1.3f), LabScenes.f(set, "turn", 4)};
-            e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); e.step(dt, now); n++;
+        lab.haze = LabScenes.f(set, "haze", lab.haze); String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0, run = (int) LabScenes.f(set, "run", 0), drawn = 0; long t0 = System.nanoTime();
+        while (shot < shots.length && Float.parseFloat(shots[shot]) <= air.now) shot++;
+        List<Emitter> all = given.cloud().source().emitters(); float up = base + LabScenes.f(set, "stand", 30);
+        for (float t = (float) air.now; t < end - 1e-3; ) {
+            // the burning land gives every other second, as FireStorms does
+            if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().steady(); fed += 2; }
+            double was = e.time(); air.now = was - burst + AFTER; matter.advance(null, eye, 0); float dt = (float) (e.time() - was); if (!(dt > 0)) throw new IllegalStateException("no step at " + air.now); t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
-            if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && (e.time() - begun) >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
-            for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs((e.time() - begun) - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom", new File(out, "mushroom-" + at + ".state"));
+            if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
+            for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(t - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom@" + ox + ":" + oz + ":" + burst, new File(out, "mushroom-" + at + ".state"));
             // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
-            if (run > 0 && set.containsKey("cams") && shot < shots.length && (e.time() - begun) > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
-                String[] c = set.get("cams").split(",")[shot].split("/"); float[] eye = {X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])}; boolean last = (e.time() - begun) >= Float.parseFloat(shots[shot]) - 1e-3;
+            if (run > 0 && set.containsKey("cams") && shot < shots.length && t > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
+                String[] c = set.get("cams").split(",")[shot].split("/"); float[] from = {X + far * east, up, Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])}; boolean last = t >= Float.parseFloat(shots[shot]) - 1e-3;
                 if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); BufferedImage seen = null;
-                for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(eye, drawn == 0 ? null : eye, drawn, dt / per, last && k == per); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
+                for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(from, drawn == 0 ? null : from, drawn, dt / per, last && k == per); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
             }
-            if (shot < shots.length && (e.time() - begun) >= Float.parseFloat(shots[shot]) - 1e-3) {
-                // shine=: how bright the eye sees the ball, which in the game goes by its adaptation (NukeLight.frameExposure)
-                float shine = LabScenes.f(set, "shine", 1); if (shine > 0) { var m = MushroomModel.shape((e.time() - begun) * pace, kt, hob, surface); Shape at = body.apply((e.time() - begun));
-                    lab.relight = true; List<MatterPicture.Ball> lamps = new ArrayList<>(); double[] c = new double[8];
-                    { Mushroom.shine(m, kt, surface, at, size, c); if (c[3] > 0) lamps.add(new MatterPicture.Ball(X + (float) c[0], base + (float) c[1], Z + (float) c[2], (float) c[3], (float) c[4] * shine, (float) c[5] * shine, (float) c[6] * shine, (float) c[7])); }
-                    lab.lamps = lamps; }
-                shot++; profile(e, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape((e.time() - begun)).x()).average().orElse(0));
-                lab.frames = 4; float law = (float) CloudModel.top((e.time() - begun) * pace, hob, kt, surface) * size; if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); lab.shoot(X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])); }
-                else if (set.containsKey("eye")) lab.shoot(X, base + LabScenes.f(set, "stand", 30), Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50)); else if (set.containsKey("yaw")) { for (String y : set.get("yaw").split(":")) { double turn = Math.toRadians(Float.parseFloat(y)); lab.shoot(X + 6000 * (float) Math.sin(turn), base + 185, Z - 6000 * (float) Math.cos(turn), X, base + 1650, Z, 19); } } else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); } lab.save("mushroom", 4);
-            }
+            if (shot >= shots.length || t < Float.parseFloat(shots[shot]) - 1e-3) continue;
+            // shine=: how bright the eye sees the ball, which in the game goes by its adaptation (NukeLight.frameExposure)
+            float shine = LabScenes.f(set, "shine", 1); if (shine > 0) { lab.relight = true; lab.lamps = matter.lights(shine); }
+            shot++; final float now = t; profile(e, t, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(now).x()).average().orElse(0));
+            lab.frames = 4; float law = (float) CloudModel.top(t / size, hob, kt, surface) * size;
+            if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); lab.shoot(X + far * east, up, Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])); }
+            else if (set.containsKey("eye")) lab.shoot(X, up, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50));
+            else if (set.containsKey("yaw")) { for (String y : set.get("yaw").split(":")) { double turn = Math.toRadians(Float.parseFloat(y)); lab.shoot(X + 6000 * (float) Math.sin(turn), base + 185, Z - 6000 * (float) Math.cos(turn), X, base + 1650, Z, 19); } }
+            else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); }
+            lab.save("mushroom", 4);
         }
+    }
+
+    /** The burst that the words tell of ({@link Detonated#words}); what they leave out is a plain day's. */
+    static Detonated burst(Map<String, String> set) {
+        double kt = number(set, "kt", 15), hob = number(set, "hob", 0), base = number(set, "base", 65); float size = LabScenes.f(set, "size", 1);
+        boolean surface = LabScenes.f(set, "surface", hob < FireballModel.maxRadius(kt, true) ? 1 : 0) > 0; // as NuclearWarhead.geometry
+        Ground earth = Ground.valueOf(set.getOrDefault("earth", "turf").toUpperCase(Locale.ROOT)); boolean sea = LabScenes.f(set, "sea", earth == Ground.WATER ? 1 : 0) > 0;
+        Wind wind = set.containsKey("windspeed") ? new Wind(number(set, "winddir", 0), number(set, "windspeed", 0)) : low(LabScenes.f(set, "wind", -3.1f), LabScenes.f(set, "windz", 0));
+        Detonation d = new Detonation(1, new Vec3(number(set, "x", 0), base + hob * size, number(set, "z", 0)), base, kt, surface, 0, (float) wind.direction(), (float) wind.speed(), LabScenes.f(set, "visibility", 20_000), Long.parseLong(set.getOrDefault("seed", "5")), size, true,
+                LabScenes.f(set, "wave", .6f), 6000, LabScenes.f(set, "fires", 1) > 0);
+        return new Detonated(d, sea, earth, Detonated.cap(d));
+    }
+
+    private static double number(Map<String, String> set, String k, double d) { return set.containsKey(k) ? Double.parseDouble(set.get(k)) : d; }
+
+    /** The world's wind whose low air goes by so many m/s to the east and the south. */
+    private static Wind low(double x, double z) { return new Wind(Math.atan2(z, x), Math.hypot(x, z) / new Wind(0, 1).low().speed()); }
+
+    /** The land under the burst at the engine's {@code X}, {@code Z}: flat, or {@code relief=}, {@code town=}, {@code map=}, {@code pit=}, by the world's places. */
+    private static LabWorld land(Map<String, String> set, float X, float Z, int ox, int oz, int base, double kt, float size, Ground earth) throws java.io.IOException {
+        double relief = LabScenes.f(set, "relief", 0), town = LabScenes.f(set, "town", 0); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16 - (int) (2 * relief), base + 32); w.ground = earth.dust; w.game = true; w.view = (int) LabScenes.f(set, "view", w.view); java.util.function.IntBinaryOperator land;
+        if (set.containsKey("map")) { var world = map(set.get("map")); int off = (int) LabScenes.f(set, "origin", 0); land = (x, z) -> world.applyAsInt(x + off, z + off) + (town > 0 ? houses(x + off, z + off, town) : 0); }
+        else land = relief > 0 ? (x, z) -> land(x, z, base, relief, town) : (x, z) -> base;
+        // over the crater of an earlier burst of the same yield: its floor is zero
+        if (LabScenes.f(set, "pit", 0) > 0) { double wide = CraterModel.radius(kt, CraterModel.Soil.DRY) * size, deep = CraterModel.depth(kt, CraterModel.Soil.DRY) * size; w.hills = (x, z) -> { double d = Math.hypot(x - X, z - Z); return base + (int) Math.round(deep - CraterModel.bowl(d, wide, deep) + CraterModel.rim(d, wide, deep)); }; }
+        else w.hills = (x, z) -> land.applyAsInt(x + ox, z + oz);
+        if (LabScenes.f(set, "read", 1) > 0) w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills);
+        return w;
     }
 
     /** The fires of a burning town after a detonation: {@code from} s after the burst (default: to the middle of the first whirl), by night and by day. */
@@ -164,13 +185,13 @@ final class LabMushroom {
     }
 
     /** Where the cloud's own water and dust are, beside the law, in metres of life: half-width by height, the top 2 % of it, and how far the wind has it there, blocks, beside where its lift is given. */
-    private static void profile(MatterEngine e, double kt, double hob, boolean surface, double size, double top, double given) {
+    private static void profile(MatterEngine e, double t, double kt, double hob, boolean surface, double size, double top, double given) {
         int n = 24; double[] m = new double[n], r = new double[n], x = new double[n]; double all = 0, b = 1e6, step = 1.5 * top / n;
         for (int i = 0; i < n; i++) { double[] h = e.held(new double[]{-b, i * step, -b, b, (i + 1) * step - 1e-3, b}); m[i] = h[4]; all += h[4]; x[i] = h[11] / Math.max(h[0] + h[1], 1e-9); r[i] = Math.sqrt(2 * h[13] / Math.max(h[0] + h[1], 1e-9)); }
         double over = 0; int k = n - 1; while (k > 0 && (over += m[k]) < .02 * all) k--;
-        MushroomModel.Shape s = MushroomModel.shape(e.time() * pace, kt, hob, surface); StringBuilder line = new StringBuilder();
+        MushroomModel.Shape s = MushroomModel.shape(t / size, kt, hob, surface); StringBuilder line = new StringBuilder();
         for (int i = 0; i < n; i++) line.append(String.format(Locale.ROOT, " %.0f:%.0f/%.0f%%>%.0f", (i + .5) * step / size, r[i] / size, 100 * m[i] / all, x[i]));
-        System.out.printf(Locale.ROOT, "PROFILE t=%.0f top %.0f law %.0f, cap radius law %.0f, bottom law %.0f, lift at %.0f;%s%n", e.time(), (k + 1) * step / size, s.top(), s.capR(), s.capBottom(), given, line);
+        System.out.printf(Locale.ROOT, "PROFILE t=%.0f top %.0f law %.0f, cap radius law %.0f, bottom law %.0f, lift at %.0f;%s%n", t, (k + 1) * step / size, s.top(), s.capR(), s.capBottom(), given, line);
     }
 
     /** Where the air is fastest, by level: its cell's place, velocity, openness of its low faces and of itself, heat. */

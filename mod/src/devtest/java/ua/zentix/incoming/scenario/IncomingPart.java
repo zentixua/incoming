@@ -189,6 +189,7 @@ final class IncomingPart implements SandboxPart {
     @Override
     public void tick(Sandbox box) {
         this.box = box;
+        ua.zentix.matter.LabGame.tick(ua.zentix.incoming.client.matter.MatterGame.MATTER);
         for (var it = also.iterator(); it.hasNext(); ) {
             Object[] a = it.next();
             if ((int) a[0] > box.tick()) continue;

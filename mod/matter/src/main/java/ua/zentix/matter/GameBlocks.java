@@ -24,7 +24,7 @@ import java.util.concurrent.locks.LockSupport;
  * The game's blocks for the engine: what {@link GasBricks} read of the client's chunks, moved to the engine's origin. A brick not
  * read yet stands on the first surface of each column until a step after its blocks arrived. Render thread.
  */
-final class GameBlocks implements MatterBlocks {
+final class GameBlocks implements WorldBlocks {
     /** Time a frame gives to reading blocks, ns. */
     private static final long BUDGET = 1_000_000;
     /** Checks: every answer waits for the blocks. */
@@ -51,7 +51,7 @@ final class GameBlocks implements MatterBlocks {
     GameBlocks(boolean exact) { this.exact = exact; }
 
     /** A frame begins; the origin moves by whole bricks of every level that is read, and only while the engine holds none. */
-    void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
+    @Override public void frame(ClientLevel level, int originX, int originZ, Vec3 eye) {
         if (originX != this.originX || originZ != this.originZ) { for (var l : columns) l.clear(); for (var l : lowest) l.clear(); }
         this.level = level; this.originX = originX; this.originZ = originZ; this.eye = eye; bricks = ClientGas.open(level); if (++frame % 512 == 0) java.util.Arrays.fill(held, null);       // chunks long gone
         forget();
@@ -79,7 +79,7 @@ final class GameBlocks implements MatterBlocks {
     }
 
     /** Reads for what the frame asked. */
-    void read() { ClientGas.read(eye.x, eye.y, eye.z, BUDGET); }
+    @Override public void read() { ClientGas.read(eye.x, eye.y, eye.z, BUDGET); }
 
     private void await() { ClientGas.read(eye.x, eye.y, eye.z, 100 * BUDGET); LockSupport.parkNanos(200_000); bricks.take(read::add); }
 
@@ -120,17 +120,17 @@ final class GameBlocks implements MatterBlocks {
     private int stood;
 
     /** Bricks are made for an event to come over ground of that height. */
-    void expects(double ground) { stood = (int) Math.round(ground); }
+    @Override public void expects(double ground) { stood = (int) Math.round(ground); }
 
     /** An event at engine ({@code x}, {@code y}, {@code z}) over ground of height {@code ground} begins. */
-    void stands(double x, double y, double z, double ground) {
+    @Override public void stands(double x, double y, double z, double ground) {
         frame++; stood = (int) Math.round(ground);
         int over = top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ) - (int) Math.floor(y);
         if (over > 2) { roofed = true; if (roofs.size() < 256) roofs.add(new double[] {x, z}); } deep |= over > DUG / 2;
     }
 
     /** The air is clean: what stood is forgotten. */
-    void clean() { roofed = deep = false; roofs.clear(); ways.clear(); java.util.Arrays.fill(held, null); }
+    @Override public void clean() { roofed = deep = false; roofs.clear(); ways.clear(); java.util.Arrays.fill(held, null); }
 
     /** The first surface; in a world with a ceiling the floor nearest to the event's height. */
     private int ground(int x, int z) {
@@ -176,11 +176,11 @@ final class GameBlocks implements MatterBlocks {
 
     @Override
     public boolean open(double ax, double ay, double az, double bx, double by, double bz) {
-        if (exact) return MatterBlocks.super.open(ax, ay, az, bx, by, bz);
+        if (exact) return WorldBlocks.super.open(ax, ay, az, bx, by, bz);
         Way w = new Way((int) Math.floor(ax), (int) Math.floor(ay), (int) Math.floor(az), (int) Math.floor(bx / 4), (int) Math.floor(by / 4), (int) Math.floor(bz / 4));
         long t = System.nanoTime(); Seen s = ways.get(w); if (s != null && t < s.until) return s.open;
         if (ways.size() > 4096) ways.clear();
-        boolean open = MatterBlocks.super.open(ax, ay, az, bx, by, bz);
+        boolean open = WorldBlocks.super.open(ax, ay, az, bx, by, bz);
         ways.put(w, new Seen(open, t + 250_000_000 + Math.floorMod(w.hashCode() * 31L, 250_000_000L))); return open;       // not all in one step again
     }
 
@@ -249,7 +249,7 @@ final class GameBlocks implements MatterBlocks {
      * Asks for the surfaces of the widest cells round the engine's ({@code x}, {@code z}), where a great burst is to come, until {@code enough} says so: their bricks are of its first
      * step, each lies in thousands of chunks, and what is known holds for seconds ({@link #frame}).
      */
-    void await(double x, double z, java.util.function.BooleanSupplier enough) {
+    @Override public void await(double x, double z, java.util.function.BooleanSupplier enough) {
         for (int l = MatterGrid.LEVELS - 1; broad(l); l--) {
             float s = MatterGrid.ACROSS[l] * 16; int bx = (int) Math.floor(x / s), bz = (int) Math.floor(z / s);
             for (int i = 0; i < 9; i++) if (enough.getAsBoolean() || !under(l, bx + i % 3 - 1, bz + i / 3 - 1).go(enough)) return;

@@ -16,8 +16,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   anew without it. Nothing else draws them; at OFF only the cloud is (`Matter.keep`, LOW detail). The engine turns itself off without OpenGL 4.3 or after a
   stalled frame (`OurSurroundings.off` tells the player): there is no other drawing to fall back to.
 - The cloud is given causes, never a shape: the lift that a cloud of the measured size needs, its soil, NO₂ and drops
-  (`MushroomModel`, `CloudModel`). A wrong cap or stem is a wrong cause, or the engine's flow; check in the lab
-  (`strikeLab` `LabMushroom`, `LabStorm`) at life size before the game.
+  (`MushroomModel`, `CloudModel`). A wrong cap or stem is a wrong cause, or the engine's flow: look for it in the lab
+  (`strikeLab` `LabMushroom`, `LabStorm`) at life size, prove the cure in the game.
 - `fx/layer/NukePass` (before the engine and the layer's quads): `fx_nuke_ball` draws balls and Wilson clouds into a
   picture of their own, which the engine and the quads take too; `fx_nuke` puts it on the frame with the storm's
   surface flame, the balls' light on the world and the frame's exposure. `NukeBall` is their law, `nuke.glsl` its copy

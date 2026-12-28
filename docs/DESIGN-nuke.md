@@ -203,10 +203,10 @@ Notation: `Y` yield, kt; `R` slant range from explosion center, m (= blocks); `H
   160 m, by film of Grable (400 and 710 m, whole height over width 1.87 and 1.86).
 - Soil in the cap: all of a surface burst's at the ground, e^(−2.5 h/55 W^0.4) of it at a height ((est.): next to none at the fallout-free
   height, Glasstone/Dolan 2.128). Under a ball that does not touch the ground the wave stirs up the stem's dust.
-  Round the foot the ground's crust, heated by the flash, bursts and billows up by its own heat: a bank of heaps 230 m high and 1.5 km wide
-  at 15 kt ((est.): film of Grable; `Mushroom.bank`), up to three ball radii of burst height. The heaps grow out of the ground in nine
-  seconds, of the wave's own dust, so the rising ball stands clear over them. NO₂ of the air round
-  a ball near the ground ((est.): 4 times the ball's) comes after the cap and hangs under it as a second, smaller brown cap (.8 of the first one across, its middle at .62 of the height, by film of Grable).
+  Round the foot the ground's crust, heated by the flash, bursts and billows up by its own heat: a low torn bank of heaps, some 100 m high and
+  a kilometre wide at 15 kt ((est.): film of Fizeau; `Mushroom.bank`), up to three ball radii of burst height. The heaps grow out of the ground in nine
+  seconds, of the wave's own dust, so the rising ball stands clear over them. What a ball near
+  the ground leaves behind of its lower part burns round the head of the stem in the first seconds (`Mushroom.foot`); the cloud is one cap on one stem, though film of Fizeau has a second cap under the first (owner's word).
 - Light in the cloud: its core (`FlashLight.coreTemperature`, 1700 K to 15 s at 15 kt) under the cap, the outside is long grey
   (`Mushroom.shine`; ten times its own light, presentation, till the folds shut over it).
 - Cap droplets/NO₂ (`MushroomModel`): drops whiten reflected light, NO₂ keeps transmitted/interior brown
