@@ -17,6 +17,8 @@ float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - ex
 // presentation: dust that is thrown is born from the ground up to this part of its crest, between the tongues and in them, once this part of the time its wind blows has gone
 // by, lower before: the film's wall is opaque to two thirds of its crest .12 s after its edge has come, a face of 45 degrees no thrown grain could climb so soon
 const float BORN = .85, STEEP = .16, WARM = .25; // the ground's heat goes into the lowest quarter
+// presentation: in wide cells the lower heaps are born later, by up to this part of the time the wind blows: a whole ridge far off got its dust at once, and a bank stood on the horizon out of nothing
+const float AFTER = .6;
 // The heaps, four crests wide, in crests (wide)
 float far(vec2 q, float top) { return mix(.5, HEAPED, smoothstep(.45, .8, .7 * unoise(97, vec3(q / (4. * top), 0)) + .3 * unoise(98, vec3(q / (1.6 * top), 0)))); }
 void lift() {
@@ -25,10 +27,10 @@ void lift() {
     vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5);
     for (int k = 0; k < WAVES; k++) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
-        vec4 t = course(k, r), th = thrown(k, r); if (th.y > 0.) t.x += late(q, th.z) * t.y; float share = lifted((WAGE[k].y - t.x) / t.y) - lifted((WAGE[k].x - t.x) / t.y), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
+        vec4 t = course(k, r), th = thrown(k, r); float broad = wide(th, h.x), heap = broad > 0. ? far(q, th.z) : 0.; if (th.y > 0.) t.x += (late(q, th.z) + AFTER * broad * (HEAPED - heap) / (HEAPED - .5)) * t.y; float share = lifted((WAGE[k].y - t.x) / t.y) - lifted((WAGE[k].x - t.x) / t.y), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
         if (share <= 0. && warm <= 0.) continue;
-        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, broad = wide(th, h.x), most = mix(1., HEAPED, broad); if (lo >= g.x + max(top * most, h.y)) continue;
-        if (th.y > 0.) top = max(max(mix(min(BORN * stands(q, th.z), 1.), far(q, th.z), broad) * min(((WAGE[k].y - t.x) / t.y + .02) / STEEP, 1.) * g.w, h.y), .5);
+        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, most = mix(1., HEAPED, broad); if (lo >= g.x + max(top * most, h.y)) continue;
+        if (th.y > 0.) top = max(max(mix(min(BORN * stands(q, th.z), 1.), heap, broad) * min(((WAGE[k].y - t.x) / t.y + .02) / STEEP, 1.) * g.w, h.y), .5);
         low = th.y > 0. ? max(max(WARM * g.w, h.y), .5) : top; float in_ = within(lo, lo + h.y, g.x, top) / (top * h.y), hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
         if (in_ + hot <= 0.) continue;
         // only under open air: the map of surfaces is too coarse for the walls of a room
