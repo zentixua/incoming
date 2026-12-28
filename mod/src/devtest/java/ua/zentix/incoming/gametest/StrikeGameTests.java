@@ -2889,15 +2889,17 @@ public final class StrikeGameTests {
     }
 
     /**
-     * Three rockets on sand on the strip, 88 blocks apart (the blast areas do not overlap). When they have gone off, while their areas are
-     * still open, shelves with stacks of sand beside them are taken away in one tick, like a salvo with a large spread: live falling blocks
+     * Three rockets on sand on the strip, 88 blocks apart (the blast areas do not overlap). As soon as all three have dug their craters shelves
+     * with stacks of sand beside them are taken away in one tick, like a salvo with a large spread. The areas are still open then: each closes
+     * {@code GRACE} ticks after its own blast, whatever else goes on in the world, hence no wait for that and the pace of the game. Live falling blocks
      * across all of them are no more than {@link CraterFalls#TOTAL_CAP}, although each area would let out its own
      * {@link CraterFalls#LIVE_CAP}, and more than one area limit at once.
      */
     @GameTest(template = "runway", timeoutTicks = 12000, batch = "crater_falls_salvo", skyAccess = true, manualOnly = true)
     public static void craterFallsShareWorldCap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        List<BlockPos> shelves = new ArrayList<>();
+        gameSpeed(h);
+        List<BlockPos> shelves = new ArrayList<>(), struck = new ArrayList<>();
         for (int z : new int[]{40, 128, 216}) {
             sandBed(h, new BlockPos(4, 1, z - 12), new BlockPos(27, 14, z + 12), 8);
             for (BlockPos p : BlockPos.betweenClosed(new BlockPos(12, 24, z + 1), new BlockPos(17, 24, z + 6))) {
@@ -2907,6 +2909,7 @@ public final class StrikeGameTests {
             }
             Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 15, z)));
             generateNow(level, new ChunkPos(BlockPos.containing(at)), 3);
+            struck.add(BlockPos.containing(at).below());
             Warheads.testDetonate(level, WeaponType.ROCKET, at, null, z);
         }
         boolean[] dropped = {false};
@@ -2914,11 +2917,14 @@ public final class StrikeGameTests {
         // batch, the neighbors' chunks do not tick — a block hangs) are not about this check
         AABB box = new AABB(Vec3.atLowerCornerOf(h.absolutePos(new BlockPos(0, 1, 0))),
                 Vec3.atLowerCornerOf(h.absolutePos(new BlockPos(32, 28, 256)))).inflate(0, 16, 0);
-        long settledBefore = CraterFalls.get(level).settled();
+        long[] settledBefore = {0};
         int[] max = {0};
         h.onEachTick(() -> {
-            if (!dropped[0] && h.getTick() > 5 && StrikeWorld.get(level).idle()) {
+            struck.removeIf(p -> level.getBlockState(p).isAir());
+            if (!dropped[0] && struck.isEmpty()) {
                 dropped[0] = true;
+                settledBefore[0] = CraterFalls.get(level).settled();
+                for (BlockPos p : shelves) h.assertTrue(CraterFalls.get(level).covers(level, p), "the blast area over the shelf at " + p.toShortString() + " is closed: its limit cannot act");
                 for (BlockPos p : shelves) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
             int live = level.getEntitiesOfClass(FallingBlockEntity.class, box).size();
@@ -2926,7 +2932,8 @@ public final class StrikeGameTests {
             h.assertTrue(live <= CraterFalls.TOTAL_CAP, "live falling blocks " + live + " more than the total limit " + CraterFalls.TOTAL_CAP);
         });
         h.succeedWhen(() -> {
-            h.assertTrue(CraterFalls.get(level).settled() > settledBefore, "no block landed at once: nothing to check");
+            h.assertTrue(dropped[0], "the craters are not dug yet");
+            h.assertTrue(CraterFalls.get(level).settled() > settledBefore[0], "no block landed at once: nothing to check");
             h.assertTrue(max[0] > CraterFalls.LIVE_CAP, "live at once there were no more than " + max[0] + ": they fell at one crater, the total limit was not checked");
             List<FallingBlockEntity> falling = level.getEntitiesOfClass(FallingBlockEntity.class, box);
             if (falling.isEmpty()) return;

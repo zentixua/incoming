@@ -54,10 +54,16 @@ public final class FallGameTests {
     /** New ground each run: the world may be kept. */
     private static final int ORIGIN = 100_000 + new java.util.Random().nextInt(1000) * 10_000;
 
+    /** How often each place was asked for: a copy of a test ({@link Repeats}) stands on new ground. */
+    private static final Map<Integer, Integer> TIMES = new HashMap<>();
+
     /** The ground of the test world is at -60; chunks are loaded by hand, the pad is only the test's address. */
     private static BlockPos place(GameTestHelper test, int number) {
         // not from the test's own address: tests stand in a row, and their places would meet
-        BlockPos o = new BlockPos(ORIGIN + 200 * number, 0, 0);
+        int again = TIMES.merge(number, 1, Integer::sum) - 1;
+        // the place of the copy before is done with
+        if (again > 0) for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((ORIGIN + 200 * number >> 4) + x, (400 * (again - 1) >> 4) + z, false);
+        BlockPos o = new BlockPos(ORIGIN + 200 * number, 0, 400 * again);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z);
         return new BlockPos(o.getX(), test.getLevel().getMinBuildHeight() + 4, o.getZ());
