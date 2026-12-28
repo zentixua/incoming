@@ -162,9 +162,11 @@ neoForge {
         }
     }
 }
-// -PwithSable: GameTests with Sable's craft; without it they pass over them
+// -PwithSable: GameTests with Sable's craft; without it they pass over them. -PwithLithium: beside its own lines of sight
 configurations { partsTestMods { transitive = false } }
-if (project.hasProperty('withSable')) dependencies.add('partsTestMods', "maven.modrinth:${rootProject.otherMods.sable}")
+[withSable: 'sable', withLithium: 'lithium'].each { flag, mod ->
+    if (project.hasProperty(flag)) dependencies.add('partsTestMods', "maven.modrinth:${rootProject.otherMods[mod]}")
+}
 tasks.register('partsTestMods', Sync) {
     from configurations.partsTestMods
     into 'run/gametest/mods'

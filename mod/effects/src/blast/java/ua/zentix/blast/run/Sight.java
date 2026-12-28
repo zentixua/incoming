@@ -30,8 +30,8 @@ import ua.zentix.base.api.Craft;
  * every line looks up the chunk two times over: that is most of what many explosions cost. Here each look asks the world once for a block, whichever of
  * its lines meet there, and the next look asks again: between two looks a hurt body may have changed the world, between two lines nothing runs. The look
  * for a body's push ends as that for its harm if every block on the way is found the same. The points of a body, their count and what is made of them
- * stay the game's; a line ends where the game's own would. Where a craft may stand between, or another mod has replaced {@code clip} as a whole, theirs
- * are asked. Known limit: a mod that only hooks into the game's {@code clip}, or into its call from the count, is not noticed.
+ * stay the game's; a line ends where the game's own would. Where a craft may stand between, or a mod that is not known to end its lines there ({@link #SAME})
+ * has replaced {@code clip} as a whole, theirs are asked. Known limit: a mod that only hooks into the game's {@code clip}, or into its call from the count, is not noticed.
  */
 public final class Sight {
     /** An explosion of the game. */
@@ -40,14 +40,16 @@ public final class Sight {
         @Nullable Sight zentix$sight();
     }
 
-    /** Whose lines are the game's; Sable's are, but for its craft. */
+    /** Mods whose own {@code clip} ends where the game's does: Sable's, but for its craft; Lithium's, the game's written faster. */
+    private static final List<String> SAME = List.of("dev.ryanhcode.sable.", "net.caffeinemc.mods.lithium.");
+    /** Whose lines are the game's. A mod nobody has tried is asked itself. */
     private static final ClassValue<Boolean> GAMES = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> c) {
             try {
                 var clip = c.getMethod("clip", ClipContext.class);
                 MixinMerged by = clip.getAnnotation(MixinMerged.class);
-                return clip.getDeclaringClass() == BlockGetter.class && (by == null || by.mixin().startsWith("dev.ryanhcode.sable."));
+                return clip.getDeclaringClass() == BlockGetter.class && (by == null || SAME.stream().anyMatch(by.mixin()::startsWith));
             } catch (NoSuchMethodException | LinkageError e) {
                 return false;
             }
