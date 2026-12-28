@@ -98,7 +98,7 @@ public final class Frights {
     public static void noticed(ServerLevel level, Detonation d, Mob mob) {
         FrightGoal g = goal(mob);
         if (g == null || g.met(d) || !Shelters.open(level, mob.blockPosition())) return;
-        long now = level.getGameTime(), runs = g.noticed(d, Fright.of(mob.getUUID(), d.id()), now);
+        long now = level.getGameTime(), runs = g.noticed(d, Fright.of(mob.getUUID(), d.id()).unblinded(), now);
         if (runs > now) MobPanic.flee(d, mob, now, runs);
     }
 

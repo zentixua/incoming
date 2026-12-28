@@ -73,4 +73,14 @@ class FrightTest {
         assertEquals(f.hold(), late.hold());
         assertEquals(f, f.from(0));
     }
+
+    /** One in the shade of a house does not stand about while the others already run. */
+    @Test
+    void theUnblindedRunFirst() {
+        Random r = new Random(3);
+        for (int i = 0; i < 500; i++) {
+            double run = Fright.of(body(r), i).unblinded().run();
+            assertTrue(run > 0.5 && run < 2.1, "runs at " + run);
+        }
+    }
 }

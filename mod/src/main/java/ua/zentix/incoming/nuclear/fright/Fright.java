@@ -54,6 +54,11 @@ public record Fright(double start, double hold, double stare, int side, double t
         return at <= start ? this : new Fright(at, hold, stare, side, turn, bow, voice);
     }
 
+    /** Of one who does not see the ball and has nothing to cover its eyes from: it takes in the light around it for half a second or so and runs. */
+    public Fright unblinded() {
+        return new Fright(start + 0.2, 0.2 + 0.5 * lot(1), 0, side, 0, bow, voice);
+    }
+
     /** When it leaves its place. */
     public double run() {
         return start + hold + (stare > 0 ? SINK + stare : Mth.lerp(voice, GO_MIN, GO_MAX));
