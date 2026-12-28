@@ -73,7 +73,8 @@ public final class Solids implements Motion {
         pairs.enableCollision(FIXED, MOVING);
         var wide = new ObjectVsBroadPhaseLayerFilterTable(layers, 2, pairs, 2);
         keep = new Object[]{layers, pairs, wide};
-        physics.init(most * 2 + 4096, 0, 65536, 32768, layers, wide, pairs);
+        // pieces up to three times most (Collapse), the rest for sections of standing blocks; Jolt throws when it has no room
+        physics.init(most * 3 + 8192, 0, 65536, 32768, layers, wide, pairs);
         physics.setGravity(0, -gravity, 0);
         bodies = physics.getBodyInterface();
         sections.defaultReturnValue(-1);
