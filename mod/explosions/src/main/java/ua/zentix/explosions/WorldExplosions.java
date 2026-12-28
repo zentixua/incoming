@@ -56,17 +56,22 @@ public final class WorldExplosions {
     }
 
     /**
-     * Not charges, though their authors make them of the game's explosion: a shot that strikes, a stone that shatters, a shell that lets out its smoke or
-     * liquid. A tag cannot tell them from a charge: the same entity and the same death.
+     * Left to their authors by class, for a tag cannot tell them from a charge: the same entity and the same death. Not charges at all: a shot that strikes, a
+     * stone that shatters, a shell that lets out its smoke or liquid, a trail of powder that burns on. And charges that tell of themselves too late or in part:
+     * they break blocks of their own beside the list all others see, so the place would go twice.
      */
-    private static final Set<String> NO_CHARGE = Set.of(
+    private static final Set<String> KEPT_CLASSES = Set.of(
             "rbasamoyai.createbigcannons.munitions.ImpactExplosion",
             "rbasamoyai.createbigcannons.munitions.big_cannon.mortar_stone.MortarStoneExplosion",
             "rbasamoyai.createbigcannons.munitions.big_cannon.smoke_shell.SmokeExplosion",
-            "rbasamoyai.createbigcannons.munitions.big_cannon.fluid_shell.FluidExplosion");
+            "rbasamoyai.createbigcannons.munitions.big_cannon.fluid_shell.FluidExplosion",
+            "net.mehvahdjukaar.supplementaries.common.misc.explosion.CannonBallExplosion",
+            "net.mehvahdjukaar.supplementaries.common.misc.explosion.GunpowderExplosion",
+            "com.atsuishio.superbwarfare.tools.CustomExplosion",
+            "blusunrize.immersiveengineering.common.util.DirectionalMiningExplosion");
 
     static boolean ours(Explosion x) {
-        if (NO_CHARGE.contains(x.getClass().getName())) return false;
+        if (KEPT_CLASSES.contains(x.getClass().getName()) || x instanceof Barred b && b.zentix_explosions$barred()) return false;
         Entity by = x.getDirectSourceEntity();
         DamageSource death = Takeover.source(x);
         return (by == null || !by.getType().is(KEPT)) && (death == null || !death.is(KEPT_DAMAGE));

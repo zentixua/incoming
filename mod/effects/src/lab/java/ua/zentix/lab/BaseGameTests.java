@@ -164,6 +164,114 @@ public final class BaseGameTests {
         t.succeed();
     }
 
+    /** Mods that answer an explosion with splinters, thrown blocks, sounds or a blast of their own leave the world as it was when it is only a question. */
+    @GameTest(template = "pad", batch = "aquestionisquiet")
+    public static void aQuestionIsQuiet(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2)), chest = p.east();
+        level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIAMOND, 7));
+        // the chunks round a place must be there, or nobody is asked
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        Cause cause = cause();
+        int[] heard = new int[4];
+        java.util.function.Consumer<ExplosionEvent.Detonate> loud = e -> {
+            if (!cause.equals(OwnExplosions.cause(e.getExplosion()))) return;
+            heard[0]++;
+            if (e.getExplosion().interactsWithBlocks()) heard[1]++;
+            net.minecraft.world.entity.item.FallingBlockEntity.fall(level, p, level.getBlockState(p));
+            level.destroyBlock(chest, true);
+            level.playSound(null, p, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.BLOCKS, 1, 1);
+            level.explode(null, p.getX(), p.getY(), p.getZ(), 3, net.minecraft.world.level.Level.ExplosionInteraction.BLOCK);
+        };
+        java.util.function.Consumer<ExplosionEvent.Start> second = e -> heard[2]++;
+        java.util.function.Consumer<net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition> sound = e -> heard[3]++;
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, loud);
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Start.class, second);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition.class, sound);
+        try {
+            var writer = BlockWriter.of(level, cause);
+            t.assertTrue(writer.may(p) && writer.may(chest) && heard[0] == 2, "allowed, for nobody protects it");
+            t.assertTrue(heard[1] == 0, "the question says that it breaks blocks");
+            t.assertTrue(heard[2] == 0 && heard[3] == 0, "a blast or a sound came of a question");
+            t.assertTrue(level.getBlockState(p).is(Blocks.BRICKS) && level.getBlockState(chest).is(Blocks.CHEST), "a question took blocks away");
+            t.assertTrue(((ChestBlockEntity) level.getBlockEntity(chest)).getItem(0).getCount() == 7, "the chest was emptied");
+            t.assertTrue(level.getEntities((net.minecraft.world.entity.Entity) null, new AABB(p).inflate(4)).isEmpty(), "a question brought something into the world");
+            t.assertTrue(!level.captureBlockSnapshots && level.capturedBlockSnapshots.isEmpty(), "the world still takes snapshots");
+            t.assertTrue(writer.may(p) && writer.set(new BlockWriter.Portion().add(p, Blocks.BRICKS.defaultBlockState(), Blocks.AIR.defaultBlockState())).size() == 1 && heard[0] == 2,
+                    "what was answered in this tick is asked again");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(loud);
+            NeoForge.EVENT_BUS.unregister(second);
+            NeoForge.EVENT_BUS.unregister(sound);
+        }
+        level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, p.getX(), p.getY() + 1, p.getZ(), new ItemStack(Items.STICK)));
+        t.assertTrue(!level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(4)).isEmpty(), "after the question nothing comes into the world");
+        t.killAllEntitiesOfClass(ItemEntity.class);
+        t.succeed();
+    }
+
+    /** A listener that fails leaves nothing switched off, and what the game was capturing when we asked stays its own. */
+    @GameTest(template = "pad", batch = "aquestionthatfails")
+    public static void aQuestionThatFailsLeavesTheWorldAsItWas(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        level.setBlockAndUpdate(p, Blocks.BRICKS.defaultBlockState());
+        Cause cause = cause();
+        java.util.function.Consumer<ExplosionEvent.Detonate> fails = e -> {
+            if (!cause.equals(OwnExplosions.cause(e.getExplosion()))) return;
+            level.removeBlock(p, false);
+            throw new IllegalStateException("a listener of the test fails");
+        };
+        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, fails);
+        level.captureBlockSnapshots = true;
+        boolean failed = false, capturing;
+        int kept;
+        try {
+            level.setBlock(p.above(), Blocks.STONE.defaultBlockState(), 2);
+            BlockWriter.of(level, cause).may(p);
+        } catch (IllegalStateException e) {
+            failed = true;
+        } finally {
+            NeoForge.EVENT_BUS.unregister(fails);
+            capturing = level.captureBlockSnapshots;
+            kept = level.capturedBlockSnapshots.size();
+            level.captureBlockSnapshots = false;
+            level.capturedBlockSnapshots.clear();
+        }
+        t.assertTrue(failed && capturing && kept == 1, "the game's own capture is lost: " + capturing + ", " + kept);
+        t.assertTrue(level.getBlockState(p).is(Blocks.BRICKS) && level.getBlockState(p.above()).is(Blocks.STONE), "the blocks are not as they were");
+        level.addFreshEntity(new ItemEntity(level, p.getX(), p.getY() + 2, p.getZ(), new ItemStack(Items.STICK)));
+        t.assertTrue(!level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(4)).isEmpty(), "nothing comes into the world any more");
+        t.killAllEntitiesOfClass(ItemEntity.class);
+        t.succeed();
+    }
+
+    /** A claim made between two ticks is seen by an event that goes on. */
+    @GameTest(template = "pad", batch = "aclaiminflight")
+    public static void aClaimMadeMeanwhileHolds(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        Cause cause = cause();
+        java.util.function.Consumer<ExplosionEvent.Detonate> claim = e -> {
+            if (cause.equals(OwnExplosions.cause(e.getExplosion()))) e.getAffectedBlocks().clear();
+        };
+        var writer = BlockWriter.of(level, cause);
+        t.assertTrue(writer.may(p), "nobody protects it yet");
+        t.runAfterDelay(1, () -> {
+            NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, claim);
+            try {
+                t.assertTrue(!writer.may(p), "the answer of an earlier tick is kept");
+            } finally {
+                NeoForge.EVENT_BUS.unregister(claim);
+            }
+            t.succeed();
+        });
+    }
+
     /** Alone, as {@link #windowRemembers}. */
     @GameTest(template = "pad", batch = "explodeddropsandreacts")
     public static void explodedDropsAndReacts(GameTestHelper t) {
