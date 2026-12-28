@@ -4,7 +4,7 @@
 #include source
 #include waves
 #include rim
-#include lobes
+#include drawn
 // What the gas carries for the picture's sake. Where the gas of a point was when its phase of
 // the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn, and how far the gas has left its bulk of late, its w: how broken the
 // matter is (0..1), made by shear and where matter is given, spent in calm. The phases' own w: the same, and over 1 how far the flow has drawn this phase's lumps out (0..1 more).
@@ -72,8 +72,8 @@ void deep(inout int b, inout vec3 p) {
 }
 // How far a phase has drawn its lumps out, 0..1: r at four corners of a cube of two cells h, ones that share no edge, give its slope. From a place to its carried coordinate a
 // ball becomes an egg; twice as long as wide reads as strokes, as wide everywhere is a lump that grew with its cloud.
-float torn(vec3 a, vec3 b, vec3 c, vec3 d, vec3 h, float own) {      // own: of the height, what the phase began with
-    mat3 j = mat3((a + b - c - d) / (4. * h.x), (a - b + c - d) / (4. * h.y), (a - b - c + d) / (4. * h.z)); j[0].x += 1.; j[1].y += 1.; j[2].z += 1.; j[1].y /= own;
+float torn(vec3 a, vec3 b, vec3 c, vec3 d, vec3 h) {
+    mat3 j = mat3((a + b - c - d) / (4. * h.x), (a - b + c - d) / (4. * h.y), (a - b - c + d) / (4. * h.z)); j[0].x += 1.; j[1].y += 1.; j[2].z += 1.;
     float v = determinant(j); return max(smoothstep(TORN.x, TORN.y, (dot(j[0], j[0]) + dot(j[1], j[1]) + dot(j[2], j[2])) / (3. * pow(max(v, .02), .6667))), 1. - smoothstep(.15, .4, v));
 }
 // Whole numbers: of the nearest node.
@@ -81,20 +81,6 @@ float widthAt(int b, vec3 p) { return texelFetch(Q1, nodeTexel(b, clamp(ivec3(fl
 // On their way to half floats, not left to the driver: one that cuts the rest off (llvmpipe) took a cloud's lumps in wide cells away in a minute and a half and held them back, for a step
 // changes w there by less than a half float tells apart. w is rounded by chance, right in the mean; places to the nearest: by chance, lumps would tremble.
 vec4 kept(vec4 x, ivec3 t) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return vec4(floor(x.xyz / e.xyz + .5) * e.xyz, unrounded(x, t).w); }
-// presentation: a cloud that rises draws out the gas it drags after itself, from the ground to well under it, and lumps that lay in it are long strands: on film of Fizeau at 13 to 23 s the stem is smooth and stranded under a cap
-// of round clubs. The flow of a phase's own life draws it out by half only, so a phase begins as drawn as the gas is: DRAWN of the height is taken out of its coordinate, from the ground up to a good way under the cloud: the
-// gas that turns over and hangs under it as a collar is round. By the cloud's way, not by the flow at each place: a sum of that jumps from cell to cell and laid folds across the stem. x: what is taken out, m; y: which share of the height, there. It ends far from the
-// axis, the farther the higher: more is taken out up there, and where it ended close by the lumps of the cap were combed. Only once the fire is out (SMALLS).
-const float DRAWN = .62;
-vec2 drawn(vec3 x) {
-    vec2 most = vec2(0);
-    for (int i = 0; i < 4 && ROLL[2 * i].w > 0.; i++) {
-        vec4 at = ROLL[2 * i]; float high = max(ROLL[2 * i + 1].w, 1.), over = .35 * high, foot = at.y - 1.9 * high - LOW, y = x.y - LOW; if (SMALLS[i] <= 0. || foot <= over) continue;
-        float far = mix(.4, 2., clamp(y / foot, 0., 1.)) * at.w, s = (foot - y) / over;
-        vec2 own = SMALLS[i] * DRAWN * (1. - smoothstep(far, 2. * far, length(x.xz - at.xz))) * vec2(over * (s > 20. ? s : log(1. + exp(max(s, -20.)))) - foot, 1. / (1. + exp(clamp(-s, -20., 20.)))); if (own.x < most.x) most = own;
-    }
-    return most;
-}
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q, at; if (!ringed(q)) return;
     vec3 c = vec3(q) * 2. - 1., p = c, v, h = CELL[br[bi].org.w], here = pos(bi, c); vec4 r0 = vec4(0), r1 = vec4(0), r2 = vec4(0), q0 = vec4(0), q1 = vec4(0); int b = bi; ivec3 to = nodeTexel(bi, q);
@@ -116,7 +102,6 @@ void main() {
     }
     // the phases
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
-    vec2 less = GREAT > 0 ? drawn(here) : vec2(0); vec3 pull = vec3(0, less.x, 0);
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
     // presentation: a lump goes with the gas as far as it lives through it, and with the large motion for the rest: fast shear drew it out into strokes
     float fast = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., TEAR / max(fast, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi; vec2 out_ = vec2(0), wide_ = vec2(widthOf(h.x));
@@ -128,17 +113,18 @@ void main() {
             vec3 t = nodeAt(bg, pg + vec3(i < 2 ? 1. : -1., (i & 1) == 0 ? 1. : -1., i == 0 || i == 3 ? 1. : -1.)); s0[i] = textureLod(C0, t, 0.).xyz; s1[i] = textureLod(C1, t, 0.).xyz;
             r0.xyz += .25 * s0[i]; r1.xyz += .25 * s1[i]; r2 += .25 * textureLod(C2, t, 0.); q0 += .25 * textureLod(Q0, t, 0.); q1 += .25 * textureLod(Q1, t, 0.);
         }
-        vec3 wide = CELL[br[bg].org.w]; out_ = vec2(torn(s0[0], s0[1], s0[2], s0[3], wide, 1. - less.y), torn(s1[0], s1[1], s1[2], s1[3], wide, 1. - less.y));
+        vec3 wide = CELL[br[bg].org.w]; out_ = vec2(torn(s0[0], s0[1], s0[2], s0[3], wide), torn(s1[0], s1[1], s1[2], s1[3], wide));
     }
     bool there = locate(b, p); if (there) deep(b, p); v = go;
     // presentation: a lump goes with its gas and all the while comes back to the bulk's way, so an eddy moves it and never pulls it into hair, and nothing has to begin again for that
     vec3 back = r2.xyz * (1. - exp(-DT / LATE)); r2.xyz -= back + v - bulk;
-    r0.xyz = AGAIN.x == 1 ? lifeSeed(PIECE.x) + r2.xyz + lead + pull : r0.xyz - v - back;
-    r1.xyz = AGAIN.x == 2 ? lifeSeed(PIECE.x) + r2.xyz + lead + pull : r1.xyz - v - back;
-    q0.xyz = AGAIN.y == 1 ? lifeSeed(PIECE.y) + r2.xyz + pull : q0.xyz - v - back;
-    q1.xyz = AGAIN.y == 2 ? lifeSeed(PIECE.y) + r2.xyz + pull : q1.xyz - v - back;
+    r0.xyz = AGAIN.x == 1 ? lifeSeed(PIECE.x) + r2.xyz + lead : r0.xyz - v - back;
+    r1.xyz = AGAIN.x == 2 ? lifeSeed(PIECE.x) + r2.xyz + lead : r1.xyz - v - back;
+    q0.xyz = AGAIN.y == 1 ? lifeSeed(PIECE.y) + r2.xyz : q0.xyz - v - back;
+    q1.xyz = AGAIN.y == 2 ? lifeSeed(PIECE.y) + r2.xyz : q1.xyz - v - back;
     if (AGAIN.x > 0) out_[AGAIN.x - 1] = 0.;
-    q0.w = moment(here + (mod(LIFEQ.x, 2.) < .5 ? q1.xyz : q0.xyz), h.x, wide_.y, LIFEQ); q1.w = wide_.x + 16. * wide_.y;
+    vec3 lump = here + (mod(LIFEQ.x, 2.) < .5 ? q1.xyz : q0.xyz); lump.y += drawn(lump, 0, mod(LIFEQ.x, 2.) < .5 ? 3 : 2);
+    q0.w = moment(lump, h.x, wide_.y, LIFEQ); q1.w = wide_.x + 16. * wide_.y;
     float still = there ? brokenAt(b, p) : 0.;
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in

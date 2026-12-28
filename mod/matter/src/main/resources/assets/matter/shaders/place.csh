@@ -5,6 +5,8 @@
 // noise mixed would blur. Made once a frame at the nodes, whichever solution a ray sees: a sample of the march would have to read the second place after the first, and rays stood waiting for it.
 #define LIVE 4
 #include live
+#define SOLUTIONS 2
+#include drawn
 layout(local_size_x = 5, local_size_y = 5, local_size_z = 5) in;    // 8 groups a brick, with its apron
 layout(rgba16f, binding = 0) uniform writeonly image3D O0;
 layout(rgba16f, binding = 1) uniform writeonly image3D O1;
@@ -27,7 +29,7 @@ void main() {
         vec3 at = halfAt(nodeAt(b, p), HALVES[k]);
         if (its) { ivec3 t = inHalf(to, HALVES[k]); r[k] = vec4[4](texelFetch(C0, t, 0), texelFetch(C1, t, 0), texelFetch(Q0, t, 0), texelFetch(Q1, t, 0)); }
         else r[k] = vec4[4](textureLod(C0, at, 0.), textureLod(C1, at, 0.), textureLod(Q0, at, 0.), textureLod(Q1, at, 0.));
-        for (int i = 0; i < 4; i++) r[k][i].xyz -= v;
+        for (int i = 0; i < 4; i++) { r[k][i].xyz -= v; r[k][i].y += drawn(here + r[k][i].xyz, k, i); }
         r[k][2].w += GOS[k + 2];       // how much of the second phase shows goes on too
     }
     vec4 o[4]; for (int i = 0; i < 4; i++) {

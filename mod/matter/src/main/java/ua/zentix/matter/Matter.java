@@ -568,7 +568,7 @@ public final class Matter {
             Round r = s.round.get(k); double age = s.age(t, now); if (!round(s, r, age, all, 5 * n)) continue;
             over[n] = s.ground; smalls[n] = (float) r.grown.applyAsDouble(age); parts[n] = MatterEngine.great(r.body, age, smalls[n]); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
         }
-        engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n); engine.smalls = Arrays.copyOf(smalls, n);
+        engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n); engine.smalls = Arrays.copyOf(smalls, n); engine.grounds = new float[n]; for (int i = 0; i < n; i++) engine.grounds[i] = (float) over[i];
         // else the wind's ground is the last one's that gives, whoever waits
         double last = engine.law.ground; for (Event s : events) if (s.age(t, now) + step > 0 && !(s.age(t, now) + step <= s.given)) last = s.ground;
         engine.law.ground = (float) ground(engine.rolls, over, last);
