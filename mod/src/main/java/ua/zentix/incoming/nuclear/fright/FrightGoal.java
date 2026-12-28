@@ -394,8 +394,9 @@ public final class FrightGoal extends Goal {
             return;
         }
         halt();
-        lookAt(Vec3.atCenterOf(bell));
-        if (next == 0) next = now + 5;
+        if (next == 0) next = Math.max(now + 5, d.gameTime() + Tocsin.first(wave - d.gameTime()));
+        // the cries have the word first: it catches its breath with its eyes on the ball
+        lookAt(now < next - 8 ? d.burst() : Vec3.atCenterOf(bell));
         // a stroke in the wave's first moment would only be cut off
         if (now < next || now > wave - 4) return;
         block.attemptToRing(mob, level, bell, null);

@@ -70,6 +70,9 @@ class FrightTest {
         assertTrue(Tocsin.enough((12.6 - 3) * 20, 20, 0.38));
         assertTrue(!Tocsin.enough((2.8 - 1.5) * 20, 1, 0.38));
         assertTrue(!Tocsin.enough((7.7 - 3) * 20, 20, 0.38));
+        // the cries first, then the bell alone; before a near wave it begins sooner, with time for its strokes
+        assertEquals(Tocsin.QUIET, Tocsin.first(12.6 * 20));
+        assertTrue(Tocsin.first(7.7 * 20) + Tocsin.STROKE * (Tocsin.LEAST - 1) < 7.7 * 20);
     }
 
     /** One who stares lowers its arms more slowly, and another may pull it along only after it has looked a while. */

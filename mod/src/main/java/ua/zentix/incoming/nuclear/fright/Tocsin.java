@@ -20,6 +20,8 @@ final class Tocsin {
     static final int STROKE = 31, STROKE_SPREAD = 6;
     /** The bell is not begun for fewer strokes than this; before a wave that is long in coming the ringer goes home after so many. */
     static final int LEAST = 3, MOST = 12;
+    /** The cries are over by then, ticks after the flash. */
+    static final int QUIET = 130;
 
     /**
      * Whether the bell is worth running to.
@@ -31,6 +33,11 @@ final class Tocsin {
     static boolean enough(double wave, int steps, double speed) {
         // a way has corners and doors: a tenth more
         return steps * 1.1 / speed + STROKE * (LEAST - 0.5) <= wave;
+    }
+
+    /** Ticks from the flash to the first stroke, for a wave that comes after {@code wave}: when the cries are over, sooner before a near wave. */
+    static long first(double wave) {
+        return (long) Math.min(QUIET, wave - STROKE * (LEAST + 0.5));
     }
 
     private record Bid(FrightGoal who, double at) {}

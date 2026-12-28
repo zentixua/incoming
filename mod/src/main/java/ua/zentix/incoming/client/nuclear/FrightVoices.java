@@ -41,7 +41,7 @@ final class FrightVoices {
     /** Ticks between the beginnings of two voices: least and by lot. */
     private static final int GAP = 3, GAP_SPREAD = 9;
     /** The crying is over this long after the flash (then the bell has the word) and after the wave, s. */
-    private static final double QUIET = 8, WAVE_QUIET = 4;
+    private static final double QUIET = 7, WAVE_QUIET = 4;
     /** Shares of mobs that gasp, that call out twice on the run, and that call out at the wave. */
     private static final double GASP = 0.5, TWICE = 0.5, WAVE = 0.35;
     /** One who hides murmurs about every so many ticks. */

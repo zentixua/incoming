@@ -19,13 +19,13 @@ import java.util.Set;
  * Mobs under a nuclear flash: {@code fright <village|one|kinds|poses> <kt> [metres] [site]}, an air burst that far north of the point
  * (default 2500 m). {@code village}: a plains village of the game whose villagers all stand in its streets, sixteen of them;
  * {@code one}: a villager before a house; {@code poses}: four that stand still, seen from the front, the side and behind; {@code kinds}: one of each that covers its eyes, a cow and a zombie. The second 0 is the
- * flash, 3 s after all stand ready: a film may begin at −3. The villagers have the same numbers in every take, so a film and its sound, taken apart, have the same gasps and starts. The place is the site's number × 1000 blocks east: a burst leaves ruins, so take a new number, or restart the sandbox
+ * flash, 5.5 s after the villagers come to life: a film may begin at −3. The villagers have the same numbers in every take, so a film and its sound, taken apart, have the same gasps and starts. The place is the site's number × 1000 blocks east: a burst leaves ruins, so take a new number, or restart the sandbox
  * between bursts for its memory.
  */
 @SandboxPart.Here
 public final class FrightPart implements SandboxPart {
     private static final ua.zentix.incoming.IncomingConfig.Server SERVER = ua.zentix.incoming.IncomingConfig.SERVER;
-    private static final int STREETS = 16, LEAD = 60;
+    private static final int STREETS = 16, LEAD = 110;
     private static final String[] KINDS = {"wandering_trader", "witch", "villager", "piglin{IsImmuneToZombification:1b}", "vindicator", "cow", "zombie{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}"};
 
     private boolean listens;
@@ -88,6 +88,8 @@ public final class FrightPart implements SandboxPart {
             burst = String.format(Locale.ROOT, "incoming nuke now at %.1f %.1f %.1f %d air", at.x, at.y, at.z - away, (int) c.number(1));
             free = !what.equals("poses");
             fast = what.equals("one");
+            // a street that lives: they go about their day until the flash, but not before the take
+            if (what.equals("village")) box.onServer(s -> Sandbox.console(s, "execute as @e[tag=fright] run data merge entity @s {NoAI:0b}"));
             this.at = box.tick() + LEAD;
             box.begin(this.at);
         });
@@ -139,13 +141,21 @@ public final class FrightPart implements SandboxPart {
             case "village" -> {
                 Sandbox.console(s, String.format(Locale.ROOT, "place structure minecraft:village_plains %d %d %d", o.getX(), o.getY(), o.getZ()));
                 level.getEntitiesOfClass(Villager.class, new AABB(o).inflate(96)).forEach(net.minecraft.world.entity.Entity::discard);
+                // they stroll into the camera, which has no body
+                for (String e : new String[]{"iron_golem", "cat"}) Sandbox.console(s, "kill @e[type=" + e + "]");
+                // under the camera, out of its sight: no way of a mob leads over it
+                BlockPos eye = s.getPlayerList().getPlayers().getFirst().blockPosition();
+                if (eye.getY() < o.getY() + 3) for (BlockPos p : BlockPos.betweenClosed(eye.offset(-1, 0, -1), eye.offset(1, 0, 1))) {
+                    BlockPos g = new BlockPos(p.getX(), o.getY() - 1, p.getZ());
+                    level.setBlock(g, net.minecraft.world.level.block.Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
+                }
                 for (int i = 0, n = 0; n < STREETS && i < 400; i++) {
                     double a = i * 2.4, r = 4 + 1.6 * Math.sqrt(i) * 1.6;
                     int x = (int) Math.floor(at.x + r * Math.cos(a)), z = (int) Math.floor(at.z + r * Math.sin(a));
                     int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                     if (y > o.getY() + 1 || !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) continue;
                     n++;
-                    summon(s, "villager", x + 0.5, y, z + 0.5, i * 47, true);
+                    summon(s, "villager", x + 0.5, y, z + 0.5, i * 47, false);
                 }
                 int all = level.getEntitiesOfClass(Villager.class, new AABB(o).inflate(96)).size();
                 ua.zentix.incoming.Incoming.LOG.info("SANDBOX fright: {} villagers", all);
