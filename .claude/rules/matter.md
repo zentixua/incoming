@@ -126,6 +126,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 ## Wind and small heat
 - `wind(p, h)` (`common.glsl`) is the mean wind with the eddies (`Gusts`) that cells of h metres can hold; every program that calls it needs `GUST` and `SWAY`
   (`MatterEngine.air`). They also stir large closed halls a little: the pressure takes out only what has no curl.
+- The air has one ground height (`WIND.y`): that of the last cloud that rises (`Matter.ground`), else of what gave last. The air drawn into the stem comes in along it; `run.sh grounds`.
 - A heat source narrower than its cell is given along its plume's way (`Release.fitted`), unless blocks stand over it.
 
 ## Checks

@@ -81,6 +81,16 @@ class MatterTest {
     @Test
     void aQuickPastIsShownAtOnce() { assertTrue(Matter.atOnce(0)); assertTrue(Matter.atOnce(2.5)); assertFalse(Matter.atOnce(3)); assertFalse(Matter.atOnce(18)); }
 
+    /** While a cloud rises the air's ground is the one under it, whatever gives last: a wall that falls on a hill took a third of the air out of the stem. */
+    @Test
+    void aRisingCloudKeepsItsGround() {
+        float[] rises = {5, 60, 3, 40}, stands = {0, 0, 0, 40}, both = {5, 60, 3, 40, 5, 20, 3, 30};
+        assertEquals(65, Matter.ground(rises, new double[]{65}, 105)); assertEquals(105, Matter.ground(stands, new double[]{65}, 105)); assertEquals(105, Matter.ground(new float[0], new double[0], 105));
+        assertEquals(80, Matter.ground(both, new double[]{65, 80}, 105));
+        // one the engine does not move has no say
+        float[] five = new float[20]; for (int i = 0; i < 5; i++) five[4 * i + 1] = 1; assertEquals(4, Matter.ground(five, new double[]{1, 2, 3, 4, 5}, 105));
+    }
+
     /** A strike's engine shares its start over three frames. One made afresh in an unseen past steps at once, or that past would be judged again and the engine made again, each frame. */
     @Test
     void anEngineMadeAfreshDoesNotWait() {

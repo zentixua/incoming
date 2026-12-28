@@ -158,6 +158,39 @@ final class LabMushroom {
         lab.save("storm", 2);
     }
 
+    /**
+     * A burst's cloud rises over its own ground whatever else gives its matter meanwhile at another height, a wall that falls or a charge: the air drawn into its stem is the same, step by step, as with nothing beside it.
+     * What is beside it is next to nothing, 300 m off, over ground {@code high=} m from the burst's, from second {@code from=} on.
+     */
+    static void grounds(Map<String, String> set) throws Exception {
+        LabPlay play = null; List<double[]> alone = new ArrayList<>(); boolean good = true; float from = LabScenes.f(set, "from", .8f), end = LabScenes.f(set, "end", 1.2f); set.putIfAbsent("size", ".1"); set.putIfAbsent("kt", "15"); set.putIfAbsent("seed", "5");
+        for (float high : new float[]{0, LabScenes.f(set, "high", 40)}) {
+            Detonated of = burst(set); Detonation d = of.d(); int base = (int) d.groundY(); MatterLab lab = new MatterLab(land(set, 0, 0, 0, 0, base, d.yieldKt(), d.scale(), of.earth()), (int) LabScenes.f(set, "slots", 192), new File(".")); Vec3 eye = new Vec3(0, base + 30, -400);
+            play = play == null ? new LabPlay(lab, eye) : new LabPlay(lab, eye, play.matter, play.air); LabPlay now = play; now.air.wind(new Wind(d.windDir(), d.windSpeed()));
+            of.give((s, at, ground, seed, kept) -> now.matter.add(s, at, ground, 0, seed), () -> 1, a -> a, () -> false);
+            if (high != 0) now.at(from, () -> now.matter.add(MatterSource.of(List.of(Emitter.steady(Amounts.matter(0, 1e-3, 0, 0), 0, 60, ua.zentix.matter.source.Shape.ball(0, 0, 0, 2), Dust.EARTH, 0, 1))), new Vec3(300, base + 5, 0), base + high, from, 7));
+            now.begin(0, 0, 0); double most = 0, off = 0; int k = 0;
+            for (float t = 0; t < end - 1e-3; k++) {
+                t += now.step(); ua.zentix.matter.source.Shape c = of.cap().apply(t); double r = c.radius() * .5, up = rises(lab.engine, c.x(), base, base + c.y() - .5 * c.height(), c.z(), r);
+                if (high == 0) alone.add(new double[]{t, up}); else { double was = alone.get(k)[1]; most = Math.max(most, Math.abs(was)); if (Math.abs(up - was) > Math.abs(off)) off = up - was; }
+                if (LabScenes.f(set, "log", 0) > 0) System.out.printf(Locale.ROOT, "%.2f s, beside it %+.0f m: the stem's air rises at %.2f m/s, ground %.0f%n", t, high, up, lab.engine.law.ground);
+            }
+            if (high != 0) { boolean fine = Math.abs(off) < .02 * most; good &= fine; System.out.printf(Locale.ROOT, "%s: beside it something over ground %+.0f m, the air under the cloud %+.2f m/s off at most, of %.2f%n", fine ? "grounds" : "FAILED grounds", high, off, most); }
+            now.matter.reset();
+        }
+        if (!good) System.exit(1);
+    }
+
+    /** The mean speed up of the air in an upright column, m/s, over the cells no finer one holds. */
+    private static double rises(MatterEngine e, double x, double low, double high, double z, double r) {
+        java.nio.FloatBuffer u = volume(e.u); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; double sum = 0, all = 0;
+        for (Brick b : e.grid.at) if (b != null) for (int k = 0; k < 16; k++) for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) {
+            double c = MatterGrid.ACROSS[b.level], up = MatterGrid.UP[b.level], y = (b.y * 16 + j) * up; if (y < low || y > high || Math.hypot((b.x * 16 + i + .5) * c - x, (b.z * 16 + k + .5) * c - z) > r || held(b, i, j, k)) continue;
+            sum += c * c * up * u.get(4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + k + 1) * h + b.slot / e.ax % e.ay * MatterEngine.PAD + j + 1) * w + b.slot % e.ax * MatterEngine.PAD + i + 1) + 1); all += c * c * up;
+        }
+        return all == 0 ? 0 : sum / all;
+    }
+
     /** A height map: a square of big-endian shorts, 16 m apart, its middle at 0 0; sea bed beyond it. */
     private static java.util.function.IntBinaryOperator map(String file) throws java.io.IOException {
         java.nio.ShortBuffer h = java.nio.ByteBuffer.wrap(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(file))).asShortBuffer(); int n = (int) Math.sqrt(h.remaining());

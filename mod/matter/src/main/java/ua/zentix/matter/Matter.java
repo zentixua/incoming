@@ -560,15 +560,27 @@ public final class Matter {
     /** A round body of an event at an age, and the finest cells for its radius. */
     private record Round(DoubleFunction<Shape> body, DoubleUnaryOperator cell) {}
 
-    /** The round bodies in the air ({@link MatterEngine#whole}, {@link MatterEngine#rolls}), the first of each event before the others: the engine moves only so many. */
-    private void whole(double t, double now) {
-        List<Event> in = events.stream().filter(s -> !s.round.isEmpty() && s.age(t, now) + STEP > 0).toList(); int most = in.stream().mapToInt(s -> s.round.size()).max().orElse(0), n = 0; float[] all = new float[5 * most * in.size()], rolls = new float[4 * most * in.size()], parts = new float[most * in.size()], turns = new float[most * in.size()];
+    /** The round bodies in the air ({@link MatterEngine#whole}, {@link MatterEngine#rolls}), the first of each event before the others: the engine moves only so many; and the ground under them in the step of {@code step} s. */
+    private void whole(double t, double now, float step) {
+        List<Event> in = events.stream().filter(s -> !s.round.isEmpty() && s.age(t, now) + STEP > 0).toList(); int most = in.stream().mapToInt(s -> s.round.size()).max().orElse(0), n = 0; float[] all = new float[5 * most * in.size()], rolls = new float[4 * most * in.size()], parts = new float[most * in.size()], turns = new float[most * in.size()]; double[] over = new double[most * in.size()];
         for (int k = 0; k < most; k++) for (Event s : in) {
             if (k >= s.round.size()) continue;
             Round r = s.round.get(k); double age = s.age(t, now); if (!round(s, r, age, all, 5 * n)) continue;
-            parts[n] = MatterEngine.lobes(r.body, age); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
+            over[n] = s.ground; parts[n] = MatterEngine.lobes(r.body, age); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
         }
         engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n);
+        // else the wind's ground is the last one's that gives, whoever waits
+        double last = engine.law.ground; for (Event s : events) if (s.age(t, now) + step > 0 && !(s.age(t, now) + step <= s.given)) last = s.ground;
+        engine.law.ground = (float) ground(engine.rolls, over, last);
+    }
+
+    /**
+     * The one ground height the engine has for all the air: that of the last cloud that rises, by {@code rolls} and the ground {@code over} which each stands, of those the engine moves; none rises: {@code last}. The air drawn into its stem comes in along that
+     * ground ({@code low} of force.csh): by the height of whatever gave last, a wall that fell or a charge on a hill, a third of it was gone at once ({@code run.sh grounds}). Of two that rise over different ground the first has the other's.
+     */
+    static double ground(float[] rolls, double[] over, double last) {
+        for (int i = 0; i < Math.min(rolls.length / 4, MatterEngine.MOVED); i++) if (rolls[4 * i + 1] > 0) last = over[i];
+        return last;
     }
 
     /** A round body at an age, as {@link MatterEngine#whole} has it; false: it is not there. */
@@ -671,6 +683,17 @@ public final class Matter {
     /** It stands in a building. */
     private boolean inside(Event s, double age, double t) { return walls(s, age, t) >= MatterBlocks.INSIDE; }
 
+    /**
+     * Whether an event first met at {@code age} in an unseen past should have given matter longer ago than {@link #LATE}, so that this past has to be run again with it. Its age alone does not say so: walls that a great burst's wave breaks far off go by the burst's
+     * clock, are told of as the wave comes to them and begin only then. Each such word threw away all of the past there was, and a joiner in a town saw no cloud until the wave was through it. {@code other}: its emitters go by another clock.
+     */
+    static boolean missed(MatterSource source, boolean other, double age) {
+        double begins = source.wave() != null || other ? 0 : source.emitters().stream().mapToDouble(Emitter::start).min().orElse(0); return age - begins > LATE;
+    }
+
+    /** Whether a past that took {@code spent} s is shown at once when it is done: who has just come sees the cloud as it stands. After a longer look at an empty sky it fades in, over a second. */
+    static boolean atOnce(double spent) { return spent < 3; }
+
     /** Age from which an event first met at {@code age} gives its matter, s. */
     static double from(double age) { return age > LATE ? age : 0; }
 
@@ -683,17 +706,6 @@ public final class Matter {
         private int frames; private boolean afresh;
 
         /** The next engine takes the place of one closed in an unseen past. */
-    /**
-     * Whether an event first met at {@code age} in an unseen past should have given matter longer ago than {@link #LATE}, so that this past has to be run again with it. Its age alone does not say so: walls that a great burst's wave breaks far off go by the burst's
-     * clock, are told of as the wave comes to them and begin only then. Each such word threw away all of the past there was, and a joiner in a town saw no cloud until the wave was through it. {@code other}: its emitters go by another clock.
-     */
-    static boolean missed(MatterSource source, boolean other, double age) {
-        double begins = source.wave() != null || other ? 0 : source.emitters().stream().mapToDouble(Emitter::start).min().orElse(0); return age - begins > LATE;
-    }
-
-    /** Whether a past that took {@code spent} s is shown at once when it is done: who has just come sees the cloud as it stands. After a longer look at an empty sky it fades in, over a second. */
-    static boolean atOnce(double spent) { return spent < 3; }
-
         void afresh() { afresh = true; }
 
         /** An engine was made; whether its first step has to wait. */
@@ -858,9 +870,7 @@ public final class Matter {
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now); engine.thin = thin(events, t, now); skin(t, now); hot(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
-            // the wind's ground is the last one's that gives, whoever waits
-            for (Event s : events) { double until = s.age(t, now) + step; if (until > 0 && !(until <= s.given)) engine.law.ground = (float) s.ground; }
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now, step); engine.thin = thin(events, t, now); skin(t, now); hot(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
             List<Event> all = events; if (waiting) { all = new ArrayList<>(events); all.sort(java.util.Comparator.comparingDouble(s -> Double.isNaN(s.given) ? Double.isNaN(s.due) ? 0 : s.due - s.age(t, now) : s.given - s.age(t, now))); }
             int places = engine.places(), fresh = 0; waiting = false; long first = 0;
