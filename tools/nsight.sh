@@ -21,12 +21,15 @@ case "${1:-}" in
   client) shift; rm -rf "$HOME_DIR/new"; mkdir -p "$HOME_DIR/new"; echo $$ > "$HOME_DIR/client.pid"
     { echo '#!/bin/sh'; printf 'env | grep -E "^(DISPLAY|XAUTHORITY)=" > "%s"; exec' "$HOME_DIR/env"; printf " '%s'" "${@//\'/\'\\\'\'}"; echo " >'$HOME_DIR/java.log' 2>&1"; } > "$HOME_DIR/java.sh"; chmod +x "$HOME_DIR/java.sh"
     # started by itself (--launch-detached) the client waits for Nsight before it opens a window
+    # F11 is the game's full-screen key too: a take would change the window. A file without a version would lose its keys
+    [ ! -f options.txt ] || { sed -i '/^key_key\.fullscreen:/d' options.txt; grep -q '^version:' options.txt || sed -i '1i version:3955' options.txt; echo 'key_key.fullscreen:key.keyboard.unknown' >> options.txt; }
     # clocks unaltered: Nsight's own lock on the base clock outlived the client once and halved every later measurement; a short trace with this flag and a clean exit took it off
     exec "$NGFX" --activity="GPU Trace Profiler" --exe="$HOME_DIR/java.sh" --dir="$PWD" --start-after-hotkey --keep-going --limit-to-frames="${INCOMING_NSIGHT_FRAMES:-2}" \
       --max-duration-ms=1000 --no-timeout --architecture=Ada --metric-set-name="Top-Level Triage" --set-gpu-clocks=unaltered --auto-export --output-dir="$HOME_DIR/new" ;;
   take) [ $# = 2 ] || { echo "take <new folder>" >&2; exit 2; }
     pid=$(cat "$HOME_DIR/client.pid" 2>/dev/null) && [ -d "/proc/$pid" ] || { echo "no client under Nsight: export INCOMING_JAVA_WRAP before its start" >&2; exit 1; }
     [ ! -e "$2" ] || { echo "$2 is there already" >&2; exit 2; }
+    rm -rf "$HOME_DIR/new/"*  # of a take that came too late
     env $(grep -E '^(DISPLAY|XAUTHORITY)=' "$HOME_DIR/env") nsenter -t "$pid" --user --net --preserve-credentials python3 -c '
 import ctypes as C, time
 class Key(C.Structure):  # XKeyEvent; padded to an XEvent

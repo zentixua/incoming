@@ -55,10 +55,11 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   tools/dev_client.sh cmd 'tick freeze'      # at the second in question: traces of a frozen frame agree within some 5 %
   tools/nsight.sh take <new folder>          # 5 s; `show <folder>` prints the table again
   ```
-  In % of the most the card can do: `shader` high: the arithmetic, make it less; `vram` or `L2` high: memory, smaller textures or fewer reads;
-  `threads` high and `shader` low: threads wait for textures; `regs` near 100 with `threads` below it: too many values kept, fewer threads fit; `empty` high: too little
-  work at once, short runs with waits between them or a few long rays at the end. Fix that one, then compare the pass's time by `-Dmatter.passes=true`.
-  Its ms compare only with each other.
+  A frozen world draws but does not step: the passes of a step need a take of the running one.
+  In % of the most the card can do: `shader` (`alu` its arithmetic) high: too much to compute; `vram` or `L2` high: memory, smaller textures or fewer reads;
+  `threads` high and `shader` low: threads wait, `tex`, `L2` and `vram` say for what; `regs` near 100: too many values kept, no more threads fit; `empty` high with
+  `regs` low: too little work at once, short runs with waits between them or a few long rays at the end. Fix that one, then compare the pass's time by
+  `-Dmatter.passes=true` (there the second `march` is `front`). Its ms compare only with each other.
   All 153 measures: `BASE/*.xls` (tab-separated text). No network either, as under RenderDoc.
 - More work or slower work on a thread: `perf stat --per-thread -e instructions:u,cycles:u` joined with the frame log.
 - A cloud that pops or vanishes: `tools/dev_client.sh smoke on`, against the source's law. AMD's compiler: `tools/amd_shader_check.py`.
