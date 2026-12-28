@@ -433,7 +433,7 @@
   "incoming.map.problem.far": "Too far",
   "incoming.map.problem.launch_far": "Launch site too far",
   "incoming.map.problem.linked_nuke": "Not for launchers",
-  "incoming.map.problem.no_rounds": "Not enough rounds",
+  "incoming.map.problem.no_rounds": "Not enough: %s",
   "incoming.map.problem.no_target": "Pick a target",
   "incoming.map.problem.no_warhead": "No nuclear warhead",
   "incoming.map.problem.nuke_off": "Nuclear is off",

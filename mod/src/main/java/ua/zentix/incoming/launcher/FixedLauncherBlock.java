@@ -142,7 +142,11 @@ public class FixedLauncherBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof FixedLauncherBlockEntity be) {
-            if (player instanceof ServerPlayer sp) player.displayClientMessage(be.status(sp), true);
+            if (player instanceof ServerPlayer sp) {
+                // the reason comes in place of the target: the whole line goes to the chat, which wraps it
+                if (be.refusal(sp) != null) sp.sendSystemMessage(be.status(sp));
+                sp.displayClientMessage(be.shown(sp), true);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

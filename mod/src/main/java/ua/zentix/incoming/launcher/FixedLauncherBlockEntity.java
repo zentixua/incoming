@@ -194,35 +194,52 @@ public class FixedLauncherBlockEntity extends BlockEntity implements Launcher {
 
     /**
      * Status line for {@code viewer} at the launcher: the full line ({@link #status()}) for the owner's side and operators
-     * ({@link Readout#privileged}); for anyone else the rack's weapon and the stock. In its place the reason the last signal
-     * did not fire it, for anyone else only when that tells nothing about the owner or the mission.
+     * ({@link Readout#privileged}); for anyone else the rack's weapon and the stock, and the last
+     * result only when it tells nothing about the owner or the mission.
      */
     public Component status(ServerPlayer viewer) {
-        // one line over the hotbar, which has to fit a small screen: the reason it did not fire, else what it is set to
-        boolean own = Readout.privileged(viewer.server, owner, viewer);
-        if (last != null && mission != null && !ordered(last) && (own || Readout.publicRefusal(last)))
-            return Component.translatable("incoming.fixed_launcher.status.refused", last);
-        if (own) return state();
-        return mission == null ? state() : Component.translatable("incoming.fixed_launcher.status.public", mission.weapon().displayName(),
-                Munitions.held(stock, mission.weapon().spec().munition().item().get(), mission.weapon().spec().munition().rounds()));
-    }
-
-    private static boolean ordered(Component report) {
-        return report.getContents() instanceof TranslatableContents t && t.getKey().equals("incoming.fixed_launcher.fired");
-    }
-
-    /** What it is set to fire and its rounds, or that there is no target. */
-    private Component state() {
-        return mission == null ? Component.translatable("incoming.fixed_launcher.no_mission", stockCount())
-                : Component.translatable("incoming.fixed_launcher.status", mission.weapon().displayName(), mission.count(),
-                Math.round(mission.point().x), Math.round(mission.point().z), mission.spread(),
-                Munitions.held(stock, mission.weapon().spec().munition().item().get(), mission.weapon().spec().munition().rounds()));
+        if (Readout.privileged(viewer.server, owner, viewer)) return status();
+        Component state = publicState();
+        boolean shown = last != null && (Readout.publicRefusal(last)
+                || last.getContents() instanceof TranslatableContents t && t.getKey().equals("incoming.fixed_launcher.fired"));
+        return shown ? Component.translatable("incoming.fixed_launcher.status.last", state, last) : state;
     }
 
     /** Full status line (owner's side, operators, the operator's {@code /incoming launcher} command). */
     public Component status() {
         Component state = state();
         return last == null ? state : Component.translatable("incoming.fixed_launcher.status.last", state, last);
+    }
+
+    /**
+     * What a click with an empty hand shows {@code viewer} over the hotbar, one line that fits a small screen: why the last signal
+     * did not fire it, where they may know ({@link #refusal}), else what it is set to.
+     */
+    public Component shown(ServerPlayer viewer) {
+        Component why = refusal(viewer);
+        if (why != null) return Component.translatable("incoming.fixed_launcher.status.refused", why);
+        return Readout.privileged(viewer.server, owner, viewer) ? state() : publicState();
+    }
+
+    /** Why the last signal did not fire it, as far as {@code viewer} may know; null if it did, or nothing has been asked of it. */
+    @Nullable
+    public Component refusal(ServerPlayer viewer) {
+        if (last == null || mission == null || last.getContents() instanceof TranslatableContents t && t.getKey().equals("incoming.fixed_launcher.fired")) return null;
+        return Readout.publicRefusal(last) || Readout.privileged(viewer.server, owner, viewer) ? last : null;
+    }
+
+    private Component state() {
+        return mission == null ? Component.translatable("incoming.fixed_launcher.no_mission", stockCount())
+                : Component.translatable("incoming.fixed_launcher.status", mission.weapon().displayName(), mission.count(),
+                Math.round(mission.point().x), Math.round(mission.point().z), mission.spread(), rounds(mission));
+    }
+
+    private Component publicState() {
+        return mission == null ? state() : Component.translatable("incoming.fixed_launcher.status.public", mission.weapon().displayName(), rounds(mission));
+    }
+
+    private int rounds(Mission m) {
+        return Munitions.held(stock, m.weapon().spec().munition().item().get(), m.weapon().spec().munition().rounds());
     }
 
     // ---------------------------------------------------------------- rack (Launcher)

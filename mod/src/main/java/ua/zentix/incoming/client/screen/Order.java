@@ -253,7 +253,7 @@ public final class Order {
             return Component.translatable("incoming.map.problem.no_target");
         if (pays()) {
             Munitions.Bill bill = Munitions.Bill.of(ServerActions.clamp(loadout));
-            if (stock() < bill.shots()) return Component.translatable("incoming.map.problem.no_rounds");
+            if (stock() < bill.shots()) return Component.translatable("incoming.map.problem.no_rounds", spec().munition().item().get().getDescription());
             if (held(Munitions.warhead(), 1) < bill.warheads()) return Component.translatable("incoming.map.problem.no_warhead");
         }
         if (aim == null) return null;
