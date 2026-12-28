@@ -18,7 +18,6 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -54,14 +53,19 @@ final class GameFire {
     private final Set<ResourceLocation> pictures = new HashSet<>();
     private BlockPos origin = BlockPos.ZERO;
     private long looked = Long.MIN_VALUE;
+    /** The game's model of fire the mesh was made of. */
+    private @Nullable Object model;
 
     /** @param eyes all who look: the player and the camera feeds */
     void draw(ClientLevel level, RenderLevelStageEvent e, FxViews.Surface view, Vec3 eye, List<Vec3> eyes, long tick) {
         if (tick >= looked + LOOK || tick < looked) {
             looked = tick;
             var now = find(level, eyes);
-            if (!now.equals(shown)) {
+            // other models: the resources were loaded anew, and the pictures may lie elsewhere
+            Object fire = Minecraft.getInstance().getBlockRenderer().getBlockModel(Blocks.FIRE.defaultBlockState());
+            if (!now.equals(shown) || fire != model) {
                 shown = now;
+                model = fire;
                 build(BlockPos.containing(eye));
             }
         }
@@ -105,8 +109,9 @@ final class GameFire {
                 put(places, b.at, FLOOR, b.flames);
                 continue;
             }
+            // the sides its light leaves by, too (Hearths)
             for (Direction d : Direction.values()) {
-                if (level.getBlockState(p.set(b.at).move(d)).getCollisionShape(level, p).isEmpty()) put(places, p.asLong(), d == Direction.UP ? FLOOR : 1 << d.getOpposite().ordinal(), b.flames);
+                if (!level.getBlockState(p.set(b.at).move(d)).isSolidRender(level, p)) put(places, p.asLong(), d == Direction.UP ? FLOOR : 1 << d.getOpposite().ordinal(), b.flames);
             }
         }
         return places;
@@ -119,6 +124,7 @@ final class GameFire {
 
     private void build(BlockPos from) {
         origin = from;
+        pictures.clear();
         BufferBuilder to = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         Map<Integer, List<BakedQuad>> looks = new HashMap<>();
         shown.forEach((at, how) -> {
@@ -159,7 +165,7 @@ final class GameFire {
 
     private static void add(List<BakedQuad> all, BlockState fire) {
         var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(fire);
-        all.addAll(model.getQuads(fire, null, RandomSource.create(42), ModelData.EMPTY, RenderType.cutout()));
+        all.addAll(model.getQuads(fire, null, RandomSource.create(42), ModelData.EMPTY, null));
     }
 
     void clear() {
