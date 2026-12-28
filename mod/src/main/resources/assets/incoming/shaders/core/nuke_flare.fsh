@@ -11,6 +11,9 @@ uniform vec2 ScreenSize;
 // the matter engine's picture (MatterPass.bindFront: its own texture unit), and how far it is shown, 0 none
 uniform sampler2D MatterSeen;
 uniform float MatterFrontOn;
+// fireballs and Wilson clouds of the frame (NukePass.seen): what they let through in alpha
+uniform sampler2D NukeSeen;
+uniform float NukeSeenOn;
 
 out vec4 fragColor;
 
@@ -31,6 +34,17 @@ void main() {
             open = min(open, textureLod(MatterSeen, at + step_ * vec2(cos(turn), sin(turn)) * (0.03 + 0.05 * float(i / 6)), 0.0).a);
         }
         a *= mix(1.0, clamp(open, 0.0, 1.0), MatterFrontOn);
+    }
+    // nor does it lie on the ball: on the part of it the engine's fire has not filled it stood as a white ring round a greyer disc.
+    // Softly, by the mean around, so the sky beside the ball has no edge of it
+    if (NukeSeenOn > 0.5) {
+        vec2 at = gl_FragCoord.xy / ScreenSize, step_ = vec2(ScreenSize.y / ScreenSize.x, 1.0);
+        float here = textureLod(NukeSeen, at, 0.0).a, around = here;
+        for (int i = 0; i < 12; i++) {
+            float turn = 2.39996 * float(i);
+            around += textureLod(NukeSeen, at + step_ * vec2(cos(turn), sin(turn)) * (0.01 + 0.03 * float(i) / 11.0), 0.0).a;
+        }
+        a *= clamp(here * around / 13.0, 0.0, 1.0);
     }
     if (a <= 0.0) {
         discard;

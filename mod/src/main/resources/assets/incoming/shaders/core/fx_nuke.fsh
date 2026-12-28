@@ -146,12 +146,12 @@ vec3 flashVeil(vec3 dir, float behind) {
         float d2 = dot(b.xyz, b.xyz), d = sqrt(d2);
         float theta = degrees(acos(clamp(dot(dir, b.xyz / d), -1.0, 1.0)));
         float th = max(theta, degrees(atan(b.w / d)));
-        // in the eye, so over the Wilson shell and smoke too; not over the heart of the ball (as FxBloom: no glow on the
-        // glowing body), where only what the pall lets through behind it takes it. It ends under the ball's edge, which is
-        // torn (ballBoiling) and drawn up to an eighth within its law (NukeBall.seen): ended at the law's, the sky between
-        // them stood as a dark ring round the ball. Against the ball's own light it is nothing there
+        // in the eye, so over the Wilson shell and smoke too; not over the ball (as FxBloom: no glow on the glowing body). Its
+        // edge is torn (ballBoiling) on both sides of its law, so there what the picture lets through says it, and past the
+        // farthest tear everything takes the veil. A third let through is enough: the thin shell stood as a dark ring. The
+        // engine's own fire in the ball takes none: a veil on the rim round it made two flat discs of the ball
         float disc = degrees(atan(b.w / d));
-        float k = FLASH_VEIL * 31.4 / (th * th) * min(1.0, 30.0 / th) * max(behind, smoothstep(disc * 0.6, disc * 0.8, theta));
+        float k = FLASH_VEIL * 31.4 / (th * th) * min(1.0, 30.0 / th) * max(min(behind * 3.0, 1.0), smoothstep(disc * 1.15, disc * 1.3, theta));
         veil += PallBallLight[i].rgb * (b.w * b.w / max(d2, b.w * b.w)) * k;
     }
     return min(veil, vec3(FLASH_VEIL_PEAK));

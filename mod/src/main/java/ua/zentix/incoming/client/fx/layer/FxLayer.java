@@ -304,6 +304,7 @@ public final class FxLayer {
         HeatPass.solids(heat, level, view.camera());
         if (warmup < PASSES) rehearse(warmup, view);
         NukePass.Frame nuke = NukePall.frame(level, view.camera(), view.partial());
+        if (!FxViews.secondary()) NukePass.seen(false);
         // the pass's first draw compiles its programs: with nothing in it the frame stays as it is
         if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
         lastQuads = QUADS.size();
@@ -338,6 +339,7 @@ public final class FxLayer {
             boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
             NukePass.Frame front = nuclear ? nuke : NukePass.NONE;
             boolean among = front.drawn > 0;
+            if (!FxViews.secondary()) NukePass.seen(among);
             LayerTimes.mark(LayerTimes.Pass.NUKE);
             // light on the world and shimmer — before the quads: the layer's smoke and fire lie over
             // it
