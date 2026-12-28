@@ -338,10 +338,13 @@ public final class Mushroom {
      */
     private static final double UNDER = .47, WIDE = 1.3, FLAT = .5, PARTS = 1.2, BEGINS = 3, LEFT = .15;
     static final double WARM = 10;
+    /** Of a cloud that rolls up sooner than this, s, it is given so much sooner: at .1 kt it came as wide as a cap that had gone up, a second one under it. */
+    private static final double YOUNG = 13;
 
     private static Emitter foot(Rise r) {
         DoubleFunction<Shape> cap = r.cap(); List<Emitter.Key> keys = new ArrayList<>(); Shape last = null;
-        for (int i = 0; i <= 12; i++) { double f = i / 12., t = (PARTS + f * BEGINS) / r.pace; Shape c = cap.apply(t); last = new Shape(Shape.Kind.BALL, UNDER * c.x(), UNDER * c.y() + REACHES * FLAT * c.height(), UNDER * c.z(), 0, 0, 0, .8 * WIDE * c.radius(), 0, (.8 + REACHES) * FLAT * c.height()); keys.add(new Emitter.Key(t, f, last)); }
+        double soon = Math.min(1, MushroomModel.rollUpSeconds(r.kt, r.surface) / YOUNG);
+        for (int i = 0; i <= 12; i++) { double f = i / 12., t = soon * (PARTS + f * BEGINS) / r.pace; Shape c = cap.apply(t); last = new Shape(Shape.Kind.BALL, UNDER * c.x(), UNDER * c.y() + REACHES * FLAT * c.height(), UNDER * c.z(), 0, 0, 0, .8 * WIDE * c.radius(), 0, (.8 + REACHES) * FLAT * c.height()); keys.add(new Emitter.Key(t, f, last)); }
         double wide = last.radius() / .8, high = last.height() / (.8 + REACHES), heat = WARM * r.scale * r.pace * r.pace * 4 / 3. * Math.PI * wide * wide * high;
         return new Emitter(new Amounts(0, LEFT * shell(r) / SHELL, 0, 0, 0, heat, 0, 0, 0, 0, 0), keys, NITROGEN, .5, 46);
     }
