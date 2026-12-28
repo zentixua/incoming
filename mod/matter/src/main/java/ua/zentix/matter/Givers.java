@@ -37,6 +37,7 @@ final class Givers {
     /** Whether matter in the box gives way. */
     boolean aside(float x, float y, float z, float s, float t) {
         if (asides == 0) return false;
+        if (asides == all.size()) return true;
         float own = Float.MAX_VALUE, other = Float.MAX_VALUE;
         for (Giver g : all) {
             float d = (float) Math.sqrt(square(out(x, g.x, s), out(y, g.y, t), out(z, g.z, s)));
