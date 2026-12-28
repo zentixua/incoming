@@ -214,6 +214,8 @@ public final class PrepFarGameTests {
     @GameTest(template = "range", timeoutTicks = 20000, batch = "nuke_prep_far_given_up", skyAccess = true, manualOnly = true)
     public static void givenUpChunksKeepTheirWindows(GameTestHelper h) {
         ServerLevel level = level(h);
+        // the windows are read in wall time
+        StrikeGameTests.gameSpeed(h);
         ChunkPos t = PrepUnloadGameTests.site(h, 29000);
         for (ChunkPos c : square(t, 4 + REACH)) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, 64)));
         RuinContext ctx = new RuinContext(level, new Detonation(NuclearEvents.get(level).nextId(), new Vec3(t.getMiddleBlockX() + 100, 65, t.getMiddleBlockZ()), 65, 7, true,

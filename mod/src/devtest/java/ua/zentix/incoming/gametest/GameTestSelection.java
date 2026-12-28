@@ -67,7 +67,7 @@ public final class GameTestSelection {
 
     /**
      * The tests of a chain {@code first>second@20>third}: each step is a batch regex, {@code @N} runs it N times over. Every
-     * step of every round is a batch of its own ({@code b#k}).
+     * step of every round is a batch of its own ({@code b#k}). A step's regex cannot itself use {@code >} or {@code @}.
      */
     static List<TestFunction> chain(List<TestFunction> all, String chain, int rounds) {
         List<TestFunction> out = new ArrayList<>();
