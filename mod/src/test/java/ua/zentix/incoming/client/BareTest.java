@@ -129,10 +129,11 @@ class BareTest {
     /** The flash sends chunks again whole a second before the wave: those are not the ruins. */
     @Test
     void scorchedChunkIsNotTheRuins() {
-        assertFalse(RuinsAhead.ruins(false, true, 1000, 975), "the flash's work");
-        assertFalse(RuinsAhead.ruins(true, false, 0, 975), "before the burst");
-        assertTrue(RuinsAhead.ruins(true, true, 1000, 975), "as foreseen, on a client whose clock is behind");
-        assertTrue(RuinsAhead.ruins(false, true, 1000, 999), "planned anew: other ruins, in their time");
+        assertFalse(RuinsAhead.ruins(false, true, 1000, 975, false), "the flash's work");
+        assertFalse(RuinsAhead.ruins(true, false, 0, 975, false), "before the burst");
+        assertTrue(RuinsAhead.ruins(true, true, 1000, 975, false), "as foreseen, on a client whose clock is behind");
+        assertTrue(RuinsAhead.ruins(false, true, 1000, 999, false), "planned anew: other ruins, in their time");
+        assertFalse(RuinsAhead.ruins(false, true, 1000, 1005, true), "the flash's work on a server that lags: the houses still stand");
     }
 
     /** A charred face is part of a section's mesh: with new marks it is built again, and the neighbour a mark touches too. */

@@ -179,7 +179,8 @@ public final class SectionsAhead {
         long key = section.getPosition().asLong();
         boolean early = bare.containsKey(key) && RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ(), true);
         if (!early && !(held.containsKey(key) && RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ(), false))) return null;
-        Held ready = (early ? bare : held).remove(key);
+        Held ready = (early ? bare : held).remove(key), past = early ? null : bare.remove(key);
+        if (past != null) forget(past.out);
         ChunkBuildOutput out = ready.out;
         bytes -= out.getResultSize();
         // the renderer made the section anew since, or the ground got other colours than foreseen

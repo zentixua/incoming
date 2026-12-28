@@ -117,6 +117,8 @@ public final class RuinsAhead {
         private Bare bare;
         @Nullable
         private LevelChunk bareChunk;
+        /** Its sections for the client's own chunk, those that lose something. */
+        private @Nullable LevelChunkSection @Nullable [] own;
         /** Its sections with two pictures, and those the blow changes; those the ruins change. */
         private boolean @Nullable [] split, moved, chosen;
         /** The bare picture is being made anew; something has changed in the chunk since the last was begun. */
@@ -160,7 +162,7 @@ public final class RuinsAhead {
         }
     }
 
-    private record Made(Twin twin, Bare bare) {}
+    private record Made(Twin twin, Bare bare, @Nullable LevelChunkSection[] own) {}
 
     private static final ConcurrentLinkedQueue<Made> MADE = new ConcurrentLinkedQueue<>();
     /** Of the bare pictures: chunks whose sections are to be chosen, and sections to build. */
@@ -234,7 +236,10 @@ public final class RuinsAhead {
 
     public static void clear() {
         // a redraw put off for a shown section is still owed to the world it was put off in
-        if (world != null && world == Minecraft.getInstance().level) for (long s : MARKED) dirty(s);
+        if (world != null && world == Minecraft.getInstance().level) {
+            for (long s : MARKED) dirty(s);
+            for (Twin t : TWINS.values()) repay(t);
+        }
         GOT.clear();
         TWINS.clear();
         WAITING.clear();
@@ -274,8 +279,18 @@ public final class RuinsAhead {
         for (var all = TWINS.long2ObjectEntrySet().fastIterator(); all.hasNext(); ) {
             Twin t = all.next().getValue();
             if (!which.test(t)) continue;
+            repay(t);
             for (int i = 0; i < t.sections.length; i++) forget(t, i);
             all.remove();
+        }
+    }
+
+    /** A chunk whose ruins came and were kept from the eye, or which is between the blow and the front, is forgotten: nobody will draw it at its moment. */
+    private static void repay(Twin t) {
+        for (long s : t.owed) dirty(s);
+        t.owed.clear();
+        if (t.stage == BARE || t.arrived && t.stage != WHOLE) for (int i = 0; i < t.sections.length; i++) {
+            if (t.chosen == null || t.chosen[i] || t.split != null && t.split[i]) dirty(section(t, i));
         }
     }
 
@@ -337,8 +352,8 @@ public final class RuinsAhead {
         for (Got g; (g = GOT.poll()) != null; news = now) put(level, g);
         settle(level, now);
         if (TWINS.isEmpty()) return;
-        for (Made m; (m = MADE.poll()) != null; ) made(level, m);
-        if (Math.abs(level.getGameTime() - looked) >= LOOK) look(level);
+        for (Made m; System.nanoTime() - now < budget && (m = MADE.poll()) != null; ) made(level, m);
+        if (Math.abs(level.getGameTime() - looked) >= LOOK) look(level, System.nanoTime() + budget);
         for (var it = WAITING.iterator(); it.hasNext() && System.nanoTime() - now < budget; ) {
             long key = it.nextLong();
             Twin t = TWINS.get(key);
@@ -471,6 +486,7 @@ public final class RuinsAhead {
         WAITING.add(at.toLong());
         if (old == null) return;
         // the sections built with the old one, its neighbours' too, are built again
+        repay(old);
         for (int i = 0; i < old.sections.length; i++) forget(old, i);
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
             Twin n = twin(at.x + dx, at.z + dz);
@@ -478,6 +494,7 @@ public final class RuinsAhead {
             n.planned = false;
             for (int i = 0; i < n.sections.length; i++) forget(n, i);
             WAITING.add(n.chunk.getPos().toLong());
+            if (n.bare != null) BARE_WAITING.add(n.chunk.getPos().toLong());
         }
     }
 
@@ -516,6 +533,23 @@ public final class RuinsAhead {
         for (int i = 0; i < mine.length; i++) if (mine[i]) TODO.add(section(t, i));
     }
 
+    /** Whether the chunk's ruins of this strike are here, and nobody has told yet what pieces take from it. */
+    static boolean unasked(int x, int z, int strike) {
+        Twin t = of(x, z, strike);
+        return t != null && t.gone == null;
+    }
+
+    /** The chunk's twin, if it is what this strike leaves: another may be on its way to the same land while the wave of the first runs. */
+    @Nullable
+    private static Twin of(int x, int z, int strike) {
+        Twin t = twin(x, z);
+        return t == null || t.strike != strike ? null : t;
+    }
+
+    static boolean knows(int x, int z, int strike) {
+        return of(x, z, strike) != null;
+    }
+
     /** What pieces take from the chunk is known ({@link WaveFalls}): between the blow and the front it is seen without that, and without what is new. */
     static void falls(ClientLevel level, Twin t, BitSet[] gone) {
         t.gone = gone;
@@ -534,7 +568,13 @@ public final class RuinsAhead {
         BitSet[] gone = t.gone;
         net.minecraft.Util.backgroundExecutor().execute(() -> {
             try {
-                MADE.add(new Made(t, Bare.of(stands, t.sections, t.chunk.getSections(), gone)));
+                Bare bare = Bare.of(stands, t.sections, t.chunk.getSections(), gone);
+                LevelChunkSection[] own = new LevelChunkSection[stands.length];
+                for (int i = 0; i < own.length; i++) if (bare.goes()[i] != 0) {
+                    LevelChunkSection as = bare.sections()[i] == t.sections[i] ? t.chunk.getSection(i) : bare.sections()[i].blocks();
+                    own[i] = WaveFalls.ruined(as, stands[i].getBiomes());
+                }
+                MADE.add(new Made(t, bare, own));
             } catch (RuntimeException e) {
                 // it stays without: its ruins are shown at once
                 Incoming.LOG.warn("Ruins ahead: chunk {} has no picture between the blow and the front", t.chunk.getPos(), e);
@@ -553,6 +593,7 @@ public final class RuinsAhead {
             blocks[i] = s == t.sections[i] ? t.chunk.getSection(i) : s.blocks();
         }
         t.bare = m.bare;
+        t.own = m.own;
         t.bareChunk = new LevelChunk(level, t.chunk.getPos(), UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0, blocks, null, null);
         if (t.split == null) {
             BARE_WAITING.add(t.chunk.getPos().toLong());
@@ -615,7 +656,7 @@ public final class RuinsAhead {
      * What the flash did to the chunks since their pictures were made: charred faces are drawn into a section's mesh, so one built before them would show clean walls when the wave comes;
      * burnt plants and scorched ground change the bare picture.
      */
-    private static void look(ClientLevel level) {
+    private static void look(ClientLevel level, long until) {
         looked = level.getGameTime();
         for (Twin t : List.copyOf(TWINS.values())) {
             if (t.arrived) {
@@ -636,7 +677,8 @@ public final class RuinsAhead {
             for (int i = 0; i < colours.length; i++) colours[i] = live.getSection(i).getBiomes();
             if (t.colours != null && !same(t.colours, colours)) t.stale = true;
             t.colours = colours;
-            make(level, t);
+            // the rest at the next look
+            if (System.nanoTime() < until) make(level, t);
         }
     }
 
@@ -712,7 +754,7 @@ public final class RuinsAhead {
         boolean[] real = new boolean[t.real.length];
         boolean all = true;
         for (int i = 0; i < real.length; i++) all &= real[i] = same(chunk.getSection(i), t.chunk.getSection(i));
-        if (!ruins(all, t.timed, t.due, world.getGameTime())) {
+        if (!ruins(all, t.timed, t.due, world.getGameTime(), !all && stands(chunk, t))) {
             t.stale = true;
             return;
         }
@@ -727,14 +769,30 @@ public final class RuinsAhead {
         if (!t.awaited || t.stage == WHOLE) whole(t);
     }
 
-    /** Whether a whole chunk is the ruins: {@code all} its blocks are as foreseen, or it is time for them. */
-    static boolean ruins(boolean all, boolean timed, long due, long now) {
-        return timed && (all || now >= due - EARLY);
+    /** Whether a whole chunk is the ruins: {@code all} its blocks are as foreseen, or it is time for them and what the wave takes no longer {@code stands}: the flash's work may come late. */
+    static boolean ruins(boolean all, boolean timed, long due, long now, boolean stands) {
+        return timed && (all || now >= due - EARLY && !stands);
+    }
+
+    /** Most of what pieces take is still in the chunk. */
+    private static boolean stands(LevelChunk chunk, Twin t) {
+        if (t.gone == null || t.stage != STANDS) return false;
+        int still = 0, all = 0;
+        for (int i = 0; i < t.gone.length; i++) {
+            if (t.gone[i] == null) continue;
+            LevelChunkSection now = chunk.getSection(i), then = t.chunk.getSection(i);
+            for (int c = t.gone[i].nextSetBit(0); c >= 0; c = t.gone[i].nextSetBit(c + 1)) {
+                all++;
+                BlockState b = now.getBlockState(c & 15, c >> 8, c >> 4 & 15);
+                if (!b.isAir() && b != then.getBlockState(c & 15, c >> 8, c >> 4 & 15)) still++;
+            }
+        }
+        return still * 2 > all;
     }
 
     /** {@link WaveFalls} shows the chunk's ruins when their moment is there; until then what comes from the server is not drawn. */
-    static void await(int x, int z, boolean awaited) {
-        Twin t = twin(x, z);
+    static void await(int x, int z, int strike, boolean awaited) {
+        Twin t = of(x, z, strike);
         if (t == null) return;
         t.awaited = awaited;
         if (!awaited && t.arrived && t.stage != WHOLE) whole(t);
@@ -744,8 +802,8 @@ public final class RuinsAhead {
      * The blow: what falls leaves the client's chunk, and what is new in the ruins is still to come. False: there is no such picture of this chunk, or nothing is new in it: its ruins
      * may be shown at once.
      */
-    static boolean blow(ClientLevel level, int x, int z) {
-        Twin t = twin(x, z);
+    static boolean blow(ClientLevel level, int x, int z, int strike) {
+        Twin t = of(x, z, strike);
         LevelChunk live = t == null ? null : live(level, t);
         if (live == null || t.bare == null || t.gone == null || t.stage != STANDS) return false;
         sides(t);
@@ -753,8 +811,10 @@ public final class RuinsAhead {
         for (boolean s : t.split) two |= s;
         if (!two) return false;
         t.stage = BARE;
-        // its ruins may be here already
-        if (!t.arrived) for (int i = 0; i < t.gone.length; i++) {
+        // hundreds of chunks go within a second: made ready, unless something changed since; its ruins may be here already
+        if (!t.arrived && !t.stale && !t.making && t.own != null) {
+            for (int i = 0; i < t.own.length; i++) if (t.own[i] != null) live.getSections()[i] = t.own[i];
+        } else if (!t.arrived) for (int i = 0; i < t.gone.length; i++) {
             if (t.gone[i] == null) continue;
             LevelChunkSection now = live.getSection(i), then = t.chunk.getSection(i);
             for (int c = t.gone[i].nextSetBit(0); c >= 0; c = t.gone[i].nextSetBit(c + 1)) {
@@ -762,13 +822,14 @@ public final class RuinsAhead {
                 if (stood != left) now.setBlockState(c & 15, c >> 8, c >> 4 & 15, left, false);
             }
         }
+        t.own = null;
         for (int i = 0; i < t.moved.length; i++) if (t.moved[i]) dirty(section(t, i));
         return true;
     }
 
     /** The front has passed: the chunk's ruins are in the client's world, and are seen. */
-    static void whole(int x, int z) {
-        Twin t = twin(x, z);
+    static void whole(int x, int z, int strike) {
+        Twin t = of(x, z, strike);
         if (t != null) whole(t);
     }
 
@@ -781,7 +842,12 @@ public final class RuinsAhead {
         for (int i = 0; i < t.real.length; i++) {
             t.real[i] = same(live.getSection(i), t.chunk.getSection(i));
             boolean changes = was == BARE ? t.split[i] : was == STANDS && (t.chosen != null ? t.chosen[i] : builder.incoming$holds(section(t, i)));
-            if (changes || t.real[i] && builder.incoming$holds(section(t, i))) dirty(section(t, i));
+            if (!changes && !(t.real[i] && builder.incoming$holds(section(t, i)))) continue;
+            // the bare picture was shown here; if this one is not ready it is built from the world, and what the light still brings is drawn
+            SHOWN.remove(section(t, i));
+            LATER.remove(section(t, i));
+            MARKED.remove(section(t, i));
+            dirty(section(t, i));
         }
         ChunkPos at = t.chunk.getPos();
         for (long s : t.owed.toLongArray()) {
@@ -792,8 +858,8 @@ public final class RuinsAhead {
     }
 
     /** Whether the chunk's ruins came from the server. */
-    static boolean came(int x, int z) {
-        Twin t = twin(x, z);
+    static boolean delivered(int x, int z, int strike) {
+        Twin t = of(x, z, strike);
         return t != null && t.arrived;
     }
 
