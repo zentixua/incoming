@@ -303,7 +303,7 @@ public final class Cut {
         else if (c.far) faces = sides(c, cells, slab, piece, lit, sz, sy, g);
         else {
             // the flash may give what is tinted another colour, and holes are the game's to draw
-            Predicate<BlockState> plain = b -> solid(b) && FarSides.of(b).tint < 0;
+            Predicate<BlockState> plain = b -> solid(b) && FarSides.of(b).plain();
             int[] flat = sides(c, Arrays.stream(cells).filter(a -> plain.test(c.states[a])).toArray(), slab, piece, lit, sz, sy, g);
             int[] own = faces(c, Arrays.stream(cells).filter(a -> !plain.test(c.states[a])).toArray(), slab, piece, lit, sz, sy, g, tints);
             faces = Arrays.copyOf(own, own.length + flat.length);

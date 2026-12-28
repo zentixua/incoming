@@ -109,25 +109,44 @@ public final class VoxyCells {
     }
 
     /**
-     * The level Voxy draws land at: the finest at which a section covers no more of the screen than its setting says, by the area of the cube as the eye sees it, so that a voxel is one to two pixels.
+     * The level Voxy draws a place at: from the coarsest section over it down, while the cube covers more of the screen than its setting says; a voxel is then one to two pixels.
      *
      * @param pixels a block takes a block away
      */
-    public static int drawn(Vec3 fromEye, double pixels) {
+    public static int drawn(Vec3 place, Vec3 eye, double pixels) {
         double most = DIVIDES;
         if (divides != null) try {
             most = (float) divides.invokeExact((Object) config.invokeExact());
         } catch (Throwable t) {
             throw HandleFailures.propagate(t);
         }
-        return drawn(fromEye, pixels, most);
+        return drawn(place, eye, pixels, most);
     }
 
-    static int drawn(Vec3 fromEye, double pixels, double most) {
-        double d = Math.max(1, fromEye.length()), sides = (Math.abs(fromEye.x) + Math.abs(fromEye.y) + Math.abs(fromEye.z)) / d, side = SECTION * pixels / d * Math.sqrt(sides);
-        int level = 0;
-        while (level < SECTIONS.length - 1 && side * (1 << level + 1) <= most) level++;
+    static int drawn(Vec3 place, Vec3 eye, double pixels, double most) {
+        int level = SECTIONS.length - 1;
+        while (level > 0 && covers(place, eye, SECTION << level) * pixels * pixels > most * most) level--;
         return level;
+    }
+
+    /** Area of the cube of this size over the place on a screen a block away, seen by an eye that looks at it. */
+    private static double covers(Vec3 place, Vec3 eye, int size) {
+        Vec3 low = new Vec3(Math.floor(place.x / size) * size, Math.floor(place.y / size) * size, Math.floor(place.z / size) * size).subtract(eye);
+        Vec3 ahead = low.add(size / 2., size / 2., size / 2.).normalize(), side = Math.abs(ahead.y) > .99 ? new Vec3(1, 0, 0) : ahead.cross(new Vec3(0, 1, 0)).normalize(), up = side.cross(ahead);
+        double[][] on = new double[8][];
+        for (int i = 0; i < 8; i++) {
+            Vec3 c = low.add((i & 1) * size, (i >> 1 & 1) * size, (i >> 2) * size);
+            double d = c.dot(ahead);
+            // the eye is in it or beside it
+            if (d < 1) return Double.MAX_VALUE;
+            on[i] = new double[] {c.dot(side) / d, c.dot(up) / d};
+        }
+        double area = 0;
+        for (int corner : new int[] {0, 7}) for (int a = 0; a < 3; a++) {
+            double[] o = on[corner], p = on[corner ^ 1 << a], q = on[corner ^ 1 << (a + 1) % 3];
+            area += Math.abs((p[0] - o[0]) * (q[1] - o[1]) - (q[0] - o[0]) * (p[1] - o[1])) / 2;
+        }
+        return area;
     }
 
     private static void settings() throws ReflectiveOperationException {

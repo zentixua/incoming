@@ -249,6 +249,12 @@ final class FarSides {
         }, q.isTinted());
     }
 
+    /** A full block of one colour whatever the biome. */
+    boolean plain() {
+        for (Side s : sides) if (s == null) return false;
+        return tint < 0;
+    }
+
     /** Whether the side {@code d} of this block is seen against its neighbour. */
     boolean seen(int d, BlockState self, BlockState beside, FarSides neighbour) {
         Side s = sides[d];

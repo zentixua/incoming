@@ -545,13 +545,11 @@ public final class Sweep {
             ShaderInstance sheer = pack ? null : GameRenderer.getRendertypeTranslucentShader();
             // all far ones first, glass too: what is near does not stand in their depth
             if (beyond != null) {
-                boolean among = LodTarget.bind();
-                paint(shader, model, beyond, window, 20);
-                if (sheer != null) glass(sheer, model, beyond, window, 60);
-                if (among) LodTarget.unbind();
+                paint(shader, model, beyond, window, 20, true);
+                if (sheer != null) glass(sheer, model, beyond, window, 60, true);
             }
-            paint(shader, model, projection, window, 0);
-            if (sheer != null) glass(sheer, model, projection, window, 40);
+            paint(shader, model, projection, window, 0, false);
+            if (sheer != null) glass(sheer, model, projection, window, 40, false);
             RenderSystem.polygonOffset(0, 0);
             RenderSystem.disablePolygonOffset();
             if (!clamp) GL11C.glDisable(GL33C.GL_DEPTH_CLAMP);
@@ -564,21 +562,23 @@ public final class Sweep {
         type.clearRenderState();
     }
 
-    /** One call, {@code at} bytes into the list of them. */
-    private static void paint(ShaderInstance shader, Matrix4f model, Matrix4f projection, Window window, long at) {
+    /** One call, {@code at} bytes into the list of them. {@code far}: among the far terrain. A pack's program binds its own buffer as it begins and the game's as it ends, so the far one comes between the two. */
+    private static void paint(ShaderInstance shader, Matrix4f model, Matrix4f projection, Window window, long at, boolean far) {
         shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, projection, window);
         if (shader.CHUNK_OFFSET != null) shader.CHUNK_OFFSET.set(0f, 0f, 0f);
         shader.apply();
+        boolean among = far && LodTarget.bind();
         GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, at);
+        if (among) LodTarget.unbind();
         shader.clear();
     }
 
     /** Blended over what is behind it, and no wall in the depth: the next frame would leave out what is seen through it ({@link Hides}). */
-    private static void glass(ShaderInstance shader, Matrix4f model, Matrix4f projection, Window window, long at) {
+    private static void glass(ShaderInstance shader, Matrix4f model, Matrix4f projection, Window window, long at, boolean far) {
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
         RenderSystem.depthMask(false);
-        paint(shader, model, projection, window, at);
+        paint(shader, model, projection, window, at, far);
         RenderSystem.depthMask(true);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();

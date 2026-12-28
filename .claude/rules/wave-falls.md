@@ -18,7 +18,7 @@ paths:
   only changes to its ruins. The fuller the card, the coarser what comes next, twice at most. No limit in blocks and no special case for a view.
 - **What stands looks as it did a frame before.** It is cut in pieces of six pixels, but its look is read finer than that: by single blocks near by, at the level Voxy draws in the place of its picture (`grain`). Where a
   block is under some three pixels a side has one colour and alike ones are joined, so it costs no more faces than coarse cells did. The law goes with who drew it before (`Cells.far`): the game (its light, dark corners,
-  leaves and panes with their holes) or Voxy (`voxy.md`). Coarse cells lost windows and put a white parapet over a whole roof. From .6 of the card on, what is still to be uploaded counted in, they are used all the same
+  leaves and panes with their holes) or Voxy (`voxy.md`). Coarse cells lost windows and put a white parapet over a whole roof. From .4 of the card on, what is still to be uploaded counted in, they are used all the same
   (`FINE_TILL`; not at the rim).
   What one sees through (stained glass, a pane far away) is blended in a call of its own, the far ones before anything near, and writes no depth: `Hides` would drop what is behind it (`Cut.SHEER`). A shader pack draws it with the rest, less what is mostly holes (plain far panes).
 - **Leaves keep the world's colour:** near pieces cut before the flash get the new biome colours when it has changed them (`WaveFalls.dye`), or a scorched crown was green again as it fell.

@@ -134,17 +134,13 @@ public final class WaveFalls {
     }
 
     /** Cells of 2^this blocks tell how a far chunk looks: as fine as Voxy draws it, or a house changes its windows and edges before it breaks. With so much of the card full: as coarse as it is cut, or a frame has more faces than it can draw (of a street of 766 000 one draws 91 000). */
-    private static int shown(Vec3 fromEye, int coarse, double full) {
-        return full > FINE_TILL ? coarse : Mth.clamp(VoxyCells.drawn(fromEye, pixels), Math.max(0, coarse - 2), coarse);
+    private static int shown(Vec3 place, Vec3 eye, int coarse, double full) {
+        return full > FINE_TILL ? coarse : Mth.clamp(VoxyCells.drawn(place, eye, pixels), Math.max(0, coarse - 2), coarse);
     }
 
-    private static final double FINE_TILL = .6;
+    private static final double FINE_TILL = .4;
     /** A block of the far picture smaller than this on the screen has no pattern left, pixels. */
     private static final double PLAIN = 4;
-
-    private static Vec3 fromEye(int x, int y, int z) {
-        return new Vec3(SectionPos.sectionToBlockCoord(x, 8), y, SectionPos.sectionToBlockCoord(z, 8)).subtract(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
-    }
 
     /** Pieces ready later than this after their moment are not shown: their house would stand up again, s. */
     private static final double LATE = .3;
@@ -814,7 +810,7 @@ public final class WaveFalls {
                 e.far++;
                 double away = away(p.x(), p.z());
                 boolean seen = away < VoxyCells.shown() && Sweep.able();
-                Vec3 fromEye = fromEye(p.x(), p.of().ground(), p.z());
+                Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), place = new Vec3(SectionPos.sectionToBlockCoord(p.x(), 8), p.of().ground(), SectionPos.sectionToBlockCoord(p.z(), 8));
                 CUTTER.execute(() -> {
                     if (of.over) return;
                     Cut cut = null;
@@ -822,7 +818,7 @@ public final class WaveFalls {
                     if (seen && VoxyCells.enter(voxy)) try {
                         double full = of.full();
                         int grain = coarse(away, full);
-                        cut = far(level, voxy, p, shown(fromEye, grain, full), grain, away, burst);
+                        cut = far(level, voxy, p, shown(place, eye, grain, full), grain, away, burst);
                         if (cut != null) down = down(of, p.x(), p.z(), burst, c -> land(level, VoxyCells.of(voxy, 2), c));
                     } catch (RuntimeException ex) {
                         Incoming.LOG.warn("Wave falls: far chunk {} {} goes without pieces", p.x(), p.z(), ex);
