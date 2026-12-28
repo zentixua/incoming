@@ -506,6 +506,13 @@ public final class NuclearWorld {
         for (NuclearEvents.Cleared c : events.cleared()) if (ScarQueue.reached(chunk.getPos(), c)) scars.offer(chunk, c.detonation());
     }
 
+    /** A chunk goes to disk: with its blocks final, preparation in flight may read it from there now. */
+    public static void onChunkSave(net.neoforged.neoforge.event.level.ChunkDataEvent.Save e) {
+        if (e.getLevel() instanceof ServerLevel level && level.hasData(ModAttachments.NUCLEAR_WORLD) && ua.zentix.incoming.util.DiskStatus.of(e.getData()).blocksFinal()) {
+            get(level).prep.arrived(e.getChunk().getPos().toLong());
+        }
+    }
+
     public void onChunkUnload(ServerLevel level, LevelChunk chunk) {
         scars.drop(level, chunk.getPos());
         // unloaded chunk's background plans: snapshots differ from chunk that will reload

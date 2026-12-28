@@ -65,14 +65,24 @@ public final class Opening {
         if (out.struck.form() == Form.FIRM) return out;
 
         double c = deep > 0 ? Cut.INSIDE : Cut.ON_FACE;
-        double[] cut = new double[Cut.values().length];
-        for (Cut m : Cut.values()) cut[m.ordinal()] = m.depth(kg, c);
+        double[] cut = new double[Cut.values().length], lying = new double[cut.length];
+        for (Cut m : Cut.values()) {
+            cut[m.ordinal()] = m.depth(kg, c);
+            lying[m.ordinal()] = m.depth(kg, Cut.ON_FACE);
+        }
         double law = crater(kg, deep), soil = law * scale, built = Math.min(1, scale);
         double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil > 0 ? soil + deep + 1 : 0);
         int[] end = new int[3];
         double straight = through(cells, cx, cy, cz, ax, ay, az, 1, cut, reach, 0, end);
         if (straight >= 0) out.through = 1 - straight * straight * straight;
+        double ahead = out.through;
 
+        // one that has gone on through a room has left the plate it went in at
+        boolean within = deep > 0;
+        for (double k = .02; within && k < deep + .2; k += .2) {
+            double l = Math.max(.02, Math.min(k, deep));
+            within = cells.at(floor(fx + ax * l), floor(fy + ay * l), floor(fz + az * l)).solid();
+        }
         int r = (int) Math.ceil(reach), bx = floor(cx), by = floor(cy), bz = floor(cz);
         double mass = 0;
         for (int y = by - r; y <= by + r; y++) for (int z = bz - r; z <= bz + r; z++) for (int x = bx - r; x <= bx + r; x++) {
@@ -80,27 +90,29 @@ public final class Opening {
             if (!s.solid() || s.form() == Form.FIRM) continue;
             double dx = x + .5 - cx, dy = y + .5 - cy, dz = z + .5 - cz, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (d > reach + .5) continue;
-            double in = d < 1e-6 ? 1 : (dx * ax + dy * ay + dz * az) / d;
             // the struck block itself is entered straight on
             boolean first = d < .87;
-            // a hole is no wider than it could be deep, however thin the wall; how deep it goes is counted in material, not in blocks
-            boolean cone = in >= (s.natural() ? INTO_GROUND : INTO) && (s.natural() || d * Math.sqrt(Math.max(0, 1 - in * in)) <= cut[s.cut().ordinal()]);
-            // a charge in the ground opens a cellar on whichever side of it, one on a floor of stone a hole as wide as in any other floor
-            if (first || cone || s.natural() && (deep > 0 || in >= INTO) && d <= cut[s.cut().ordinal()]) {
-                double t = first ? straight : through(cells, cx, cy, cz, dx / d, dy / d, dz / d, deep > 0 ? 1 : in, cut, reach, d, end);
-                if (t >= 0 && (first || cone || covered(cells, end, ax, ay, az))) {
-                    // what is broken small lies near the charge, not only near its line
-                    double share = first ? 0 : Math.min(1, deep > 0 ? t : t / in);
-                    double v = 2.2 - 2 * share;
-                    double sx = first ? ax : dx / d, sy = first ? ay : dy / d, sz = first ? az : dz / d;
-                    out.add(x, y, z, sx * v, sy * v, sz * v, share < .25, false);
-                    // a wall under the charge and a room on either side of it: the hole is beside the straight way
-                    double lets = deep > 0 ? out.through : 1 - t * t * t;
-                    out.lets[out.size - 1] = (float) lets;
-                    out.through = Math.max(out.through, lets);
-                    mass += s.mass();
-                    continue;
-                }
+            double in = d < 1e-6 ? 1 : (dx * ax + dy * ay + dz * az) / d;
+            double t = first ? straight : way(cells, s, cx, cy, cz, dx / d, dy / d, dz / d, in, ax, ay, az, deep > 0, cut, reach, d, end), share = deep > 0 ? t : t / in;
+            // gone in, it drives out all that it would lying on the face, as far as it cuts itself: seen from inside a plate the way out is a long slant
+            boolean plate = t < 0 && !first && within && d <= cut[s.cut().ordinal()];
+            if (plate) {
+                double ex = x + .5 - fx, ey = y + .5 - fy, ez = z + .5 - fz, e = Math.sqrt(ex * ex + ey * ey + ez * ez), down = (ex * ax + ey * ay + ez * az) / e;
+                t = way(cells, s, fx, fy, fz, ex / e, ey / e, ez / e, down, ax, ay, az, false, lying, reach, e, end);
+                share = t / down;
+            }
+            if (t >= 0) {
+                // what is broken small lies near the charge, not only near its line
+                share = first ? 0 : Math.min(1, share);
+                double v = 2.2 - 2 * share;
+                double sx = first ? ax : dx / d, sy = first ? ay : dy / d, sz = first ? az : dz / d;
+                out.add(x, y, z, sx * v, sy * v, sz * v, share < .25, false);
+                // a wall under the charge and a room on either side of it: the hole is beside the straight way
+                double lets = deep > 0 && !plate ? ahead : 1 - t * t * t;
+                out.lets[out.size - 1] = (float) lets;
+                out.through = Math.max(out.through, lets);
+                mass += s.mass();
+                continue;
             }
             if (soil <= 0) continue;
             // crater, measured from the face: s into it, in metres of this material, q along it
@@ -263,6 +275,21 @@ public final class Opening {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Whether the block {@code d} m off along a unit way, {@code in} of it into the face, lies on a way out of the hole: {@link #through} there; -1: it does not.
+     *
+     * @param inside the way begins at a charge in the mass, not at the face
+     */
+    private static double way(Cells cells, Stuff s, double ox, double oy, double oz, double dx, double dy, double dz, double in, double ax, double ay, double az, boolean inside, double[] cut, double reach, double d, int[] end) {
+        double cuts = cut[s.cut().ordinal()];
+        // a hole is no wider than it could be deep, however thin the wall; how deep it goes is counted in material, not in blocks
+        boolean cone = in >= (s.natural() ? INTO_GROUND : INTO) && (s.natural() || d * Math.sqrt(Math.max(0, 1 - in * in)) <= cuts);
+        // a charge in the ground opens a cellar on whichever side of it, one on a floor of stone a hole as wide as in any other floor
+        if (!cone && !(s.natural() && (inside || in >= INTO) && d <= cuts)) return -1;
+        double t = through(cells, ox, oy, oz, dx, dy, dz, inside ? 1 : in, cut, reach, d, end);
+        return t >= 0 && (cone || covered(cells, end, ax, ay, az)) ? t : -1;
     }
 
     /**
