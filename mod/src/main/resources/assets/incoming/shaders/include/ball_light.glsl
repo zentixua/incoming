@@ -41,5 +41,5 @@ vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
 // presentation: how much more red a green thing gives back in the balls' light than its colour under the sky says: on film of a burst over a field the grass is golden, and by
 // the block's own colour under orange light it was lime. world is the pixel, linear
 float ballGold(vec3 world) {
-    return 1.0 + 0.6 * max(world.g - world.r, 0.0) / max(world.r, 1e-3);
+    return 1.0 + 0.9 * max(world.g - world.r, 0.0) / max(world.r, 1e-3);
 }

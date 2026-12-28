@@ -40,7 +40,6 @@ void main() {
     int balls = int(BallCount.x), rays = 4;
     if (balls == 2) rays = 2;
     if (balls > 2) rays = 1;
-    float all = float(rays * 16);
     int turn = ballTurn(cell);
     for (int i = 0; i < 4; i++) {
         vec4 b = PallBalls[i];
@@ -50,10 +49,9 @@ void main() {
         if ((!eye && dot(n, b.xyz - p) < -b.w) || d < 1.2 * b.w) continue;
         float sum = 0.0;
         for (int k = 0; k < rays; k++) {
-            int m = turn + 16 * k;
-            vec3 q = ballPlace(m, all, b, BallUnder[i], p) - p;
+            vec3 q = ballPlace(turn, k, float(rays), b, BallUnder[i], p) - p;
             float far = length(q);
-            sum += ballRay(p, q / far, far - b.w, fract(0.618034 * float(m) + 0.5));
+            sum += ballRay(p, q / far, far - b.w, fract(0.618034 * float(turn + 16 * k) + 0.5));
         }
         seen[i] = sum / float(rays);
     }

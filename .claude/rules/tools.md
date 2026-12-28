@@ -38,7 +38,8 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   hash-checked into `mod/run/rga`) against `tools/fixtures/amd_shader_budget.json`; re-record (`--record --jobs 1`) only
   on an idle machine after a deliberate change, with the reason in the PR. Run after a shader change: `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
   16 samplers per stage: macOS has exactly 16), `ribbon_noise_gl.py` (fixture written by `RibbonFixtureTest` with
-  `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
+  `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`,
+  `ball_shadow_gl.py`.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `heap.sh`: who holds the memory of a running game, or what it gained between two moments (when: skill `deep-debug`).
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).

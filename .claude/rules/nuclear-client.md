@@ -33,8 +33,18 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - Light on the world: blending only attenuates, so while a ball shines the pass copies the frame and writes whole
   pixels. Block colour = pixel / open-sky light pixel / face shade (`PallFaceShade`, `NukeBall.relit`); scattered and
   ground-reflected parts are `nukeBallFace` (without them a turned-away face stayed at daylight beside a 250-noon side).
-  No shadows from the ball (a 6° disc: decision). Shines while ground light ≥ `NukeBall.BALL_SEEN`. Under a shader pack
+  Shines while ground light ≥ `NukeBall.BALL_SEEN`. Under a shader pack
   the block colour is approximate.
+- Light on the world, bodies, the hand and into the eye is one function, `FlashLight.world` (the law's, then held with the seen fire, presentation); `FlashLight.source` is
+  the skin itself. The two differ only below 3000 K. By day the frame's exposure holds the lit side near white (`NukeLight.BLINDING`), else no shade shows.
+- Shadows (`fx/layer/BallShadow`; how: `docs/design/fireball-light.md` 4.5) are rays through maps that stand in the world: heights `BallGround`, blocks `Solids`. Never
+  from the frame's depth: they came and went with the turn of the head. After a change of `ball_shadow.glsl`: `uv run tools/ball_shadow_gl.py` (against a plain walk, from
+  several eyes, steps a ray).
+  - Only the beam is held back; what is scattered and bounced stays. Outside the block window a column is solid to its top; seams are spread over the rays (`u`).
+  - The start of a ray stands off its face by the depth buffer's grain, or far ground shades itself in strokes.
+  - `Solids` codes stay under a half for all but whole blocks: ordinary fire takes over a half for solid.
+  - A frozen sandbox reads the land over several frames: `wait` before `snap` after a far jump of the camera.
+- Vanilla draws the hand after `AFTER_LEVEL` into a cleared depth buffer: `ItemInHandMixin` → `NukePass.hand`.
 - Light is linear, the frame holds screen values: convert with a pure power γ 2.2 (`pallDisplay`, `pallLinear`), never the
   piecewise sRGB curve (the product of conversions must be the conversion of the product).
 - Airlight before the ball is vanilla's sky without sun, moon and stars; never sample the frame for it (it carries the
@@ -148,7 +158,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 
 ## Shared flash light
 - `NukeLight` is one exposure for all nuclear light (`NukeLight.adapt`; `daylight()`, `frameExposure()`, `flashVeil`).
-  Not covered: quad daylight, vanilla hand; no ball shadows (screen-space ones move with view). Blindness never dims it.
+  Not covered: quad daylight. Blindness never dims it.
   Sealed eye/world pixels get no new flash; block light is never an opening. Retina glare: `NukeFlash`.
 - A distant ball is seen by the visible share of its disc (`NukeLight.share`, `Sightline`), not one centre ray (tree
   crowns would cut light 3.5× with most of the sky open; `NukeLightShareTest`). Glare and dazzle stay yes/no at half.

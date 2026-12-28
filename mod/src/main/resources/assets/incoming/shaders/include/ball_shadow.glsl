@@ -117,15 +117,16 @@ float ballRay(vec3 p, vec3 v, float far, float u) {
     return 0.5 * light;
 }
 
-// Place m of n on the disc of ball b (its centre from the eye, radius) seen from p; what would lie under its ground is mirrored above it: the ground
+// The place on the disc of ball b (its centre from the eye, radius) seen from p that ray k of rays asks at texel number turn: a texel's own rays lie round the disc and at
+// all depths of it, and the sixteen texels together fill it evenly. What would lie under its ground is mirrored above it: the ground
 // hides no more of a ball that touches it than its light already counts
-vec3 ballPlace(int m, float n, vec4 b, float under, vec3 p) {
+vec3 ballPlace(int turn, int k, float rays, vec4 b, float under, vec3 p) {
     vec3 v = normalize(b.xyz - p);
     vec3 side = vec3(-v.z, 0.0, v.x);
     if (dot(side, side) < 1e-6) side = vec3(1.0, 0.0, 0.0);
     side = normalize(side);
     vec3 up = cross(side, v);
-    float r = b.w * sqrt((float(m) + 0.5) / n), a = 2.3999632 * float(m);
+    float r = b.w * sqrt((float(k) + (float(turn) + 0.5) / 16.0) / rays), a = 2.3999632 * float(turn) + 6.2831853 * float(k) / rays;
     vec3 q = b.xyz + side * (r * cos(a)) + up * (r * sin(a));
     if (q.y < under) q.y = 2.0 * under - q.y;
     return q;

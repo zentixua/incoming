@@ -1,6 +1,6 @@
 # Design proposal: the first seconds of a nuclear burst — light, eyes, sound
 
-Status: proposal, not implemented. Nothing in the mod changes until Artem approves it.
+Status: 4.1, 4.2, the eye's veil of 4.3 and 4.5 are in the mod; the lit air and corona of 4.3, 4.4 and 4.6 are not. Section 3 is the state before all of them.
 Scope (Artem, 27.11.2026): the whole first-seconds experience of a nuclear burst, first of all the fireball's light,
 judged by AGENTS.md's concept: the picture is the judge, physics is the frame, presentation free within plausibility,
 nothing reality lacks. Target reaction: "wow, this is insane, run".
@@ -117,7 +117,7 @@ world, the air and the glow through one exposure. The eye's own after-effects ar
 it. No new physics: every change is in how the frame shows light the model already has (concept 3). Each is a fix of
 code that exists, not an effect painted on top.
 
-**Core (small):** 4.1–4.3. **Later, each on its own if wanted:** 4.4–4.6.
+**Core (small):** 4.1–4.3, then 4.5. **Later, each on its own if wanted:** 4.4, 4.6.
 
 ### Mock
 A throwaway probe branch, `fireball-light-probe`, never merged. Its last round draws 4.1 on the world and sky terms
@@ -249,20 +249,30 @@ Where a cloud, the Wilson cloud, smoke, dust or terrain stands between the ball 
 not glow: crepuscular rays, as the sun makes. The pall's haze has a short march to carry it. Shafts behind vanilla
 clouds or terrain in clear air need new march steps, a new cost.
 
-### 4.5 Later: shadows of the second sun (physics)
-Status: not shipped. A screen-space march over the frame's depth was built and taken out in review: a caster off
-screen casts nothing, so a shadow came and went as the head turned (concept 2: the same in every view). The world-
-anchored parts below are the follow-up.
+### 4.5 Shadows of the second sun (physics)
+In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`; shaders `fx_nuke_shadow`, `fx_nuke_soft`, `include/ball_shadow.glsl`.
 
-- **Cause:** direct light travels in straight lines from the ball (G&D §7.18). Anchored to the ground and to whatever
-  casts the shadow.
-- **Only the direct beam is shadowed.** The scattered fill of the 18.10 law stays, so the shadows are soft-filled,
-  never black, within the screen-level ratio of 4.1.
-- **One phenomenon with the scorch.** The server already computes this burst's shadows for the flash marks
-  (`FlashShadows`, `FlashMarks`), so the live shadow falls where the scorch silhouette is left:
-  - within the flash-mark range, the marks' masks drive the shadow on marked faces;
-  - beyond it, a march over a fine client height map toward the ball (the pall's map is too coarse for houses);
-  - near detail would need a world-anchored source too: a screen-space ray changes with the view (removed, above).
+- **Cause:** direct light travels in straight lines from the ball (G&D §7.18). Anchored to the world: a ray goes from the lit point over heights of
+  the land and through blocks kept on the card, never over the frame's depth. A march over the frame's depth was built and taken out: a caster off
+  screen casts nothing, so a shadow came and went as the head turned.
+- **What stands in the way.** Within about 78 blocks of the eye the blocks themselves: whole ones, leaves that thin the beam, part blocks by the
+  boxes of their own shape (slab, stairs, door, fence, snow, path); glass, water and plants let it through. Farther out the top of each column,
+  one block a texel to 480 blocks, then 4 to 896, then 16 to 3584: from the client's chunks, past them from the aiming map's relief. Out there
+  what hangs over air (a crown, an arch) is solid down to the ground.
+- **No seams.** Each of a shadow's rays leaves one map for the next at its own distance, so over 24 to 128 blocks one map gives way to the other
+  and nothing jumps as the player walks. The maps wrap; only new land is read, and changed land again (`GroundChanges`).
+- **Soft edges.** Rays go to 64 places over the ball's disc: four a texel at half resolution, each texel of a four by four its own, laid together where
+  they lie on one surface. The edge is as wide as the disc makes it, 2R/d of the way from the caster. The disc's part under the burst's own ground is
+  mirrored above it: the light of a ball on the ground already counts whole.
+- **Mobs, players, the viewer's body:** up to three boxes each, the 16 nearest within 96 blocks, their cover of the disc counted exactly.
+- **Only the direct beam is shadowed,** and half of the haze's light, which comes from close round the ball (`nukeBallNear`). The rest of the
+  scattered light, the lit ground's and that of lit walls (`nukeBallBounce`) stay: a shade is dark and warm, never black.
+- **Presentation:** the ground takes a low light better than a plane would (`nukeBallRough`); green things turn golden in it (`ballGold`); the
+  light on the world is held as long as the fire is seen (`FlashLight.world`: whole to about a third of the roll-up, gone at three quarters, only ever
+  falling); by day the frame follows what lies far over white (`NukeLight.BLINDING`), or the shade itself was white for the first two seconds.
+- **The hand:** vanilla draws it after the layer; `ItemInHandMixin` lights it there by its own depth, with what the eye sees of the ball.
+- **Without shadows** (the setting off, a program that failed) the light is as before them: the open sky at a place says how much gets there.
+- **The scorch** (`FlashMarks`) is computed on the server by its own rays from the burst point; the live shadow is of the whole, rising ball and softer.
 
 ### 4.6 Later: water, the second sun's glitter path (physics)
 Over water the ball's reflection draws a glitter path to the eye, as the sun does: white at the flash, orange as the
@@ -316,7 +326,7 @@ the air blast, seconds later.
 | 4.2 eye overlay | one GUI post pass, ~0.1 ms (est., the shape of `Concussion`) | while the eyes recover |
 | 4.3 veil, aureole, corona | terms in the composite pass and the glare quad's shape | while the ball shines |
 | 4.4 shafts | new march steps through clear air | while the ball shines |
-| 4.5 shadows (follow-up) | flash-mark masks and a height-map march; not built | about 10 s per burst |
+| 4.5 shadows | half-resolution rays (four a texel; steps in `tools/ball_shadow_gl.py`), one filter, 12 MB of textures at 2560×1600; time on the card not measured yet | while the ball shines |
 | 4.6 glitter path | a term in the water decal | while the ball shines over water |
 
 Each item is measured on the GPU during implementation (`tools/dev_client.sh probe`).
