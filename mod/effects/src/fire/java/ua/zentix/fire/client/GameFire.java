@@ -11,8 +11,10 @@ import it.unimi.dsi.fastutil.longs.Long2IntLinkedOpenHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
@@ -20,6 +22,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.Blocks;
@@ -39,7 +42,7 @@ import ua.zentix.scene.view.FxViews;
  * is never unseen.
  */
 final class GameFire {
-    /** Burning blocks shown at most, the nearest, and how far from an eye, m: about 5 ms of work each time they change (est.). */
+    /** Burning blocks shown at most, the nearest, and how far from an eye, m: 2 to 5 ms of work each time they change (measured on a cloud processor). */
     private static final int MOST = 768, FAR = 128;
     /** Ticks between two looks at what burns. */
     private static final int LOOK = 10;
@@ -48,6 +51,7 @@ final class GameFire {
     private Long2IntLinkedOpenHashMap shown = new Long2IntLinkedOpenHashMap();
     private static final int FLOOR = 1 << 6, HIGH = 8;
     private @Nullable VertexBuffer mesh;
+    private final Set<ResourceLocation> pictures = new HashSet<>();
     private BlockPos origin = BlockPos.ZERO;
     private long looked = Long.MIN_VALUE;
 
@@ -62,6 +66,9 @@ final class GameFire {
             }
         }
         if (mesh == null || shown.isEmpty()) return;
+        // a renderer that moves only the textures in use (Sodium) knows by this that they are: else the fire stood still
+        var atlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
+        for (ResourceLocation name : pictures) atlas.getSprite(name);
         view.bind();
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -119,6 +126,7 @@ final class GameFire {
             float high = .4f + .2f * (how >> HIGH), x = BlockPos.getX(at) - from.getX(), y = BlockPos.getY(at) - from.getY(), z = BlockPos.getZ(at) - from.getZ();
             boolean hangs = (how & 1 << Direction.UP.ordinal()) != 0;
             for (BakedQuad q : looks.computeIfAbsent(how & (1 << HIGH) - 1, GameFire::look)) {
+                pictures.add(q.getSprite().contents().name());
                 int[] v = q.getVertices();
                 for (int i = 0, n = v.length / 4; i < 4; i++) {
                     float up = Float.intBitsToFloat(v[i * n + 1]);
