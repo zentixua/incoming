@@ -102,9 +102,9 @@ public final class Sight {
         AABB box = body.getBoundingBox();
         boolean ours = before == null && body.level() == level && !craft(at, box);
         if (ours && same(at, body, box)) return share;
-        now = ours ? this : null;
-        if (ours) begin(at, box);
         try {
+            now = ours ? this : null;
+            if (ours) begin(at, box);
             float share = count.call(at, body);
             if (ours) keep(at, body, box, share);
             return share;

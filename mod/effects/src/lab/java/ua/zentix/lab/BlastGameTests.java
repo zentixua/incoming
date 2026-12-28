@@ -4,6 +4,7 @@ import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import java.util.Arrays;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -398,6 +399,26 @@ public final class BlastGameTests {
         List<Object> a = both.get(0), b = both.get(1);
         for (int i = 0; i < Math.max(a.size(), b.size()); i++)
             test.assertTrue(i < a.size() && i < b.size() && a.get(i).equals(b.get(i)), name + ", line " + i + ": the game " + (i < a.size() ? a.get(i) : "ends") + ", ours " + (i < b.size() ? b.get(i) : "ends"));
+    }
+
+    /** A look that breaks off, even as it begins, does not leave its lines to those that come after it. */
+    @GameTest(template = "pad", batch = "bodies")
+    public static void aLookThatFailsIsForgotten(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        Entity body = new PrimedTnt(EntityType.TNT, level);
+        Vec3 at = Vec3.atCenterOf(test.absolutePos(BlockPos.ZERO).above(3));
+        body.setPos(at.add(3, 0, 0));
+        Operation<Float> count = args -> Explosion.getSeenPercent((Vec3) args[0], (Entity) args[1]);
+        try {
+            Sight.of(level).share(null, body, count);
+            test.fail("a look from nowhere did not fail");
+        } catch (NullPointerException expected) {
+            // what is asked is what it leaves behind
+        }
+        long drawn = Sight.drawn;
+        Sight.of(level).share(at, body, count);
+        test.assertTrue(Sight.drawn > drawn, "after a look that failed no line is ours");
+        test.succeed();
     }
 
     /**
