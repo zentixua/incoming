@@ -239,6 +239,37 @@ public final class RuinSettleGameTests {
         clearedPass(h, true);
     }
 
+    /**
+     * {@code fires_per_detonation} counts one detonation's fires to the end of its ruins: over an operator's clear, after which they go on
+     * being placed and lit, and over the counters' minute; a detonation forgotten in its time keeps no counter.
+     */
+    @GameTest(template = "range", batch = "nuke_clear_fires", timeoutTicks = 100, skyAccess = true, manualOnly = true)
+    public static void clearedDetonationKeepsItsFireCount(GameTestHelper h) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
+        NuclearEvents events = NuclearEvents.get(level);
+        ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
+        Detonation d = DiskFixture.traced(level, new ChunkPos(pad.x + 340, pad.z + 260), events.nextId()).d;
+        events.add(d, level);
+        ScarQueue scars = NuclearWorld.get(level).scars();
+        ColumnScar.Budget count = scars.budget(level, d);
+        h.assertTrue(count.ignites, "the detonation lights no fires: nothing is proven");
+        count.fires = 7;
+        scars.retainBudgets(events);
+        h.assertValueEqual(scars.budget(level, d).fires, 7, "fires counted for a live detonation");
+        ua.zentix.incoming.strike.ServerActions.clearAll(level.getServer(), true, "check: fire count over a clear");
+        h.assertTrue(events.cleared(d.id()) != null, "the clear forgot the detonation");
+        h.assertValueEqual(scars.budget(level, d).fires, 7, "fires counted after the clear");
+        scars.retainBudgets(events);
+        h.assertTrue(scars.budget(level, d).ignites, "a cleared detonation's ruins light no fires");
+        h.assertValueEqual(scars.budget(level, d).fires, 7, "fires counted a minute after the clear");
+        events.resetForTest();
+        scars.retainBudgets(events);
+        h.assertValueEqual(scars.budget(level, d).fires, 0, "the counter of a forgotten detonation");
+        h.succeed();
+    }
+
     /** Runs of {@link #clearedPass} so far: each its own place. */
     private static final java.util.concurrent.atomic.AtomicInteger CLEARED_RUNS = new java.util.concurrent.atomic.AtomicInteger();
 

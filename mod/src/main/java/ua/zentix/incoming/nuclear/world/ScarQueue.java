@@ -1034,9 +1034,13 @@ public final class ScarQueue {
         });
     }
 
-    /** Fire counters only for remembered detonations. */
-    public void retainBudgets(java.util.Set<Integer> detonations) {
-        budgets.keySet().retainAll(detonations);
+    /**
+     * Fire counters only of detonations that light fires: the remembered ones, and those an operator's clear ended, whose ruins are
+     * still being placed (a counter begun anew each time would let each minute light {@code fires_per_detonation} more).
+     */
+    void retainBudgets(NuclearEvents events) {
+        java.util.Set<Integer> detonations = events.detonations().stream().map(Detonation::id).collect(java.util.stream.Collectors.toSet());
+        budgets.keySet().removeIf(id -> !detonations.contains(id) && !clearedAlight(events, id));
         // summary only for prepared detonations (dropPrepared logs it), others forgotten
         preparedStats.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
         atDetonation.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
@@ -1044,6 +1048,22 @@ public final class ScarQueue {
         ruinedBy.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
         sentEarly.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
         awaitingMemory.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
+    }
+
+    private static boolean clearedAlight(NuclearEvents events, int id) {
+        NuclearEvents.Cleared c = events.cleared(id);
+        return c != null && c.fires();
+    }
+
+    /** Fire counters of the detonations an operator's clear ended, to go on with after {@link #clear} ({@link #countOn}). */
+    Map<Integer, ColumnScar.Budget> clearedBudgets(NuclearEvents events) {
+        Map<Integer, ColumnScar.Budget> lit = new HashMap<>(budgets);
+        lit.keySet().removeIf(id -> !clearedAlight(events, id));
+        return lit;
+    }
+
+    void countOn(Map<Integer, ColumnScar.Budget> lit) {
+        budgets.putAll(lit);
     }
 
     public void clear(ServerLevel level) {

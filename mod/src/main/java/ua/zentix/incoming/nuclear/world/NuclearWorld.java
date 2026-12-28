@@ -579,7 +579,9 @@ public final class NuclearWorld {
         NuclearEvents events = NuclearEvents.get(level);
         java.util.List<CraterJob> digging = new java.util.ArrayList<>();
         craters.removeIf(c -> events.cleared(c.detonation().id()) != null && digging.add(c));
+        var lit = scars.clearedBudgets(events);
         stopQueues(level);
+        scars.countOn(lit);
         // bodies and craft the fronts already reached keep their hits (BlastFront#stopFronts)
         blast.stopFronts();
         craters.addAll(digging);
@@ -721,7 +723,7 @@ public final class NuclearWorld {
             blast.dropHits();
         }
         lastFrontNanos = System.nanoTime() - frontStart;
-        if (now % 1200 == 0) scars.retainBudgets(events.detonations().stream().map(Detonation::id).collect(java.util.stream.Collectors.toSet()));
+        if (now % 1200 == 0) scars.retainBudgets(events);
         long[] at = afterFront(() -> scars.workSeen(level, now, clock), () -> {
             for (FlashScorch job : scorches) {
                 try {
