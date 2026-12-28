@@ -25,7 +25,7 @@ import check_knowledge  # noqa: E402
 import knowledge  # noqa: E402
 
 RULE = '---\npaths:\n  - "src/a/**"\n  - "tools/{x,y}.py"\n---\n\n# A\nline\n'
-AGENTS = "# T\n\n## `.claude/rules/` files\n- `area.md` (a)\n"
+AGENTS = "# T\n`tools/x.py`, skill `look`\n\n## `.claude/rules/` files\n- `area.md` (a)\n"
 
 
 def sh(cwd: Path, *cmd: str) -> str:
@@ -97,6 +97,21 @@ class GateTest(unittest.TestCase):
         self.repo.write("docs/dev-pipeline.md", text.replace("--quickPlaySingleplayer", "quick play"))
         lost = [p for p in self.problems() if "lost the rule" in p]
         self.assertEqual(len(lost), 1, self.problems())
+
+    def test_every_tool_is_named_and_every_name_exists(self):
+        self.repo.write("tools/lost.py", "")
+        self.repo.write("tools/lab/run.sh", "")
+        self.repo.write("tools/test_x.py", "")
+        self.repo.write(str(check_knowledge.SKILLS / "hidden/SKILL.md"), "see `tools/gone.sh` and `tools/{x,none}.py`, **tools/x.py**")
+        self.repo.write(".claude/rules/tools.md", RULE + "`ghost.py`, `x.py --all`\n")
+        self.repo.commit("tools")
+        found = "\n".join(self.problems())
+        for told in ["tools/lost.py: no instruction", "tools/lab: no instruction", "hidden: AGENTS.md does not name it",
+                     "names `tools/gone.sh`", "names `tools/none.py`", "names `ghost.py`"]:
+            self.assertIn(told, found)
+        self.assertNotIn("test_x", found)
+        self.assertNotIn("tools/x.py", found)
+
     def test_skills_stay_out_of_the_plugin(self):
         # the plugin loads in every project of the claude.ai account; skills belong to this repository only
         self.repo.write(str(check_knowledge.PLUGIN / "skills/look/SKILL.md"), "x")

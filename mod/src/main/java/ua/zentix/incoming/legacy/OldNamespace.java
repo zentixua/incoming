@@ -24,8 +24,8 @@ import java.util.stream.Stream;
  * ({@link DeferredRegister#addAlias}, NeoForge's mechanism for renamed entries). Saved world data
  * ({@code data/airstrike_*.dat}: nuclear detonations, power grid, salvos, flights outside the world) moves to the new name
  * before worlds load: detonation numbers used by chunks to remember applied damage continue instead of restarting.
- * NeoForge reads settings ({@code serverconfig/airstrike-server.toml}) before any mod event — rename them manually
- * (3.0.0 release notes).
+ * Settings ({@code config/airstrike-server.toml}, {@code -client.toml}) are copied when the mod is made, before NeoForge reads them; a file put
+ * into the folder {@code serverconfig} of a world is renamed by hand: NeoForge reads it before any event of the world.
  */
 public final class OldNamespace {
     public static final String ID = "airstrike";
@@ -39,6 +39,20 @@ public final class OldNamespace {
     public static <T> void alias(DeferredRegister<T> register) {
         for (DeferredHolder<T, ? extends T> entry : register.getEntries()) {
             register.addAlias(ResourceLocation.fromNamespaceAndPath(ID, entry.getId().getPath()), entry.getId());
+        }
+    }
+
+    /** {@code airstrike-<side>.toml} → {@code incoming-<side>.toml}, if the new file does not exist yet; the old one stays. */
+    public static void adoptSettings(Path config) {
+        for (String side : List.of("server", "client")) {
+            Path old = config.resolve(ID + "-" + side + ".toml"), now = config.resolve(Incoming.MOD_ID + "-" + side + ".toml");
+            if (!Files.isRegularFile(old) || Files.exists(now)) continue;
+            try {
+                Files.copy(old, now);
+                Incoming.LOG.info("Settings of the Airstrike mod taken over: {} -> {}", old.getFileName(), now.getFileName());
+            } catch (IOException e) {
+                Incoming.LOG.error("Could not take over the settings of the Airstrike mod from {}", old, e);
+            }
         }
     }
 

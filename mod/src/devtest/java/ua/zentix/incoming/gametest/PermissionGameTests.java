@@ -431,7 +431,7 @@ public final class PermissionGameTests {
      * connection: the server sends listed players packets (time every 20 ticks), and a fake player's own connection has
      * no channel (CI crash in {@code MinecraftServer.synchronizeTime}).
      */
-    static void online(GameTestHelper h, ServerPlayer p) {
+    public static void online(GameTestHelper h, ServerPlayer p) {
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
         StrikeGameTests.afterTest(h, channel::finish);
@@ -470,7 +470,7 @@ public final class PermissionGameTests {
     }
 
     /** The packet context of {@code player}'s packet: only the sender is read. */
-    private static IPayloadContext context(ServerPlayer player) {
+    public static IPayloadContext context(ServerPlayer player) {
         return (IPayloadContext) Proxy.newProxyInstance(PermissionGameTests.class.getClassLoader(), new Class<?>[]{IPayloadContext.class}, (proxy, m, args) -> {
             if (m.getName().equals("player")) return player;
             throw new UnsupportedOperationException(m.getName());
