@@ -28,7 +28,9 @@ import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -287,6 +289,63 @@ public final class BaseGameTests {
         t.assertTrue(level.getBlockState(p).is(Blocks.BRICKS), "after the chunk the question is no longer quiet");
         t.assertTrue(!level.captureBlockSnapshots && level.capturedBlockSnapshots.isEmpty(), "the world still takes snapshots");
         t.succeed();
+    }
+
+    /** The animals of a chunk that a listener's look has just generated come into the world: the game brings them once only. */
+    @GameTest(template = "pad", batch = "achunkwithanimals", timeoutTicks = 400)
+    public static void aChunkMadeDuringAQuestionKeepsItsAnimals(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos p = t.absolutePos(new BlockPos(2, 2, 2));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk((p.getX() >> 4) + x, (p.getZ() >> 4) + z);
+        Came without = came(level, unmade(level, p), Runnable::run);
+        t.assertTrue(without.equals(new Came(1, 1, 1)), "the game itself does not bring the animal of this test: " + without);
+        Cause cause = cause();
+        Came with = came(level, unmade(level, p), look -> {
+            java.util.function.Consumer<ExplosionEvent.Detonate> reads = e -> {
+                if (cause.equals(OwnExplosions.cause(e.getExplosion()))) look.run();
+            };
+            NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, reads);
+            try {
+                BlockWriter.of(level, cause).may(p);
+            } finally {
+                NeoForge.EVENT_BUS.unregister(reads);
+            }
+        });
+        t.assertTrue(with.equals(new Came(1, 1, 0)), "of a new chunk's animal and what the listener throws there, not the first alone came: " + with);
+        t.succeed();
+    }
+
+    /** A far chunk that is not whole yet: one that another test had made brings nothing any more. */
+    private static ChunkPos unmade(ServerLevel level, BlockPos p) {
+        ChunkPos at = new ChunkPos((p.getX() >> 4) + 300, (p.getZ() >> 4) + 600);
+        // the second look alone is not enough: the game keeps the half-made chunk at hand for a while after the whole one is there
+        while (level.getChunkSource().getChunkNow(at.x, at.z) != null || level.getChunk(at.x, at.z, ChunkStatus.SPAWN) instanceof ImposterProtoChunk) at = new ChunkPos(at.x, at.z + 40);
+        return at;
+    }
+
+    private record Came(int looks, int animals, int thrown) {}
+
+    /** What comes into the world when {@code by} has a chunk made with an animal in it and throws something there. */
+    private static Came came(ServerLevel level, ChunkPos at, java.util.function.Consumer<Runnable> by) {
+        var cow = EntityType.COW.create(level);
+        cow.setPos(at.getMiddleBlockX(), 200, at.getMiddleBlockZ());
+        ((ProtoChunk) level.getChunk(at.x, at.z, ChunkStatus.SPAWN)).addEntity(cow);
+        int[] came = new int[3];
+        java.util.function.Consumer<EntityJoinLevelEvent> joins = e -> {
+            if (e.getEntity().getUUID().equals(cow.getUUID())) came[0]++;
+            if (e.getEntity() instanceof ItemEntity && e.getEntity().chunkPosition().equals(at)) came[1]++;
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EntityJoinLevelEvent.class, joins);
+        try {
+            by.accept(() -> {
+                came[2]++;
+                level.getChunk(at.x, at.z);
+                level.addFreshEntity(new ItemEntity(level, at.getMiddleBlockX(), 200, at.getMiddleBlockZ(), new ItemStack(Items.STICK)));
+            });
+        } finally {
+            NeoForge.EVENT_BUS.unregister(joins);
+        }
+        return new Came(came[2], came[0], came[1]);
     }
 
     private record Finished(boolean fenceJoined, boolean waterRan, boolean torchDropped) {}

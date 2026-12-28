@@ -31,10 +31,7 @@ public final class Hush {
     public static void register() {
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(EventPriority.HIGHEST, (EntityJoinLevelEvent e) -> {
-            if (e.getLevel() != asking || e.loadedFromDisk()) return;
-            // the animals of a chunk that a listener's look has just generated belong there: they come before the chunk is in memory for others
-            var at = e.getEntity().chunkPosition();
-            if (asking.getChunkSource().getChunkNow(at.x, at.z) != null) e.setCanceled(true);
+            if (e.getLevel() == asking && !e.loadedFromDisk()) e.setCanceled(true);
         });
         bus.addListener(EventPriority.HIGHEST, (PlayLevelSoundEvent.AtPosition e) -> {
             if (e.getLevel() == asking) e.setCanceled(true);
@@ -68,8 +65,8 @@ public final class Hush {
     }
 
     /**
-     * The game's own work on a chunk that became ready while a listener's look waits for another: it is no answer to the question and is done once only
-     * (the game crosses it off its list), so it is neither caught nor put back.
+     * The game's own work on a new chunk that becomes ready while a listener's look waits for it or for another (its animals come, fences join, water starts):
+     * it is no answer to the question and is done once only, so it is neither kept out nor put back.
      */
     public static void aside(Level level, Runnable work) {
         ServerLevel asked = asking;
