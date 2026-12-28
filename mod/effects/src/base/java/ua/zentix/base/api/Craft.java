@@ -199,7 +199,7 @@ public final class Craft {
             BoundingBox own = Body.cells(sub);
             if (own != null) return own;
         } catch (RuntimeException | LinkageError e) {
-            fail(e);
+            // no answer, or a Sable that keeps it elsewhere: the way below needs its companion only
         }
         // from its box in the world: that is older than its pose, so a craft faster than a block a tick is partly out of it
         var b = sub.boundingBox().toMojang();
@@ -212,6 +212,12 @@ public final class Craft {
                 x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); z1 = Math.max(z1, p.z);
             }
         return BoundingBox.fromCorners(net.minecraft.core.BlockPos.containing(x0, y0, z0), net.minecraft.core.BlockPos.containing(x1, y1, z1));
+    }
+
+    /** {@code null} for the box of no blocks: its corners stand the wrong way round at the ends of the int range, and its volume overflows to 8. */
+    @Nullable
+    static BoundingBox box(dev.ryanhcode.sable.companion.math.BoundingBox3ic b) {
+        return b.minX() > b.maxX() || b.minY() > b.maxY() || b.minZ() > b.maxZ() ? null : new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
     }
 
     /** The cells of {@link #plotBox}. Reading them still requires ready chunks. */
@@ -245,8 +251,7 @@ public final class Craft {
         @Nullable
         static BoundingBox cells(SubLevelAccess sub) {
             if (!(sub instanceof dev.ryanhcode.sable.sublevel.SubLevel craft)) return null;
-            var b = craft.getPlot().getBoundingBox();
-            return b.volume() <= 0 ? null : new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+            return box(craft.getPlot().getBoundingBox());
         }
 
         static void push(SubLevelAccess sub, Vec3 plot, Vec3 speed) {
