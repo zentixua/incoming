@@ -76,6 +76,25 @@ public final class ClientPacketGameTests {
         h.assertTrue(p.getData(ModAttachments.PICK_HINT.get()).held() == null, "a place picked by " + who + " is loaded");
     }
 
+    /** The same place picked again and again keeps its area: taken anew each time, it would stop loading and start over at every packet. */
+    @GameTest(template = "pad", batch = "client_packets_pick", timeoutTicks = 60, manualOnly = true)
+    public static void theSamePlacePickedAgainKeepsItsArea(GameTestHelper h) {
+        var level = h.getLevel();
+        java.util.UUID who = java.util.UUID.randomUUID();
+        PickHints.Slot slot = new PickHints.Slot();
+        Vec3 at = h.absolutePos(SPOT).getCenter().add(5000, 0, 5000);
+        PickHints.pick(level, who, slot, at.x, at.z);
+        long taken = slot.takenAt();
+        h.onEachTick(() -> PickHints.pick(level, who, slot, at.x + 16, at.z));
+        h.runAtTickTime(40, () -> {
+            h.assertValueEqual(slot.takenAt(), taken, "when the area was taken");
+            h.assertValueEqual(PickHints.areas(level, who), 1, "areas");
+            h.assertFalse(StrikeWorld.get(level).areas().describe().contains("until " + (taken + PickHints.LIFESPAN)),
+                    "the area is not kept longer: " + StrikeWorld.get(level).areas().describe());
+            h.succeed();
+        });
+    }
+
     /** With players off the map its answer holds the names for the target menu and nothing of where they are. */
     @GameTest(template = "pad", batch = "client_packets_map", manualOnly = true)
     public static void aMapWithoutPlayersTellsNoPlaces(GameTestHelper h) {

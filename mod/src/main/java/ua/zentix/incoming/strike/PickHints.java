@@ -50,6 +50,11 @@ public final class PickHints {
         public ChunkPos held() {
             return held;
         }
+
+        /** Game time when the area was taken (tests). */
+        public long takenAt() {
+            return takenAt;
+        }
     }
 
     /**
@@ -76,6 +81,14 @@ public final class PickHints {
         if (!same && now - slot.takenAt < MIN_INTERVAL) {
             slot.pendingDimension = level.dimension();
             slot.pending = pos;
+            return;
+        }
+        // the same place asked again costs nothing: taken anew, its area would stop loading and start over at every packet
+        AreaLoader areas = StrikeWorld.get(level).areas();
+        if (same && areas.holds(area(slot.held, who))) {
+            areas.renew(area(slot.held, who), now + LIFESPAN);
+            slot.pending = null;
+            slot.pendingDimension = null;
             return;
         }
         take(level, who, slot, same ? slot.held : pos);
