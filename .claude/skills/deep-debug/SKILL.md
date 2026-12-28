@@ -52,7 +52,7 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
 - **A costly pass, before it is made faster:** ask the card what holds it (Nsight's GPU Trace, the laptop only; the passes of the matter engine have names).
   ```sh
   export INCOMING_JAVA_WRAP="$(tools/nsight.sh wrap)" INCOMING_CLIENT_JVM=-Dmatter.names=true   # before the start of dev_client.sh
-  tools/dev_client.sh cmd 'tick freeze'      # at the second in question: traces of a frozen frame agree within some 5 %
+  tools/dev_client.sh cmd 'tick freeze'      # at the second in question: take twice, traces of a frozen frame differ by up to 10 %
   tools/nsight.sh take <new folder>          # 5 s; `show <folder>` prints the table again
   ```
   A frozen world draws but does not step: the passes of a step need a take of the running one.
