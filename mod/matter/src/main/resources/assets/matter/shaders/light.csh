@@ -189,7 +189,7 @@ void main() {
         vec3 beyond = vec3(0);
         for (int i = 0; i < min(nBall.x, 64); i++) {
             vec3 e = ball[i].p.xyz - own; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
-            float off = smoothstep(1.5, 3., r / R), left = 1. - ball[i].c.w, great_ = DARK == 1 ? smoothstep(40., 100., R) : 0., wall = great_ * max(off, 1. - smoothstep(0., .5, ball[i].c.w)) ;       // the cloud's own smoke is lit from within; a house on fire under it is no great ball
+            float off = smoothstep(1.5, 3., r / R), left = 1. - ball[i].c.w, great_ = DARK == 1 ? smoothstep(40., 100., R) : 0., wall = great_ * max(off, 1. - smoothstep(0., .5, ball[i].c.w));       // the cloud's own smoke is lit from within; a house on fire under it is no great ball
             if (r < R) w = 1. - .5 * r / R; else w *= 1. - ball[i].c.w * off;      // MatterPicture.Ball.leaves
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * max(w, wall * u * u * left) < 2e-3) continue;
             // and as far as to the ball, by great clouds: with an end for small cells the near dust was lit through a kilometre of it, up to a straight edge
