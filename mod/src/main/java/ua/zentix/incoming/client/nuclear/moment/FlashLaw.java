@@ -114,8 +114,8 @@ public final class FlashLaw {
         return Math.pow(rise * heat, 0.35);
     }
 
-    /** Volume of the roar at its weight {@code w}: out of the deafness it begins low and grows through the ball's first sight. */
-    public static double swell(double w) { return Math.pow(w, 2.6); }
+    /** Volume of the roar at its weight {@code w} of a flash of {@code power}: out of the deafness it begins low and grows through the ball's first sight. */
+    public static double swell(double w, double power) { return w <= 0 || power <= 0 ? 0 : power * Math.pow(Math.min(1, w / power), 2.6); }
 
     /** The fire's own unrest {@code t} s after the flash, dB: never still, never in step; the first swell is the clock's alone. */
     public static double unrest(double t, long seed) {

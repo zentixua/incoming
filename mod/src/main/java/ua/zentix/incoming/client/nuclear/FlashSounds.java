@@ -104,7 +104,7 @@ public final class FlashSounds {
         if (lead != null) shelter(ear, lead.ball());
         for (Shot s : SHOTS) for (Moment m : NukeMoment.all()) if (m.met() && s.until == m.id()) s.cut(6);
         ears(mc, w, goes);
-        roar(ear, goes ? w.roar() : 0);
+        roar(ear, goes ? FlashLaw.swell(w.roar(), w.power()) : 0);
         SHOTS.removeIf(s -> s.done(mc));
         if (ClientNuclear.DIAG && mc.level.getGameTime() % 10 == 0) Incoming.LOG.info("flashSounds,{}", describe());
         // its wave has passed and all has died away: nothing runs until the next
@@ -147,7 +147,7 @@ public final class FlashSounds {
         TONE.play(Vec3.ZERO, Vec3.ZERO, ring, 1, FlashLaw.ringPitch(t));
     }
 
-    /** The clouds' roar, by the weight {@code roar}. */
+    /** The clouds' roar, {@code roar} of its whole volume. */
     private static void roar(Vec3 ear, double roar) {
         double power = 0, t = 0;
         long seed = 0;
@@ -167,7 +167,7 @@ public final class FlashSounds {
             power += v * v;
             from = from.add(new Vec3(way.x, d.groundY() + d.blocks(s.capY()) - ear.y, way.z).normalize().scale(v * v));
         }
-        double v = power <= 0 ? 0 : ROAR * FlashLaw.swell(roar) * FlashLaw.roar(power, FlashLaw.unrest(t / 20, seed)) * SoundFilters.blockedGain((float) shelter);
+        double v = power <= 0 ? 0 : ROAR * roar * FlashLaw.roar(power, FlashLaw.unrest(t / 20, seed)) * SoundFilters.blockedGain((float) shelter);
         Vec3 way = from.lengthSqr() < 1e-9 ? new Vec3(0, 1, 0) : from.normalize();
         for (int i = 0; i < CLOUD.length; i++) CLOUD[i].play(ear, ear.add(way.yRot((float) (i % 2 == 0 ? WIDE : -WIDE)).scale(10)), v, SoundFilters.blockedHighs((float) shelter), 1);
     }

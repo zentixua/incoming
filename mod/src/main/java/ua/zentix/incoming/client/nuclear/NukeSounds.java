@@ -189,7 +189,7 @@ public final class NukeSounds {
         /** Where the three cracks stand round the burst's direction, rad: from one side alone the other ear hears nothing. */
         private static final double[] CRACK_AT = {0, Math.toRadians(75), Math.toRadians(-75)};
         /** Volumes of the parts of a front at full pressure (presentation): together no louder than the near blast of a bomb. */
-        private static final double CRACK = 0.38, CRACK_ASIDE = 0.7, PUSH = 0.69, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, THUNDER = 0.8, RUSH = 0.8, FRONT_NEAR = 0.42, FRONT_FAR = 0.85;
+        private static final double CRACK = 0.38, CRACK_ASIDE = 0.7, PUSH = 0.69, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, THUNDER = 0.8, RUSH = 0.8, ROOM = 0.12, FRONT_NEAR = 0.42, FRONT_FAR = 0.85;
         /** The push stands to both sides of the burst's direction, rad: a wave this size has no edge. */
         private static final double PUSH_AT = Math.toRadians(70);
         /** The thunder that comes back stands to both sides of it, rad. */
@@ -493,6 +493,8 @@ public final class NukeSounds {
             Outdoor.Path path = path(ear, dist);
             float v = path == null ? 1 : Outdoor.pressureVolume(pa, FULL_PA, path);
             float highs = path == null ? 1 : BlastSound.highs(path);
+            // the front, the push and the rush of a near one meet: room for them under the ceiling
+            v *= (float) (1 - ROOM * WaveShape.smooth((psi - 3) / 4));
             heard = v;
             long boom = echoes == null ? d.seed() : echoes.seed;
             boolean dense = WaveCrowd.dense();

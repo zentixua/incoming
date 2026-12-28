@@ -132,6 +132,14 @@ class FlashLawTest {
     }
 
     @Test
+    void theRoarGrowsToTheFlashsOwnPower() {
+        assertEquals(1, FlashLaw.swell(1, 1));
+        assertEquals(.4, FlashLaw.swell(.4, .4), 1e-9);
+        assertTrue(FlashLaw.swell(.5, 1) < .2);
+        assertEquals(0, FlashLaw.swell(0, 0));
+    }
+
+    @Test
     void manyCloudsUnderOneCeiling() {
         for (double t = 0; t < 120; t += 0.5) for (long seed : new long[]{0, 77, -1}) {
             double db = FlashLaw.unrest(t, seed);

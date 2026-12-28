@@ -36,6 +36,7 @@ final class MomentTrace {
             // the game's own music, which a flash breaks off
             case "music" -> {
                 mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC).set(1.0);
+                mc.getSoundManager().stop(null, net.minecraft.sounds.SoundSource.MUSIC);
                 mc.getMusicManager().startPlaying(net.minecraft.sounds.Musics.GAME);
             }
             case "page" -> SettingsScreen.flash(mod);
