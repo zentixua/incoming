@@ -57,7 +57,8 @@ public final class PickHints {
      * (required to open map), not spectator.
      */
     public static void pick(C2S.Pick p, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer player) || player.isSpectator() || !ServerActions.mayUse(player)) return;
+        ServerPlayer player = ServerActions.living(ctx);
+        if (player == null || player.isSpectator() || !ServerActions.mayUse(player)) return;
         if (!(player.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof DesignatorItem)
                 && !(player.getItemInHand(InteractionHand.OFF_HAND).getItem() instanceof DesignatorItem)) return;
         if (!Double.isFinite(p.x()) || !Double.isFinite(p.z()) || !ServerActions.groundInRange(player, p.x(), p.z())) return;

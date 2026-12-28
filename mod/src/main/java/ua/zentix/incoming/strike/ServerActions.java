@@ -2,6 +2,7 @@ package ua.zentix.incoming.strike;
 
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
@@ -13,6 +14,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -81,8 +83,29 @@ public final class ServerActions {
 
     // ---------------------------------------------------------------- packets
 
+    /**
+     * Who sent the packet, or null if they have left: a packet read just before the disconnect runs after the player was
+     * saved and removed, and what it takes from the inventory would be taken from nobody.
+     */
+    @Nullable
+    static ServerPlayer sender(IPayloadContext ctx) {
+        return ctx.player() instanceof ServerPlayer player && present(player) ? player : null;
+    }
+
+    /** The same for what only a living player can order: the death screen covers the designator and the map. */
+    @Nullable
+    static ServerPlayer living(IPayloadContext ctx) {
+        ServerPlayer player = sender(ctx);
+        return player != null && player.isAlive() ? player : null;
+    }
+
+    private static boolean present(ServerPlayer player) {
+        return !player.isRemoved() && !player.hasDisconnected();
+    }
+
     public static void fire(C2S.Fire p, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer player)) return;
+        ServerPlayer player = living(ctx);
+        if (player == null) return;
         if (p.loadout().nuclear()) {
             NuclearReview.request(player, p);
             return;
@@ -211,7 +234,7 @@ public final class ServerActions {
 
     /**
      * Problem with launch {@code from} and operator route {@code via} ({@link Waypoints}) for order aimed at
-     * {@code aim}; null if valid (also if absent). Site/points must be finite within world bounds; under {@code
+     * {@code aim}; null if valid (also if absent). The aim must lie where vanilla lets anything be, height included; site/points must be finite within world bounds; under {@code
      * rules} (designator, non-operator player command), points must be valid map sites for shooter ({@link
      * #groundInRange}). Launch site is specified by unrestricted order (operator command, console) or
      * operator/host designator map ({@link #launchSiteProblem}); fixed launcher also by designator mission. Not
@@ -225,6 +248,8 @@ public final class ServerActions {
     public static MutableComponent routeProblem(ServerLevel level, @Nullable ServerPlayer shooter, boolean rules, WeaponType weapon,
                                                 @Nullable LaunchOrigin from, Waypoints via, Vec3 aim) {
         if (from != null && !inWorld(level, from.at(level))) return outsideWorld(from.at(level));
+        // a command takes any number, and block coordinates that do not fit an int stop the server
+        if (!finite(aim) || !Level.isInSpawnableBounds(BlockPos.containing(aim))) return outsideWorld(aim);
         if (via.isEmpty()) return null;
         WeaponSpec.Route route = weapon.spec().route();
         if (!route.waypoints()) return Component.translatable("incoming.route.unsupported", weapon.displayName());
@@ -257,7 +282,8 @@ public final class ServerActions {
 
     /** Retarget own projectile from camera: server finds the same crosshair target and validates. */
     public static void retarget(C2S.Retarget p, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer player) || !mayUse(player)) return;
+        ServerPlayer player = living(ctx);
+        if (player == null || !mayUse(player)) return;
         ServerLevel level = player.serverLevel();
         if (!(level.getEntity(p.projectile()) instanceof StrikeProjectile proj) || !player.getUUID().equals(proj.ownerId())) return;
         // Non-operator nuclear projectile goes where warning was announced and second key turned.
@@ -280,11 +306,13 @@ public final class ServerActions {
 
     /** Projectile camera views aboard an owned projectile ({@link CameraLink}). */
     public static void cameraView(C2S.CameraView p, IPayloadContext ctx) {
-        if (ctx.player() instanceof ServerPlayer player) CameraLink.receive(player, p.projectile(), p.yaw(), p.pitch());
+        ServerPlayer player = sender(ctx);
+        if (player != null) CameraLink.receive(player, p.projectile(), p.yaw(), p.pitch());
     }
 
     public static void setLoadout(C2S.SetLoadout p, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer player)) return;
+        ServerPlayer player = sender(ctx);
+        if (player == null) return;
         ItemStack stack = player.getItemInHand(p.hand());
         if (!(stack.getItem() instanceof DesignatorItem)) return;
         stack.set(ModDataComponents.LOADOUT.get(), clamp(p.loadout()));
@@ -295,7 +323,8 @@ public final class ServerActions {
      * Collection)}).
      */
     public static void mapPlayers(C2S.MapPlayers p, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer player)) return;
+        ServerPlayer player = sender(ctx);
+        if (player == null) return;
         S2C.MapPlayers marks = mapPlayers(player, player.server.getPlayerList().getPlayers());
         if (marks != null) PacketDistributor.sendToPlayer(player, marks);
     }
@@ -305,13 +334,18 @@ public final class ServerActions {
      * rejected), excluding self, spectators, invisible players. Team friendlies ({@link Sides}) from {@code
      * players} at current positions; hostile players from {@code players} and other side sightings ({@link
      * Sightings}) at last-seen positions with age; without {@code sight_rules}, all players at current positions.
-     * Same markers supply designator “player” target list: {@code map_players} only disables map drawing. Null
+     * Same markers supply designator “player” target list: without {@code map_players} only the names on it go. Null
      * means no response: no designator permission or request faster than once per {@link #FIRE_INTERVAL} ticks.
      */
     @Nullable
     public static S2C.MapPlayers mapPlayers(ServerPlayer viewer, Collection<? extends ServerPlayer> players) {
         if (!mayUse(viewer) || tooSoon(viewer, ModAttachments.LAST_MAP_PLAYERS.get())) return null;
-        return new S2C.MapPlayers(marks(viewer, players), IncomingConfig.SERVER.mapPlayers.get());
+        boolean shown = IncomingConfig.SERVER.mapPlayers.get();
+        List<S2C.MapPlayer> marks = marks(viewer, players);
+        // not drawn: the client needs only the names its target menu lists, and is told no more
+        if (!shown) marks = marks.stream().filter(m -> m.kind() == Sightings.Kind.PLAYER && !m.friendly())
+                .map(m -> new S2C.MapPlayer(m.id(), m.name(), 0, 0, m.kind(), false, 0)).toList();
+        return new S2C.MapPlayers(marks, shown);
     }
 
     private static List<S2C.MapPlayer> marks(ServerPlayer viewer, Collection<? extends ServerPlayer> players) {
@@ -351,7 +385,8 @@ public final class ServerActions {
      * command clears all.
      */
     public static void clear(C2S.Clear p, IPayloadContext ctx) {
-        if (!(ctx.player() instanceof ServerPlayer player)) return;
+        ServerPlayer player = sender(ctx);
+        if (player == null) return;
         if (!mayUse(player) || tooSoon(player, ModAttachments.LAST_FIRE.get())) return;
         player.sendSystemMessage(recall(player).withStyle(ChatFormatting.GRAY));
     }
@@ -462,6 +497,8 @@ public final class ServerActions {
             if (now != null) strike(asker, now, weapon, count, spread, asAsked, nuke, via, from, rules, tag, made);
             else Incoming.LOG.info("Queued strike order dropped: {} left", player.getGameProfile().getName());
         })) return true;
+        // A paid order needs a player who can still pay: a changed client sends its command from the death screen or on its way out.
+        if (rules && !(present(player) && player.isAlive())) return false;
         // The order as requested, before clamping: a carrier warhead where carriers carry none is refused, as in review.
         Loadout asked = new Loadout(weapon, count, spread, TargetMode.LOOK, "", nuke);
         // The rights of whoever gave the order, as they are now; automation asks nothing. A nuclear order asks after its
@@ -683,7 +720,7 @@ public final class ServerActions {
     /** {@code player} as they are in the game now: the same object, or their respawned one; null if they left. */
     @Nullable
     public static ServerPlayer live(ServerPlayer player) {
-        if (!player.isRemoved() && !player.hasDisconnected()) return player;
+        if (present(player)) return player;
         ServerPlayer now = player.server.getPlayerList().getPlayer(player.getUUID());
         return now == null || now.hasDisconnected() ? null : now;
     }
