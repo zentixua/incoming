@@ -93,18 +93,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), and what each pass costs the card in the game: `-Dmatter.passes=true` (lines `[matter] PASSES`, no waiting), what holds a pass back: `tools/nsight.sh`, in the lab the line `CALLS` of `bench … busy=N`.
 - Whether matter is lost or made: `StrikeLab sums` (a raid's soot given, summed by the card and read back whole; `hills=`, `sway=`).
 
-## Picture
-- `march.csh` runs its loop for every pixel in every scene: a value kept through it costs registers, so all rays, used or not (the night's
-  colours alone took 128 to 144 on AMD's compiler). What only some frames need is a program of its own (`NIGHT`).
-  Cards work on fewer rays at once past certain counts: with 144, on an RTX 4060, any one of three pieces of the loop taken out gave the same 1.7 of 6.2 ms, two no more; with 112 the
-  loop as it is takes 4.7 (96 now). Look at the count first: `tools/matter_lab/registers.py march` (AMD's compiler; NVIDIA's driver tells none; `march:NOFOLD` with switches) names it and what is live at
-  the fullest place. Compilers move what does not change in a loop out of it and keep it: a value from uniforms alone comes ready as one, a packing they can see through is undone, and what holds for a brick is read once and kept, unless its index seems to change (`NIL`).
-- Strokes, hair or combs in the detail: gas keeps its volume, so the map from a place to its carried coordinate must have determinant about 1. Under 0.5 it is a seam,
-  neighbours begun from different seeds and smeared (`coords.csh` begins a phase again everywhere at once, while it is not seen: `Turns`); 1 but long and thin is shear (`TEAR`, and neighbours evened out at each step: 2 : 1 already reads as rows close by). `StrikeLab view … detail=0` tells the detail from the matter.
-- Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
-  `fx.smoke.Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
-- Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `Matter.seen`, `MatterPass.bindFront`).
-  It divides the picture by `keptBefore` (`front.glsl`).
+## Programs and the card (what is drawn: `matter-picture.md`)
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. It tells OpenGL and the game's cache (`GlStateManager`) alike: a cache off by the active unit binds the game's next texture where nobody reads it (seen: cracks in garbage beside a fire, with Sodium; lab scene `cracks-fire`). In exact mode what is left
   changed is an ERROR line.
 - One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
@@ -113,7 +102,6 @@ The engine is a product of its own inside this repository; Incoming is its first
   a card may lose: blocks that `wake.csh` leaves asleep are emptied, so one lost word costs a brick its matter. Work together in shared variables, one call writes (`MatterShaderTest`).
 - Every texture and buffer on the card is made through `MatterGl` (the computer's memory of `MatterStream`, up to about 20 MB, is not counted), which counts the bytes (`held` in the log line) and frees them after clean air, in
   another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
-- What a view keeps between frames is its `MatterView`; a camera feed has its own (`Matter.Frame.own` false) and never steps the engine.
 
 ## Ground and roofs
 - `GameBlocks.solid` leaves out ground 24 m under the surface by its height alone, one depth for every level (`MatterGridTest`): a coarse brick
@@ -129,18 +117,8 @@ The engine is a product of its own inside this repository; Incoming is its first
 - The air has one ground height (`WIND.y`): that of the last cloud that rises (`Matter.ground`), else of what gave last. The air drawn into the stem comes in along it; `run.sh grounds`.
 - A heat source narrower than its cell is given along its plume's way (`Release.fitted`), unless blocks stand over it.
 
-## Checks
-- **The lab runs the game's code, never a copy of it.** A copy fell behind the game with every change (its own steps, seeds, wind, height of burst), and what it showed was taken for the game's. What a strike gives the engine is said once, in `Struck`, a detonation in `Detonated`, and stepped once, by `Matter`,
-  for both (`LabPlay`; `LabStrikes`, `LabMushroom`); the lab gives only the world: the strike, the land, the eye, a clock. A new input of the engine goes into one of these three, its word into `words` there; a new land into the lab's `WorldBlocks`. After a change of these: `tools/matter_lab/same.sh`. A look seen in a game is tried from the line its log says (`[matter] in the lab:`).
-  Only scenes that try the engine itself (`surge`, `rooms`, `bodies`, `bench` and such) step it by themselves: they judge its laws, never a take.
-- Lab without the game: `tools/matter_lab/run.sh`. Game on the CPU: `INCOMING_MATTER=exact tools/sandbox.sh start`; every step is then
-  waited for, 8–10 s of computing a tick at 500 bricks, so ask for few moments; the `[matter]` lines come each second.
-- Every game's log has `[matter]` lines, one a second while an event is younger than 15 s, then one in 10 s. Smoke that is missing: `matter` (soot/fine/coarse the card
-  holds) far under `given` (soot the sources gave since the air was last clear, what has thinned away since included, so judge by the first strike's first seconds) means lost; else `sight`, percent of the view covered by all the solver holds / by what stands before the world /
-  by the picture: the second far under the first is a wrong depth, the third under the second is not drawn, and `missing` counts such rays. `refused`: no
-  slot was left; `read`: how old the allocator's reading is. Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.
-- Whose fault: `run.sh examples` plays a campfire, a chimney, fog and a dust storm made with the engine's general types alone; each fails by numbers.
-- The CPU renderer gives the same bytes on every run: a change that must not change the matter is held to equal `.state` files (`strike … states=1:2`) of before and after.
+## Time of a frame
+Trials without the game, checks after a change, the `[matter]` lines of a log: skill `smoke-lab`.
 - No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
   then `columns`, `estimate`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes some frames (`Matter.Start`,
   its memory four volumes a frame by `MatterEngine.stock`; one made afresh in an unseen past does not wait, or that past is judged again each frame). What prepares a step (bricks, waves, blocks, records)

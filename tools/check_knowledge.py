@@ -19,6 +19,8 @@ changes what agents know. Checks:
     SessionStart, InstructionsLoaded and PostToolUse; every hook script named exists.
   - Rules that must always hold keep their anchor text in their home (ANCHORS), checked where .claude/skills
     exists: a rewrite that drops the rule fails here instead of silently.
+  - A session sees every tool there is: each file and folder of tools/ (tests aside) is named in AGENTS.md, a rule or a
+    skill, each skill in AGENTS.md, and every `tools/…` path these texts name exists.
   - Public repository: no IPv4 addresses (except loopback/any/multicast), private mounts, personal e-mail addresses
     or claude.ai links in AGENTS.md, rules or any plugin file.
 Run: python3 tools/check_knowledge.py [repo root]; exit 1 with the list of problems.
@@ -80,6 +82,34 @@ def rule_paths(text: str) -> list[str] | None:
     return knowledge.rule_paths(text)
 
 
+def braces(path: str) -> list[str]:
+    m = re.search(r"\{([^{}]*)\}", path)
+    return [q for part in m[1].split(",") for q in braces(path[:m.start()] + part + path[m.end():])] if m else [path]
+
+
+def check_tools(root: Path, files: list[str]) -> list[str]:
+    """The workshop is visible: no tool without a word about it, no word about a tool that is gone."""
+    problems: list[str] = []
+    texts = {f: re.sub(r"\A---\n.*?\n---\n", "", f.read_text(encoding="utf-8"), flags=re.S) for f in  # paths: are not words
+             [root / "AGENTS.md", *sorted((root / ".claude/rules").glob("*.md")), *sorted((root / SKILLS).rglob("*.md"))]}
+    everything = "\n".join(texts.values())
+    tops = {f.split("/")[1]: f.count("/") > 1 for f in files if f.startswith("tools/")}
+    for name, folder in sorted(tops.items()):
+        word = re.escape(name) + ("/" if folder else r"(?!\w)")
+        if not name.startswith("test_") and not re.search(rf"(?<![\w-]){word}", everything):
+            problems.append(f"tools/{name}: no instruction names it: a line in .claude/rules/tools.md (a row of AGENTS.md's "
+                            "table for a new kind of job), or remove it")
+    for skill in sorted(p.parent.name for p in (root / SKILLS).glob("*/SKILL.md")):
+        if f"`{skill}`" not in texts[root / "AGENTS.md"]:
+            problems.append(f"{SKILLS}/{skill}: AGENTS.md does not name it in its table of tools")
+    for f, text in texts.items():
+        for named in sorted(set(re.findall(r"(?<![\w./-])tools/(?!\.)[\w./*{},-]*[\w*}]", text))):
+            for path in braces(named):
+                if not any(root.glob(path)):
+                    problems.append(f"{f.relative_to(root)}: names `{path}`, which does not exist")
+    return problems
+
+
 def check(root: Path) -> list[str]:
     problems: list[str] = []
     claude = root / "CLAUDE.md"
@@ -139,6 +169,8 @@ def check(root: Path) -> list[str]:
                         "or narrow their paths")
     for name in sorted(listed - {f.name for f in rules}):
         problems.append(f"AGENTS.md lists `{name}` but .claude/rules/{name} does not exist")
+
+    problems += check_tools(root, files)
 
     plugin = root / PLUGIN
     for j in [plugin / ".claude-plugin/plugin.json", plugin / "hooks/hooks.json", root / ".claude-plugin/marketplace.json"]:
