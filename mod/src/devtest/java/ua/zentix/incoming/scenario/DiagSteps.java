@@ -59,6 +59,8 @@ final class DiagSteps {
                     });
                 }
             }
+            // far smoke in the shader pack's own air (1) or in ours (0)
+            case "packair" -> ua.zentix.scene.light.PackAir.on = v.equals("1");
             // the F3 debug screen on (1) or off (0), as the player's view with F3 open
             case "f3" -> {
                 var overlay = Minecraft.getInstance().getDebugOverlay();

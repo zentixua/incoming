@@ -29,8 +29,9 @@ public final class WorldLight {
         Daylight.part(sunY, strength, linear(s.x, s.y, s.z), light, sky);
         Sight.Air air = Sight.Air.far(f.eye().y - Sea.of(level), Sight.range(level.getRainLevel(f.partial()), level.getThunderLevel(f.partial())));
         float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + light[c] * Math.max(sunY, 0)) / 3;
-        return new Sky(new Vector3f(sunX, sunY, 0).normalize(), light, sky, linear(haze[0], haze[1], haze[2]),
-                new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, near(level, f.eye(), day));
+        float[] far = linear(haze[0], haze[1], haze[2]), thick = {(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)};
+        float[] open = linear(s.x, s.y, s.z), round = PackAir.into(far, thick, luma(open[0], open[1], open[2]), f.fog()[1] > 0);
+        return new Sky(new Vector3f(sunX, sunY, 0).normalize(), light, sky, far, round, thick, near(level, f.eye(), day));
     }
 
     /** The light of a view with nothing but the game's own sun. */
