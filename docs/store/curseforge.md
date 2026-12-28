@@ -9,15 +9,19 @@ It includes six weapons, air defense and sirens, with a designator for choosing 
 
 ## Features
 
-- **Explosions and aftermath:** fireballs light up nearby terrain, blasts break blocks and shatter windows, and dust and smoke rise and drift with the wind. Strikes can start fires; leftover fuel burns in the crater.
+- **Smoke and dust:** they move with the air around a strike. Dust runs along streets, smoke gathers under ceilings and comes out of windows, and the wind carries it all away.
+- **Buildings:** walls break by their material and thickness, and what is left without support comes down storey by storey into a heap of its own blocks.
+- **Fires:** a strike can set a house on fire. The fire spreads, fills the rooms with smoke and can jump to the house next door; water puts it out.
+- **Sound:** a distant blast reaches you after its flash, and engines change pitch as they fly past.
 - **Blackout:** strike a transformer substation to cut electric lights in its district.
 
 ![Cruise missile salvo over a factory in Project Zearth, seen from a fixed camera on a low terrace](https://raw.githubusercontent.com/zentixua/incoming/main/docs/media/hero.webp)
 
 ### Nuclear strikes
 
-Flash, blast wave, mushroom cloud, fires and ruins. Ground bursts leave a crater and fallout downwind.
-Launch an ICBM or fit a nuclear warhead to a cruise missile or B-2 bomb. By default for operators and the host of a single-player or LAN world.
+Flash, blast wave, mushroom cloud, fires and ruins. The dust wave rolls over hills and between houses, and a ground burst leaves a crater and fallout downwind.
+Before the launch the map shows where houses will fall, where the fallout will go and whether it will reach you.
+Launch an ICBM or fit a nuclear warhead to a cruise missile or B-2 bomb, from 1 kt to 1 Mt. By default only operators and the host of a single-player or LAN world can launch one, up to 100 kt.
 
 ![A 6 kt ground burst at dusk, seen from a fixed ground camera: flash, rising cloud and the wave reaching the observer](https://raw.githubusercontent.com/zentixua/incoming/main/docs/media/nuke-dusk.webp)
 
@@ -52,6 +56,8 @@ Launch an ICBM or fit a nuclear warhead to a cruise missile or B-2 bomb. By defa
 **Minecraft 1.21.1 · NeoForge 21.1.264+ · Java 21.** Incoming is required on the server and every client.
 No other mods are required.
 
+The smoke and dust of strikes need a graphics card with OpenGL 4.3, which macOS does not have. Without it strikes have everything else: fireballs, debris, damage and sound.
+
 Create, Create Aeronautics with Sable, Distant Horizons, Voxy through Roxy, Iris, Vista, Jade, CC:Tweaked, Mekanism, FTB Teams and Open Parties and Claims are optional.
 See [compatibility and supported versions](https://github.com/zentixua/incoming/blob/main/docs/guide/compatibility.md).
 
@@ -67,9 +73,9 @@ See [compatibility and supported versions](https://github.com/zentixua/incoming/
 
 **How demanding is it?** Large salvos, nuclear strikes and shaders can be demanding. See [performance help](https://github.com/zentixua/incoming/blob/main/docs/guide/faq.md#troubleshooting).
 
-**Why do blasts break so little?** Each weapon carries the charge of the real one, and a block is a metre. A Shahed (50 kg of TNT) leaves a crater in soil about 5 m across and breaks brick walls within about 3 m; a cruise missile (about 150 kg) within about 7 m; a Grad rocket (6.4 kg) within about 1 m, so trees next to it can stay standing. What the blast leaves without support then falls: a missile in a ground-floor flat can bring down the storeys above it. Smoke and dust reach much farther than the damage, as in real footage. The default 15 kt nuke brings down brick buildings out to about 700 m and wooden ones out to about 1.3 km. See [what a blast does](https://github.com/zentixua/incoming/blob/main/docs/guide/weapons.md#what-a-blast-does).
+**Why do blasts break so little?** Each weapon carries the charge of the real one, and a block is a metre. A Shahed (50 kg of TNT) leaves a crater in soil about 5 m across and brings down brick walls within about 6 m; a cruise missile (about 150 kg) within about 8 m; a Grad rocket (6.4 kg) only makes a hole in one, so trees next to it can stay standing. What the blast leaves without support then falls: a missile in a ground-floor flat can bring down the storeys above it. Smoke and dust reach much farther than the damage, as in real footage. The default 15 kt nuke brings down most houses out to about 1.1 km, and weak wooden walls farther still. See [what a blast does](https://github.com/zentixua/incoming/blob/main/docs/guide/weapons.md#what-a-blast-does).
 
-**Nuke too big or too small for my world?** Choose the yield on the map, from 1 kt up to the world's limit (100 kt by default). The world owner can raise the limit up to 1 Mt with `nuclear.max_yield`, or shrink every nuclear distance: set `scale.scale_preset` to `CUSTOM` and lower `nuclear.effects_scale` (1.0 is true to life; at 0.1 a 15 kt blast brings down brick out to about 70 m). Open settings with the button in the corner of the map (Shift+RMB with the Strike Designator) or under Mods → Incoming → Config; world settings can be changed there in a single-player world not opened to LAN, otherwise in `incoming-server.toml`. See [world settings](https://github.com/zentixua/incoming/blob/main/docs/guide/settings.md#world-settings).
+**Nuke too big or too small for my world?** Choose the yield on the map, from 1 kt up to the world's limit (100 kt by default). The world owner can raise the limit up to 1 Mt with `nuclear.max_yield`, or shrink every nuclear distance: set `scale.scale_preset` to `CUSTOM` and lower `nuclear.effects_scale` (1.0 is true to life; at 0.1 a 15 kt blast brings down houses out to about 110 m). Open settings with the button in the corner of the map (Shift+RMB with the Strike Designator) or under Mods → Incoming → Config; world settings can be changed there in a single-player world not opened to LAN, otherwise in `incoming-server.toml`. See [world settings](https://github.com/zentixua/incoming/blob/main/docs/guide/settings.md#world-settings).
 
 **Can I protect builds?** The owner can restrict launches and disable destruction and fires in [world settings](https://github.com/zentixua/incoming/blob/main/docs/guide/settings.md#world-settings). Destruction is on by default.
 

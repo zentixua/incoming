@@ -41,7 +41,7 @@ what you see and hear.
 | Warhead, TNT | 50 kg | 3 kg | ≈150 kg | 6.4 kg | 2.4 t of explosive, underground | nuclear |
 | Breaks windows up to | ≈110 m | ≈25 m | ≈180 m | ≈40 m | — | — |
 | Brings down plank walls up to | ≈11 m | ≈3 m | ≈20 m | ≈5 m | — | — |
-| Brings down brick walls up to | ≈6 m | a hole | ≈9 m | a hole | — | — |
+| Brings down brick walls up to | ≈6 m | a hole | ≈8 m | a hole | — | — |
 | Brings down concrete walls up to | a hole | a hole | ≈3 m | a hole | — | — |
 | Crater in soil, across | ≈4.8 m | ≈1.9 m | ≈6.9 m | ≈2.4 m | — | — |
 | Fuel left at impact | ≈30 kg | none | ≈275 kg | none | none | — |
@@ -168,9 +168,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   charred frame. Smoke gathers under the ceiling of a room and comes down: it chokes whoever has their eyes in it, so crouch
   below it and get out; an open door or a hole in the wall lets it out. Water puts the fire out with a puff of steam and a
   hiss, best while it is small. A wind charge blows out a small fire (the breeze's own reaches further); a wall on fire and
-  poured fuel burn on. Fire that a strike did not light (lightning, lava, flint and steel) stays the game's own, unless you
-  install the separate fires mod. That mod's server setting `fire_spreads` (on by default) keeps such ordinary fire from
-  spreading when off; it does not touch a strike's fire.
+  poured fuel burn on. Fire that a strike did not light (lightning, lava, flint and steel) stays the game's own.
 - The Grad and the Lancet carry no fuel. A part soaked in fuel burns in flight and on the ground until that fuel is gone (a
   Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
   There are no scripted secondary explosions.
