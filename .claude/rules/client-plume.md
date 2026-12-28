@@ -75,7 +75,7 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   light's parts ride the vertices (`FarSprites.sunWord`, screen derivatives facet every quad); beam path `SUN_PATH` 7σ
   (not physical). presentation: lump relief (`ribbonSunLump` ↔ `sunLump`, about one optical depth at any thickness,
   `ColumnReliefTest`).
-- A trail over 16 m wide has billows of its own from 32 m down (`ribbonBillow`, `fx.fsh`; whole at 48 m): the clumps are as wide as the trail, and an ICBM's
+- A trail over 5 m wide has billows of its own, from 32 m down and no wider than itself (`ribbonBillow`, `fx.fsh`; whole at 12 m): its clumps are averaged away where it is seen along itself (an interceptor's base from below was a grey film), and an ICBM's
   column a minute old, close to the player, was a smooth pink pillar before its own strike. A ball behind so thick a trail lights its far side (`balls`, `fx.vsh`).
 - Clump noise moves matter, never adds it (`RibbonNoiseTest` within 5 %, `tools/ribbon_noise_gl.py`): lattice turned
   `TURN` off the axis (aligned strung lumps), samples standardized by local spread and kurtosis, octaves under two pixels

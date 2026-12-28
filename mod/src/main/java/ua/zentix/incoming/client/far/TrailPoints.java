@@ -38,6 +38,8 @@ final class TrailPoints {
     final double[] path = new double[CAPACITY];
     /** Point height above ground at birth, m ({@code TrailModel.wander}: vortices do not bend axis into ground); unknown ground — infinity. */
     final float[] clearance = new float[CAPACITY];
+    /** Point's place at birth from a point of its trail at most {@code FarFlightView.NEAR} m of path before it, m ({@code FarSprites.End.atX}). */
+    final float[] atX = new float[CAPACITY], atY = new float[CAPACITY], atZ = new float[CAPACITY];
     /**
      * Axis bends ({@code TrailModel.wander}) at the knots k and the next ({@code FarFlightView.knotAfter}), ages in ticks (x, y, z —
      * six numbers per point): the frame interpolates, each knot computed once. bendAge is k (−1 — not computed).

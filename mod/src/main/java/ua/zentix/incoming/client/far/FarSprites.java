@@ -478,6 +478,10 @@ public final class FarSprites implements SmokeRibbons.Out {
         /** Place along the trail's matter, m; its age, ticks; how far it is torn, 0…1; its law width, m (noise scale). */
         public double along, ticks, sparse, width;
         /**
+         * Its place in the air it was born in, m from a point of its trail near by ({@code NaN} in x: not known): the pattern of an end-on capsule lies by it ({@link #blob}).
+         */
+        public double atX = Double.NaN, atY, atZ;
+        /**
          * The strip's across vector at this end when it is a mitred node ({@code NaN} in x — none): the bisector of the across vectors
          * of the pieces on both sides, which both take here ({@link RibbonShape#set}), as long as the strip's half-width there grows
          * (1/cos of half the turn: as wide across each piece as elsewhere).
@@ -534,7 +538,7 @@ public final class FarSprites implements SmokeRibbons.Out {
 
         public End copy(End o) {
             x = o.x; y = o.y; z = o.z; sigma = o.sigma; tau = o.tau; share = o.share; r = o.r; g = o.g; b = o.b; light = o.light;
-            along = o.along; ticks = o.ticks; sparse = o.sparse; width = o.width; albedo = o.albedo;
+            along = o.along; ticks = o.ticks; sparse = o.sparse; width = o.width; albedo = o.albedo; atX = o.atX; atY = o.atY; atZ = o.atZ;
             miterX = o.miterX; miterY = o.miterY; miterZ = o.miterZ; miterIn = o.miterIn; strip = o.strip; tip = o.tip; lays = o.lays; arrive = o.arrive;
             tanX = o.tanX; tanY = o.tanY; tanZ = o.tanZ; sunMean = o.sunMean;
             return this;
@@ -584,6 +588,7 @@ public final class FarSprites implements SmokeRibbons.Out {
             out.light = light;
             out.along = along;
             out.ticks = ticks;
+            out.atX = Double.NaN;
             out.miterX = Float.NaN;
             out.miterIn = 0;
             out.strip = Float.NaN;
@@ -607,7 +612,7 @@ public final class FarSprites implements SmokeRibbons.Out {
         }
 
         /** Numbers one end takes in a flat record ({@link #write}, {@link #read}). */
-        public static final int FIELDS = 24;
+        public static final int FIELDS = 27;
 
         static void write(End e, double[] c, int o) {
             c[o] = e.x;
@@ -634,6 +639,9 @@ public final class FarSprites implements SmokeRibbons.Out {
             c[o + 21] = e.tanZ;
             c[o + 22] = e.strip;
             c[o + 23] = (e.tip ? 1 : 0) + 2 * e.lays;
+            c[o + 24] = e.atX;
+            c[o + 25] = e.atY;
+            c[o + 26] = e.atZ;
         }
 
         /** End from a flat record, moved by (ox, oy, oz) (a plan replayed at another eye) and its share scaled by keep. */
@@ -664,6 +672,9 @@ public final class FarSprites implements SmokeRibbons.Out {
             int flags = (int) c[o + 23];
             e.tip = (flags & 1) != 0;
             e.lays = (byte) (flags >> 1);
+            e.atX = c[o + 24];
+            e.atY = c[o + 25];
+            e.atZ = c[o + 26];
             return e;
         }
     }
@@ -775,7 +786,13 @@ public final class FarSprites implements SmokeRibbons.Out {
         c.r = 0.5f * (a.r + b.r);
         c.g = 0.5f * (a.g + b.g);
         c.b = 0.5f * (a.b + b.b);
-        c.along = 0.5 * (a.along + b.along);
+        // where its middle lies across the view ray: capsules one behind another then show one pattern, and as a trail widens and its pieces are cut anew, the
+        // new ones have the old ones' (by the place along the trail each cut changed it in one frame)
+        c.along = Double.isNaN(a.atX) ? 0.5 * (a.along + b.along)
+                : (a.atX + 0.5 * (b.x - a.x)) * ux + (a.atY + 0.5 * (b.y - a.y)) * uy + (a.atZ + 0.5 * (b.z - a.z)) * uz;
+        c.ticks = 0.5 * (a.ticks + b.ticks);
+        c.width = 0.5 * (a.width + b.width);
+        c.sparse = 0.5 * (a.sparse + b.sparse);
         c.strip = 1;
         c.tip = false;
         c.lays = End.BOTH;
