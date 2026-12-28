@@ -34,7 +34,10 @@ final class MomentTrace {
             case "off" -> on = false;
             case "settings" -> mc.setScreen(new SettingsScreen(mod, null));
             // the game's own music, which a flash breaks off
-            case "music" -> mc.getMusicManager().startPlaying(net.minecraft.sounds.Musics.GAME);
+            case "music" -> {
+                mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC).set(1.0);
+                mc.getMusicManager().startPlaying(net.minecraft.sounds.Musics.GAME);
+            }
             case "page" -> SettingsScreen.flash(mod);
             case "all" -> mc.setScreen(new IncomingConfigScreen(mod, null));
             // the world's wave speed: the sandbox plays life's (TestScale), a new world .6
