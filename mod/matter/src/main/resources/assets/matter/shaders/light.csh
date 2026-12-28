@@ -27,6 +27,7 @@ layout(binding = 3) uniform sampler3D OPEN;                  // near the eye, a 
 uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
 layout(binding = 11) uniform sampler3D HEAT;                 // the carried matter, w: buoyancy, m/s2
 #include hot
+#include lobes
 uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
 uniform int LAMPS;                                           // 1: some shine there
 uniform int DARK;                           // 1, where the march is VAST: matter darker than a dust of .7 takes more of the sky's light, in small cells; 0: as much as that dust does
@@ -219,7 +220,7 @@ void main() {
         float in_ = inHot(afar(b, pos(bi, c))); if (in_ <= 0.) continue;
         warm += in_ * (290. + (CORE[b].x - 290.) * pow(clamp(hot / max(look.w, 1e-9) / (CORE[b].y * (1. + look.w / LOADED)), 0., 1.), mix(YOUNG, 1., CORE[b].z))); of += in_; out_ *= 1. - in_;
     }
-    if (of > 0.) low = mix(warm / of / HOTTEST, low, out_);
+    if (of > 0.) low = mix(warm * fiery(pos(bi, c)) / of / HOTTEST, low, out_);
     vec3 y;
     if (mod(LIFE.x, 2.) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
     imageStore(LIGHT, to, vec4(sun, sky, moment(pos(bi, c) + y, h.x, widths(texelFetch(Q1, nodeTexel(bi, q), 0).w).x, LIFE), low));
