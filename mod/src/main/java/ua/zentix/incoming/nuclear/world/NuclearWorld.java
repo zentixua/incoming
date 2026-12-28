@@ -478,7 +478,7 @@ public final class NuclearWorld {
         }
         else scars.scanLoaded(d);
         // a burst nobody saw coming takes the same way, in the time its wave leaves
-        ahead.add(new Ahead(d, ready != null ? ready.ahead() : new AheadChunks(-1)));
+        ahead.add(new Ahead(d, ready != null ? ready.ahead() : new AheadChunks(ua.zentix.incoming.net.S2C.RuinAhead.sudden(d.id()))));
         if (NukeDiag.ON) Incoming.LOG.info("DIAG detonation #{}: scan loaded {} ms", d.id(), (System.nanoTime() - t0) / 100_000 / 10.0);
         // distant ground trace into DH LODs: beyond heavy zone (its LODs use ready-plan ruins), or all if unprepared
         FarLods.scorch(level, d, ready != null);
@@ -521,6 +521,14 @@ public final class NuclearWorld {
     /** Withhold player chunk until wave-reached ruins applied ({@code PlayerChunkSenderMixin}). */
     public boolean withholds(ServerLevel level, long chunk) {
         return scars.withholds(chunk, level.getGameTime());
+    }
+
+    /**
+     * Whether players far away were already given this chunk's ruins, which the world is yet to apply: a copy of it as it still stands, only scorched or with its lamps out, would put the
+     * houses up again in their far picture. It goes with the ruins.
+     */
+    public boolean shownRuined(long chunk) {
+        return prep.shownRuined(chunk, scars);
     }
 
     /** Whether any chunks withheld (fast check). */
@@ -764,7 +772,7 @@ public final class NuclearWorld {
         ahead.removeIf(a -> now > a.last);
         for (Ahead a : ahead) {
             RuinContext ctx = ruins.get(a.d.id());
-            if (ctx != null) a.chunks.tick(level, a.d, true, c -> scars.planned(ctx, a.d, c), now, clock);
+            if (ctx != null) a.chunks.tick(level, a.d, now, true, c -> scars.planned(ctx, a.d, c), now, clock);
         }
     }
 

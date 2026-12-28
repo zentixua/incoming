@@ -49,6 +49,35 @@ public final class AheadChunksGameTests {
         h.succeed();
     }
 
+    /** Ore of a mod that was removed does not leave a whole chunk of houses without ruins planned from the disk. */
+    @GameTest(template = "range", batch = "nuke_ahead_unknown", manualOnly = true)
+    public static void blocksOfARemovedModAreReadAsAir(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos pos = new ChunkPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO).offset(41000, 0, 0));
+        LevelChunk chunk = RuinSettleScaleGameTests.building(level, pos, 16);
+        int cellar = chunk.getSectionIndex(60);
+        chunk.getSection(cellar).setBlockState(3, 10, 8, Blocks.SEA_LANTERN.defaultBlockState(), false);
+        chunk.getSection(cellar).setBlockState(4, 10, 8, Blocks.GOLD_BLOCK.defaultBlockState(), false);
+        net.minecraft.world.level.levelgen.Heightmap.primeHeightmaps(chunk, java.util.Set.of(RuinPlan.HEIGHTMAP_TYPES));
+        var saved = ChunkSerializer.write(level, chunk);
+        int renamed = 0;
+        for (var section : saved.getList("sections", net.minecraft.nbt.Tag.TAG_COMPOUND))
+            for (var state : ((net.minecraft.nbt.CompoundTag) section).getCompound("block_states").getList("palette", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+                var entry = (net.minecraft.nbt.CompoundTag) state;
+                if (!entry.getString("Name").equals("minecraft:sea_lantern")) continue;
+                entry.putString("Name", "removed_mod:ore");
+                renamed++;
+            }
+        h.assertTrue(renamed == 1, renamed + " palette entries renamed");
+        DiskShots.Read read = DiskShots.parse(level, pos, saved.copy());
+        h.assertTrue(read.skip() == null, "the chunk is not planned: " + read.skip());
+        DiskShots.Sections far = DiskShots.parseSections(DiskShots.Format.of(level), pos, saved);
+        h.assertTrue(far.skip() == null, "the chunk is not shown from afar: " + far.skip());
+        h.assertTrue(far.sections()[cellar].getBlockState(3, 10, 8).isAir() && far.sections()[cellar].getBlockState(4, 10, 8).is(Blocks.GOLD_BLOCK),
+                "read as " + far.sections()[cellar].getBlockState(3, 10, 8) + " and " + far.sections()[cellar].getBlockState(4, 10, 8));
+        h.succeed();
+    }
+
     private static void check(GameTestHelper h, AheadChunks.Copy copy, LevelChunkSection[] expected, String when) {
         h.assertTrue(copy.foresee(), when + ": the chunk is not taken for the one its ruins were planned for");
         for (int s = 0; s < expected.length; s++) for (int i = 0; i < 4096; i++) {

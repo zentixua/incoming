@@ -308,7 +308,7 @@ public final class FxLayer {
         // the pass's first draw compiles its programs: with nothing in it the frame stays as it is
         if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
         lastQuads = QUADS.size();
-        if (QUADS.size() == 0 && nuke == null && !WaterDecal.active() && !hot && !MatterPass.wants()) {
+        if (QUADS.size() == 0 && nuke == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
             if (!FxViews.secondary()) SeeThrough.drew(false);
             // the quiet world before the first strike: nothing of the layer is measured in this frame
             ua.zentix.incoming.client.fx.StrikeRehearsal.frame(level, view);

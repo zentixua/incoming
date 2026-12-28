@@ -77,7 +77,7 @@ public final class SceneDepth {
     /** Checks: distance columns and the share of LODs, read back from the GPU into the log. */
     public static boolean tells;
     private static final float[] ROWS = {0.1f, 0.3f, 0.45f, 0.55f, 0.65f, 0.75f, 0.9f};
-    private static long nextDiag;
+    private static long nextDiag, made;
 
     private SceneDepth() {}
 
@@ -177,6 +177,7 @@ public final class SceneDepth {
         RenderSystem.enableDepthTest();
         last = lod ? 2 : 1;
         lastOk = true;
+        made++;
         see = mode != SeeThrough.Mode.NONE;
         if (tells) diag(depth, w, h, previous, Minecraft.getInstance().getMainRenderTarget().frameBufferId);
         return texture;
@@ -342,6 +343,11 @@ public final class SceneDepth {
     /** Distance to the world behind this frame's flames; the ordinary one with none, or in a view they were not kept for. */
     public static int bare() {
         return bared ? bare : texture;
+    }
+
+    /** Pictures {@link #update} has made: one more than at a view's draw, and what it holds is that view's own. */
+    public static long made() {
+        return made;
     }
 
     /** Whether this frame's scene depth holds an LOD mod's far ground ({@link LodDepth}). */

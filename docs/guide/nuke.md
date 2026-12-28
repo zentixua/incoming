@@ -147,6 +147,8 @@ sun: everything facing it is lit white, the ordinary daylight steps back behind 
 burst shines for many seconds: your eyes adjust to it, so the land and dust it lights keep their colour and detail
 while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud: it breaks into white lumps, dark smoke closes over them, and fire burns on in its folds and in a skirt under the cap to about the tenth second at 15 kt. At night the fireball lights the land orange.
 Then the wave reaches the ground around it, breaking buildings and throwing up dust. The sound reaches you with the wave.
+With Sodium installed you see houses in the hard-hit zone break into pieces as the wave passes them; through Voxy also far beyond your render distance.
+It takes some preparation, so it works after a flight; a burst without warning, or a game without Sodium, changes houses to ruins at once.
 Fires and thick dust can make the area hard to see through long after the strike. The air shimmers above the parts of
 the town that burn; over ground that does not burn it stays still. Torches, lanterns and other light
 sources light the dust around them and keep lighting the ground under the dust's shadow; with LambDynamicLights, so does
@@ -188,7 +190,7 @@ point (Minecraft air is humid enough for it in clear weather and in rain).
 The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away
 downwind.
 With **Effects quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.
-All of them need a graphics card with OpenGL 4.3: without it (macOS has none) they are not drawn at any setting, nor is the dust of breaking buildings.
+All of them need a graphics card with OpenGL 4.3: without it (macOS has none) they are not drawn at any setting, nor is the dust of breaking buildings, and houses turn into ruins without breaking into pieces.
 Burns, radiation and falling debris can still hurt you after the flash, so stay under cover and watch your dose.
 
 ![A dust wave approaches beneath the mushroom cloud at dusk](../media/blast-wave-dusk-hq.jpg)

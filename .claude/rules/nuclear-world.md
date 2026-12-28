@@ -86,7 +86,8 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   `trunksFallOnlyWhole`, `timberDoesNotHang`, `houseOnLogStiltsFalls`).
 - `Collapse` has no unbounded connectivity pass (chunk seams, one more traversal of cost): structures unsupported before
   the strike cascade only from broken blocks (`nothingHangsAfterTheWave`, `towerWithPoolFalls`); a window rescan per
-  cascade instead of `reroute` costs +40–50 %.
+  cascade instead of `reroute` costs +40–50 %. A pier that falls (`alone`) takes along what hung on it alone (`scraps`,
+  `fallenPierLeavesNoLintelsInTheAir`).
 - `Collapse` serves only the nuke; conventional strikes fall by the destruction library (`destruction.md`).
 - `CraterJob` never starts at a column's top ground-tagged block (terracotta floors, roof gardens). The crater plane is
   saved once after the survey; a crater dug before it keeps per-column ground. An unfinished crater keeps digging after
@@ -197,3 +198,8 @@ sandbox reset with `NuclearStrikes.resetForTest`, else a cleanup clear ruins lat
   `LateExposure.work` unit. Detonations below `NuclearEvents.lateFrom` stay untouched. A late body reads the world as
   loaded (ruins may have replaced its shelter). `LateExposureGameTests`, `LateExposureOrderGameTests`; `MobFallout`:
   `fallout.md`.
+- **Ruins ahead of the wave** (`AheadChunks`, one for each strike; `NuclearPrep` runs it in flight and hands it over, `NuclearWorld.sendAhead` after
+  the burst, a sudden one too). Sends `S2C.RuinAhead` only to clients that said `C2S.BuildsAhead`, only chunks that would go whole. The copy must be
+  what the client gets later, block for block: `RuinPlan.foresee` takes the chunk by the same rule as the ruins themselves (`current`: lamps out, flash, fire),
+  and lamps are put out where the strike's blackout reaches (`AheadChunksGameTests`). A sudden burst sends only what the ruin workers planned before the
+  wave: near the burst that is little, far from it most.
