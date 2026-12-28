@@ -39,7 +39,8 @@ public final class SectionsAhead {
 
     /** A task of ours is being made: its blocks come from {@link #copies}. */
     public boolean building;
-    private final Long2ObjectOpenHashMap<ChunkBuildOutput> held = new Long2ObjectOpenHashMap<>();
+    /** By section: for the ruins, and for the time between the blow and the front ({@code RuinsAhead.Source#bare}). */
+    private final Long2ObjectOpenHashMap<Held> held = new Long2ObjectOpenHashMap<>(), bare = new Long2ObjectOpenHashMap<>();
     private final ConcurrentLinkedQueue<Done> done = new ConcurrentLinkedQueue<>();
     private final AtomicInteger running = new AtomicInteger();
     /** Grows when all is dropped; read where a result comes in. */
@@ -52,6 +53,8 @@ public final class SectionsAhead {
     private static LodLight reading;
 
     private record Done(@Nullable RuinsAhead.Source of, ChunkJobResult<ChunkBuildOutput> result) {}
+
+    private record Held(ChunkBuildOutput out, RuinsAhead.Source of) {}
 
     private record LodLight(@Nullable DataLayer block, @Nullable DataLayer sky) {}
 
@@ -77,13 +80,13 @@ public final class SectionsAhead {
 
         @Override
         public ClonedChunkSection acquire(int x, int y, int z) {
-            RuinsAhead.Twin twin = RuinsAhead.twin(x, z);
+            LevelChunk ruined = RuinsAhead.blocks(x, z);
             int i = y - level.getMinSection();
-            if (twin == null || i < 0 || i >= twin.sections.length) return world.acquire(x, y, z);
-            var s = twin.sections[i];
+            if (ruined == null || i < 0 || i >= ruined.getSectionsCount()) return world.acquire(x, y, z);
+            var s = RuinsAhead.light(x, z, i);
             reading = s == null ? new LodLight(null, BRIGHT) : new LodLight(s.blockLight(), s.skyLight());
             try {
-                return new ClonedChunkSection(level, twin.chunk, twin.chunk.getSection(i), SectionPos.of(x, y, z));
+                return new ClonedChunkSection(level, ruined, ruined.getSection(i), SectionPos.of(x, y, z));
             } finally {
                 reading = null;
             }
@@ -130,11 +133,22 @@ public final class SectionsAhead {
                 free(out);
                 continue;
             }
-            bytes += out.getResultSize();
-            made++;
-            ChunkBuildOutput old = held.put(out.render.getPosition().asLong(), out);
-            if (old != null) forget(old);
+            keep(out.render.getPosition().asLong(), out, d.of);
         }
+    }
+
+    /** Of two builds of one section the one begun later is kept, whichever ends first. */
+    void keep(long section, ChunkBuildOutput out, RuinsAhead.Source of) {
+        var all = of.bare() ? bare : held;
+        Held old = all.get(section);
+        if (old != null && old.of.order() > of.order()) {
+            free(out);
+            return;
+        }
+        bytes += out.getResultSize();
+        made++;
+        all.put(section, new Held(out, of));
+        if (old != null) forget(old.out);
     }
 
     /** A model that fails on the copy (its block entity is not there) only costs the section: it is built when it comes. */
@@ -149,31 +163,33 @@ public final class SectionsAhead {
     }
 
     public boolean holds(long section) {
-        return held.containsKey(section);
+        return held.containsKey(section) || bare.containsKey(section);
     }
 
     public void forget(long section) {
-        ChunkBuildOutput out = held.remove(section);
-        if (out != null) forget(out);
+        Held whole = held.remove(section), before = bare.remove(section);
+        if (whole != null) forget(whole.out);
+        if (before != null) forget(before.out);
     }
 
     /** The finished section, if its time has come. */
     @Nullable
     public ChunkBuildOutput take(ClientLevel level, RenderSection section, int frame) {
-        if (held.isEmpty()) return null;
+        if (held.isEmpty() && bare.isEmpty()) return null;
         long key = section.getPosition().asLong();
-        ChunkBuildOutput out = held.get(key);
-        if (out == null || !RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ())) return null;
-        held.remove(key);
+        boolean early = bare.containsKey(key) && RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ(), true);
+        if (!early && !(held.containsKey(key) && RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ(), false))) return null;
+        Held ready = (early ? bare : held).remove(key);
+        ChunkBuildOutput out = ready.out;
         bytes -= out.getResultSize();
         // the renderer made the section anew since, or the ground got other colours than foreseen
-        if (out.render != section || RuinsAhead.repainted(level, section.getChunkX(), section.getChunkY(), section.getChunkZ())) {
+        if (out.render != section || RuinsAhead.repainted(level, section.getChunkX(), section.getChunkY(), section.getChunkZ(), early)) {
             free(out);
             return null;
         }
         blockEntities(level, section, out);
         shown++;
-        RuinsAhead.shown(key);
+        RuinsAhead.shown(key, ready.of);
         return new ChunkBuildOutput(section, frame, out.translucentData, out.info, out.meshes);
     }
 
@@ -206,8 +222,10 @@ public final class SectionsAhead {
 
     public void drop() {
         generation++;
-        for (ChunkBuildOutput out : held.values()) free(out);
+        for (Held h : held.values()) free(h.out);
+        for (Held h : bare.values()) free(h.out);
         held.clear();
+        bare.clear();
         for (Done d; (d = done.poll()) != null; ) free(output(d.result));
         bytes = made = shown = 0;
     }
@@ -220,6 +238,6 @@ public final class SectionsAhead {
 
     @Override
     public String toString() {
-        return made + " sections built, " + shown + " shown";
+        return made + " sections built, " + shown + " shown, " + (bytes >> 20) + " MB kept";
     }
 }

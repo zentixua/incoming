@@ -32,18 +32,21 @@ import ua.zentix.sandbox.Sandbox;
 import ua.zentix.sandbox.SandboxPart;
 
 /**
- * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows] [wide] [floors of towers]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile,
- * {@code falls keep|now|info|reload|all}, {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
+ * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows] [wide] [floors of towers]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile, {@code streetnext} is
+ * the effect of its burst,
+ * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all}, {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
  */
 @SandboxPart.Here
 final class StreetPart implements SandboxPart {
     private static ChunkPos eye = new ChunkPos(2000, 0);
     /** Every third house is so many floors higher, about. */
     private static int towers;
+    /** A birch wood in the place of the street, with one clearing for the eye. */
+    private static boolean birches;
 
     @Override public String name() { return "street"; }
-    @Override public Set<String> effects() { return Set.of("fallsplay", "streetburst"); }
-    @Override public Set<String> actions() { return Set.of("street", "streetlaunch", "falls", "wave"); }
+    @Override public Set<String> effects() { return Set.of("fallsplay", "streetburst", "streetnext"); }
+    @Override public Set<String> actions() { return Set.of("street", "birches", "streetlaunch", "falls", "wave"); }
     @Override public void check(Command c) { c.need(0, 4); }
 
     private static final BlockState[] WALLS = {Blocks.BRICKS.defaultBlockState(), Blocks.WHITE_TERRACOTTA.defaultBlockState(), Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState(),
@@ -74,9 +77,29 @@ final class StreetPart implements SandboxPart {
                 if (far <= out && !(far == 0 && y < g + 6)) set(chunk, tx + dx, y, 8 + dz, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
             }
         }
+        if (birches && Math.abs(from) + Math.abs(pos.z) > 0) birches(chunk, g, new java.util.Random(pos.toLong() * 7919));
         if (houses && row != 0) house(chunk, g, row, new java.util.Random(pos.toLong() * 7919));
         Heightmap.primeHeightmaps(chunk, Set.of(RuinPlan.HEIGHTMAP_TYPES));
         return chunk;
+    }
+
+    /** Birches as close as in a birch forest, each at a place and of a height its cell of the grid gives it; a trunk stands off its chunk's edge, so that no crown is cut. */
+    private static void birches(LevelChunk chunk, int g, java.util.Random r) {
+        BlockState leaf = Blocks.BIRCH_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+        for (int cx = 0; cx < 3; cx++) for (int cz = 0; cz < 3; cz++) {
+            if (r.nextInt(5) == 0) continue;
+            int x = 2 + cx * 5 + r.nextInt(2), z = 2 + cz * 5 + r.nextInt(2), high = 5 + r.nextInt(3), top = g + high;
+            for (int y = top - 2; y <= top + 1; y++) {
+                int wide = y < top ? 2 : 1;
+                for (int dx = -wide; dx <= wide; dx++) for (int dz = -wide; dz <= wide; dz++) {
+                    int px = x + dx, pz = z + dz;
+                    if (px < 0 || pz < 0 || px > 15 || pz > 15 || Math.abs(dx) == wide && Math.abs(dz) == wide && (y > top || r.nextBoolean())) continue;
+                    set(chunk, px, y, pz, leaf);
+                }
+            }
+            set(chunk, x, g, z, Blocks.DIRT.defaultBlockState());
+            for (int y = g + 1; y <= top; y++) set(chunk, x, y, z, Blocks.BIRCH_LOG.defaultBlockState());
+        }
     }
 
     private static void house(LevelChunk chunk, int g, int row, java.util.Random r) {
@@ -117,10 +140,23 @@ final class StreetPart implements SandboxPart {
         return alongZ ? s.setValue(IronBarsBlock.NORTH, true).setValue(IronBarsBlock.SOUTH, true) : s.setValue(IronBarsBlock.EAST, true).setValue(IronBarsBlock.WEST, true);
     }
 
+    /** The effect begins when the missile sent before goes off. */
+    private static void next(Sandbox box) {
+        var known = new java.util.HashSet<Integer>();
+        for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) known.add(a.d.id());
+        box.await(() -> {
+            for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) if (!known.contains(a.d.id())) {
+                box.begin(box.tick() - (int) Math.round(a.airTicks(1)));
+                return;
+            }
+        });
+    }
+
     @Override
     public void run(Command c, Sandbox box) {
         switch (c.verb()) {
-            case "street" -> {
+            case "street", "birches" -> {
+                birches = c.verb().equals("birches");
                 int n = (int) c.number(0, 70), rows = (int) c.number(1, 2), wide = (int) c.number(2, 1);
                 towers = (int) c.number(3, 0);
                 eye = new ChunkPos(eye.x + 400, 0);
@@ -130,7 +166,7 @@ final class StreetPart implements SandboxPart {
                     var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
                     for (int z = -n - 12; z <= 16; z++) for (int x = -18; x <= 18; x++) {
                         ChunkPos pos = new ChunkPos(at.x + x, z);
-                        boolean houses = Math.abs(x) <= rows + wide && z >= -n && z <= 3;
+                        boolean houses = !birches && Math.abs(x) <= rows + wide && z >= -n && z <= 3;
                         int row = Math.abs(x) <= wide ? 0 : x - Integer.signum(x) * wide;
                         LevelChunk chunk = chunk(level, pos, row, x, wide, houses);
                         ua.zentix.incoming.util.RegionFiles.write(level, pos, ChunkSerializer.write(level, chunk));
@@ -151,22 +187,19 @@ final class StreetPart implements SandboxPart {
                 ChunkPos at = eye;
                 box.onServer(server -> Incoming.LOG.info("STREET launched {}", NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, flight)));
             }
+            case "streetnext" -> {
+                // the missile of a streetlaunch flies at full speed; armed near its end, only the burst is slowed for the frames
+                ua.zentix.incoming.client.nuclear.ClientNuclear.filmed = true;
+                next(box);
+            }
             case "streetburst" -> {
-                // the effect begins when the missile sent before goes off
-                var known = new java.util.HashSet<Integer>();
-                for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) known.add(a.d.id());
                 double kt = c.number(0, 15), far = c.number(1, 1000);
                 int flight = (int) c.number(2, 60) * 20;
                 ChunkPos at = eye;
                 WaveFalls.labClock = null;
                 ua.zentix.incoming.client.nuclear.ClientNuclear.filmed = true;
                 box.onServer(server -> { if (flight == 0) NuclearStrikes.detonateNow(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), kt, false, null); else NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, flight); });
-                box.await(() -> {
-                    for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) if (!known.contains(a.d.id())) {
-                        box.begin(box.tick() - (int) Math.round(a.airTicks(1)));
-                        return;
-                    }
-                });
+                next(box);
             }
             case "falls" -> {
                 switch (c.args().isEmpty() ? "info" : c.args().getFirst()) {
