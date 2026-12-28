@@ -150,7 +150,7 @@ void main() {
         for (int k = 0; k < 4; k++) {
             vec2 g = mix(1. - f, f, vec2(k & 1, k >> 1)); float w = 1. / (1. + off[k]);
             // faded, or the sky behind a chip in dark smoke drew its outline
-            if (hidden(a[k], v[k].a, a[own], v[own].a)) w = mix(max(w, 1. / (1. + off[own])), w, smoothstep(.02, .06, pastEnd(a[k], v[k].a, a[own], v[own].a)));
+            if (hidden(a[k], v[k].a, a[own], v[own].a)) w = mix(max(w, 1. / (1. + off[own])), w, max(smoothstep(.02, .06, pastEnd(a[k], v[k].a, a[own], v[own].a)), smoothstep(.1, NEAR_, abs(v[k].a - v[own].a))));
             w *= g.x * g.y + 1e-4; c += w * v[k]; s += w;
         }
     }
