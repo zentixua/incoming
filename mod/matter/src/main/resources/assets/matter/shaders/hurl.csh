@@ -52,7 +52,8 @@ void main() {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 th = thrown(k, r), cs = course(k, r); if (th.y <= 0.) continue;
         // the wind comes evenly, for so does the pressure that makes it; the throw and the whirls later in places. Age now and at the end of the step this speed is for, in parts of the time it blows
-        vec2 even = (WAGE[k].xy - cs.x) / cs.y; vec2 side = vec2(.5 * h.x, 0);
+        if (WAGE[k].y < cs.x - .01 * h.x) continue;      // it is farther than half a cell away, at 50 m/s and more
+        vec2 even = (WAGE[k].xy - cs.x) / cs.y, side = vec2(.5 * h.x, 0);
         // the wind of each level side of the cell is that of the place where the side is. Taken from the cell's middle the wave stood half a cell too near on one side of the burst and too far on the other: in cells of 32 m air
         // rose for half a minute south and east of it and sank north and west, and lifted the dust into a tower. in_: of the lower sides at the step's end, was: at its start; out_: of the upper ones
         vec2 at_ = vec2(course(k, length(q - side)).x, course(k, length(q - side.yx)).x), off = vec2(course(k, length(q + side)).x, course(k, length(q + side.yx)).x);

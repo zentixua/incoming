@@ -86,7 +86,9 @@ final class Touch {
         brick[b.slot] = chain(brick[b.slot], i); stands = Math.max(stands, b.body ? (b.y * 16 + 17) * MatterGrid.UP[b.level] : b.clear); int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1);
         for (int o = 0; o < 8; o++) {
             int x = 2 * b.x + (o & 1), y = 2 * b.y + (o >> 1 & 1), z = 2 * b.z + (o >> 2);
-            if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1 && reaches(r, born, b.level, x, y, z)) { eighth[b.slot * 8 + o] = chain(eighth[b.slot * 8 + o], i); bare |= b.child[up == 1 ? o & 5 : o] == null; }
+            if (x < x0 || x > x1 || y < y0 || y > y1 || z < z0 || z > z1) continue;
+            bare |= b.child[up == 1 ? o & 5 : o] == null;       // the hole of a ring too: what stands there hides one side of it from the other
+            if (reaches(r, born, b.level, x, y, z)) eighth[b.slot * 8 + o] = chain(eighth[b.slot * 8 + o], i);
         }
     }
 
