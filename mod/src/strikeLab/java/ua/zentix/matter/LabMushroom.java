@@ -40,7 +40,7 @@ final class LabMushroom {
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
     /** The clock of a detonation on a client whose server answers every tick: it goes a tick behind the server, and the shown age comes to follow that by two more ({@link ClientNuclear.AgeClock}). */
-    private static final class Aged {
+    static final class Aged {
         private final ClientNuclear.AgeClock clock = new ClientNuclear.AgeClock(0, true); private long ticks;
         void tick() { if (ticks > 0) clock.anchor(ticks); ticks++; clock.tick(); }
         double at(double part) { return clock.at(part) / 20; }
@@ -117,7 +117,7 @@ final class LabMushroom {
     static Wind low(double x, double z) { return new Wind(Math.atan2(z, x), Math.hypot(x, z) / new Wind(0, 1).low().speed()); }
 
     /** The land under the burst at the engine's {@code X}, {@code Z}: flat, or {@code relief=}, {@code town=}, {@code map=}, {@code pit=}, by the world's places. */
-    private static LabWorld land(Map<String, String> set, float X, float Z, int ox, int oz, int base, double kt, float size, Ground earth) throws java.io.IOException {
+    static LabWorld land(Map<String, String> set, float X, float Z, int ox, int oz, int base, double kt, float size, Ground earth) throws java.io.IOException {
         double relief = LabScenes.f(set, "relief", 0), town = LabScenes.f(set, "town", 0); LabWorld w = new LabWorld((int) X - 64, (int) Z - 64, 128, 128, base - 16 - (int) (2 * relief), base + 32); w.ground = earth.dust; w.game = true; w.view = (int) LabScenes.f(set, "view", w.view); java.util.function.IntBinaryOperator land;
         if (set.containsKey("map")) { var world = map(set.get("map")); int off = (int) LabScenes.f(set, "origin", 0); land = (x, z) -> world.applyAsInt(x + off, z + off) + (town > 0 ? houses(x + off, z + off, town) : 0); }
         else land = relief > 0 ? (x, z) -> land(x, z, base, relief, town) : (x, z) -> base;
