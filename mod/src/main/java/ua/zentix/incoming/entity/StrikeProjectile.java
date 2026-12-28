@@ -1143,15 +1143,25 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         return true;
     }
 
+    /** Where blocks may not break, pictures, frames and stands stay too. */
+    private static final net.minecraft.world.level.ExplosionDamageCalculator BODIES = new net.minecraft.world.level.ExplosionDamageCalculator() {
+        @Override
+        public boolean shouldDamageEntity(net.minecraft.world.level.Explosion explosion, Entity entity) { return !ua.zentix.base.api.Furnishing.is(entity); }
+
+        @Override
+        public float getKnockbackMultiplier(Entity entity) { return ua.zentix.base.api.Furnishing.is(entity) ? 0 : 1; }
+    };
+
     /**
      * Collision before fuze arming (at launch): warhead does not detonate — projectile breaks up,
      * fuel burns.
      */
     protected void crash(ServerLevel level, Vec3 point) {
+        boolean breaks = rules().blockDamage();
         endRound(RoundEnd.failed(point));
         discard();
         Warheads.whenReady(level, point, Warheads.reach(1.5f),
-                l -> l.explode(this, point.x, point.y, point.z, 1.5f, false, Level.ExplosionInteraction.NONE));
+                l -> l.explode(this, null, breaks ? null : BODIES, point.x, point.y, point.z, 1.5f, false, Level.ExplosionInteraction.NONE));
     }
 
     /**

@@ -22,7 +22,6 @@ import ua.zentix.incoming.Preset;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -123,11 +122,11 @@ public final class IncomingConfigScreen extends OptionsSubScreen {
         private <P extends Enum<P>> Element choice(String key, Preset<P> p) {
             CycleButton<Enum<?>> b = CycleButton.<Enum<?>>builder(a -> Component.literal(a.name())).withValues(new ArrayList<Enum<?>>(p.choices())).displayOnlyValue().withInitialValue(p.choice.get())
                     .create(0, 0, Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT, getTranslationComponent(key), (pressed, to) -> {
-                        Map<ModConfigSpec.ConfigValue<?>, Object> before = new LinkedHashMap<>();
-                        for (ModConfigSpec.ConfigValue<?> v : p.parts()) before.put(v, v.get());
-                        before.put(p.choice, p.choice.get());
+                        Map<ModConfigSpec.ConfigValue<?>, Object> before = Preset.stored(List.of(p.choice), PRESETS);
+                        // from CUSTOM the button would go on from where it was before it
+                        Enum<?> go = p.choices().contains(p.choice.get()) ? to : p.choices().getFirst();
                         undoManager.add(x -> {
-                            p.choose(p.choice.getDefault().getDeclaringClass().cast(to), Section::write);
+                            p.choose(p.choice.getDefault().getDeclaringClass().cast(go), Section::write);
                             onChanged(key);
                         }, null, x -> {
                             before.forEach(Section::write);
@@ -150,6 +149,30 @@ public final class IncomingConfigScreen extends OptionsSubScreen {
             }
             // the values it governs; not inside the click on a row of the list that is made anew
             for (Preset<?> c : PRESETS) if (c.choice == v) minecraft.tell(this::rebuild);
+        }
+
+        /** A reset is one step, with the presets it touches: NeoForge's own would put back one value of a preset after another, and only those of this section. */
+        @Override
+        protected void createResetButton() {
+            super.createResetButton();
+            Button of = resetButton;
+            resetButton = Button.builder(of.getMessage(), b -> {
+                List<ModConfigSpec.ConfigValue<?>> values = new ArrayList<>();
+                List<String> keys = new ArrayList<>();
+                for (UnmodifiableConfig.Entry e : context.entries()) if (e.getRawValue() instanceof ModConfigSpec.ConfigValue<?> v && !(getValueSpec(e.getKey()) instanceof ModConfigSpec.ListValueSpec)) {
+                    values.add(v);
+                    keys.add(e.getKey());
+                }
+                Map<ModConfigSpec.ConfigValue<?>, Object> before = Preset.stored(values, PRESETS);
+                undoManager.add(x -> {
+                    Preset.reset(values, PRESETS, Section::write);
+                    keys.forEach(super::onChanged);
+                }, null, x -> {
+                    before.forEach(Section::write);
+                    keys.forEach(super::onChanged);
+                }, null);
+                rebuild();
+            }).tooltip(of.getTooltip()).width(of.getWidth()).build();
         }
 
         /** NeoForge's sections of a section know nothing of the presets. */

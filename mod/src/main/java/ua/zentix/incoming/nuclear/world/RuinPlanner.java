@@ -362,7 +362,7 @@ public final class RuinPlanner {
     }
 
     /** Neither ruins nor fires in this world: the light leaves no trace either, or it would still burn lawns and crops, melt snow and mark walls. */
-    private static boolean untouched(RuinContext.Grid g) { return !g.blockDamage() && !g.fires(); }
+    private static boolean untouched(RuinContext.Grid g) { return g.ctx().spared || !g.blockDamage() && !g.fires(); }
 
     /** Chunk ground without ruins ({@link #scorch}, {@link #flash}): light, pressure (except {@code flash}), snow; biome tiers. */
     @Nullable

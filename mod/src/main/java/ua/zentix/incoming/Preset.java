@@ -55,11 +55,41 @@ public final class Preset<P extends Enum<P>> {
     }
 
     /** {@code part} has been set by hand: the rest stays as it was in effect, and the name follows. */
-    public void touched(ConfigValue<?> part, BiConsumer<ConfigValue<?>, Object> write) {
+    public void touched(ConfigValue<?> part, BiConsumer<ConfigValue<?>, Object> write) { touched(java.util.Set.of(part), write); }
+
+    private void touched(java.util.Collection<ConfigValue<?>> hands, BiConsumer<ConfigValue<?>, Object> write) {
         P was = choice.get();
-        for (ConfigValue<?> v : parts.keySet()) if (v != part && was != custom && !same(v.get(), row(was, v))) write.accept(v, row(was, v));
+        for (ConfigValue<?> v : parts.keySet()) if (!hands.contains(v) && was != custom && !same(v.get(), row(was, v))) write.accept(v, row(was, v));
         P is = name(was, ConfigValue::get);
         if (is != was) write.accept(choice, is);
+    }
+
+    /** Values under it have been put back one by one: the name follows them. */
+    public void settle(BiConsumer<ConfigValue<?>, Object> write) {
+        P is = lenient && choice.get() != custom ? choice.get() : name(choice.get(), ConfigValue::get);
+        if (is != choice.get()) write.accept(choice, is);
+    }
+
+    /** All that a hand on one of {@code values} may change, as it is stored now. */
+    public static Map<ConfigValue<?>, Object> stored(java.util.Collection<ConfigValue<?>> values, List<Preset<?>> presets) {
+        Map<ConfigValue<?>, Object> out = new LinkedHashMap<>();
+        for (ConfigValue<?> v : values) out.put(v, v.get());
+        for (Preset<?> p : presets) if (values.contains(p.choice) || values.stream().anyMatch(p.parts.keySet()::contains)) {
+            for (ConfigValue<?> v : p.parts.keySet()) out.put(v, v.get());
+            out.put(p.choice, p.choice.get());
+        }
+        return out;
+    }
+
+    /** {@code values}, a section of the settings, back to their defaults: a preset among them with all it governs, wherever that stands; else its part is a hand on it. */
+    public static void reset(java.util.Collection<ConfigValue<?>> values, List<Preset<?>> presets, BiConsumer<ConfigValue<?>, Object> write) {
+        for (ConfigValue<?> v : values) if (presets.stream().noneMatch(p -> p.choice == v)) write.accept(v, v.getDefault());
+        for (Preset<?> p : presets) p.reset(values, write);
+    }
+
+    private void reset(java.util.Collection<ConfigValue<?>> values, BiConsumer<ConfigValue<?>, Object> write) {
+        if (values.contains(choice)) choose(choice.getDefault(), write);
+        else if (values.stream().anyMatch(parts.keySet()::contains)) touched(values, write);
     }
 
     /** The name for these values: {@code was} if it fits still, the first other that does, or CUSTOM. */

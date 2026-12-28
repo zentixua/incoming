@@ -287,6 +287,8 @@ public final class SettingsScreen extends Screen {
     @SuppressWarnings("unchecked")
     private void undo() {
         before.forEach((v, was) -> ((ModConfigSpec.ConfigValue<Object>) v).set(was));
+        // what the full list has changed meanwhile stays, and the names tell of it
+        for (Preset<?> p : PRESETS) if (before.containsKey(p.choice)) p.settle((v, to) -> ((ModConfigSpec.ConfigValue<Object>) v).set(to));
         save();
         rebuildWidgets();
     }

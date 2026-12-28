@@ -82,6 +82,63 @@ public final class AftermathGameTests {
         h.startSequence().thenIdle((int) Math.ceil(over)).thenExecute(() -> compare(h, a, was, pig)).thenSucceed();
     }
 
+    /** Switched to FULL after the nuke, the world stays whole: a chunk planned anew is given nothing. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "aftermath_later", skyAccess = true, manualOnly = true)
+    public static void aSparedPlaceStaysSparedUnderFull(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        choose(h, Aftermath.NO_DESTRUCTION);
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
+        garden(h);
+        Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(BLAST)), 1, false, null, .05f);
+        IncomingConfig.SERVER.leaves.choose(Aftermath.FULL, AftermathGameTests::put);
+        var chunk = level.getChunkAt(h.absolutePos(HOUSE));
+        h.assertTrue(ua.zentix.incoming.nuclear.world.RuinPlanner.planFresh(level, d, chunk, false) == ua.zentix.incoming.nuclear.world.RuinPlan.EMPTY, "ruins for a spared place");
+        h.assertTrue(ua.zentix.incoming.nuclear.NuclearEvents.readBackForTest(level).spared(d.id()), "forgotten by a save");
+        Detonation next = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(BLAST)), 1, false, null, .05f);
+        h.assertFalse(ua.zentix.incoming.nuclear.world.RuinPlanner.planFresh(level, next, chunk, false) == ua.zentix.incoming.nuclear.world.RuinPlan.EMPTY, "no ruins under FULL");
+        h.succeed();
+    }
+
+    /** The switch while an ICBM flies: the ruins built ahead for it are not used. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "aftermath_flight", skyAccess = true, manualOnly = true)
+    public static void ruinsBuiltAheadAreDropped(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        choose(h, Aftermath.FULL);
+        double scale = IncomingConfig.SERVER.nukeEffectsScale.get();
+        IncomingConfig.SERVER.nukeEffectsScale.set(.05);
+        StrikeGameTests.afterTest(h, () -> {
+            IncomingConfig.SERVER.nukeEffectsScale.set(scale);
+            NuclearStrikes.resetForTest(level);
+        });
+        garden(h);
+        Pig pig = h.spawn(EntityType.PIG, BLAST.offset(2, 0, 2));
+        Map<BlockPos, BlockState> was = RuleGameTests.snapshot(h);
+        Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(BLAST));
+        var events = ua.zentix.incoming.nuclear.NuclearEvents.get(level);
+        long now = level.getGameTime();
+        events.schedule(new ua.zentix.incoming.nuclear.NuclearEvents.ScheduledStrike(events.nextId(), target, 1, false, now, now + 300, target, java.util.Optional.empty(), false));
+        h.startSequence().thenIdle(250).thenExecute(() -> IncomingConfig.SERVER.leaves.choose(Aftermath.NO_DESTRUCTION, AftermathGameTests::put))
+                .thenWaitUntil(() -> h.assertTrue(events.detonations().stream().anyMatch(d -> d.burst().distanceTo(target) < 400), "not burst yet"))
+                .thenIdle(400).thenExecute(() -> compare(h, Aftermath.NO_DESTRUCTION, was, pig)).thenSucceed();
+    }
+
+    /** A round that breaks up before it is armed: the pictures on the wall beside it stay. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "aftermath_crash", skyAccess = true, manualOnly = true)
+    public static void aCrashSparesThePictures(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        choose(h, Aftermath.NO_DESTRUCTION);
+        garden(h);
+        var drone = ua.zentix.incoming.registry.ModEntities.DRONE.get().create(level);
+        h.assertTrue(drone != null, "no drone");
+        drone.moveTo(Vec3.atCenterOf(h.absolutePos(HOUSE.offset(-5, 1, 1))));
+        level.addFreshEntity(drone);
+        drone.recall(level);
+        h.startSequence().thenIdle(20).thenExecute(() -> {
+            h.assertTrue(drone.isRemoved(), "the drone flies on");
+            h.assertValueEqual(level.getEntitiesOfClass(Entity.class, RuleGameTests.overPlatform(h), Furnishing::is).size(), 3, "frames and the stand that are left");
+        }).thenSucceed();
+    }
+
     private static void compare(GameTestHelper h, Aftermath a, Map<BlockPos, BlockState> was, Pig pig) {
         List<String> changed = RuleGameTests.changes(h, was);
         int marked = 0;

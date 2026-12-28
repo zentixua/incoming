@@ -137,6 +137,43 @@ class PresetTest {
         assertEquals(List.of(.5, .6, 1.0), List.of(S.flightSpeed(), S.waveSpeed(), S.effectsScale()));
     }
 
+    /** Every section of the settings, from every choice and from own values, put back to its defaults and undone: the names tell the truth, what other sections hold stays. */
+    @Test
+    void resetOfASectionAndItsUndo() {
+        List<List<ConfigValue<?>>> sections = List.of(List.of(S.scalePreset, S.flightSpeed), List.of(S.aftermath, S.blockDamage, S.shatterGlass, S.fire, S.debrisStay, S.collapse),
+                List.of(S.nukeEffectsScale, S.nukeWaveSpeed, S.nukeBlockDamage, S.nukeFires, S.nukeTreeFall, S.nukeCrater, S.nukeFallout, S.nukeRadiation, S.nukeMobRadiation, S.nukeBlackRain),
+                List.of(S.gridEnabled, S.gridNuke));
+        List<Runnable> states = List.of(() -> S.leaves.choose(Aftermath.NO_RADIATION, PresetTest::set), () -> S.leaves.choose(Aftermath.NO_DESTRUCTION, PresetTest::set),
+                () -> hand(S.leaves, S.nukeCrater, false), () -> { hand(S.speed, S.flightSpeed, .5); hand(S.speed, S.nukeWaveSpeed, .8); hand(S.speed, S.nukeEffectsScale, .3); },
+                () -> S.nukeEffectsScale.set(.3), () -> S.speed.choose(IncomingConfig.ScalePreset.REAL, PresetTest::set));
+        List<ConfigValue<?>> all = new java.util.ArrayList<>(List.of(S.scalePreset, S.aftermath));
+        all.addAll(S.speed.parts());
+        all.addAll(S.leaves.parts());
+        for (Runnable state : states) for (var section : sections) {
+            Preset.reset(all, ALL, PresetTest::set);
+            assertEquals("GAME FULL", S.scalePreset.get() + " " + S.aftermath.get());
+            state.run();
+            var was = Preset.stored(all, ALL);
+            var effect = active(S.speed);
+            var before = Preset.stored(section, ALL);
+            Preset.reset(section, ALL, PresetTest::set);
+            for (ConfigValue<?> v : section) assertEquals(v.getDefault(), v.get(), v.getPath().toString());
+            for (var p : List.of(S.speed, S.leaves)) {
+                // the scale's sleeping numbers may differ from its row
+                if (p == S.leaves) assertTrue(p.parts().stream().allMatch(v -> v.get().equals(p.active(v))), "the name fits: " + p.choice.get());
+                if (section.contains(p.choice)) assertEquals(p.choice.getDefault(), p.choice.get());
+            }
+            before.forEach(PresetTest::set);
+            assertEquals(was, Preset.stored(all, ALL));
+            assertEquals(effect, active(S.speed));
+        }
+    }
+
+    private static void hand(Preset<?> p, ConfigValue<?> v, Object to) {
+        set(v, to);
+        p.touched(v, PresetTest::set);
+    }
+
     // ---------------------------------------------------------------- files
 
     private static CommentedConfig old(String name) throws IOException {

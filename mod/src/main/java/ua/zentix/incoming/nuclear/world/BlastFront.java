@@ -172,7 +172,7 @@ final class BlastFront {
         // snapshot list: hit can kill mob and add loot; never mutate live entity map during iteration
         double reach = Math.max(r, back);
         List<LivingEntity> ring = new ArrayList<>();
-        boolean ruins = IncomingConfig.SERVER.nukeBlockDamage.get();
+        boolean ruins = ua.zentix.incoming.nuclear.NuclearEvents.breaks(level, d);
         IntSet hitBy = struck.computeIfAbsent(d.id(), k -> new IntOpenHashSet());
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(d.burst(), reach * 2, reach * 2, reach * 2))) {
             if (!living.isAlive() || living.isSpectator() || living.isPassenger() || !ruins && ua.zentix.base.api.Furnishing.is(living)) continue;
@@ -341,7 +341,7 @@ final class BlastFront {
      * warhead explosions ({@code BLOCK}: {@code blockExplosionDropDecay} rule).
      */
     private static void blast(ServerLevel level, AircraftHit a) {
-        boolean blocks = IncomingConfig.SERVER.nukeBlockDamage.get();
+        boolean blocks = ua.zentix.incoming.nuclear.NuclearEvents.breaks(level, a.d());
         // a blast waiting for its area is still the detonation round's impact work (strike.OrderStatus)
         var round = ua.zentix.incoming.nuclear.NuclearEvents.get(level).impact(a.d().id());
         var impact = round == null ? null : new ua.zentix.incoming.strike.ImpactWork.Impact(round.round(), round.owner().orElse(null),
