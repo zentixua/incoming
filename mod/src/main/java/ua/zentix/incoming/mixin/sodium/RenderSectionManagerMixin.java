@@ -59,7 +59,12 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     @Inject(method = "destroy", at = @At("HEAD"))
     private void incoming$end(CallbackInfo ci) {
         RuinsAhead.gone(this);
-        incoming$store.drop();
+    }
+
+    @WrapOperation(method = "destroy", at = @At(value = "INVOKE",
+            target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkBuilder;shutdown()V"))
+    private void incoming$stop(ChunkBuilder threads, Operation<Void> shutdown) {
+        incoming$store.end(() -> shutdown.call(threads));
     }
 
     @Inject(method = "updateChunks", at = @At("HEAD"))
