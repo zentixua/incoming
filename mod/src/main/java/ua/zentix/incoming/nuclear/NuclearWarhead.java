@@ -102,6 +102,8 @@ public final class NuclearWarhead {
         if (round != null) events.impact(d.id(), round, owner);
         // grid.enabled as the order was made (a strike without one: the config now)
         boolean grid = (round != null ? round.rules() : ua.zentix.incoming.strike.StrikeRules.live()).grid();
+        // ruins forbidden while it flew: those the players were given ahead must not fall with the wave
+        if (strikeId >= 0 && !IncomingConfig.SERVER.nukeBlockDamage.get()) PacketDistributor.sendToPlayersInDimension(level, new S2C.NukeCancelled(java.util.List.of(strikeId)));
         PacketDistributor.sendToPlayersInDimension(level, new S2C.NukeDetonation(d, (float) Blackouts.nukeRadius(d, grid), strikeId,
                 java.util.UUID.randomUUID()));
         Orders.queue(level, new NuclearDetonationEvent(level.dimension(), d.id(), d.burst(), yieldKt, !d.surface(), owner,

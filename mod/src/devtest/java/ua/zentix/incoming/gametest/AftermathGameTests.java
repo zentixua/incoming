@@ -22,6 +22,7 @@ import ua.zentix.base.api.Furnishing;
 import ua.zentix.incoming.Aftermath;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.entity.DebrisEntity;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
@@ -116,9 +117,17 @@ public final class AftermathGameTests {
         Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(BLAST));
         var events = ua.zentix.incoming.nuclear.NuclearEvents.get(level);
         long now = level.getGameTime();
-        events.schedule(new ua.zentix.incoming.nuclear.NuclearEvents.ScheduledStrike(events.nextId(), target, 1, false, now, now + 300, target, java.util.Optional.empty(), false));
+        int strike = events.nextId();
+        var viewer = HiddenLaunchGameTests.Watcher.at(h, "aftermath_flight", target.add(20, 2, 0));
+        events.schedule(new ua.zentix.incoming.nuclear.NuclearEvents.ScheduledStrike(strike, target, 1, false, now, now + 300, target, java.util.Optional.empty(), false));
         h.startSequence().thenIdle(250).thenExecute(() -> IncomingConfig.SERVER.leaves.choose(Aftermath.NO_DESTRUCTION, AftermathGameTests::put))
                 .thenWaitUntil(() -> h.assertTrue(events.detonations().stream().anyMatch(d -> d.burst().distanceTo(target) < 400), "not burst yet"))
+                .thenExecute(() -> {
+                    // the clients drop what they were given ahead before the burst starts the wave over it
+                    var told = java.util.List.copyOf(viewer.got).stream().filter(p -> p instanceof S2C.NukeCancelled c && c.strikes().contains(strike)
+                            || p instanceof S2C.NukeDetonation d && d.strikeId() == strike).map(p -> p.getClass().getSimpleName()).toList();
+                    h.assertValueEqual(told, List.of("NukeCancelled", "NukeDetonation"), "what the viewer is told of the strike");
+                })
                 .thenIdle(400).thenExecute(() -> compare(h, Aftermath.NO_DESTRUCTION, was, pig)).thenSucceed();
     }
 
