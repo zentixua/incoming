@@ -347,7 +347,7 @@ void main() {
 #endif
                     , 0.) * k * min(fl.w * cell, 1.5);
 #ifdef VAST
-                pit *= mix(1., ripe, vast); pit /= 1. + 4. * pit * vast;    // and no darker however wide the hollow: a lump of 256 m missing was a black crescent on the sunny side
+                pit *= mix(1., ripe, vast); pit /= 1. + 4. * pit * vast; pit *= inversesqrt(1. + 4. * brown(a) * (1. - vast) * pit * pit);    // and no darker however wide the hollow: a lump of 256 m missing was a black crescent on the sunny side, one of 32 m in dust a black hole
 #endif
                 li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; float take = 1.;
 #ifdef VAST
