@@ -146,7 +146,7 @@ public record Article(double dryMass, double launchMass, double length, double d
      * Distance traveled while a body-mounted motor burns (MLRS: {@link SolidMotor#jettison} 0, {@link
      * Envelope#cruise} speed at burnout), m: accelerate from launch rail exit to it over {@link SolidMotor#burn},
      * v·t/2 (⚠ constant thrust, declining mass: actual late acceleration is steeper, distance ~10% shorter; tube
-     * launch rail exit speed, ~50 m/s for MLRS, ignored). Grad: 683 · 1.9 / 2 ≈ 650 m. 0 means no body-mounted
+     * launch rail exit speed, ~50 m/s for MLRS, ignored). Grad: 680 · 2 / 2 = 680 m. 0 means no body-mounted
      * motor or it is jettisoned.
      */
     public double burnPath() {

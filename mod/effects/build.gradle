@@ -168,9 +168,15 @@ neoForge {
 // -PwithSable: GameTests with Sable's craft; without it they pass over them
 configurations { partsTestMods { transitive = false } }
 if (project.hasProperty('withSable')) dependencies.add('partsTestMods', "maven.modrinth:${rootProject.otherMods.sable}")
-tasks.register('partsTestMods', Sync) {
-    from configurations.partsTestMods
-    into 'run/gametest/mods'
+// not a Sync task: with nothing to copy Gradle skips one, and the jar of the last run with Sable would stay
+tasks.register('partsTestMods') {
+    dependsOn configurations.partsTestMods
+    doLast {
+        project.sync {
+            from configurations.partsTestMods
+            into 'run/gametest/mods'
+        }
+    }
 }
 tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }
 // a new world each time, as in mod/build.gradle
