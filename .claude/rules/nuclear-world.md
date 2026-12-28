@@ -118,6 +118,9 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Outside memory: disk in wave order (`DiskShots`), only final-block chunks (`DiskStatus.State.blocksFinal`); missing
   heightmaps (editor maps) are primed from blocks (`DiskShots.Read.primed`, `Read.cost`). Disk planning continues after
   detonation on half the pool.
+- Chunks leave memory in flight (a player walks off, an earlier strike's settlement lets go). What a cursor passed as "in memory"
+  is then read from disk (`far`: the window at the cursor; `Prep.left`: what the near preparation gave up); without that one
+  chunk stopped every later disk plan and its read-ahead held the memory cap (`PrepUnloadGameTests`).
 - One area, one preparation; a prepared detonation takes preparation's location, ground and visibility
   (`NuclearPrep.planned`; changing weather would seam the trace). Plan memory capped at `PLANS_CAP`; front LOD copies
   (`FrontLods`, `dh.md`) use the rest.
