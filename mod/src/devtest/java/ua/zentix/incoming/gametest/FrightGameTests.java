@@ -191,6 +191,38 @@ public final class FrightGameTests {
                 .thenSucceed();
     }
 
+    /** Two detonations: who flees from the first covers its eyes at the second and flees on; who hides stays for the wave of the second. */
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "nuke_fright_two", skyAccess = true, manualOnly = true)
+    public static void aSecondBurstStartsNothingAnewAndEndsNothing(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        house(h);
+        Mob witch = h.spawn(EntityType.WITCH, new BlockPos(24, 12, 20));
+        Villager v = villager(h, new BlockPos(28, 12, 32));
+        witch.setPersistenceRequired();
+        Vec3 at = h.absoluteVec(new Vec3(30, 12, 32));
+        Detonation one = burst(h, at);
+        for (Mob m : List.of(witch, v)) NuclearWarhead.expose(level, one, m, null);
+        Detonation[] two = new Detonation[1];
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(goal(v).hiding() && MobPanic.fleeing(witch), "not hidden or not fleeing"))
+                .thenExecute(() -> {
+                    two[0] = burst(h, at);
+                    NuclearWarhead.expose(level, two[0], witch, null);
+                    h.assertTrue(goal(witch).covering(), "the witch does not see the second ball");
+                    // the wave of the second one, long after the first
+                    Frights.shaken(level, two[0], v);
+                })
+                .thenExecuteAfter(180, () -> h.assertTrue(MobPanic.fleeing(witch), "the witch stands after the second flash"))
+                .thenWaitUntil(() -> h.assertFalse(goal(v).hiding(), "still hidden"))
+                .thenExecute(() -> {
+                    double wave = two[0].arrivalTicks(v.position().distanceTo(two[0].burst()));
+                    long t = level.getGameTime() - two[0].gameTime();
+                    h.assertTrue(t >= wave + FrightGoal.AFTER - 25, "came out " + t + " ticks after the second flash, its wave came at " + wave);
+                    clean(h, List.of(witch, v));
+                })
+                .thenSucceed();
+    }
+
     /** A wandering trader opens the door, hides and finds its way out again; a named villager covers its eyes and stays where its owner wants it. */
     @GameTest(template = "range", timeoutTicks = 2000, batch = "nuke_fright_kinds", skyAccess = true, manualOnly = true)
     public static void theTraderHidesTheNamedStays(GameTestHelper h) {

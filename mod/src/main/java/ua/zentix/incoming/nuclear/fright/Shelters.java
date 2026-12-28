@@ -297,7 +297,7 @@ public final class Shelters {
     }
 
     /** Whether a villager stands at {@code p}: free to the head, a floor under the feet, no door. */
-    private static boolean stands(ServerLevel level, BlockPos p) {
+    static boolean stands(ServerLevel level, BlockPos p) {
         if (door(level, p)) return false;
         BlockState s = level.getBlockState(p);
         if (!s.getFluidState().isEmpty() || top(level, p) > 0.2 || top(level, p.above()) > 0) return false;

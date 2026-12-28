@@ -2,6 +2,7 @@ package ua.zentix.incoming.nuclear.fright;
 
 import com.google.common.collect.ImmutableList;
 import com.mojang.datafixers.util.Pair;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -69,7 +70,11 @@ public final class FrightGoal extends Goal {
     @Nullable
     private BlockPos from;
     private long out, since, waits, up;
-    private int tries, last = -1;
+    private int tries;
+    /** Detonations it has reacted to, the last few. */
+    private final IntArrayList met = new IntArrayList();
+    /** Covers its eyes in the middle of being led out: where it is led to stays. */
+    private boolean led;
     private float aside;
     private boolean blown;
 
@@ -81,7 +86,9 @@ public final class FrightGoal extends Goal {
 
     /** It saw the ball of {@code d}. A later flash begins the story anew unless it already hides. */
     void saw(Detonation d, Fright fright) {
-        last = d.id();
+        if (!met(d)) met.add(d.id());
+        if (met.size() > 8) met.removeInt(0);
+        boolean inside = this.d != null && beat == Beat.LEAVE;
         if (busy()) {
             out = Math.max(out, comeOut(d));
             return;
@@ -90,6 +97,7 @@ public final class FrightGoal extends Goal {
         this.fright = fright;
         beat = Beat.COVER;
         blown = false;
+        led = inside;
         out = comeOut(d);
         aside = aside(d);
         if (search != null) search.drop();
@@ -99,7 +107,7 @@ public final class FrightGoal extends Goal {
 
     /** Whether it has already reacted to {@code d}: the pulse may come to it when the story is long over. */
     boolean met(Detonation d) {
-        return last == d.id();
+        return met.contains(d.id());
     }
 
     /** Game time at which it leaves its place. */
@@ -118,7 +126,8 @@ public final class FrightGoal extends Goal {
     }
 
     /** The wave caught it in the open or through a window. Who hides under a roof that still stands stays; the others run on after a moment. */
-    public void blown() {
+    void blown(Detonation by) {
+        if (busy()) out = Math.max(out, comeOut(by));
         blown = true;
         up = now(mob) + DOWN + Math.floorMod(mob.getId() * 7, DOWN);
         if (d != null && beat == Beat.RUN) halt();
@@ -129,7 +138,8 @@ public final class FrightGoal extends Goal {
      * do, and does not stroll about under the cloud.
      */
     void shaken(ServerLevel level, Detonation d) {
-        if (this.d != null || mob.isSleeping() || !shelters() || Shelters.open(level, mob.blockPosition())) return;
+        if (busy()) out = Math.max(out, comeOut(d));
+        if (this.d != null || !mob.isAlive() || mob.isNoAi() || mob.isSleeping() || !shelters() || Shelters.open(level, mob.blockPosition())) return;
         this.d = d;
         fright = Fright.of(mob.getUUID(), d.id());
         out = comeOut(d);
@@ -230,7 +240,7 @@ public final class FrightGoal extends Goal {
             return;
         }
         beat = Beat.RUN;
-        from = mob.blockPosition();
+        if (!led || from == null) from = mob.blockPosition();
         since = now;
         tries = 0;
         waits = 0;
@@ -249,7 +259,7 @@ public final class FrightGoal extends Goal {
             if (now < up || !mob.onGround() || !Shelters.of(level).admit(now)) return;
             blown = false;
             if (Shelters.open(level, place.cell())) {
-                end();
+                over(now);
                 return;
             }
             tries = 0;
@@ -269,24 +279,25 @@ public final class FrightGoal extends Goal {
         if (!mob.getNavigation().isDone()) {
             Shelters.open(level, mob);
             giveWay(level, now);
-            sidestep(now);
+            sidestep(level, now);
             // by this memory a villager holds a door for one behind it and shuts it (InteractWithDoor); vanilla's panic of the hurt forgets it
             Brain<?> b = mob.getBrain();
             if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.VALUE_ABSENT)) b.setMemory(MemoryModuleType.PATH, mob.getNavigation().getPath());
             return;
         }
         if (!mob.onGround() || !Shelters.of(level).admit(now)) return;
-        if (++tries > TRIES) end();
+        if (++tries > TRIES) over(now);
         else go(Shelters.of(level).again(mob, place.cell()));
     }
 
     /** No headway for half a second though the way is not done: two who push against each other in the open. It steps aside, each to its own right. */
-    private void sidestep(long now) {
+    private void sidestep(ServerLevel level, long now) {
         if (now < waits || now % PROGRESS != 0) return;
         Vec3 here = mob.position();
         if (stood != null && here.distanceToSqr(stood) < 0.09 && mob.onGround()) {
             Vec3 on = Vec3.directionFromRotation(0, mob.getYRot());
-            mob.setDeltaMovement(mob.getDeltaMovement().add(-on.z * 0.35 - on.x * 0.1, 0.05, on.x * 0.35 - on.z * 0.1));
+            // not off a bridge or a stair
+            if (Shelters.stands(level, BlockPos.containing(here.add(-on.z, 0.1, on.x)))) mob.setDeltaMovement(mob.getDeltaMovement().add(-on.z * 0.4 - on.x * 0.1, 0, on.x * 0.4 - on.z * 0.1));
         }
         stood = here;
     }
@@ -426,6 +437,7 @@ public final class FrightGoal extends Goal {
         search = null;
         place = null;
         waits = 0;
+        led = false;
         blown = false;
         if (mob.getPose() == Pose.CROUCHING) mob.setPose(Pose.STANDING);
         Brain<?> b = mob.getBrain();
