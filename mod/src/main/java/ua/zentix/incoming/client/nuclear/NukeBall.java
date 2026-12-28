@@ -6,6 +6,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.base.api.BlackBody;
+import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -70,15 +71,22 @@ public final class NukeBall {
     /** What is left of the ball in the picture, 1 to 0, {@code t} s of its law after the burst. */
     static double stands(double t, double kt, boolean surface) { return 1 - MushroomModel.smooth(GIVES, GIVEN, t / MushroomModel.rollUpSeconds(kt, surface)); }
 
+    /** The same in this game: where no smoke is drawn ({@link MatterPass#failed}) there is nothing to give way to, and the ball goes out as it rolls up, with the light it casts. */
+    static double left(double t, Detonation d) { return MatterPass.failed() ? alone(t, d.yieldKt(), d.surface()) : stands(t, d.yieldKt(), d.surface()); }
+
+    static double alone(double t, double kt, boolean surface) { return 1 - MushroomModel.rollUp(t, kt, surface); }
+
     /** The ball of {@code a} into column {@code i} of the frame; false: it has given way, or there is none. */
     static boolean write(ClientNuclear.Active a, int i, Vec3 eye, float partial, NukePass.Frame f) {
-        Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); float ground = (float) (d.groundY() - eye.y); double left = s == null ? 0 : stands(s.t(), d.yieldKt(), d.surface());
+        Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); float ground = (float) (d.groundY() - eye.y); double left = s == null ? 0 : left(s.t(), d);
         f.look.setColumn(i, COLUMN.set(0, 0, 0, ground));
         if (left <= 0) {
             f.at.setColumn(i, COLUMN.set((float) (d.burst().x - eye.x), (float) (d.burst().y - eye.y), (float) (d.burst().z - eye.z), 0));
             return false;
         }
-        centre(a, s, CENTRE); double kelvin = shown(s, d.yieldKt(), d.surface()); BlackBody.light(kelvin, BALL);
+        centre(a, s, CENTRE); double kelvin = shown(s, d.yieldKt(), d.surface());
+        if (MatterPass.failed()) { double skin = FlashLight.temperature(s.t(), d.yieldKt(), d.surface(), s.capR()); kelvin = skin + (kelvin - skin) * left; }
+        BlackBody.light(kelvin, BALL);
         // a ball no brighter than what stands round it is dark gas, and that is the smoke's to show
         left *= bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure());
         ballSurface(s.t(), d.hobMetres(), d.yieldKt(), d.surface(), NukeBallSurface.rises(), SURFACE);
@@ -96,7 +104,7 @@ public final class NukeBall {
         java.util.Arrays.fill(out, 0); int n = 0;
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); if (s == null) continue;
-            if (stands(s.t(), d.yieldKt(), d.surface()) <= 0) continue;
+            if (left(s.t(), d) <= 0) continue;
             centre(a, s, CENTRE); double r = seen(s, d);
             out[n] = (float) (CENTRE[0] - eye.x); out[n + 1] = (float) (CENTRE[2] - eye.z); out[n + 2] = (float) Math.max(r, 1); out[n + 3] = 1; out[n + 4] = (float) (CENTRE[1] - r - eye.y);
             if ((n += 8) == out.length) return;

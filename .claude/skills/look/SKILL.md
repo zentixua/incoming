@@ -1,6 +1,6 @@
 ---
 name: look
-description: "Work on how anything looks, moves or sounds: an effect, a flight, a collapse, the interface; a new one or a complaint, with a reference or without. How to set the target, choose the mechanism and technique, try it in the running game and judge it: the whole, the part, the whole again."
+description: "Work on how anything looks, moves or sounds: an effect, a flight, a collapse, the interface; a new one or a complaint, with a reference or without. How to set the target, choose the mechanism and technique, try it in the running game and judge it: the whole, the part, the whole again, by eye and by the digital fingerprint (tools/fingerprint.py, clip_metrics.py, audition_sounds.py)."
 ---
 
 # Look work
@@ -34,7 +34,7 @@ recording why in the PR. Physics, sound and gameplay read the law, never the dra
 One game stays open and each change goes into it (skill `client-runs`). Flat ground, any part or strike: the sandbox (skill `sandbox`). A real map or
 terrain: the dev client in a copy of it. Hold a moment with `/tick freeze`, move it with `/tick step <n>`; a held burst keeps what was built at its birth,
 so a change there needs a new burst. Numbers tuned by eye live in the config file, reread when it changes. A shader term alone: the Mesa harnesses
-(`tools/see_through_gl.py`). Shape, motion or light of smoke and dust: many quick trials in the smoke lab (`tools/matter_lab/run.sh`, rule `matter.md`), then the game. What only a rig outside the game shows is a hint; a take from the game proves it, Photon beside Iris last.
+(`tools/see_through_gl.py`). Shape, motion or light of smoke and dust: many quick trials in the smoke lab (skill `smoke-lab`), then the game. What only a rig outside the game shows is a hint; a take from the game proves it, Photon beside Iris last.
 
 ## Judge in motion
 The cycle, from the whole to the part and back:

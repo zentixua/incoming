@@ -67,4 +67,16 @@ class OldNamespaceTest {
         OldNamespace.giveToLibrary(data);
         assertEquals("clock", Files.readString(data.resolve("zentix_effects_world_clock.dat")));
     }
+
+    /** The settings of the old name are the player's still; a file of the new name is never touched. */
+    @Test
+    void settingsAreTakenOverOnce(@TempDir Path config) throws IOException {
+        Files.writeString(config.resolve("airstrike-server.toml"), "old server");
+        Files.writeString(config.resolve("airstrike-client.toml"), "old client");
+        Files.writeString(config.resolve("incoming-client.toml"), "new client");
+        OldNamespace.adoptSettings(config);
+        assertEquals("old server", Files.readString(config.resolve("incoming-server.toml")));
+        assertEquals("new client", Files.readString(config.resolve("incoming-client.toml")));
+        assertTrue(Files.exists(config.resolve("airstrike-server.toml")), "the old file stays for the old jar");
+    }
 }

@@ -28,7 +28,7 @@ public class SamRenderer implements BlockEntityRenderer<SamBlockEntity> {
         pose.pushPose();
         pose.translate(0.5, 0, 0.5);
         pose.mulPose(new Quaternionf().rotationY(-be.getBlockState().getValue(SamBlock.FACING).toYRot() * Mth.DEG_TO_RAD));
-        WeaponModels.Mesh.SAM_PACK.draw(pose, buffers, light);
+        WeaponModels.Mesh.SAM_PACK.drawPlain(pose, buffers, light, 1, false);
         pose.popPose();
     }
 

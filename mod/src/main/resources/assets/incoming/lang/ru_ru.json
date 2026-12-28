@@ -680,6 +680,7 @@
   "incoming.settings.effects_quality.low": "низкие",
   "incoming.settings.effects_quality.medium": "средние",
   "incoming.settings.effects_quality.high": "высокие",
+  "incoming.settings.effects_quality.no_smoke": "%s, без дыма",
   "incoming.settings.flash": "Яркость вспышки",
   "incoming.settings.glow": "Свечение",
   "incoming.settings.glow.auto": "само",
