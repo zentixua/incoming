@@ -21,8 +21,9 @@ case "${1:-}" in
   client) shift; rm -rf "$HOME_DIR/new"; mkdir -p "$HOME_DIR/new"; echo $$ > "$HOME_DIR/client.pid"
     { echo '#!/bin/sh'; printf 'env | grep -E "^(DISPLAY|XAUTHORITY)=" > "%s"; exec' "$HOME_DIR/env"; printf " '%s'" "${@//\'/\'\\\'\'}"; echo " >'$HOME_DIR/java.log' 2>&1"; } > "$HOME_DIR/java.sh"; chmod +x "$HOME_DIR/java.sh"
     # started by itself (--launch-detached) the client waits for Nsight before it opens a window
+    # clocks unaltered: Nsight's own lock on the base clock outlived the client once and halved every later measurement; a short trace with this flag and a clean exit took it off
     exec "$NGFX" --activity="GPU Trace Profiler" --exe="$HOME_DIR/java.sh" --dir="$PWD" --start-after-hotkey --keep-going --limit-to-frames="${INCOMING_NSIGHT_FRAMES:-2}" \
-      --max-duration-ms=1000 --no-timeout --architecture=Ada --metric-set-name="Top-Level Triage" --auto-export --output-dir="$HOME_DIR/new" ;;
+      --max-duration-ms=1000 --no-timeout --architecture=Ada --metric-set-name="Top-Level Triage" --set-gpu-clocks=unaltered --auto-export --output-dir="$HOME_DIR/new" ;;
   take) [ $# = 2 ] || { echo "take <new folder>" >&2; exit 2; }
     pid=$(cat "$HOME_DIR/client.pid" 2>/dev/null) && [ -d "/proc/$pid" ] || { echo "no client under Nsight: export INCOMING_JAVA_WRAP before its start" >&2; exit 1; }
     [ ! -e "$2" ] || { echo "$2 is there already" >&2; exit 2; }
@@ -46,24 +47,21 @@ import csv, sys
 def table(name):
     with open(f"{sys.argv[1]}/{name}.xls", encoding="utf-8", newline="") as f: return [r for r in csv.reader(f, delimiter="\t") if r]
 times, (head, *rows) = table("D3DPERF_EVENTS"), table("GPUTRACE_REGIMES")
-frames = len(times[0]) - 1  # each measure stands once a frame
+# each measure stands once a frame; only the first is read: in the later ones a pass that did not run keeps a time all the same
 shown = {"shader": "GPUTrace.sm__throughput", "alu": "sm__inst_executed_pipe_alu_realtime", "tex": "l1tex__throughput", "L2": "lts__throughput", "vram": "dramc__throughput", "pcie": "pcie__throughput",
     "threads": "tpc__warps_active_shader_cs_realtime", "empty": "tpc__warps_inactive_sm_active_realtime", "regs": "tpc__sm_rf_registers_allocated_shader_cs_realtime"}
-where = {k: [i for i, h in enumerate(head) if v + ".avg.pct_of_peak" in h] for k, v in shown.items()}
-total = {}  # by pass: its runs, its time in each frame, and the measures weighed by time; the later half of the rows has no times
-seen = {}
-for r in rows: seen.setdefault(r[0], []).append(r)
-for name, *ms in times[1:]:
-    row = seen[name].pop(0); t = total.setdefault(name, [0, [0.0] * frames, dict.fromkeys(shown, 0.0), 0.0]); t[0] += 1
-    for f in range(frames):
-        now = float(ms[f] or 0); t[1][f] += now
-        if now <= 0: continue  # it did not run in this frame
-        t[3] += now
-        for k, at in where.items(): t[2][k] += now * float(row[at[f]] or 0)
-print(f"{'pass':<20}{'runs':>5}" + "".join(f"{f'ms {f + 1}':>8}" for f in range(frames)) + "".join(f"{k:>9}" for k in shown))
-for name, (runs, ms, sums, weight) in sorted(total.items(), key=lambda t: -max(t[1][1])):
-    print(f"{name:<20}{runs:>5}" + "".join(f"{m:>8.2f}" for m in ms) + "".join(f"{v / weight if weight else 0:>9.0f}" for v in sums.values()))
-print("whole frame, ms (idle time too):", *(" ".join(r[1:]) for r in table("FRAME") if r[0] == "GPU frame time"))
+where = {k: next(i for i, h in enumerate(head) if v + ".avg.pct_of_peak" in h) for k, v in shown.items()}
+left = {}
+for r in rows: left.setdefault(r[0], []).append(r)
+total = {}  # by pass: its runs, its time, and the measures weighed by time
+for name, ms, *_ in times[1:]:
+    row, now = left[name].pop(0), float(ms or 0)
+    if now <= 0: continue  # it did not run in this frame
+    t = total.setdefault(name, [0, 0.0, dict.fromkeys(shown, 0.0)]); t[0] += 1; t[1] += now
+    for k, at in where.items(): t[2][k] += now * float(row[at] or 0)
+print(f"{'pass':<20}{'runs':>5}{'ms':>8}" + "".join(f"{k:>9}" for k in shown))
+for name, (runs, ms, sums) in sorted(total.items(), key=lambda t: -t[1][1]): print(f"{name:<20}{runs:>5}{ms:>8.2f}" + "".join(f"{v / ms:>9.0f}" for v in sums.values()))
+print("whole frame, ms (idle time too):", *(r[1] for r in table("FRAME") if r[0] == "GPU frame time"))
 PY
     ;;
   *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
