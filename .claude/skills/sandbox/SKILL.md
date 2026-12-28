@@ -26,6 +26,10 @@ Incoming runs by default; `--mods explosions,fires` other mods of ours, `--mods 
 - Anything else: `do <server command>` plays it at the point as an effect: `shot a 'do summon tnt ~ ~ ~' --at 4.2,5`. What is no effect:
   `fx 'server <command>'`, then `fx 'snap <name>'`.
 
+- The hard cases for smoke, dust and haze (house, pit, street, afar, inside, night, raid), one sheet for each branch: `uv run tools/matter_scenes/run.py <label> --core`
+  (README there).
+- A library's scene as a film or stills in a game of its own, without Incoming: `tools/lab_film.sh <scene>`, `tools/parts_shots.sh <scene> [seconds]`.
+
 ## A scene or word of your own
 A scene: a `LabScene` in `mod/effects/src/lab` and an entry in `LabScene.ALL`. A mod's own words: a class with `@SandboxPart.Here`
 implementing `SandboxPart` in its development code (`LabPart` is the short example, `IncomingPart` the long one). Both need a `restart` the first time.

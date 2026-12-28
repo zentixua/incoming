@@ -26,3 +26,5 @@ inside Veil's jar inside Sable's). Failures show only in game, never in AMD's co
   texture or zero.
 - `ShaderSourceTest` checks the rules above and `veilPrintsEveryProgram` runs every program through
   `GlslParser.parse(…).toSourceString()` (glsl-processor is in the tests): do the same to see what a shader became.
+- Write float literals in `clamp` and `mix`: the language allows an int there, and Mesa (the cloud) takes `clamp(f, 0, 1.0)`,
+  but NVIDIA refused it. No test catches this.

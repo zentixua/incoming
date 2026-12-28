@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The Grad trail's ribbon against its law: the centre depth across from {@code TrailModel} (salts, 650 m burn path, class D,
+ * The Grad trail's ribbon against its law: the centre depth across from {@code TrailModel} (salts, 680 m burn path, class D,
  * wind 3 m/s), the colour per opacity of a thin layer of white salts, the strip's matter whole under the pixel floor, and its
  * break-up with age. A thin trail drawn in the thick layer's colour (R∞ of salts, 0.44 linear) read as a faint grey smudge
  * against the sky at a quarter of the light it scatters.
@@ -35,11 +35,11 @@ class GradRibbonTest {
 
     @Test
     void depthAcrossFollowsTheLaw() {
-        // E = 0.211 kg/s of salts × 1.9 s / 650 m × 2000 m²/kg = 1.23 m²/m; σ 0.47 → 3.07 m over 10 s, half of it the jet's own momentum
+        // E = 0.2045 kg/s of salts × 2 s / 680 m × 2000 m²/kg = 1.20 m²/m; σ 0.47 → 3.07 m over 10 s, half of it the jet's own momentum
         TrailModel.Trail t = grad();
-        assertEquals(1.23, TrailModel.smoke(t, t.inverseSpeed(80, WIND)), 0.03);
+        assertEquals(1.20, TrailModel.smoke(t, t.inverseSpeed(80, WIND)), 0.03);
         // centre opacity across 0.65, 0.29, 0.15, 0.10 at 0, 2, 10, 20 s
-        double[][] expect = {{0, 0.65}, {2, 0.29}, {10, 0.148}, {20, 0.103}};
+        double[][] expect = {{0, 0.65}, {2, 0.29}, {10, 0.145}, {20, 0.101}};
         for (double[] e : expect) assertEquals(e[1], 1 - Math.exp(-look(e[0])[0]), 0.05 * e[1], "centre opacity at " + e[0] + " s");
         double[] life = new double[2];
         TrailModel.birth(t, t.inverseSpeed(80, WIND), Air.SEA + 70, WIND, Air.CALM, life);

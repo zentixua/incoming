@@ -20,7 +20,7 @@ import ua.zentix.base.api.StandardAtmosphere;
  * hundred-metre planes. Plume formulas fail below wind {@link #CALM} — use that value. Speed is the projectile's
  * world speed: engine burns for its real duration, trail follows its path over that time. At the game flight
  * scale (not physical, {@code FlightScale}) the path is short (Grad ~160 blocks, real 9M22U accelerating to
- * ~690 m/s — ~650 m); the same smoke over a short path is denser and persists longer. Length follows speed, as all flight lengths
+ * ~690 m/s — ~680 m); the same smoke over a short path is denser and persists longer. Length follows speed, as all flight lengths
  * do ({@code Airframe.stretch}); extending the trail without extending burn time would lay smoke where the engine was unlit.
  * Grad exits the tube immediately at full speed (not physical, {@code RocketEntity}): at scale 1 its trail is ~1.4 km.</li>
  * <li><b>Optics</b>: extinction per metre E = σ_m·λ (m); Gaussian cross-section of width σ, centre transverse optical depth
@@ -123,7 +123,7 @@ public final class TrailModel {
         /**
          * Same trail over real burn path reach in time burn: at game speed the projectile takes longer to travel it than the
          * in-game engine burns, so trail continues after the plume — not physical (Grad at game speed ~80 m/s has
-         * a 2 s burn, ~160 m, but a ~650 m trail like the real rocket); at real speed it ends at the same path distance.
+         * a 2 s burn, ~160 m, but a ~680 m trail like the real rocket); at real speed it ends at the same path distance.
          */
         public Trail alongBurn(double reach, double burn) {
             return new Trail(motor, step, sigma0, reach, burn);

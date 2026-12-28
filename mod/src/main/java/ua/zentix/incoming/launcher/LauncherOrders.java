@@ -176,7 +176,8 @@ public final class LauncherOrders {
         if (!gone.isEmpty()) LauncherLinks.forget(designator, gone);
         Incoming.LOG.info("Launcher mission: {} ×{} at {} {} {} — {} of {}, {}", l.weapon().getSerializedName(), l.count(), Math.round(ruled.point().x),
                 Math.round(ruled.point().y), Math.round(ruled.point().z), given, links.size(), player.getGameProfile().getName());
-        MutableComponent line = given > 0 ? Component.translatable("incoming.fixed_launcher.assigned", given, links.size()).withStyle(ChatFormatting.GOLD)
+        MutableComponent line = given == links.size() ? Component.translatable("incoming.fixed_launcher.assigned", given, links.size()).withStyle(ChatFormatting.GOLD)
+                : given > 0 ? Component.translatable("incoming.fixed_launcher.assigned.some", given, links.size()).withStyle(ChatFormatting.GOLD)
                 : Component.translatable("incoming.fixed_launcher.assigned.none").withStyle(ChatFormatting.RED);
         if (why != null && given < links.size()) line.append(Component.literal(" — ").append(why).withStyle(ChatFormatting.RED));
         player.displayClientMessage(line, true);
