@@ -551,10 +551,27 @@ public final class Exhaust {
     public static void spent(SpentBoosterEntity e) {
         if (!(e.level() instanceof ClientLevel level)) return;
         if (e.age() >= SPENT_SMOKE_TICKS || e.landed()) return;
-        Vec3 p = e.position();
+        // where the frame of this moment draws it: the tick has moved it one ahead
+        Vec3 p = new Vec3(e.xo, e.yo, e.zo);
+        boolean first = !SPENT.containsKey(e);
         Shed s = shed(SPENT, e, level, p, SPENT_SMOKE, e.getUUID().getLeastSignificantBits());
+        if (first) {
+            var booster = new java.lang.ref.WeakReference<>(e);
+            s.smoke.from(() -> {
+                SpentBoosterEntity b = booster.get();
+                if (b == null || b.isRemoved() || b.age() >= SPENT_SMOKE_TICKS || b.landed()) return null;
+                Vec3 at = b.getPosition(net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+                return new double[]{at.x, at.y, at.z};
+            });
+        }
         double dt = SmokeClock.seconds(0) - s.fed;
-        if (dt >= PUFF_S) feed(s, p, SPENT_SMOKE_PER_S * Math.min(dt, 2 * PUFF_S), 0.3);
+        if (dt >= PUFF_S) feed(s, p, SPENT_SMOKE_PER_S * smoulder(e.age() / (double) SPENT_SMOKE_TICKS) * Math.min(dt, 2 * PUFF_S), 0.3);
+    }
+
+    /** Smoke of a spent booster at share {@code x} of its smoking: it comes on over the first fifth, as the gas in the case stops blowing it away, and dies out over the last half (est.). */
+    static double smoulder(double x) {
+        double in = Math.clamp(5 * x, 0, 1), out = Math.clamp(2 - 2 * x, 0, 1);
+        return in * in * (3 - 2 * in) * out * out * (3 - 2 * out);
     }
 
     // ---------------------------------------------------------------- shared

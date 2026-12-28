@@ -70,7 +70,7 @@ class MatterBudgetTest {
                 double own = Math.min(strike / Math.pow(tight, 2), SLOTS); beside.told.add(own); double left = beside.told.size() > LAG ? beside.told.remove() : beside.used;
                 beside.used = own > beside.used ? own : Math.max(Math.min(beside.used, left), own);
                 double may = MatterEngine.may((int) beside.used, SLOTS); aside = MatterEngine.giving(aside, wanted, (int) trail, may);
-                tight = MatterEngine.tight(tight, (float) ((SLOTS - beside.used - trail + MatterEngine.gives(aside, (int) trail, may)) / SLOTS), (float) (Math.max(beside.used - own, 0) / SLOTS), (int) beside.used, few);
+                tight = MatterEngine.tight(tight, (float) ((SLOTS - beside.used - trail + MatterEngine.gives(aside, (int) trail, may)) / SLOTS), (float) (Math.max(beside.used - own, 0) / SLOTS), (int) (beside.used + trail), few);
                 most = Math.max(most, tight); if (i > 60 + 2 * LAG) full = Math.max(full, beside.used + trail);
             }
             assertTrue(most <= 1.05 * alone.most, need + " bricks: cells " + most + " times coarser, alone " + alone.most);

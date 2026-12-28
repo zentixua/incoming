@@ -78,7 +78,7 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
   35 ms → 2 845, 2.4–3.7 ms). Trails: burning debris (`Exhaust.debris`: a tree's face `FirePlume.BLOCK_WATTS` per
   0.1 s of path), loose clod dust (only `BlockTags.MINEABLE_WITH_SHOVEL`: stone and planks shed none, BLASTSEQ D12;
   `Exhaust.CLOD_DUST_PER_M`, est.), a spent booster's smouldering nozzle (`Exhaust.SPENT_SMOKE_PER_S`, est., first
-  3.5 s); `PuffsTrailTest`.
+  3.5 s; the trail reaches the case where the frame draws it, `Puffs.from`: its end stood between two puffs and jumped with each); `PuffsTrailTest`.
 
 ## Water blast
 - `fx/smoke/WaterBlast`: size Swisdak 1978 table 14 (charge and reduced depth; reduced safety margin, est.), time ballistic

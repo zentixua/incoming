@@ -99,6 +99,27 @@ class PuffsTrailTest {
         assertEquals(5 * 1.2, frame(p, 0.7).stream().mapToDouble(Piece::dust).sum() * k, 0.15, "risen, it holds all it was given");
     }
 
+    /** Between two puffs a trail's end goes with the thing that sheds it, holding nothing there: it neither lags nor jumps. */
+    @Test
+    void aTrailReachesTheThingThatShedsIt() {
+        double[] now = {0};
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.6f, 0.58f, 0.55f, 9).rising(0.25).from(() -> new double[]{25 * now[0], 0, 0});
+        double fed = 0;
+        for (; now[0] < 0.8; now[0] += 0.0125) {
+            if (now[0] >= fed) {
+                p.add(25 * fed, 0, 0, fed, 0, CloudModel.T_AIR_K, 0.3, 0, 1.2, 1, Double.NaN);
+                fed += 0.1;
+            }
+            int held = p.size();
+            List<Piece> pieces = frame(p, now[0]);
+            assertEquals(held, p.size(), "the thing's own node does not stay");
+            if (now[0] < 0.2) continue;
+            Piece last = pieces.stream().max(java.util.Comparator.comparingDouble(Piece::alongB)).orElseThrow();
+            assertEquals(25 * now[0], pieces.stream().mapToDouble(Piece::bx).filter(x -> x <= 25 * now[0] + 1e-6).max().orElseThrow(), 1e-6, "the trail reaches the thing at " + now[0]);
+            assertEquals(0, last.tauB(), 1e-6, "with nothing in it yet");
+        }
+    }
+
     /** The depth across at the old end's node (the first piece's inner end) the frame before each puff leaves. */
     private static double[] endsAtExpiry(Puffs p, double fedUntil, double step, DoubleConsumer feed) {
         for (double t = 0; t < fedUntil; t += step) feed.accept(t);

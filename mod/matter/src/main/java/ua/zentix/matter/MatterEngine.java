@@ -274,7 +274,7 @@ public final class MatterEngine {
         aside = giving(aside, soon, more, may);
         // the others' cells are as if what gives way were not there, while it still can
         double gives = gives(aside, more, may); if (gives == more) gives -= grid.readyAside();
-        tight = tight(tight, (float) (grid.freeSlots() + ready + gives) / grid.slots, (float) leaving / grid.slots, others, few);
+        tight = tight(tight, (float) (grid.freeSlots() + ready + gives) / grid.slots, (float) leaving / grid.slots, used, few);
     }
 
     /** Bricks for matter that gives way ({@link Matter.Event#aside}): what the others leave of all but the reserve new matter is made from, and never more than this share. */
@@ -316,6 +316,8 @@ public final class MatterEngine {
      * How coarse the cells are kept next: {@code free}, {@code leaving}: shares of the bricks. Those that are to leave count as free, half of
      * them while they are still there (their matter needs bricks of the coarser level): what was asked a second ago and is not done yet is not asked again.
      * It grows by what is short, for all that is in sight pays: grown by a twelfth a step at once, it left a fourth of the bricks unused for good.
+     * Finer than the setting's they are only while few are {@code used}, what gives way included: the dust of a launch got so under its own column, and the gas of the motor
+     * in cells of half a metre took three times the card's time.
      */
     static float tight(float tight, float free, float leaving, int used, int few) {
         float soon = free + .5f * leaving;
