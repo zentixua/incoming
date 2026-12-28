@@ -83,7 +83,7 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
 
     /** The light of a detonation's fire on its smoke ({@link Mushroom#shine}). */
     private record Ball(Detonation d, DoubleFunction<Shape> cap, DoubleSupplier shown) implements Matter.Glow {
-        private static final double[] LIGHT = new double[8];
+        private static final double[] LIGHT = new double[9];
         /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
         private static final double DARK = 1e-4;
 
@@ -95,7 +95,7 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
             Mushroom.shine(s, d.yieldKt(), d.surface(), cap.apply(age), d.scale(), LIGHT);
             if (LIGHT[3] <= 0 || Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
             System.arraycopy(LIGHT, 0, out, 0, 4);
-            double by = shown.getAsDouble(); for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * by; out[7] = LIGHT[7];
+            double by = shown.getAsDouble(); for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * by; out[7] = LIGHT[7]; out[8] = LIGHT[8];
         }
     }
 }
