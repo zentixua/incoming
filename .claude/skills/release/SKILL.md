@@ -12,7 +12,7 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
 2. Write `docs/releases/<version>.md`: English, then the same in Russian under `## Русский` (the preflight requires
    it); no HTML comments, one line per paragraph, the compatibility line first.
    Remove the line "version in development" from the top of README, the guide's README and their Russian versions.
-3. On a clean installation: `python3 tools/clean_install.py <jar> --client`, in the cloud (more of it: `libraries.md`). Then in an ordinary game, once: CI's jar beside Sodium, then with Iris and Photon, the city under a nuke among the
+3. On a clean installation: `python3 tools/clean_install.py <jar> --client`, in the cloud (more of it: `libraries.md`). A world of the last release opens in it with nothing lost: `uv run tools/old_world.py <last released jar> <jar> --client` (about 15 minutes; it prints what differs, you judge). Then in an ordinary game, once: CI's jar beside Sodium, then with Iris and Photon, the city under a nuke among the
    strikes; FPS of a change that could have cost some comes from `tools/dev_client.sh probe` (skill `client-runs`).
    A release with a large diff first gets one audit of the whole diff since the last one, by a fresh session.
    Every release: the sets of AGENTS.md, "The mod is tested by itself", once more; no modpack.

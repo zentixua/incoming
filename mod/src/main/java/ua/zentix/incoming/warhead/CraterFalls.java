@@ -78,6 +78,12 @@ public final class CraterFalls {
         if (z != null) z.until = Math.min(z.until, level.getGameTime() + GRACE);
     }
 
+    /** For tests: a blast area is open over the column, so its falls are limited. */
+    public boolean covers(ServerLevel level, BlockPos at) {
+        for (Zone z : zones.values()) if (z.until >= level.getGameTime() && z.contains(at)) return true;
+        return false;
+    }
+
     /** Blocks placed immediately without entities since world load. */
     public long settled() {
         return settled;

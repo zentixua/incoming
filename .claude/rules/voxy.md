@@ -85,7 +85,7 @@ Read in 0.2.16 with Roxy 0.4.2. Pieces that take the place of its terrain follow
   their Voxy forgets them (`VoxyLods.onChunkSent`, `C2S.VoxyStale`). Wire deflated (`incoming:voxy_chunk_z`); sizes
   count raw section bytes. Queue ≤ 48 MiB (what does not fit is lost, so `room` closes at `ASKED_BYTES`, for fallen
   chunks and the front's held copies at `FALLEN_BYTES`), a fresh copy replaces a waiting one. `VoxyLods.room` gates `DhUpdates`,
-  `FarLods`, `FrontLods` even with DH. Heavy-zone copies need `VoxyLods.send(…, notBefore)`: Voxy ingests at once, DH
+  `FarLods`, `FrontLods` even with DH; the fullest queue sets it, except a client that acknowledges almost nothing (`Viewer.judge`), or one silent client would stop all. Heavy-zone copies need `VoxyLods.send(…, notBefore)`: Voxy ingests at once, DH
   waits `LEAD`.
 
 ## Delivery window (`net/LodBatchFlow`)

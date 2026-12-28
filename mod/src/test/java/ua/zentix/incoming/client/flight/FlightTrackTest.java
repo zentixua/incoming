@@ -26,6 +26,18 @@ class FlightTrackTest {
                 FlightPhase.CRUISE.ordinal(), phaseAge, new Vec3(500, 80, 0));
     }
 
+    /** A far round the client first learns of in flight is drawn flying in the tick before that packet, too, not standing at its place. */
+    @Test
+    void pathBegunInFlightIsDrawnFlying() {
+        FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
+        t.record(10, at(100, 12, 50));
+        double[] p = new double[3];
+        for (double time = 9; time <= 12; time += 0.25) {
+            assertTrue(t.predict(time, p));
+            assertEquals(100 + 12 * (time - 10), p[0], 1e-9);
+        }
+    }
+
     private static double x(FlightTrack t, double time) {
         double[] p = new double[3];
         t.at(time, p);
