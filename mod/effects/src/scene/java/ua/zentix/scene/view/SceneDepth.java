@@ -90,7 +90,7 @@ public final class SceneDepth {
     /** Height of the game's clouds, blocks; the margin is the depth's error far away. */
     private static final float CLOUD = 4, CLOUD_ERROR = 2;
     /** Share of the fog's band from where the land has the sky's colour: four fifths of it ({@code smoothstep}). */
-    private static final float LAND = .71f;
+    private static final float LAND = .5f;
 
     /**
      * For the next {@link #update}: past the middle of the fog's band the game's clouds have the sky's colour, and nothing is hidden behind them. Said by who knows
