@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,6 +23,9 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.WorldRules;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.claim.Claims;
@@ -205,7 +209,7 @@ public final class FtbChunksGameTests {
 
     /**
      * A nuclear detonation over a claimed chunk ({@link ClaimGameTests#claimedChunkKeepsItsBlocksUnderANuke} with the claim of
-     * FTB Chunks). It has no source entity, so with {@code protect_unknown_explosions} off its wave goes through the claim.
+     * FTB Chunks). It names an ICBM, so its wave stays out with {@code protect_unknown_explosions} off too.
      */
     private static void nuke(GameTestHelper h, boolean protectUnknown) {
         StrikeGameTests.gameSpeed(h);
@@ -225,16 +229,26 @@ public final class FtbChunksGameTests {
         }).thenExecute(() -> {
             int inside = changed(level, was), outside = changed(level, wasBeside);
             Incoming.LOG.info("FTBCLAIM nuke | owner STRANGER | protect_unknown_explosions {} | inside {} | outside {}", protectUnknown, inside, outside);
-            h.assertTrue(NuclearClaims.get(level).denied(d.id(), home.getPos().toLong()) == protectUnknown, "stored denial");
-            if (protectUnknown) h.assertTrue(inside == 0, inside + " blocks changed in the claimed chunk");
-            else h.assertTrue(level.getBlockState(glassHome).isAir(), "the claim kept its glass though unknown explosions pass");
+            h.assertTrue(NuclearClaims.get(level).denied(d.id(), home.getPos().toLong()), "no stored denial");
+            h.assertTrue(inside == 0, inside + " blocks changed in the claimed chunk");
+            h.assertTrue(level.getBlockState(glassHome).is(Blocks.GLASS), "the claimed chunk lost its glass");
+            // what falls and burns later is asked by the libraries, in the name of the same detonation
+            Cause after = new Cause(UUID.randomUUID(), Incoming.id("nuke"), null, null, WorldRules.ALL);
+            Explosion asked = Consequences.of(after).question(level, Vec3.atCenterOf(glassHome), null, after);
+            h.assertTrue(asked instanceof ClaimQuery q && !Claims.allows(level, q, glassHome), "the fires of the nuke are let into the claim");
         }).thenSucceed();
     }
 
-    private static int changed(ServerLevel level, Map<BlockPos, BlockState> was) {
+    static int changed(ServerLevel level, Map<BlockPos, BlockState> was) {
         int n = 0;
         for (var e : was.entrySet()) if (!level.getBlockState(e.getKey()).equals(e.getValue())) n++;
         return n;
+    }
+
+    /** For tests that know no claim mod by name ({@link ClaimModsGameTests}). */
+    static void claimForTest(GameTestHelper h, LongOpenHashSet chunks) {
+        Ftb ftb = new Ftb(h);
+        chunks.forEach(ftb::claim);
     }
 
     /**

@@ -33,7 +33,7 @@ public interface Consequences {
     }
 
     /**
-     * The explosion claim protection is asked with about what the event changes: a {@link ClaimAsk} centred at {@code at}, zero radius. A mod whose own
+     * The explosion claim protection is asked with about what the event changes: a {@link ClaimAsk} centred at {@code at}, zero radius, {@code KEEP}. A mod whose own
      * explosions have a source and a damage of their own gives them here, so that a claim answers the event and all that follows from it alike. Null: a
      * question in the name of the answerable player, or of {@code by} when there is none.
      *

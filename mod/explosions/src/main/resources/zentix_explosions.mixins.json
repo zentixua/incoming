@@ -3,11 +3,8 @@
   "minVersion": "0.8",
   "package": "ua.zentix.explosions.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
-    "BigCannonsMixin",
-    "PointBlankExplosionMixin",
-    "PointBlankItemMixin"
-  ],
+  "plugin": "ua.zentix.explosions.OtherMods",
+  "mixins": [],
   "injectors": {
     "defaultRequire": 0
   }
