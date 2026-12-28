@@ -8,7 +8,7 @@ Distances below assume full radii.
 See [Not physical](not-physical.md) and [world settings](settings.md#world-settings).
 
 In an alarm, get under thick ground, avoid windows and do not look at the fireball. After a ground burst, leave the
-fallout trail or stay under cover; water washes contamination off you. [Survival and radiation](#how-to-survive)
+fallout trail or stay under cover; water washes the dust of black rain off you. [Survival and radiation](#how-to-survive)
 come first; [what happens](#what-happens) describes the strike.
 
 ## How to launch
@@ -41,8 +41,8 @@ After a burst the map shows its trace: the ring of the blast wave running along 
 and the fallout as it settles. By your mark stand the seconds until the wave reaches you, or the minutes until the fallout
 does.
 
-The strike goes where you aimed when you started holding. If the yield is above the world's limit or nuclear weapons are
-off, the panel says so and does not launch.
+The strike goes where you aimed when you started holding. If the designator is set above the world's limit, the panel lowers the
+yield to it. If nuclear weapons are off, the panel says so and does not launch.
 
 Existing worlds need no config edit: burst mode is not stored in `incoming-server.toml`. Older versions normally
 omitted AIR from saved designator settings because it was the default, so those designators switch to GROUND after
@@ -75,8 +75,8 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
 ## How to survive
 
 - **Get underground.** A thick mass of natural ground shelters a closed bunker or cave from the wave, and earth
-  stops light and attenuates radiation. A roof of one or two blocks over a room caves in close to the burst, whatever
-  it is made of; four blocks and more hold. An exposed natural ridge, overhang or wall up to three blocks thick can break
+  stops light and attenuates radiation. A roof of one or two blocks over a room caves in close to the burst, be it
+  wood, stone or iron (obsidian and netherite blocks hold); four blocks and more hold. An exposed natural ridge, overhang or wall up to three blocks thick can break
   too, and narrow natural pillars can topple.
   A block of stone cuts the radiation of the burst about a hundredfold, a block of earth about thirtyfold. A trench
   or a wall stops what comes straight from the fireball, but not the part
@@ -91,9 +91,9 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   out and back in does not.
 - **Do not look at the fireball.** Its light reaches only those who can see it, under open sky or through a window, and
   burns the side of the body that faces it.
-- **Burns** depend on the yield: the pulse of a bigger burst is longer, and skin takes more of it. At 15 kt bare skin
-  reddens out to about 3.4 km, blisters out to 2.6 km and burns through out to 2.1 km; a cotton shirt catches fire out
-  to 1.6 km. Clothes shield you only until they catch fire: burning clothes burn the skin beneath
+- **Burns** depend on the yield: the pulse of a bigger burst is longer, and skin takes more of it. At 15 kt in clear weather
+  a ground burst reddens bare skin out to about 2.5 km, blisters it out to 1.9 km and burns it through out to 1.5 km; a cotton
+  shirt catches fire out to 1.2 km. An air burst reaches about a third farther: 3.4, 2.5, 2.0 and 1.5 km. Clothes shield you only until they catch fire: burning clothes burn the skin beneath
   them, so where a shirt catches fire a dressed player is burned over the whole side facing the fireball, like an animal.
   Farther out, only the face and arms burn. Iron armour stops the light; leather catches fire later than a shirt.
   Burns take a share of your health and keep it until they heal: two game weeks for blisters, five for deep burns.
@@ -110,14 +110,14 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   night. If you were looking towards the fireball, its image burns a blind spot into your eyes for good, at 15 kt out to
   about 30 km by day and 50 km at night. The spot moves with your gaze and is fainter off to the side; it goes away only
   when you die. Creative mode is dazzled the same way but gets no blind spots; spectator mode only sees the white flash
-  and the afterimage. The "Flash brightness" setting weakens or turns all of it off.
+  and the afterimage. The "Flash brightness" setting weakens or turns off the white view, the dazzle and the afterimage, but not the blind spots.
   A sealed shelter blocks the new flash; windows and cave mouths admit scattered light according to the opening.
   Torches do not let the flash through rock. A fireball partly hidden by hills or trees lights you only by its visible
   part. Entering cover does not erase an acquired afterimage.
 - **Leave the fallout trail, or wait it out indoors.** Fallout lies on everything open to the sky and shines through
   roofs and walls: a block of stone or earth stops nearly all of it, a block of wood about 95%, glass almost nothing,
-  and an open doorway lets it in. Water washes the dust off you (rain does not); otherwise it fades only as slowly
-  as the fallout itself. Fallout lands where the wind carries the cloud, when the cloud gets there: tens of kilometres
+  and an open doorway lets it in. Dry fallout does not stick to you; black rain does: its dust stays on you and
+  irradiates you until you get into water (ordinary rain does not wash it off), otherwise it fades only as slowly as the fallout itself. Fallout lands where the wind carries the cloud, when the cloud gets there: tens of kilometres
   downwind an hour or more after the burst, even after the cloud is too thin to see. The trail is uneven: it bends, because
   the wind blows differently higher up and from place to place, and lies in patches, so one place can be several times more dangerous than
   another at the same distance. On the ground it weakens as the
@@ -131,7 +131,7 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   die. Milk does not cure it. Animals and villagers get the same dose and sickness; the undead do not.
 
 A Geiger Counter in hand clicks and shows the dose rate and your dose. Craft it from copper and iron ingots, redstone
-dust, a note block and an electron tube ([recipe](munitions.md#recipes)). In creative mode the dose does not build up.
+dust, a note block and an electron tube (without Create, a glass bottle; [recipe](munitions.md#recipes)). In creative mode the dose does not build up.
 
 A protective suit from another mod shields you if it declares radiation shielding: Mekanism's hazmat suit does,
 and a datapack can give any armor a share ([for pack makers](packs.md#radiation-shielding-incomingradiation_shielding)).

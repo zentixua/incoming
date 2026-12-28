@@ -24,7 +24,7 @@ behind a hill, in the next town. Open it with `,` or with Shift+RMB while holdin
 | pick a launch site (operators and the host) | Ctrl+LMB |
 | move / remove the launch site | drag its mark / RMB on it |
 | launch | Enter or **Launch** |
-| call off what flies and what has not left yet, an ICBM in preparation included | **Call off** under the flight list, or RMB menu |
+| call off your strikes that fly or have not left yet, an ICBM in preparation included (not Grad rockets, a dropped bomb or a nuclear round in flight) | **Call off** under the flight list, or RMB menu |
 | close | Esc or `,` |
 
 The map shows your projectiles in flight, your teammates, and other players where they were last
