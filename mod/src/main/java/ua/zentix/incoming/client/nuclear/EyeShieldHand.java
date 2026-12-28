@@ -99,12 +99,15 @@ public final class EyeShieldHand {
         float glare = glare();
         int light = dimmed(e.getPackedLight(), 1 - 0.92f * glare);
         PlayerRenderer renderer = (PlayerRenderer) Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(p);
+        PlayerModel<?> model = renderer.getModel();
+        ModelPart part = left ? model.leftArm : model.rightArm;
+        // the game sets it to 0 when it draws the arm; a mod that draws its own arm instead leaves it, and our edges would not fit that one
+        part.xRot = 1;
         if (left) renderer.renderLeftHand(pose, e.getMultiBufferSource(), light, p);
         else renderer.renderRightHand(pose, e.getMultiBufferSource(), light, p);
-        if (glare > 0.02f && !ShaderPack.on()) {
-            PlayerModel<?> model = renderer.getModel();
+        if (glare > 0.02f && part.xRot == 0 && !ShaderPack.on()) {
             Edges edges = new Edges(e.getMultiBufferSource().getBuffer(Edges.TYPE.apply(p.getSkin().texture())), glare, ball());
-            edges.of(left ? model.leftArm : model.rightArm, pose);
+            edges.of(part, pose);
             edges.of(left ? model.leftSleeve : model.rightSleeve, pose);
         }
         pose.popPose();

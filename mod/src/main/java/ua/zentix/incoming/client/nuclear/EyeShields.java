@@ -5,9 +5,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
@@ -33,6 +35,8 @@ import java.util.List;
  */
 public final class EyeShields {
     private static final Int2ObjectOpenHashMap<Shield> SHIELDS = new Int2ObjectOpenHashMap<>();
+    private static final List<ResourceKey<DamageType>> OF_THE_FLASH = List.of(ModDamageTypes.NUCLEAR_THERMAL, ModDamageTypes.PLAYER_NUCLEAR_THERMAL,
+            ModDamageTypes.BURN_SHOCK, ModDamageTypes.PLAYER_BURN_SHOCK, ModDamageTypes.RADIATION, ModDamageTypes.PLAYER_RADIATION);
     /** Client ticks: the body's clock, for interruptions; it goes on under {@code /tick freeze}, where players move. */
     private static long ticks;
 
@@ -168,9 +172,9 @@ public final class EyeShields {
         return other;
     }
 
-    /** The flash's own burn and the fire it sets are part of what the arm goes up against: they do not take it down. */
+    /** What the flash itself does to a body is no blow from aside: burns, their shock, the fire it sets, radiation leave the arm up. */
     private static boolean burnt(DamageSource by) {
-        return by != null && (by.is(ModDamageTypes.NUCLEAR_THERMAL) || by.is(ModDamageTypes.PLAYER_NUCLEAR_THERMAL) || by.is(DamageTypeTags.IS_FIRE));
+        return by != null && (by.is(DamageTypeTags.IS_FIRE) || OF_THE_FLASH.stream().anyMatch(by::is));
     }
 
     private static double angle(AbstractClientPlayer p, Vec3 eye, ClientNuclear.Active a) {

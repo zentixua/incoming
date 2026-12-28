@@ -32,8 +32,8 @@ final class EyeShieldBody {
     static void apply(Pose p, EyeShield.Arm a, int side, float room) {
         float lift = (float) a.lift(), cover = (float) a.cover(), up = Math.min(1, lift);
         // the head: bowed from wherever it looked, drawn in a little and turned into the crook of the arm
-        p.headPitch = lerp(Math.min(1, cover), p.headPitch, p.headPitch * 0.3f) + 0.55f * cover + 0.06f * up + 0.05f * (float) a.y();
-        p.headYaw = clamp(p.headYaw, lerp(up, 1.6f, 0.24f)) - side * (0.52f * cover + 0.03f * (float) a.x());
+        p.headPitch = lerp(Math.min(1, cover), p.headPitch, p.headPitch * 0.12f) + 0.55f * cover + 0.06f * up + 0.05f * (float) a.y();
+        p.headYaw = clamp(p.headYaw, lerp(up, 1.6f, 0.12f)) - side * (0.52f * cover + 0.03f * (float) a.x());
         p.headZ += 2.4f * cover;
         p.headRoll += side * 0.10f * cover;
 
