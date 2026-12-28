@@ -26,7 +26,9 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 - The cap is made of lobes with creases between them, as on film of Grable at 12 to 30 s: a ring that rises comes apart round itself (Widnall 1974). In cells of a fifth of its radius the air
   does not do it by itself, so the motion its law gives it is that of a lobed body (`force.csh` `lobe`, `MatterEngine.lobes`: from one radius of rise to two and a half), turned another way in
   each cloud. Smooth, it was one dome under even knobs, "cotton wool", whatever the light.
-  The lobes are of unequal strength (`UNEVEN`), so both sides are not alike, and push the smoke out where they stand and in at the creases (`BULGES`). The cells of a rising body that cross its edge
+  The lobes are of unequal strength (`UNEVEN`), so both sides are not alike, and push the smoke out where they stand and in at the creases (`BULGES`). Over its top the creases are shallow: where one fell there a cap was split in two.
+  Under it air is drawn in from behind to the axis and up into it (`DRAWS`, `UP`; Turner 1957), and takes back the smoke that the cap lost: without it that smoke filled neck and stem.
+  Look at it from a player's place too (`dist=1900 stand=80`): from ten kilometres the cells are others, and so is the form. The cells of a rising body that cross its edge
   change size one after another along a slant (`MatterEngine.sweep`), or the whole outline jumped in one frame.
 - For the first second its gas and soil are given within the ball, which starts at the burst's height (`Mushroom.inside`, `Rise.high`): what stood out over it was a black ring round the fire.
 - A high burst's stem starts apart from the cloud, with clean air between them, and comes up to it later; from three ball radii up there is none. It is much slimmer than the ball
@@ -57,7 +59,9 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   the visible surface. 15 kt is white till its smoke takes over (`NukeBall.stands`). No handover to the frame's own exposure: the curve ends in it, where the ball is dimmer
   than white, and a handover made the fading ball brighter for a moment. Blend finished images, never emission.
 - The ball is shown between its skin's temperature and its core's (`NukeBall.SKIN`): the fire shows between the knobs. The light on the world stays the skin's (`FlashLight.source`).
-- The smoke's lobes stand out over the ball that is given, so a grown cap is given `LEAN` of the law's radius: the law's is that of the outline seen.
+- The smoke's lobes stand out over the ball that is given, so a grown cap is given `LEAN` of the law's radius: the law's is that of the outline seen. It comes slowly: a body whose motion draws in
+  faster than its smoke drops the smoke's edge under itself, and from 14 s on cap, neck and stem were one cone. For the same reason the bell's gas is thin (`BELL`: a trace of a thick one hides all behind
+  it) and the soil of a ball on the ground goes into its upper part, which rises with the cap. What to measure: the width by height over the cap's, beside film of Fizeau at 14 to 27 s: a neck at half the height, the bell .55 to .7 under it, a stem of a third.
 - The core inside the rolled cap lights the cloud from within; what leaves the cloud is the light of its skin (`Mushroom.shine`, `Matter.Glow`: the share kept). Lit by the core itself, far dust at night was brighter at 9 s than the cloud, for
   the eye adapts to the skin's light.
 - Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin, stem and bell included, is dark slate brown while the cap is a

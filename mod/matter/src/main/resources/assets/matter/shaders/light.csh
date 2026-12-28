@@ -123,6 +123,7 @@ vec3 lamps(vec3 p, int L) {
     return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
 const float ROUND_ = .2;                     // of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too (est.: half of what ground of albedo .3 gives back, and the glowing air)
+const float PASSED = .7;                    // presentation: what a node by great cells takes of its neighbours' fire light: it spreads over a node or two
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
@@ -198,6 +199,14 @@ void main() {
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (DARK == 1) lit *= gives; if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
+        // a ray to a fire's middle ends at the first dense cell, and held back so the light is even up to there: in a hollow of a great cloud it stood as a patch
+        // cut off along the nodes. Smoke hands light on from grain to grain: a node takes part of what its neighbours had a step before
+        float share = RIM == 0 && WAS != HIGH && nBall.x > 0 ? PASSED * smoothstep(10., 30., size) : 0.;
+        if (share > 0.) {
+            vec4 near = vec4(0);
+            for (int i = 0; i < 6; i++) { ivec3 o = ivec3(0); o[i >> 1] = 1 - 2 * (i & 1); if (texelFetch(LIT, was_ + o, 0).x < NONE) near += vec4(texelFetch(GLOWN, was_ + o, 0).rgb, 1.); } READ(12);
+            if (near.w > 0.) glow = mix(glow, near.rgb / near.w, share);
+        }
     }
     float out_ = 1., of = 0., warm = 0.;
     for (int b = 0; b < 4 && HOT[b].w > 0.; b++) {

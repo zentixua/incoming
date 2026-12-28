@@ -25,6 +25,7 @@ import org.joml.Vector4f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryUtil;
+import ua.zentix.base.Base;
 import ua.zentix.base.api.Wind;
 import ua.zentix.fire.inside.Seen;
 import ua.zentix.fire.law.Looks;
@@ -114,21 +115,32 @@ final class Flames {
     private final @Nullable Price price = Price.ON ? new Price() : null;
     private double time, owed, last;
     private long looked;
-    private boolean cold;
+    private boolean cold, broken;
+
+    private boolean able() {
+        return !broken && GL.getCapabilities().OpenGL44;
+    }
 
     void draw(RenderLevelStageEvent e) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != level) {
             clear();
             level = mc.level;
-            if (level != null && GL.getCapabilities().OpenGL44) {
+            if (level != null && able()) {
                 GlKeep keep = new GlKeep();
-                Flow.make();
-                keep.restore();
-                cold = true;
+                try {
+                    Flow.make();
+                    cold = true;
+                } catch (IllegalStateException x) {
+                    // a driver that will not take them: fire burns without flames, the game goes on
+                    broken = true;
+                    Base.LOG.error("Flames are off", x);
+                } finally {
+                    keep.restore();
+                }
             }
         }
-        if (level == null || !GL.getCapabilities().OpenGL44) return;
+        if (level == null || !able()) return;
         Vec3 eye = e.getCamera().getPosition();
         FxViews.Surface view = FxViews.surface(e.getCamera());
         if (view == null) return;
