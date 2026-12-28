@@ -104,7 +104,7 @@ public final class SceneClock {
             case OFF -> 0;
             case SHORT -> shut * (1 - smooth(.25, .5, t));
             case LONG -> shut * (1 - (1 - SLIT) * smooth(first, first + .17 * r, t) - (SLIT - HALF) * smooth(.68 * r, from, t) - HALF * smooth(from, free, t)
-                    + k * (.10 * flutter(t, .50 * r) + .07 * flutter(t, .86 * r)));
+                    + k * (.05 * flutter(t, .50 * r) + .06 * flutter(t, .86 * r)));
         } * smooth(.1, .6, wave);
         double glare = on.eyes == Length.LONG ? smooth(.1, .3, t) * (1 - smooth(r, r + Math.min(ADAPTS, .5 * (wave - r)), t)) * smooth(.5, 2, wave) : 0;
 

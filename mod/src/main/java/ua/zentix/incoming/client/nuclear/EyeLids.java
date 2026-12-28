@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.fx.Flash;
@@ -33,9 +34,10 @@ public final class EyeLids {
     private EyeLids() {}
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
-        float shut = (float) NukeMoment.weights().eyesShut();
-        if (shut <= .002f || !Minecraft.getInstance().options.getCameraType().isFirstPerson()) return;
         Moment lead = NukeMoment.lead();
+        // no flash on the screen at all: no red glow either
+        float shut = (float) (NukeMoment.weights().eyesShut() * before(lead) * Math.min(1, 4 * IncomingConfig.CLIENT.flash.get()));
+        if (shut <= .002f || !Minecraft.getInstance().options.getCameraType().isFirstPerson()) return;
         float x = lead == null || Double.isNaN(lead.x()) ? .5f : (float) Math.clamp(lead.x(), -.3, 1.3), y = lead == null || Double.isNaN(lead.y()) ? .4f : (float) Math.clamp(lead.y(), -.3, 1.3);
         float glare = Math.max(.34f, EyeShieldHand.glare()), hot = hot(delta.getGameTimeDeltaPartialTick(false)), bright = Flash.calm() ? .4f : .4f + .6f * IncomingConfig.CLIENT.flash.get().floatValue();
         int w = g.guiWidth(), h = g.guiHeight();
@@ -72,9 +74,9 @@ public final class EyeLids {
     /** The world past the arm, before the hand is drawn: it burns out into gold, most round the ball. */
     public static void glare(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-        float k = (float) NukeMoment.weights().glare() * IncomingConfig.CLIENT.flash.get().floatValue() * (Flash.calm() ? .3f : 1);
-        if (k <= .004f || FxViews.secondary() || !Minecraft.getInstance().options.getCameraType().isFirstPerson()) return;
         Moment lead = NukeMoment.lead();
+        float k = (float) NukeMoment.weights().glare() * before(lead) * IncomingConfig.CLIENT.flash.get().floatValue() * (Flash.calm() ? .3f : 1);
+        if (k <= .004f || FxViews.secondary() || !Minecraft.getInstance().options.getCameraType().isFirstPerson()) return;
         float x = lead == null || Double.isNaN(lead.x()) ? .5f : (float) Math.clamp(lead.x(), -.5, 1.5), y = lead == null || Double.isNaN(lead.y()) ? .4f : (float) Math.clamp(lead.y(), -.5, 1.5);
         var window = Minecraft.getInstance().getWindow();
         float wide = window.getWidth() / (float) Math.max(1, window.getHeight());
@@ -100,6 +102,13 @@ public final class EyeLids {
         RenderSystem.getModelViewStack().popMatrix();
         RenderSystem.applyModelViewMatrix();
         RenderSystem.restoreProjectionMatrix();
+    }
+
+    /** Who has turned from the ball opens the eyes: 1 while it is in view, 0 from a right angle on. */
+    private static float before(@Nullable Moment lead) {
+        if (lead == null) return 1;
+        double angle = Math.toDegrees(Math.acos(Math.cos(Math.toRadians(lead.right())) * Math.cos(Math.toRadians(lead.up()))));
+        return 1 - smooth((float) ((angle - 58) / 30));
     }
 
     private interface Tint { float[] at(float near); }

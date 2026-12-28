@@ -16,6 +16,8 @@ import ua.zentix.incoming.IncomingConfig;
  */
 public final class EyeShieldPose {
     private static AbstractClientPlayer drawn;
+    /** The model that player is drawn with: only it is put back afterwards, so no other is posed. */
+    private static PlayerModel<?> model;
     /** What the game's own animation never sets back. */
     private static ModelPart cape;
     private static float headZ, headRoll, bodyZ;
@@ -24,6 +26,7 @@ public final class EyeShieldPose {
 
     public static void before(RenderPlayerEvent.Pre e) {
         drawn = EyeShields.none() || IncomingConfig.CLIENT.flashHand.get() == ua.zentix.incoming.Atmosphere.Length.OFF ? null : (AbstractClientPlayer) e.getEntity();
+        model = e.getRenderer().getModel();
     }
 
     public static void after(RenderPlayerEvent.Post e) {
@@ -41,7 +44,7 @@ public final class EyeShieldPose {
 
     /** End of the player model's animation. */
     public static void pose(PlayerModel<?> m, LivingEntity of, ModelPart cloak) {
-        if (drawn == null || drawn != of || m.swimAmount >= 1 || drawn.isFallFlying() || drawn.isAutoSpinAttack()) return;
+        if (drawn == null || drawn != of || m != model || m.swimAmount >= 1 || drawn.isFallFlying() || drawn.isAutoSpinAttack()) return;
         EyeShields.Raised r = EyeShields.of(drawn);
         if (r == null) return;
         // once a drawing, however often another mod poses the model anew
@@ -50,6 +53,10 @@ public final class EyeShieldPose {
             headZ = m.head.z;
             headRoll = m.head.zRot;
             bodyZ = m.body.z;
+        } else {
+            m.head.z = headZ;
+            m.head.zRot = headRoll;
+            m.body.z = bodyZ;
         }
         int side = r.side() == HumanoidArm.LEFT ? 1 : -1;
         ModelPart arm = side > 0 ? m.leftArm : m.rightArm, other = side > 0 ? m.rightArm : m.leftArm;

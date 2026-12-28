@@ -423,7 +423,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.wide_haze").define("wide_haze", by.wideHaze()), false);
             flashHand = part(b.comment("Set by the style (atmosphere). An arm before the eyes at a nuclear flash, your own and that of the players you see: OFF, SHORT (a reflex), LONG (until the fireball is revealed).")
                     .translation("incoming.config.flash_hand").defineEnum("flash_hand", by.flashHand()), true);
-            flashEyes = part(b.comment("Set by the style (atmosphere). Your eyes shut at a nuclear flash: OFF, SHORT (a blink), LONG (then half open until the fireball is revealed).")
+            flashEyes = part(b.comment("Set by the style (atmosphere). Your eyes shut at a nuclear flash: OFF, SHORT (a blink), LONG (then a slit until the fireball is revealed).")
                     .translation("incoming.config.flash_eyes").defineEnum("flash_eyes", by.flashEyes()), true);
             cameraShake = b.comment("Set by the style (atmosphere). Camera shake strength (0: off). Aim is never disturbed: only the camera shakes.")
                     .translation("incoming.config.camera_shake").defineInRange("camera_shake", by.cameraShake(), 0.0, 2.0);

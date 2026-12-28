@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.resources.PlayerSkin;
@@ -72,11 +73,11 @@ public final class EyeShieldHand {
         if (lead == null || Double.isNaN(lead.x())) return;
         var window = Minecraft.getInstance().getWindow();
         float x = reach((float) ((lead.x() - 0.5) * 2 * HIGH * window.getWidth() / Math.max(1, window.getHeight())), ASIDE), y = reach((float) ((0.5 - lead.y()) * 2 * HIGH), UP);
-        double since = lead.age() - atTime;
+        double now = EyeShields.now(), since = now - atTime;
         float k = since >= 0 && since < 0.5 ? 1 - (float) Math.exp(-since / FOLLOWS) : 1;
         atX += (x - atX) * k;
         atY += (y - atY) * k;
-        atTime = lead.age();
+        atTime = now;
     }
 
     private static float reach(float v, float most) {
@@ -145,8 +146,15 @@ public final class EyeShieldHand {
         ModelPart part = left ? model.leftArm : model.rightArm;
         // the game sets it to 0 when it draws the arm; a mod that draws its own arm instead leaves it, and our edges would not fit that one
         part.xRot = 1;
-        if (left) renderer.renderLeftHand(pose, e.getMultiBufferSource(), light, p);
-        else renderer.renderRightHand(pose, e.getMultiBufferSource(), light, p);
+        MultiBufferSource to = e.getMultiBufferSource();
+        // a shader pack lights the hand by its own sun, and our glare comes after it: there the skin itself is darkened
+        if (ShaderPack.on()) {
+            MultiBufferSource plain = to;
+            float k = 1 - 0.8f * glare;
+            to = type -> new Shaded(plain.getBuffer(type), k);
+        }
+        if (left) renderer.renderLeftHand(pose, to, light, p);
+        else renderer.renderRightHand(pose, to, light, p);
         if (glare > 0.02f && part.xRot == 0 && !ShaderPack.on()) {
             Edges edges = new Edges(e.getMultiBufferSource().getBuffer(Edges.TYPE.apply(p.getSkin().texture())), glare, ball());
             edges.of(part, pose);
@@ -273,6 +281,16 @@ public final class EyeShieldHand {
         @Override public VertexConsumer setUv1(int u, int v) { return this; }
         @Override public VertexConsumer setUv2(int u, int v) { return this; }
         @Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
+    }
+
+    /** The same vertices, their colour times {@code k}. */
+    private record Shaded(VertexConsumer to, float k) implements VertexConsumer {
+        @Override public VertexConsumer addVertex(float x, float y, float z) { to.addVertex(x, y, z); return this; }
+        @Override public VertexConsumer setColor(int r, int g, int b, int a) { to.setColor((int) (r * k), (int) (g * k), (int) (b * k), a); return this; }
+        @Override public VertexConsumer setUv(float u, float v) { to.setUv(u, v); return this; }
+        @Override public VertexConsumer setUv1(int u, int v) { to.setUv1(u, v); return this; }
+        @Override public VertexConsumer setUv2(int u, int v) { to.setUv2(u, v); return this; }
+        @Override public VertexConsumer setNormal(float x, float y, float z) { to.setNormal(x, y, z); return this; }
     }
 
     /** Only the door to the render states, which are a render type's own. */

@@ -57,6 +57,8 @@ public final class EyeShields {
         HumanoidArm arm = HumanoidArm.LEFT;
         EyeShield.Gesture gesture = EyeShield.Gesture.BROW;
         double phase;
+        /** The flash that began the movement: its age is the movement's, also when only a later one still holds the arm up. */
+        ClientNuclear.Active first;
         /** When the movement was cut short (body's clock, ticks), and over how long, s. */
         double cutAt = Double.NaN, cutOver;
         ItemStack main = ItemStack.EMPTY, off = ItemStack.EMPTY;
@@ -128,6 +130,7 @@ public final class EyeShields {
         if (strength <= 0) return;
         if (s.taken.isEmpty()) {
             s.arm = arm(p);
+            s.first = a;
             Vec3 to = a.d.burst().subtract(eye);
             double right = Mth.wrapDegrees(Math.toDegrees(Math.atan2(-to.x, to.z)) - p.getYRot());
             s.gesture = EyeShield.gesture(light.peakLight(), s.arm == HumanoidArm.RIGHT ? right : -right);
@@ -193,6 +196,19 @@ public final class EyeShields {
         if (s != null) s.cut(ticks + 1, EyeShield.CUT);
     }
 
+    /** The body's clock, s. */
+    static double now() {
+        return (ticks + (double) Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)) / 20;
+    }
+
+    /** How much of the ball the arm before the player's own eyes hides now, 0..1. */
+    static float hides() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (none() || p == null || !own(p)) return 0;
+        Raised r = of(p);
+        return r == null ? 0 : (float) Math.min(1, r.arm.cover());
+    }
+
     /** Nobody's arm is up: the way out for every frame without a flash. */
     static boolean none() {
         return SHIELDS.isEmpty();
@@ -204,8 +220,8 @@ public final class EyeShields {
         if (s == null || s.taken.isEmpty()) return null;
         var timer = Minecraft.getInstance().getTimer();
         float world = timer.getGameTimeDeltaPartialTick(false);
-        double body = ticks + (double) timer.getGameTimeDeltaPartialTick(true);
-        double left = s.left(body), age = s.taken.getFirst().of.ticks(world) / 20;
+        double body = now() * 20;
+        double left = s.left(body), age = s.first.ticks(world) / 20;
         if (left <= 0) return null;
         Weights w = own(p) ? NukeMoment.weights() : theirs(p, s, world);
         EyeShield.Arm arm = EyeShield.arm(w.armUp(), w.armHeld(), age, s.phase).times(left);
