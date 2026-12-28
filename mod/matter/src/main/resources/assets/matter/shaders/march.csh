@@ -118,7 +118,9 @@ vec3 beside(vec3 sky, vec3 fire, float night) {
 }
 #endif
 float acrossOf(vec3 d, int l) { d = abs(d) / CELL[l]; return 1. / max(d.x, max(d.y, d.z)); }
-const float NEARLY = 2., PIECE = 10.;                            // the longest piece at the eye, m; farther off one is as long as half its way; by great clouds
+const float NEARLY = 2.;                                        // the longest piece at the eye, m; farther off one is as long as half its way
+const float PIECE = 20.;                                        // and where there is fire
+uniform vec4 HEATED; uniform float HEATS;                       // MatterPicture.heated: which way fire lies and how far its nearest is, m; the least cosine to that way of a ray that may meet it
 float foot(float t) { return max(t * PIX.z, .002) * 1.2; }        // of the detail's finest lumps on their way in the eighth that begins at t, m
 float along(float x) { if (abs(x) < 1e-4) return 1. - .5 * x; return (1. - exp(-x)) / x; }
 // The pixel of this ray, and its place in the frame. Asked for again at the end: what a ray keeps through its loop costs registers all the way.
@@ -247,9 +249,9 @@ void main() {
         // the detail's finest waves are chosen once a piece: one that begins at the eye had those of a hand's breadth all its way, and its side stood as an upright edge in the dust
         te = min(te, 1.5 * t + NEARLY);
 #ifdef VAST
-        // nor is it longer than one of the finest cells the eye asks for would be: whether smoke or a wave's dust is met is asked at one place of it, and in the wide cells at a stem's foot one ray took the smoke for dust and
-        // saw the white fire through the gaps that dust has, its neighbour did not: a grid of bright dots
-        te = min(te, 1.05 * t + PIECE);
+        // nor is it longer than that where there is fire: whether smoke or a wave's dust is met is asked at one place of it, and in the wide cells at a stem's foot one ray took the smoke for dust and saw the white fire
+        // through the gaps that dust has, its neighbour did not: a grid of bright dots. Everywhere it would cost a sixth of the frame's rate
+        te = min(te, max(1.05 * t, dot(d, HEATED.xyz) > HEATS ? HEATED.w : 1e9) + PIECE);
 #endif
         float mid = mix(t, te, j);
 #endif

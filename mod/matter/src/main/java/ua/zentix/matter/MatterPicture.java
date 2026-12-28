@@ -440,9 +440,31 @@ public final class MatterPicture {
         return to;
     }
 
-    private void bodies(MatterGl.Program q, float share) {
+    /** A hot body's light stands behind smoke up to so many of its radii from its middle (est.). */
+    private static final double SMOKE = 1.2;
+
+    /**
+     * Where rays may meet fire, seen from the eye: a direction, how far its nearest is, m, and the least cosine to that direction of a ray towards it; {@code hot}: middle and radius of each hot
+     * body, seven numbers each, none after one without a radius. No fire: no ray. The march looks closer there ({@code PIECE}, march.csh).
+     */
+    static float[] heated(float eyeX, float eyeY, float eyeZ, float[]... hot) {
+        double x = 0, y = 0, z = 0, near = 1e9, wide = 0;
+        for (float[] b : hot) for (int k = 0; k < b.length && b[k + 3] > 0; k += 7) {
+            double dx = b[k] - eyeX, dy = b[k + 1] - eyeY, dz = b[k + 2] - eyeZ, far = Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz), 1e-3); near = Math.min(near, Math.max(far - SMOKE * b[k + 3], 0)); x += dx / far; y += dy / far; z += dz / far;
+        }
+        double all = Math.sqrt(x * x + y * y + z * z); if (near >= 1e9) return new float[]{0, 0, 0, 1e9f, 2}; if (near <= 0 || all < 1e-3) return new float[]{0, 0, 0, (float) near, -1};
+        x /= all; y /= all; z /= all;
+        for (float[] b : hot) for (int k = 0; k < b.length && b[k + 3] > 0; k += 7) {
+            double dx = b[k] - eyeX, dy = b[k + 1] - eyeY, dz = b[k + 2] - eyeZ, far = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            wide = Math.max(wide, Math.acos(Math.clamp((x * dx + y * dy + z * dz) / far, -1, 1)) + Math.asin(Math.min(SMOKE * b[k + 3] / far, 1)));
+        }
+        return new float[]{(float) x, (float) y, (float) z, (float) near, wide >= Math.PI ? -1 : (float) Math.cos(wide)};
+    }
+
+    private void bodies(MatterGl.Program q, float share, View v) {
+        float[][] both = {at(hots[0], hots[1], share, 7), at(hots[1], hots[0], 1 - share, 7)}; float[] to = heated(v.eyeX, v.eyeY, v.eyeZ, both); q.f4("HEATED", to[0], to[1], to[2], to[3]); q.f("HEATS", to[4]);
         for (int h = 0; h < 2; h++) {
-            float[] b = at(hots[h], hots[1 - h], h == 0 ? share : 1 - share, 7);
+            float[] b = both[h];
             for (int i = 0; i < 4; i++) { int k = 7 * i, n = 4 * h + i; q.f4("HOT[" + n + "]", b[k], b[k + 1], b[k + 2], b[k + 3]); q.f4("CORE[" + n + "]", b[k + 4], b[k + 5], b[k + 6], 0); }
         }
         float[] s = at(skins[1], skins[0], 1 - share, 8);
@@ -677,7 +699,7 @@ public final class MatterPicture {
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
-            bodies(q, share); q.f("HARD", s.hard); q.f("DETAIL", detail); if (!f && asked) {
+            bodies(q, share, v); q.f("HARD", s.hard); q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);
                 image(2, s.parted, GL30C.GL_RGBA16F);

@@ -22,4 +22,18 @@ class NearLightTest {
         assertEquals(1, MatterPicture.hard(clouds(), 0, 0, 1));
         assertEquals(1, MatterPicture.hard(clouds(500), 0, 0, MatterPicture.DUSK));
     }
+
+    private static boolean closer(float[] to, double x, double y, double z) { double l = Math.sqrt(x * x + y * y + z * z); return (x * to[0] + y * to[1] + z * to[2]) / l > to[4]; }
+
+    /** The march looks closer only on the way to fire: it costs a ray through dust twice the places. */
+    @Test
+    void onlyRaysTowardsFireLookCloser() {
+        float[] two = new float[28]; two[0] = 500; two[1] = 100; two[3] = 100; two[7] = 500; two[8] = 400; two[10] = 150;
+        float[] to = MatterPicture.heated(0, 0, 0, two, new float[28]);
+        assertTrue(closer(to, 500, 100, 0) && closer(to, 500, 400, 0) && closer(to, 500, 100, 110) && closer(to, 500, 530, 0), "all of both bodies");
+        assertTrue(!closer(to, -1, 0, 0) && !closer(to, 0, 0, 1) && !closer(to, 0, -1, 0));
+        assertEquals(Math.hypot(500, 100) - 120, to[3], .01);
+        assertTrue(closer(MatterPicture.heated(450, 100, 0, two), -1, 0, 0), "from inside every way");
+        assertTrue(!closer(MatterPicture.heated(0, 0, 0, new float[28]), 1, 0, 0), "no fire");
+    }
 }
