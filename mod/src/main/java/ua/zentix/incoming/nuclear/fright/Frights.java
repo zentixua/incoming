@@ -19,12 +19,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.NuclearWarhead;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -39,11 +42,17 @@ public final class Frights {
     /** Mobs this near a player come first in the pulse: their flinch must not be late. */
     private static final double FIRST = 128;
 
-    /** Seen this tick and not told yet. Unsaved level attachment. */
+    /** Server time for looking at those near a player at once, before the pulse comes to them one by one. */
+    private static final long FIRST_NANOS = 4_000_000;
+
+    /** Seen this tick and not told yet, and what of the ball those near a player see. Unsaved level attachment. */
     public static final class Seen {
         private record One(Mob mob, int detonation, int start) {}
 
         private final List<One> list = new ArrayList<>();
+        /** Share of the ball a body sees, until the pulse takes it. */
+        private final Map<LivingEntity, Double> shares = new IdentityHashMap<>();
+        private int detonation = -1;
     }
 
     private Frights() {}
@@ -70,11 +79,12 @@ public final class Frights {
     public static long saw(Detonation d, Mob mob, long now) {
         boolean arms = covers(mob);
         if (!arms && !(mob instanceof Animal) || mob.isSleeping()) return now;
+        FrightGoal goal = arms ? goal(mob) : null;
+        if (goal != null && goal.met(d)) return goal.runs();
         // told next tick at best: a mob the pulse came to late flinches late, never from the middle
         Fright f = Fright.of(mob.getUUID(), d.id()).from((now - d.gameTime() + 1) / 20.0);
         mob.level().getData(ModAttachments.FRIGHTS).list.add(new Seen.One(mob, d.id(), (int) Math.round(f.start() * 20)));
         if (!arms) return now;
-        FrightGoal goal = goal(mob);
         if (goal != null) goal.saw(d, f);
         return d.gameTime() + (long) Math.ceil(f.run() * 20);
     }
@@ -85,12 +95,36 @@ public final class Frights {
         if (g != null) g.blown();
     }
 
-    /** Order of the pulse: players, then mobs near a player, then the rest from the burst outward. */
-    public static Comparator<LivingEntity> order(ServerLevel level, Detonation d, List<LivingEntity> all) {
+    /**
+     * Puts the pulse's list in order: players, then mobs near a player, then the rest from the burst outward. A busy server exposes one body a
+     * tick, and a flinch a second late is no flinch: of those near a player it is asked here at once whether they see the ball.
+     */
+    public static void first(ServerLevel level, Detonation d, List<LivingEntity> all) {
         Set<LivingEntity> near = new HashSet<>();
         for (LivingEntity e : all) for (ServerPlayer p : level.players()) if (p.distanceToSqr(e) < FIRST * FIRST) near.add(e);
-        return Comparator.comparing((LivingEntity e) -> !(e instanceof Player)).thenComparing(e -> !near.contains(e))
-                .thenComparingDouble(e -> e.distanceToSqr(d.burst()));
+        all.sort(Comparator.comparing((LivingEntity e) -> !(e instanceof Player)).thenComparing(e -> !near.contains(e))
+                .thenComparingDouble(e -> e.distanceToSqr(d.burst())));
+        Seen seen = level.getData(ModAttachments.FRIGHTS);
+        seen.shares.clear();
+        seen.detonation = d.id();
+        long t0 = System.nanoTime();
+        for (LivingEntity e : all) {
+            if (!(e instanceof Mob mob) || !near.contains(e) || !covers(e)) continue;
+            if (System.nanoTime() - t0 > FIRST_NANOS) break;
+            double share = NuclearWarhead.seenShare(level, d, e);
+            seen.shares.put(e, share);
+            if (share > 0) saw(d, mob, level.getGameTime());
+        }
+    }
+
+    /** Share of the ball the body sees: as {@link #first} found it, else asked now. */
+    public static double share(ServerLevel level, Detonation d, LivingEntity e) {
+        if (level.hasData(ModAttachments.FRIGHTS)) {
+            Seen seen = level.getData(ModAttachments.FRIGHTS);
+            Double known = seen.detonation == d.id() ? seen.shares.remove(e) : null;
+            if (known != null) return known;
+        }
+        return NuclearWarhead.seenShare(level, d, e);
     }
 
     /** After the tick's nuclear work: what was seen in it goes out. */

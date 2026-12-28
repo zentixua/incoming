@@ -51,7 +51,7 @@ public final class Shelters {
     /** A room looked at this long ago is looked at anew: the wave may have opened it. */
     private static final int ROOM_LIFE = 100;
     /** Rooms looked at and paths tried for one villager. */
-    private static final int ROOMS = 10, PATHS = 3;
+    private static final int ROOMS = 32, PATHS = 3;
     /** A way this many times the straight line is taken without looking further. */
     private static final double DETOUR = 1.6;
     /** Cells looked at in one room, the fewest that make one, and its most guests. */

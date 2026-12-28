@@ -19,15 +19,15 @@ import java.util.Set;
 
 /**
  * Mobs under a nuclear flash: {@code fright <village|one|kinds|poses> <kt> [metres] [site]}, an air burst that far north of the point
- * (default 2500 m). {@code village}: a plains village of the game with eighteen villagers in its streets besides its own;
+ * (default 2500 m). {@code village}: a plains village of the game whose villagers all stand in its streets, twenty-two of them;
  * {@code one}: a villager before a house; {@code poses}: four that stand still, seen from the front, the side and behind; {@code kinds}: one of each that covers its eyes, a cow and a zombie. The second 0 is the
- * flash. The place is the site's number × 1000 blocks east: a burst leaves ruins, so take a new number, or restart the sandbox
+ * flash, and the villagers have the same numbers in every take, so a film and its sound, taken apart, have the same gasps and starts. The place is the site's number × 1000 blocks east: a burst leaves ruins, so take a new number, or restart the sandbox
  * between bursts for its memory.
  */
 @SandboxPart.Here
 public final class FrightPart implements SandboxPart {
-    private static final int STREETS = 18;
-    private static final String[] KINDS = {"wandering_trader", "witch", "evoker", "piglin{IsImmuneToZombification:1b}", "vindicator", "cow", "zombie{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}"};
+    private static final int STREETS = 22;
+    private static final String[] KINDS = {"wandering_trader", "witch", "villager", "piglin{IsImmuneToZombification:1b}", "vindicator", "cow", "zombie{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}"};
     private final Set<Integer> known = new HashSet<>();
 
     @Override
@@ -55,6 +55,11 @@ public final class FrightPart implements SandboxPart {
         box.placeCamera();
         Vec3 at = box.site();
         box.onSite(() -> box.onServer(s -> build(s, at, what)), what.equals("village") ? 160 : 40, Minecraft.getInstance().levelRenderer::hasRenderedAllSections, () -> {
+            // 0 kt: the scene alone, to choose a camera
+            if (c.number(1) == 0) {
+                box.begin();
+                return;
+            }
             known.clear();
             ClientNuclear.detonations().forEach(a -> known.add(a.d.id()));
             box.effect(s -> {
@@ -65,13 +70,32 @@ public final class FrightPart implements SandboxPart {
         });
     }
 
+    /** What each villager does goes to the log every two seconds after the flash. */
+    @Override
+    public void tick(Sandbox box) {
+        if (Double.isNaN(box.age(0)) || box.tick() % 40 != 0) return;
+        Vec3 at = box.site();
+        box.onServer(s -> {
+            StringBuilder out = new StringBuilder();
+            for (net.minecraft.world.entity.PathfinderMob m : s.overworld().getEntitiesOfClass(net.minecraft.world.entity.PathfinderMob.class, new AABB(BlockPos.containing(at)).inflate(96))) {
+                var g = ua.zentix.incoming.nuclear.fright.Frights.goal(m);
+                if (g != null) out.append(String.format(Locale.ROOT, "%n  %s %d at %.1f %.1f: %s%s", m.getType().toShortString(), m.getId(), m.getX() - at.x, m.getZ() - at.z, g,
+                        ua.zentix.incoming.nuclear.MobPanic.fleeing(m) ? " flees" : ""));
+            }
+            ua.zentix.incoming.Incoming.LOG.info("SANDBOX fright at {} s:{}", String.format(Locale.ROOT, "%.1f", box.age(0)), out);
+        });
+    }
+
     private static void build(MinecraftServer s, Vec3 at, String what) {
         ServerLevel level = s.overworld();
         BlockPos o = BlockPos.containing(at);
         Sandbox.console(s, "gamerule doMobSpawning false");
+        // witches and illagers vanish on Peaceful
+        Sandbox.console(s, "difficulty easy");
         switch (what) {
             case "village" -> {
                 Sandbox.console(s, String.format(Locale.ROOT, "place structure minecraft:village_plains %d %d %d", o.getX(), o.getY(), o.getZ()));
+                level.getEntitiesOfClass(Villager.class, new AABB(o).inflate(96)).forEach(net.minecraft.world.entity.Entity::discard);
                 for (int i = 0, n = 0; n < STREETS && i < 400; i++) {
                     double a = i * 2.4, r = 4 + 1.6 * Math.sqrt(i) * 1.6;
                     int x = (int) Math.floor(at.x + r * Math.cos(a)), z = (int) Math.floor(at.z + r * Math.sin(a));
@@ -97,9 +121,10 @@ public final class FrightPart implements SandboxPart {
         }
     }
 
+    /** The last number of a UUID is a lot: the villager of {@code one} covers its eyes for under two seconds and runs at once. */
     private static void summon(MinecraftServer s, String who, double x, double y, double z, float yaw, boolean free) {
         int nbt = who.indexOf('{');
         String id = nbt < 0 ? who : who.substring(0, nbt), rest = nbt < 0 ? "" : "," + who.substring(nbt + 1, who.length() - 1);
-        Sandbox.console(s, String.format(Locale.ROOT, "summon %s %.2f %.2f %.2f {PersistenceRequired:1b,Rotation:[%.1ff,0f],NoAI:%s,Tags:[\"fright\"]%s}", id, x, y, z, yaw, free ? "0b" : "1b", rest));
+        Sandbox.console(s, String.format(Locale.ROOT, "summon %s %.2f %.2f %.2f {UUID:[I;77,%d,%d,%d],PersistenceRequired:1b,Rotation:[%.1ff,0f],NoAI:%s,Tags:[\"fright\"]%s}", id, x, y, z, (int) Math.round((x % 1000) * 16), (int) Math.round(z * 16), rest.contains("farmer") ? 12 : 9, yaw, free ? "0b" : "1b", rest));
     }
 }

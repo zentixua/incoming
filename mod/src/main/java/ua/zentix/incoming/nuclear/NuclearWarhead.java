@@ -186,7 +186,7 @@ public final class NuclearWarhead {
         // creative and spectator: no burns or dose (as with damage)
         if (living instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
         Vec3 eye = living.getEyePosition();
-        double share = seenShare(level, d, living);
+        double share = ua.zentix.incoming.nuclear.fright.Frights.share(level, d, living);
         ServerPlayer attacker = StrikeOwner.online(level, owner);
         if (share > 0) {
             if (living instanceof ServerPlayer player) FlashEyes.flash(level, d, player, attacker);

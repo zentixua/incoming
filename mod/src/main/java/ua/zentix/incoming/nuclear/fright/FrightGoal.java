@@ -31,7 +31,7 @@ import java.util.EnumSet;
  * What a mob with arms does after a nuclear flash it saw: stands and covers its eyes ({@link Fright}), then, a villager or a
  * wandering trader with {@code villagers_take_cover} on, runs to hide in the nearest room ({@link Shelters}) and stays there
  * until the wave has passed and {@link #AFTER} more. Everyone else, and who finds no room, flees as {@link MobPanic} says:
- * its goal waits behind this one. The wave that reaches somebody not sheltered ends the hiding ({@link #blown}).
+ * its goal waits behind this one. Whom the wave throws on the way runs on when up again, if the house still stands ({@link #blown}).
  * <p>
  * While it lasts a villager's brain is in an activity of the mod's own that does nothing ({@link ModActivities#TAKE_COVER}), so
  * work, sleep and gossip wait and nothing else sends it anywhere; the activity returns to the schedule by itself once this
@@ -46,6 +46,8 @@ public final class FrightGoal extends Goal {
     private static final int WAIT = 40, RUN = 600, TRIES = 3;
     /** How long one waits for another at a door, ticks. */
     private static final int GIVE_WAY = 12;
+    /** The least time one the wave threw needs to get up, ticks; as much again by its number. By then the ruins of its house stand as they will. */
+    private static final int DOWN = 20;
     /** Longest wait for a wave. */
     private static final int WAVE_MOST = 6000;
     /** Checked this often: the roof, and whether it was pushed off its cell. */
@@ -63,7 +65,7 @@ public final class FrightGoal extends Goal {
     /** Where it stood when it began to run. */
     @Nullable
     private BlockPos from;
-    private long out, since, waits;
+    private long out, since, waits, up;
     private int tries;
     private float aside;
     private boolean blown;
@@ -91,14 +93,26 @@ public final class FrightGoal extends Goal {
         place = null;
     }
 
+    /** Whether it already reacts to {@code d}. */
+    boolean met(Detonation d) {
+        return this.d != null && this.d.id() == d.id();
+    }
+
+    /** Game time at which it leaves its place. */
+    long runs() {
+        return d == null ? now(mob) : d.gameTime() + (long) Math.ceil(fright.run() * 20);
+    }
+
     private long comeOut(Detonation d) {
         double wave = Math.min(WAVE_MOST, d.arrivalTicks(mob.position().distanceTo(d.burst())));
         return d.gameTime() + (long) wave + AFTER + (long) (AFTER_SPREAD * fright.voice());
     }
 
-    /** The wave caught it in the open or through a window. Under a roof that still stands it stays where it is. */
+    /** The wave caught it in the open or through a window. Who hides under a roof that still stands stays; the others run on after a moment. */
     public void blown() {
         blown = true;
+        up = now(mob) + DOWN + Math.floorMod(mob.getId() * 7, DOWN);
+        if (d != null && beat == Beat.RUN) halt();
     }
 
     /** Whether it hides in a room now (for tests). */
@@ -164,11 +178,9 @@ public final class FrightGoal extends Goal {
 
     private void cover(ServerLevel level, Detonation d, long now) {
         double t = (now - d.gameTime()) / 20.0;
-        if (blown) {
-            end();
-            return;
-        }
         halt();
+        // nobody fights with his arms before his eyes
+        if (mob.getTarget() != null) mob.setTarget(null);
         if (t < fright.start() + fright.hold()) lookAlong(aside);
         else lookAt(d.burst());
         boolean cover = mob instanceof AbstractVillager && IncomingConfig.SERVER.villagersTakeCover.get() && !MobPanic.mine(mob) && !mob.isPassenger();
@@ -179,7 +191,9 @@ public final class FrightGoal extends Goal {
             }
             search.work(level, now);
         }
-        if (t < fright.run() || cover && !search.done() && t < fright.run() + WAIT / 20.0) return;
+        // the wave ends a stare at the ball
+        double run = blown ? Math.min(fright.run(), (up - d.gameTime()) / 20.0) : fright.run();
+        if (t < run || cover && !search.done() && t < run + WAIT / 20.0) return;
         place = cover ? search.take() : null;
         if (place == null) {
             end();
@@ -194,11 +208,23 @@ public final class FrightGoal extends Goal {
     }
 
     private void run(ServerLevel level, long now) {
-        if (blown || now - since > RUN) {
+        assert place != null;
+        if (now - since > RUN) {
             end();
             return;
         }
-        assert place != null;
+        if (blown) {
+            // thrown down by the wave: on its feet again it runs on to the house, if that still stands
+            if (now < up || !mob.onGround()) return;
+            blown = false;
+            if (Shelters.open(level, place.cell())) {
+                end();
+                return;
+            }
+            tries = 0;
+            go(Shelters.path(mob, place.cell()));
+            return;
+        }
         if (mob.blockPosition().distManhattan(place.cell()) <= 1 && mob.getNavigation().isDone()) {
             beat = Beat.HIDE;
             since = now;

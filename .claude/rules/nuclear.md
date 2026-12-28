@@ -92,6 +92,11 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   Sheltered waves do not scare.
 - Villager panic sets `WALK_TARGET`, not `PANIC` (that summons golems); flee goals clear the memory only while it is
   theirs.
+- Before fleeing (`nuclear/fright/`): `Frights` takes the pulse's answer who sees the ball (those near a player at once, `first`), `Fright` is the
+  pure timing server and client share, `FrightGoal` (−2) stands, runs to a room (`Shelters`: vanilla `HIDE` draws random beds and asks the
+  storage every tick) and hides. The brain is in `ModActivities.TAKE_COVER`, renewed every tick: it falls back to the schedule by itself.
+  Sitting low is `Pose.CROUCHING` (synced, not saved). Client: `FrightPose`, `FrightVoices`. A room is what one walks to from a bed or a
+  workplace without a door, under a roof. Batches `nuke_fright.*`; scene: sandbox `fright`.
 - The flee goal (priority −1) overrides sitting, so owned mobs (tamed, leashed, named) are left alone. Enclosed mobs
   report `isDone()` forever: repath at most every `MIN_REPATH`, doubling (GameTest `nuke_panic`).
 - Flee position is `MobPanic.place`, not `DefaultRandomPos` (its picks read as enclosure). Airborne mobs wait for

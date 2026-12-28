@@ -100,6 +100,10 @@ cancels the location shift (x k·2¹⁶, z k·2¹⁰ in `Long.hashCode(BlockPos.
 time 6000 (`Wind.at`; the world clock is rewound, so earlier block ticks wait longer: `clear` removes them). Trail noise
 and debris sampling still differ.
 
+## Mobs under a flash: `fright <village|one|kinds|poses> <kt> [m] [site]`
+A real burst `m` north (default 2500) of a plains village with villagers in its streets, one villager before a house, one of each kind, or four
+that stand still (front, side, back) for the pose. The second 0 is the flash. A new site number each time: the ruins stay.
+
 ## Flash fixture: `nuke <kt> camera open|sealed|window|torch`
 An isolated client flash fixture with a detonation-relative clock and visible HUD. 1000 kt: 4550 m, HOB 2400 m; other
 yields 1400 m, HOB 240·∛Y; wave scale 0.35. The sealed/torch chamber is below ground, the window room at ground. It

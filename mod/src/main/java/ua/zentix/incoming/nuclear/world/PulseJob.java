@@ -62,7 +62,7 @@ final class PulseJob {
             double r = p.distanceToSqr(d.burst());
             if (r > range * range && r <= eyes * eyes) in.add(p);
         }
-        in.sort(ua.zentix.incoming.nuclear.fright.Frights.order(level, d, in));
+        ua.zentix.incoming.nuclear.fright.Frights.first(level, d, in);
         return in;
     }
 
