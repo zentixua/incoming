@@ -159,14 +159,18 @@ public final class Mushroom {
 
     /** presentation: what the skin of a young cap leaves of the light, soot and burnt soil among its brown gas: on film of Grable rust brown beside the fire, all but black at 8 s. */
     private static final float[] BURNT = {.3f, .21f, .165f};
+    /** presentation: and once its fire is out, from ASHES to ASHEN of the roll-up: smoke, dark and grey, no longer brown (by film of Fizeau at 16 and 20 s, the cap's sunlit side 76 90 117 and 79 88 109 of 255; with {@link #BURNT} till then ours
+     * was 80 78 87 and 101 93 95). What hangs under the cap stays the soil's, redder ({@code march.csh}, {@code UNDER}). */
+    private static final float[] ASH = {.29f, .29f, .32f};
+    private static final double ASHES = .6, ASHEN = 1.1;
     /** presentation: and what a grown cap's, the soot spread thin among its dust: grey, darker than the sunlit soil at its foot and less yellow (est., by film of Fizeau at 21 to 30 s, beside the dust in the same frame). */
     private static final float[] SLATE = {.66f, .72f, .78f};
 
     /**
-     * How far its smoke stands out, of the law's cap, and how far its skin is burnt: narrower, a lump that stood out through it was a pale spot on the brown face; and from when to when it turns pale, of the roll-up: on film of Fizeau (11 kt) it is dark slate brown to 14 s, its
+     * How far its smoke stands out, of the law's cap, and how far its skin is burnt: narrower, a lump that stood out through it was a pale spot on the brown face; and from when to when it turns pale, of the roll-up: on film of Fizeau (11 kt) it is dark to 14 s, its
      * sunlit side twice as light as the shaded one at 21 s and as light as the soil's dust at 24. By PALE it has the grey of {@link #SLATE}, by CLEARS its own dust's.
      */
-    private static final double OUTER = 1.3, BURNS = 1.6, TURNS = 1, PALE = 2.8, CLEARS = 8;
+    private static final double OUTER = 1.3, BURNS = 1.6, TURNS = 1.3, PALE = 2.8, CLEARS = 8;
 
     /**
      * The skin of the cloud while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: cap, bell and stem, whole until it has rolled up, then slowly gone; {@code s} null: the cloud has dispersed.
@@ -174,8 +178,8 @@ public final class Mushroom {
      */
     public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap, boolean water) {
         if (s == null) return new float[8];
-        double rolled = s.t() / MushroomModel.rollUpSeconds(kt, surface), pale = MushroomModel.smooth(TURNS, PALE, rolled); float[] skin = {(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (BURNS * cap.radius()), 1, 1, 1, (float) (1 - MushroomModel.smooth(PALE, CLEARS, rolled))};
-        if (!water) for (int c = 0; c < 3; c++) skin[4 + c] = (float) (BURNT[c] + (SLATE[c] - BURNT[c]) * pale);
+        double rolled = s.t() / MushroomModel.rollUpSeconds(kt, surface), ash = MushroomModel.smooth(ASHES, ASHEN, rolled), pale = MushroomModel.smooth(TURNS, PALE, rolled); float[] skin = {(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (BURNS * cap.radius()), 1, 1, 1, (float) (1 - MushroomModel.smooth(PALE, CLEARS, rolled))};
+        if (!water) for (int c = 0; c < 3; c++) skin[4 + c] = (float) (BURNT[c] + (ASH[c] - BURNT[c]) * ash + (SLATE[c] - ASH[c]) * pale);
         return skin;
     }
 
@@ -338,7 +342,7 @@ public final class Mushroom {
      * as wide as they, brown spots broke out beside a white ball in two frames, and by the cap a scrap left behind was a black lump. */
     private static final double BELL = .5, BELL_GATHERS = 1.2;
 
-    /** Its gas reaches up towards the cap by this share of its half height more: the neck between them is of the same gas while they part (est., by film: .8 of the bell across). */
+    /** Its gas reaches up towards the cap by this share of its half height more: the neck between them is of the same gas (est., by film: .8 of the bell across). */
     private static final double NECK = .4;
 
     /** The bell while the ball rolls up, by the same measures (est., by film of Fizeau, 11 kt on a tower, at 3-9 s): the lower part of the ball, that stays behind as its upper one goes up. As wide as the cap to be seen, and its gas mixes in, so wider here. It is there from so many seconds on. */
@@ -362,7 +366,7 @@ public final class Mushroom {
         List<Emitter.Key> first = new ArrayList<>(), keys = new ArrayList<>();
         for (int i = 0; i <= 12; i++) { double f = i / 12., t = from + f * (till - from); Shape at = bell.apply(t); first.add(new Emitter.Key(t, f, new Shape(at.kind(), at.x(), at.y() + NECK * at.height(), at.z(), 0, 0, 0, .8 * at.radius(), 0, (.8 + NECK) * at.height()))); }
         for (int i = 0; i <= KEYS; i++) { double t = Math.max(r.age[i], till); if (t > r.age[i] && (i == KEYS || r.age[i + 1] <= till)) continue; Shape at = bell.apply(t);
-            keys.add(new Emitter.Key(t, i == KEYS ? 1 : Math.min(1, (t - till) / over), new Shape(at.kind(), at.x(), at.y(), at.z(), 0, 0, 0, .8 * at.radius(), 0, .8 * at.height()))); }
+            keys.add(new Emitter.Key(t, i == KEYS ? 1 : Math.min(1, (t - till) / over), new Shape(at.kind(), at.x(), at.y() + NECK * at.height(), at.z(), 0, 0, 0, .8 * at.radius(), 0, (.8 + NECK) * at.height()))); }
         double heat = WARM * r.scale * r.pace * r.pace * 4 / 3. * Math.PI * then.radius() * then.radius() * then.height();
         return List.of(new Emitter(new Amounts(0, FIRST * area, 0, 0, 0, heat, 0, 0, 0, 0, 0), first, NITROGEN, .5, 46), new Emitter(Amounts.matter(0, (1 - FIRST) * area, 0, 0), keys, NITROGEN, 0, 45));
     }
@@ -480,13 +484,13 @@ public final class Mushroom {
     }
 
     /**
-     * Heaps of the bank of dust round the foot, how far out they stand, of the ball's radius, and how high the outermost are, of those at the foot (est., by film of Grable: a wall 230 m high at 12 s, and of Fizeau:
+     * Heaps of the bank of dust round the foot, how far out they stand, of the ball's radius, and how high the outermost are, of those at the foot, and all of them, of their width (est., by film of Grable: a wall 230 m high at 12 s, and of Fizeau:
      * lower outwards). So many that each stands against the next: fewer and farther out, one stood alone over the wave's dust as a bush.
      */
     private static final int HEAPS = 34;
-    private static final double FAR = 2.8, OUTWARDS = .3;
+    private static final double FAR = 2.2, OUTWARDS = .3, SQUAT = .45;
     /** Optical depth through a heap; its lift for each cubic metre, m/s² (est.: carries it up its own height in ten seconds). */
-    private static final double THICK = 12, TEPID = .5;
+    private static final double THICK = 12, TEPID = .1;
     /** A heap grows out of the ground in so long, s, from so much of its height. Given whole within two seconds they stood as clouds hundreds of metres high about the ball, and hid it. */
     private static final double SWELLS = 9, FLAT_AT_FIRST = .1;
 
@@ -500,7 +504,7 @@ public final class Mushroom {
             double turn = n * 2.39996 + .5 * random.nextDouble(), out = Math.sqrt((n + .5) / HEAPS), away = rf * (.4 + (FAR - .4) * out), tall = 1 - (1 - OUTWARDS) * out, wide = rf * (.3 + .2 * random.nextDouble()), at = (1 + away / 500) / r.pace, m = r.scale, area = near * THICK * Math.PI * wide * wide * m * m;
             List<Emitter.Key> keys = new ArrayList<>();
             for (int i = 0; i <= 6; i++) {
-                double grown = i / 6., high = tall * (FLAT_AT_FIRST + (1 - FLAT_AT_FIRST) * grown);
+                double grown = i / 6., high = SQUAT * tall * (FLAT_AT_FIRST + (1 - FLAT_AT_FIRST) * grown);
                 keys.add(new Emitter.Key(at + SWELLS * grown / r.pace, grown, new Shape(Shape.Kind.BALL, away * Math.cos(turn) * m, .65 * wide * high * m, away * Math.sin(turn) * m, 0, 0, 0, wide * m, 0, wide * high * m)));
             }
             double lift = TEPID * tall * tall * 4 / 3. * Math.PI * wide * wide * wide * Math.pow(m, 4) * r.pace * r.pace;

@@ -29,7 +29,7 @@ const float UNEVEN = .4, BULGES = .2;
 // DRAWS: a cloud that rises takes in air from behind (Turner 1957): under it the air goes to its axis at this share of the speed it rises at, and along the axis up into it, UP times as fast. What smoke it lost goes back with it;
 // without that it stayed under the edge as a cone that filled neck and stem. What is drawn in must go up: left to find its own way half of it went down, and dust lay round the foot as a hill. None of it by the ground
 // (est., by film of Fizeau at 12 to 24 s).
-const float DRAWS = .8, UP = 1.5;
+const float DRAWS = .8, UP = 2.5;
 float lobe(vec3 n, float turn) {
     float best = -1., second = -1., strong = 1.;
     for (int k = 0; k < LOBES; k++) {
@@ -41,7 +41,7 @@ float lobe(vec3 n, float turn) {
 vec4 roll(vec3 x, int i) {
     vec4 at = ROLL[i], to = ROLL[i + 1]; if (to.y <= 0.) return vec4(0); vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q), out_ = 0.; if (PARTS[i / 2] > 0. && r > .01 && r < 4. * (1. + LOBED * (1. + UNEVEN)) * (1. + LOBED * (1. + UNEVEN))) { out_ = PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); q /= 1. + LOBED * out_; r = dot(q, q); } if (r >= 4.) return vec4(0); vec3 v;
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
-    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); if (n.y < 0.) { float w = length(q.xz); v.xz -= q.xz / max(w, .05) * DRAWS * smoothstep(.2, 1.4, (x.y - WIND.y) / at.w) * smoothstep(0., .5, -n.y) * smoothstep(.1, .4, w); v.y += UP * DRAWS * exp(-4. * w * w) * smoothstep(.2, 1.4, (x.y - WIND.y) / at.w) * smoothstep(0., .5, -n.y); } }
+    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); if (n.y < 0.) { float w = length(q.xz); v.xz -= q.xz / max(w, .05) * DRAWS * smoothstep(.6, 1.8, (x.y - WIND.y) / at.w) * smoothstep(0., .5, -n.y) * smoothstep(.25, .65, w); v.y += UP * DRAWS * exp(-4. * w * w) * smoothstep(.6, 1.8, (x.y - WIND.y) / at.w) * smoothstep(0., .5, -n.y); } }
     if (r > .01) { float off = sqrt(r) - 1.; v += q / sqrt(r) * BULGES * out_ * smoothstep(-.8, -.1, q.y / sqrt(r)) * exp(-8. * off * off); }
     v.xz *= at.w / to.w * egg;
     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
