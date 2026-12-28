@@ -15,7 +15,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.blast.mixin.CalculatorAccessor;
 
 /**
  * What the rays of one explosion of the game have learnt of the world. The game asks the same few hundred places some twenty thousand times; an
@@ -100,7 +99,7 @@ public final class Rays {
     }
 
     private static boolean pure(ExplosionDamageCalculator c) {
-        return games(c.getClass()) && (!(c instanceof EntityBasedExplosionDamageCalculator) || GAMES.get(((CalculatorAccessor) c).zentix$source().getClass()));
+        return games(c.getClass()) && (!(c instanceof EntityBasedExplosionDamageCalculator its) || GAMES.get(its.source.getClass()));
     }
 
     /** Counted anew each time: to remember the place itself is a write the collector has to be told of, dearer than the count. -1: too far. */

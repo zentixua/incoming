@@ -12,6 +12,7 @@ import net.caffeinemc.mods.sodium.client.render.chunk.compile.estimation.UploadR
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkBuilder;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkJobResult;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.tasks.ChunkBuilderMeshingTask;
+import net.caffeinemc.mods.sodium.client.render.chunk.data.BuiltSectionInfo;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
 import net.caffeinemc.mods.sodium.client.world.cloned.ChunkRenderContext;
 import net.caffeinemc.mods.sodium.client.world.cloned.ClonedChunkSectionCache;
@@ -53,7 +54,8 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void incoming$begin(CallbackInfo ci) {
-        RuinsAhead.builder(this);
+        // a section built ahead is shown with the block entities of its moment, set through the accessor: without it nothing is built ahead
+        if (BuiltSectionInfoAccess.class.isAssignableFrom(BuiltSectionInfo.class)) RuinsAhead.builder(this);
     }
 
     @Inject(method = "destroy", at = @At("HEAD"))

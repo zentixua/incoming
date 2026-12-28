@@ -25,7 +25,7 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
   group and goes into the nested engine of the scenario jar.
 - Incoming takes the libraries as class folders (`libraries` in `build.gradle`), so hot swap and the sandbox see their changes.
 - GameTests of the libraries and of the two mods run by hand, by whoever changes them, and before a release (`release.yml`).
-- Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes; `-PwithSable` adds Sable, else the tests of craft pass over), `runPartsClient`;
+- Runs without Incoming, on `mod/effects/src/lab`: `./gradlew runPartsTest` (dedicated server with GameTests: also catches server code that touches client classes; `-PwithSable` adds Sable, else the tests of craft pass over; `-PwithLithium` adds Lithium), `runPartsClient`;
   Look loop of every part: the live sandbox, `lab <scene>` (skill `sandbox`).
   Without Incoming, to see that a part lives alone: `tools/parts_shots.sh <scene> [seconds,…]` plays a `LabScene` in a flat world and photographs it (a part adds its scenes to `LabScene.ALL`). A run has a name of its own: an unqualified task runs in every project that has it.
 - What the parts cost together: Incoming's dev client (`tools/dev_client.sh probe`), with the parts as a player has them.
@@ -45,4 +45,5 @@ Who does what, imports, shared types and calls: `docs/design/modules.md`. The en
   mod that carries the same package (Velthoric) would stop the start. Only `destruction/jolt` may name its classes.
 - The jar is open to whoever checks it, a store or a player: `META-INF/CONTENTS.txt` tells its binaries, files it writes and reflection, and `open_contents` (`tools/release_checks.py`, run by `clean_install.py`) holds the jar to it. No packed archives, no `defineClass`, no
   closed field of the game by reflection (an access transformer line with its reason instead). A new binary, file or optional mod read by reflection gets its line there in the same PR.
+- Our mixins are not required: what another class has only through one of them is asked for with `instanceof`, never cast (`MixinBorrowTest`); a closed field of the game is opened by the access transformer, not by an accessor.
 - World state of the base lives in level attachments and objects tied to the level, never statics. `ua.zentix.base.inside` is nobody's to import: parts use `api`.

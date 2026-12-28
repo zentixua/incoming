@@ -15,7 +15,8 @@ import ua.zentix.blast.run.Sight;
 abstract class CalculatorMixin {
     @WrapOperation(method = "getEntityDamageAmount", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Explosion;getSeenPercent(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/Entity;)F"))
     private float zentix$share(Vec3 at, Entity body, Operation<Float> count, Explosion x) {
-        Sight s = ((Sight.Seeing) x).zentix$sight();
+        // without ExplosionMixin (this file of mixins is not required) the game counts for itself
+        Sight s = x instanceof Sight.Seeing seen ? seen.zentix$sight() : null;
         return s == null ? count.call(at, body) : s.share(at, body, count);
     }
 }
