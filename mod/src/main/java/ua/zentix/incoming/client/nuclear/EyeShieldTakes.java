@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The motion of an arm raised against a flash, played from motion capture at its own speed: real people, 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, CC BY 4.0,
+ * The motion of an arm raised against a flash. The raising and the living hold are played from motion capture at its own speed: real people, 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, CC BY 4.0,
  * changed: {@code assets/incoming/motion/credits.txt}), baked by {@code tools/bake_flash_arm.py}. Without Minecraft.
  */
 final class EyeShieldTakes {
@@ -17,16 +17,19 @@ final class EyeShieldTakes {
      * sway, m; the free arm. */
     static final int ELBOW = 0, TIP = 3, THUMB = 6, BOW = 9, ASIDE = 10, TILT = 11, LEAN = 12, RAISED = 13, SWAY = 14, SWING = 17, SPREAD = 18, CHANNELS = 19;
     private static final int FPS = 30;
-    /** Where in the second recorded part the wrist leaves the face, s. */
-    private static final double LEFT = 1.82;
     /** The arm is as good as up, {@link #UP}, so long after the flash, s: some actors take twice as long as others, and a reflex has only a second. */
     private static final double AT_FACE = .47;
     private static final float UP = .84f;
-    /** From the held pose of the first part to that of the second, s. */
-    private static final double JOIN = .7;
+    /**
+     * The way down, share of it at even instants, measured on a person who lets a hand sink from before the eyes once the light can be borne: it creeps, goes evenly with a real
+     * hand's small unevenness, dies out. A lowering of a shield, which the recordings have, is over in .3 s.
+     */
+    private static final double[] SINKS = {0, .02, .06, .11, .18, .28, .40, .50, .60, .70, .83, .94, .985, 1};
+    /** The hand is a visor before it sinks: so much of the movement, 0..1, it only lifts and opens outward, and the ball comes out from under it. */
+    private static final double VISOR = .42;
 
     /** One recording. {@code left}: of the left arm. */
-    record Take(boolean left, float[][] up, float[][] down, double met) {
+    record Take(boolean left, float[][] up, double met) {
         /** How the thumb's way differs from that of the hold: the hand's own roll. */
         void roll(float[] pose, boolean mirrored, float[] out) {
             for (int i = 0; i < 3; i++) {
@@ -37,16 +40,33 @@ final class EyeShieldTakes {
         }
 
         /**
-         * The take {@code t} s after the flash, let go at {@code letGo} s.
+         * The take {@code t} s after the flash.
          *
+         * @param down     how far it is on the way down, 0..1
          * @param mirrored for the other arm
          */
-        float[] at(double t, double letGo, boolean mirrored) {
-            double join = Math.min(JOIN, .45 * letGo), on = EyeShield.smooth((t - (letGo - .05 - join)) / join);
-            float[] a = frame(up, met + t - AT_FACE), b = frame(down, LEFT + t - letGo);
-            for (int i = 0; i < CHANNELS; i++) a[i] += (float) ((b[i] - a[i]) * on);
+        float[] at(double t, double down, boolean mirrored) {
+            float[] a = frame(up, met + t - AT_FACE);
+            lower(a, down, left ? -1 : 1);
             if (mirrored) for (int i : new int[]{ELBOW, TIP, THUMB, ASIDE, TILT, SWAY}) a[i] = -a[i];
             return a;
+        }
+
+        /** The way out over the held pose, {@code u} 0..1: the face comes up under the hand, the forearm opens to its own side about the elbow, then all of it sinks. */
+        private static void lower(float[] a, double u, float side) {
+            if (u <= 0) return;
+            float lift = (float) EyeShield.smooth(u / .5), aside = (float) EyeShield.smooth((u - .06) / .72), down = (float) sunk((u - VISOR) / (1 - VISOR));
+            a[TIP] += side * .64f * aside;
+            a[TIP + 1] += .10f * lift - 1.40f * down;
+            // forward too: held out, not past the eye
+            a[TIP + 2] += (-.78f - a[TIP + 2]) * lift;
+            a[ELBOW + 2] += (-.66f - a[ELBOW + 2]) * lift;
+            a[ELBOW] += side * .10f * aside;
+            a[ELBOW + 1] += .04f * lift - .85f * down;
+            a[BOW] *= 1 - .8f * (float) EyeShield.smooth(u / .7);
+            a[LEAN] *= 1 - (float) EyeShield.smooth(u / .9);
+            // the body has no visor to open: its arm uses that time for the way
+            a[RAISED] *= 1 - .5f * down - .5f * (float) EyeShield.smooth((u - .2) / .8);
         }
 
         private static float[] frame(float[][] part, double t) {
@@ -57,6 +77,15 @@ final class EyeShieldTakes {
             for (int c = 0; c < CHANNELS; c++) out[c] = part[i][c] + (part[i + 1][c] - part[i][c]) * k;
             return out;
         }
+    }
+
+    /** Of the way down, {@code v} 0..1. */
+    static double sunk(double v) {
+        double at = Math.clamp(v, 0, 1) * (SINKS.length - 1);
+        int i = Math.min((int) at, SINKS.length - 2);
+        double k = at - i, a = SINKS[i], b = SINKS[i + 1], before = i == 0 ? a : SINKS[i - 1], after = i + 2 == SINKS.length ? b : SINKS[i + 2];
+        // through the measured points without a corner
+        return a + k * (.5 * (b - before) + k * (before - 2.5 * a + 2 * b - .5 * after + k * (1.5 * (a - b) + .5 * (after - before))));
     }
 
     private static List<Take> right, left;
@@ -78,11 +107,11 @@ final class EyeShieldTakes {
             if (in.readUnsignedByte() != CHANNELS) throw new IOException("flash_arm.bin is of another version");
             for (int i = 0; i < takes; i++) {
                 boolean isLeft = in.readBoolean();
-                float[][] up = new float[in.readUnsignedShort()][CHANNELS], down = new float[in.readUnsignedShort()][CHANNELS];
-                for (float[][] part : List.of(up, down)) for (float[] row : part) for (int c = 0; c < CHANNELS; c++) row[c] = in.readShort() / 4096f;
+                float[][] up = new float[in.readUnsignedShort()][CHANNELS];
+                for (float[] row : up) for (int c = 0; c < CHANNELS; c++) row[c] = in.readShort() / 4096f;
                 int met = 0;
                 while (met < up.length - 1 && up[met][RAISED] < UP) met++;
-                (isLeft ? l : r).add(new Take(isLeft, up, down, met / (double) FPS));
+                (isLeft ? l : r).add(new Take(isLeft, up, met / (double) FPS));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);

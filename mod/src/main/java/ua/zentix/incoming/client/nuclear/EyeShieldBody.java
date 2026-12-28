@@ -39,7 +39,7 @@ final class EyeShieldBody {
     static void apply(Pose p, float[] c, float much, int side, float room) {
         float lift = Math.clamp(c[EyeShieldTakes.RAISED], 0, 1.1f) * much, up = Math.min(1, lift);
         // up first, then across: past the face, not through it
-        float cover = lift * (float) EyeShield.smooth((lift - 0.62f) / 0.33f);
+        float cover = lift * (float) EyeShield.smooth((lift - 0.55f) / 0.40f);
         // the head as the actor's: bowed, turned aside and tilted, not to the feet for one who looked down already
         p.headPitch = p.headPitch * (1 - 0.88f * up) + BOW * c[EyeShieldTakes.BOW] * (0.12f * up + 0.88f * Math.min(1, cover));
         p.headYaw = clamp(p.headYaw, lerp(up, 1.6f, 0.1f)) - (side * TURN + 0.3f * c[EyeShieldTakes.ASIDE]) * cover;
@@ -55,7 +55,8 @@ final class EyeShieldBody {
         // the arm stays on its shoulder, which only turns a little in and forward, as in the game's own poses; from there it goes up and across, and the head bowed and turned into it
         // brings the eyes behind the hand. The numbers are found by search against the head's box and a helmet's
         arm.x -= side * IN * cover;
-        arm.z -= FORWARD * cover;
+        // less where the torso does not lean with it
+        arm.z -= FORWARD * (0.3f + 0.7f * room) * cover;
         Vector3f across = head(p, 0, -4, -4).add(-side * ACROSS - 0.25f * clamp(swayX, 2) - arm.x, OVER - 0.2f * clamp(swayY, 2) - arm.y, -AHEAD - arm.z).normalize();
         // open: before the chest under the chin, the eyes over it; never straight ahead, which is a salute
         Vector3f to = new Vector3f(-side * 0.60f, 0.36f, -0.71f).lerp(across, k).normalize();

@@ -57,12 +57,12 @@ class EyeShieldBodyTest {
         }
     }
 
-    /** At full cover the forearm crosses before the eyes; the head is bowed, the body leans. */
+    /** At full cover the hand's end is before the middle between the eyes; the head is bowed, the body leans. */
     @Test
-    void theForearmLiesAcrossTheEyes() {
+    void theHandIsBeforeTheMiddleOfTheEyes() {
         for (int side : new int[]{1, -1}) for (var take : EyeShieldTest.takes()) {
             EyeShieldBody.Pose p = standing(0, 0, 0, side);
-            EyeShieldBody.apply(p, take.at(2.5, 4, take.left() != side > 0), 1, side, 1);
+            EyeShieldBody.apply(p, take.at(2.5, 0, take.left() != side > 0), 1, side, 1);
             double bow = Math.toDegrees(p.headPitch);
             assertTrue(bow >= 24 && bow <= 50, "bowed by " + bow);
             assertTrue(p.bodyPitch > 0.2, "leans");
@@ -83,24 +83,32 @@ class EyeShieldBodyTest {
     /** The sleeve is on the torso at every moment: no daylight between them from any side, for either width of the arm. */
     @Test
     void theArmStaysOnItsShoulder() {
-        for (int side : new int[]{1, -1}) for (var take : EyeShieldTest.takes()) for (int width : new int[]{3, 4}) for (double t = 0; t < 7.5; t += 0.05) {
+        for (int side : new int[]{1, -1}) for (var take : EyeShieldTest.takes()) for (int width : new int[]{3, 4}) for (boolean sneaking : new boolean[]{false, true}) for (double t = 0; t < 7.5; t += 0.05) {
             EyeShieldBody.Pose p = standing(0, 0, 0.3, side);
+            // as HumanoidModel poses one who sneaks
+            if (sneaking) {
+                p.bodyPitch = 0.5f;
+                p.bodyY = 3.2f;
+                p.headY = 4.2f;
+                p.arm.y = p.other.y = 5.2f;
+                p.arm.pitch += 0.4f;
+            }
             EyeShieldTest.Now a = EyeShieldTest.at(take, t, 13, 15, 1, ua.zentix.incoming.Atmosphere.Length.LONG, take.left() != side > 0);
-            EyeShieldBody.apply(p, a.pose(), a.much(), side, 1);
+            EyeShieldBody.apply(p, a.pose(), a.much(), side, sneaking ? 0.35f : 1);
             Matrix4f arm = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll), torso = place(0, p.bodyY, p.bodyZ, p.bodyPitch, 0, 0).invert();
             int on = 0;
             for (float y = -2; y <= 2; y += 0.5f) for (float x = -1; x <= width - 1; x += 0.5f) for (float z = -2; z <= 2; z += 0.5f) {
                 Vector3f v = torso.transformPosition(arm.transformPosition(new Vector3f(x * side, y, z)));
                 if (Math.abs(v.x) <= 4.1 && v.y >= -0.1 && v.y <= 12 && Math.abs(v.z) <= 2.1) on++;
             }
-            assertTrue(on >= 25, "side " + side + ", width " + width + " at " + t + " s: only " + on + " points of the sleeve on the torso");
+            assertTrue(on >= 25, "side " + side + ", width " + width + (sneaking ? ", sneaking" : "") + " at " + t + " s: only " + on + " points of the sleeve on the torso");
         }
     }
 
     @Test
     void anArmThatIsDownChangesNothing() {
         EyeShieldBody.Pose p = standing(20, 10, 0.4, 1);
-        EyeShieldBody.apply(p, EyeShieldTakes.of(true).getFirst().at(2, 4, false), 0, 1, 1);
+        EyeShieldBody.apply(p, EyeShieldTakes.of(true).getFirst().at(2, 0, false), 0, 1, 1);
         EyeShieldBody.Pose q = standing(20, 10, 0.4, 1);
         assertEquals(q.headPitch, p.headPitch, 1e-6);
         assertEquals(q.headYaw, p.headYaw, 1e-6);

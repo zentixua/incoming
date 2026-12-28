@@ -2,8 +2,8 @@
 """Bakes the motion of an arm raised against a nuclear flash from motion capture into one small resource of the mod.
 
 Source: 100STYLE (Ian Mason, Sebastian Starke, Taku Komura; https://doi.org/10.5281/zenodo.8127870, CC BY 4.0), styles ShieldedRight and ShieldedLeft, cut
-into <take>_raise.bvh (from 1 s before the wrist reaches the face to 6 s after) and <take>_lower.bvh (the last 2 s of the hold and the way down): branch
-claude/project-thread-8pt1sw, docs/mocap-trial.
+into <take>_raise.bvh (from 1 s before the wrist reaches the face to 6 s after): branch claude/project-thread-8pt1sw, docs/mocap-trial. The way down is not taken: the
+actor lowers a shield at once, and nobody does so before a light (EyeShieldTakes).
 
     uv run --with numpy tools/bake_flash_arm.py <folder of the cut takes> mod/src/main/resources/assets/incoming/motion/flash_arm.bin
 
@@ -74,7 +74,7 @@ def unit(v):
 
 
 def segment(path, side, held):
-    """Channels of one segment; {@code held}: its frames where the arm is before the face."""
+    """Channels of a recording; {@code held}: its frames where the arm is before the face."""
     names, at, turn, dt = load(path)
     of = names.index
     other = "Left" if side == "Right" else "Right"
@@ -123,13 +123,11 @@ def main():
         f.write(struct.pack(">BB", len(RIGHT) + len(LEFT), 19))
         for name in RIGHT + LEFT:
             side = "Right" if "Right" in name else "Left"
-            up, down = segment(f"{folder}/{name}_raise.bvh", side, slice(120, 360)), segment(f"{folder}/{name}_lower.bvh", side, slice(20, 110))
-            f.write(struct.pack(">?HH", side == "Left", len(up), len(down)))
-            for rows in (up, down):
-                f.write(np.clip(np.round(rows * 4096), -32767, 32767).astype(">i2").tobytes())
+            up = segment(f"{folder}/{name}_raise.bvh", side, slice(120, 360))
+            f.write(struct.pack(">?H", side == "Left", len(up)))
+            f.write(np.clip(np.round(up * 4096), -32767, 32767).astype(">i2").tobytes())
             m = up[60:].mean(0)
-            print(name, "elbow", m[:3].round(2), "tip", m[3:6].round(2), "bow aside tilt lean", np.degrees(m[9:13]).round(0), "raised at .5 .8 1 1.3 s", up[[15, 24, 30, 39], 13].round(2),
-                  "down", down[[58, 62, 66, 72], 13].round(2), "free", np.degrees(m[17:]).round(0))
+            print(name, "elbow", m[:3].round(2), "tip", m[3:6].round(2), "bow aside tilt lean", np.degrees(m[9:13]).round(0), "raised at .5 .8 1 1.3 s", up[[15, 24, 30, 39], 13].round(2), "free", np.degrees(m[17:]).round(0))
 
 
 main()

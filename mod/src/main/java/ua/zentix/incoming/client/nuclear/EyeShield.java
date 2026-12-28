@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.nuclear;
 
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import ua.zentix.incoming.client.nuclear.moment.SceneClock;
 
 /**
  * Who shields the eyes from a nuclear flash and how strongly, without Minecraft; when the arm is up says the scene's clock ({@code SceneClock}), how it moves the motion
@@ -26,12 +25,9 @@ final class EyeShield {
     /** Of so many movements one is made with the other arm, if its hand is empty. */
     static final int RARELY = 6;
 
-    /** How much of the capture there is {@code t} s after the flash: it begins and ends with the actor's arms spread, so the first and the last of the way are blended with where the
-     * arm really is. */
-    static double captured(double t, double letGo) {
-        // no scene any more (its wave went by): the arm is down
-        if (Double.isNaN(letGo)) return 0;
-        return smooth((t - 0.10) / 0.30) * (1 - smooth((t - letGo - 0.15) / 0.45));
+    /** How much of the capture there is {@code t} s after the flash: it begins with the actor's arms spread, so the first of the way is blended with where the arm really is. */
+    static double captured(double t, double gone) {
+        return smooth((t - 0.10) / 0.30) * (1 - smooth((t - gone) / 0.25));
     }
 
     /** Where the arm is when it is not up, for a right one: under the picture. */
@@ -45,11 +41,6 @@ final class EyeShield {
             ends[i].mul(left ? -1 : 1, 1, 1).lerp(after.transform(new Vector3f(pose[c], pose[c + 1], pose[c + 2])), much);
         }
         return ends;
-    }
-
-    /** Whether the movement that began {@code t} s ago is over, so that a new flash gets its own; {@code letGo} NaN: there is no scene any more. */
-    static boolean over(double t, double letGo) {
-        return !(t <= letGo + SceneClock.SINKS);
     }
 
     /**

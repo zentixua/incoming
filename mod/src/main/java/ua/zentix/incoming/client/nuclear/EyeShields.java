@@ -16,13 +16,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.InputEvent;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import ua.zentix.incoming.Atmosphere.Length;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.cam.ProjectileCamera;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.nuclear.moment.SceneClock;
-import ua.zentix.incoming.client.nuclear.moment.Weights;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
@@ -86,7 +86,7 @@ public final class EyeShields {
     }
 
     /** What a player's arm does in this frame: the capture's channels ({@link EyeShieldTakes}) for that arm, and how much of them. */
-    record Raised(HumanoidArm side, float[] pose, Vector3f roll, float much) {
+    record Raised(HumanoidArm side, float[] pose, Vector3f roll, float much, float hides) {
         /** How far it is up, 0..1. */
         float up() { return Math.clamp(pose[EyeShieldTakes.RAISED] * much, 0, 1); }
     }
@@ -139,7 +139,8 @@ public final class EyeShields {
         double strength = EyeShield.strength(light.peakLight(), NukeLight.dayShare(FarView.ambient(level, 0)), angle, light.seen());
         if (strength <= 0) return;
         // the arm of an earlier flash is down again: this one has its own
-        if (!s.taken.isEmpty() && EyeShield.over(s.first.ticks(0) / 20, weights(p, s, 0).letGo())) {
+        EyeShieldPlan plan = plan(p, s, 0);
+        if (plan != null && plan.over()) {
             s.taken.clear();
             s.cutAt = Double.NaN;
         }
@@ -217,7 +218,7 @@ public final class EyeShields {
         LocalPlayer p = Minecraft.getInstance().player;
         if (none() || p == null || !own(p)) return 0;
         Raised r = of(p);
-        return r == null ? 0 : r.up();
+        return r == null ? 0 : r.hides();
     }
 
     /** Nobody's arm is up: the way out for every frame without a flash. */
@@ -234,17 +235,14 @@ public final class EyeShields {
         double body = now() * 20;
         double left = s.left(body), age = s.first.ticks(world) / 20;
         if (left <= 0) return null;
-        Weights w = weights(p, s, world);
-        float much = (float) (w.armHeld() * left * EyeShield.captured(age, w.letGo()));
+        EyeShieldPlan plan = plan(p, s, world);
+        if (plan == null) return null;
+        float much = (float) (plan.much() * left);
         if (!(much > 1e-3)) return null;
         boolean mirrored = s.take.left() != (s.arm == HumanoidArm.LEFT);
-        float[] pose = s.take.at(age, w.letGo(), mirrored), roll = new float[3];
+        float[] pose = s.take.at(age, plan.down(), mirrored), roll = new float[3];
         s.take.roll(pose, mirrored, roll);
-        return new Raised(s.arm, pose, new Vector3f(roll), much);
-    }
-
-    private static Weights weights(AbstractClientPlayer p, Shield s, float partial) {
-        return own(p) ? NukeMoment.weights() : theirs(p, s, partial);
+        return new Raised(s.arm, pose, new Vector3f(roll), much, Math.min(plan.hides(), much));
     }
 
     /** The eyes this picture is seen by: the scene's own weights hold for them. */
@@ -253,14 +251,26 @@ public final class EyeShields {
         return mc.getCameraEntity() == p && mc.options.getCameraType().isFirstPerson();
     }
 
-    /** The same clock for a body somebody looks at: from where it stands. */
-    private static Weights theirs(AbstractClientPlayer p, Shield s, float partial) {
-        List<SceneClock.Flash> flashes = new ArrayList<>(s.taken.size());
-        for (Taken t : s.taken) {
-            var d = t.of.d;
-            flashes.add(new SceneClock.Flash(t.of.ticks(partial) / 20, d.arrivalTicks(p.getEyePosition(partial).distanceTo(d.burst())) / 20,
-                    MushroomModel.rollUpSeconds(d.yieldKt(), d.surface()) * d.scale(), t.strength));
+    /** The movement by the scene's clock: before the player's own eyes with what they have felt, for a body somebody looks at from where it stands. */
+    @Nullable
+    private static EyeShieldPlan plan(AbstractClientPlayer p, Shield s, float partial) {
+        if (s.taken.isEmpty()) return null;
+        boolean own = own(p);
+        List<SceneClock.Flash> mine = new ArrayList<>(s.taken.size()), all = new ArrayList<>();
+        for (Taken t : s.taken) mine.add(flash(p, t.of, t.strength, partial));
+        all.addAll(mine);
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
+            if (s.taken.stream().anyMatch(t -> t.of == a)) continue;
+            double strength = own ? a.felt.strength : a.live && a.ticks(partial) / 20 > EyeShield.LONGEST ? 1 : 0;
+            if (strength > 0) all.add(flash(p, a, strength, partial));
         }
-        return SceneClock.at(flashes, new SceneClock.Devices(Length.OFF, IncomingConfig.CLIENT.flashHand.get(), false, false));
+        IncomingConfig.Client c = IncomingConfig.CLIENT;
+        return EyeShieldPlan.of(mine, all, own ? new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get())
+                : new SceneClock.Devices(Length.OFF, c.flashHand.get(), false, false));
+    }
+
+    private static SceneClock.Flash flash(AbstractClientPlayer p, ClientNuclear.Active a, double strength, float partial) {
+        return new SceneClock.Flash(a.ticks(partial) / 20, a.d.arrivalTicks(p.getEyePosition(partial).distanceTo(a.d.burst())) / 20,
+                MushroomModel.rollUpSeconds(a.d.yieldKt(), a.d.surface()) * a.d.scale(), strength);
     }
 }

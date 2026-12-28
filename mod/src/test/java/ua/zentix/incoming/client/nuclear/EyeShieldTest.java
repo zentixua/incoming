@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
 import java.util.List;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.Atmosphere.Length;
 import ua.zentix.incoming.client.nuclear.moment.SceneClock;
@@ -19,8 +20,12 @@ class EyeShieldTest {
 
     /** The arm of one who took the flash, by the scene's clock, {@code wave} s before the front. */
     static Now at(EyeShieldTakes.Take take, double t, double wave, double kt, double strength, Length hand, boolean mirrored) {
-        Weights w = SceneClock.at(List.of(new SceneClock.Flash(t, wave, MushroomModel.rollUpSeconds(kt, true), strength)), new SceneClock.Devices(Length.OFF, hand, false, false));
-        return new Now(take.at(t, w.letGo(), mirrored), (float) (w.armHeld() * EyeShield.captured(t, w.letGo())));
+        EyeShieldPlan plan = plan(hand, new SceneClock.Flash(t, wave, MushroomModel.rollUpSeconds(kt, true), strength));
+        return new Now(take.at(t, plan.down(), mirrored), plan.much());
+    }
+
+    private static EyeShieldPlan plan(Length hand, SceneClock.Flash... flashes) {
+        return EyeShieldPlan.of(List.of(flashes), List.of(flashes), new SceneClock.Devices(Length.OFF, hand, false, false));
     }
 
     static List<EyeShieldTakes.Take> takes() {
@@ -33,43 +38,55 @@ class EyeShieldTest {
         assertEquals(2, EyeShieldTakes.of(true).size());
     }
 
+    /** How far the ball's edge, 15 kt at 3 km, is from under the forearm, slopes of the view: 0 it is just met, below −.12 hidden whole. */
+    private static double out(Now a, boolean left) {
+        var ends = EyeShield.forearm(a.pose, a.much, left, new org.joml.Quaternionf());
+        double ex = ends[0].x / -Math.min(ends[0].z, -.05f), ey = ends[0].y / -Math.min(ends[0].z, -.05f), dx = ends[1].x / -ends[1].z - ex, dy = ends[1].y / -ends[1].z - ey;
+        double k = Math.clamp(-(ex * dx + ey * dy) / (dx * dx + dy * dy), 0, 1), depth = -(ends[0].z + (ends[1].z - ends[0].z) * k);
+        return Math.hypot(ex + dx * k, ey + dy * k) - .125 * 1.15 / depth + .06;
+    }
+
+    /** Both lengths, each hand: hidden first, then the ball comes out from under the hand at the first sight and stays free, and the arm takes its time to leave the picture. */
     @Test
-    void everyTakeComesUpHidesTheBallAndEndsInTime() {
-        for (var take : takes()) for (Length hand : LENGTHS) for (double kt : new double[]{15, 1000}) for (double wave : new double[]{13, 60}) {
-            assertTrue(at(take, 0.1, wave, kt, 1, hand, false).up() < 0.05, "a reaction first");
-            assertTrue(at(take, 0.75, wave, kt, 1, hand, false).up() > 0.7, "up");
-            assertEquals(0, at(take, EyeShield.LONGEST, wave, kt, 1, hand, false).much());
-            assertEquals(0, at(take, wave, wave, kt, 1, hand, false).much(), "the wave meets no arm");
-        }
-        for (var take : takes()) {
-            // the forearm before the middle of the view as long as the ball is to be hidden: elbow on the arm's own side and low, the hand beyond the middle, near
-            for (double t = 1.5; t < 3.9; t += 0.1) {
-                float[] c = at(take, t, 13, 15, 1, Length.LONG, false).pose;
-                float m = take.left() ? -1 : 1;
-                assertTrue(m * c[0] > 0.12 && c[1] < -0.25 && m * c[3] < 0 && c[4] > 0.05 && c[2] < -0.3 && c[5] < -0.25, "at " + t + ": " + java.util.Arrays.toString(c));
-                float k = (c[4]) / (c[4] - c[1]), x = c[3] + (c[0] - c[3]) * k, z = c[5] + (c[2] - c[5]) * k;
-                assertTrue(Math.abs(x / z) < 0.45, "off the ball at " + t + ": " + x + " " + z);
+    void theBallIsMetUnderTheHandAndNeverHiddenAgain() {
+        for (var take : takes()) for (boolean mirrored : new boolean[]{false, true}) for (Length hand : LENGTHS) for (double wave : new double[]{3, 5, 13, 60}) {
+            String here = hand + ", wave " + wave + ", met at " + take.met() + (take.left() ? " left" : " right");
+            Weights w = SceneClock.at(List.of(new SceneClock.Flash(1, wave, MushroomModel.rollUpSeconds(15, true), 1)), new SceneClock.Devices(Length.OFF, hand, false, false));
+            double hidden = 0, met = Double.NaN, free = Double.NaN;
+            for (double t = .3; t < w.gone(); t += DT) {
+                double out = out(at(take, t, wave, 15, 1, hand, mirrored), take.left() != mirrored);
+                if (out < -.02 && Double.isNaN(met) && t < w.letGo() + 1.5) hidden += DT;
+                if (hidden > 0 && out > 0 && t > w.letGo() && Double.isNaN(met)) met = t;
+                if (!Double.isNaN(met) && out > .12 && Double.isNaN(free)) free = t;
+                if (!Double.isNaN(free)) assertTrue(out > .08, here + ": hidden again at " + t);
             }
-            assertTrue(at(take, 4.8, 13, 15, 1, Length.LONG, false).up() < 0.15, "the view is free");
-            assertTrue(at(take, 1.75, 13, 15, 1, Length.SHORT, false).up() < 0.15);
+            assertTrue(hidden > (wave > 6 ? .25 : .15), here + ": hidden for only " + hidden + " s");
+            double lowers = w.gone() - w.letGo();
+            // at the first sight; an actor whose arm lies lower shows its edge a little earlier, and so does one whom a near wave leaves no time to raise it whole
+            assertTrue(met > w.letGo() + (hand == Length.LONG && w.letGo() > take.met() ? .2 : .05) * lowers && met < w.letGo() + .52 * lowers, here + ": met at " + met + ", let go at " + w.letGo() + " for " + lowers);
+            assertTrue(free - met < .3 * lowers, here + ": met at " + met + ", free at " + free);
+            if (hand == Length.LONG && wave > 10) assertTrue(lowers > 2.4 && lowers < 2.8);
+            if (hand == Length.SHORT && wave > 10) assertTrue(lowers > 1 && lowers < 1.5);
+            // out of the picture at the end, and nothing left of it at the wave
+            Now last = at(take, w.gone(), 60, 15, 1, hand, mirrored);
+            var ends = EyeShield.forearm(last.pose, last.much, take.left() != mirrored, new org.joml.Quaternionf());
+            if (wave == 60) assertTrue(ends[1].y / -ends[1].z < -.9, here + ": " + ends[1]);
+            assertEquals(0, at(take, wave, wave, 15, 1, hand, mirrored).much());
         }
     }
 
-    /** A reflex too covers the ball before it sinks: by every recording, on either side, for .3 s at least. */
+    /** The way down is no fall: it creeps first, then goes evenly. */
     @Test
-    void everyReflexCoversTheBall() {
-        for (var take : takes()) for (boolean mirrored : new boolean[]{false, true}) {
-            double covered = 0;
-            for (double t = 0; t < 2; t += DT) {
-                Now a = at(take, t, 13, 15, 1, Length.SHORT, mirrored);
-                var ends = EyeShield.forearm(a.pose, a.much, take.left() != mirrored, new org.joml.Quaternionf());
-                // where the forearm's axis passes the middle of the view, as slopes of it; its half thickness less the ball's radius at 3 km
-                double ex = ends[0].x / -ends[0].z, ey = ends[0].y / -ends[0].z, dx = ends[1].x / -ends[1].z - ex, dy = ends[1].y / -ends[1].z - ey;
-                double k = -(ex * dx + ey * dy) / (dx * dx + dy * dy), depth = -(ends[0].z + (ends[1].z - ends[0].z) * k);
-                if (ends[0].z < -.05 && k > 0 && k < 1 && Math.hypot(ex + dx * k, ey + dy * k) < .125 * 1.15 / depth - .06) covered += DT;
-            }
-            assertTrue(covered > 0.3, "recording met at " + take.met() + (take.left() ? " left" : " right") + ": covered for " + covered + " s");
+    void theHandSinksAsThePersonMeasured() {
+        assertEquals(0, EyeShieldTakes.sunk(0), 1e-9);
+        assertEquals(1, EyeShieldTakes.sunk(1), 1e-9);
+        double before = 0;
+        for (double v = .01; v <= 1; v += .01) {
+            double now = EyeShieldTakes.sunk(v);
+            assertTrue(now >= before - 1e-3 && now - before < .02, "at " + v);
+            before = now;
         }
+        assertTrue(EyeShieldTakes.sunk(.2) < .1);
     }
 
     @Test
@@ -85,31 +102,46 @@ class EyeShieldTest {
         }
     }
 
-    /** A second after its wave a scene is no more, and its instants are not numbers: the arm is down, the game's own hand where it was, and a new flash gets its own movement. */
+    /** Long after its wave, or with one that has none for this body, the arm is down and over: the game's own hand is where it was. */
     @Test
     void withoutASceneTheArmIsDown() {
-        Weights none = Weights.QUIET;
-        assertEquals(0, EyeShield.captured(3, none.letGo()));
-        assertEquals(0, (float) (none.armHeld() * EyeShield.captured(3, none.letGo())));
-        assertTrue(EyeShield.over(3, none.letGo()));
-        assertTrue(EyeShield.over(6, 4) && !EyeShield.over(3, 4));
+        double roll = MushroomModel.rollUpSeconds(15, true);
+        for (Length hand : LENGTHS) for (double age : new double[]{4, 6, 9}) {
+            EyeShieldPlan p = plan(hand, new SceneClock.Flash(age, 3, roll, 1));
+            assertTrue(p.over() && p.much() == 0 && p.hides() == 0, p.toString());
+        }
+        EyeShieldPlan p = plan(Length.LONG, new SceneClock.Flash(2, Double.NEGATIVE_INFINITY, roll, 1));
+        assertTrue(p.over() && p.much() == 0, p.toString());
     }
 
-    /** A second flash after the first arm is down holds it up by its own instant. */
+    /** A salvo is one movement without a jump, whatever comes when and how strong; and a flash that finds the arm coming down brings it up again. */
     @Test
-    void aLaterFlashLetsGoByItself() {
-        var on = new SceneClock.Devices(Length.OFF, Length.LONG, false, false);
+    void aSalvoIsOneMovement() {
         double roll = MushroomModel.rollUpSeconds(15, true);
-        var first = new SceneClock.Flash(10, 40, roll, 1);
-        var second = new SceneClock.Flash(1, 40, roll, 1);
-        Weights w = SceneClock.at(List.of(first, second), on);
-        assertTrue(w.armHeld() > 0.99 && w.letGo() < 3.5, w.toString());
+        for (var take : takes()) for (Length hand : LENGTHS) for (double first : new double[]{.3, 1}) for (double second : new double[]{.3, 1}) for (double gap = .3; gap < 7; gap += .2) {
+            String here = hand + ", " + first + " then " + second + " after " + gap + ", met at " + take.met();
+            Vector3f before = null;
+            boolean over = false, covered = false;
+            for (double t = 0; t < gap + 5 && !over; t += DT) {
+                var a = new SceneClock.Flash(t, 20, roll, first);
+                var b = new SceneClock.Flash(t - gap, 20, roll, second);
+                EyeShieldPlan p = t < gap ? plan(hand, a) : plan(hand, a, b);
+                Vector3f tip = EyeShield.forearm(take.at(t, p.down(), false), p.much(), take.left(), new org.joml.Quaternionf())[1];
+                // the space before the eyes is twice the real one: 3.8 m/s, a hand in a reflex
+                if (before != null) assertTrue(tip.distance(before) < .038, here + ": a jump of " + tip.distance(before) + " at " + t);
+                before = tip;
+                over = p.over();
+                if (over && t < gap) covered = true; // the second gets a movement of its own
+                if (t > gap + .4 && t < gap + .9) covered |= p.hides() > (second < 1 ? .35 : .85); // a weak light raises less than the whole arm
+            }
+            assertTrue(covered, here + ": the second flash finds no arm");
+        }
     }
 
     @Test
     void mirroredIsTheOtherSide() {
         var take = EyeShieldTakes.of(false).getFirst();
-        float[] a = take.at(2, 4, false), b = take.at(2, 4, true);
+        float[] a = take.at(2, .3, false), b = take.at(2, .3, true);
         assertEquals(-a[0], b[0]);
         assertEquals(a[1], b[1]);
         assertEquals(-a[EyeShieldTakes.ASIDE], b[EyeShieldTakes.ASIDE]);
