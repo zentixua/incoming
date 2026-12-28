@@ -30,6 +30,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.flash.FlashChar;
 import ua.zentix.incoming.nuclear.flash.FlashMarks;
 import ua.zentix.incoming.nuclear.world.ScarQueue;
+import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -108,6 +109,8 @@ public final class RuinsAhead {
         private boolean arrived;
         /** What the eye is shown of the wave's work. */
         private int stage = STANDS;
+        /** Sections with houses that came after the front and are kept from the eye ({@link #late}). */
+        private LevelChunkSection @Nullable [] doubt;
         /** {@link WaveFalls} shows its ruins at their moment; when they come before that they wait. */
         private boolean awaited;
         /** By section, the cells whose block a piece takes; null: no pieces are cut here. */
@@ -664,9 +667,10 @@ public final class RuinsAhead {
                 if (t.stage != WHOLE && looked > t.due + AT_LAST) whole(t);
                 continue;
             }
-            if (t.stage != STANDS) continue;
             LevelChunk live = live(level, t);
             if (live == null) continue;
+            if (t.doubt != null && looked > t.due + TRUTH) kept(t, live);
+            if (t.stage != STANDS) continue;
             FlashMarks marks = FlashMarksClient.of(t.chunk.getPos().toLong());
             if (marks != t.marks) {
                 t.marks = marks;
@@ -754,7 +758,7 @@ public final class RuinsAhead {
         boolean[] real = new boolean[t.real.length];
         boolean all = true;
         for (int i = 0; i < real.length; i++) all &= real[i] = same(chunk.getSection(i), t.chunk.getSection(i));
-        if (!ruins(all, t.timed, t.due, world.getGameTime(), !all && stands(chunk, t))) {
+        if (!ruins(all, t.timed, t.due, world.getGameTime(), !all && t.stage == STANDS && stands(chunk.getSections(), t.chunk.getSections(), t.gone))) {
             t.stale = true;
             return;
         }
@@ -765,6 +769,7 @@ public final class RuinsAhead {
             else differed++;
         }
         t.arrived = true;
+        t.doubt = null;
         news = System.nanoTime();
         if (!t.awaited || t.stage == WHOLE) whole(t);
     }
@@ -774,14 +779,64 @@ public final class RuinsAhead {
         return timed && (all || now >= due - EARLY && !stands);
     }
 
-    /** Most of what pieces take is still in the chunk. */
-    private static boolean stands(LevelChunk chunk, Twin t) {
-        if (t.gone == null || t.stage != STANDS) return false;
+    /** Whole chunks that came with their houses standing after the blow, and single blocks, for the log. */
+    static int late, lateBlocks;
+    /** So long after its wave no chunk is still on its way from before it, ticks. */
+    private static final int TRUTH = ChunkDelivery.UNSEEN_LIMIT + ChunkDelivery.READY_LIMIT;
+
+    /**
+     * A whole chunk was just read from the server, before anything is drawn of it. The server holds one back for its light and for the player's sake, up to {@code ChunkDelivery.UNSEEN_LIMIT}: what
+     * the flash did to a chunk may come when pieces stand in the place of its houses already, and the houses stand in it. They are taken out again as the blow or the front did, or they would be
+     * drawn among their own rubble till the ruins come. Past {@link #TRUTH} it is no late news: the server kept them.
+     *
+     * @return true: it was such a one, and not the ruins
+     */
+    public static boolean late(LevelChunk chunk) {
+        Twin t = twin(chunk.getPos().x, chunk.getPos().z);
+        if (t == null || t.stage == STANDS || t.arrived || !stands(chunk.getSections(), t.chunk.getSections(), t.gone)) return false;
+        if (t.stage == WHOLE && world != null && world.getGameTime() > t.due + TRUTH) return false;
+        if (t.stage == WHOLE) t.doubt = chunk.getSections().clone();
+        if (t.stage == BARE) fell(chunk.getSections(), t.chunk.getSections(), t.gone);
+        else for (int i = 0; i < t.sections.length; i++) {
+            LevelChunkSection then = t.chunk.getSection(i);
+            if (!same(chunk.getSection(i), then)) chunk.getSections()[i] = WaveFalls.ruined(then, then.getBiomes());
+        }
+        WaveFalls.unhoused(chunk);
+        late++;
+        return true;
+    }
+
+    /** The ruins never came, the server kept these houses: they are shown again rather than stand unseen. */
+    private static void kept(Twin t, LevelChunk live) {
+        for (int i = 0; i < t.doubt.length; i++) {
+            if (live.getSection(i) == t.doubt[i]) continue;
+            live.getSections()[i] = t.doubt[i];
+            dirty(section(t, i));
+        }
+        t.doubt = null;
+        t.arrived = true;
+    }
+
+    /** What pieces take leaves these sections. */
+    static void fell(LevelChunkSection[] live, LevelChunkSection[] ruin, @Nullable BitSet[] gone) {
+        for (int i = 0; i < gone.length; i++) {
+            if (gone[i] == null) continue;
+            LevelChunkSection now = live[i], then = ruin[i];
+            for (int c = gone[i].nextSetBit(0); c >= 0; c = gone[i].nextSetBit(c + 1)) {
+                BlockState stood = now.getBlockState(c & 15, c >> 8, c >> 4 & 15), left = Bare.after(stood, then.getBlockState(c & 15, c >> 8, c >> 4 & 15), true);
+                if (stood != left) now.setBlockState(c & 15, c >> 8, c >> 4 & 15, left, false);
+            }
+        }
+    }
+
+    /** Most of what pieces take is still in these sections. */
+    static boolean stands(LevelChunkSection[] live, LevelChunkSection[] ruin, @Nullable BitSet @Nullable [] gone) {
+        if (gone == null) return false;
         int still = 0, all = 0;
-        for (int i = 0; i < t.gone.length; i++) {
-            if (t.gone[i] == null) continue;
-            LevelChunkSection now = chunk.getSection(i), then = t.chunk.getSection(i);
-            for (int c = t.gone[i].nextSetBit(0); c >= 0; c = t.gone[i].nextSetBit(c + 1)) {
+        for (int i = 0; i < gone.length; i++) {
+            if (gone[i] == null) continue;
+            LevelChunkSection now = live[i], then = ruin[i];
+            for (int c = gone[i].nextSetBit(0); c >= 0; c = gone[i].nextSetBit(c + 1)) {
                 all++;
                 BlockState b = now.getBlockState(c & 15, c >> 8, c >> 4 & 15);
                 if (!b.isAir() && b != then.getBlockState(c & 15, c >> 8, c >> 4 & 15)) still++;
@@ -814,14 +869,7 @@ public final class RuinsAhead {
         // hundreds of chunks go within a second: made ready, unless something changed since; its ruins may be here already
         if (!t.arrived && !t.stale && !t.making && t.own != null) {
             for (int i = 0; i < t.own.length; i++) if (t.own[i] != null) live.getSections()[i] = t.own[i];
-        } else if (!t.arrived) for (int i = 0; i < t.gone.length; i++) {
-            if (t.gone[i] == null) continue;
-            LevelChunkSection now = live.getSection(i), then = t.chunk.getSection(i);
-            for (int c = t.gone[i].nextSetBit(0); c >= 0; c = t.gone[i].nextSetBit(c + 1)) {
-                BlockState stood = now.getBlockState(c & 15, c >> 8, c >> 4 & 15), left = Bare.after(stood, then.getBlockState(c & 15, c >> 8, c >> 4 & 15), true);
-                if (stood != left) now.setBlockState(c & 15, c >> 8, c >> 4 & 15, left, false);
-            }
-        }
+        } else if (!t.arrived) fell(live.getSections(), t.chunk.getSections(), t.gone);
         t.own = null;
         for (int i = 0; i < t.moved.length; i++) if (t.moved[i]) dirty(section(t, i));
         return true;
@@ -855,6 +903,12 @@ public final class RuinsAhead {
             if (!later(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s), at.x, SectionPos.y(s), at.z)) dirty(s);
         }
         t.owed.clear();
+    }
+
+    /** For the lab: the ruins themselves are here, nothing older comes after them. */
+    public static boolean delivered(int x, int z) {
+        Twin t = twin(x, z);
+        return t != null && t.arrived;
     }
 
     /** Whether the chunk's ruins came from the server. */
@@ -928,10 +982,29 @@ public final class RuinsAhead {
         if (TWINS.isEmpty()) return;
         int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
         Twin own = twin(cx, cz);
-        if (own != null) own.stale = true;
+        if (own != null) {
+            own.stale = true;
+            backAgain(own, pos);
+        }
         for (int x = pos.getX() - 1 >> 4; x <= pos.getX() + 1 >> 4; x++) for (int z = pos.getZ() - 1 >> 4; z <= pos.getZ() + 1 >> 4; z++) {
             for (int y = pos.getY() - 1 >> 4; y <= pos.getY() + 1 >> 4; y++) outdated(x, y, z, cx, cz);
         }
+    }
+
+    /**
+     * The same as {@link #late} for one block the server changes where a piece has taken it: the blackout runs ahead of the wave, and the lamps it put out hung in the air where their mast had been.
+     * Once the wave is due here a change may be the ruins' own.
+     */
+    private static void backAgain(Twin t, BlockPos pos) {
+        int i = SectionPos.blockToSectionCoord(pos.getY()) - t.chunk.getMinSection();
+        if (world == null || t.stage == STANDS || t.arrived || t.stage == WHOLE && world.getGameTime() >= t.due || t.gone == null || i < 0 || i >= t.gone.length || t.gone[i] == null || !t.gone[i].get(Bare.cell(pos.getX(), pos.getY(), pos.getZ()))) return;
+        LevelChunk live = live(world, t);
+        if (live == null) return;
+        int x = pos.getX() & 15, y = pos.getY() & 15, z = pos.getZ() & 15;
+        BlockState ruin = t.chunk.getSection(i).getBlockState(x, y, z), now = live.getSection(i).getBlockState(x, y, z), left = t.stage == BARE ? Bare.after(now, ruin, true) : ruin;
+        if (now == left) return;
+        live.getSection(i).setBlockState(x, y, z, left, false);
+        lateBlocks++;
     }
 
     /** Something changed in chunk {@code fromX, fromZ} that was not foreseen; where its ruins are still to come it does not count, they bring their own blocks. */

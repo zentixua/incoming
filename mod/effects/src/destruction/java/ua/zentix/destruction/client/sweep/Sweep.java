@@ -144,7 +144,7 @@ public final class Sweep {
     public static final Share SHARE = room();
     /** One for all waves, so that what one has done with is there for the next: with stores of its own each a second burst would take the card's memory anew. */
     private static Store faceStore, pieceStore, slabStore, boxStore, poseStore;
-    private final int lawStore, groupStore, ground;
+    private final int lawStore, groupStore, sizeStore, ground;
     private final Hides hides = new Hides();
     private boolean freed;
     /** What a frame is drawn with, one for all waves: they are drawn one after another. */
@@ -159,6 +159,8 @@ public final class Sweep {
     /** For the lab: batches of the last frame, ns the frame thread took, faces the card drew some frames ago. */
     public int active;
     public long took;
+    /** Of {@link #SHEER}, how many a frame may draw; less only for the lab. */
+    public static int sheer = SHEER;
     /** For the lab: what stands behind other things is drawn too. */
     public static boolean all = Boolean.getBoolean("zentix.sweep.all");
     /** For the lab: the shaders are read anew. */
@@ -226,6 +228,8 @@ public final class Sweep {
         SWEEPS.add(this);
         lawStore = store(Law.STEPS * 16L, GL15C.GL_STATIC_DRAW);
         groupStore = store(8, GL15C.GL_STREAM_DRAW);
+        sizeStore = store(257 * 4, GL15C.GL_DYNAMIC_COPY);
+        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[257]);
         int was = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
         ground = GL11C.glGenTextures();
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, ground);
@@ -541,9 +545,10 @@ public final class Sweep {
         bind(8, faceStore.id);
         bind(12, cornerStore);
         bind(13, drawStore);
+        bind(11, sizeStore);
         Window window = Minecraft.getInstance().getWindow();
         GL20C.glUniform1i(at(p, "most"), DRAWN);
-        GL20C.glUniform1i(at(p, "mostClear"), SHEER);
+        GL20C.glUniform1i(at(p, "mostClear"), sheer);
         GL20C.glUniform1i(at(p, "all"), sun ? 1 : 0);
         GL20C.glUniform1f(at(p, "pixel"), 2 / (projection.m11() * window.getHeight()));
         GL20C.glUniform3f(at(p, "eye"), (float) (eye.x - origin.getX()), (float) (eye.y - origin.getY()), (float) (eye.z - origin.getZ()));
@@ -558,6 +563,7 @@ public final class Sweep {
         GL20C.glUseProgram(countProgram());
         GL20C.glUniform1i(0, DRAWN);
         GL20C.glUniform1i(1, SHEER);
+        GL20C.glUniform1i(2, sheer);
         GL43C.glDispatchCompute(1, 1, 1);
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         GL20C.glUseProgram(before);
@@ -598,6 +604,8 @@ public final class Sweep {
                 layout(std430, binding = 13) buffer Draw { uint near[5], far[5], clear[5], clearFar[5], made, nears, fars, clears, clearFars, sheers; };
                 layout(location = 0) uniform int most;
                 layout(location = 1) uniform int mostClear;
+                layout(location = 2) uniform int room;
+                layout(std430, binding = 11) buffer Sizes { uint least, sizes[256]; };
                 void main() {
                     near[0] = nears * 6u;
                     far[0] = fars * 6u;
@@ -605,6 +613,15 @@ public final class Sweep {
                     clear[0] = clears * 6u;
                     clearFar[0] = clearFars * 6u;
                     clearFar[2] = (uint(most + mostClear) - clearFars) * 6u;
+                    // for the next frame: from the largest on, as many sizes as there is room for
+                    uint all = 0u;
+                    least = 0u;
+                    for (int i = 255; i >= 0; i--) {
+                        all += sizes[i];
+                        if (all > uint(room) && least == 0u) least = uint(i + 1);
+                        sizes[i] = 0u;
+                    }
+                    sheers = all;
                 }
                 """);
         GL20C.glCompileShader(s);
@@ -697,6 +714,15 @@ public final class Sweep {
         return n[MADE] + n[MADE + 5];
     }
 
+    /** For the lab, it stops the card: faces one sees through that the last frame had, drawn or not. */
+    public int clear() {
+        if (drawStore == 0) return 0;
+        int[] n = new int[CALLS];
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, drawStore);
+        GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, n);
+        return n[MADE + 5];
+    }
+
     /** For the lab, it stops the card: how many pieces of the last frame are hidden and by what, with some of each. */
     public String hidden() {
         if (law == null || freed) return "";
@@ -744,6 +770,7 @@ public final class Sweep {
         hides.free();
         GL15C.glDeleteBuffers(lawStore);
         GL15C.glDeleteBuffers(groupStore);
+        GL15C.glDeleteBuffers(sizeStore);
         GL11C.glDeleteTextures(ground);
     }
 }

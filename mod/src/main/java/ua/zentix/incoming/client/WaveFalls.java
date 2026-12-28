@@ -544,7 +544,7 @@ public final class WaveFalls {
         if (System.nanoTime() - report > (COUNTED ? 500_000_000L : 5_000_000_000L) && !EVENTS.isEmpty()) {
             if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null && e.sweep != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}; pieces {}", seconds(e, partial), e.sweep.drawn(), e.sweep.hidden());
             report = System.nanoTime();
-            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms, given ahead {}, {}; {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep);
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms, came standing after the blow {} chunks and {} blocks, given ahead {}, {}; {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep);
         }
     }
 
@@ -839,7 +839,7 @@ public final class WaveFalls {
     }
 
     /** Signs and chests whose block is gone: they would hang in the air, and the game would complain of each. */
-    private static void unhoused(LevelChunk chunk) {
+    static void unhoused(LevelChunk chunk) {
         for (var e : List.copyOf(chunk.getBlockEntities().values())) if (!e.getType().isValid(chunk.getBlockState(e.getBlockPos()))) chunk.removeBlockEntity(e.getBlockPos());
     }
 

@@ -77,8 +77,10 @@ public abstract class ChunkMarksMixin {
         SectionMarks.reread = null;
         LevelChunk held = before == null ? null : level.getChunkSource().getChunk(x, z, false);
         if (held != null) {
+            // before anything is compared or drawn: its houses may be pieces by now
+            boolean late = RuinsAhead.late(held);
             incoming$changed = before.changed(held);
-            RuinsAhead.arrived(held);
+            if (!late) RuinsAhead.arrived(held);
             VoxyIngest.changed(held, incoming$changed);
         }
     }

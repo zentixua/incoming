@@ -12,6 +12,9 @@ layout(std430, binding = 10) readonly buffer Poses { Pose poses[]; };
 layout(std430, binding = 12) writeonly buffer Corners { uint corners[]; };
 layout(std430, binding = 13) buffer Draw { uint near[5], far[5], clear[5], clearFar[5], made, nears, fars, clears, clearFars, sheers; };
 
+// Of faces one sees through, how many of each size on the screen the last frame had, and the least size there is room for: too many, and the smallest go, never one by chance.
+layout(std430, binding = 11) buffer Sizes { uint least, sizes[256]; };
+
 // what is seen this frame, in groups of 64: a box and which group of its own; boxes: first piece, pieces, first slab, first face | faces, middle of the event to its corner
 layout(std430, binding = 14) readonly buffer Groups { uvec2 groups[]; };
 layout(std430, binding = 15) readonly buffer Boxes { uvec4 boxes[]; };
@@ -69,7 +72,10 @@ void main() {
     uint at;
 #ifndef PACK
     if ((f.n[15] >> 24 & 1u) != 0u) {
-        if (atomicAdd(sheers, 1u) >= uint(mostClear)) return;
+        float across = area * .5 * abs(dot(n, normalize(mid))) / (dot(mid, mid) * pixel * pixel);
+        int size = clamp(int(log2(max(across, 1e-6)) * 16. + 96.), 0, 255);
+        atomicAdd(sizes[size], 1u);
+        if (uint(size) < least || atomicAdd(sheers, 1u) >= uint(mostClear)) return;
         at = uint(most) + (among ? uint(mostClear) - 1u - atomicAdd(clearFars, 1u) : atomicAdd(clears, 1u));
     } else
 #else
