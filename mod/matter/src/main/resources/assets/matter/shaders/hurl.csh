@@ -45,7 +45,7 @@ float beside(int a) {
     for (int n = 0; n < 4; n++) { int b = bi; ivec3 f = c; f[a] -= n & 1; f[o] += n >> 1; if (find(b, f) && !finer(b, f)) all_ += vec2(texelFetch(U, tex(b, f), 0)[o], 1); }
     return all_.x / max(all_.y, 1.);
 }
-const float STOPS = 12., STANDS = 2.;
+const float STOPS = 12., STANDS = 2., HELD = .3;      // HELD: the share of it that holds what goes up over all ridges as long as the wind blows
 void main() {
     cell(); if (none() || covered()) return; ivec3 t = tex(bi, c); vec4 open = texelFetch(A, t, 0), u; vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5); bool any_ = false; float sky = -1.; if (open.w <= 0.) return;
     for (int k = 0; k < WAVES; k++) {
@@ -57,7 +57,7 @@ void main() {
         int n; float y = ground(k, q, n).x; y = over(x.y, y); float low = max(.25 * th.z, h.y); if (y > 3. * th.z + h.y || y < -h.y) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
         float at = y / th.z, crest = y > .5 * HOLLOW * LOWEST * th.z ? smoothstep(.5, 1., at / (stands(q, th.z) * (1. + SWOLLEN * smoothstep(.3, 1., s)))) : 0.;       // whether it is over the crest
-        if ((only < 0 || only == 1) && open.y > 0. && u.y > 0. && s > 0.) u.y -= u.y * min(DT * STOPS / cs.y, 1.) * crest * (1. - smoothstep(1.2, STANDS, s));
+        if ((only < 0 || only == 1) && open.y > 0. && u.y > 0. && s > 0.) u.y -= u.y * min(DT * STOPS / cs.y, 1.) * max(crest * (1. - smoothstep(1.2, STANDS, s)), HELD * smoothstep(1.4, 2.4, at));
         if (s > BLOWS) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;
         vec2 dir = q / max(r, 1.); float force = th.x * mix(DRAG, 1., smoothstep(0., .8, at)), wind = blows(even.y), held = smoothstep(.1, .3, s) * (1. - smoothstep(.9, BLOWS, s));
@@ -76,9 +76,9 @@ void main() {
             if (free > 0. && hold > 0.) along += (to[o] - beside(a)) * dir[o];
             u[a] += mix(lacks, along * dir[i], free) * hold;
         }
-        // from the crest up, and down only over it: air sent down to the ground swept it bare
+        // from the crest up, down only over it and up only as far as it stands, or its tops were torn off and hung over it in rags: air sent down to the ground swept it bare
         float turns = smoothstep(.15, .6, s) * (1. - smoothstep(2., BLOWS, s)) * (1. - smoothstep(1.5, 2.4, at)) * smoothstep(.3, 1., at);
-        if (turns > 0.) { vec3 v = ROLLS * min(th.x, WILD) * rolls(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), dir, th.z, h.x) * turns * min(DT / cs.y, 1.); if (v.y < 0.) v.y *= smoothstep(.5, 1.5, at); for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += v[a]; }
+        if (turns > 0.) { vec3 v = ROLLS * min(th.x, WILD) * rolls(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), dir, th.z, h.x) * turns * min(DT / cs.y, 1.); v.y *= v.y < 0. ? smoothstep(.5, 1.5, at) : 1. - smoothstep(.9, 1.7, at); for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += v[a]; }
         // the air is pressed at the front and widens behind it: this much goes in and comes out where the wind changes, or the pressure would take the wind for a fault and undo it
         if (only < 0) u.w += force * (blows(even.y - EDGE) - blows(even.y + EDGE)) / (2. * EDGE) * max(course(k, r + 8.).x - cs.x, 0.) / (8. * cs.y);
         if (open.y > 0. && (only < 0 || only == 1)) u.y += (e.y - u.y) * min(DT * KEEPS * held * deep / cs.y, 1.) * smoothstep(.1, .3, s) * (1. - free);
