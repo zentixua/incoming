@@ -385,7 +385,13 @@ void main() {
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s, brown(a)))));
 #endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
-            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * min(fold * fold, 1.); /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
+            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
+#ifdef VAST
+                * min(pow(fold, mix(5., 2., vast_)), 1.);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
+#else
+                * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
+#endif
+                READ(1); }
             vec4 ph = whole(phases);
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);

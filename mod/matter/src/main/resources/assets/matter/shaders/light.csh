@@ -123,6 +123,7 @@ vec3 lamps(vec3 p, int L) {
     return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
 const float ROUND_ = .2;                     // of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too (est.: half of what ground of albedo .3 gives back, and the glowing air)
+const float BALLLIT = .13;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
@@ -197,7 +198,7 @@ void main() {
         // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
-        float lit = max(glow.x, max(glow.y, glow.z)); if (DARK == 1) lit *= gives; if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
+        float lit = max(glow.x, max(glow.y, glow.z)); if (DARK == 1) { lit *= gives; if (lit > BALLLIT) glow *= pow(lit / BALLLIT, -.6); } else if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
     }
     float out_ = 1., of = 0., warm = 0.;
     for (int b = 0; b < 4 && HOT[b].w > 0.; b++) {
