@@ -13,6 +13,3 @@ float face(vec3 d) {
     }
     return near;
 }
-// Share of the rays that end at the face of such a cloud, by what it lets through: behind one that hides all, a white ball, nothing is asked. Its own fire stands there, and
-// the coarse front volume cannot say what of a ray's light and smoke came before it: smoke before the ball stopped at that fire's edge, and the ball was a disc within a disc.
-float ends(float through) { return 1. - smoothstep(0., .15, through); }

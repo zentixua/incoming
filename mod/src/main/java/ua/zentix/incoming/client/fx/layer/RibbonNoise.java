@@ -209,7 +209,7 @@ public final class RibbonNoise {
         int base = Math.min((int) Math.floor(level), LEVELS - 2);
         double coarse = level - base, r = slant(pxAlong, pxAcross, level);
         int first = coarse > 0.999 ? 1 : 0, last = coarse < 0.001 ? 1 : 2;
-        double n = 0, var = 0, here = 0, varHere = 0, detail = 0, cum = 0, cumHere = 0;
+        double n = 0, var = 0, here = 0, varHere = 0, detail = 0, near = 0, cum = 0, cumHere = 0;
         for (int f = first; f < last; f++) {
             int kk = base + f;
             double share = f == 0 ? 1 - coarse : coarse, span = LENGTH * Math.pow(STEP, kk), a = along / span + 0.5 * sunAlong, z = t + 31 * kk;
@@ -224,11 +224,13 @@ public final class RibbonNoise {
             varHere += share * share * 0.65 * 0.65 * valueVariance(hc, ha, z);
             cumHere += Math.pow(share * 0.65, 4) * valueCumulant(hc, ha, z);
             detail += share * octave(cells) * through(across, r);
+            near += share * whole(cells);
         }
         double kept = first == 1 ? coarse : last == 1 ? 1 - coarse : 1;
         n /= kept;
         here /= kept;
         detail /= kept;
+        sparse *= 1 - near / kept;
         var /= kept * kept;
         varHere /= kept * kept;
         double k4 = Math.pow(kept, 4), toward = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / k4 / (var * var)) - 1),
@@ -244,7 +246,7 @@ public final class RibbonNoise {
         double coarse = level - base, r = slant(pxAlong, pxAcross, level);
         // as the shader: a field whose share is under a thousandth is not evaluated
         int first = coarse > 0.999 ? 1 : 0, last = coarse < 0.001 ? 1 : 2;
-        double n = 0, var = 0, w = 0, detail = 0, cum = 0;
+        double n = 0, var = 0, w = 0, detail = 0, near = 0, cum = 0;
         for (int f = first; f < last; f++) {
             int kk = base + f;
             double share = f == 0 ? 1 - coarse : coarse, span = LENGTH * Math.pow(STEP, kk), a = along / span, z = t + 31 * kk;
@@ -259,11 +261,13 @@ public final class RibbonNoise {
                     + Math.pow(0.35 * fine, 4) * valueCumulant(2 * c + 17.3, 2 * b + 17.3, 2 * z + 17.3));
             w += share * value(a * 1.3, t, 50 + 31 * kk);
             detail += share * octave(cells) * through(across, r);
+            near += share * whole(cells);
         }
         double kept = first == 1 ? coarse : last == 1 ? 1 - coarse : 1;
         n /= kept;
         w /= kept;
         detail /= kept;
+        sparse *= 1 - near / kept;
         var /= kept * kept;
         out[0] = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / Math.pow(kept, 4) / (var * var)) - 1);
         out[1] = w;
@@ -378,6 +382,15 @@ public final class RibbonNoise {
      */
     static double slant(double pxAlong, double pxAcross, double level) {
         return Math.max(pxAlong / Math.max(pxAcross * ACROSS * LENGTH * Math.pow(STEP, level), 1e-6), 1);
+    }
+
+    /**
+     * How far a trail stays whole for a noise cell of {@code cells} per pixel: a torn trail has gaps, but no noise finer than half a cell,
+     * and where a lump is over a hundred pixels wide its gap stood in the haze as a dark smooth object, much like a missile. 0: no pixel given.
+     */
+    static double whole(double cells) {
+        double x = Math.clamp((cells - 0.008) / 0.022, 0, 1);
+        return cells > 0 ? 1 - x * x * (3 - 2 * x) : 0;
     }
 
     /** Weight of a noise octave whose cells span {@code cells} per pixel: 1 to a quarter, 0 from half ({@code fx.fsh} {@code ribbonOctave}). */
