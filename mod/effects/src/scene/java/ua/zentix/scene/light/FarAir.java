@@ -119,6 +119,7 @@ final class FarAir {
     String describe() {
         StringBuilder s = new StringBuilder(String.format(java.util.Locale.ROOT, "air x%.2f by %.3f, land to %.0f m; known", thick, sxx, far));
         for (double k : known) s.append(String.format(java.util.Locale.ROOT, " %.1f", k));
+        s.append("; land m:dark:depth:n"); for (int k = 0; k < STEPS; k++) if (lands[k] > 0) s.append(String.format(java.util.Locale.ROOT, " %.0f:%.3f:%.3f:%d", land[k][2] / lands[k], land[k][0] / lands[k], land[k][1] / lands[k], lands[k]));
         return s.toString();
     }
 

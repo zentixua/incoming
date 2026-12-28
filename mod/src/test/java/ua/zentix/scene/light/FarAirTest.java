@@ -86,4 +86,15 @@ class FarAirTest {
         }
         assertEquals(.2, at(air, 0)[0], .01);
     }
+
+    /** What is more than our air lies low: the land's foot is hidden, a cap far over it much less; and our own air stays as it was. */
+    @Test
+    void thickerAirLiesLow() {
+        float[] own = {3e-5f, 1e-5f, 0, 1 / 1200f}, same = own.clone(), more = own.clone(); PackAir.thicken(same, 1); PackAir.thicken(more, 10);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(own, same, 1e-9f);
+        double ground = depth(more, 4000, 0), high = depth(more, 4000, 2000);
+        assertEquals(10, ground / depth(own, 4000, 0), 1e-3); assertTrue(high < .35 * ground && high > depth(own, 4000, 2000), high + " of " + ground);
+    }
+
+    private static double depth(float[] air, double d, double rise) { return d * (air[0] * Sight.along(rise * air[3]) + air[1] + air[2]); }
 }

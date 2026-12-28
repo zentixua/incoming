@@ -126,8 +126,17 @@ public final class PackAir {
     static float @Nullable [] into(float[] haze, float[] air, double open, boolean hidden) {
         if (!active() || hidden) return null;
         own = air.clone(); light = Math.max(open, 1e-3); long now = System.nanoTime(); AIR.go(haze, light, Math.min((now - went) / 1e9, .25)); went = now;
-        float[] by = AIR.light(light, haze); for (int i = 0; i < 3; i++) air[i] *= (float) AIR.thick();
+        float[] by = AIR.light(light, haze); thicken(air, AIR.thick());
         return by;
+    }
+
+    /** Height over which the air a pack has more than ours thins out, m (est.): the picture tells of the air over the land alone. Spread as high as ours, it left of a cap 2 km up one flat patch of sky. */
+    static final double LOW = 200;
+
+    /** Makes our air {@code times} as thick at the ground: what is added lies low, so the haze, which has one height, gets that of the two together. */
+    static void thicken(float[] air, double times) {
+        double all = air[0] + air[1] + air[2], more = (times - 1) * all; if (more <= 0) { for (int i = 0; i < 3; i++) air[i] *= (float) times; return; }
+        double height = (air[0] / air[3] + more * LOW) / (air[0] + more); air[0] += (float) more; air[3] = (float) (1 / height);
     }
 
     private static void forget() { AIR.reset(); read = went = 0; }
