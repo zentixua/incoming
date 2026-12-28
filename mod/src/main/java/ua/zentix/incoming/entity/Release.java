@@ -118,7 +118,8 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat, double
      */
     @Nullable
     private Release begin(Entity e, ArrivalQueue arrivals) {
-        if (e.tickCount > 0 || !fresh(e.position()) || !(e.level().getEntity(carrier) instanceof StrikeProjectile c)) return null;
+        // a position of its own has come: the first after a release could no longer tell a server from a recording
+        if (e.tickCount > 0 || arrivals.latest() != null || !fresh(e.position()) || !(e.level().getEntity(carrier) instanceof StrikeProjectile c)) return null;
         double now = clock(c.position()), before = clock(new Vec3(c.xo, c.yo, c.zo));
         if (!arrivals.release(new ArrivalQueue.Sample(at.x, at.y, at.z, e.getYRot(), e.getXRot()), velocity, c.arrivals(), now)) return null;
         Release shown = learned(now);

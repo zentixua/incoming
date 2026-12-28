@@ -323,6 +323,18 @@ class ReleaseTest {
         assertSame(shown, Release.told(shown, shown.save(), null, new ArrivalQueue()));
     }
 
+    /** In a replay the B-2 may be gone before its first tick, the bomb's places come all the same: it is shown at them. */
+    @Test
+    void recordedBombWithoutItsBombersClock() {
+        ArrivalQueue bomb = new ArrivalQueue();
+        assertTrue(bomb.release(sample(new Vec3(0, 96, 24)), new Vec3(0, 0, 12), new ArrivalQueue(), 0));
+        bomb.add(sample(new Vec3(0, 98, 0)));
+        bomb.add(sample(new Vec3(0, 98, 12)));
+        ArrivalQueue.Sample s = bomb.next(0, 0, 0, 0, 0);
+        assertEquals(12, s.z(), 1e-9);
+        assertEquals(98, s.y(), 1e-9);
+    }
+
     /** Before the first packet of its own: on the carrier's line, back from the release and on past it. */
     @Test
     void clockCountsFromTheRelease() {

@@ -243,7 +243,8 @@ public final class ArrivalQueue {
             return at(0, newest);
         } else if (recorded && carrier != null) {
             // recorded in the same ticks as the carrier's: shown as far behind the last one as the carrier is, which has ticked already
-            shown = newest - (carrier.newest() - carrier.shown);
+            // (one that has gone before its first tick has no clock: the last one)
+            shown = Double.isNaN(carrier.shown) ? newest : newest - (carrier.newest() - carrier.shown);
             carried = carrier.lag;
             carrier = null;
         } else {

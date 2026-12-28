@@ -63,7 +63,7 @@ public final class ReleaseGameTests {
         h.succeedWhen(() -> h.assertTrue(bomb[0] != null, "no bomb"));
     }
 
-    /** Dropped a step before the loaded world: both stay outside it till the bomb is well below, then come in together. */
+    /** Dropped off-world where it could come into the world at once: both stay outside it till the bomb is well below, then come in together. */
     @GameTest(template = "range", timeoutTicks = 600, batch = "release_off_world", skyAccess = true, manualOnly = true)
     public static void bombDroppedOffWorldComesInWithItsBomber(GameTestHelper h) {
         ServerLevel level = h.getLevel();
