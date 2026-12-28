@@ -43,7 +43,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - `StructureGridSpawner`: 8 platforms per row along +X (5-block gaps), rows along +Z (6-block gaps), placed at batch
   start and left. −X/−Z hold earlier batches' walls and structures; +X/+Z are empty. Tests run at random distant
   coordinates; each nuclear test has its own batch.
-- A full run's rows reach more than 25,000 blocks along +Z: untouched ground lies aside in X (1000 blocks or more, a place of its own per test, and
+- A full run's rows reach more than 20,000 blocks along +Z: untouched ground lies aside in X (1000 blocks or more, a place of its own per test, and
   per repeat by a counter if it saves chunks), never straight back along Z, where the first platforms are (`farRuinsGoAheadOfBlackout`).
 - A chunk a test builds on lies wholly inside its template (alignment varies; outside are the air layer and the stone
   start button at origin +1, 0, −2, which a wave knocks off: `farCopyForVoxyLeavesOutOnlyUntouchedSections`).
