@@ -24,6 +24,9 @@ const float HOLDS = .6, HOLD0 = 15., HOLD1 = 60.;
 const vec4 KNOBBED = vec4(.9, 1.8, 1.2, .7);
 // And in a cap still young, of cells up to YOUNG m: its knobs are a fifth of its radius too. By those of the grown one it stood in a few large patches of light and shade.
 const vec4 KNOBS0 = vec4(0., .5, 1.8, 1.4); const float YOUNG = 35., GROWN = 80.;
+// presentation: how far what the ray meets is the dust that lies round such a cloud, 0 to 1 (march.csh). It is tens of metres thick and has billows as wide; with the lumps below them as plain as in small smoke it was
+// dry grass on a hillside. So of those finer than a cell a share is drawn, the rest softens its edge: with none its billows were smooth as plastic.
+float lies = 0.; const float FAINT = .35;
 #endif
 // Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter.md).
 struct Octaves { uvec2 a, b, c; };
@@ -37,6 +40,7 @@ vec4 weights(float tile, float up_, vec4 grow, float great, float cell, float fo
     vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * cell || l.x < foot) return vec4(0);
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / cell) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 #ifdef VAST
+    w *= mix(vec4(1.), mix(vec4(FAINT), vec4(1.), smoothstep(vec4(.3), vec4(1.6), l / cell)), lies);
     if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)) : vec4(0.), great);
 #endif
     float s = dot(w, w); if (s < 4e-4) return vec4(0);
