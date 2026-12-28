@@ -126,7 +126,8 @@ public final class Shelters {
 
         /** Steps while they fit this tick. */
         void work(ServerLevel level, long now) {
-            while (!done && admit(now)) {
+            // no way is found from the air: just spawned or in a jump
+            while (!done && (mob.onGround() || mob.isInLiquid()) && admit(now)) {
                 long t0 = System.nanoTime();
                 try {
                     step(level, now);
@@ -291,13 +292,27 @@ public final class Shelters {
         return shape.isEmpty() ? 0 : shape.max(Direction.Axis.Y);
     }
 
+    /** Opens the door the mob's way leads through now. Vanilla's villagers look for one only once a second, too seldom for one who runs. */
+    static void open(ServerLevel level, PathfinderMob mob) {
+        Path path = mob.getNavigation().getPath();
+        if (path == null || path.isDone()) return;
+        for (int i = Math.max(0, path.getNextNodeIndex() - 1); i < Math.min(path.getNodeCount(), path.getNextNodeIndex() + 2); i++) {
+            BlockPos p = path.getNodePos(i);
+            if (!p.closerToCenterThan(mob.position(), 1.8) || !Terrain.ready(level, p)) continue;
+            BlockState s = level.getBlockState(p);
+            if (s.getBlock() instanceof DoorBlock door && s.is(net.minecraft.tags.BlockTags.MOB_INTERACTABLE_DOORS) && !door.isOpen(s)) door.setOpen(mob, level, s, p, true);
+        }
+    }
+
     /** One who hides pulls an open door within reach shut, unless somebody comes through it. */
     static void shut(ServerLevel level, PathfinderMob mob, List<BlockPos> doors) {
         for (BlockPos p : doors) {
-            if (!p.closerToCenterThan(mob.position(), 5) || !Terrain.ready(level, p)) continue;
+            if (!p.closerToCenterThan(mob.position(), 7) || !Terrain.ready(level, p)) continue;
             BlockState s = level.getBlockState(p);
             if (!(s.getBlock() instanceof DoorBlock door) || !s.is(net.minecraft.tags.BlockTags.MOB_INTERACTABLE_DOORS) || !door.isOpen(s)) continue;
-            if (level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(p).inflate(1, 0, 1)).isEmpty()) door.setOpen(mob, level, s, p, false);
+            var in = new net.minecraft.world.phys.AABB(p);
+            if (level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, in.inflate(3),
+                    e -> e.getBoundingBox().intersects(in) || e instanceof PathfinderMob m && Frights.goal(m) instanceof FrightGoal g && g.onTheWay()).isEmpty()) door.setOpen(mob, level, s, p, false);
         }
     }
 

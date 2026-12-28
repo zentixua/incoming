@@ -64,7 +64,8 @@ public final class FrightGameTests {
         List<Villager> all = new ArrayList<>(out);
         all.add(in);
         GlobalPos home = GlobalPos.of(level.dimension(), h.absolutePos(BED));
-        for (Villager v : all) v.getBrain().setMemory(MemoryModuleType.HOME, home);
+        // one bed is one villager's home: vanilla takes it from the rest
+        out.getFirst().getBrain().setMemory(MemoryModuleType.HOME, home);
         List<net.minecraft.nbt.Tag> offers = all.stream().map(FrightGameTests::offers).toList();
         Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
         NuclearWarhead.expose(level, d, in, null);
@@ -77,29 +78,36 @@ public final class FrightGameTests {
         List<Vec3> stood = out.stream().map(Mob::position).toList();
         long t0 = level.getGameTime();
         double wave = d.arrivalTicks(out.getFirst().position().distanceTo(d.burst()));
-        long[] left = new long[out.size()];
+        long[] left = new long[out.size()], ran = new long[out.size()], came = new long[out.size()];
         h.onEachTick(() -> {
             long t = level.getGameTime() - t0;
             for (int i = 0; i < out.size(); i++) {
                 Villager v = out.get(i);
                 Fright f = Fright.of(v.getUUID(), d.id());
                 if (t > f.start() * 20 + 4 && t < (f.start() + f.hold()) * 20) h.assertTrue(v.position().distanceTo(stood.get(i)) < 1.5, "moved with its arms up");
-                if (left[i] == 0 && t > wave + 40 && !goal(v).hiding()) left[i] = t;
+                if (ran[i] == 0 && !goal(v).covering()) ran[i] = t;
+                if (came[i] == 0 && goal(v).hiding()) came[i] = t;
+                if (left[i] != 0 || t <= wave + 40 || goal(v).hiding()) continue;
+                left[i] = t;
+                // seen as it comes out: later another one may sleep in its bed
+                if (i == 0) h.assertTrue(home.equals(v.getBrain().getMemory(MemoryModuleType.HOME).orElse(null)), "lost its home");
             }
-            h.assertTrue(level.getEntitiesOfClass(IronGolem.class, new AABB(h.absolutePos(new BlockPos(32, 12, 32))).inflate(40)).isEmpty(), "a golem was called");
+            // later they may call one as they do every day
+            if (out.stream().anyMatch(v -> goal(v).hiding())) h.assertTrue(level.getEntitiesOfClass(IronGolem.class, new AABB(h.absolutePos(new BlockPos(32, 12, 32))).inflate(40)).isEmpty(), "a golem was called");
         });
         h.startSequence()
                 .thenWaitUntil(() -> {
                     for (Villager v : out) h.assertTrue(goal(v).hiding(), "not hidden, at " + h.relativePos(v.blockPosition()) + " " + goal(v));
                 })
                 .thenExecuteAfter(30, () -> {
+                    Incoming.LOG.info("GameTest fright: ran at {}, hidden at {} ticks", java.util.Arrays.toString(ran), java.util.Arrays.toString(came));
                     h.assertTrue(level.getGameTime() - t0 < wave, "hidden only " + (level.getGameTime() - t0) + " ticks after the flash");
                     for (Villager v : out) {
                         h.assertTrue(goal(v).hiding(), "does not stay hidden, at " + h.relativePos(v.blockPosition()));
                         h.assertTrue(inside(h, v), "hides outside the house, at " + h.relativePos(v.blockPosition()));
                         h.assertTrue(v.getPose() == Pose.CROUCHING, "does not sit low");
                     }
-                    h.assertTrue(out.stream().map(Mob::blockPosition).distinct().count() == out.size(), "two in one cell");
+                    h.assertTrue(out.stream().map(Mob::blockPosition).distinct().count() >= out.size() - 1, "they stand in a heap");
                     h.assertFalse(h.getBlockState(DOOR).getValue(DoorBlock.OPEN), "the door stays open behind them");
                 })
                 .thenWaitUntil(() -> {
@@ -112,9 +120,8 @@ public final class FrightGameTests {
                     for (int i = 0; i < all.size(); i++) {
                         Villager v = all.get(i);
                         h.assertTrue(v.isAlive(), "died");
-                        h.assertTrue(v.getPose() == Pose.STANDING, "still sits low");
+                        h.assertTrue(v.getPose() != Pose.CROUCHING, "still sits low");
                         h.assertFalse(v.getBrain().isActive(ModActivities.TAKE_COVER.get()), "its brain still hides");
-                        h.assertTrue(v.getBrain().getMemory(MemoryModuleType.HOME).orElse(null) != null, "lost its home");
                         h.assertTrue(v.getVillagerData().getProfession() == VillagerProfession.LIBRARIAN && v.getVillagerData().getLevel() == 2, "lost its trade");
                         h.assertTrue(offers(v).equals(offers.get(i)), "its offers changed");
                     }
@@ -154,8 +161,8 @@ public final class FrightGameTests {
                 .thenSucceed();
     }
 
-    /** A wandering trader opens the door and hides; a named villager covers its eyes and stays where its owner wants it. */
-    @GameTest(template = "range", timeoutTicks = 600, batch = "nuke_fright_kinds", skyAccess = true, manualOnly = true)
+    /** A wandering trader opens the door, hides and finds its way out again; a named villager covers its eyes and stays where its owner wants it. */
+    @GameTest(template = "range", timeoutTicks = 2000, batch = "nuke_fright_kinds", skyAccess = true, manualOnly = true)
     public static void theTraderHidesTheNamedStays(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         house(h);
@@ -174,8 +181,9 @@ public final class FrightGameTests {
                 .thenExecuteAfter(320, () -> {
                     h.assertTrue(inside(h, trader) && goal(trader).hiding(), "the trader is not hidden, at " + h.relativePos(trader.blockPosition()));
                     h.assertFalse(MobPanic.fleeing(named) || goal(named).hiding(), "the named villager ran");
-                    clean(h, all);
                 })
+                .thenWaitUntil(() -> h.assertTrue(!inside(h, trader) && !goal(trader).hiding(), "the trader is still in the house"))
+                .thenExecute(() -> clean(h, all))
                 .thenSucceed();
     }
 

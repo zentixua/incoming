@@ -2,6 +2,7 @@ package ua.zentix.incoming.nuclear.fright;
 
 import com.google.common.collect.ImmutableList;
 import com.mojang.datafixers.util.Pair;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.PathfinderMob;
@@ -43,12 +44,14 @@ public final class FrightGoal extends Goal {
     public static final int AFTER = 400, AFTER_SPREAD = 400;
     /** A search not finished when it is time to run is waited for this long; ticks to reach the room; ways tried. */
     private static final int WAIT = 40, RUN = 600, TRIES = 3;
+    /** How long one waits for another at a door, ticks. */
+    private static final int GIVE_WAY = 12;
     /** Longest wait for a wave. */
     private static final int WAVE_MOST = 6000;
     /** Checked this often: the roof, and whether it was pushed off its cell. */
     private static final int CHECK = 20;
 
-    private enum Beat { COVER, RUN, HIDE }
+    private enum Beat { COVER, RUN, HIDE, LEAVE }
 
     private final PathfinderMob mob;
     @Nullable
@@ -57,7 +60,10 @@ public final class FrightGoal extends Goal {
     private Beat beat = Beat.COVER;
     private Shelters.@Nullable Search search;
     private Shelters.@Nullable Place place;
-    private long out, since;
+    /** Where it stood when it began to run. */
+    @Nullable
+    private BlockPos from;
+    private long out, since, waits;
     private int tries;
     private float aside;
     private boolean blown;
@@ -98,6 +104,11 @@ public final class FrightGoal extends Goal {
     /** Whether it hides in a room now (for tests). */
     public boolean hiding() {
         return d != null && beat == Beat.HIDE;
+    }
+
+    /** Whether it walks to its shelter or out of it now. */
+    boolean onTheWay() {
+        return d != null && (beat == Beat.RUN || beat == Beat.LEAVE);
     }
 
     @Override
@@ -147,6 +158,7 @@ public final class FrightGoal extends Goal {
             case COVER -> cover(level, d, now);
             case RUN -> run(level, now);
             case HIDE -> hide(level, d, now);
+            case LEAVE -> leave(level, now);
         }
     }
 
@@ -174,8 +186,10 @@ public final class FrightGoal extends Goal {
             return;
         }
         beat = Beat.RUN;
+        from = mob.blockPosition();
         since = now;
         tries = 0;
+        waits = 0;
         go(place.path());
     }
 
@@ -189,12 +203,15 @@ public final class FrightGoal extends Goal {
             beat = Beat.HIDE;
             since = now;
             halt();
+            Shelters.shut(level, mob, place.doors());
             // synced to every client by itself, those who come later too, and not saved: how low it sits is the client's (client.nuclear.FrightPose)
             if (mob.getPose() == Pose.STANDING) mob.setPose(Pose.CROUCHING);
             return;
         }
         if (!mob.getNavigation().isDone()) {
-            // the villager's own hands on the doors (InteractWithDoor) go by this memory; vanilla's panic of the hurt forgets it
+            Shelters.open(level, mob);
+            giveWay(level, now);
+            // by this memory a villager holds a door for one behind it and shuts it (InteractWithDoor); vanilla's panic of the hurt forgets it
             Brain<?> b = mob.getBrain();
             if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.VALUE_ABSENT)) b.setMemory(MemoryModuleType.PATH, mob.getNavigation().getPath());
             return;
@@ -204,11 +221,40 @@ public final class FrightGoal extends Goal {
         else go(Shelters.path(mob, place.cell()));
     }
 
+    /**
+     * Two who reach a doorway side by side wedge each other between its posts and stand there: the one with the higher number
+     * steps back and waits a moment.
+     */
+    private void giveWay(ServerLevel level, long now) {
+        if (now < waits) return;
+        if (waits != 0) {
+            waits = 0;
+            mob.getNavigation().setSpeedModifier(MobPanic.speed(mob));
+        }
+        if (!mob.horizontalCollision || (now + mob.getId()) % 5 != 0) return;
+        for (PathfinderMob other : level.getEntitiesOfClass(PathfinderMob.class, mob.getBoundingBox().inflate(0.3, 0, 0.3), m -> m != mob && m.getId() < mob.getId())) {
+            FrightGoal g = Frights.goal(other);
+            if (g == null || !g.onTheWay()) continue;
+            waits = now + GIVE_WAY;
+            mob.getNavigation().setSpeedModifier(0);
+            Vec3 look = Vec3.directionFromRotation(0, mob.getYRot());
+            mob.setDeltaMovement(mob.getDeltaMovement().add(look.scale(-0.25)));
+            return;
+        }
+    }
+
     private void hide(ServerLevel level, Detonation d, long now) {
         assert place != null;
         if (now >= out) {
             MobPanic.calm(mob);
-            end();
+            // a villager opens its door by itself, a wandering trader would stay in the house for ever
+            if (mob instanceof WanderingTrader && from != null) {
+                beat = Beat.LEAVE;
+                since = now;
+                if (mob.getPose() == Pose.CROUCHING) mob.setPose(Pose.STANDING);
+            } else {
+                end();
+            }
             return;
         }
         if ((now + mob.getId()) % CHECK == 0) {
@@ -222,6 +268,13 @@ public final class FrightGoal extends Goal {
                     && Shelters.of(level).admit(now)) go(Shelters.path(mob, place.cell()));
         }
         if (mob.getNavigation().isDone()) lookAlong((float) Math.toDegrees(Math.atan2(-(mob.getX() - d.burst().x), mob.getZ() - d.burst().z)));
+    }
+
+    /** Back to where it stood, through the doors. */
+    private void leave(ServerLevel level, long now) {
+        if (now - since > RUN || from == null || mob.blockPosition().distManhattan(from) <= 2) end();
+        else if (!mob.getNavigation().isDone()) Shelters.open(level, mob);
+        else if ((now - since) % CHECK == 1 && mob.onGround()) mob.getNavigation().moveTo(Shelters.path(mob, from), 0.6);
     }
 
     private void go(net.minecraft.world.level.pathfinder.@Nullable Path path) {
@@ -275,7 +328,7 @@ public final class FrightGoal extends Goal {
         mob.getLookControl().setLookAt(at.x, at.y, at.z, 30, 30);
     }
 
-    /** A wandering trader opens doors only on this way (its {@code OpenDoorGoal} works while its paths may lead through them). */
+    /** A wandering trader's ways lead through doors only to the shelter and out of it. */
     private void doors(boolean open) {
         if (mob instanceof WanderingTrader && mob.getNavigation() instanceof GroundPathNavigation g) g.setCanOpenDoors(open);
     }
@@ -286,6 +339,7 @@ public final class FrightGoal extends Goal {
         if (search != null) search.drop();
         search = null;
         place = null;
+        waits = 0;
         blown = false;
         if (mob.getPose() == Pose.CROUCHING) mob.setPose(Pose.STANDING);
         Brain<?> b = mob.getBrain();

@@ -6,15 +6,12 @@ import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
-import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.AbstractIllager;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.npc.AbstractVillager;
-import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -61,8 +58,6 @@ public final class Frights {
     public static void joined(PathfinderMob mob) {
         if (!covers(mob) || goal(mob) != null) return;
         mob.goalSelector.addGoal(FrightGoal.PRIORITY, new FrightGoal(mob));
-        // a wandering trader has no hands for doors in vanilla: they work only on its way to a shelter (canOpenDoors)
-        if (mob instanceof WanderingTrader && mob.getNavigation() instanceof GroundPathNavigation) mob.goalSelector.addGoal(1, new OpenDoorGoal(mob, true));
     }
 
     @Nullable
