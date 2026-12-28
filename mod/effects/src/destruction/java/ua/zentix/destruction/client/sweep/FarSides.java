@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.Base;
 
 /**
  * How a block looks in the terrain a far-distance renderer draws (Voxy), where a block is a pixel or two: six flat pictures, each what is seen of the model straight from that side, and of each
@@ -193,12 +194,25 @@ final class FarSides {
     private static final Map<BlockState, Known> KNOWN = new ConcurrentHashMap<>();
 
     /** Any thread. */
-    @SuppressWarnings("deprecation")
     static FarSides of(BlockState s) {
         BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(s);
         Known k = KNOWN.get(s);
         // other resources have other models
         if (k != null && k.model == model) return k.sides;
+        FarSides f;
+        try {
+            f = of(s, model);
+        } catch (RuntimeException e) {
+            // a model of another mod that cannot be asked like this: one kind of block less, not the whole house
+            Base.LOG.warn("Far look of {} is not known", s, e);
+            f = new FarSides(new Side[6], false, false, false, 0, -1);
+        }
+        KNOWN.put(s, new Known(model, f));
+        return f;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static FarSides of(BlockState s, BakedModel model) {
         RandomSource random = RandomSource.create(42);
         var types = model.getRenderTypes(s, random, ModelData.EMPTY);
         boolean sheer = types.contains(RenderType.translucent());
@@ -216,9 +230,7 @@ final class FarSides {
             }
         }
         for (Direction d : Direction.values()) same &= s.skipRendering(s, d);
-        FarSides f = new FarSides(sides(quads, kind), shaded, kind == Kind.SHEER, same, s.emissiveRendering(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ? 15 : s.getLightEmission(), tint);
-        KNOWN.put(s, new Known(model, f));
-        return f;
+        return new FarSides(sides(quads, kind), shaded, kind == Kind.SHEER, same, s.emissiveRendering(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ? 15 : s.getLightEmission(), tint);
     }
 
     private static Quad quad(BakedQuad q) {

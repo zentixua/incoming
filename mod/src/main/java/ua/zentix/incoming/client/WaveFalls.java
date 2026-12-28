@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
@@ -122,8 +123,8 @@ public final class WaveFalls {
      * Cells of 2^this blocks. The fuller the card, the coarser what comes next, and that is less and less to the eye (the server sends the tallest on the screen first), but never more than
      * twice: cubes as large as a house flew over the dust. What finds no room only changes to its ruins.
      */
-    private static int coarse(double away) {
-        double full = Sweep.full(), cell = CELL / Math.max(.5, 1 - full * full);
+    private static int coarse(double away, double full) {
+        double cell = CELL / Math.max(.5, 1 - full * full);
         return Mth.clamp((int) Math.floor(Math.log(Math.max(1, away * cell / pixels)) / Math.log(2)), 0, 4);
     }
 
@@ -132,12 +133,12 @@ public final class WaveFalls {
         return Math.hypot(SectionPos.sectionToBlockCoord(x, 8) - eye.x, SectionPos.sectionToBlockCoord(z, 8) - eye.z);
     }
 
-    /** Cells of 2^this blocks tell how a far chunk looks: as fine as Voxy draws it, or a house changes its windows and edges before it breaks. The card half full: as coarse as it is cut. */
-    private static int shown(Vec3 fromEye, int coarse) {
-        return Sweep.full() > FINE_TILL ? coarse : Mth.clamp(VoxyCells.drawn(fromEye, pixels), Math.max(0, coarse - 2), coarse);
+    /** Cells of 2^this blocks tell how a far chunk looks: as fine as Voxy draws it, or a house changes its windows and edges before it breaks. A quarter of the card full: as coarse as it is cut, or a frame has more faces than it can draw. */
+    private static int shown(Vec3 fromEye, int coarse, double full) {
+        return full > FINE_TILL ? coarse : Mth.clamp(VoxyCells.drawn(fromEye, pixels), Math.max(0, coarse - 2), coarse);
     }
 
-    private static final double FINE_TILL = .5;
+    private static final double FINE_TILL = .25;
     /** A block of the far picture smaller than this on the screen has no pattern left, pixels. */
     private static final double PLAIN = 4;
 
@@ -206,6 +207,8 @@ public final class WaveFalls {
         /** The chunks Voxy was given while the missile flew, by the square it may keep back ({@link VoxyHold}): each square changes at once. */
         final Long2ObjectOpenHashMap<List<Standing>> held = new Long2ObjectOpenHashMap<>();
         final ConcurrentLinkedQueue<Part> cut = new ConcurrentLinkedQueue<>();
+        /** Faces in it: they are not on the card yet, and thousands of chunks are cut before the first of them is. */
+        final AtomicInteger uncounted = new AtomicInteger();
         @Nullable Detonation d;
         int near, far, late, dyed;
         /** Of the near ones, those Voxy draws. */
@@ -237,6 +240,16 @@ public final class WaveFalls {
         /** Its heights are read once: they go to the card though the chunk itself comes too late. */
         void land(Part p) {
             for (Land l : p.down) if (!cuts.contains(l.chunk)) card().land(ChunkPos.getX(l.chunk) << 4, ChunkPos.getZ(l.chunk) << 4, 16 / l.size, l.size, l.heights);
+        }
+
+        /** How full the card is with what is on its way there. Any thread. */
+        double full() {
+            return Math.min(1, Sweep.full() + Sweep.share(uncounted.get()));
+        }
+
+        void cut(Part p) {
+            if (p.cut != null) uncounted.addAndGet(p.cut.count());
+            cut.add(p);
         }
 
         private Sweep card() {
@@ -417,6 +430,7 @@ public final class WaveFalls {
             // what is cut goes to the card a little a frame
             long until = System.nanoTime() + 1_500_000;
             for (Part p; System.nanoTime() < until && (p = e.cut.poll()) != null; ) {
+                if (p.cut != null) e.uncounted.addAndGet(-p.cut.count());
                 e.land(p);
                 // newer ruins of this chunk are on their way
                 if (e.prints.get(p.key()) != p.print) continue;
@@ -800,20 +814,22 @@ public final class WaveFalls {
                 e.far++;
                 double away = away(p.x(), p.z());
                 boolean seen = away < VoxyCells.shown() && Sweep.able();
-                int grain = coarse(away), shown = shown(fromEye(p.x(), p.of().ground(), p.z()), grain);
+                Vec3 fromEye = fromEye(p.x(), p.of().ground(), p.z());
                 CUTTER.execute(() -> {
                     if (of.over) return;
                     Cut cut = null;
                     List<Land> down = List.of();
                     if (seen && VoxyCells.enter(voxy)) try {
-                        cut = far(level, voxy, p, shown, grain, away, burst);
+                        double full = of.full();
+                        int grain = coarse(away, full);
+                        cut = far(level, voxy, p, shown(fromEye, grain, full), grain, away, burst);
                         if (cut != null) down = down(of, p.x(), p.z(), burst, c -> land(level, VoxyCells.of(voxy, 2), c));
                     } catch (RuntimeException ex) {
                         Incoming.LOG.warn("Wave falls: far chunk {} {} goes without pieces", p.x(), p.z(), ex);
                     } finally {
                         VoxyCells.leave(voxy);
                     }
-                    of.cut.add(new Part(p.strike(), p.x(), p.z(), print, cut, p.sections(), null, down));
+                    of.cut(new Part(p.strike(), p.x(), p.z(), print, cut, p.sections(), null, down));
                 });
                 continue;
             }
@@ -844,7 +860,6 @@ public final class WaveFalls {
             boolean rim = e.d == null && rim(level, p.x(), p.z()) && VoxyCells.engine(level) != null;
             if (rim) e.rim++;
             List<Land> down = down(e, p.x(), p.z(), burst, at -> land(level, at));
-            int grain = coarse(away);
             // Voxy draws it till then
             boolean lod = rim || labFar;
             if (lod && c != null) {
@@ -857,8 +872,9 @@ public final class WaveFalls {
                     LevelChunkSection[] ruins = new LevelChunkSection[changed.length];
                     for (int i = 0; i < ruins.length; i++) if (changed[i] != 0) ruins[i] = ruined(then.getSection(i), then.getSection(i).getBiomes());
                     Cells cells = c;
+                    int grain = coarse(away, of.full());
                     for (int i = lod ? 0 : grain; i > 0 && cells != null; i--) cells = cells.coarser();
-                    of.cut.add(new Part(p.strike(), p.x(), p.z(), print, cells == null ? null : Cut.of(cells, burst, 1 << grain), rim ? deflate(p.sections()) : null, new Ruins(changed, ruins, gone, colours), down));
+                    of.cut(new Part(p.strike(), p.x(), p.z(), print, cells == null ? null : Cut.of(cells, burst, 1 << grain), rim ? deflate(p.sections()) : null, new Ruins(changed, ruins, gone, colours), down));
                 } catch (RuntimeException ex) {
                     Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);
                 }
@@ -1050,8 +1066,9 @@ public final class WaveFalls {
         for (int j = -1; j <= c.ny; j++) for (int k = -1; k <= n; k++) for (int i = -1; i <= n; i++) {
             int vx = (p.x() << 4 >> coarse) + i, vy = (low >> coarse) + first + j, vz = (p.z() << 4 >> coarse) + k, l = old.light(vx, vy, vz);
             c.set(i, j, k, old.state(vx, vy, vz), l >> 4 & 15, l & 15);
+            if (i < 0 || k < 0 || j < 0 || i >= n || k >= n || j >= c.ny) continue;
             c.biome(i, j, k, old.biome(vx, vy, vz, biomes::get));
-            if (i >= 0 && k >= 0 && j >= 0 && i < n && k < n && j < c.ny && gone[((first + j) * n + k) * n + i]) c.take(i, j, k);
+            if (gone[((first + j) * n + k) * n + i]) c.take(i, j, k);
         }
         if (coarse == 0) walls(c, ruins, null);
         ground(c, ruins);

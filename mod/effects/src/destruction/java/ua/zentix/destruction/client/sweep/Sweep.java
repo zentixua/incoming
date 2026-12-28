@@ -9,7 +9,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
@@ -92,16 +91,14 @@ public final class Sweep {
         public void tint(BlockAndTintGetter world) {
             if (freed || tints.faces.isEmpty()) return;
             GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, faceStore.id);
-            ByteBuffer all = GL30C.glMapBufferRange(GL43C.GL_SHADER_STORAGE_BUFFER, (long) first * Cut.FACE * 4, (long) faces * Cut.FACE * 4, GL30C.GL_MAP_WRITE_BIT | GL30C.GL_MAP_UNSYNCHRONIZED_BIT);
-            if (all == null) return;
             var colours = Minecraft.getInstance().getBlockColors();
             BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            int[] one = new int[1];
+            // by the card's own order of work: what was put there or moved a moment ago is still on its way, and would come over a write past it
             for (int i = 0; i < tints.faces.size(); i++) {
-                int c = colours.getColor(tints.states.get(i), world, at.set(tints.at.getLong(i)), tints.index.getInt(i)), o = (tints.faces.getInt(i) * Cut.FACE + 10) * 4;
-                // the fourth byte is the face's flags
-                all.put(o, (byte) c).put(o + 1, (byte) (c >> 8)).put(o + 2, (byte) (c >> 16));
+                one[0] = colours.getColor(tints.states.get(i), world, at.set(tints.at.getLong(i)), tints.index.getInt(i)) & 0xFFFFFF | tints.flags.getInt(i) << 24;
+                GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((long) (first + tints.faces.getInt(i)) * Cut.FACE + 10) * 4, one);
             }
-            GL15C.glUnmapBuffer(GL43C.GL_SHADER_STORAGE_BUFFER);
         }
 
         public double from() {
@@ -225,6 +222,11 @@ public final class Sweep {
     /** How much of the card's room is taken, 0 to 1. Any thread. */
     public static double full() {
         return full;
+    }
+
+    /** The same for so many faces still to come. */
+    public static double share(int faces) {
+        return faces / (double) FACES;
     }
 
     /** {@code null}: no room for it, it goes as if there were no pieces. */
@@ -531,7 +533,6 @@ public final class Sweep {
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
             Window window = Minecraft.getInstance().getWindow();
-            if (shader.CHUNK_OFFSET != null) shader.CHUNK_OFFSET.set(0f, 0f, 0f);
             GlStateManager._glBindVertexArray(array);
             GL15C.glBindBuffer(GL40C.GL_DRAW_INDIRECT_BUFFER, drawStore);
             boolean clamp = GL11C.glIsEnabled(GL33C.GL_DEPTH_CLAMP);
@@ -539,25 +540,22 @@ public final class Sweep {
             // a wall still standing lies over the rubble that is already in its place
             RenderSystem.enablePolygonOffset();
             RenderSystem.polygonOffset(-1, -4);
-            paint(shader, model, projection, beyond, window, 0);
-            // a pack has them among the others
+            // a pack has what one sees through among the others
             ShaderInstance sheer = pack ? null : GameRenderer.getRendertypeTranslucentShader();
-            if (sheer != null) {
-                shader.clear();
-                RenderSystem.enableBlend();
-                RenderSystem.defaultBlendFunc();
-                RenderSystem.setShader(() -> sheer);
-                shader = sheer;
-                if (shader.CHUNK_OFFSET != null) shader.CHUNK_OFFSET.set(0f, 0f, 0f);
-                paint(shader, model, projection, beyond, window, 40);
-                RenderSystem.disableBlend();
+            // all far ones first, glass too: what is near does not stand in their depth
+            if (beyond != null) {
+                boolean among = LodTarget.bind();
+                paint(shader, model, beyond, window, 20);
+                if (sheer != null) glass(sheer, model, beyond, window, 60);
+                if (among) LodTarget.unbind();
             }
+            paint(shader, model, projection, window, 0);
+            if (sheer != null) glass(sheer, model, projection, window, 40);
             RenderSystem.polygonOffset(0, 0);
             RenderSystem.disablePolygonOffset();
             if (!clamp) GL11C.glDisable(GL33C.GL_DEPTH_CLAMP);
             GL15C.glBindBuffer(GL40C.GL_DRAW_INDIRECT_BUFFER, 0);
             GlStateManager._glBindVertexArray(0);
-            shader.clear();
             BufferUploader.invalidate();
         }
         RenderSystem.setShaderFogStart(fogFrom);
@@ -565,19 +563,24 @@ public final class Sweep {
         type.clearRenderState();
     }
 
-    /** Two calls, {@code at} bytes into the list of them. */
-    private static void paint(ShaderInstance shader, Matrix4f model, Matrix4f projection, @Nullable Matrix4f beyond, Window window, long at) {
-        // the far ones first: what is near does not stand in their depth
-        if (beyond != null) {
-            shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, beyond, window);
-            shader.apply();
-            boolean among = LodTarget.bind();
-            GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, at + 20);
-            if (among) LodTarget.unbind();
-        }
+    /** One call, {@code at} bytes into the list of them. */
+    private static void paint(ShaderInstance shader, Matrix4f model, Matrix4f projection, Window window, long at) {
         shader.setDefaultUniforms(VertexFormat.Mode.QUADS, model, projection, window);
+        if (shader.CHUNK_OFFSET != null) shader.CHUNK_OFFSET.set(0f, 0f, 0f);
         shader.apply();
         GL40C.glDrawElementsIndirect(GL11C.GL_TRIANGLES, GL11C.GL_UNSIGNED_INT, at);
+        shader.clear();
+    }
+
+    /** Blended over what is behind it, and no wall in the depth: the next frame would leave out what is seen through it ({@link Hides}). */
+    private static void glass(ShaderInstance shader, Matrix4f model, Matrix4f projection, Window window, long at) {
+        RenderSystem.enableBlend();
+        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+        RenderSystem.depthMask(false);
+        paint(shader, model, projection, window, at);
+        RenderSystem.depthMask(true);
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
     }
 
     /**

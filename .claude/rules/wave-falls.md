@@ -17,8 +17,8 @@ paths:
 - **One rule at any distance:** the smallest thing cut takes about six pixels (cells of 1 to 16 blocks), by the camera, so a zoom counts by itself; what falls by less than two pixels
   only changes to its ruins. The fuller the card, the coarser what comes next, twice at most. No limit in blocks and no special case for a view.
 - **What stands looks as it did a frame before.** Near by it has the blocks' own faces and light; in the place of Voxy's picture it follows Voxy's law (`Cells.far`, `voxy.md`): blocks read at the level Voxy draws,
-  though they are cut coarser (`grain`), one colour a side, alike sides joined into one face. A window smaller than a piece stays in its wall as a colour. The card over half full: as coarse as it is cut (`FINE_TILL`).
-  What one sees through (stained glass, a pane far away) is blended in a call of its own (`Cut.SHEER`); with a shader pack it goes with the rest.
+  though they are cut coarser (`grain`), one colour a side, alike sides joined into one face. A window smaller than a piece stays in its wall as a colour. From a quarter of the card on, what is still to be uploaded counted in: as coarse as it is cut (`FINE_TILL`; the rim always by single blocks).
+  What one sees through (stained glass, a pane far away) is blended in a call of its own, the far ones before anything near, and writes no depth: `Hides` would drop what is behind it (`Cut.SHEER`). A shader pack draws it with the rest, less what is mostly holes (plain far panes).
 - **Leaves keep the world's colour:** near pieces cut before the flash get the new biome colours when it has changed them (`WaveFalls.dye`), or a scorched crown was green again as it fell.
 - **A tower has weight** (`Cut.TALL`, `piece.csh` `HEAVY`): over 24 blocks of height, in full from 80, a house breaks into larger sections that shed piece after piece as they come down, with
   no throw upward and faster than free fall (presentation). Cut and dropped like a low house it hung in the air for seconds as a swarm of blocks.

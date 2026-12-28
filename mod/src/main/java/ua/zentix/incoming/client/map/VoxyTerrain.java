@@ -87,7 +87,9 @@ final class VoxyTerrain implements TerrainSource {
 
     /** Reflection into Voxy classes, read only. */
     static final class Access {
-        final MethodHandle ofEngineNullable, acquireIfExists, copyDataTo, release, acquireRef, releaseRef, isLive, mapper, blockId, stateOf, biomeId, biomes, biomeName;
+        final MethodHandle ofEngineNullable, acquireIfExists, copyDataTo, release, acquireRef, releaseRef, isLive, mapper, blockId, stateOf;
+        /** For the colour of far leaves alone: without them all else goes on. */
+        final @Nullable MethodHandle biomeId, biomes, biomeName;
 
         Access(ClassLoader loader) throws ReflectiveOperationException {
             Class<?> identifier = Class.forName("me.cortex.voxy.commonImpl.WorldIdentifier", false, loader);
@@ -110,10 +112,18 @@ final class VoxyTerrain implements TerrainSource {
             if (!BlockState.class.isAssignableFrom(state)) throw new NoSuchMethodException("Mapper.getBlockStateFromBlockId returns " + state.getName());
             stateOf = l.unreflect(mapperClass.getMethod("getBlockStateFromBlockId", int.class))
                     .asType(MethodType.methodType(Object.class, Object.class, int.class));
-            biomeId = l.unreflect(mapperClass.getMethod("getBiomeId", long.class)).asType(MethodType.methodType(int.class, long.class));
-            Method entries = mapperClass.getMethod("getBiomeEntries");
-            biomes = l.unreflect(entries).asType(MethodType.methodType(Object[].class, Object.class));
-            biomeName = l.unreflectGetter(entries.getReturnType().getComponentType().getField("biome")).asType(MethodType.methodType(String.class, Object.class));
+            MethodHandle number = null, all = null, name = null;
+            try {
+                Method entries = mapperClass.getMethod("getBiomeEntries");
+                name = l.unreflectGetter(entries.getReturnType().getComponentType().getField("biome")).asType(MethodType.methodType(String.class, Object.class));
+                all = l.unreflect(entries).asType(MethodType.methodType(Object[].class, Object.class));
+                number = l.unreflect(mapperClass.getMethod("getBiomeId", long.class)).asType(MethodType.methodType(int.class, long.class));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                Incoming.LOG.info("Voxy: the biomes of its land are not read ({})", e.toString());
+            }
+            biomeId = number;
+            biomes = all;
+            biomeName = name;
         }
     }
 

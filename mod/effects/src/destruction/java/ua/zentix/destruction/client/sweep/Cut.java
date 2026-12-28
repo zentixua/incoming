@@ -87,12 +87,13 @@ public final class Cut {
 
     /** Which faces are coloured by the biome, and what is asked for the colour. */
     static final class Tints {
-        final IntArrayList faces = new IntArrayList(), index = new IntArrayList();
+        final IntArrayList faces = new IntArrayList(), index = new IntArrayList(), flags = new IntArrayList();
         final LongArrayList at = new LongArrayList();
         final List<BlockState> states = new ArrayList<>();
 
-        private void add(int face, BlockState s, BlockPos pos, int tint) {
+        private void add(int face, int flag, BlockState s, BlockPos pos, int tint) {
             faces.add(face);
+            flags.add(flag);
             index.add(tint);
             at.add(pos.asLong());
             states.add(s);
@@ -408,7 +409,6 @@ public final class Cut {
 
     private static void face(Cells c, IntArrayList out, Minecraft mc, BakedQuad q, BlockState s, BlockPos pos, int a, int i, int j, int k, int hidden, int piece, double[] lit, int id, int sz, int sy, Tints tints) {
         int tint = !q.isTinted() ? -1 : c.far ? tint(c, a, pos, q.getTintIndex()) : mc.getBlockColors().getColor(s, mc.level, pos, q.getTintIndex());
-        if (q.isTinted() && !c.far) tints.add(out.size() / FACE, s, pos, q.getTintIndex());
         int[] v = q.getVertices();
         Direction d = q.getDirection();
         int o = out.size();
@@ -466,6 +466,7 @@ public final class Cut {
             f[o + 12 + n / 2] |= (Math.min(255, block) | Math.min(255, sky) << 8) << (n & 1) * 16;
         }
         f[o + 10] = tint & 0xFFFFFF | (hidden | (q.isShade() ? SHADED : 0) | ((v[6] & 0xF0) == 0xF0 ? GLOWS : 0)) << 24;
+        if (q.isTinted() && !c.far) tints.add(o / FACE, f[o + 10] >>> 24, s, pos, q.getTintIndex());
         f[o + 11] = dark;
         f[o + 14] = piece;
         f[o + 15] = id;

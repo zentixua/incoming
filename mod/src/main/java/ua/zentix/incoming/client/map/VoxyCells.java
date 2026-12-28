@@ -187,6 +187,7 @@ public final class VoxyCells {
 
     /** Null: not known, or air. */
     public @Nullable Biome biome(int x, int y, int z, Function<ResourceLocation, @Nullable Biome> all) {
+        if (access.biomeId == null) return null;
         long v = at(x, y, z);
         try {
             if ((int) access.blockId.invokeExact(v) == 0) return null;
