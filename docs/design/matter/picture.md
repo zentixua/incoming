@@ -187,14 +187,16 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
   Thin haze that flies past the eye before a far wall of dust calls the wide window too. A ray that ends in the far wall and one that goes on into the sky are not averaged then, nor is a past
   judged by both (`apart.glsl`): the wall was smeared over the sky, the haze came late along its edge, and the true sky stood there as a bright broken line ([before, after](edge.jpg)). That haze is near is read from the
   nearest matter of the group of rays: a ray itself tells the mean distance of all it crosses. Rays that stop at different things are joined only where the further one meets hardly more
-  matter (`alike.glsl`), or the sky shines round every chip in thick dust. The wide
+  matter (`alike.glsl`), or the sky shines round every chip in thick dust. That the matter stands before the nearer thing is enough, close to it too, and the composite asks the same (`hidden`):
+  or smoke is cut by a straight line where the drawn land ends in the fog behind it (lab, `brink`; [before, after](land-edge.jpg): the bunker-buster at 3 and 5 s in the game, two different strikes, a missile and a wall's corner in the lab). The wide
   window is counted once a ray, a quarter of the pixels, in a pass of its own (`wide.csh`) and only in tiles where matter is near; the join reads it at the four rays around a pixel. Memory
   shared by a group of pixels, to read rays once for all of them, cost a card more than every read it saved: 1.4 ms a frame with no smoke in view (RTX 4060).
 - Far ground seen at a slant ends one ray a tenth of its way further than the next, so rays and pasts belong together there by the height they end at, not by the distance (`ground`, `resolve.csh`).
   By the distance alone each lone ray of far dust's foot shows as it comes: 125 pixels a frame light up for one frame alone, by the height 4 (lab, `surge blinks=`).
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
 - New pixels start from their neighbours, not from noise.
-- The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface.
+- The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface; where the matter hides both surfaces
+  alike all four count. That fades out as the further one meets more behind the nearer one's end (`pastEnd`: it lets less through and sees its matter further off); and the more their cover differs, the further before the nearer surface the matter must stand (`WELL`), for dust that hugs a wall lay in dots on its corner. Else the sky behind a chip in dark smoke draws its outline.
 - The game's layer quads stand among the matter: `fx.fsh` reads the front volume at their depth (`MatterPass.bindFront`,
   `matter_front.glsl`), so a trail behind the cloud is hidden and one in it fades.
   The volume is coarse, so it only gives the share of the matter that stands before the quad; shape and light are the

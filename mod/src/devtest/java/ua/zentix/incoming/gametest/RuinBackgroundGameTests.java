@@ -1474,11 +1474,24 @@ public final class RuinBackgroundGameTests {
     /**
      * Visible chunks whose window still needs disk reads (the edge of the loaded world: no neighbours in memory) do not
      * hold the plan-ahead queue: on the first tick every eligible chunk is either planning or waiting for its reads
-     * (unless the ruin pool is full), and all get their plan before their precheck. Stopping the stage at a cold head planned them one per read
+     * (unless the ruin pool is full, or as many chunks are reading as the pool takes tasks), and all get their plan before their precheck. Stopping the stage at a cold head planned them one per read
      * latency, and the warm chunks behind waited too (review probe, round 2).
      */
     @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_plan_ahead_cold", skyAccess = true, manualOnly = true)
     public static void coldWindowsDoNotHoldPlanAhead(GameTestHelper h) {
+        coldWindows(h);
+    }
+
+    /** The same with one ruin thread, as a small or busy machine has: half as many windows read at once as there are chunks. */
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_plan_ahead_cold_one", skyAccess = true, manualOnly = true)
+    public static void coldWindowsDoNotHoldPlanAheadOfOneThread(GameTestHelper h) {
+        int threads = ua.zentix.incoming.IncomingConfig.SERVER.nukeRuinThreads.get();
+        ua.zentix.incoming.nuclear.world.RuinPool.threads(1);
+        StrikeGameTests.afterTest(h, () -> ua.zentix.incoming.nuclear.world.RuinPool.threads(threads));
+        coldWindows(h);
+    }
+
+    private static void coldWindows(GameTestHelper h) {
         final int k = 8;
         ServerLevel level = h.getLevel();
         var chunks = level.getChunkSource();
@@ -1527,8 +1540,10 @@ public final class RuinBackgroundGameTests {
             // count, landing while the stage runs); a cold window must not, while the pool still has room. Whether the
             // pool filled is the stage's own stop in this call: sampled afterwards, the parses may be done already
             boolean poolFull = q.planAheadStoppedFull(t[0]);
-            h.assertTrue(planning + q.planAheadReading() == k || poolFull, "first tick: " + planning + " planning and "
-                    + q.planAheadReading() + " reading of " + k + " eligible chunks with room in the pool: the rest wait behind a cold window");
+            // the stage reads as many windows at once as the pool takes tasks, which follows the active threads (four for one thread)
+            int reads = ua.zentix.incoming.nuclear.world.RuinPool.capacity();
+            h.assertTrue(planning + q.planAheadReading() == k || poolFull || q.planAheadReading() == reads, "first tick: " + planning + " planning and "
+                    + q.planAheadReading() + " reading of " + k + " eligible chunks with room in the pool and for " + reads + " reads: the rest wait behind a cold window");
         }).thenWaitUntil(() -> {
             // one queue tick per server tick; the reads and parses a tick started are done by the next one
             BackgroundSettle.settle(level);

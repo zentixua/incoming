@@ -15,7 +15,7 @@ real width at those ages is an estimate, good to a factor of about two.**
 |---|---|---|
 | Interceptor, 9M96 (`InterceptorSpec.SAM`) | 1.5 s of dense white, then up to 13.5 s of a thin one | one dense white trail for 10–12 s |
 | Cruise missile, Tomahawk booster (`MISSILE`) | dense white, 2 s, ~70 blocks | white, 12 s, ~0.8 km (est.) |
-| Grad, 9M22U (`ROCKET`) | thin, translucent, 650 blocks | white, dense at first, ~650 m (est.) |
+| Grad, 9M22U (`ROCKET`) | thin, translucent, 680 blocks | white, dense at first, ~650 m (est.) |
 | ICBM, Minuteman III first stage (`NUKE`) | dense white, 61 s, ~23 km of path | the same, twisted by the wind within minutes |
 | Shahed-136 booster (`DRONE`) | white, 1.9 s, ~50 blocks | 2–3 s; no measurable footage found |
 | B-2 (`BUNKER`) | none at the game height; ice contrail at 12 km | ice contrail in cold air only |
@@ -104,7 +104,7 @@ After separation neither leaves smoke.
 | | Ours | Real |
 |---|---|---|
 | Source | `ClientWeaponSpec.java:299`, used at `:352`; data `strike/WeaponSpec.java:1084`, game timing `:1391` | solid motor [P3] |
-| Burn | flame 2 s (40 ticks); smoke laid over 650 blocks (`strike/Article.java:152`), after the flame is out at game speed | sources differ: 2.0 s [P3], 1.88 s for the 9M22S [P4], 2.3–2.5 s for Serbian versions [P5] |
+| Burn | flame 2 s (40 ticks); smoke laid over 680 blocks (`strike/Article.java:152`), after the flame is out at game speed | sources differ: 2.0 s [P3], 1.88 s for the 9M22S [P4], 2.3–2.5 s for Serbian versions [P5] |
 | Speed | 80 m/s from 600 blocks (`docs/design/speeds-and-hearing.md`) | up to ~690 m/s [P3] |
 | Width at the nozzle | 1.3 m | 1.1–1.5 m, measured on a heat camera, so of the hot exhaust [F4, 50–52 s] |
 | Width at 5 / 15 / 30 s | 3.8 / 7.9 / 14 m | ~4 / 9 / 17 m (est.) |
@@ -113,8 +113,8 @@ After separation neither leaves smoke.
 
 Of all our trails this one has the least smoke, and its amount is our own estimate (2 % of the propellant,
 `ClientWeaponSpec.java:296`). The dense look in [F4] is of a salvo, trails over trails, near the launcher; how thick one rocket's
-trail is farther out no source found says. [P3] also gives the motor 20.45 kg of double-base propellant, close to our 20 kg, which
-`WeaponSpec.java:1080` still calls unpublished.
+trail is farther out no source found says. Its motor's 20.45 kg of double-base propellant,
+impulse and burn are [P3]'s.
 
 ### ICBM (Minuteman III, first stage)
 
@@ -195,7 +195,7 @@ two at 5, 15 and 30 s for every solid motor; only right behind the ICBM's nozzle
   |---|---|---|---|
   | Interceptor (15 kg/s at ~500 m/s) | 0.03 | 0.53 | 3 |
   | Tomahawk booster (136 kg over ~0.8 km) | 0.17 | 0.94 | 3 |
-  | Grad (20 kg over 650 m) | 0.03 | 0.53 | 1.5 |
+  | Grad (20.45 kg over 680 m) | 0.03 | 0.53 | 1.5 |
   | ICBM low, 165 m/s | 2.1 | 2.2 | 10 |
   | ICBM high, 500 m/s | 0.68 | 1.5 | 10 |
   | Shahed booster (2 kg/s at ~20 m/s) | 0.10 | 0.8 | 1 |

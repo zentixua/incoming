@@ -133,6 +133,13 @@ public final class PursuitGameTests {
         float[] fromOther = angles(other.getEyePosition(), at);
         CameraLink.receive(operator, other.getUUID(), fromOther[0], fromOther[1]);
         h.assertTrue(CameraLink.holds(operator, drone, subject, at) && !CameraLink.holds(operator, other, subject, at), "the camera is aboard two projectiles in one tick");
+        // the operator already looks through the other one: a new target for it is no guidance and is taken at once
+        h.assertTrue(CameraLink.aims(operator, other, subject, at), "a new target is refused within half a second after a change of cameras");
+        CameraLink.receive(operator, other.getUUID(), fromOther[0] + 90, fromOther[1]);
+        h.assertFalse(CameraLink.aims(operator, other, subject, at), "a new target outside the frame of the camera that waits");
+        CameraLink.receive(operator, other.getUUID(), fromOther[0], fromOther[1]);
+        CameraLink.receive(operator, drone.getUUID(), toTarget[0], toTarget[1]);
+        h.assertFalse(CameraLink.aims(operator, other, subject, at), "a new target through a camera the operator came back from");
         CameraLink aboard = operator.getData(ModAttachments.CAMERA_LINK).orElseThrow();
         operator.setData(ModAttachments.CAMERA_LINK, Optional.of(new CameraLink(aboard.projectile(), aboard.look(), aboard.tick(), aboard.boarded() - 10)));
         CameraLink.receive(operator, other.getUUID(), fromOther[0], fromOther[1]);

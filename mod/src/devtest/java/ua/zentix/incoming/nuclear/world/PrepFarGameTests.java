@@ -1,6 +1,7 @@
 package ua.zentix.incoming.nuclear.world;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.gametest.framework.GameTest;
@@ -22,6 +23,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.gametest.RuinBackgroundGameTests;
 import ua.zentix.incoming.gametest.StrikeGameTests;
+import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.util.RegionFiles;
@@ -183,6 +185,99 @@ public final class PrepFarGameTests {
                 h.assertTrue(far <= 5, far + " farther chunks were planned before the given-up ones");
                 h.succeed();
             }
+        });
+    }
+
+    /** Chunks the world unloads during a flight, out of the strike's reach: the preparation does and remembers nothing for them. */
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "nuke_prep_far_elsewhere", skyAccess = true, manualOnly = true)
+    public static void unloadsElsewhereCostNothing(GameTestHelper h) {
+        Flight f = new Flight(h, 27000, 4);
+        f.run(() -> {
+            if (f.order().length == 0) return;
+            NuclearPrep prep = NuclearWorld.get(level(h)).prep();
+            LongSet given = (LongSet) field(f.ruins, "planned");
+            double reach = ((Detonation) field(f.prep, "geometry")).ruinRadius();
+            ChunkPos near = f.target;
+            while (f.inZone(near)) near = new ChunkPos(near.x + 1, near.z);
+            // past the ring marked at the start, still in reach
+            near = new ChunkPos(near.x + 3 * REACH, near.z);
+            h.assertTrue(f.distance(near.toLong()) < reach - 32 && !given.contains(near.toLong()), "setup: no unmarked chunk in reach past the heavy zone");
+            prep.forget(near.toLong());
+            h.assertTrue(given.contains(near.toLong()), "a chunk in reach past the heavy zone is still expected to have a plan");
+            int before = given.size();
+            for (int i = 0; i < 1000; i++) prep.forget(ChunkPos.asLong(near.x + (int) (reach / 16) + 100 + i, near.z));
+            h.assertTrue(given.size() == before, "remembered " + (given.size() - before) + " of 1000 chunks out of the strike's reach");
+            h.succeed();
+        });
+    }
+
+    /** Chunks given up in flight and ruined after all: the plan of one drops no snapshot that a neighbour's window waits with. */
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "nuke_prep_far_given_up", skyAccess = true, manualOnly = true)
+    public static void givenUpChunksKeepTheirWindows(GameTestHelper h) {
+        ServerLevel level = level(h);
+        // the windows are read in wall time
+        StrikeGameTests.gameSpeed(h);
+        ChunkPos t = PrepUnloadGameTests.site(h, 29000);
+        for (ChunkPos c : square(t, 4 + REACH)) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, 64)));
+        RuinContext ctx = new RuinContext(level, new Detonation(NuclearEvents.get(level).nextId(), new Vec3(t.getMiddleBlockX() + 100, 65, t.getMiddleBlockZ()), 65, 7, true,
+                level.getGameTime() - 10000, 0, 0, 20000, 42, 0.1f, false, 1, 0, false));
+        for (ChunkPos c : square(t, 4 + 2 * REACH)) ctx.noPlan(c.toLong());
+        List<ChunkPos> todo = new ArrayList<>(square(t, 4)), open = new ArrayList<>();
+        int all = todo.size();
+        int[] again = {0}, plans = {0};
+        LongOpenHashSet whole = new LongOpenHashSet();
+        h.onEachTick(() -> {
+            while (open.size() < 8 && !todo.isEmpty()) open.add(todo.removeFirst());
+            for (ChunkPos c : open) {
+                int missing = ctx.requestWindow(level, c);
+                if (missing == 0) whole.add(c.toLong());
+                else if (whole.remove(c.toLong())) again[0]++;
+            }
+            // one plan a tick, once all windows open are whole
+            if (whole.size() == open.size() && !open.isEmpty()) {
+                ChunkPos c = open.removeFirst();
+                whole.remove(c.toLong());
+                ctx.planned(c);
+                plans[0]++;
+            }
+            if (plans[0] < all) return;
+            Incoming.LOG.info("PREPFAR given up: {} plans, {} chunks read from disk for them, windows read again {}", all, ctx.windowReads, again[0]);
+            h.assertTrue(again[0] == 0, again[0] + " whole windows lost their snapshots to a neighbour's plan and were read again");
+            h.succeed();
+        });
+    }
+
+    /**
+     * A chunk's background plan fails: its ruins will be built on the spot after the wave, and until then the snapshots of its window
+     * wait for nothing. When the plan was one from disk, the near preparation tries the chunk once more, and that fails too.
+     */
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "nuke_prep_far_failed", skyAccess = true, manualOnly = true)
+    public static void failedPlansKeepNoSnapshots(GameTestHelper h) {
+        Flight f = new Flight(h, 25000, 10);
+        long[] chunk = {ChunkPos.INVALID_CHUNK_POS};
+        int[] failures = {0}, wanted = {2};
+        f.run(() -> {
+            LongArrayList near = (LongArrayList) field(f.prep, "submitted"), all = new LongArrayList((LongArrayList) field(f.prep, "farRunning"));
+            if (failures[0] > 0) all.clear();
+            all.addAll(near);
+            for (long c : all) {
+                // the square the launch keeps at the target: seen by both preparations
+                if (failures[0] >= wanted[0] || !f.ruins.running(c) || (failures[0] == 0 ? new ChunkPos(c).getChessboardDistance(f.target) > 2 : c != chunk[0])) continue;
+                if (near.contains(c)) wanted[0] = failures[0] + 1;
+                f.ruins.failForTest(c);
+                chunk[0] = c;
+                failures[0]++;
+                break;
+            }
+            // every other chunk has its plan: nothing else reads the window
+            if (!f.finished() || !near.isEmpty() || !((java.util.Collection<?>) field(f.prep, "left")).isEmpty() || f.plans().size() < f.order().length - 1) return;
+            h.assertTrue(failures[0] > 0, "no plan failed");
+            h.assertTrue(f.ruins.failed(chunk[0]) && !f.plans().containsKey(chunk[0]), "the plan did not fail");
+            int kept = 0;
+            for (ChunkPos k : square(new ChunkPos(chunk[0]), REACH)) if (f.ruins.hasShot(k.toLong())) kept++;
+            f.log("failed " + failures[0] + " times");
+            h.assertTrue(kept == 0, kept + " snapshots wait for a plan that failed");
+            if (failures[0] == wanted[0]) h.succeed();
         });
     }
 

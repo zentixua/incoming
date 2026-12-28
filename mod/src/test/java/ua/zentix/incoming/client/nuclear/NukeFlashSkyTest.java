@@ -25,6 +25,16 @@ class NukeFlashSkyTest {
         }
     }
 
+    /** Flash brightness is for players whom flashes hurt: at 0 nothing of the flash stays in the eyes, at 1 a blind spot is as dark as its law. */
+    @Test
+    void flashBrightnessFadesTheBlindSpots() {
+        for (double off : new double[]{0, 14, 60}) {
+            assertEquals(0, NukeFlash.scarOpacity(off, 0));
+            assertEquals(NukeFlash.scarOpacity(off, 1) / 2, NukeFlash.scarOpacity(off, 0.5f), 1e-6);
+        }
+        assertEquals(0.85, NukeFlash.scarOpacity(0, 1), 1e-6);
+    }
+
     @Test
     void noSkyFlashBelowAScreenStep() {
         assertEquals(0, NukeFlash.skyFlashTimer(0));

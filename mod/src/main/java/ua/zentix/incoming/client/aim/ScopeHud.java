@@ -55,6 +55,19 @@ final class ScopeHud {
         PLAN.close();
     }
 
+    /**
+     * How far the game's line over the hotbar has to move up to stand clear of the order's two lines, pixels: in survival both
+     * are placed over the bars of health and food, and a refusal was printed through the order it refuses.
+     *
+     * @param bars height of the bars over the hotbar, the hotbar included ({@link #bars})
+     * @param bare no bars (creative)
+     */
+    static int lift(int bars, boolean bare) {
+        // both counted from the bottom of the screen to the top of the text: Gui.renderOverlayMessage and render() below
+        int message = Math.max(bars + 9, 68) + 4, order = 46 + (bare ? 0 : bars - 22);
+        return Math.max(0, order + 12 - message);
+    }
+
     static void render(GuiGraphics g, @Nullable TargetPicker.Pick pick, int raised) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
@@ -181,8 +194,9 @@ final class ScopeHud {
 
     private static void keys(GuiGraphics g, Order order) {
         KeyHints.Hint fire = KeyHints.Hint.of(Keys.FIRE, order.nuclear() ? "incoming.scope.key.hold" : "incoming.scope.key.fire"),
+                weapon = KeyHints.Hint.wheel(null, "incoming.scope.key.weapon"),
                 much = KeyHints.Hint.wheel("Shift", order.nuclear() ? "incoming.scope.key.yield" : "incoming.scope.key.count");
-        if (order.nuclear() && !order.spec().warhead().chooseBurst()) KeyHints.draw(g, fire, much);
-        else KeyHints.draw(g, fire, much, KeyHints.Hint.wheel("Ctrl", order.nuclear() ? "incoming.scope.key.burst" : "incoming.scope.key.spread"));
+        if (order.nuclear() && !order.spec().warhead().chooseBurst()) KeyHints.draw(g, fire, weapon, much);
+        else KeyHints.draw(g, fire, weapon, much, KeyHints.Hint.wheel("Ctrl", order.nuclear() ? "incoming.scope.key.burst" : "incoming.scope.key.spread"));
     }
 }

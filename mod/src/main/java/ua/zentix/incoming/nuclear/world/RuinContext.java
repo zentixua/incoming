@@ -222,6 +222,8 @@ final class RuinContext {
     /** Same, parse read neighbors at ruin-pool {@code priority}. */
     int requestWindow(ServerLevel level, ChunkPos pos, RuinWorkers.Priority priority) {
         pendingWindows.add(pos.toLong());
+        // preparation may have given the chunk up (it left memory in flight): a neighbor's plan would drop this window's snapshots
+        planAgain(pos.toLong());
         // read results limited to window per call: server thread builds disk snapshot; while paused, background
         // reads continue, accumulating unlimited results, rest taken by subsequent windows. Only this thread takes them:
         // peeked chunk same as later polled chunk
@@ -260,11 +262,12 @@ final class RuinContext {
      * @return whether a plan was still expected
      */
     boolean noPlan(long chunk) {
-        if (!planned.add(chunk)) return false;
+        boolean expected = planned.add(chunk);
         ChunkPos pos = new ChunkPos(chunk);
+        // also when it was given up before: a second try has taken the window's snapshots anew
         forget(pos, 1, this::plannedOrNever, k -> blasts.remove(key(k)));
         forget(pos, RuinPlanner.REACH, this::plannedOrNever, this::dropShot);
-        return true;
+        return expected;
     }
 
     /** Takes {@link #noPlan} back: the chunk may have a plan after all, and its window's snapshots wait for it. False if nothing to take back. */
@@ -743,6 +746,13 @@ final class RuinContext {
     void jamForTest(int n) {
         for (int i = 0; i < n; i++)
             tasks.put(ChunkPos.asLong(1_000_000 + i, 1_000_000), new Task(java.util.concurrent.CompletableFuture.completedFuture(null), 0, now, RuinWorkers.Priority.NEAR));
+    }
+
+    /** For tests: the chunk's background plan ends with an exception. */
+    void failForTest(long chunk) {
+        Task t = tasks.get(chunk);
+        t.future.cancel(false);
+        tasks.put(chunk, new Task(java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("test: the plan fails")), t.chunkId, t.since, t.priority));
     }
 
     /** Chunk has running or ready background plan. */
