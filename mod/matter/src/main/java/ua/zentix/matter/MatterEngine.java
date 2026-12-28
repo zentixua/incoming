@@ -318,7 +318,7 @@ public final class MatterEngine {
 
     /**
      * {@link #lobes} of a body that is {@code body} at an age: from its first rise on, whole once it has risen by its radius and a fifth, each stretch
-     * of the way over the radius it had there: a great cloud widens as fast as it rises, and by its last radius alone it never came apart. From one and a half radii to three half of it goes:
+     * of the way over the radius it had there: a great cloud widens as fast as it rises, and by its last radius alone it never came apart. From one and a half radii to three, three quarters of it go:
      * a burning ball is torn into great masses, the grown cap is round again (est., by film of Fizeau at 4 and at 15 s).
      */
     public static float lobes(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
@@ -329,7 +329,7 @@ public final class MatterEngine {
             if (from != null) radii += Math.max(to.y() - from.y(), 0) * 2 / (from.radius() + to.radius());
             from = to;
         }
-        double x = Math.clamp(radii / 1.2, 0., 1.), late = Math.clamp((radii - 1.5) / 1.5, 0., 1.); return (float) (x * x * (3 - 2 * x) * (1 - .5 * late * late * (3 - 2 * late)));
+        double x = Math.clamp(radii / 1.2, 0., 1.), late = Math.clamp((radii - 1.5) / 1.5, 0., 1.); return (float) (x * x * (3 - 2 * x) * (1 - .75 * late * late * (3 - 2 * late)));
     }
 
     /** Gives a program the uniforms of lobes.glsl. */
