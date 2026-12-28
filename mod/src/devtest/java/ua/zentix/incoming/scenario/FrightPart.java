@@ -19,13 +19,13 @@ import java.util.Set;
  * Mobs under a nuclear flash: {@code fright <village|one|kinds|poses> <kt> [metres] [site]}, an air burst that far north of the point
  * (default 2500 m). {@code village}: a plains village of the game whose villagers all stand in its streets, sixteen of them;
  * {@code one}: a villager before a house; {@code poses}: four that stand still, seen from the front, the side and behind; {@code kinds}: one of each that covers its eyes, a cow and a zombie. The second 0 is the
- * flash, 5.5 s after the villagers come to life: a film may begin at −3. The villagers have the same numbers in every take, so a film and its sound, taken apart, have the same gasps and starts. The place is the site's number × 1000 blocks east: a burst leaves ruins, so take a new number, or restart the sandbox
+ * flash, almost 4 s after the villagers come to life: a film may begin at −3. The villagers have the same numbers in every take, so a film and its sound, taken apart, have the same gasps and starts. The place is the site's number × 1000 blocks east: a burst leaves ruins, so take a new number, or restart the sandbox
  * between bursts for its memory.
  */
 @SandboxPart.Here
 public final class FrightPart implements SandboxPart {
     private static final ua.zentix.incoming.IncomingConfig.Server SERVER = ua.zentix.incoming.IncomingConfig.SERVER;
-    private static final int STREETS = 16, LEAD = 110;
+    private static final int STREETS = 16, LEAD = 75;
     private static final String[] KINDS = {"wandering_trader", "witch", "villager", "piglin{IsImmuneToZombification:1b}", "vindicator", "cow", "zombie{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}"};
 
     private boolean listens;
@@ -149,6 +149,12 @@ public final class FrightPart implements SandboxPart {
                 level.getEntitiesOfClass(Villager.class, new AABB(o).inflate(96)).forEach(net.minecraft.world.entity.Entity::discard);
                 // they stroll into the camera, which has no body
                 for (String e : new String[]{"iron_golem", "cat"}) Sandbox.console(s, "kill @e[type=" + e + "]");
+                // vanilla's villagers step from some houses' stairs onto the walls beside them and stay there, flash or no flash
+                for (BlockPos p : BlockPos.betweenClosed(o.offset(-24, 0, -24), o.offset(24, 1, 24))) {
+                    if (!level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.TORCH) || !level.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.WALLS)) continue;
+                    level.removeBlock(p, false);
+                    level.removeBlock(p.below(), false);
+                }
                 // under the camera, out of its sight: no way of a mob leads over it (in a room, one cell)
                 BlockPos eye = s.getPlayerList().getPlayers().getFirst().blockPosition();
                 int wide = level.canSeeSky(eye.above(2)) ? 1 : 0;
@@ -158,7 +164,7 @@ public final class FrightPart implements SandboxPart {
                 }
                 for (int i = 0, n = 0; n < STREETS && i < 400; i++) {
                     double a = i * 2.4, r = 4 + 1.6 * Math.sqrt(i) * 1.6;
-                    int x = (int) Math.floor(at.x + r * Math.cos(a)), z = (int) Math.floor(at.z + r * Math.sin(a));
+                    int x = (int) Math.floor(at.x + r * Math.cos(a)), z = (int) Math.floor(at.z - 3 + r * Math.sin(a));
                     int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                     // not on the camera
                     if (eye.distSqr(new BlockPos(x, eye.getY(), z)) < 7 || y > o.getY() + 1 || !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) continue;

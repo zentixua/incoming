@@ -86,6 +86,25 @@ class FrightTest {
         }
     }
 
+    /** The arms are up when the wave is there for one who sees it come, at once after it for one indoors, and sink without a jump. */
+    @Test
+    void theWaveIsMetWithArmsUp() {
+        Random r = new Random(4);
+        for (int i = 0; i < 200; i++) {
+            Fright f = Fright.of(body(r), i);
+            assertEquals(1, f.brace(0, true), 1e-9);
+            assertEquals(0, f.brace(0, false), 0);
+            assertEquals(1, f.brace(0.3, false), 1e-9);
+            double was = 0;
+            for (double t = -1; t < 6; t += 0.005) {
+                double now = f.brace(t, true);
+                assertTrue(now >= 0 && now <= 1 && Math.abs(now - was) <= 0.005 * 2 / Fright.RAISE + 1e-9, "a jump at " + t);
+                was = now;
+            }
+            assertEquals(0, was, 0);
+        }
+    }
+
     /** A mob the server came to late begins then, with the whole of the movement, not in the middle. */
     @Test
     void aLateMobBeginsLate() {

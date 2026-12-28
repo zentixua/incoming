@@ -117,6 +117,7 @@ public final class FrightGameTests {
                 .thenWaitUntil(() -> {
                     for (Villager v : all) h.assertFalse(goal(v).hiding(), "still hidden after " + (level.getGameTime() - t0) + " ticks");
                 })
+                .thenWaitUntil(() -> h.assertTrue(all.stream().noneMatch(v -> goal(v).active()), "still comes out"))
                 .thenExecuteAfter(60, () -> {
                     Incoming.LOG.info("GameTest fright: wave at {}, out after {} ticks", Math.round(wave), java.util.Arrays.toString(left));
                     h.assertTrue(shaken[0] || !inside(h, in), "the one indoors strolls on through the wave");

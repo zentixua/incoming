@@ -5,6 +5,7 @@ import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.Brain;
@@ -50,6 +51,8 @@ public final class FrightGoal extends Goal {
     private static final int WAIT = 40, RUN = 600, TRIES = 5;
     /** One that could not begin until so long after it should have run does not begin, ticks. */
     private static final int LATE = 60;
+    /** Come out, it looks at the cloud so long, ticks, and up to as much again. */
+    private static final int LOOK = 50;
     /** How long one waits for another at a door, ticks. */
     private static final int GIVE_WAY = 12, PROGRESS = 10;
     /** The least time one the wave threw needs to get up, ticks; as much again by its number. By then the ruins of its house stand as they will. */
@@ -80,7 +83,7 @@ public final class FrightGoal extends Goal {
     private BlockPos from;
     @Nullable
     private BlockPos bell, aim;
-    private long out, since, waits, up, next;
+    private long out, since, waits, up, next, looks;
     private int tries, strokes, last = -1;
     private float aside;
     private boolean blown, bidden, pulled, heard;
@@ -198,6 +201,11 @@ public final class FrightGoal extends Goal {
         bidden = true;
     }
 
+    /** Whether its story goes on (for tests). */
+    public boolean active() {
+        return d != null;
+    }
+
     /** Whether it hides in a room now (for tests). */
     public boolean hiding() {
         return d != null && beat == Beat.HIDE;
@@ -263,7 +271,7 @@ public final class FrightGoal extends Goal {
             case TOLL -> toll(level, d, now);
             case RUN -> run(level, now);
             case HIDE -> hide(level, d, now);
-            case LEAVE -> leave(level, now);
+            case LEAVE -> leave(level, d, now);
         }
     }
 
@@ -455,6 +463,9 @@ public final class FrightGoal extends Goal {
         // a stroke in the wave's first moment would only be cut off
         if (now < next || now > wave - 4) return;
         block.attemptToRing(mob, level, bell, null);
+        // the arms of a villager have no swing of their own: the client draws one (client.nuclear.FrightPose), and nothing ends it here
+        mob.swinging = false;
+        mob.swing(InteractionHand.MAIN_HAND);
         for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(HEARD))) {
             FrightGoal g = Frights.goal(v);
             if (g != null) g.called(d);
@@ -502,21 +513,30 @@ public final class FrightGoal extends Goal {
         else lookAlong((float) Math.toDegrees(Math.atan2(-(mob.getX() - d.burst().x), mob.getZ() - d.burst().z)));
     }
 
-    /** Nothing more to hide for or in. A villager opens its door by itself, a wandering trader would stay in the house for ever: it is led out. */
+    /** Nothing more to hide for or in: who ran here comes out, a villager to look at what is there, a wandering trader back to where it stood. */
     private void over(long now) {
-        if (!(mob instanceof WanderingTrader) || from == null) {
+        if (from == null) {
             end();
             return;
         }
         beat = Beat.LEAVE;
         since = now;
+        looks = 0;
         blown = false;
         if (mob.getPose() == Pose.CROUCHING) mob.setPose(Pose.STANDING);
     }
 
-    /** Back to where it stood, through the doors. */
-    private void leave(ServerLevel level, long now) {
-        if (now - since > RUN || from == null || mob.blockPosition().distManhattan(from) <= 2) end();
+    /** Back towards where it stood, through the doors; a villager stops under the open sky, looks up at the cloud for some seconds and lives on. */
+    private void leave(ServerLevel level, Detonation d, long now) {
+        if (looks == 0 && mob instanceof Villager && Shelters.open(level, mob.blockPosition()) && now - since > CHECK + mob.getId() % CHECK) {
+            looks = now + LOOK + (long) (LOOK * fright.voice());
+            halt();
+        }
+        if (looks > now) {
+            lookAt(d.burst().add(0, d.burst().y - d.groundY(), 0));
+            return;
+        }
+        if (looks != 0 || now - since > RUN || from == null || mob.blockPosition().distManhattan(from) <= 2) end();
         else if (!mob.getNavigation().isDone()) Shelters.open(level, mob);
         else if ((now - since) % CHECK == 1 && mob.onGround()) mob.getNavigation().moveTo(Shelters.of(level).again(mob, from), 0.6);
     }

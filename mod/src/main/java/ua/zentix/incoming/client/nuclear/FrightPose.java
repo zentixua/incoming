@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
@@ -31,7 +32,7 @@ import java.util.List;
  * Mobs shocked by a nuclear flash as this client draws them: the arms before the eyes and the bowed head after the flash
  * ({@link Fright}, by the detonation's own clock on this client, so a pause, {@code /tick freeze} and a replay hold and move
  * it), an animal's startled head, and how low one sits who hides ({@link Pose#CROUCHING}, which the server gives and vanilla
- * syncs; vanilla's villagers draw nothing for it).
+ * syncs; vanilla's villagers draw nothing for it). When the wave comes all of them throw their arms over their heads, and who hides trembles long after.
  * <p>
  * Works on the parts of vanilla's models by their names; a model another mod put in its place that has not got them stays as
  * that mod draws it. What was moved goes back right after the mob is drawn: vanilla never sets a villager's arms itself.
@@ -46,10 +47,11 @@ public final class FrightPose {
     /** Forgotten this long after the flash, s: later than any arm is down and any voice silent. */
     private static final double LIFE = 120;
     /** To sit down and to stand up, ticks. */
-    private static final float SIT = 9;
+    private static final float SIT = 9, RISE = 22;
 
     private static final Int2ObjectMap<Told> TOLD = new Int2ObjectOpenHashMap<>();
     private static final Int2ObjectMap<Sat> SAT = new Int2ObjectOpenHashMap<>();
+    private static final Int2FloatOpenHashMap STRUCK = new Int2FloatOpenHashMap();
     private static final List<ModelPart> MOVED = new ArrayList<>();
     private static final List<Kept> BEFORE = new ArrayList<>();
 
@@ -94,11 +96,13 @@ public final class FrightPose {
     /** A replay jumped: who sat since when belongs to the moment left. */
     public static void rewound() {
         SAT.clear();
+        STRUCK.clear();
     }
 
     public static void reset() {
         TOLD.clear();
         SAT.clear();
+        STRUCK.clear();
         restore();
         FrightVoices.reset();
     }
@@ -112,8 +116,7 @@ public final class FrightPose {
         if (e.isDeadOrDying()) return;
         Told told = TOLD.get(e.getId());
         ClientNuclear.Active a = told == null ? null : detonation(told.detonation);
-        double t = a == null ? 0 : a.ticks(partial) / 20;
-        float up = a == null ? 0 : (float) told.fright.raised(t);
+        double t = a == null ? (e.tickCount + partial) / 20.0 : a.ticks(partial) / 20;
         if (model instanceof QuadrupedModel<?> q) {
             float jerk = a == null ? 0 : (float) told.fright.jerk(t);
             if (jerk > 0) {
@@ -125,24 +128,53 @@ public final class FrightPose {
         }
         // the server gives this pose to them alone; a player who sneaks has it too, and vanilla draws that
         float low = e instanceof AbstractVillager ? sits(e, partial) : 0;
-        if (up <= 0 && low <= 0) return;
+        if (told == null && low <= 0) return;
+        Fright f = told == null ? null : told.fright;
+        float now = e.tickCount + partial, up = a == null ? 0 : (float) f.raised(t), brace = 0, fear = 0;
+        // the wave: arms over the head, and long trembling after
+        for (ClientNuclear.Active w : ClientNuclear.detonations()) {
+            double met = (w.ticks(partial) - w.d.arrivalTicks(e.position().distanceTo(w.d.burst()))) / 20;
+            if (met < -1 || met > 30) continue;
+            if (f == null) f = Fright.of(e.getUUID(), w.d.id());
+            brace = Math.max(brace, (float) f.brace(met, low <= 0));
+            if (met > 0) fear = Math.max(fear, (float) Math.exp(-met / 9));
+        }
+        float ring = e instanceof AbstractVillager ? strikes(e, now) : 0;
+        if (up <= 0 && low <= 0 && brace <= 0 && ring <= 0) return;
         float shiver = 0, bow = 0, side = 1, high = 0, duck = 0;
-        if (a != null) {
+        if (f != null) {
+            float still = up;
+            up = Math.max(up, brace);
             // two rates that never meet: a shiver, not a swing
-            Fright f = told.fright;
             shiver = up * (float) (Math.sin(t * 41) + Math.sin(t * 57 + 1)) * 0.022f;
             // it gives way at the start, then breathes hard: no statue
-            float flinch = (float) f.flinch(t), breath = up * (float) Math.sin(t * 8.5 + 6 * f.lot(1));
+            float flinch = still > 0 ? (float) f.flinch(t) : 0, breath = up * (float) Math.sin(t * 8.5 + 6 * f.lot(1));
             bow = (float) f.bow() + 0.22f * flinch + 0.045f * breath;
             // no two hold the arms alike, and some duck low
             high = 0.3f * (float) (f.lot(2) - 0.5) - 0.12f * flinch;
-            duck = up * (0.15f + 0.6f * (float) (f.lot(3) * f.lot(3))) + 0.35f * flinch + 0.03f * breath;
-            side = told.fright.side();
+            duck = up * (0.15f + 0.6f * (float) (f.lot(3) * f.lot(3))) + 0.35f * flinch + 0.03f * breath + 0.5f * brace;
+            side = f.side();
         }
-        if (low > 0) shiver += low * (float) (Math.sin((e.tickCount + partial) * 1.7 + e.getId()) + Math.sin((e.tickCount + partial) * 2.3)) * 0.008f;
-        if (model instanceof VillagerModel<?> v) villager(v.root(), pose, up, low, bow, side, shiver, high, duck);
+        if (low > 0) {
+            // it sits, trembles, most after the wave, and breathes
+            shiver += low * (float) (Math.sin(now * 1.7 + e.getId()) + Math.sin(now * 2.3)) * (0.008f + 0.022f * fear);
+            bow += 0.25f * brace * low;
+            shiver += low * (float) Math.sin(now * (0.13 + 0.12 * fear) + e.getId() * 1.3) * 0.045f;
+        }
+        if (model instanceof VillagerModel<?> v) villager(v.root(), pose, up, low, bow, side, shiver, high, duck, ring);
         else if (model instanceof IllagerModel<?> v) illager(e, v.root(), up, low, bow, side, shiver, high);
         else if (model instanceof HumanoidModel<?> h) humanoid(h, up, low, bow, side, shiver, high);
+    }
+
+    /** The arms of one who strikes the bell, 0…1: out at once, back in a third of a second. Its swing comes from the server; vanilla draws none for a villager. */
+    private static float strikes(LivingEntity e, float now) {
+        if (e.swinging) {
+            e.swinging = false;
+            STRUCK.put(e.getId(), now);
+        }
+        float x = now - STRUCK.getOrDefault(e.getId(), Float.NEGATIVE_INFINITY);
+        if (!(x >= 0 && x < 9)) return 0;
+        return x < 2 ? x / 2 : (1 - (x - 2) / 7) * (1 - (x - 2) / 7);
     }
 
     /** How low it sits, 0…1. */
@@ -156,7 +188,7 @@ public final class FrightPose {
             SAT.put(e.getId(), s = new Sat(true, e.tickCount < 5 ? -SIT : now));
         } else if (s.down != down) {
             float was = share(s, now);
-            SAT.put(e.getId(), s = new Sat(down, now - SIT * (down ? was : 1 - was)));
+            SAT.put(e.getId(), s = new Sat(down, now - (down ? SIT * was : RISE * (1 - was))));
         }
         float x = share(s, now);
         if (!s.down && x <= 0) SAT.remove(e.getId());
@@ -164,11 +196,11 @@ public final class FrightPose {
     }
 
     private static float share(Sat s, float now) {
-        float x = Mth.clamp((now - s.since) / SIT, 0, 1);
+        float x = Mth.clamp((now - s.since) / (s.down ? SIT : RISE), 0, 1);
         return s.down ? x : 1 - x;
     }
 
-    private static void villager(ModelPart root, PoseStack pose, float up, float low, float bow, float side, float shiver, float high, float duck) {
+    private static void villager(ModelPart root, PoseStack pose, float up, float low, float bow, float side, float shiver, float high, float duck, float ring) {
         if (!root.hasChild("head") || !root.hasChild("arms") || !root.hasChild("body") || !root.hasChild("left_leg") || !root.hasChild("right_leg")) return;
         ModelPart head = root.getChild("head"), arms = root.getChild("arms"), body = root.getChild("body");
         move(head, arms, body, root.getChild("left_leg"), root.getChild("right_leg"));
@@ -182,6 +214,10 @@ public final class FrightPose {
         arms.xRot = Mth.lerp(raise, arms.xRot, -2.2f + high) + shiver;
         arms.y = Mth.lerp(raise, arms.y, arms.y - 1);
         arms.z = Mth.lerp(raise, arms.z, -5);
+        // the bell: both arms out and back, the body behind them
+        arms.xRot -= 0.75f * ring;
+        arms.z -= 1.5f * ring;
+        head.xRot += 0.12f * ring;
     }
 
     private static void illager(LivingEntity e, ModelPart root, float up, float low, float bow, float side, float shiver, float high) {

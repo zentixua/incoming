@@ -27,6 +27,8 @@ public record Fright(double start, double hold, double stare, int side, double t
     static final double HOLD_MIN = 1.2, HOLD_MAX = 3;
     /** The arms go up in this time and sink in this one; one who stares lowers them slowly, looking. */
     public static final double RAISE = 0.2, SINK = 1, SINK_STARING = 2;
+    /** One in the open throws its arms up so long before the wave is there, s. */
+    public static final double SEES = 0.35;
     /** Share of those who stand and stare: they do not understand yet, and that says more than ten who run at once. */
     static final double STARERS = 0.3;
     static final double STARE_MIN = 1.5, STARE_MAX = 3.5;
@@ -95,6 +97,19 @@ public record Fright(double start, double hold, double stare, int side, double t
     public double flinch(double t) {
         double x = (t - start) / 0.55;
         return x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * Math.sqrt(x)) * (1 - 0.4 * x);
+    }
+
+    /**
+     * How far the arms are up against the wave, 0…1: over the head as it comes, down again when it has passed.
+     *
+     * @param t s since the wave came to it; one in the open sees it come and begins {@link #SEES} before
+     */
+    public double brace(double t, boolean open) {
+        double x = t + (open ? SEES : 0), hold = 1.4 + 1.8 * lot(4);
+        if (x <= 0 || x >= RAISE + hold + 1.5) return 0;
+        if (x < RAISE) return 1 - (1 - x / RAISE) * (1 - x / RAISE);
+        double y = Math.max(0, x - RAISE - hold) / 1.5;
+        return 1 - y * y * (3 - 2 * y);
     }
 
     /** One more lot of this mob, 0…1, for the look of its pose. */
