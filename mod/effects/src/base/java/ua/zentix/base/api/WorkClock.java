@@ -94,6 +94,11 @@ public final class WorkClock {
         start(budgetNanos, ALWAYS, budgetNanos);
     }
 
+    /** The server is gone: what told its spare tick time holds it, and with it every world, while a lane's clock lives as long as the game. */
+    public void release() {
+        spare = ALWAYS;
+    }
+
     /**
      * New tick: deadline {@code budgetNanos} from now while server has tick time ({@code spare}: vanilla
      * {@code ServerTickEvent.hasTime}, used for vanilla chunk unloading); without it, only {@code busyNanos}.
