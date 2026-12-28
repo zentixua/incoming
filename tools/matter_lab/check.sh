@@ -14,6 +14,7 @@ lab draught draught                     # a burning quarter: draughts between ho
 lab sides sides                         # one push moves the air alike where finer cells begin and end (.01 apart)
 lab leap leap                           # fast matter goes whole from a step of short parts into a long one (.005 lost)
 lab foretold foretold                   # a burst that was foreseen finds its bricks, whatever smoke is in the air (4 born in its first half second, 261 without)
+lab joined joined                       # who joins 4 s after a burst has its cloud at once; a wall broken meanwhile does not begin its past again
 lab grounds grounds                     # a burst's stem draws in as much air when something over other ground gives its matter beside it (.02)
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)

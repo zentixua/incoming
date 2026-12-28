@@ -657,6 +657,8 @@ public final class Matter {
 
     /** The clock when the unseen past began, and the engine's time then; {@code rough}: fine steps were given up for it; {@code caught}: it is as old as the world. */
     private double pastSince, pastFrom;
+    /** The clock when it was first begun, however often it had to begin again. */
+    private double pastFirst;
     private boolean rough, caught;
 
     /** The last step had no place for some of the events. */
@@ -691,7 +693,7 @@ public final class Matter {
         double begins = source.wave() != null || other ? 0 : source.emitters().stream().mapToDouble(Emitter::start).min().orElse(0); return age - begins > LATE;
     }
 
-    /** Whether a past that took {@code spent} s is shown at once when it is done: who has just come sees the cloud as it stands. After a longer look at an empty sky it fades in, over a second. */
+    /** Whether a past that took {@code spent} s, with all that was run again, is shown at once when it is done: who has just come sees the cloud as it stands. After a longer look at an empty sky it fades in, over a second. */
     static boolean atOnce(double spent) { return spent < 3; }
 
     /** Age from which an event first met at {@code age} gives its matter, s. */
@@ -835,7 +837,7 @@ public final class Matter {
             long seed = 0; for (Event s : events) { double born = now - s.age(now, now); if (born <= first) { first = born; seed = s.seed; } }
             if (gone) first = now;
             // a past begun again keeps what it has learned of the card
-            if (!past) { rough = false; steps = 1; pass.cost().last = 0; }
+            if (!past) { rough = false; steps = 1; pass.cost().last = 0; pastFirst = now; }
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false; engine.picture.rest(engine.end());
             pastSince = now; pastFrom = engine.end(); spent = gained = 0;
             Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(seed, originX, originZ, start + engine.end() - first, w.x(), w.z());
@@ -845,7 +847,7 @@ public final class Matter {
         // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
         // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
-        if (past && caught) { past = false; if (atOnce(spent)) shown = 1; }
+        if (past && caught) { past = false; if (atOnce(now - pastFirst)) shown = 1; }
         if (!past && !EXACT && letGo(now - start - engine.end(), pace, pass.cost().alone)) start = now - engine.end() - 2 * taken;      // as far as the picture went on without a new solution ({@link #show}), or it would jump back
         engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
@@ -881,7 +883,7 @@ public final class Matter {
                     // where many begin at once, what surrounds each takes its time: some begin a step later, and give at once what they owe
                     if (first == 0) first = System.nanoTime();
                     if (!EXACT && !past && fresh++ > 0 && System.nanoTime() - first > SLICE) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
-                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = from(met); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
+                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = past && !missed(s.source, s.burning != null, met) ? 0 : from(met); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && met >= wave.end()) { wave = s.left == null ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
                     if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);

@@ -55,6 +55,7 @@ tools/matter_lab/run.sh fall /tmp/f                                  # every kin
 tools/matter_lab/run.sh corner /tmp/f                                # a far source beside a corner of the coarsest cells: its smoke stays with it
 tools/matter_lab/run.sh hills /tmp/f                                 # wind and fires over hills in coarse cells: no air is lost in cells that hold hardly any
 tools/matter_lab/run.sh mushroom /tmp/f kt=15 hob=0 dist=1900 stand=80   # a detonation as the game has it, below; storm=1 its fire storm, map=h.raw a real land
+tools/matter_lab/run.sh joined /tmp/f                                # a player joins `late=` s after a small burst: its cloud is whole in the next frame, and its past is run once
 tools/matter_lab/run.sh grounds /tmp/f                               # a small burst alone, then with a pinch of dust from `from=` s on over ground `high=` m higher: the air under its cloud rises as fast (log=1 step by step)
 tools/matter_lab/run.sh draught /tmp/f where=1                       # a burning quarter in coarse cells: draughts between houses keep their speed; where=1 the fastest air beside walls by level
 tools/matter_lab/run.sh sides /tmp/f                                 # one push on the air over several levels: as fast where finer cells begin as where they end

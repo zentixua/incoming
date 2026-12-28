@@ -181,6 +181,19 @@ final class LabMushroom {
         if (!good) System.exit(1);
     }
 
+    /**
+     * A player who joins {@code late=} s after a small burst: its cloud is there whole in the frame after its past is done, and a wall that the wave breaks only then does not begin that past again (that makes a new engine, which the lab has no blocks for: it ends in an error).
+     */
+    static void joined(Map<String, String> set) throws Exception {
+        float late = LabScenes.f(set, "late", 4); set.putIfAbsent("size", ".1"); Detonated of = burst(set); Detonation d = of.d(); int base = (int) d.groundY();
+        MatterLab lab = new MatterLab(land(set, 0, 0, 0, 0, base, d.yieldKt(), d.scale(), of.earth()), (int) LabScenes.f(set, "slots", 64), new File(".")); LabPlay play = new LabPlay(lab, new Vec3(0, base + 30, -400)); Matter matter = play.matter; play.air.wind(new Wind(d.windDir(), d.windSpeed()));
+        of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed), () -> 1, a -> a, () -> false); play.join(late);
+        play.to(late + .025); boolean unseen = matter.past() && matter.shown == 0;
+        matter.add(MatterSource.of(List.of(Emitter.steady(Amounts.matter(0, 1, 0, 0), late + .1, late + 1, ua.zentix.matter.source.Shape.ball(0, 0, 0, 2), Dust.EARTH, 0, 1))), new Vec3(300, base + 5, 0), base, 0, 7);
+        play.to(late + .075); boolean good = unseen && matter.engine == lab.engine && !matter.past() && matter.shown == 1;
+        System.out.printf(Locale.ROOT, "%s: %.2f s after the join %.0f %% of the cloud is shown, the engine is %.2f s old, %s%n", good ? "joined" : "FAILED joined", .075, 100 * matter.shown, lab.engine.time(), matter.engine == lab.engine ? "its past was run once" : "its past began again"); if (!good) System.exit(1);
+    }
+
     /** The mean speed up of the air in an upright column, m/s, over the cells no finer one holds. */
     private static double rises(MatterEngine e, double x, double low, double high, double z, double r) {
         java.nio.FloatBuffer u = volume(e.u); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; double sum = 0, all = 0;
