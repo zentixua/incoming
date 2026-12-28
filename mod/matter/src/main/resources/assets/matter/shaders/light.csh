@@ -202,7 +202,7 @@ void main() {
             // thick dust round a great burst is a wall to it, not a ball lit on one side: as much falls on it as on the ground there (`nukeBallFalloff`), and of what leaves the cloud alone
             glow += ball[i].c.rgb * w * (1. - wall) * through * was * was * was * was; beyond += ball[i].c.rgb * u * u * left * wall * (through + ROUND_ * sky);
             // a core: held back by itself, then its fall. Held back with the rest, that fall would put out a lamp or a house on fire beside it; the ball it was goes as the fourth power, so evenly once held back
-            if (near > 0.) { vec3 to_ = ball[i].c.rgb * all_ * exp(deep * mix(1., SEEPS, smoothstep(.35, .65, e.y / max(r, 1e-3)))); heart += to_ * near * pow(max(max(to_.r, max(to_.g, to_.b)) / FIRELIT, 1.), -.75); }
+            if (near > 0.) { vec3 to_ = ball[i].c.rgb * all_ * exp(deep * mix(1., SEEPS, smoothstep(.55, .9, e.y / max(r, 1e-3)))); heart += to_ * near * pow(max(max(to_.r, max(to_.g, to_.b)) / FIRELIT, 1.), -.75); }
         }
         if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(own, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
         // by a great burst it is what the matter gives back that is held back, not what falls on it: the ground there is as bright as its light, and dark dust beside it stood black before the ball
