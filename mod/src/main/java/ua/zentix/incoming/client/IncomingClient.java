@@ -150,6 +150,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FrightPose::drawn);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::movement);
@@ -281,6 +282,7 @@ public final class IncomingClient {
         RadarScope.tick();
         StrikesHud.tick();
         ClientNuclear.tick();
+        ua.zentix.incoming.client.nuclear.FrightPose.tick();
         BossBars.tick();
     }
 
@@ -378,6 +380,7 @@ public final class IncomingClient {
         NuclearHold.forget();
         RadarScope.reset();
         ClientNuclear.reset();
+        ua.zentix.incoming.client.nuclear.FrightPose.reset();
         ua.zentix.incoming.client.nuclear.FlashMarksClient.reset();
         MapTarget.reset();
         MapPlayers.reset();
@@ -574,6 +577,11 @@ public final class IncomingClient {
         public void nukeFlashMarks(S2C.NukeFlashMarks p) {
             // chunk state: always accepted, including during seeking (the layer appears when the clock reaches the flash)
             ua.zentix.incoming.client.nuclear.FlashMarksClient.receive(p);
+        }
+
+        @Override
+        public void mobFright(S2C.MobFright p) {
+            ua.zentix.incoming.client.nuclear.FrightPose.told(p);
         }
 
         @Override

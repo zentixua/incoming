@@ -1,0 +1,301 @@
+package ua.zentix.incoming.nuclear.fright;
+
+import com.google.common.collect.ImmutableList;
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.Brain;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.behavior.UpdateActivityFromSchedule;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.ai.sensing.GolemSensor;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.MobPanic;
+import ua.zentix.incoming.registry.ModActivities;
+
+import java.util.EnumSet;
+
+/**
+ * What a mob with arms does after a nuclear flash it saw: stands and covers its eyes ({@link Fright}), then, a villager or a
+ * wandering trader with {@code villagers_take_cover} on, runs to hide in the nearest room ({@link Shelters}) and stays there
+ * until the wave has passed and {@link #AFTER} more. Everyone else, and who finds no room, flees as {@link MobPanic} says:
+ * its goal waits behind this one. The wave that reaches somebody not sheltered ends the hiding ({@link #blown}).
+ * <p>
+ * While it lasts a villager's brain is in an activity of the mod's own that does nothing ({@link ModActivities#TAKE_COVER}), so
+ * work, sleep and gossip wait and nothing else sends it anywhere; the activity returns to the schedule by itself once this
+ * goal no longer renews it, so a villager cannot be left in it. Nothing is saved: after a restart it simply lives on.
+ */
+public final class FrightGoal extends Goal {
+    /** Ahead of the flight ({@code MobPanic.PRIORITY}). */
+    public static final int PRIORITY = -2;
+    /** Hidden this long after the wave passed, ticks: least, and what each adds by its own lot, so they come out one by one. */
+    public static final int AFTER = 400, AFTER_SPREAD = 400;
+    /** A search not finished when it is time to run is waited for this long; ticks to reach the room; ways tried. */
+    private static final int WAIT = 40, RUN = 600, TRIES = 3;
+    /** Longest wait for a wave. */
+    private static final int WAVE_MOST = 6000;
+    /** Checked this often: the roof, and whether it was pushed off its cell. */
+    private static final int CHECK = 20;
+
+    private enum Beat { COVER, RUN, HIDE }
+
+    private final PathfinderMob mob;
+    @Nullable
+    private Detonation d;
+    private Fright fright = new Fright(0, 0, 0, 1, 0, 0, 0);
+    private Beat beat = Beat.COVER;
+    private Shelters.@Nullable Search search;
+    private Shelters.@Nullable Place place;
+    private long out, since;
+    private int tries;
+    private float aside;
+    private boolean blown;
+
+    public FrightGoal(PathfinderMob mob) {
+        this.mob = mob;
+        // JUMP stays with the vanilla goal that keeps a mob afloat
+        setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
+    }
+
+    /** It saw the ball of {@code d}. A later flash begins the story anew unless it already hides. */
+    void saw(Detonation d, Fright fright) {
+        if (this.d != null && beat != Beat.COVER) {
+            out = Math.max(out, comeOut(d));
+            return;
+        }
+        this.d = d;
+        this.fright = fright;
+        beat = Beat.COVER;
+        blown = false;
+        out = comeOut(d);
+        aside = aside(d);
+        if (search != null) search.drop();
+        search = null;
+        place = null;
+    }
+
+    private long comeOut(Detonation d) {
+        double wave = Math.min(WAVE_MOST, d.arrivalTicks(mob.position().distanceTo(d.burst())));
+        return d.gameTime() + (long) wave + AFTER + (long) (AFTER_SPREAD * fright.voice());
+    }
+
+    /** The wave caught it in the open or through a window. Under a roof that still stands it stays where it is. */
+    public void blown() {
+        blown = true;
+    }
+
+    /** Whether it hides in a room now (for tests). */
+    public boolean hiding() {
+        return d != null && beat == Beat.HIDE;
+    }
+
+    @Override
+    public String toString() {
+        return d == null ? "calm" : beat + (place == null ? "" : " " + place.cell()) + (blown ? " blown" : "");
+    }
+
+    /** Whether it covers its eyes now or is about to (for tests). */
+    public boolean covering() {
+        return d != null && beat == Beat.COVER;
+    }
+
+    private static long now(PathfinderMob mob) {
+        return mob.level().getGameTime();
+    }
+
+    @Override
+    public boolean canUse() {
+        return d != null && mob.isAlive() && !mob.isSleeping() && now(mob) >= d.gameTime() + (long) (fright.start() * 20);
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        return d != null && mob.isAlive();
+    }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
+
+    @Override
+    public void start() {
+        // one cannot trade with someone who covers his eyes: the window closes as when the trader walks away
+        if (mob instanceof AbstractVillager v && v.getTradingPlayer() instanceof ServerPlayer p) p.closeContainer();
+        mob.getNavigation().stop();
+    }
+
+    @Override
+    public void tick() {
+        Detonation d = this.d;
+        if (d == null) return;
+        ServerLevel level = (ServerLevel) mob.level();
+        long now = level.getGameTime();
+        holdBrain(level);
+        switch (beat) {
+            case COVER -> cover(level, d, now);
+            case RUN -> run(level, now);
+            case HIDE -> hide(level, d, now);
+        }
+    }
+
+    private void cover(ServerLevel level, Detonation d, long now) {
+        double t = (now - d.gameTime()) / 20.0;
+        if (blown) {
+            end();
+            return;
+        }
+        halt();
+        if (t < fright.start() + fright.hold()) lookAlong(aside);
+        else lookAt(d.burst());
+        boolean cover = mob instanceof AbstractVillager && IncomingConfig.SERVER.villagersTakeCover.get() && !MobPanic.mine(mob) && !mob.isPassenger();
+        if (cover) {
+            if (search == null) {
+                doors(true);
+                search = Shelters.of(level).new Search(mob);
+            }
+            search.work(level, now);
+        }
+        if (t < fright.run() || cover && !search.done() && t < fright.run() + WAIT / 20.0) return;
+        place = cover ? search.take() : null;
+        if (place == null) {
+            end();
+            return;
+        }
+        beat = Beat.RUN;
+        since = now;
+        tries = 0;
+        go(place.path());
+    }
+
+    private void run(ServerLevel level, long now) {
+        if (blown || now - since > RUN) {
+            end();
+            return;
+        }
+        assert place != null;
+        if (mob.blockPosition().distManhattan(place.cell()) <= 1 && mob.getNavigation().isDone()) {
+            beat = Beat.HIDE;
+            since = now;
+            halt();
+            // synced to every client by itself, those who come later too, and not saved: how low it sits is the client's (client.nuclear.FrightPose)
+            if (mob.getPose() == Pose.STANDING) mob.setPose(Pose.CROUCHING);
+            return;
+        }
+        if (!mob.getNavigation().isDone()) {
+            // the villager's own hands on the doors (InteractWithDoor) go by this memory; vanilla's panic of the hurt forgets it
+            Brain<?> b = mob.getBrain();
+            if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.VALUE_ABSENT)) b.setMemory(MemoryModuleType.PATH, mob.getNavigation().getPath());
+            return;
+        }
+        if (!mob.onGround() || !Shelters.of(level).admit(now)) return;
+        if (++tries > TRIES) end();
+        else go(Shelters.path(mob, place.cell()));
+    }
+
+    private void hide(ServerLevel level, Detonation d, long now) {
+        assert place != null;
+        if (now >= out) {
+            MobPanic.calm(mob);
+            end();
+            return;
+        }
+        if ((now + mob.getId()) % CHECK == 0) {
+            // the roof is gone: nothing to stay for. A villager hurt by the wave under a roof that holds stays.
+            if (Shelters.open(level, mob.blockPosition())) {
+                end();
+                return;
+            }
+            Shelters.shut(level, mob, place.doors());
+            if (mob.getNavigation().isDone() && mob.blockPosition().distManhattan(place.cell()) > 2 && mob.onGround()
+                    && Shelters.of(level).admit(now)) go(Shelters.path(mob, place.cell()));
+        }
+        if (mob.getNavigation().isDone()) lookAlong((float) Math.toDegrees(Math.atan2(-(mob.getX() - d.burst().x), mob.getZ() - d.burst().z)));
+    }
+
+    private void go(net.minecraft.world.level.pathfinder.@Nullable Path path) {
+        if (path == null) return;
+        Brain<?> b = mob.getBrain();
+        b.eraseMemory(MemoryModuleType.LOOK_TARGET);
+        mob.getNavigation().moveTo(path, MobPanic.speed(mob));
+        if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.REGISTERED)) b.setMemory(MemoryModuleType.PATH, path);
+    }
+
+    /** Stands still: nothing it wanted before moves it. */
+    private void halt() {
+        mob.getNavigation().stop();
+        Brain<?> b = mob.getBrain();
+        if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.REGISTERED)) b.eraseMemory(MemoryModuleType.PATH);
+    }
+
+    private void holdBrain(ServerLevel level) {
+        Brain<?> b = mob.getBrain();
+        if (b.checkMemory(MemoryModuleType.WALK_TARGET, MemoryStatus.REGISTERED)) b.eraseMemory(MemoryModuleType.WALK_TARGET);
+        if (!(mob instanceof Villager v)) return;
+        Brain<Villager> brain = v.getBrain();
+        if (!brain.isActive(ModActivities.TAKE_COVER.get())) {
+            brain.setActiveActivityIfPossible(ModActivities.TAKE_COVER.get());
+            if (!brain.isActive(ModActivities.TAKE_COVER.get())) {
+                // a brain that does not know it yet: every villager before its first flash, or after it changed its profession
+                brain.addActivity(ModActivities.TAKE_COVER.get(), ImmutableList.of(Pair.of(99, UpdateActivityFromSchedule.create())));
+                brain.setActiveActivityIfPossible(ModActivities.TAKE_COVER.get());
+            }
+        }
+        // vanilla's own word for "a golem is near": the burnt and the thrown do not call one against a detonation
+        if ((level.getGameTime() + v.getId()) % 100 == 0 || beat == Beat.COVER) GolemSensor.golemDetected(v);
+    }
+
+    /** Where it turns from the ball: aside, on the side it already faces; one that stands with its back to the ball stays so. */
+    private float aside(Detonation d) {
+        float ball = (float) Math.toDegrees(Math.atan2(-(d.burst().x - mob.getX()), d.burst().z - mob.getZ()));
+        float off = net.minecraft.util.Mth.wrapDegrees(mob.getYHeadRot() - ball), turn = (float) Math.toDegrees(fright.turn());
+        if (Math.abs(off) >= turn) return mob.getYHeadRot();
+        return ball + (Math.abs(off) < 20 ? fright.side() : Math.signum(off)) * turn;
+    }
+
+    private void lookAlong(float yaw) {
+        double a = Math.toRadians(yaw);
+        lookAt(mob.getEyePosition().add(-Math.sin(a) * 16, 0, Math.cos(a) * 16));
+    }
+
+    private void lookAt(Vec3 at) {
+        Brain<?> b = mob.getBrain();
+        if (b.checkMemory(MemoryModuleType.LOOK_TARGET, MemoryStatus.REGISTERED)) b.setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(at));
+        mob.getLookControl().setLookAt(at.x, at.y, at.z, 30, 30);
+    }
+
+    /** A wandering trader opens doors only on this way (its {@code OpenDoorGoal} works while its paths may lead through them). */
+    private void doors(boolean open) {
+        if (mob instanceof WanderingTrader && mob.getNavigation() instanceof GroundPathNavigation g) g.setCanOpenDoors(open);
+    }
+
+    private void end() {
+        d = null;
+        doors(false);
+        if (search != null) search.drop();
+        search = null;
+        place = null;
+        blown = false;
+        if (mob.getPose() == Pose.CROUCHING) mob.setPose(Pose.STANDING);
+        Brain<?> b = mob.getBrain();
+        if (b.checkMemory(MemoryModuleType.LOOK_TARGET, MemoryStatus.REGISTERED)) b.eraseMemory(MemoryModuleType.LOOK_TARGET);
+        halt();
+    }
+
+    @Override
+    public void stop() {
+        if (d != null) end();
+        if (mob instanceof Villager v) v.getBrain().updateActivityFromSchedule(v.level().getDayTime(), v.level().getGameTime());
+    }
+}

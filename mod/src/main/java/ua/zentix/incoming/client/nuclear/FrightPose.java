@@ -1,0 +1,246 @@
+package ua.zentix.incoming.client.nuclear;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.IllagerModel;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.QuadrupedModel;
+import net.minecraft.client.model.VillagerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.nuclear.fright.Fright;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Mobs shocked by a nuclear flash as this client draws them: the arms before the eyes and the bowed head after the flash
+ * ({@link Fright}, by the detonation's own clock on this client, so a pause, {@code /tick freeze} and a replay hold and move
+ * it), an animal's startled head, and how low one sits who hides ({@link Pose#CROUCHING}, which the server gives and vanilla
+ * syncs; vanilla's villagers draw nothing for it).
+ * <p>
+ * Works on the parts of vanilla's models by their names; a model another mod put in its place that has not got them stays as
+ * that mod draws it. What was moved goes back right after the mob is drawn: vanilla never sets a villager's arms itself.
+ */
+public final class FrightPose {
+    /** What the server said of one mob. */
+    record Told(int detonation, Fright fright) {}
+
+    /** One who hides: since when it sits (or stands up again), in ticks of its own life. */
+    private record Sat(boolean down, float since) {}
+
+    /** Forgotten this long after the flash, s: later than any arm is down and any voice silent. */
+    private static final double LIFE = 120;
+    /** To sit down and to stand up, ticks. */
+    private static final float SIT = 9;
+
+    private static final Int2ObjectMap<Told> TOLD = new Int2ObjectOpenHashMap<>();
+    private static final Int2ObjectMap<Sat> SAT = new Int2ObjectOpenHashMap<>();
+    private static final List<ModelPart> MOVED = new ArrayList<>();
+    private static final List<PartPose> BEFORE = new ArrayList<>();
+
+    private FrightPose() {}
+
+    public static void told(S2C.MobFright p) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        for (S2C.MobFright.One one : p.mobs()) {
+            Entity e = mc.level.getEntity(one.entity());
+            // the number of the mob is its UUID's: one this client has not got is not drawn now, and later there is nothing to begin in the middle
+            if (e == null) continue;
+            TOLD.put(one.entity(), new Told(p.detonation(), Fright.of(e.getUUID(), p.detonation()).from(one.start() / 20.0)));
+        }
+    }
+
+    static Int2ObjectMap<Told> all() {
+        return TOLD;
+    }
+
+    /** Detonation {@code id} of this client. */
+    static ClientNuclear.@Nullable Active detonation(int id) {
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) if (a.d.id() == id) return a;
+        return null;
+    }
+
+    public static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!TOLD.isEmpty()) {
+            TOLD.int2ObjectEntrySet().removeIf(e -> {
+                ClientNuclear.Active a = detonation(e.getValue().detonation);
+                return a == null || a.ticks(0) > LIFE * 20 || mc.level == null || mc.level.getEntity(e.getIntKey()) == null;
+            });
+        }
+        if (!SAT.isEmpty()) SAT.int2ObjectEntrySet().removeIf(e -> mc.level == null || mc.level.getEntity(e.getIntKey()) == null);
+        FrightVoices.tick();
+    }
+
+    public static void reset() {
+        TOLD.clear();
+        SAT.clear();
+        restore();
+        FrightVoices.reset();
+    }
+
+    public static boolean active() {
+        return !ClientNuclear.isEmpty() && IncomingConfig.CLIENT.mobFlashPose.get();
+    }
+
+    public static void apply(LivingEntity e, EntityModel<?> model, PoseStack pose, float partial) {
+        if (!MOVED.isEmpty()) restore();
+        if (e.isDeadOrDying()) return;
+        Told told = TOLD.get(e.getId());
+        ClientNuclear.Active a = told == null ? null : detonation(told.detonation);
+        double t = a == null ? 0 : a.ticks(partial) / 20;
+        float up = a == null ? 0 : (float) told.fright.raised(t);
+        if (model instanceof QuadrupedModel<?> q) {
+            float jerk = a == null ? 0 : (float) told.fright.jerk(t);
+            if (jerk > 0) {
+                move(q.head);
+                q.head.xRot -= 0.55f * jerk;
+                q.head.yRot += 0.35f * jerk * told.fright.side();
+            }
+            return;
+        }
+        float low = sits(e, partial);
+        if (up <= 0 && low <= 0) return;
+        float shiver = 0, bow = 0, side = 1;
+        if (a != null) {
+            // two rates that never meet: a shiver, not a swing
+            shiver = up * (float) (Math.sin(t * 41) + Math.sin(t * 57 + 1)) * 0.012f;
+            bow = (float) told.fright.bow();
+            side = told.fright.side();
+        }
+        if (low > 0) shiver += low * (float) (Math.sin((e.tickCount + partial) * 1.7 + e.getId()) + Math.sin((e.tickCount + partial) * 2.3)) * 0.008f;
+        if (model instanceof VillagerModel<?> v) villager(v.root(), pose, up, low, bow, side, shiver);
+        else if (model instanceof IllagerModel<?> v) illager(e, v.root(), pose, up, low, bow, side, shiver);
+        else if (model instanceof HumanoidModel<?> h) humanoid(e, h, pose, up, low, bow, side, shiver);
+    }
+
+    /** How low it sits, 0…1. */
+    private static float sits(LivingEntity e, float partial) {
+        boolean down = e.getPose() == Pose.CROUCHING;
+        Sat s = SAT.get(e.getId());
+        float now = e.tickCount + partial;
+        if (s == null) {
+            if (!down) return 0;
+            // one that comes into view already hidden sits already
+            SAT.put(e.getId(), s = new Sat(true, e.tickCount < 5 ? -SIT : now));
+        } else if (s.down != down) {
+            float was = share(s, now);
+            SAT.put(e.getId(), s = new Sat(down, now - SIT * (down ? was : 1 - was)));
+        }
+        float x = share(s, now);
+        if (!s.down && x <= 0) SAT.remove(e.getId());
+        return x * x * (3 - 2 * x);
+    }
+
+    private static float share(Sat s, float now) {
+        float x = Mth.clamp((now - s.since) / SIT, 0, 1);
+        return s.down ? x : 1 - x;
+    }
+
+    private static void villager(ModelPart root, PoseStack pose, float up, float low, float bow, float side, float shiver) {
+        if (!root.hasChild("head") || !root.hasChild("arms") || !root.hasChild("body") || !root.hasChild("left_leg") || !root.hasChild("right_leg")) return;
+        ModelPart head = root.getChild("head"), arms = root.getChild("arms"), body = root.getChild("body");
+        move(head, arms, body, root.getChild("left_leg"), root.getChild("right_leg"));
+        cower(root, pose, up, low);
+        head(head, up, low, bow, side, shiver);
+        float raise = Math.max(up, low * 0.35f);
+        arms.xRot = Mth.lerp(raise, arms.xRot, -2.2f) + shiver;
+        arms.y = Mth.lerp(raise, arms.y, arms.y - 1);
+        arms.z = Mth.lerp(raise, arms.z, -4.5f);
+    }
+
+    private static void illager(LivingEntity e, ModelPart root, PoseStack pose, float up, float low, float bow, float side, float shiver) {
+        if (!root.hasChild("head") || !root.hasChild("arms") || !root.hasChild("left_arm") || !root.hasChild("right_arm")) return;
+        ModelPart head = root.getChild("head"), arms = root.getChild("arms"), left = root.getChild("left_arm"), right = root.getChild("right_arm");
+        move(head, arms, left, right);
+        head(head, up, low, bow, side, shiver);
+        boolean crossed = arms.visible;
+        if (!crossed && !e.getMainHandItem().isEmpty()) return;
+        // the arms it carries crossed come apart: the model has both
+        arms.visible = false;
+        left.visible = right.visible = true;
+        if (crossed) {
+            left.xRot = right.xRot = -0.75f;
+            left.yRot = 0.5f;
+            right.yRot = -0.5f;
+        }
+        shield(left, right, up, side, shiver);
+    }
+
+    private static void humanoid(LivingEntity e, HumanoidModel<?> h, PoseStack pose, float up, float low, float bow, float side, float shiver) {
+        move(h.head, h.hat, h.leftArm, h.rightArm);
+        head(h.head, up, low, bow, side, shiver);
+        h.hat.copyFrom(h.head);
+        shield(h.leftArm, h.rightArm, up, side, shiver);
+        if (h instanceof PlayerModel<?> p) {
+            move(p.leftSleeve, p.rightSleeve);
+            p.leftSleeve.copyFrom(p.leftArm);
+            p.rightSleeve.copyFrom(p.rightArm);
+        }
+    }
+
+    /** Two free arms before the eyes, one a little above the other. */
+    private static void shield(ModelPart left, ModelPart right, float up, float side, float shiver) {
+        left.xRot = Mth.lerp(up, left.xRot, -2.0f - 0.18f * side) + shiver;
+        right.xRot = Mth.lerp(up, right.xRot, -2.0f + 0.18f * side) + shiver;
+        left.yRot = Mth.lerp(up, left.yRot, 0.75f);
+        right.yRot = Mth.lerp(up, right.yRot, -0.75f);
+        left.zRot = Mth.lerp(up, left.zRot, 0);
+        right.zRot = Mth.lerp(up, right.zRot, 0);
+        left.z -= 1.5f * up;
+        right.z -= 1.5f * up;
+    }
+
+    private static void head(ModelPart head, float up, float low, float bow, float side, float shiver) {
+        head.xRot = Mth.lerp(up, head.xRot, bow) + 0.45f * low * (1 - up) + shiver;
+        head.yRot = Mth.lerp(up, head.yRot, head.yRot * 0.4f + 0.12f * side);
+        head.zRot += 0.1f * up * side;
+    }
+
+    /** The body bends and, for one who hides, sinks. */
+    private static void cower(ModelPart root, PoseStack pose, float up, float low) {
+        float bend = 0.12f * up + 0.3f * low;
+        ModelPart body = root.getChild("body");
+        // about the hips: the shoulders come forward and down, the feet stay
+        float fwd = 12 * Mth.sin(bend), down = 12 * (1 - Mth.cos(bend)) + 4.5f * low;
+        body.xRot = bend;
+        for (String s : new String[]{"head", "arms", "body"}) {
+            ModelPart p = root.getChild(s);
+            p.z -= fwd;
+            p.y += down;
+        }
+    }
+
+    private static void move(ModelPart... parts) {
+        for (ModelPart p : parts) {
+            MOVED.add(p);
+            BEFORE.add(p.storePose());
+        }
+    }
+
+    private static void restore() {
+        // backwards: a part moved twice ends as it was first
+        for (int i = MOVED.size() - 1; i >= 0; i--) MOVED.get(i).loadPose(BEFORE.get(i));
+        MOVED.clear();
+        BEFORE.clear();
+    }
+
+    /** The mob is drawn: the model it shares with others is as it was. */
+    public static void drawn(RenderLivingEvent.Post<?, ?> e) {
+        if (!MOVED.isEmpty()) restore();
+    }
+}

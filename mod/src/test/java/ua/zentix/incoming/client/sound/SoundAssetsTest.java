@@ -203,6 +203,8 @@ class SoundAssetsTest {
             assertTrue(sounds.size() > 0, e.getKey());
             for (JsonElement s : sounds) {
                 String name = s.isJsonObject() ? s.getAsJsonObject().get("name").getAsString() : s.getAsString();
+                // the game's own file by reference: not in our jar
+                if (name.startsWith("minecraft:")) continue;
                 String file = ASSETS + "sounds/" + name.substring("incoming:".length()) + ".ogg";
                 try (InputStream in = open(file)) {
                     assertEquals(1, vorbisChannels(in.readNBytes(4096)), file + ": channels");

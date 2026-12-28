@@ -1,0 +1,85 @@
+package ua.zentix.incoming.nuclear.fright;
+
+import net.minecraft.util.Mth;
+
+import java.util.UUID;
+
+/**
+ * How one mob meets a nuclear flash, in seconds since it: it throws its arms before its face ({@link #start}), holds them there
+ * ({@link #hold}), lowers them over {@link #SINK}, and some stay and stare at the ball ({@link #stare}) before they run
+ * ({@link #run}). Everything follows from the mob's own number and the detonation's, so the server that stops the mob and every
+ * client that draws it agree without a word, and a pause, {@code /tick freeze} or a replay shows the same moment.
+ * <p>
+ * presentation: the times are chosen by eye after footage of people under a flash (they cover, lower the arm slowly, look, and
+ * only then run); nothing here is measured physiology.
+ *
+ * @param start when it flinches
+ * @param hold  how long the arms stay up
+ * @param stare how long it then stands and looks at the ball; 0: it runs while the arms still sink
+ * @param side  which side it turns aside to, −1 or 1
+ * @param turn  how far from the ball it turns, rad
+ * @param bow   how far the head goes down, rad
+ * @param voice 0…1, for what is drawn by lot (who gasps, whose voice)
+ */
+public record Fright(double start, double hold, double stare, int side, double turn, double bow, double voice) {
+    /** Earliest and latest start; the brief's bound for a mob near a player is 0.6 s. */
+    public static final double FIRST = 0.1, LAST = 0.55;
+    static final double HOLD_MIN = 1.2, HOLD_MAX = 3;
+    /** The arms go up in this time and sink in this one. */
+    public static final double RAISE = 0.2, SINK = 1;
+    /** One in so many stands and stares. */
+    static final int STARERS = 5;
+    static final double STARE_MIN = 1.5, STARE_MAX = 4;
+    /** Without a stare it starts to run this long after the arms begin to sink. */
+    static final double GO_MIN = 0.15, GO_MAX = 0.6;
+
+    public static Fright of(UUID body, int detonation) {
+        long s = body.getLeastSignificantBits() * 0x9E3779B97F4A7C15L ^ body.getMostSignificantBits() ^ detonation * 0xC2B2AE3D27D4EB4FL;
+        double[] u = new double[8];
+        for (int i = 0; i < u.length; i++) {
+            // splitmix64
+            s += 0x9E3779B97F4A7C15L;
+            long z = s;
+            z = (z ^ z >>> 30) * 0xBF58476D1CE4E5B9L;
+            z = (z ^ z >>> 27) * 0x94D049BB133111EBL;
+            u[i] = ((z ^ z >>> 31) >>> 11) * 0x1.0p-53;
+        }
+        double stare = u[2] < 1.0 / STARERS ? Mth.lerp(u[3], STARE_MIN, STARE_MAX) : 0;
+        return new Fright(Mth.lerp(u[0], FIRST, LAST), Mth.lerp(u[1], HOLD_MIN, HOLD_MAX), stare, u[4] < 0.5 ? -1 : 1,
+                Math.toRadians(Mth.lerp(u[5], 45, 95)), Math.toRadians(Mth.lerp(u[6], 20, 35)), u[7]);
+    }
+
+    /** The same, begun no earlier than {@code at}: the server came to this mob only then. */
+    public Fright from(double at) {
+        return at <= start ? this : new Fright(at, hold, stare, side, turn, bow, voice);
+    }
+
+    /** When it leaves its place. */
+    public double run() {
+        return start + hold + (stare > 0 ? SINK + stare : Mth.lerp(voice, GO_MIN, GO_MAX));
+    }
+
+    /** When the arms are down. */
+    public double end() {
+        return start + hold + SINK;
+    }
+
+    /** How far the arms are up at {@code t}, 0…1: quickly up, slowly down, still at both ends. */
+    public double raised(double t) {
+        if (t <= start || t >= end()) return 0;
+        if (t < start + RAISE) {
+            double x = (t - start) / RAISE;
+            // out fast, into place softly
+            return 1 - (1 - x) * (1 - x) * (1 - x);
+        }
+        double x = (t - start - hold) / SINK;
+        return x <= 0 ? 1 : 1 - x * x * (3 - 2 * x);
+    }
+
+    /** A startled jerk of an animal's head at {@code t}, 0…1: up at once, back over two thirds of a second. */
+    public double jerk(double t) {
+        double x = t - start;
+        if (x <= 0 || x >= 0.8) return 0;
+        return x < 0.1 ? x / 0.1 : (1 - (x - 0.1) / 0.7) * (1 - (x - 0.1) / 0.7);
+    }
+}

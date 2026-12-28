@@ -25,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.nuclear.fright.Frights;
 
 import java.util.EnumSet;
 
@@ -37,6 +38,8 @@ import java.util.EnumSet;
  * panic activity is not activated (it summons golems). Similar speed for all, ~0.38 blocks per tick,
  * like a panicking cow; bosses do not flee. Neither do owned mobs: tamed and someone's property (sitting wolf or cat would run
  * hundreds of blocks and sit there; follow-owner would not bring them back), leashed or named.
+ * <p>
+ * Mobs with arms first cover their eyes, and villagers run to hide: {@link Frights}, whose goal goes ahead of this one.
  * <p>
  * Flash ({@link NuclearWarhead#expose}: sees fireball) and wave ({@code BlastFront}: from 0.3 psi, not
  * sheltered) wake goal, both in their own budgeted work units. Start and repathing stagger by entity ID. Path
@@ -68,16 +71,39 @@ public final class MobPanic {
     public static void onJoin(EntityJoinLevelEvent e) {
         if (e.getLevel().isClientSide() || !(e.getEntity() instanceof PathfinderMob mob) || mob.getType().is(Tags.EntityTypes.BOSSES)) return;
         if (flee(mob) == null) mob.goalSelector.addGoal(PRIORITY, new Flee(mob));
+        Frights.joined(mob);
     }
 
     /** Mob saw flash. */
     static void flash(Detonation d, LivingEntity e, long now) {
-        if (e instanceof Mob mob) scare(mob, d.burst(), now, FLASH + spread(mob, FLASH_SPREAD));
+        if (!(e instanceof Mob mob)) return;
+        // who covers its eyes first runs only then
+        long from = Frights.saw(d, mob, now);
+        scare(mob, d.burst(), now, (int) (from - now) + FLASH + spread(mob, FLASH_SPREAD));
+        Flee f = flee(mob);
+        if (f != null && from > now) f.startAt = from;
     }
 
     /** Mob caught by wave. */
     public static void wave(Detonation d, LivingEntity e, long now) {
-        if (e instanceof Mob mob) scare(mob, d.burst(), now, WAVE + spread(mob, WAVE_SPREAD));
+        if (!(e instanceof Mob mob)) return;
+        Frights.blown(mob);
+        scare(mob, d.burst(), now, WAVE + spread(mob, WAVE_SPREAD));
+        // the wave ends a stare at the ball
+        Flee f = flee(mob);
+        if (f != null) f.startAt = Math.min(f.startAt, now + 20);
+    }
+
+    /** It hid until all was over: nothing to flee any more. */
+    public static void calm(Mob mob) {
+        Flee f = flee(mob);
+        if (f != null) f.until = 0;
+    }
+
+    /** Speed for the mob's navigation that makes about {@link #SPEED} blocks per tick. */
+    public static float speed(Mob mob) {
+        double attr = mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        return (float) Math.max(0.6, Math.min(2.0, attr > 0 ? SPEED / attr : 1));
     }
 
     /** Panic for another {@code ticks} from {@code from} (extends, never shortens). */
@@ -192,8 +218,7 @@ public final class MobPanic {
             BlockPos to = place(mob, away);
             boolean gone = false;
             if (to != null) {
-                double attr = mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
-                float speed = (float) Math.max(0.6, Math.min(2.0, attr > 0 ? SPEED / attr : 1));
+                float speed = speed(mob);
                 if (brain()) {
                     walking = new WalkTarget(to, speed, 1);
                     mob.getBrain().setMemory(MemoryModuleType.WALK_TARGET, walking);
@@ -268,7 +293,7 @@ public final class MobPanic {
     }
 
     /** Owned mob: tamed or someone's property (horse, llama), leashed or named; does not flee. */
-    static boolean mine(Mob mob) {
+    public static boolean mine(Mob mob) {
         if (mob.isLeashed() || mob.hasCustomName()) return true;
         if (mob instanceof TamableAnimal t && (t.isTame() || t.isOrderedToSit())) return true;
         return mob instanceof OwnableEntity o && o.getOwnerUUID() != null;

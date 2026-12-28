@@ -53,6 +53,8 @@ public interface ClientHooks {
 
     default void nukeFlashMarks(S2C.NukeFlashMarks p) {}
 
+    default void mobFright(S2C.MobFright p) {}
+
     default void nukeSync(S2C.NukeSync p) {}
 
     default void nukeClock(S2C.NukeClock p) {}

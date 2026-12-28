@@ -152,6 +152,13 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<ua.zentix.incoming.work.ChunkLoadPace>> CHUNK_LOAD_PACE = REGISTER.register("chunk_load_pace",
             () -> AttachmentType.builder(() -> new ua.zentix.incoming.work.ChunkLoadPace()).build());
 
+    /** Level: rooms villagers hide in from a nuclear strike; not saved. */
+    public static final Supplier<AttachmentType<ua.zentix.incoming.nuclear.fright.Shelters>> SHELTERS = REGISTER.register("shelters",
+            () -> AttachmentType.builder(ua.zentix.incoming.nuclear.fright.Shelters::new).build());
+    /** Level: mobs that saw a flash this tick, to be told to players ({@link ua.zentix.incoming.nuclear.fright.Frights}). */
+    public static final Supplier<AttachmentType<ua.zentix.incoming.nuclear.fright.Frights.Seen>> FRIGHTS = REGISTER.register("frights",
+            () -> AttachmentType.builder(ua.zentix.incoming.nuclear.fright.Frights.Seen::new).build());
+
     /** World: explosion timelines ({@link StrikeWorld}); not saved. */
     public static final Supplier<AttachmentType<StrikeWorld>> STRIKE_WORLD = REGISTER.register("strike_world",
             () -> AttachmentType.builder(StrikeWorld::new).build());

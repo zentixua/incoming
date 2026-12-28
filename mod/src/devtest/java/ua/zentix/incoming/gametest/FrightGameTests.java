@@ -1,0 +1,300 @@
+package ua.zentix.incoming.gametest;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.MobPanic;
+import ua.zentix.incoming.nuclear.NuclearEvents;
+import ua.zentix.incoming.nuclear.NuclearStrikes;
+import ua.zentix.incoming.nuclear.NuclearWarhead;
+import ua.zentix.incoming.nuclear.fright.Fright;
+import ua.zentix.incoming.nuclear.fright.FrightGoal;
+import ua.zentix.incoming.nuclear.fright.Frights;
+import ua.zentix.incoming.nuclear.fright.Shelters;
+import ua.zentix.incoming.registry.ModActivities;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Villagers under a nuclear flash: they cover their eyes, hide in the nearest house, stay for the wave and come out again. */
+@GameTestHolder(Incoming.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class FrightGameTests {
+    private FrightGameTests() {}
+
+    /** The house: inside x 41…45, z 30…34, its door in the west wall; stone, no window. */
+    private static final BlockPos IN = new BlockPos(41, 12, 30), DOOR = new BlockPos(40, 12, 32), BED = new BlockPos(45, 12, 33);
+
+    /**
+     * Five villagers outside and one in the house, a flash to the west. Outside they stand first (nobody moves before his
+     * arms sink), then hide in the house behind the door; the one inside does not cover its eyes. All stay until the wave has passed and
+     * {@link FrightGoal#AFTER} more, then come out; not all in one second. No golem comes though each of them would call one,
+     * and home, trade and offers are what they were.
+     */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_fright_house", skyAccess = true, manualOnly = true)
+    public static void villagersHideAndComeOut(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        house(h);
+        List<Villager> out = new ArrayList<>();
+        for (int i = 0; i < 5; i++) out.add(villager(h, new BlockPos(24 + i % 2 * 4, 12, 26 + 3 * i)));
+        Villager in = villager(h, IN.offset(3, 0, 0));
+        List<Villager> all = new ArrayList<>(out);
+        all.add(in);
+        GlobalPos home = GlobalPos.of(level.dimension(), h.absolutePos(BED));
+        for (Villager v : all) v.getBrain().setMemory(MemoryModuleType.HOME, home);
+        List<net.minecraft.nbt.Tag> offers = all.stream().map(FrightGameTests::offers).toList();
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        NuclearWarhead.expose(level, d, in, null);
+        for (Villager v : out) {
+            NuclearWarhead.expose(level, d, v, null);
+            h.assertTrue(goal(v).covering(), "a villager who sees the ball does not cover its eyes");
+        }
+        h.assertFalse(goal(in).covering(), "a villager in the house covers its eyes");
+        NuclearEvents.get(level).add(d, level);
+        List<Vec3> stood = out.stream().map(Mob::position).toList();
+        long t0 = level.getGameTime();
+        double wave = d.arrivalTicks(out.getFirst().position().distanceTo(d.burst()));
+        long[] left = new long[out.size()];
+        h.onEachTick(() -> {
+            long t = level.getGameTime() - t0;
+            for (int i = 0; i < out.size(); i++) {
+                Villager v = out.get(i);
+                Fright f = Fright.of(v.getUUID(), d.id());
+                if (t > f.start() * 20 + 4 && t < (f.start() + f.hold()) * 20) h.assertTrue(v.position().distanceTo(stood.get(i)) < 1.5, "moved with its arms up");
+                if (left[i] == 0 && t > wave + 40 && !goal(v).hiding()) left[i] = t;
+            }
+            h.assertTrue(level.getEntitiesOfClass(IronGolem.class, new AABB(h.absolutePos(new BlockPos(32, 12, 32))).inflate(40)).isEmpty(), "a golem was called");
+        });
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    for (Villager v : out) h.assertTrue(goal(v).hiding(), "not hidden, at " + h.relativePos(v.blockPosition()) + " " + goal(v));
+                })
+                .thenExecuteAfter(30, () -> {
+                    h.assertTrue(level.getGameTime() - t0 < wave, "hidden only " + (level.getGameTime() - t0) + " ticks after the flash");
+                    for (Villager v : out) {
+                        h.assertTrue(goal(v).hiding(), "does not stay hidden, at " + h.relativePos(v.blockPosition()));
+                        h.assertTrue(inside(h, v), "hides outside the house, at " + h.relativePos(v.blockPosition()));
+                        h.assertTrue(v.getPose() == Pose.CROUCHING, "does not sit low");
+                    }
+                    h.assertTrue(out.stream().map(Mob::blockPosition).distinct().count() == out.size(), "two in one cell");
+                    h.assertFalse(h.getBlockState(DOOR).getValue(DoorBlock.OPEN), "the door stays open behind them");
+                })
+                .thenWaitUntil(() -> {
+                    for (Villager v : out) h.assertFalse(goal(v).hiding(), "still hidden after " + (level.getGameTime() - t0) + " ticks");
+                })
+                .thenExecuteAfter(60, () -> {
+                    Incoming.LOG.info("GameTest fright: wave at {}, out after {} ticks", Math.round(wave), java.util.Arrays.toString(left));
+                    for (long l : left) h.assertTrue(l >= wave + FrightGoal.AFTER - 5, "came out " + l + " ticks after the flash, the wave came at " + wave);
+                    h.assertTrue(java.util.Arrays.stream(left).max().orElse(0) - java.util.Arrays.stream(left).min().orElse(0) > 40, "they come out all at once");
+                    for (int i = 0; i < all.size(); i++) {
+                        Villager v = all.get(i);
+                        h.assertTrue(v.isAlive(), "died");
+                        h.assertTrue(v.getPose() == Pose.STANDING, "still sits low");
+                        h.assertFalse(v.getBrain().isActive(ModActivities.TAKE_COVER.get()), "its brain still hides");
+                        h.assertTrue(v.getBrain().getMemory(MemoryModuleType.HOME).orElse(null) != null, "lost its home");
+                        h.assertTrue(v.getVillagerData().getProfession() == VillagerProfession.LIBRARIAN && v.getVillagerData().getLevel() == 2, "lost its trade");
+                        h.assertTrue(offers(v).equals(offers.get(i)), "its offers changed");
+                    }
+                })
+                // it lives on: someone leaves the house
+                .thenWaitUntil(() -> h.assertTrue(out.stream().anyMatch(v -> !inside(h, v)), "nobody leaves the house"))
+                .thenExecute(() -> {
+                    clean(h, all);
+                    NuclearStrikes.resetForTest(level);
+                })
+                .thenSucceed();
+    }
+
+    /** The same with {@code villagers_take_cover} off: nobody hides, all flee from the ball as other mobs do. */
+    @GameTest(template = "range", timeoutTicks = 600, batch = "nuke_fright_off", skyAccess = true, manualOnly = true)
+    public static void withTheSwitchOffTheyFlee(GameTestHelper h) {
+        boolean was = IncomingConfig.SERVER.villagersTakeCover.get();
+        IncomingConfig.SERVER.villagersTakeCover.set(false);
+        house(h);
+        List<Villager> all = new ArrayList<>();
+        for (int i = 0; i < 4; i++) all.add(villager(h, new BlockPos(24, 12, 20 + 6 * i)));
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        double[] start = all.stream().mapToDouble(v -> v.position().distanceTo(d.burst())).toArray();
+        for (Villager v : all) NuclearWarhead.expose(h.getLevel(), d, v, null);
+        h.onEachTick(() -> {
+            for (Villager v : all) h.assertFalse(goal(v).hiding(), "hides though the switch is off");
+        });
+        h.startSequence()
+                .thenExecuteAfter(260, () -> {
+                    IncomingConfig.SERVER.villagersTakeCover.set(was);
+                    for (int i = 0; i < all.size(); i++) {
+                        Incoming.LOG.info("GameTest fright off: villager {} is {} farther from the ball", i, String.format(Locale.ROOT, "%.1f", all.get(i).position().distanceTo(d.burst()) - start[i]));
+                        h.assertTrue(all.get(i).position().distanceTo(d.burst()) > start[i] + 2, "did not flee");
+                    }
+                    clean(h, all);
+                })
+                .thenSucceed();
+    }
+
+    /** A wandering trader opens the door and hides; a named villager covers its eyes and stays where its owner wants it. */
+    @GameTest(template = "range", timeoutTicks = 600, batch = "nuke_fright_kinds", skyAccess = true, manualOnly = true)
+    public static void theTraderHidesTheNamedStays(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        house(h);
+        Mob trader = h.spawn(EntityType.WANDERING_TRADER, new BlockPos(20, 12, 32));
+        Villager named = villager(h, new BlockPos(28, 12, 40));
+        named.setCustomName(net.minecraft.network.chat.Component.literal("Bob"));
+        Mob golem = h.spawn(EntityType.IRON_GOLEM, new BlockPos(30, 12, 22));
+        Mob husk = h.spawn(EntityType.HUSK, new BlockPos(34, 12, 20));
+        List<Mob> all = List.of(trader, named, golem, husk);
+        all.forEach(Mob::setPersistenceRequired);
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        for (Mob m : all) NuclearWarhead.expose(level, d, m, null);
+        h.assertTrue(goal(trader).covering() && goal(named).covering(), "does not cover its eyes");
+        h.assertTrue(Frights.goal(golem) == null && Frights.goal(husk) == null, "a golem or an undead covers its eyes");
+        h.startSequence()
+                .thenExecuteAfter(320, () -> {
+                    h.assertTrue(inside(h, trader) && goal(trader).hiding(), "the trader is not hidden, at " + h.relativePos(trader.blockPosition()));
+                    h.assertFalse(MobPanic.fleeing(named) || goal(named).hiding(), "the named villager ran");
+                    clean(h, all);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * 200 villagers in the open, ten houses, one flash: what a server tick costs from the flash on, with the switch on; the same with
+     * it off is {@link #theSameVillageOnlyFleeing}. Sixty find a place, the others flee; the searches of a tick stay near their share.
+     */
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_fright_cost", skyAccess = true, manualOnly = true)
+    public static void aBigVillageDecidesOverManyTicks(GameTestHelper h) {
+        cost(h, true);
+    }
+
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_fright_cost_off", skyAccess = true, manualOnly = true)
+    public static void theSameVillageOnlyFleeing(GameTestHelper h) {
+        cost(h, false);
+    }
+
+    private static void cost(GameTestHelper h, boolean on) {
+        ServerLevel level = h.getLevel();
+        boolean was = IncomingConfig.SERVER.villagersTakeCover.get();
+        IncomingConfig.SERVER.villagersTakeCover.set(on);
+        for (int i = 0; i < 5; i++) for (int k = 0; k < 2; k++) house(h, new BlockPos(4 + 12 * i, 0, 8 + 34 * k));
+        List<Villager> all = new ArrayList<>();
+        for (int i = 0; i < 200; i++) all.add(villager(h, new BlockPos(8 + i % 40, 12, 22 + i / 40 * 3)));
+        List<Double> before = new ArrayList<>(), after = new ArrayList<>();
+        boolean[] flash = {false};
+        h.onEachTick(() -> {
+            var server = level.getServer();
+            long[] times = server.getTickTimesNanos();
+            (flash[0] ? after : before).add(times[Math.floorMod(server.getTickCount() - 1, times.length)] / 1e6);
+        });
+        h.startSequence()
+                .thenExecuteAfter(100, () -> {
+                    flash[0] = true;
+                    Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+                    long t0 = System.nanoTime();
+                    for (Villager v : all) NuclearWarhead.expose(level, d, v, null);
+                    Incoming.LOG.info("GameTest fright cost: {} ms to expose 200", String.format(Locale.ROOT, "%.1f", (System.nanoTime() - t0) / 1e6));
+                })
+                .thenExecuteAfter(300, () -> {
+                    IncomingConfig.SERVER.villagersTakeCover.set(was);
+                    long hidden = all.stream().filter(v -> goal(v).hiding()).count();
+                    double worst = Shelters.of(level).worst() / 1e6;
+                    Incoming.LOG.info("GameTest fright cost, take cover {}: {} of 200 hidden, worst tick of searches {} ms; server tick before {}, for 15 s after the flash {}",
+                            on, hidden, String.format(Locale.ROOT, "%.2f", worst), spread(before.subList(40, before.size())), spread(after.subList(1, after.size())));
+                    clean(h, all);
+                    h.assertTrue(on == hidden >= 40, hidden + " hidden of the sixty places");
+                })
+                .thenSucceed();
+    }
+
+    private static String spread(List<Double> ms) {
+        double[] s = ms.stream().mapToDouble(x -> x).sorted().toArray();
+        return String.format(Locale.ROOT, "mean %.2f, 99 %% %.2f, worst %.2f ms", java.util.Arrays.stream(s).average().orElse(0), s[(int) (s.length * 0.99)], s[s.length - 1]);
+    }
+
+    private static FrightGoal goal(Mob m) {
+        FrightGoal g = Frights.goal(m);
+        if (g == null) throw new net.minecraft.gametest.framework.GameTestAssertException(m.getType().toShortString() + " has no fright");
+        return g;
+    }
+
+    private static net.minecraft.nbt.Tag offers(Villager v) {
+        return net.minecraft.world.item.trading.MerchantOffers.CODEC.encodeStart(v.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), v.getOffers()).getOrThrow();
+    }
+
+    /** A librarian with offers who slept lately (vanilla lets such call a golem). */
+    private static Villager villager(GameTestHelper h, BlockPos at) {
+        Villager v = h.spawn(EntityType.VILLAGER, at);
+        v.setPersistenceRequired();
+        v.setVillagerXp(10);
+        v.setVillagerData(v.getVillagerData().setProfession(VillagerProfession.LIBRARIAN).setLevel(2));
+        v.getOffers();
+        v.getBrain().setMemory(MemoryModuleType.LAST_SLEPT, h.getLevel().getGameTime());
+        return v;
+    }
+
+    private static void house(GameTestHelper h) {
+        house(h, IN);
+    }
+
+    private static void house(GameTestHelper h, BlockPos at) {
+        BlockPos in = new BlockPos(at.getX(), 12, at.getZ());
+        for (BlockPos p : BlockPos.betweenClosed(in.offset(-1, 0, -1), in.offset(5, 3, 5))) {
+            boolean wall = p.getX() < in.getX() || p.getX() > in.getX() + 4 || p.getZ() < in.getZ() || p.getZ() > in.getZ() + 4 || p.getY() == in.getY() + 3;
+            h.setBlock(p, wall ? Blocks.OBSIDIAN : Blocks.AIR);
+        }
+        BlockPos door = in.offset(-1, 0, 2);
+        h.setBlock(door, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST));
+        h.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        h.setBlock(in.offset(4, 0, 2), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.FOOT));
+        h.setBlock(in.offset(4, 0, 3), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.HEAD));
+    }
+
+    private static boolean inside(GameTestHelper h, Mob m) {
+        // not relativePos: it turns the platform the other way round than absolutePos
+        return new AABB(h.absolutePos(IN)).minmax(new AABB(h.absolutePos(IN.offset(4, 1, 4)))).contains(m.position());
+    }
+
+    private static void clean(GameTestHelper h, List<? extends Mob> mobs) {
+        mobs.forEach(Mob::discard);
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(0, 12, 0), new BlockPos(63, 15, 63))) if (!h.getBlockState(p).isAir()) h.setBlock(p, Blocks.AIR);
+    }
+
+    /** 0.1 kt high in the west, seen over the platform's wall, scaled to a wave of 0.45 psi at {@code at}: it comes after 25 s, throws a little and hurts nobody. */
+    private static Detonation burst(GameTestHelper h, Vec3 at) {
+        ServerLevel level = h.getLevel();
+        BlockPos g = h.absolutePos(NuclearGameTests.CENTER.west(700));
+        Vec3 burst = new Vec3(g.getX() + 0.5, g.getY() + 1400, g.getZ() + 0.5);
+        float lo = 0.001f, hi = 30;
+        for (int i = 0; i < 40; i++) {
+            float mid = (float) Math.sqrt(lo * hi);
+            if (make(level, burst, g.getY(), mid, 0).psi(at) > 0.45) hi = mid;
+            else lo = mid;
+        }
+        return make(level, burst, g.getY(), (float) Math.sqrt(lo * hi), NuclearGameTests.nextId(level));
+    }
+
+    private static Detonation make(ServerLevel level, Vec3 burst, double groundY, float scale, int id) {
+        return new Detonation(id, burst, groundY, 0.1, false, level.getGameTime(), 0, 0, 20_000, 7, scale, false, Detonation.OLD_WAVE);
+    }
+}

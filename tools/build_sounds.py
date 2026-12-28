@@ -1403,12 +1403,20 @@ ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine",
          "grid.power_up", "sonic.crack", "sonic.boom"]
 
 
+# Villagers frightened by a nuclear flash: the game's own files by reference, nothing is built or copied.
+VANILLA = {
+    "villager.gasp": [{"name": f"minecraft:mob/villager/{n}", "attenuation_distance": 24} for n in ("hit1", "hit2", "hit3", "hit4")],
+    "villager.cry": [{"name": f"minecraft:mob/villager/{n}", "attenuation_distance": 28}
+                     for n in ("hit1", "hit2", "hit3", "hit4", "no1", "no2", "no3")],
+    "villager.murmur": [{"name": f"minecraft:mob/villager/{n}"} for n in ("idle1", "idle2", "idle3", "haggle1", "haggle2", "haggle3")]}
+
+
 def write_json(old=None):
     """sounds.json from EVENTS; old is the previous sounds.json (--alone), supplying events from sections not built."""
     if old is None:
         assert set(ORDER) == set(EVENTS) - LIBRARY, set(ORDER) ^ (set(EVENTS) - LIBRARY)
     else:
-        assert set(ORDER) == (set(EVENTS) | set(old)) - LIBRARY, set(ORDER) ^ ((set(EVENTS) | set(old)) - LIBRARY)
+        assert set(ORDER) == (set(EVENTS) | set(old)) - LIBRARY - set(VANILLA), set(ORDER) ^ ((set(EVENTS) | set(old)) - LIBRARY - set(VANILLA))
     data = {}
     for ev in ORDER:
         if ev not in EVENTS:
@@ -1419,6 +1427,7 @@ def write_json(old=None):
         entry["sounds"] = [{"name": f"incoming:{f}", "preload": True} if ev in PRELOAD else {"name": f"incoming:{f}"}
                            for f in files]
         data[ev] = entry
+    data |= {ev: {"subtitle": f"subtitles.incoming.{ev}", "sounds": sounds} for ev, sounds in VANILLA.items()}
     with open(os.path.join(ASSETS, "sounds.json"), "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
