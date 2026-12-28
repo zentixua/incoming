@@ -80,6 +80,23 @@ class EyeShieldBodyTest {
         }
     }
 
+    /** No fall: the arm turns down evenly over most of the way out. */
+    @Test
+    void theArmSinksEvenly() {
+        for (var take : EyeShieldTest.takes()) {
+            int side = take.left() ? 1 : -1;
+            Vector3f before = null;
+            for (double t = 3.2; t < 6.5; t += 0.05) {
+                EyeShieldBody.Pose p = standing(0, 0, 0, side);
+                EyeShieldTest.Now a = EyeShieldTest.at(take, t, 13, 15, 1, ua.zentix.incoming.Atmosphere.Length.LONG, false);
+                EyeShieldBody.apply(p, a.pose(), a.much(), side, 1);
+                Vector3f way = place(0, 0, 0, p.arm.pitch, p.arm.yaw, p.arm.roll).transformDirection(new Vector3f(0, 1, 0));
+                if (before != null) assertTrue(Math.toDegrees(way.angle(before)) / 0.05 < 145, "met at " + take.met() + ": " + Math.toDegrees(way.angle(before)) / 0.05 + " degrees a second at " + t);
+                before = way;
+            }
+        }
+    }
+
     /** The sleeve is on the torso at every moment: no daylight between them from any side, for either width of the arm. */
     @Test
     void theArmStaysOnItsShoulder() {

@@ -16,6 +16,8 @@ final class EyeShieldTakes {
     /** Channels: elbow and fingertips in the eyes' space, blocks (x right, y up, z back); the thumb's way; the body's angles, radians; how far the arm is raised; the hand's own
      * sway, m; the free arm. */
     static final int ELBOW = 0, TIP = 3, THUMB = 6, BOW = 9, ASIDE = 10, TILT = 11, LEAN = 12, RAISED = 13, SWAY = 14, SWING = 17, SPREAD = 18, CHANNELS = 19;
+    /** After the recorded ones: how far the arm of the body is up, which has no visor to open and goes evenly all the way. */
+    static final int BODY = CHANNELS;
     private static final int FPS = 30;
     /** The arm is as good as up, {@link #UP}, so long after the flash, s: some actors take twice as long as others, and a reflex has only a second. */
     private static final double AT_FACE = .47;
@@ -25,6 +27,8 @@ final class EyeShieldTakes {
      * hand's small unevenness, dies out. A lowering of a shield, which the recordings have, is over in .3 s.
      */
     private static final double[] SINKS = {0, .02, .06, .11, .18, .28, .40, .50, .60, .70, .83, .94, .985, 1};
+    /** What of the body's {@code RAISED} is left at even instants of its way down, so that its arm turns evenly from the brow to the hip ({@code EyeShieldBodyTest}). */
+    private static final double[] EVEN = {1, .985, .95, .905, .855, .81, .765, .715, .655, .55, .37, .18, .045, 0};
     /** The hand is a visor before it sinks: so much of the movement, 0..1, it only lifts and opens outward, and the ball comes out from under it. */
     private static final double VISOR = .42;
 
@@ -65,7 +69,7 @@ final class EyeShieldTakes {
             a[ELBOW + 1] += .04f * lift - .85f * down;
             a[BOW] *= 1 - .8f * (float) EyeShield.smooth(u / .7);
             a[LEAN] *= 1 - (float) EyeShield.smooth(u / .9);
-            // the body has no visor to open: its arm uses that time for the way
+            a[BODY] *= (float) along(EVEN, (u - .26) / .74);
             a[RAISED] *= 1 - .5f * down - .5f * (float) EyeShield.smooth((u - .2) / .8);
         }
 
@@ -73,18 +77,21 @@ final class EyeShieldTakes {
             double at = Math.clamp(t * FPS, 0, part.length - 1.001);
             int i = (int) at;
             float k = (float) (at - i);
-            float[] out = new float[CHANNELS];
+            float[] out = new float[CHANNELS + 1];
             for (int c = 0; c < CHANNELS; c++) out[c] = part[i][c] + (part[i + 1][c] - part[i][c]) * k;
+            out[BODY] = out[RAISED];
             return out;
         }
     }
 
     /** Of the way down, {@code v} 0..1. */
-    static double sunk(double v) {
-        double at = Math.clamp(v, 0, 1) * (SINKS.length - 1);
-        int i = Math.min((int) at, SINKS.length - 2);
-        double k = at - i, a = SINKS[i], b = SINKS[i + 1], before = i == 0 ? a : SINKS[i - 1], after = i + 2 == SINKS.length ? b : SINKS[i + 2];
-        // through the measured points without a corner
+    static double sunk(double v) { return along(SINKS, v); }
+
+    /** Through the points at even instants without a corner. */
+    private static double along(double[] points, double v) {
+        double at = Math.clamp(v, 0, 1) * (points.length - 1);
+        int i = Math.min((int) at, points.length - 2);
+        double k = at - i, a = points[i], b = points[i + 1], before = i == 0 ? a : points[i - 1], after = i + 2 == points.length ? b : points[i + 2];
         return a + k * (.5 * (b - before) + k * (before - 2.5 * a + 2 * b - .5 * after + k * (1.5 * (a - b) + .5 * (after - before))));
     }
 

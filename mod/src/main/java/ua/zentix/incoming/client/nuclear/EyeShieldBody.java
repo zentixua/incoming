@@ -37,7 +37,7 @@ final class EyeShieldBody {
      * @param room how much of the lean this body has room for, 0..1 (wings and packs on the back do not follow a leaning body; a sneaking one leans already)
      */
     static void apply(Pose p, float[] c, float much, int side, float room) {
-        float lift = Math.clamp(c[EyeShieldTakes.RAISED], 0, 1.1f) * much, up = Math.min(1, lift);
+        float lift = Math.clamp(c[EyeShieldTakes.BODY], 0, 1.1f) * much, up = Math.min(1, lift);
         // up first, then across: past the face, not through it
         float cover = lift * (float) EyeShield.smooth((lift - 0.55f) / 0.40f);
         // the head as the actor's: bowed, turned aside and tilted, not to the feet for one who looked down already
