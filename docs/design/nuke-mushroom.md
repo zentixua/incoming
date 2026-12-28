@@ -64,8 +64,8 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   it) and the soil of a ball on the ground goes into its upper part, which rises with the cap. What to measure: the width by height over the cap's, beside film of Fizeau at 14 to 27 s: a neck at half the height, the bell .55 to .7 under it, a stem of a third.
 - The core inside the rolled cap lights the cloud from within; what leaves the cloud is the light of its skin (`Mushroom.shine`, `Matter.Glow`: the share kept). Lit by the core itself, far dust at night was brighter at 9 s than the cloud, for
   the eye adapts to the skin's light.
-- Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin, stem and bell included, is dark slate brown while the cap is a
-  ball, as on film of Fizeau, and slowly pale from the roll-up on (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): 11 kt all dark to 14 s, then grey (`SLATE`), its lit side twice as light as the shaded one at 21 s. No wider than the cap, or other smoke beside it is burnt too; over water it is white.
+- Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin, stem and bell included, is burnt brown beside its fire while the cap is a
+  ball, as on film of Fizeau, and slowly pale from the roll-up on (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): once the fire is out it is dark smoke grey (`ASH`), what hangs under the cap redder with soil (`march.csh`, `UNDER`), then pale (`SLATE`), its lit side twice as light as the shaded one at 21 s. No wider than the cap, or other smoke beside it is burnt too; over water it is white.
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
 - `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil
