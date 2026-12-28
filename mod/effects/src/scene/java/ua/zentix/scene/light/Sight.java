@@ -174,8 +174,11 @@ public final class Sight {
      * Vertical optical depth of clear-day haze at {@code nm}: Koschmieder extinction of the clear-day visibility range
      * ({@link Visibility#CLEAR}) less clean air, × {@link #HAZE_HEIGHT} (0.22 at 550 nm), Ångström law (what the eye looks through is clearer: {@link #FAR_CLEAR}).
      */
-    static double hazeDepth(double nm) {
-        double clear = KOSCHMIEDER / CLEAR, clean = Math.min(RAYLEIGH, clear);
+    static double hazeDepth(double nm) { return hazeDepth(nm, CLEAR); }
+
+    /** The same of air one sees {@code range} m through. */
+    static double hazeDepth(double nm, double range) {
+        double clear = KOSCHMIEDER / range, clean = Math.min(RAYLEIGH, clear);
         return (clear - clean) * HAZE_HEIGHT * Math.pow(REFERENCE_NM / nm, ANGSTROM);
     }
 
