@@ -539,7 +539,8 @@ public final class Sweep {
             GL11C.glEnable(GL33C.GL_DEPTH_CLAMP);
             // a wall still standing lies over the rubble that is already in its place
             RenderSystem.enablePolygonOffset();
-            RenderSystem.polygonOffset(-1, -4);
+            // little by the slant: a whole pixel's worth of it is blocks of depth on a floor seen from afar, and rooms showed through their walls as dark lines
+            RenderSystem.polygonOffset(-.05f, -4);
             // a pack has what one sees through among the others
             ShaderInstance sheer = pack ? null : GameRenderer.getRendertypeTranslucentShader();
             // all far ones first, glass too: what is near does not stand in their depth

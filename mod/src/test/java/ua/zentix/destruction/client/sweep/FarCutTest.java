@@ -44,7 +44,12 @@ class FarCutTest {
 
     /** A wall of eight by eight cells of two blocks with a window of one cell, open to the south; behind it the ground of a room. */
     private static List<int[]> south(int grain, boolean glazed) {
+        return south(grain, glazed, true);
+    }
+
+    private static List<int[]> south(int grain, boolean glazed, boolean far) {
         Cells c = new Cells(0, 64, 0, 8, 8, 1, 2);
+        c.far = far;
         for (int j = -1; j <= 8; j++) for (int k = -1; k <= 1; k++) for (int i = -1; i <= 8; i++) {
             boolean in = k == 0 && i >= 0 && j >= 0 && i < 8 && j < 8;
             c.set(i, j, k, !in ? air : glazed && i == 3 && j == 4 ? window : wall, 2, 15);
@@ -95,6 +100,7 @@ class FarCutTest {
     @Test
     void lightIsThatOfTheOpenCell() {
         assertEquals((2 * 16 + 8 | 15 * 16 + 8 << 8) * 0x10001, south(4, false).getFirst()[12]);
+        assertEquals((2 * 16 | 15 * 16 << 8) * 0x10001, south(4, false, false).getFirst()[12], "where the game drew it, the game's");
     }
 
     /** Cut in cells of eight blocks a window of two was gone from the house while it stood. */
@@ -107,5 +113,42 @@ class FarCutTest {
         assertEquals(0x6699D8, glass[10] & 0xFFFFFF, "blue");
         assertEquals(127, glass[15] >>> 16 & 255);
         assertEquals(256, faces.stream().mapToDouble(FarCutTest::area).sum(), 1.5);
+    }
+
+    /** Joined up or not, cut into whatever pieces, no side of a house is lost and none is drawn twice. */
+    @Test
+    void everyOpenSideIsCovered() {
+        for (boolean far : new boolean[] {true, false}) for (int grain : new int[] {1, 2, 4}) {
+            java.util.Random r = new java.util.Random(7);
+            Cells c = new Cells(0, 64, 0, 16, 24, 16, 1);
+            c.far = far;
+            for (int j = 0; j < 24; j++) for (int k = 0; k < 16; k++) for (int i = 0; i < 16; i++) {
+                boolean shell = i == 0 || i == 15 || k == 0 || k == 15 || j % 4 == 3;
+                if (!shell || r.nextInt(9) == 0) continue;
+                c.set(i, j, k, j % 4 == 1 && i % 4 == 2 ? window : wall, 0, r.nextInt(3) + 13);
+                if (r.nextInt(12) > 0) c.take(i, j, k);
+            }
+            int[] cells = c.gone.stream().toArray(), slab = new int[c.states.length], piece = new int[c.states.length];
+            for (int a : cells) piece[a] = (slab[a] = r.nextInt(2)) * 40 + a % 40;
+            double open = 0;
+            for (int a : cells) for (int step : new int[] {1, -1, 18, -18, 18 * 18, -18 * 18}) {
+                BlockState b = c.states[a + step];
+                if (b != wall) open++;
+            }
+            int[] out = Cut.sides(c, cells, slab, piece, new double[3 * 80], grain, white(c), looks::get, s -> 7, 0);
+            double covered = 0;
+            for (int o = 0; o < out.length; o += Cut.FACE) {
+                if ((out[o + 10] >>> 24 & (Cut.IN_SLAB | Cut.IN_PIECE)) != 0) continue;
+                int[] f = java.util.Arrays.copyOfRange(out, o, o + Cut.FACE);
+                float[] a = corner(f, 0), b = corner(f, 1), d = corner(f, 3);
+                double x = 0, y = 0;
+                for (int k = 0; k < 3; k++) {
+                    x += Math.abs(b[k] - a[k]);
+                    y += Math.abs(d[k] - a[k]);
+                }
+                covered += Math.round(x) * Math.round(y);
+            }
+            assertEquals(open, covered, "far " + far + " grain " + grain);
+        }
     }
 }

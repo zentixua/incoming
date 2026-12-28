@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -297,7 +298,17 @@ public final class Cut {
             pieces[o + 4] += (float) Mth.clamp(Math.sqrt(reach) / pieces[o + 7] - 1, 0, .99);
         }
         Tints tints = new Tints();
-        int[] faces = c.flat ? sides(c, cells, slab, piece, lit, sz, sy, g) : faces(c, cells, slab, piece, lit, sz, sy, tints);
+        int[] faces;
+        if (!c.flat) faces = faces(c, cells, slab, piece, lit, sz, sy, g, tints);
+        else if (c.far) faces = sides(c, cells, slab, piece, lit, sz, sy, g);
+        else {
+            // the flash may give what is tinted another colour, and holes are the game's to draw
+            Predicate<BlockState> plain = b -> solid(b) && FarSides.of(b).tint < 0;
+            int[] flat = sides(c, Arrays.stream(cells).filter(a -> plain.test(c.states[a])).toArray(), slab, piece, lit, sz, sy, g);
+            int[] own = faces(c, Arrays.stream(cells).filter(a -> !plain.test(c.states[a])).toArray(), slab, piece, lit, sz, sy, g, tints);
+            faces = Arrays.copyOf(own, own.length + flat.length);
+            System.arraycopy(flat, 0, faces, own.length, flat.length);
+        }
         if (faces.length == 0) return null;
         double hx = c.nx * s / 2., hy = c.ny * s / 2., hz = c.nz * s / 2.;
         return new Cut(c, slabs, pieces, faces, tints, near, far, new Vec3(c.x + hx, c.y + hy, c.z + hz), Math.sqrt(hx * hx + hy * hy + hz * hz));
@@ -372,7 +383,7 @@ public final class Cut {
         return s.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
-    private static int[] faces(Cells c, int[] cells, int[] slab, int[] piece, double[] lit, int sz, int sy, Tints tints) {
+    private static int[] faces(Cells c, int[] cells, int[] slab, int[] piece, double[] lit, int sz, int sy, int grain, Tints tints) {
         IntArrayList out = new IntArrayList(cells.length * 3 * FACE);
         var mc = Minecraft.getInstance();
         RandomSource random = RandomSource.create();
@@ -397,9 +408,9 @@ public final class Cut {
                         if (c.gone.get(b) && piece[b] == piece[a]) continue;
                         hidden = c.gone.get(b) && slab[b] == slab[a] ? IN_PIECE : IN_SLAB;
                         // of a cell a few pixels large only the sides of the house are drawn, not where it broke: a third of the faces
-                        if (same || c.size > 1) continue;
+                        if (same || grain > 1) continue;
                     }
-                    if (c.size > 1 && solid(c.states[a - steps[d]])) hidden |= BOTH;
+                    if (grain > 1 && solid(c.states[a - steps[d]])) hidden |= BOTH;
                 }
                 random.setSeed(seed);
                 List<BakedQuad> quads = model.getQuads(s, side, random, ModelData.EMPTY, null);
@@ -520,7 +531,7 @@ public final class Cut {
                 if (s == null || s.alpha() <= 0) continue;
                 int b = a + step, flags = f.shaded ? SHADED : 0, light, dark = -1;
                 FarSides o = of[b] != null ? of[b] : (of[b] = by.apply(c.states[b]));
-                if (!f.seen(d, c.states[a], c.states[b], o)) {
+                if (!seen(c, f, d, a, b, o)) {
                     if (c.gone.get(b) && piece[b] == piece[a] || grain > 1 || f.same && c.states[a].getBlock() == c.states[b].getBlock()) continue;
                     flags |= c.gone.get(b) && slab[b] == slab[a] ? IN_PIECE : IN_SLAB;
                     double n = Math.max(1, lit[piece[a] * 3 + 2]);
@@ -529,13 +540,15 @@ public final class Cut {
                     if (grain > 1) {
                         int back = a - step;
                         FarSides p = of[back] != null ? of[back] : (of[back] = by.apply(c.states[back]));
-                        if (f.sides[d ^ 1] != null && !f.seen(d ^ 1, c.states[a], c.states[back], p)) flags |= BOTH;
+                        // the game darkens corners at any distance
+                        if (!c.far) dark = corners(c, b, u, w);
+                        if (f.sides[d ^ 1] != null && !seen(c, f, d ^ 1, a, back, p)) flags |= BOTH;
                     } else dark = corners(c, b, u, w);
                     int l = c.light[s.own() ? a : b];
                     light = Math.max(l & 15, f.glows) << 4 | (l >> 4 & 15) << 12;
                 }
                 boolean sheer = f.sheer || s.alpha() < WHOLE;
-                Look as = new Look(s.colour(tints[a]) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(s.alpha() * 255) << 16 | SHEER : OPAQUE), light + 0x808, dark, piece[a], s);
+                Look as = new Look(s.colour(tints[a]) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(s.alpha() * 255) << 16 | SHEER : OPAQUE), light + (c.far ? 0x808 : 0), dark, piece[a], s);
                 int id = known.getInt(as);
                 if (id == 0) {
                     looks.add(as);
@@ -560,6 +573,11 @@ public final class Cut {
             }
         }
         return out.toIntArray();
+    }
+
+    /** Behind leaves the game draws a wall, a far renderer does not. */
+    private static boolean seen(Cells c, FarSides f, int d, int a, int b, FarSides beside) {
+        return c.far ? f.seen(d, c.states[a], c.states[b], beside) : f.sides[d] != null && !(f.sides[d].hidden() && solid(c.states[b]));
     }
 
     /** How dark each corner of a side is by the blocks round it, in the order of {@link #rect}: low low, high low, high high, low high. */

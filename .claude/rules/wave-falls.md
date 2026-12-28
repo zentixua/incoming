@@ -16,8 +16,10 @@ paths:
   to frame. The pieces stand in the place of the house from the moment the world shows its ruins (`Batch.shown`). Needs Sodium; far away also Voxy.
 - **One rule at any distance:** the smallest thing cut takes about six pixels (cells of 1 to 16 blocks), by the camera, so a zoom counts by itself; what falls by less than two pixels
   only changes to its ruins. The fuller the card, the coarser what comes next, twice at most. No limit in blocks and no special case for a view.
-- **What stands looks as it did a frame before.** Near by it has the blocks' own faces and light; in the place of Voxy's picture it follows Voxy's law (`Cells.far`, `voxy.md`): blocks read at the level Voxy draws,
-  though they are cut coarser (`grain`), one colour a side, alike sides joined into one face. A window smaller than a piece stays in its wall as a colour. From a quarter of the card on, what is still to be uploaded counted in: as coarse as it is cut (`FINE_TILL`; the rim always by single blocks).
+- **What stands looks as it did a frame before.** It is cut in pieces of six pixels, but its look is read finer than that: by single blocks near by, at the level Voxy draws in the place of its picture (`grain`). Where a
+  block is under some three pixels a side has one colour and alike ones are joined, so it costs no more faces than coarse cells did. The law goes with who drew it before (`Cells.far`): the game (its light, dark corners,
+  leaves and panes with their holes) or Voxy (`voxy.md`). Coarse cells lost windows and put a white parapet over a whole roof. From .6 of the card on, what is still to be uploaded counted in, they are used all the same
+  (`FINE_TILL`; not at the rim).
   What one sees through (stained glass, a pane far away) is blended in a call of its own, the far ones before anything near, and writes no depth: `Hides` would drop what is behind it (`Cut.SHEER`). A shader pack draws it with the rest, less what is mostly holes (plain far panes).
 - **Leaves keep the world's colour:** near pieces cut before the flash get the new biome colours when it has changed them (`WaveFalls.dye`), or a scorched crown was green again as it fell.
 - **A tower has weight** (`Cut.TALL`, `piece.csh` `HEAVY`): over 24 blocks of height, in full from 80, a house breaks into larger sections that shed piece after piece as they come down, with
@@ -46,6 +48,8 @@ paths:
 - **Voxy's world is read between `VoxyCells.enter` and `leave`,** or it can close under the reader and stop the game.
 - **The card.** Without OpenGL 4.3 (`Sweep.able`) houses only change to their ruins. The room is one for all waves and grows with what is cut; what a frame is drawn with is shared.
 - **Shaders.** NVIDIA takes no int among the floats of `mix` and `clamp`: float literals only. llvmpipe reads one level for all lanes in a `texelFetch` whose level differs: constant levels (`farAt`).
+- **Voxy runs in the cloud too,** on the processor: `MESA_GL_VERSION_OVERRIDE=4.6FC MESA_GLSL_VERSION_OVERRIDE=460 INCOMING_CPU_ONLY=1 tools/sandbox.sh start voxy`. Its picture beside the pieces in its place, same camera: `falls keep`, `street 70`,
+  `snap a`, `streetlaunch 100 900 50`, after the burst `falls change`, `clear`, `time day`, `fallsplay 0 0`, `snap b`.
 - **Lab** (`StreetPart`): `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `falls info|voxy|all|keep|far|blue` (`far`: near houses as in the place of Voxy's, from the next strike on; `blue`: the next street has stained windows), `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
   `-Dincoming.falls.count=true`.
 - With a shader pack the world's render events come from its shadow map too, with the sun's matrices: `draw` leaves those out (`ShaderPack.shadows`), or the size of a pixel is the sun's and

@@ -133,12 +133,12 @@ public final class WaveFalls {
         return Math.hypot(SectionPos.sectionToBlockCoord(x, 8) - eye.x, SectionPos.sectionToBlockCoord(z, 8) - eye.z);
     }
 
-    /** Cells of 2^this blocks tell how a far chunk looks: as fine as Voxy draws it, or a house changes its windows and edges before it breaks. A quarter of the card full: as coarse as it is cut, or a frame has more faces than it can draw. */
+    /** Cells of 2^this blocks tell how a far chunk looks: as fine as Voxy draws it, or a house changes its windows and edges before it breaks. With so much of the card full: as coarse as it is cut, or a frame has more faces than it can draw (of a street of 766 000 one draws 91 000). */
     private static int shown(Vec3 fromEye, int coarse, double full) {
         return full > FINE_TILL ? coarse : Mth.clamp(VoxyCells.drawn(fromEye, pixels), Math.max(0, coarse - 2), coarse);
     }
 
-    private static final double FINE_TILL = .25;
+    private static final double FINE_TILL = .6;
     /** A block of the far picture smaller than this on the screen has no pattern left, pixels. */
     private static final double PLAIN = 4;
 
@@ -862,18 +862,18 @@ public final class WaveFalls {
             List<Land> down = down(e, p.x(), p.z(), burst, at -> land(level, at));
             // Voxy draws it till then
             boolean lod = rim || labFar;
-            if (lod && c != null) {
-                c.far = true;
-                c.flat = pixels < PLAIN * away;
-            }
             CUTTER.execute(() -> {
                 if (of.over) return;
                 try {
                     LevelChunkSection[] ruins = new LevelChunkSection[changed.length];
                     for (int i = 0; i < ruins.length; i++) if (changed[i] != 0) ruins[i] = ruined(then.getSection(i), then.getSection(i).getBiomes());
                     Cells cells = c;
-                    int grain = coarse(away, of.full());
-                    for (int i = lod ? 0 : grain; i > 0 && cells != null; i--) cells = cells.coarser();
+                    double full = of.full();
+                    int grain = coarse(away, full);
+                    if (cells != null && (lod || full <= FINE_TILL)) {
+                        cells.far = lod;
+                        cells.flat = lod ? pixels < PLAIN * away : grain > 0;
+                    } else for (int i = grain; i > 0 && cells != null; i--) cells = cells.coarser();
                     of.cut(new Part(p.strike(), p.x(), p.z(), print, cells == null ? null : Cut.of(cells, burst, 1 << grain), rim ? deflate(p.sections()) : null, new Ruins(changed, ruins, gone, colours), down));
                 } catch (RuntimeException ex) {
                     Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);

@@ -20,9 +20,9 @@ public final class Cells {
     public float base;
     /** A far-distance renderer drew these blocks till now, not the game: the pieces look as it drew them ({@link FarSides}). */
     public boolean far;
-    /** Of those: a block is so small on the screen that a side has one colour. */
+    /** A block is so small on the screen that a side has one colour; of what the game drew, only solid blocks: leaves and panes keep their holes. */
     public boolean flat;
-    /** Of those: the biome of each cell, which gives leaves and grass their colour there; none: the world's own. */
+    /** Of a far renderer's: the biome of each cell, which gives leaves and grass their colour there; none: the world's own. */
     private Biome @Nullable [] biomes;
 
     /** {@code x, y, z}: the lowest corner in blocks; {@code n}: cells inside the margin. */
