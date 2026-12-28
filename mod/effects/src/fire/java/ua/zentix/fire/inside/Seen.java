@@ -156,6 +156,22 @@ public final class Seen {
         void at(long place, int flames);
     }
 
+    /** A chunk and how many of its blocks burn. */
+    @FunctionalInterface
+    public interface Burning {
+        void at(long chunk, int blocks);
+    }
+
+    /** Client: the chunks where something burns. */
+    public static void burning(Level level, Burning to) {
+        if (level.hasData(SEEN)) for (var chunk : level.getData(SEEN).flames.long2ObjectEntrySet()) to.at(chunk.getLongKey(), chunk.getValue().size());
+    }
+
+    /** Client: what burns in a chunk and how high, to read and not to keep; null: nothing. */
+    public static @Nullable Long2IntOpenHashMap flames(Level level, long chunk) {
+        return level.hasData(SEEN) ? level.getData(SEEN).flames.get(chunk) : null;
+    }
+
     /** Client: all that burns. */
     public static void flames(Level level, Flame to) {
         if (level.hasData(SEEN)) for (var chunk : level.getData(SEEN).flames.values()) chunk.forEach((at, high) -> to.at(at, high));

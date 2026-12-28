@@ -9,8 +9,8 @@
 # group (e.g. Claude app): on exit everything left in the group stops (no stranded nested-session D-Bus
 # helpers), and if the system still runs out of memory, this job goes first (OOMScoreAdjust), not Artem's
 # programs. Laptop stays awake while job runs (systemd-inhibit).
-# The unit lives in agents.slice (laptop-agents installs it with one MemoryMax/MemorySwapMax for all agent work: missions,
-# delegate runs, laptop jobs): the sum of all jobs stays inside it, so swap never fills and systemd-oomd never kills the
+# The unit lives in agents.slice (laptop-agents installs it with one MemoryMax/MemorySwapMax for all agent work:
+# delegated tasks (units `delegate-NAME`), laptop jobs): the sum of all jobs stays inside it, so swap never fills and systemd-oomd never kills the
 # Claude app; a job that does not fit is killed inside the slice ("agent work memory … is full"). Without the installed
 # unit (a server) the slice has no limit. TMPDIR is the job's own directory on disk (~/.cache/agents-tmp), not the /tmp
 # RAM tmpfs, removed when the unit stops.
@@ -51,7 +51,7 @@ if [ "${1:-}" = --status ]; then
   exit 0
 fi
 
-# ExecStopPost of every job unit: one row for the delegated task's laptop load (laptop-agents mission-load reads it):
+# ExecStopPost of every job unit: one row for the delegated task's laptop load, a record and no budget:
 #   cpu <epoch> <task> <unit> <wall s> <cpu s>   — CPU from the unit's own cgroup (cpu.stat), still there at stop-post
 # It also removes the job's own TMPDIR (only one under agents-tmp: never a caller's)
 if [ "${1:-}" = --account ]; then
@@ -280,7 +280,7 @@ rm -rf -- "$tmp_dir"   # also when the unit never started (its ExecStopPost remo
 if [ -s "$oomfile" ]; then
   read -r killed peak where < "$oomfile"
   if [ "$where" = slice ]; then
-    echo "laptop_job $name: agent work memory (agents.slice: missions, delegate runs and laptop jobs together, MemoryMax $(awk -v b="$slice_mem" 'BEGIN { printf "%.0f GB", b / 1073741824 }')) is full: $killed process(es) killed inside its unit, peak $peak GB; job stopped (other agent work holds the memory: run it when that ends)"
+    echo "laptop_job $name: agent work memory (agents.slice: delegated tasks and laptop jobs together, MemoryMax $(awk -v b="$slice_mem" 'BEGIN { printf "%.0f GB", b / 1073741824 }')) is full: $killed process(es) killed inside its unit, peak $peak GB; job stopped (other agent work holds the memory: run it when that ends)"
   elif [ "$where" = host ]; then
     echo "laptop_job $name: out of memory on the laptop (below its ceiling $mem_max): $killed process(es) killed inside its unit, peak $peak GB; job stopped"
   else

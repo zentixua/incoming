@@ -681,6 +681,7 @@
   "incoming.settings.effects_quality.low": "low",
   "incoming.settings.effects_quality.medium": "medium",
   "incoming.settings.effects_quality.high": "high",
+  "incoming.settings.effects_quality.no_smoke": "%s, no smoke",
   "incoming.settings.flash": "Flash",
   "incoming.settings.glow": "Glow",
   "incoming.settings.glow.auto": "auto",

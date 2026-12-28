@@ -190,6 +190,8 @@ public final class NuclearWorld {
         ruins.int2ObjectEntrySet().removeIf(e -> {
             if (now - e.getValue().used <= RUINS_IDLE || scars.pending(e.getIntKey())) return false;
             e.getValue().cancelTasks();
+            // plans that wait for neighbours hold it too
+            scars.dropParked(e.getIntKey());
             return true;
         });
         // no ruins/preparation: release traversal buffers (tall city window tens of MB)
@@ -504,6 +506,13 @@ public final class NuclearWorld {
         for (Detonation d : events.past()) scars.offer(chunk, d);
         for (Detonation d : events.detonations()) scars.offer(chunk, d);
         for (NuclearEvents.Cleared c : events.cleared()) if (ScarQueue.reached(chunk.getPos(), c)) scars.offer(chunk, c.detonation());
+    }
+
+    /** A chunk goes to disk: with its blocks final, preparation in flight may read it from there now. */
+    public static void onChunkSave(net.neoforged.neoforge.event.level.ChunkDataEvent.Save e) {
+        if (e.getLevel() instanceof ServerLevel level && level.hasData(ModAttachments.NUCLEAR_WORLD) && ua.zentix.incoming.util.DiskStatus.of(e.getData()).blocksFinal()) {
+            get(level).prep.arrived(e.getChunk().getPos().toLong());
+        }
     }
 
     public void onChunkUnload(ServerLevel level, LevelChunk chunk) {

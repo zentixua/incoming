@@ -171,16 +171,16 @@ class Server:
             raise RuntimeError("Production server failed during shutdown")
 
 
-def start_client(work, name, jars, port, neo, java):
+def start_client(work, name, jars, port, neo, java, server="127.0.0.1"):
     """PortableMC installs the production loader and libraries; it adds no test mods or dev classpath."""
     client = work / name
     install(jars, client)
     # The first-run accessibility screen otherwise blocks Quick Play before it connects.
-    (client / "options.txt").write_text("onboardAccessibility:false\nskipMultiplayerWarning:true\nrenderDistance:4\n")
+    (client / "options.txt").write_text("onboardAccessibility:false\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:4\n")
     command = ["xvfb-run", "-a", "uv", "run", "--with", "portablemc[certifi]==4.4.1", "python", str(ROOT / "tools/portablemc_run.py"),
                "--main-dir", str(work / "launcher"), "--work-dir", str(client), "start",
                "--jvm", java, "--jvm-args=-Xms512m -Xmx3G -XX:ActiveProcessorCount=2",
-               "--username", name, "--resolution", "640x480", "--server", "127.0.0.1",
+               "--username", name, "--resolution", "640x480", "--server", server,
                "--server-port", str(port), f"neoforge:{neo}"]
     with (work / f"{name}.log").open("w") as log:
         return subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)

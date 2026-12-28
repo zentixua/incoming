@@ -1,10 +1,10 @@
 ---
 paths:
   - "mod/src/main/java/ua/zentix/incoming/nuclear/*.java"
-  - "mod/src/main/java/ua/zentix/incoming/nuclear/{flash,material,model,radiation}/**"
+  - "mod/src/main/java/ua/zentix/incoming/nuclear/{flash,model,radiation}/**"
   - "docs/DESIGN-nuke.md"
   - "mod/src/test/java/ua/zentix/incoming/nuclear/*.java"
-  - "mod/src/test/java/ua/zentix/incoming/nuclear/{flash,material,model}/**"
+  - "mod/src/test/java/ua/zentix/incoming/nuclear/{flash,model}/**"
 ---
 
 # Nuclear strike: server and models (`nuclear/`)

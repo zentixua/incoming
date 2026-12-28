@@ -31,5 +31,6 @@ Reflection
                    methods: two of Voxy, to give it back the far meshes held until a blast wave reaches them.
   The game         none of its closed fields; those the mod uses are listed openly in META-INF/accesstransformer.cfg here and in
                    zentix_effects, each with its reason
-  Classes          whether a block or an explosion of any mod answers explosions or fire by code of its own (a look for
-                   the method, nothing is changed); classes of the mod itself loaded ahead of the first strike
+  Classes          whether a block, an entity or an explosion of any mod answers explosions or fire by code of its own (a look for
+                   the method, nothing is changed); whether another mod has written the game's own look along a line anew;
+                   whether the mod's own hook into Sodium's built sections has taken hold; classes of the mod itself loaded ahead of the first strike

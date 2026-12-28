@@ -306,6 +306,7 @@ public class BomberEntity extends StrikeProjectile {
             VirtualFlights.launch(level, bomb);
             return;
         }
+        bomb.leaves(this);
         boolean added = false;
         try {
             added = level.addFreshEntity(bomb);
