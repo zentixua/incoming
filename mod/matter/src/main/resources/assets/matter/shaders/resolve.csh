@@ -106,9 +106,9 @@ void main() {
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
         vec2 f = pu * PIX.xy - .5, b = floor(f); f -= b; float s = 0.;
         for (int k = 0; k < 4; k++) {
-            ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), all_); vec2 a = texelFetch(WASA, p, 0).xy; vec4 was = texelFetch(WAS, p, 0);
+            ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), all_); vec3 a = texelFetch(WASA, p, 0).xyz; vec4 was = texelFetch(WAS, p, 0);
             vec2 g = mix(1. - f, f, vec2(o)); float w = g.x * g.y;
-            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && !ground(a.x, rise.z + dot(vec2(p) + .5 - pu * PIX.xy, rise.xy), x.y, rise.z) && (near_.x > .7 * min(a.x, x.y) || (a.x < x.y ? was.a - m.a : m.a - was.a) >= HID)) w = 0.;
+            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && !ground(a.x, rise.z + dot(vec2(p) + .5 - pu * PIX.xy, rise.xy), x.y, rise.z) && (near_.x > SHORT_OF * min(a.x, x.y) || (a.x < x.y ? was.a - m.a : m.a - was.a) >= HID && !hidden(a.zx, was.a, x.xy, m.a))) w = 0.;
             old += w * was; age += w * a.y; s += w;
         }
         // Each frame takes the past from between its pixels, and taken evenly from four it is blurred again every time: over twenty frames of slow matter by several pixels. Where all
