@@ -29,7 +29,7 @@ import java.util.UUID;
  * fuze bursts it at closest approach if within fuze radius ({@link #fuze}): a burst shoots the target down. There
  * is no die roll: a miss passes outside that radius; the target keeps flying and the missile turns after it while
  * fuel lasts. If the target disappears, gains a rider, becomes friendly to the SAM's owner, or fuel runs out, the missile
- * self-destructs in the air.
+ * self-destructs in the air. A target that drops decoys may send it after a flare ({@link StrikeProjectile#lures}).
  * Targets are only mod projectiles ({@link StrikeProjectile}), identified by UUID.
  * <p>
  * {@link DefenseWorld} runs flight with the same code inside and outside the loaded world: in ticking chunks
@@ -48,6 +48,8 @@ public final class Interceptor {
         FRIENDLY,
         /** Fuel ran out: self-destruct. */
         FUEL,
+        /** Fooled by a decoy flare: burst at it, or by itself once it burnt out. */
+        DECOYED,
         /** Hit ground or a structure. */
         GROUND
     }
@@ -84,6 +86,11 @@ public final class Interceptor {
      */
     private Vec3 jet = Vec3.ZERO;
     private int age;
+    /** The decoy flare it went after instead of its target: where it falls and its velocity; null while it pursues the target. */
+    @Nullable
+    private Vec3 flare;
+    private Vec3 flareVelocity = Vec3.ZERO;
+    private int flareAge;
     @Nullable
     private End end;
     @Nullable
@@ -193,8 +200,33 @@ public final class Interceptor {
         return flat.scale(Math.cos(e)).add(0, Math.sin(e), 0);
     }
 
+    /** A flare burns this long, ticks (est.: decoy flares burn 3–5 s); share of the target's speed it leaves with; its speed kept a tick. */
+    private static final int FLARE_TICKS = 80;
+    private static final double FLARE_SPEED = 0.35, FLARE_DRAG = 0.96;
+
+    /** Pursuit of the flare it went for: it falls and burns out, the missile bursts at it or when it is gone. */
+    private void chaseFlare(ServerLevel level, DefenseWorld world) {
+        if (++flareAge > FLARE_TICKS || spec.litAge(age) >= spec.fuelTicks()) {
+            world.burst(level, this, pos, null, End.DECOYED);
+            return;
+        }
+        Vec3 was = flare;
+        flareVelocity = flareVelocity.scale(FLARE_DRAG).add(0, -Ballistics.GRAVITY, 0);
+        flare = was.add(flareVelocity);
+        Vec3 next = steer(flare, flareVelocity);
+        double s = fuze(next, was, flare, 0);
+        Vec3 hit = obstacle(level, pos, next);
+        if (s >= 0 && (hit == null || s * pos.distanceTo(next) <= pos.distanceTo(hit))) world.burst(level, this, pos.lerp(next, s), null, End.DECOYED);
+        else if (hit != null) world.burst(level, this, hit, null, End.GROUND);
+        else moveTo(next);
+    }
+
     /** Flight tick: called by {@link DefenseWorld}. */
     void tick(ServerLevel level, DefenseWorld world) {
+        if (flare != null) {
+            chaseFlare(level, world);
+            return;
+        }
         StrikeProjectile t = world.find(level, target);
         if (t == null || !Radar.airborne(t) || t.isVehicle()) {
             world.burst(level, this, pos, null, End.LOST);
@@ -207,6 +239,13 @@ public final class Interceptor {
         }
         if (spec.litAge(age) >= spec.fuelTicks()) {
             world.burst(level, this, pos, null, End.FUEL);
+            return;
+        }
+        if (spec.litAge(age) > spec.railTicks() && t.lures(pos)) {
+            flare = t.position();
+            flareVelocity = t.getDeltaMovement().scale(FLARE_SPEED);
+            world.letGo(this);
+            chaseFlare(level, world);
             return;
         }
         // The target has already moved this tick (entities and virtual flights tick earlier): its segment starts at its previous position.

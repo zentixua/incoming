@@ -76,7 +76,7 @@ class FarLookTest {
 
     @Test
     void shahedAndCruiseMissileLeaveOnlyTheirBoosterSmoke() {
-        for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.MISSILE)) {
+        for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.SHAHED_238, WeaponType.MISSILE)) {
             FarLook look = far(w);
             assertNotNull(look.stage(FlightPhase.BOOST).trail(), w + ": the booster's 2–3 s of smoke is a trail");
             for (FlightPhase ph : List.of(FlightPhase.CRUISE, FlightPhase.TERMINAL, FlightPhase.EGRESS))
@@ -89,6 +89,14 @@ class FarLookTest {
                 assertTrue(!ua.zentix.incoming.client.fx.plume.TrailModel.contrail(t, Air.SEA + h,
                         new Air(new ua.zentix.base.api.Wind(0, 0), ua.zentix.base.api.Stability.D, 1)), w + " contrail at " + h + " m");
         }
+    }
+
+    /** The air-launched Kh-101 has no booster: no fire and no trail in any phase. */
+    @Test
+    void kh101LeavesNoTrail() {
+        FarLook look = far(WeaponType.KH_101);
+        for (FlightPhase ph : FlightPhase.values()) assertNull(look.stage(ph).trail(), "trail in " + ph);
+        assertNull(flame(look, FlightPhase.CRUISE), "a turbofan does not light up");
     }
 
     @Test

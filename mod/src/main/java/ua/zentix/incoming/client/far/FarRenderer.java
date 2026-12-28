@@ -69,6 +69,7 @@ public final class FarRenderer {
             FarBlasts.collect(view, SPRITES, lights);
             FarFlightView.collect(view, SPRITES, lights);
         }
+        FarFlares.collect(view, SPRITES);
         // cloud billows, tube clusters and frame veils share one budget, after projectile trails
         SmokeRibbons.flush();
         // distant fuel-fire flames where flame particles are already absent
@@ -153,6 +154,7 @@ public final class FarRenderer {
         HeatPass.forget();
         FarBlasts.reset();
         FarFlightView.reset();
+        FarFlares.reset();
         ua.zentix.incoming.client.render.PlumeRenderer.reset();
         SmokeRibbons.reset();
         Arrays.fill(LAST_FRAME, 0);

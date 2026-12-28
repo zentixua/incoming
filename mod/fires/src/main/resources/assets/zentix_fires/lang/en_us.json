@@ -1,0 +1,10 @@
+{
+  "fml.menu.mods.info.description.zentix_fires": "Every ordinary fire of the world burns by one set of laws: it takes hold, spreads with the wind, fills rooms with smoke, and what burns through falls.",
+  "zentix_fires.configuration.title": "Zentix Fires",
+  "zentix_fires.settings.world": "Fire in this world...",
+  "zentix_fires.settings.smoke": "Smoke and dust...",
+  "zentix_fires.configuration.section.zentix.fires.server.toml": "Fire in this world",
+  "zentix_fires.configuration.section.zentix.fires.server.toml.title": "Fire in this world",
+  "zentix_fires.configuration.fire_spreads": "Fire spreads",
+  "zentix_fires.configuration.fire_spreads.tooltip": "Ordinary fire passes from block to block and house to house. Off: only what was lit burns. Fire of explosions and weapons goes by the rules of their own mods. The game rule doFireTick stops all of it."
+}
