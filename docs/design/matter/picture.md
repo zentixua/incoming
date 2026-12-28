@@ -10,7 +10,7 @@ engine.picture.shine(sunX, sunY, sunZ, balls);     // when the later solution's 
 engine.picture.draw(view, behind, screen);         // each view; one Screen a view
 ```
 `Screen.picture` is the light to add and the share of the frame kept, or the finished frame when `Behind.world` is given.
-`Screen.shadow` is the share of its daylight a world pixel keeps. `Screen.front()` with `front.glsl` gives anyone the matter's
+`Screen.shadow` is what a world pixel keeps of its display values, and the light of the dust on it. `Screen.front()` with `front.glsl` gives anyone the matter's
 light and transmittance in front of a point (layer quads, probes, glass).
 
 ## Detail below the cell
@@ -198,7 +198,7 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
   over 1.5 times as wide, squares round the eye of 96, 384 and 1536 m to a side before it, each fading into the next. With one alone, two strikes
   3 km apart drew the shadow at the eye in cells of 16 m, a dark patch with straight edges. A frame draws only those in use: one for a lone cloud.
 - In a great burst what stands in its dust or above it also loses the sky's light the dust hides (`roofed`), and is veiled by the finest dust in the dust's own colour and light
-  (`HAZY`, `DUSTY`, presentation; the colour is the right half of the shadow's squares). By the sun's shadow alone ruins stood grey and sharp on the brown, as if cut from paper.
+  (`HAZY`, `DUSTY`, presentation; the colour is the right half of the shadow's squares). The veil is of the surface (`Screen.shadow`), not of the matter: a spark before a ruin is not in it. By the sun's shadow alone ruins stood grey and sharp on the brown, as if cut from paper.
 - The shadow takes only light the surface has from the open sky (`Behind.open`, in the game `OpenAir`): nothing in a room, and
   lamps keep theirs.
 
@@ -234,7 +234,7 @@ without a view (`memory on the card`): measured at 320, 448 and 640 bricks.
 | MEDIUM | 448 | 1.8 M | 299 MB | 59 MB | 358 MB |
 | HIGH | 640 | 2.6 M | 427 MB | 59 MB | 486 MB |
 
-Moving solids add 23 KB a brick (7, 10, 15 MB), made with the engine. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 17 bytes a pixel and 48 a half-resolution pixel: 12 MB at
+Moving solids add 23 KB a brick (7, 10, 15 MB), made with the engine. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 20 bytes a pixel and 48 a half-resolution pixel: 12 MB at
 854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
 (two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
 a solution what light meets in each cell (`look.csh`), 219 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
