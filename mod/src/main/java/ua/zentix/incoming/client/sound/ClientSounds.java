@@ -51,8 +51,8 @@ import java.util.stream.Stream;
  * layers play (hold an OpenAL channel), at most {@link VoiceBudget#CAP} simultaneously.
  */
 public final class ClientSounds {
-    /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens; one wave: its roll, three cracks, two each of push, rush, wind. */
-    static final int NUKE = 4 + 1 + 1 + 2 + 1 + 3 + 6;
+    /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens. A front's own ten ({@code NukeSounds.Schedule}) last seconds and come out of the world's reserve. */
+    static final int NUKE = 4 + 1 + 1 + 2;
     /** What the mod plays beside the shared mix ({@link Ear}). */
     static final BlastVoices.Others OTHERS = new BlastVoices.Others(VoiceBudget.CAP + NUKE, OwnSources.MAX);
 

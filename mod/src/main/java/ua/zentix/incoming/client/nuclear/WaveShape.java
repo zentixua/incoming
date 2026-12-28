@@ -14,7 +14,7 @@ final class WaveShape {
     /** The crack is whole from the second pressure, absent below the first, psi. */
     static final double CRACK_FROM = 0.7, CRACK_FULL = 3;
     /** The deep push fades by e in this many seconds for each second of the positive phase, between these. */
-    static final double PUSH_PER_PHASE = 3.6, PUSH_LEAST = 2.5, PUSH_MOST = 7;
+    static final double PUSH_PER_PHASE = 4.2, PUSH_LEAST = 2.5, PUSH_MOST = 7;
     /** Wind behind the front comes up under the rush over this, s. */
     static final double WIND_UP_S = 0.5;
 
@@ -67,7 +67,7 @@ final class WaveShape {
      * swells over the blow itself 1.5 s later and again after 5, which made several arrivals of one).
      */
     static double roll(double t) {
-        return 1 - 0.65 * smooth((t - 0.35) / 0.5);
+        return 1 - 0.55 * smooth((t - 0.35) / 0.5);
     }
 
     /** Direction of the roll at {@code t} seconds: the blow from the burst's side, then the thunder fills the sky, heard by both ears. */

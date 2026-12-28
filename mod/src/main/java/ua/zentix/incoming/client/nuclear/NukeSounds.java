@@ -485,7 +485,7 @@ public final class NukeSounds {
                     Vec3 at = WaveShape.beside(from, CRACK_AT[i]);
                     play(new WaveVoice(ModSounds.NUKE_CRACK.get(), boom, (float) (v * near * CRACK), CRACK_TONES[i], 1, highs, t -> at, WaveShape::slam, CRACK_S), hit);
                 }
-                if (near <= 0 && !pulse) {
+                if (near < 0.5 && !pulse) {
                     // no own sources (occupied, OpenAL not ready): recorded hit
                     wave(ClientSounds.atEarLoud(ModSounds.NUKE_CRACK_FAR.get(), b, v, 1, boom), hit);
                 }

@@ -48,7 +48,7 @@ class WaveShapeTest {
         assertTrue(WaveShape.push(8, 1.6) > 2 * WaveShape.push(8, 0.87));
         // the far recording's thunder does not swell over its blow
         assertEquals(1, WaveShape.roll(0), 0);
-        assertTrue(WaveShape.roll(1.5) <= 0.36 && WaveShape.roll(6) <= 0.36);
+        assertTrue(WaveShape.roll(1.5) <= 0.46 && WaveShape.roll(6) <= 0.46);
     }
 
     /** Any number of waves at once is as loud as one; when they have passed the volume comes back without a jump. */

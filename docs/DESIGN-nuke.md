@@ -600,10 +600,10 @@ roll 0.75, build hit/roll slowed 0.62/0.7 “eyeballed Sachs” (Sachs from reco
 | `nuke.alarm` | launch to detonation | wartime civil-defense siren recording, steady howl loop, pitch spin-up/down |
 | `nuke.launch` | “here” launch | solid-rocket roar/crackle, fades over 20 s |
 | `nuke.crack` | front arrival, from 0.7 psi, whole at 3 | point-blank front hit (huge explosion/close thunder at native speed + synthesized clatter) from the burst and 75° to either side, giving way to the rush |
-| `nuke.push` | front arrival | deep push: a thud sinking to 24 Hz and rolling lows, two takes to either side of the head; fades by e in 3.6 s per second of positive phase (2.5–7 s) |
+| `nuke.push` | front arrival | deep push: a thud sinking to 24 Hz and rolling lows, two takes to either side of the head; fades by e in 4.2 s per second of positive phase (2.5–7 s) |
 | `nuke.rush` | front arrival | air rushing past, two takes led from the burst's side over the head and away in 1.5 s (`WaveShape.pass`), highs last to come and first to go; volume ∝ wind at the ear |
 | front hit (`base/api/sound/BlastPulse`) | front arrival | modeled own-OpenAL-source track from `nuke.boom_far` start: `P`-based rise, listener positive phase, 20 Hz cut (single front click tens of ms, 0.25 s track), hill/shadow highs by `Outdoor`, starts at beginning even frame-late; no own source means distant `nuke.crack_far` recording (same for 2 kt beyond 5 km/15 kt beyond 25 km) |
-| `nuke.boom_far` | front arrival | distant explosion native-speed recording: its blow, then the roll held 9 dB down and overhead (`WaveShape.roll`, `sky`) |
+| `nuke.boom_far` | front arrival | distant explosion native-speed recording: its blow, then the roll held 7 dB down and overhead (`WaveShape.roll`, `sky`) |
 | terrain echo | after hit, by geometry | same hit recording from each returning slope, own OpenAL sources below |
 | `nuke.wind` | positive then negative phase | hurricane loop from 50° to either side, the draught of the rarefaction from the other side: wind follows pressure (weak wave u = p/ρc), gust/phase decay, weak reverse rarefaction; volume ∝ u (ear wind noise ∝ ρu², Strasberg 1988), full at 33 m/s (hurricane recording) |
 | `nuke.glass`, `debris.fall` | local front arrival + sound travel | actually removed nearby glass/debris (“Destruction” below) |
