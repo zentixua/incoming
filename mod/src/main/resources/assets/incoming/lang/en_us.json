@@ -398,6 +398,7 @@
   "incoming.phase.loiter": "loitering",
   "incoming.camera.none": "Nothing in flight",
   "incoming.camera.lost": "signal lost",
+  "incoming.camera.unguided": "This round can't be steered",
   "incoming.map.you": "you",
   "incoming.map.title": "Map",
   "incoming.map.arrive_many": "Impact in",

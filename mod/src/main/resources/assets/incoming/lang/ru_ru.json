@@ -398,6 +398,7 @@
   "incoming.phase.loiter": "барражирование",
   "incoming.camera.none": "Нет снарядов в полёте",
   "incoming.camera.lost": "сигнал потерян",
+  "incoming.camera.unguided": "Этим снарядом нельзя управлять",
   "incoming.map.you": "ты",
   "incoming.map.title": "Карта",
   "incoming.map.arrive_many": "Долетят за",

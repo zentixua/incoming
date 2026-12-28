@@ -46,7 +46,7 @@ public class IcbmEntity extends StrikeProjectile {
     }
 
     @Override
-    protected boolean acceptsRetarget() {
+    public boolean acceptsRetarget() {
         return false;
     }
 
