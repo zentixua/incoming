@@ -46,7 +46,7 @@ public final class FuelFire {
         }
         if (left) return;
         level.removeData(ModAttachments.FUEL_FIRES);
-        Incoming.LOG.info("Strike fuel that burned when an older version saved {} is out", level.dimension().location());
+        Incoming.LOG.info("Strike fuel that burned when an older version saved {} is spent", level.dimension().location());
     }
 
     /** The codec's list of longs: an array in NBT, or a list of numbers. */

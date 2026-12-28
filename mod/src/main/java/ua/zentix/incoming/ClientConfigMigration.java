@@ -47,8 +47,11 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
                 ConfigMigration.tell(OLD_BLOOM, bloom, GLOW, bloom);
             }
         }
-        config.remove(OLD_QUALITY);
-        config.remove(OLD_BLOOM);
+        // what was not moved is said: a glow that AUTO gives as well, a value no build wrote
+        for (String key : new String[]{OLD_QUALITY, OLD_BLOOM}) if (config.contains(key)) {
+            Object was = config.remove(key);
+            Incoming.LOG.info("Setting {} = {} of an older version left the file; {} and {} stand in its place", key, was, QUALITY, GLOW);
+        }
         correctRest(config);
     }
 

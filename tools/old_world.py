@@ -8,7 +8,7 @@
     uv run tools/old_world.py <released jar> <new jar> [--client]
 
 1. The released jar makes a flat world with every block, item and block entity of the mod, launchers with missions, a
-   blackout, craters, fires, a nuclear strike whose ruins are half settled, changed settings, and stops with rounds of
+   blackout, craters, fires, a nuclear strike whose ruins may be half settled, changed settings, and stops with rounds of
    every weapon in the air. With --client (cloud only: software rendering) a player joins it and leaves with a dose, a
    chosen load, statistics and advancements.
 2. Copies of that world are opened by the released jar again (the control: what a minute of play changes by itself) and by
@@ -213,17 +213,21 @@ def changes(before, after):
     return {k: (before.get(k, "-"), after.get(k, "-")) for k in before.keys() | after.keys() if before.get(k, "-") != after.get(k, "-")}
 
 
-def report(before, control, after):
-    """What is gone or changed only with the new jar, alike ones once; of what is new (rounds landed, fires) the count."""
+def report(title, before, control, after):
+    """What the control still has and the new jar has not, what only the new jar changed, what both did but not alike; of what is new the kinds and count."""
     own = changes(before, control).keys()
-    seen = {k: v for k, v in changes(before, after).items() if k not in own and not NOISE.search(k)}
-    for title, wanted in (("gone", lambda was, now: now == "-"), ("changed", lambda was, now: "-" not in (was, now)), ("new", lambda was, now: was == "-")):
-        groups = {}
-        for k in sorted(k for k, v in seen.items() if wanted(*v)): groups.setdefault(re.sub(r"[0-9a-f]{32}|[0-9a-f-]{36}|-?\d+( -?\d+)*", "#", k), []).append(k)
-        print(f"\n== {title} only after the new jar: {sum(map(len, groups.values()))} values of {len(groups)} kinds")
-        for keys in groups.values():
-            was, now = seen[keys[0]]
-            print(f"  {keys[0]}: " + (str(now)[:60] if title == "new" else f"{str(was)[:80]} -> {str(now)[:80]}") + (f"   (and {len(keys) - 1} alike)" if len(keys) > 1 else ""))
+    groups = {"gone": {}, "changed": {}, "changed by both, not alike": {}, "new": {}}
+    for k in sorted(before.keys() | control.keys() | after.keys()):
+        was, meant, now = before.get(k, "-"), control.get(k, "-"), after.get(k, "-")
+        if NOISE.search(k) or now in (was, meant): continue
+        # what goes by itself (a round that landed) is gone in the control too
+        kind = "gone" if now == "-" else "new" if was == "-" else "changed" if k not in own else "changed by both, not alike"
+        groups[kind].setdefault(re.sub(r"[0-9a-f]{32}|[0-9a-f-]{36}|-?\d+( -?\d+)*", "#", k), []).append(k)
+    for kind, alike in groups.items():
+        print(f"\n== {title}, {kind}: {sum(map(len, alike.values()))} values of {len(alike)} kinds")
+        for keys in alike.values():
+            k = keys[0]
+            print(f"  {k}: {str(before.get(k, '-'))[:60]} -> {str(after.get(k, '-'))[:60]}, control {str(control.get(k, '-'))[:60]}" + (f"   (and {len(keys) - 1} alike)" if len(keys) > 1 else ""))
 
 
 # ---------------------------------------------------------------- settings
@@ -324,6 +328,7 @@ class Run:
         for _ in range(60):
             if "All dimensions are saved" in log.read_text(errors="replace").split("Stopping")[-1]: break
             time.sleep(1)
+        else: raise RuntimeError(f"The single-player world was not saved; see {log}")
         shutil.copy2(log, self.work / f"{name}.game.log")
         print(f"{name}: {jar.name} ran as a single-player world", flush=True)
         return self.saved(name, into / PLAYER / "saves/kept")
@@ -348,10 +353,12 @@ class Run:
                        f"item replace entity {PLAYER} weapon.mainhand with {MARKED}", f"item replace entity {PLAYER} weapon.offhand with incoming:geiger_counter",
                        f"item replace entity {PLAYER} enderchest.3 with {LOAD % ('bunker', 1, 0, 'look')}", f"incoming give {PLAYER}",
                        f"execute as {PLAYER} at {PLAYER} run incoming salvo missile 1 0 at {DAMAGED - 30} -60 30")
+        if self.client:  # near enough for a dose, burnt eyes and hurt ears
+            server.say(f"tp {PLAYER} {BURST - 1200} -60 0")
+            time.sleep(5)
         nuke(server)
         time.sleep(45)  # the settling of land on disk starts once the wave has crossed all of it
         strikes(server)
-        if self.client: server.say(f"effect give {PLAYER} incoming:radiation_sickness 900 2", f"tp {PLAYER} {BURST - 1500} -60 0")
         time.sleep(46)
         rounds(server)
         time.sleep(6)
@@ -390,12 +397,14 @@ def main():
         now = toml(home.settings())
         control = control.result()
         turned = pool.submit(other.play, "settings", new, None)
-        home.play("reopened", new, minute)
+        reopened = home.play("reopened", new, minute)
         turned.result()
+    report("On the server", made, control, opened)
+    # what the new jar wrote, it reads back
+    report("After a restart", opened, opened, reopened)
     if args.client:
-        old.alone("alone", new)
+        report("Single-player", made, control, old.alone("alone", new))
         print("\n== Every setting of the client changed:", changes(liked, toml(old.client_settings("alone"))) or "all kept")
-    report(made, control, opened)
     print("\n== Settings:", changes(had, now) or "all as they were")
     print("\n== Every setting changed:", changes(wrote, toml(other.settings())) or "all kept")
     for name in ("control", "opened", "reopened", "settings") + (("alone",) if args.client else ()):
