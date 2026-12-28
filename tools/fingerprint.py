@@ -345,7 +345,12 @@ def form_differences(our: np.ndarray, ref: np.ndarray, times: np.ndarray) -> lis
                     t = [round(float(times[s.start]), 2), round(float(times[s.stop - 1]), 2)]
                     box = [0, 100] if i == HEIGHTS else [100 * i // HEIGHTS, 100 * j // HEIGHTS]
                     out.append(dict(what=name, weight=round(float((v - 1).sum()), 1), t=t, box=box, mean=round(float(v.mean()), 1), top=round(float(v.max()), 1)))
-    return sorted(out, key=lambda w: -w["weight"])
+    for a, name in ((our, "no body"), (ref, "no body in the other")):  # nothing to compare is not the same as no difference
+        pieces, _ = ndimage.label(np.isnan(a[:, 0]))
+        for (s,) in ndimage.find_objects(pieces):
+            t = [round(float(times[s.start]), 2), round(float(times[s.stop - 1]), 2)]
+            out.append(dict(what=name, weight=float(s.stop - s.start), t=t, box=[0, 100], mean=0.0, top=0.0))
+    return sorted(out, key=lambda w: (not w["what"].startswith("no body"), -w["weight"]))
 
 
 def outlined(take: Take, masks: list[np.ndarray], picks: np.ndarray, times: np.ndarray, title: str) -> np.ndarray:
@@ -506,6 +511,8 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--ref needs --ref-at")
     if a.ref and bool(a.body) != bool(a.ref_body):
         p.error("--body and --ref-body go together")
+    if a.body and a.window[1] - a.window[0] < 0.5:
+        p.error("--body needs a window of at least 0.5 s")
 
     our = Clip(a.our, a.at, a.crop)
     against = {}

@@ -177,6 +177,8 @@ class FingerprintTest(unittest.TestCase):
         found = self.run_tool(self.write("moved", scene=standing(40, 0.8, 50)), *body)["form ref"]
         self.assertLess(sum(w["weight"] for w in found), 2, found)
         self.assertTrue((self.dir / "out" / "form.jpg").exists())
+        even = self.write("even", scene=lambda k: np.full((H, W, 3), (200, 160, 130), "u1"))
+        self.assertEqual("no body", self.run_tool(even, *body)["form ref"][0]["what"])
 
     def test_frames_in_a_directory_and_a_short_clip(self):
         d = self.dir / "take"
