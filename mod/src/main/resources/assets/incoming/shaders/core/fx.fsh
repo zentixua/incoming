@@ -328,20 +328,23 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
 }
 
 // The billows on a wide trail, about −2.5…2.5 with a mean of 0, and their variance. ribbonAlpha's lumps are as wide as the trail: an ICBM's minute-old column, 80 m
-// across and 200 m off, had no pattern at all. Lengths from 32 m halving, each while it resolves; nothing on a narrow trail.
-const vec2 RIBBON_WIDE = vec2(16.0, 48.0);     // m of a trail's width over which they come in
+// across and 200 m off, had no pattern at all, and an interceptor's, 10-15 m, none where its base is seen along itself: ribbonAlpha's clumps are averaged along the
+// ray there. Lengths from 32 m halving, those as wide as the trail at most, each while it resolves; nothing on a narrow trail.
+const vec2 RIBBON_WIDE = vec2(5.0, 12.0);      // m of a trail's width over which they come in
 vec2 ribbonBillow(vec2 uv, float scale, vec3 look, float edge, vec2 px) {
     float width = RIBBON_LENGTH * pow(RIBBON_STEP, scale * (RIBBON_LEVELS - 1.0)), wide = smoothstep(RIBBON_WIDE.x, RIBBON_WIDE.y, width);
     if (wide <= 0.0) return vec2(0.0);
     float metres = width * RIBBON_ACROSS, foot = max(px.x, px.y * metres), n = 0.0, spread = 0.0, weight = 1.0, span = 32.0, t = look.y * RIBBON_BOIL * 0.5 + look.z * 7.1;
     vec2 at = vec2(uv.x * edge * metres, uv.y);
     for (int i = 0; i < 6; i++) {
-        float seen = ribbonOctave(foot / span);
+        // a billow wider than the trail is none; the widest that fits has the whole weight
+        float seen = ribbonOctave(foot / span), fits = 1.0 - smoothstep(0.7 * width, 1.6 * width, span);
         if (seen <= 0.0) break;
+        seen *= fits;
         at = ribbonTurn(at);
         n += weight * seen * (4.0 * ribbonValue(vec3(at / span + 7.7 * float(i), t + 13.0 * float(i))) - 2.0);
         spread += 0.5 * weight * weight * seen * seen;
-        weight *= 0.62;
+        weight *= mix(1.0, 0.62, fits);
         span *= 0.5;
         t *= 1.6;
     }
