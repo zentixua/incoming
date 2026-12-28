@@ -252,9 +252,9 @@ public final class Mushroom {
 
         /**
          * The law's radius is that of the whole outline, and the smoke's lobes stand out over the ball that is given: once they are grown (LEANS to LEAN_TILL of the roll-up) that is LEAN of the law's
-         * (est., by film of Fizeau at 14 to 27 s: with the law's own the cap came out a fifth wider and flat).
+         * (est., by film of Fizeau at 14 to 27 s). No sooner and no more: a body whose motion draws in faster than its smoke drops that smoke's edge under itself, and neck and stem were filled with one cone.
          */
-        static final double LEAN = .83, LEANS = 1, LEAN_TILL = 1.6;
+        static final double LEAN = .9, LEANS = 1, LEAN_TILL = 2.6;
 
         Shape ball(int i, double x, double z, double r, double high) {
             double across = scale * (1 - (1 - LEAN) * MushroomModel.smooth(LEANS, LEAN_TILL, age[i] * pace / MushroomModel.rollUpSeconds(kt, surface)));
@@ -299,7 +299,7 @@ public final class Mushroom {
     /** What the ball holds from the first second: NO₂, brown in the light and through it. */
     private static Emitter gas(Rise r) {
         MushroomModel.Shape s = r.law(1); double area = s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale;
-        return new Emitter(Amounts.matter(0, area, 0, 0), inside(r), NITROGEN, 0, 3);
+        return new Emitter(Amounts.matter(0, area, 0, 0), inside(r, .05, .85), NITROGEN, 0, 3);
     }
 
     /**
@@ -316,9 +316,9 @@ public final class Mushroom {
     private static double shell(Rise r) { MushroomModel.Shape s = r.law(1); return SHELL * s.capNo2() * MushroomModel.capVolume(s) * MushroomModel.NO2_CROSS[2] * r.scale * r.scale; }
 
     /** Within the ball during its first second: what stood out over it was a black ring round the fire. */
-    private static List<Emitter.Key> inside(Rise r) {
+    private static List<Emitter.Key> inside(Rise r, double up, double wide) {
         DoubleFunction<Shape> cap = r.cap(); List<Emitter.Key> keys = new ArrayList<>();
-        for (int i = 0; i <= 10; i++) { double t = i / 10. / r.pace; Shape at = cap.apply(t); keys.add(new Emitter.Key(t, i / 10., Shape.ball(at.x(), at.y() + .05 * at.radius(), at.z(), .85 * at.radius()))); }
+        for (int i = 0; i <= 10; i++) { double t = i / 10. / r.pace; Shape at = cap.apply(t); keys.add(new Emitter.Key(t, i / 10., Shape.ball(at.x(), at.y() + up * at.radius(), at.z(), wide * at.radius()))); }
         return keys;
     }
 
@@ -326,13 +326,16 @@ public final class Mushroom {
      * The bell: the air that the flash and the wave round the ball heated and turned to NO₂ rises after the cap as a ring of its own, brown, smaller, and stays under it. Its middle, of the cap's height over
      * the ground, its radius, of the ball's, and its half height, of the cap's (est., by film of Fizeau at 9 to 30 s: some 620 m across all that time while the cap widens; its middle at .42 of the whole height to 18 s, then at half).
      */
-    private static final double UNDER = .66, KEEPS = .95, FLAT = .6;
+    private static final double UNDER = .58, KEEPS = .95, FLAT = .6;
     /** The grown ring is no wider than this share of its cap: that of 1 kt hardly widens as it rises, and its ring stood out under it. */
     private static final double INSIDE = .88;
     /** Its NO₂ over the ball's own (est.: one does not see through it), and how long it gathers, of the cap's roll-up. */
     private static final double SHELL = 4, GATHERS = 3;
+    /** And the bell's over a ball near the ground, by the same measures: its gas has all of it to 1.2 of the roll-up. With eight times as much the least trace of it hid all behind it: what fell behind the bell and the cap stood as one column
+     * as wide as they, brown spots broke out beside a white ball in two frames, and by the cap a scrap left behind was a black lump. */
+    private static final double BELL = .5, BELL_GATHERS = 1.2;
 
-    /** Its gas reaches up towards the cap by this share of its half height more: the neck between them is of the same gas (est., by film: .8 of the bell across). */
+    /** Its gas reaches up towards the cap by this share of its half height more: the neck between them is of the same gas while they part (est., by film: .8 of the bell across). */
     private static final double NECK = .4;
 
     /** The bell while the ball rolls up, by the same measures (est., by film of Fizeau, 11 kt on a tower, at 3-9 s): the lower part of the ball, that stays behind as its upper one goes up. As wide as the cap to be seen, and its gas mixes in, so wider here. It is there from so many seconds on. */
@@ -351,12 +354,12 @@ public final class Mushroom {
     private static final double FIRST = .3;
 
     private static List<Emitter> wake(Rise r) {
-        double area = shell(r), over = GATHERS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
+        double area = BELL / SHELL * shell(r), over = BELL_GATHERS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
         DoubleFunction<Shape> bell = bell(r.kt, r.hob, r.surface, r.pace, r.cap()); double from = PARTS / r.pace, till = from + BEGINS / r.pace; Shape then = bell.apply(till);
         List<Emitter.Key> first = new ArrayList<>(), keys = new ArrayList<>();
         for (int i = 0; i <= 12; i++) { double f = i / 12., t = from + f * (till - from); Shape at = bell.apply(t); first.add(new Emitter.Key(t, f, new Shape(at.kind(), at.x(), at.y() + NECK * at.height(), at.z(), 0, 0, 0, .8 * at.radius(), 0, (.8 + NECK) * at.height()))); }
         for (int i = 0; i <= KEYS; i++) { double t = Math.max(r.age[i], till); if (t > r.age[i] && (i == KEYS || r.age[i + 1] <= till)) continue; Shape at = bell.apply(t);
-            keys.add(new Emitter.Key(t, i == KEYS ? 1 : Math.min(1, (t - till) / over), new Shape(at.kind(), at.x(), at.y() + NECK * at.height(), at.z(), 0, 0, 0, .8 * at.radius(), 0, (.8 + NECK) * at.height()))); }
+            keys.add(new Emitter.Key(t, i == KEYS ? 1 : Math.min(1, (t - till) / over), new Shape(at.kind(), at.x(), at.y(), at.z(), 0, 0, 0, .8 * at.radius(), 0, .8 * at.height()))); }
         double heat = WARM * r.scale * r.pace * r.pace * 4 / 3. * Math.PI * then.radius() * then.radius() * then.height();
         return List.of(new Emitter(new Amounts(0, FIRST * area, 0, 0, 0, heat, 0, 0, 0, 0, 0), first, NITROGEN, .5, 46), new Emitter(Amounts.matter(0, (1 - FIRST) * area, 0, 0), keys, NITROGEN, 0, 45));
     }
@@ -387,7 +390,8 @@ public final class Mushroom {
     /** Ground that a ball touching it takes in, share {@code part} of a surface burst's. */
     private static Emitter soil(Rise r, double part, Ground earth) {
         double kg = SOIL * r.kt * part * r.scale * r.scale;
-        return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), inside(r), earth.dust, 0, 4);
+        // in its upper part, which goes up with the cap: what was given at the ground stayed behind and filled the neck
+        return new Emitter(earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE), inside(r, .34, .64), earth.dust, 0, 4);
     }
 
     /**

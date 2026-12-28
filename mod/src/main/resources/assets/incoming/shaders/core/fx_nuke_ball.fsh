@@ -130,8 +130,8 @@ vec4 shellSeen(int i, vec3 dir, float t, float tau) {
     if (tau <= 1e-4) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 q = dir * t, to = vec3(NukeAt[i].x, NukeShell[i].x, NukeAt[i].z) - q;
     to /= max(length(to), 1e-3);
-    // the shell breaks into bands and patches
-    tau *= 0.5 + nukeNoise(to * 9.0 + 5.0);
+    // the air is damp in layers: the mist stands in torn bands with clear air between. presentation: nearly even, it was a glass dome with a drawn edge round the ball
+    tau *= 2.2 * smoothstep(0.38, 0.75, nukeNoise(to * vec3(6.0, 15.0, 6.0) + 5.0));
     float radius = NukeAt[i].w;
     vec3 l = 0.5 * PallSkyLight + PallSunLight * (0.25 * hg(PALL_MIST_G, dot(dir, PallSun)));
     if (radius > 0.0) {
