@@ -152,6 +152,13 @@ public final class NukePass {
     /** Balls and shells of the frame drawn last: light in display values and what they pass, before the world behind each pixel. */
     static int picture() { return targets.picture; }
 
+    /** That picture in the view of the player, if this frame drew one, 0: none. */
+    public static int seen() { return seen && targets.picture > 0 ? targets.picture : 0; }
+
+    private static boolean seen;
+
+    static void seen(boolean drawn) { seen = drawn; }
+
     /** The fire map of storm {@code k} in this frame, −1: none. */
     static int fire(int k) { return FIRE_NOW[k]; }
 
