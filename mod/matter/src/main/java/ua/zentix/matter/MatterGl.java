@@ -117,7 +117,7 @@ final class MatterGl {
         }
 
         int at(String uniform) { return places.computeIfAbsent(uniform, u -> GL20C.glGetUniformLocation(id, u)); }
-        void use() { GL20C.glUseProgram(id); used = this; }
+        void use() { named(name); GL20C.glUseProgram(id); used = this; }
         void i(String u, int v) { GL20C.glUniform1i(at(u), v); }
         void f(String u, float v) { GL20C.glUniform1f(at(u), v); }
         void f2(String u, float x, float y) { GL20C.glUniform2f(at(u), x, y); }
@@ -260,6 +260,17 @@ final class MatterGl {
             }
             idle.addAll(stamps); stamps.clear(); names.clear(); return all;
         }
+    }
+
+    /** Checks ({@code -Dmatter.names=true}): each program's work is a named group, for a tool that looks at the card's work from outside (tools/nsight.sh). */
+    private static final boolean NAMES = Boolean.getBoolean("matter.names");
+    private static boolean open;
+
+    /** What the card is given from here on is {@code name}'s; null: nobody's. */
+    static void named(@org.jetbrains.annotations.Nullable String name) {
+        if (!NAMES) return;
+        if (open) GL43C.glPopDebugGroup();
+        open = name != null; if (open) GL43C.glPushDebugGroup(GL43C.GL_DEBUG_SOURCE_APPLICATION, 0, "matter " + name);
     }
 
     /** The watch in force; null in the game. */

@@ -60,6 +60,7 @@ public final class GlKeep {
     }
 
     public void restore() {
+        MatterGl.named(null);
         for (int u = 0; u < UNITS; u++) {
             unit(GL13C.GL_TEXTURE0 + u); GlStateManager._bindTexture(units[u * BINDINGS.length]);
             for (int k = 0; k < TARGETS.length; k++) GL11C.glBindTexture(TARGETS[k], units[u * BINDINGS.length + k]);
