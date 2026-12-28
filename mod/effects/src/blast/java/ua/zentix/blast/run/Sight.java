@@ -30,7 +30,8 @@ import ua.zentix.base.api.Craft;
  * every line looks up the chunk two times over: that is most of what many explosions cost. Here each look asks the world once for a block, whichever of
  * its lines meet there, and the next look asks again: between two looks a hurt body may have changed the world, between two lines nothing runs. The look
  * for a body's push ends as that for its harm if every block on the way is found the same. The points of a body, their count and what is made of them
- * stay the game's; a line ends where the game's own would. Where a craft may stand between, or another mod draws the lines, theirs are asked.
+ * stay the game's; a line ends where the game's own would. Where a craft may stand between, or another mod has replaced {@code clip} as a whole, theirs
+ * are asked. Known limit: a mod that only hooks into the game's {@code clip}, or into its call from the count, is not noticed.
  */
 public final class Sight {
     /** An explosion of the game. */

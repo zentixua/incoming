@@ -90,7 +90,8 @@ public final class BlastGameTests {
     /** What bodies got of an explosion, in order: harm as counted, push, harm as given; null: nobody asks. */
     private static List<Object> said;
     /** Bodies seen in part; how the world changes under an explosion, by turns; what it was. */
-    private static int partly, turn, turns;
+    private static int partly, turn, turns, inside;
+    private static boolean nested;
     private static final Map<BlockPos, BlockState> was = new LinkedHashMap<>();
 
     static {
@@ -342,9 +343,19 @@ public final class BlastGameTests {
         test.succeed();
     }
 
-    /** Every so many times something that a hurt body might do: a block comes or goes on the way to the charge, or the body itself is moved. */
+    /** Every so many times something that a hurt body might do: a block comes or goes on the way to the charge, the body itself is moved, or it goes off too. */
     private static void meddle(Entity body, Vec3 at, int every) {
         if (turns == 0 || ++turn % every != 0) return;
+        if (turn / every % 7 == 6) {
+            if (nested) return;
+            nested = true;
+            // ours if the outer one is
+            on = listening;
+            new Explosion(body.level(), null, body.getX() + .7, body.getY() + .4, body.getZ(), 2, false, Explosion.BlockInteraction.KEEP).explode();
+            nested = false;
+            inside++;
+            return;
+        }
         if (turn / every % 4 == 3) {
             body.setPos(body.position().add(.3, .2, -.4));
             return;
@@ -391,7 +402,7 @@ public final class BlastGameTests {
 
     /**
      * Harm, push, their order and the dice are the game's to the last bit for every kind of body, though a look of ours asks the world once for a block: among whole
-     * and thin blocks, those that stand only for some, in the open, at both ends of the world, and when a hurt body changes blocks or moves in the middle of it.
+     * and thin blocks, those that stand only for some, in the open, at both ends of the world, and when a hurt body changes blocks moves or goes off itself in the middle of it.
      */
     @GameTest(template = "pad", batch = "bodies", timeoutTicks = 400)
     public static void bodiesGetWhatTheGameGives(GameTestHelper test) {
@@ -426,7 +437,7 @@ public final class BlastGameTests {
         when(test, o, () -> {
             float[] powers = {1, 3, 4, 4, 6, 10};
             Entity source = new Creeper(EntityType.CREEPER, level);
-            partly = 0;
+            partly = inside = 0;
             long drawn = Sight.drawn;
             // what fell out of the heaps
             level.getEntities((Entity) null, AABB.ofSize(Vec3.atCenterOf(o), 60, 1000, 60), e -> !bodies.contains(e)).forEach(Entity::discard);
@@ -443,8 +454,8 @@ public final class BlastGameTests {
             }
             turns = 0;
             bodies.forEach(Entity::discard);
-            System.out.println("LAB bodies: " + partly + " seen in part, " + (Sight.drawn - drawn) + " lines");
-            test.assertTrue(partly > 1000 && Sight.drawn - drawn > 50_000, "too little was seen: " + partly + " in part, " + (Sight.drawn - drawn) + " lines");
+            System.out.println("LAB bodies: " + partly + " seen in part, " + inside + " explosions inside another, " + (Sight.drawn - drawn) + " lines");
+            test.assertTrue(inside > 100 && partly > 1000 && Sight.drawn - drawn > 50_000, "too little was seen: " + partly + " in part, " + inside + " inside another, " + (Sight.drawn - drawn) + " lines");
             test.succeed();
         });
     }

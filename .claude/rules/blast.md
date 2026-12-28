@@ -20,7 +20,7 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - Other mods, claims above all, read the game's own list of blocks, so its rays run also for what we take: an explosion of ours only asks each place once (`Rays`, a mixin round the questions of the loop; about 2.4 times faster). The loop itself stays: Sable pushes craft from inside it.
   List, order and dice are the game's (`raysSayWhatTheGameSays`); an author's own calculator is asked every time.
 - How open a body is to an explosion of ours is still the game's count, over lines of ours (`Sight`): one look reads each block once, the next reads the world anew. Hold no block longer than a look: a hurt body may change the world
-  between its harm and its push. Near a craft the lines are Sable's, and those of a mod that has written `clip` anew are its own. Harm, push and order are the game's to the last bit (`bodiesGetWhatTheGameGives`, `craftHidesAsInTheGame`);
+  between its harm and its push. Near a craft the lines are Sable's, and those of a mod that has replaced `clip` as a whole are its own; one that only hooks into it is not noticed. Harm, push and order are the game's to the last bit (`bodiesGetWhatTheGameGives`, `craftHidesAsInTheGame`);
   what 506 TNT in one tick cost is printed by `manyTntInOneTick`.
 - Blocks that answer an explosion themselves (`Reaction`) get it from the game: TNT lights, another mod's charge goes off. TNT that touches the charge joins it, lit TNT never does.
 - `Going.until` holds what a front has taken and the world still shows: a second blast must not find that wall. It empties by itself; a law that reads the world goes through `World` or `BlockWindow.without`.
