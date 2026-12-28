@@ -75,16 +75,16 @@ public final class GroundWave {
     /**
      * Dust of each kind of ground in a wave: dark damp earth with its litter, a town's crumbs with soot and earth in them, not the pale fines a crater throws. presentation: the
      * wall of Silo S3E09 is of one dark colour over fields and houses: a grey town beside a brown field was a patchwork. Its orange is that evening's light, not the dust: on film by day dust at a foot
-     * is grey brown, so no more hue than here. Blue stays under half of red: by that the engine knows this dust (`brown`, march.csh). Over water
+     * is grey brown, so no more hue than here. The sun's light and the haze double what hue it has. Dark, and its blue under .68 of its red: by that the engine knows it (`brown`, march.csh). Over water
      * it is dust of the shore the wave has come over, for clean spray stood as a white cloud beside the dark wall over the land. Snow is as it is.
      */
     private static final List<Dust> DUSTS = Arrays.stream(Ground.values()).map(g -> switch (g) {
-        case TURF, SOIL -> Dust.of("wave", .27, .215, .155);
-        case TOWN, STONE -> Dust.of("wave town", .28, .225, .163);
-        case BRICK -> Dust.of("wave brick", .28, .22, .165);
-        case WOOD -> Dust.of("wave wood", .27, .215, .155);
-        case SAND -> Dust.of("wave sand", .42, .335, .24);
-        case WATER -> Dust.of("wave silt", .27, .215, .165, false, false, Dust.DAMP);
+        case TURF, SOIL -> Dust.of("wave", .27, .235, .2);
+        case TOWN, STONE -> Dust.of("wave town", .28, .245, .208);
+        case BRICK -> Dust.of("wave brick", .28, .242, .205);
+        case WOOD -> Dust.of("wave wood", .27, .235, .2);
+        case SAND -> Dust.of("wave sand", .42, .36, .3);
+        case WATER -> Dust.of("wave silt", .27, .235, .205, false, false, Dust.DAMP);
         case SNOW -> g.dust;
     }).toList();
 

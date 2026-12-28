@@ -171,8 +171,9 @@ uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, f
 const float STEM = .35;
 float outOf(int b, vec3 p, float dust) { vec4 c = SKIN[b]; return distance(p.xz, c.xz) / max(c.w * mix(mix(1., STEM, dust), 1., smoothstep(0., .4, (p.y - c.y) / max(c.w, 1e-3))), 1e-3); }
 float great(float cell, vec3 p, float dust) { return smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, outOf(0, p, dust)))); }
-// The dust a wave throws up, by its colour, dark and brown (blue over red): soot, drops and the pale dust of walls are none. It lies beside the clouds: their caps and stems hold the same.
-float brown(vec4 a) { return 1. - smoothstep(.56, .66, (a.b + 1e-7) / (a.r + 1e-7)); }
+// The dust a wave throws up, by its colour, dark and brown (blue over red; share of the red given back): soot, drops and the pale dust of walls are none. Pale dust must be browner to be taken for it than dark dust.
+// It lies beside the clouds: their caps and stems hold the same.
+float brown(vec4 a) { float pale = smoothstep(.44, .56, a.r / (a.w + 1e-7)); return 1. - smoothstep(mix(.68, .56, pale), mix(.74, .66, pale), (a.b + 1e-7) / (a.r + 1e-7)); }
 // That dust with the pale one of walls in it, by how much of the light it gives back: soot gives back a sixth, drops nearly all.
 float dusty(vec4 a) { float g = a.r / (a.w + 1e-7); return max(brown(a), smoothstep(.22, .35, g) * (1. - smoothstep(.75, .88, g))); }
 float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothstep(.9, 1.1, outOf(b, p, 1.)); return o; }
@@ -404,7 +405,7 @@ void main() {
 #ifdef VAST
             up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
-            last = mix(last, LUMPS * mix(mix(.8, min(pow(fold, 9.), 6.), mix(.6, 1., smoothstep(0., 1.5, s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * (1. - smoothstep(.56, .66, al.b / max(al.r, 1e-3))));
+            last = mix(last, LUMPS * mix(mix(.8, min(pow(fold, 9.), 6.), mix(.6, 1., smoothstep(0., 1.5, s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
             vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms;
 #ifdef NIGHT
