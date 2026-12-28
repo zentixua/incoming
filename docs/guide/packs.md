@@ -287,8 +287,8 @@ for any explosion.
 
 - The claim mod decides as for any explosion: in Open Parties and Claims the claim's explosion protection, in FTB
   Chunks the team's "Allow explosions" setting. A conventional strike, and the collapse and fire that follow it, carry its
-  projectile as the source of the explosion, not its owner. A nuclear burst has no source, so FTB Chunks protects
-  against it only with `protect_unknown_explosions` on (its default).
+  projectile as the source of the explosion, not its owner. A nuclear burst always carries an ICBM as its source,
+  whatever brought it, so FTB Chunks protects against it with `protect_unknown_explosions` off too.
 - A nuclear burst decides each chunk for good: a chunk found protected when the flash or the wave reaches it keeps its
   blocks for that whole burst, even if the claim is removed a moment later, and a claim placed after the flash still
   keeps the wave out. The decision is saved with the world: ruins built after a restart, or when a far chunk loads

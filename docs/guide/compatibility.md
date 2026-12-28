@@ -53,3 +53,7 @@ sounds from its processing. Setup details are in the [integration reference](../
 If you prefer another mod's blast effects, turn off **Incoming's blast effects** in Incoming's settings.
 This hides Incoming's conventional blast picture and sound; it does not guarantee that another mod will replace them.
 Damage still happens, and SAM and nuclear effects remain visible.
+
+**Explosion Overhaul: A new level of destruction** (versions 0.x): beside it a missile still blows its crater, but fires
+lit by strikes go out without burning anything, and a nuclear blast leaves the blocks standing. Turning off
+`enableAsyncCrater` in `config/explosionoverhaul/explosionoverhaul-common.toml` brings both back. Checked with 0.2.3.0.
