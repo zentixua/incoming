@@ -149,8 +149,13 @@ void main() {
     float tower = s.wild.w, heavy = G * mix(1., HEAVY, tower);
     float g = heavy * mix(mix(.62, 1., tower), 1., smoothstep(2., 9., v)), up = v * (.05 + .22 * max(0., s.wild.y + (s.own.w - .5) * .6)) * s.blow.z * (1 - tower);
     // when the slab comes down on what lies below, or cracks before
-    float h = middle.y - s.own.z * .8 - floorAt(middle + away * v * .5, fallback);
-    float down = (up + sqrt(max(0., up * up + 2 * g * max(0., h)))) / g;
+    vec3 drift = away * v * .5;
+    float down = 0;
+    for (int n = 0; n < 3; n++) {
+        float h = middle.y - s.own.z * .8 - floorAt(middle + drift, fallback);
+        down = (up + sqrt(max(0., up * up + 2 * g * max(0., h)))) / g;
+        drift = flight(s, down, w, away, 0, 0).move;
+    }
     // a tower's sections shed piece after piece as they come down
     float cracks = glass ? 0 : .22 + s.own.w * 1.3 / (1 + v * .12), first = cracks + (glass ? 0. : tower * .5);
     cracks = first + tower * (glass ? 0. : 4. * hash(seed, 8));
