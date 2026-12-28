@@ -745,6 +745,13 @@ final class RuinContext {
             tasks.put(ChunkPos.asLong(1_000_000 + i, 1_000_000), new Task(java.util.concurrent.CompletableFuture.completedFuture(null), 0, now, RuinWorkers.Priority.NEAR));
     }
 
+    /** For tests: the chunk's background plan ends with an exception. */
+    void failForTest(long chunk) {
+        Task t = tasks.get(chunk);
+        t.future.cancel(false);
+        tasks.put(chunk, new Task(java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("test: the plan fails")), t.chunkId, t.since, t.priority));
+    }
+
     /** Chunk has running or ready background plan. */
     boolean running(long chunk) {
         return tasks.containsKey(chunk);

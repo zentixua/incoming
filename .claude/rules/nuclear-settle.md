@@ -57,6 +57,8 @@ Ruins in general: `nuclear-world.md`. Without `NuclearStrikes.resetForTest` a re
   (`nuke_settle_unwritable`, `_unreadable`, `_lost_write`, `_lost_writes`, `_throws`).
 - The report line names each stall's limit (`NuclearWorld.workingReport`). Progress (`NuclearWorld.settling`) feeds
   `/incoming status` and the clear report; completion posts `NuclearRuinsSettledEvent`.
+- What a burst held is let go: after the settling (its context `RUINS_IDLE` later), after a clear, with the server's stop (`nuke_memory_*`). A
+  wait at the world's edge is no use of a context (`ScarQueue.waitNeighbours`), else one chunk keeps the zone's data for hours.
 - Tests: `nuke_settle_*`, `RuinSettleTest`. Benches log `SETTLESCALE`/`SETTLESERIES`, run alone on the dedicated-server
   tick loop `gametest/RealTicks` (`nuke_settle_scale`, `_dense`, `_scale4`, `_resume_dense`, `_series`); measure dense
   city, where plans are largest.

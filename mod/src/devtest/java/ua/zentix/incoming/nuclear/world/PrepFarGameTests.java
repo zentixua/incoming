@@ -186,6 +186,39 @@ public final class PrepFarGameTests {
         });
     }
 
+    /**
+     * The background plans of two chunks fail, one of a chunk in memory and one from disk: both will be built on the spot after the
+     * wave, and until then the snapshots of their windows wait for nothing.
+     */
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "nuke_prep_far_failed", skyAccess = true, manualOnly = true)
+    public static void failedPlansKeepNoSnapshots(GameTestHelper h) {
+        Flight f = new Flight(h, 25000, 10);
+        long[] failed = {ChunkPos.INVALID_CHUNK_POS, ChunkPos.INVALID_CHUNK_POS};
+        f.run(() -> {
+            String[] running = {"submitted", "farRunning"};
+            for (int i = 0; i < 2; i++) {
+                if (failed[i] != ChunkPos.INVALID_CHUNK_POS) continue;
+                for (long c : (it.unimi.dsi.fastutil.longs.LongArrayList) field(f.prep, running[i])) {
+                    // away from the zone's edge, where a snapshot may wait for chunks beyond it
+                    if (!f.ruins.running(c) || f.distance(c) > 60 && i == 0 || f.distance(c) > (double) field(f.prep, "zoneRadius") - 48) continue;
+                    f.ruins.failForTest(c);
+                    failed[i] = c;
+                    break;
+                }
+            }
+            if (failed[0] == ChunkPos.INVALID_CHUNK_POS || failed[1] == ChunkPos.INVALID_CHUNK_POS || !f.finished()
+                    || !((List<?>) field(f.prep, "submitted")).isEmpty() || !((java.util.Collection<?>) field(f.prep, "left")).isEmpty()) return;
+            int kept = 0;
+            for (long c : failed) {
+                h.assertTrue(f.ruins.failed(c) && !f.plans().containsKey(c), "the plan did not fail");
+                for (ChunkPos k : square(new ChunkPos(c), REACH)) if (f.ruins.hasShot(k.toLong())) kept++;
+            }
+            f.log("failed " + new ChunkPos(failed[0]) + " in memory, " + new ChunkPos(failed[1]) + " from disk");
+            h.assertTrue(kept == 0, kept + " snapshots wait for plans that failed");
+            h.succeed();
+        });
+    }
+
     private static ServerLevel level(GameTestHelper h) {
         return h.getLevel();
     }
