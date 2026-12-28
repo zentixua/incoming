@@ -172,6 +172,8 @@ public final class WaveFalls {
         int near, far, late;
         /** Of the near ones, those Voxy draws. */
         int rim;
+        /** Of those, the ones Voxy was given whose wave has not come. */
+        final LongOpenHashSet foretold = new LongOpenHashSet();
         /** While the missile flies: chunks given to Voxy, how many more this frame may, when the last piece came, and the last frame, ns. */
         int given;
         double turn;
@@ -271,6 +273,12 @@ public final class WaveFalls {
             for (List<Standing> square : e.held.values()) for (Standing one : square) if (one.part.near != null) stands(one.part);
             for (long square : e.held.keySet()) if (EVENTS.values().stream().noneMatch(o -> o.held.containsKey(square))) UNDONE.put(square, System.nanoTime() + UNDOING);
         }
+    }
+
+    /** Voxy has this chunk as the wave will leave it: told of it as it stands, scorched by the flash, it would show the house again. */
+    static boolean foretold(long chunk) {
+        for (Event e : EVENTS.values()) if (e.foretold.contains(chunk)) return true;
+        return false;
     }
 
     private static void stands(Part p) {
@@ -434,6 +442,7 @@ public final class WaveFalls {
             e.given++;
             UNDONE.remove(square);
             VoxyHold.hold(square);
+            if (s.part.near != null) e.foretold.add(s.part.key());
             ruins(level, e, s.part);
         }
     }
@@ -464,6 +473,7 @@ public final class WaveFalls {
     }
 
     private static boolean change(ClientLevel level, Event e, Standing s) {
+        e.foretold.remove(s.part.key());
         if (s.part.near == null) ruins(level, e, s.part);
         // it is no longer here, or was sent anew and is not foreseen: as if there were no pieces
         else if (!ruin(level, s.part)) return true;
@@ -834,7 +844,7 @@ public final class WaveFalls {
         ClientLevel level = Minecraft.getInstance().level;
         for (Event e : EVENTS.values()) {
             show(level, e, Double.POSITIVE_INFINITY);
-            e.waiting.addAll(e.next);
+            for (Standing s : e.next) if (s.part.near == null) e.waiting.add(s);
             e.next.clear();
             e.waiting.removeIf(s -> change(level, e, s));
         }
