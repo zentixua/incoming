@@ -244,6 +244,8 @@ public final class PrepFarGameTests {
             Incoming.LOG.info("PREPFAR given up: {} plans, {} chunks read from disk for them, windows read again {}", all, ctx.windowReads, again[0]);
             h.assertTrue(again[0] == 0, again[0] + " whole windows lost their snapshots to a neighbour's plan and were read again");
             h.succeed();
+        });
+    }
 
     /**
      * A chunk's background plan fails: its ruins will be built on the spot after the wave, and until then the snapshots of its window
