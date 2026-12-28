@@ -20,10 +20,10 @@ import java.util.List;
  * {@code ui <weapon> [count:6] [spread:40] [kt:100] [air] [carrier] [at:dx,dz] [via:dx,dz]… [from:dx,dz] [view:dx,dz] [scale:0.05] [player:Name]}
  * opens it (offsets from the scene's point, scale in screen units per block); {@code ui on …} goes on with the open one:
  * {@code click:x,y}, {@code menu:x,y}, {@code hover:x,y} in interface units, {@code hold} and {@code release} the launch
- * key, {@code enter}, {@code close}, {@code asked} (a second key is needed), {@code lang:ru_ru}, {@code gui:4}.
+ * key, {@code enter}, {@code close}, {@code asked} (a second key is needed), {@code lang:ru_ru}, {@code gui:4}, {@code settings} and {@code drama} (the settings pages).
  */
 public final class UiScene {
-    private static final String WORDS = "ui on|<weapon> [count: spread: kt: air carrier at: via: from: view: scale: player: click: menu: hover: hold release enter lang: gui: window:]";
+    private static final String WORDS = "ui on|<weapon> [count: spread: kt: air carrier at: via: from: view: scale: player: click: menu: hover: hold release enter lang: gui: window: settings drama]";
     /** The scripted launch key. */
     private static boolean pressed;
 
@@ -32,7 +32,7 @@ public final class UiScene {
     static void check(List<String> args) {
         if (!args.getFirst().equals("on") && WeaponType.parse(args.getFirst()) == null) throw new IllegalArgumentException(WORDS);
         for (String a : args.subList(1, args.size())) {
-            if (!a.matches("air|carrier|hold|release|enter|close|asked|scope:(up|down)|trigger:(up|down)|(count|spread|kt|gui):\\d+|scale:[0-9.]+|(at|via|from|view|click|menu|hover|window):-?[0-9.]+,-?[0-9.]+|player:\\w+|lang:\\w+"))
+            if (!a.matches("air|carrier|hold|release|enter|close|asked|settings|drama|scope:(up|down)|trigger:(up|down)|(count|spread|kt|gui):\\d+|scale:[0-9.]+|(at|via|from|view|click|menu|hover|window):-?[0-9.]+,-?[0-9.]+|player:\\w+|lang:\\w+"))
                 throw new IllegalArgumentException(a + ": " + WORDS);
         }
     }
@@ -118,6 +118,11 @@ public final class UiScene {
             case "asked" -> ua.zentix.incoming.client.hud.BossBars.secondKey(new ua.zentix.incoming.net.S2C.SecondKey(net.minecraft.network.chat.Component.literal("ENOTzRPG"),
                     net.minecraft.network.chat.Component.translatable("incoming.nuke.key.what", ModItems.ICBM.get().getDescription(), 100), 420, 600, 16, false));
             case "enter" -> mc.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+            // the mod's settings, and the nuke's dramatic mode behind them
+            case "settings", "drama" -> {
+                var settings = new ua.zentix.incoming.client.screen.SettingsScreen(net.neoforged.fml.ModList.get().getModContainerById(ua.zentix.incoming.Incoming.MOD_ID).orElseThrow(), null);
+                mc.setScreen(a.equals("settings") ? settings : new ua.zentix.incoming.client.screen.DramaScreen(settings));
+            }
             case "gui" -> {
                 mc.options.guiScale().set(Integer.parseInt(v));
                 mc.resizeDisplay();
