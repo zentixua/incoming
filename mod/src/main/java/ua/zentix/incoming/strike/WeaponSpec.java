@@ -918,7 +918,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * Launcher standoff without nearby shooter at {@code x}, blocks. Guided weapons cover same time, growing with
      * cruise. Unguided rack rocket (Grad) scales launch rail exit speed (spec cruise is launch rail exit speed):
      * place rack at its trajectory range for rack angle/speed ({@link #reach}), in same proportion to game
-     * standoff; at 1, real 683 m/s launch rail exit, like 9M22U at ~20 km.
+     * standoff; at 1, real 680 m/s launch rail exit, like 9M22U at ~20 km.
      */
     public double standoff(double x) {
         if (x == 0) return route.gameStandoff();

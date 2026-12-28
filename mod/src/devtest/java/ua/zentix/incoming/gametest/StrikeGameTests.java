@@ -1974,7 +1974,7 @@ public final class StrikeGameTests {
 
     /**
      * MLRS without a launcher on the real flight scale (1): the rack at the passport standoff for this scale (~19 km),
-     * exit at the real 683 m/s (±3 %) with real drag and the Mach curve, flight outside the world for more than a
+     * exit at the real 680 m/s (±3 %) with real drag and the Mach curve, flight outside the world for more than a
      * minute and a hit.
      */
     @GameTest(template = "runway", timeoutTicks = 2400, batch = "flight_scale_rocket", skyAccess = true, manualOnly = true)
@@ -1988,7 +1988,7 @@ public final class StrikeGameTests {
         VirtualFlights.launch(level, r);
         java.util.UUID id = r.getUUID();
         String[] last = {""};
-        // exit — by the first step of the path (in a tick, drag and gravity take less than a percent from 683 m/s)
+        // exit — by the first step of the path (in a tick, drag and gravity take less than a percent from 680 m/s)
         double[] exit = {Double.NaN};
         h.onEachTick(() -> {
             if (level.getEntity(id) instanceof RocketEntity e) last[0] = "in the world " + e.flightPhase() + " " + h.relativeVec(e.position());
