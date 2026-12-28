@@ -18,7 +18,7 @@ public final class EyeShieldPose {
     private static AbstractClientPlayer drawn;
     /** What the game's own animation never sets back. */
     private static ModelPart cape;
-    private static float headZ, headRoll, bodyZ, bodyRoll;
+    private static float headZ, headRoll, bodyZ;
 
     private EyeShieldPose() {}
 
@@ -30,13 +30,11 @@ public final class EyeShieldPose {
         drawn = null;
         if (cape == null) return;
         cape.xRot = 0;
-        cape.yRot = 0;
         cape = null;
         PlayerModel<AbstractClientPlayer> m = e.getRenderer().getModel();
         m.head.z = headZ;
         m.head.zRot = headRoll;
         m.body.z = bodyZ;
-        m.body.zRot = bodyRoll;
         m.hat.copyFrom(m.head);
         m.jacket.copyFrom(m.body);
     }
@@ -52,7 +50,6 @@ public final class EyeShieldPose {
             headZ = m.head.z;
             headRoll = m.head.zRot;
             bodyZ = m.body.z;
-            bodyRoll = m.body.zRot;
         }
         int side = r.side() == HumanoidArm.LEFT ? 1 : -1;
         ModelPart arm = side > 0 ? m.leftArm : m.rightArm, other = side > 0 ? m.rightArm : m.leftArm;
@@ -66,7 +63,6 @@ public final class EyeShieldPose {
         p.bodyY = m.body.y;
         p.bodyZ = m.body.z;
         p.bodyPitch = m.body.xRot;
-        p.bodyYaw = m.body.yRot;
         read(p.arm, arm);
         read(p.other, other);
         float neckY = p.headY, neckZ = p.headZ, back = p.bodyPitch;
@@ -82,8 +78,6 @@ public final class EyeShieldPose {
         m.body.y = p.bodyY;
         m.body.z = p.bodyZ;
         m.body.xRot = p.bodyPitch;
-        m.body.yRot = p.bodyYaw;
-        m.body.zRot = p.bodyRoll;
         write(p.arm, arm);
         write(p.other, other);
         m.hat.copyFrom(m.head);
@@ -94,7 +88,6 @@ public final class EyeShieldPose {
         cloak.y += p.headY - neckY;
         cloak.z -= p.headZ - neckZ;
         cloak.xRot = -(p.bodyPitch - back);
-        cloak.yRot = p.bodyYaw;
     }
 
     private static void read(EyeShieldBody.Limb l, ModelPart from) {
