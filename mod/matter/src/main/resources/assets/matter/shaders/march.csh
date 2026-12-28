@@ -155,7 +155,7 @@ const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3., HOTTER = .8;
 // presentation: the hue of what is over white is the drawn ball's on film (NukePass): in neutral white, the smoke that comes out of it early stood beside it as cotton
 const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
-uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle and radius across; how it tints the light it scatters, and how young it is, 0: no longer
+uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle across, height up to which it is but a stem (y), radius; how it tints the light it scatters, and how young it is, 0: no longer
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
 // within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
@@ -166,13 +166,17 @@ uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, f
 #define LUMPY cell
 #endif
 #ifdef VAST
-float round_(vec3 p) { return smoothstep(.9, 1.1, distance(p.xz, SKIN[0].xz) / max(SKIN[0].w, 1e-3)); }
+// How far out p is, in radii of cloud b. Under a cap that has risen the cloud is but its stem: the wave's dust on the ground there, taken for the cloud's own, lay in its great lumps as smooth brown patches on black
+// between the stem and the small billows by the eye.
+const float STEM = .35;
+float outOf(int b, vec3 p) { vec4 c = SKIN[b]; return distance(p.xz, c.xz) / max(c.w * mix(STEM, 1., smoothstep(0., .4, (p.y - c.y) / max(c.w, 1e-3))), 1e-3); }
+float round_(vec3 p) { return smoothstep(.9, 1.1, outOf(0, p)); }
 float great(float cell, vec3 p) { return smoothstep(10., 30., cell * (2. - round_(p))); }
 // The dust a wave throws up, by its colour, dark and brown (blue over red): soot, drops and the pale dust of walls are none. It lies beside the clouds: their caps and stems hold the same.
 float brown(vec4 a) { return 1. - smoothstep(.5, .66, (a.b + 1e-7) / (a.r + 1e-7)); }
 // That dust with the pale one of walls in it, by how much of the light it gives back: soot gives back a sixth, drops nearly all.
 float dusty(vec4 a) { float g = a.r / (a.w + 1e-7); return max(brown(a), smoothstep(.22, .35, g) * (1. - smoothstep(.75, .88, g))); }
-float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothstep(.9, 1.1, distance(p.xz, SKIN[b].xz) / max(SKIN[b].w, 1e-3)); return o; }
+float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothstep(.9, 1.1, outOf(b, p)); return o; }
 #else
 float great(float cell, vec3 p) { return 0.; }
 #endif
@@ -379,7 +383,7 @@ void main() {
             if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
 #endif
 #if defined(VAST) && !defined(FRONT)
-            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1., 1.3, distance((EYE + d * s).xz, SKIN[b].xz) / SKIN[b].w)));
+            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s))));
 #endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * min(fold * fold, 1.); /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }
