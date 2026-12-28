@@ -5,8 +5,8 @@ ID/namespace `incoming`, command `/incoming`, packages `ua.zentix.incoming`, jar
 registries and `data/airstrike_*.dat`; `LegacyMigration` migrates the old datapack). Open Skies is Artem and friends'
 private pack; never mention it in the mod's public text.
 
-A Minecraft game mod: cinematic, realistic in-game strikes with weapons under their real names (Shahed-136, Lancet,
-Grad, cruise missile, B-2 bunker-buster, salvos, nuclear ICBM), launched from a remote with binoculars at whatever the
+A Minecraft game mod: cinematic, realistic in-game strikes with weapons under their real names (Shahed-136 and -238, Lancet,
+Grad, Tomahawk, Kh-101, B-2 bunker-buster, salvos, nuclear ICBM), launched from a remote with binoculars at whatever the
 player looks at (blocks, mobs, players, Create Aeronautics craft); custom Doppler 3D sound. Every strike, target,
 building, city and player in this repository, its briefs, reports and notes is in-game: Minecraft blocks, entities and
 player characters, nothing real. Played single-player, as an opened host world and on a whitelisted server; only the

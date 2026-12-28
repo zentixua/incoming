@@ -69,7 +69,7 @@ import java.util.function.Supplier;
  * there the map uses loaded chunks.
  */
 final class GuideShots {
-    private static final String[] RECIPES = {"strike_designator", "shahed", "lancet", "cruise_missile", "grad_rockets", "bunker_buster",
+    private static final String[] RECIPES = {"strike_designator", "shahed", "shahed_238", "lancet", "cruise_missile", "kh_101", "grad_rockets", "bunker_buster",
             "nuclear_warhead", "icbm", "sam", "interceptor", "substation", "fixed_launcher"};
     /** GIF frames per second: the script step is frame by frame, so GIF is smooth for any fps client without a window. */
     private static final int FPS = 12;

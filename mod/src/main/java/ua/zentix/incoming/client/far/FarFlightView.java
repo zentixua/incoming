@@ -666,6 +666,13 @@ public final class FarFlightView {
         return f.look.stage(FlightPhase.byId(f.track.phase(t)), f.track.phaseAge(t), f.thrust).flame(POS[1], air.sea()) != null;
     }
 
+    /** The eye sees a point: past terrain beyond the {@code world} blocks it has loaded, past blocks within them. */
+    static boolean open(Vec3 eye, double x, double y, double z, double world) {
+        double dx = x - eye.x, dz = z - eye.z;
+        if (dx * dx + dz * dz <= world * world) return !blocked(eye, x, y, z);
+        return heights == null || Sightline.trace(heights, x, y, z, eye.x, eye.y, eye.z).hidden() <= HIDDEN;
+    }
+
     /** Client-world blocks occlude point from eye (ray to first block with a visual shape). */
     static boolean blocked(Vec3 eye, double x, double y, double z) {
         ClientLevel level = Minecraft.getInstance().level;

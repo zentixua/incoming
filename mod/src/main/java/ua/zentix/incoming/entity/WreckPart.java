@@ -42,7 +42,20 @@ public enum WreckPart {
     BOMBER_DOOR_R_IN(WeaponType.BUNKER, 200, false, 2.35),
     BOMBER_DOOR_R_OUT(WeaponType.BUNKER, 200, false, 2.35),
     /** Its GBU-57 bomb in its own fall (13.6 t, Wikipedia "GBU-57A/B MOP"). */
-    BOMB_BODY(WeaponType.BUNKER, 13_600, false, 3.1);
+    BOMB_BODY(WeaponType.BUNKER, 13_600, false, 3.1),
+    /** Shahed-238 airframe with its warhead (300 kg launch mass less engine and fuel; est.). */
+    SHAHED_238_BODY(WeaponType.SHAHED_238, 205, false, 1.61),
+    /** Its turbojet with the nozzle: found whole after its own blast like the Shahed-136's engine (TJ100 class ~20 kg). */
+    SHAHED_238_ENGINE(WeaponType.SHAHED_238, 20, true, 0.2),
+    /** Its solid booster, while still attached (est.). */
+    SHAHED_238_BOOSTER(WeaponType.SHAHED_238, 45, false, 0.71),
+    /** Kh-101 airframe with its warhead (2.4 t at launch less fuel, engine and wings, Wikipedia "Kh-101"; est.). */
+    KH_101_BODY(WeaponType.KH_101, 1250, false, 3.73),
+    /** Its folding wings (est. 30 kg each). */
+    KH_101_WING_L(WeaponType.KH_101, 30, false, 0.63),
+    KH_101_WING_R(WeaponType.KH_101, 30, false, 0.63),
+    /** Its turbofan in the pod under the tail: hangs clear of the charge, thrown whole (TRDD-50 class, est. 95 kg). */
+    KH_101_ENGINE(WeaponType.KH_101, 95, true, 0.5);
 
     public final WeaponType weapon;
     public final double kg;
@@ -76,7 +89,7 @@ public enum WreckPart {
 
     /** Booster part (only while still attached). */
     public boolean booster() {
-        return this == DRONE_BOOSTER || this == MISSILE_BOOSTER;
+        return this == DRONE_BOOSTER || this == MISSILE_BOOSTER || this == SHAHED_238_BOOSTER;
     }
 
     /**

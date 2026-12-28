@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Thrust of the starting accelerator in time: no jumps, decline until separation, light and sound have the same law. */
 class ThrustCurveTest {
     /** Boosters with launcher - Shahed and Tomahawk. */
-    private static final WeaponType[] BOOSTED = {WeaponType.DRONE, WeaponType.MISSILE};
+    private static final WeaponType[] BOOSTED = {WeaponType.DRONE, WeaponType.SHAHED_238, WeaponType.MISSILE};
 
     @Test
     void tailOffIsRealAndEndsAtSeparation() {
