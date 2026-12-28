@@ -123,6 +123,7 @@ vec3 lamps(vec3 p, int L) {
     return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
 const float ROUND_ = .2;                     // of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too (est.: half of what ground of albedo .3 gives back, and the glowing air)
+const float BALLLIT = .13;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
 const float PASSED = .7;                    // presentation: what a node by great cells takes of its neighbours' fire light: it spreads over a node or two
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
@@ -203,7 +204,7 @@ void main() {
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
-        lit = max(beyond.x, max(beyond.y, beyond.z)) * gives; if (lit > FIRELIT) beyond *= pow(lit / FIRELIT, -.75); glow += beyond;
+        lit = max(beyond.x, max(beyond.y, beyond.z)) * gives; if (lit > BALLLIT) beyond *= pow(lit / BALLLIT, -.6); glow += beyond;
         // a ray to a fire's middle ends at the first dense cell, and held back so the light is even up to there: in a hollow of a great cloud it stood as a patch
         // cut off along the nodes. Smoke hands light on from grain to grain: a node takes part of what its neighbours had a step before
         float share = RIM == 0 && WAS != HIGH && nBall.x > 0 ? PASSED * smoothstep(10., 30., size) : 0.;
