@@ -9,15 +9,20 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
@@ -28,6 +33,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.defense.Radar;
+import ua.zentix.incoming.defense.SamBlock;
 import ua.zentix.incoming.defense.SamBlockEntity;
 import ua.zentix.incoming.entity.DroneEntity;
 import ua.zentix.incoming.grid.Blackouts;
@@ -36,6 +42,7 @@ import ua.zentix.incoming.grid.PowerGrid;
 import ua.zentix.incoming.grid.SubstationBlock;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.registry.ModBlocks;
+import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.util.SignalEdge;
 
@@ -220,6 +227,69 @@ public final class RedstoneGameTests {
                 })
                 .thenWaitUntil(() -> h.assertTrue(on[0] >= 0, "the approaching Shahed has not entered the radar"))
                 .thenSucceed();
+    }
+
+    /**
+     * Missiles go on coming by a hopper while the SAM tracks (a stranger's Shahed inside its radar range, beyond its engage range): the
+     * hopper beside it is not locked by the alarm that lights the dust and the lamp there, and gives up what was put into it during the
+     * alarm. One the player locks with a redstone block of his own keeps its missiles, and so does one locked by a lever through the SAM.
+     */
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "redstone_sam_hopper", skyAccess = true, manualOnly = true)
+    public static void hopperFeedsTheSamDuringTheAlarm(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        SamGameTests.air(h, 1, 600);
+        BlockPos at = SamGameTests.SAM, feeds = at.east(), locked = at.west(), dust = at.south(), lamp = at.below(), reads = at.north();
+        SamBlockEntity sam = SamGameTests.sam(h, at, UUID.randomUUID(), 0);
+        h.setBlock(feeds, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.WEST));
+        h.setBlock(locked, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
+        h.setBlock(locked.west(), Blocks.REDSTONE_BLOCK);
+        h.setBlock(dust.below(), Blocks.STONE);
+        h.setBlock(dust, Blocks.REDSTONE_WIRE);
+        h.setBlock(lamp, Blocks.REDSTONE_LAMP);
+        h.setBlock(reads.below(), Blocks.STONE);
+        h.setBlock(reads, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, Direction.SOUTH));
+        Vec3 antenna = Vec3.atCenterOf(h.absolutePos(at)).add(0, 1, 0);
+        double z = InterceptorSpec.SAM.engageRange() + 100;
+        h.startSequence()
+                .thenExecute(() -> SamGameTests.virtualDrone(h, antenna.add(0, 150, z), antenna.add(9000, 150, z), null))
+                .thenWaitUntil(() -> h.assertTrue(sam.alarm(), "the SAM does not track"))
+                .thenExecute(() -> {
+                    ((HopperBlockEntity) h.getBlockEntity(feeds)).setItem(0, new ItemStack(ModItems.INTERCEPTOR.get(), 5));
+                    ((HopperBlockEntity) h.getBlockEntity(locked)).setItem(0, new ItemStack(ModItems.INTERCEPTOR.get(), 5));
+                })
+                .thenExecuteFor(60, () -> {
+                    h.assertTrue(sam.alarm(), "the alarm went off: nothing is proven");
+                    assertDust(h, dust, true);
+                    h.assertBlockProperty(lamp, RedstoneLampBlock.LIT, true);
+                })
+                .thenExecute(() -> {
+                    h.assertValueEqual(((HopperBlockEntity) h.getBlockEntity(feeds)).countItem(ModItems.INTERCEPTOR.get()), 0, "missiles left in the hopper beside a tracking SAM");
+                    h.assertValueEqual(((HopperBlockEntity) h.getBlockEntity(locked)).countItem(ModItems.INTERCEPTOR.get()), 5, "missiles in the hopper the player locked");
+                    int read = ((ComparatorBlockEntity) h.getBlockEntity(reads)).getOutputSignal();
+                    h.assertTrue(read > 0 && read < 15 && read == sam.comparator(), "the comparator reads " + read + ", the magazine is " + sam.comparator());
+                    // a lever on the SAM powers through it, as through any full block
+                    h.setBlock(at.above(), Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
+                    h.pullLever(at.above());
+                    h.assertBlockProperty(feeds, HopperBlock.ENABLED, false);
+                })
+                .thenSucceed();
+    }
+
+    /** Whichever face a hopper touches, the alarm does not lock it, and a lamp there gets it. */
+    @GameTest(template = "range", timeoutTicks = 20, batch = "redstone_sam_faces", skyAccess = true, manualOnly = true)
+    public static void noFaceOfTheSamLocksAHopper(GameTestHelper h) {
+        BlockPos at = new BlockPos(32, 5, 32);
+        SamGameTests.sam(h, at, null, 0);
+        h.setBlock(at, ModBlocks.SAM.get().defaultBlockState().setValue(SamBlock.ALARM, true));
+        for (Direction side : Direction.values()) {
+            BlockPos p = at.relative(side);
+            h.setBlock(p, Blocks.HOPPER);
+            h.assertBlockProperty(p, HopperBlock.ENABLED, true);
+            h.setBlock(p, Blocks.REDSTONE_LAMP);
+            h.assertTrue(h.getLevel().getBestNeighborSignal(h.absolutePos(p)) == 15, "no alarm for a lamp " + side);
+            h.setBlock(p, Blocks.AIR);
+        }
+        h.succeed();
     }
 
     /**
