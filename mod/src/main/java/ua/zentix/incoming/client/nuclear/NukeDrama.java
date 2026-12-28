@@ -57,7 +57,7 @@ public final class NukeDrama {
     private static final Loop HUM = new Loop(() -> new Head(ModSounds.DRAMA_HUM.get(), SoundSource.AMBIENT)), TONE = new Loop(() -> new Head(ModSounds.NUKE_TINNITUS.get(), SoundSource.MASTER)),
             RUSH = new Loop(() -> new Rush(ModSounds.DRAMA_RUSH.get()));
     /** The cloud's roar: its body and the fire in it, a take of each to either side of the cloud's middle, so that it fills its part of the sky. */
-    private static final Loop[] ROAR = {roar(ModSounds.DRAMA_ROAR, 0), roar(ModSounds.DRAMA_ROAR, 1), roar(ModSounds.DRAMA_FIRE, 0), roar(ModSounds.DRAMA_FIRE, 1)};
+    private static final Loop[] ROAR = {roar(() -> ModSounds.DRAMA_ROAR.get(), 0), roar(() -> ModSounds.DRAMA_ROAR.get(), 1), roar(() -> ModSounds.DRAMA_FIRE.get(), 0), roar(() -> ModSounds.DRAMA_FIRE.get(), 1)};
     /** Half the angle between the two sides, rad. */
     private static final double WIDE = Math.toRadians(50);
 
