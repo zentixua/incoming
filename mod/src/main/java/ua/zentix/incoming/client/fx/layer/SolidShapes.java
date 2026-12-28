@@ -49,7 +49,7 @@ final class SolidShapes {
         if (s.isAir()) return 0;
         Block b = s.getBlock();
         if (b instanceof LeavesBlock || s.is(BlockTags.LEAVES)) return LEAF;
-        if (s.getRenderShape() == RenderShape.INVISIBLE || b instanceof LiquidBlock || b instanceof HalfTransparentBlock || s.is(Tags.Blocks.GLASS_BLOCKS) || s.is(Tags.Blocks.GLASS_PANES)) return 0;
+        if (s.getRenderShape() == RenderShape.INVISIBLE || b instanceof LiquidBlock || b instanceof HalfTransparentBlock || b instanceof StainedGlassPaneBlock || b == Blocks.GLASS_PANE || s.is(Tags.Blocks.GLASS_BLOCKS) || s.is(Tags.Blocks.GLASS_PANES)) return 0;
         try {
             if (s.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) return SOLID;
             boolean snow = b instanceof SnowLayerBlock;

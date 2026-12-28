@@ -53,6 +53,12 @@ public final class NukeLight {
      */
     static final double FOLLOW_LASTING = 0.85;
     /**
+     * presentation: whites at which what faces the ball by day begins to hold: over them the frame follows the light almost whole. At a kilometre from 15 kt the square root left it at 25 whites, and
+     * a twentieth of that, which lit land throws into every shade, was itself white: no shadow of the ball showed on the screen at all until the second second. On film of a burst by day what faces the ball
+     * is blinding and what is turned away is dark brown at once as the first white leaves.
+     */
+    static final double BLINDING = 6;
+    /**
      * Time constant of that slow adaptation (presentation, est.): a flash under a second long (15 kt) keeps nearly the square
      * root, a pulse of seconds (100 kt and more) is followed to {@link #FOLLOW_LASTING} within a few seconds.
      */
@@ -218,11 +224,12 @@ public final class NukeLight {
 
     /**
      * The same exposure for daylight terms (vanilla world, sky, clouds, the pall's sun and sky light), ≤ 1:
-     * r^(f·day), f moving from {@link #FOLLOW_DAY} to {@link #FOLLOW_LASTING} with the slow adaptation's share.
+     * r^(f·day), f moving from {@link #FOLLOW_DAY} to {@link #FOLLOW_LASTING} with the slow adaptation's share, and less where that leaves the lit side far over white ({@link #BLINDING}).
      */
     static double daylightGain(double ratio, double day, double slow) {
-        double f = FOLLOW_DAY + (FOLLOW_LASTING - FOLLOW_DAY) * Math.clamp(slow, 0, 1);
-        return Math.pow(Math.max(Math.min(ratio, 1), 1e-30), f * day);
+        double f = FOLLOW_DAY + (FOLLOW_LASTING - FOLLOW_DAY) * Math.clamp(slow, 0, 1), r = Math.max(Math.min(ratio, 1), 1e-30), gain = Math.pow(r, f * day);
+        // what faces the ball stands at so many whites; far over white the frame follows the rest of the way
+        return gain / (1 + (gain * Math.pow(r, -day) - 1) / BLINDING);
     }
 
     static double daylightGain(double ratio, double day) {

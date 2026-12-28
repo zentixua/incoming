@@ -62,6 +62,12 @@ float nukeBallRough(float c, float ny) {
     return 0.3 * (1.0 - c) * smoothstep(0.0, 0.05, c) * max(ny, 0.0);
 }
 
+// The part of the air-scattered light of nukeBallFace that comes from close round the ball, and goes with it behind whatever hides it: haze throws light
+// mostly forward, half of it within some widths of the ball (est.)
+float nukeBallNear(float nv, float sd) {
+    return 0.25 * (1.0 + nv) * max(exp(-pow(max(sd, 0.0) / 3.912, 0.544)) - exp(-sd), 0.0);
+}
+
 // Light that lit walls, trunks and slopes throw on whatever stands among them, any way it faces, as a share of the ball's light on a facing white wall.
 // (est.) Land of albedo .2 seen lit over about a fifth of all directions; on film of a burst over a field skin turned away has 1/25 of skin turned to it
 float nukeBallBounce(float sd) {

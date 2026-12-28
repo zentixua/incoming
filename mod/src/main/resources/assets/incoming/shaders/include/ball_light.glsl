@@ -21,7 +21,7 @@ float nukeOpen(vec3 p) {
 
 // Fireball world light at eye-relative p, normal n, linear, on white wall (like PallSunLight): Lambertian sphere (MushroomModel.light) emits L·R²/max(d², R²).
 // Its beam (nukeBallCosine, nukeBallRough) is held back by what stands in its way: seen is the share of each ball's disc the point sees (BallShadow). What the air
-// scatters and the lit land throws back (nukeBallFace) comes from all round and has no shadow: a shaded face is dark and warm, not black.
+// scatters and the lit land throws back (nukeBallFace) comes from all round and has no shadow, but for the haze close round the ball (nukeBallNear): a shaded face is dark and warm, not black.
 // open: how open to the sky the air here is; without shadows (traced 0) it alone says how much of the beam comes in too
 vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
     vec3 sum = vec3(0.0);
@@ -32,8 +32,14 @@ vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
         float d2 = dot(l, l), d = sqrt(d2), sd = PallBallLight[i].w * d;
         vec3 v = l / max(d, 1e-3);
         float nv = dot(n, v), direct = exp(-sd), c = nukeBallCosine(nv, min(b.w / max(d, 1e-3), 1.0));
-        float beam = direct * (c + nukeBallRough(c, n.y)), rest = nukeBallFace(nv, v.y, n.y, sd, PALL_LAND, 1.0, 0.0) - direct * max(nv, 0.0) + nukeBallBounce(sd);
-        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * (beam * seen[i] * mix(open, 1.0, traced) + rest * open));
+        float beam = direct * (c + nukeBallRough(c, n.y)), rest = nukeBallFace(nv, v.y, n.y, sd, PALL_LAND, 1.0, 0.0) - direct * max(nv, 0.0) + nukeBallBounce(sd), near = nukeBallNear(nv, sd);
+        sum += PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * (beam * seen[i] * mix(open, 1.0, traced) + (rest - near * (1.0 - seen[i])) * open));
     }
     return sum;
+}
+
+// presentation: how much more red a green thing gives back in the balls' light than its colour under the sky says: on film of a burst over a field the grass is golden, and by
+// the block's own colour under orange light it was lime. world is the pixel, linear
+float ballGold(vec3 world) {
+    return 1.0 + 0.6 * max(world.g - world.r, 0.0) / max(world.r, 1e-3);
 }

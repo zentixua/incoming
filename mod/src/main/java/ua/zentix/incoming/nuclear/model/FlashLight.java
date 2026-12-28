@@ -112,7 +112,7 @@ public final class FlashLight {
      * while its fire is plainly seen for ten: on film of a burst by day the field is lit as long as the fire burns. So the light goes with the seen fire: whole to about a third of the roll-up
      * (4.5 s of 15 kt), a tenth of that at a half, nothing at three quarters. A megaton's own light is over this all its life.
      */
-    private static final double HELD = 3050, HELD_END = 900, HELD_FOR = .58, HELD_FALL = 2.2;
+    private static final double HELD = 3050, HELD_END = 800, HELD_FOR = .58, HELD_FALL = 2.2;
     /** How sharply the held light takes over from the law's: high, so that before it nothing changes. */
     private static final double HELD_JOIN = 10;
 

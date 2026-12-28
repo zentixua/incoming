@@ -26,14 +26,15 @@ class FireballLightTest {
         // 15 kt at 2 km, 0.5 s: the ball's light ~158 noons, eye exposure 1/159 of the unflashed one
         double r = 1 / 159.0;
         double daylight = NukeLight.daylightGain(r, 1), ball = NukeLight.ballGain(r, 1);
-        assertEquals(Math.sqrt(r), daylight, 1e-12, "by day the ordinary light steps back by the square root");
+        assertEquals(Math.sqrt(r) / (1 + (1 / Math.sqrt(r) - 1) / NukeLight.BLINDING), daylight, 1e-12, "by day the ordinary light steps back by the square root, and further where that leaves the lit side far over white");
+        assertEquals(1, NukeLight.daylightGain(0.8, 1) / Math.sqrt(0.8), 0.03, "a light no stronger than the day: the square root");
         // one exposure (review 3, M1): the ball's light in eye units (× E = E0·r) and the daylight (× E0) reach the same frame
         // exposure, for any follow share, any day share
         double e0 = 1, e = e0 * r;
         assertEquals(e0 * NukeLight.daylightGain(r, 1), e * NukeLight.ballGain(r, 1), 1e-12, "by day: one frame exposure");
         // at night both keep the earlier exposures (daylight unflashed, the ball's light at the eye's)
         assertEquals(1, NukeLight.daylightGain(r, 0) * NukeLight.ballGain(r, 0), 1e-12);
-        assertTrue(ball * 158 * r > 10, "faces toward the ball blow out white (" + ball * 158 * r + " whites)");
+        assertTrue(ball * 158 * r > 3 && ball * 158 * r < NukeLight.BLINDING, "faces toward the ball blow out white (" + ball * 158 * r + " whites)");
         // at night nothing changes: the dark-adapted view already takes the ball's light in full
         assertEquals(1, NukeLight.daylightGain(r, 0), 1e-12);
         assertEquals(1, NukeLight.ballGain(r, 0), 1e-12);
@@ -190,8 +191,8 @@ class FireballLightTest {
             double f = new double[]{80, 17.9}[i], r = 1 / (1 + f), sqrt = f * r * NukeLight.ballGain(r, 1, 0);
             assertTrue(kt[i] > 0.8 * sqrt, "a 15 kt flash keeps nearly its square-root look: " + kt[i] + " against " + sqrt);
         }
-        assertEquals(1, NukeLight.daylightGain(0.01, 1, 0) / Math.pow(0.01, NukeLight.FOLLOW_DAY), 1e-12, "no slow share: the square root");
-        assertEquals(Math.pow(0.01, NukeLight.FOLLOW_LASTING), NukeLight.daylightGain(0.01, 1, 1), 1e-12, "fully adapted: the lasting share");
+        assertEquals(1, NukeLight.daylightGain(0.01, 1, 0) / Math.pow(0.01, NukeLight.FOLLOW_DAY) * (1 + 9 / NukeLight.BLINDING), 1e-12, "no slow share: the square root");
+        assertEquals(Math.pow(0.01, NukeLight.FOLLOW_LASTING), NukeLight.daylightGain(0.01, 1, 1) * (1 + (Math.pow(0.01, NukeLight.FOLLOW_LASTING - 1) - 1) / NukeLight.BLINDING), 1e-12, "fully adapted: the lasting share");
         assertEquals(1, NukeLight.daylightGain(0.01, 0, 1), 1e-12, "the night as before");
         double a = 1;
         for (int i = 0; i < 60 * 20; i++) a = NukeLight.adapt(a, 0, 1 / 60.0);

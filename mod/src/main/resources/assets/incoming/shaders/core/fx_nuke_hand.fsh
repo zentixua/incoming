@@ -52,6 +52,7 @@ void main() {
     vec3 added = ballLight(p, n, seen, flashOpening(nukeOpen(vec3(0.0))), BallShade.x * BallShade.y);
     vec3 world = texelFetch(Sampler9, full, 0).rgb, open = PallOpenSky * faceShade(PallFaceShade, n);
     float kept = pallDisplay(PallFlash.x);
+    added.r *= ballGold(pallLinear3(world));
     vec3 lit = vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g), relit(world.b, kept, open.b, added.b));
     lit += vec3(PALL_CROSS * max(dot(lit, PALL_LUMA) - 1.0, 0.0));
     lit = pallWashWhite(lit);

@@ -4,8 +4,7 @@
 #moj_import <incoming:scene.glsl>
 
 // The four by four texels of fx_nuke_shadow that hold all the places of the disc, laid together where they lie on one surface, and the shadows of mobs and
-// players (client/fx/layer/BallShadow): boxes, whose cover of the disc is counted and not sampled. Texel t stands for the middle of texels t-2 to t+1, which is
-// frame pixel 2t - 1.
+// players (client/fx/layer/BallShadow): boxes, whose cover of the disc is counted and not sampled. Texel t is frame pixel 2t.
 
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
@@ -80,10 +79,13 @@ void main() {
     float near = 0.05 + pixel + 1e-3 * z;
     vec4 sum = vec4(0.0);
     float weight = 0.0;
-    for (int y = -2; y < 2; y++) {
-        for (int x = -2; x < 2; x++) {
+    for (int y = -2; y < 3; y++) {
+        for (int x = -2; x < 3; x++) {
             ivec2 at = clamp(cell + ivec2(x, y), ivec2(0), last);
             float there = inverse(at, size), off = abs(1.0 / there - 1.0 / max(here + dot(run, vec2(at - cell)), 1e-9)), w = clamp(2.0 - min(off / near, abs(1.0 / there - z) / (0.2 + 2.0 * pixel)), 0.0, 1.0);
+            // the outer ring by a half (a corner by a quarter): each of the sixteen places counts once, and no side more than the other
+            if (abs(x) == 2) w *= 0.5;
+            if (abs(y) == 2) w *= 0.5;
             sum += w * texelFetch(Sampler2, at, 0);
             weight += w;
         }

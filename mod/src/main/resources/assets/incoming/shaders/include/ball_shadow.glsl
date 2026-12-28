@@ -1,4 +1,4 @@
-// Shadows of the nuclear balls on the world (client/fx/layer/BallShadow; copy of the ray: BallRay, BallShadowTest). A ray goes from the lit point to a place of the
+// Shadows of the nuclear balls on the world (client/fx/layer/BallShadow; checked by tools/ball_shadow_gl.py). A ray goes from the lit point to a place of the
 // ball's disc over the land's height maps (BallGround) and, near the eye, through the blocks themselves (Solids): both stand in the world, so a shadow is
 // the same from every view.
 
@@ -19,8 +19,8 @@ uniform vec4 BallMapMid;
 const vec3 BALL_WINDOW = vec3(192.0, 96.0, 192.0);
 // how far the maps are read, blocks, each side of their middle (BallGround)
 const vec3 BALL_REACH = vec3(480.0, 896.0, 3584.0);
-// steps of a ray at most
-const int BALL_STEPS = 72;
+// steps of a ray at most; a ray takes 26 in a dense town, two of a thousand along its streets go this far and count by half, as many of those are free
+const int BALL_STEPS = 112;
 // what a block of leaves takes from the beam: e^(-this)
 const float BALL_LEAF = 0.55;
 
@@ -59,9 +59,9 @@ float ballRay(vec3 p, vec3 v, float far, float u) {
     float t = 0.0, light = 1.0;
     int lod = 0;
     for (int i = 0; i < BALL_STEPS; i++) {
-        if (t >= far || t >= r2.y) break;
+        if (t >= far || t >= r2.y) return light;
         float y = p.y + v.y * t;
-        if (v.y >= 0.0 && y > BallMapAt.w) break;
+        if (v.y >= 0.0 && y > BallMapAt.w) return light;
         // the finest map that has this place
         int map = 2;
         float cell = 16.0, end = r2.y;
@@ -89,11 +89,12 @@ float ballRay(vec3 p, vec3 v, float far, float u) {
         top -= BallMapAt.y;
         if (low >= top) {
             t = next;
-            lod = min(lod + 1, 8);
+            // up only into a cell not looked at yet: the one round this is known to hold something high
+            if (any(notEqual(floor(floor((ground + safe.xz * (t + 1e-3)) / size) * 0.5), floor(at * 0.5)))) lod = min(lod + 1, 8);
             continue;
         }
         if (lod > 0) {
-            lod = max(lod - 2, 0);
+            lod -= 1;
             continue;
         }
         if (map == 0 && t >= near.x && t < near.y) {
@@ -113,7 +114,7 @@ float ballRay(vec3 p, vec3 v, float far, float u) {
         } else if (t > 1.5 * cell && low < top - 0.5 * cell) return 0.0;
         t = next;
     }
-    return light;
+    return 0.5 * light;
 }
 
 // Place m of n on the disc of ball b (its centre from the eye, radius) seen from p; what would lie under its ground is mirrored above it: the ground

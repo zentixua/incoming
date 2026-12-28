@@ -47,10 +47,10 @@ uniform vec3 PallAmber;
 
 out vec4 fragColor;
 
-// Shadows at full from the four nearest texels of the half picture that lie on this face: texel t is the middle of frame pixels 2t - 1
+// Shadows at full from the four nearest texels of the half picture that lie on this face: texel t is frame pixel 2t
 vec4 ballShades(ivec2 full, ivec2 size, vec3 p, vec3 n) {
     if (BallShade.x < 0.5) return vec4(1.0);
-    vec2 at = (vec2(full) + 1.0) * 0.5, part = fract(at);
+    vec2 at = vec2(full) * 0.5, part = fract(at);
     ivec2 low = ivec2(floor(at)), last = textureSize(Sampler5, 0) - 1;
     vec4 sum = vec4(0.0);
     float weight = 0.0, fine = 0.05 + 2e-3 * length(p);
@@ -109,6 +109,7 @@ vec3 ballLitWorld(ivec2 full, vec3 n, float kept, vec3 added) {
     }
     // the world's own (daylight) light at the frame's one exposure; the ball's added light already is (§4.1)
     kept = pallDisplay(pallLinear(kept) * PallFlash.x);
+    added.r *= ballGold(pallLinear3(world));
     vec3 lit = vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g),
             relit(world.b, kept, open.b, added.b));
     lit += vec3(PALL_CROSS * max(dot(lit, PALL_LUMA) - 1.0, 0.0));
