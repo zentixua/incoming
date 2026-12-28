@@ -331,12 +331,15 @@ public final class Matter {
      * a joiner; one that holds none begins with its first event.
      */
     void take(MatterEngine e, WorldBlocks over, int x, int z) {
-        engine = e; blocks = over; bricks = room = e.grid.slots; begun.made(false); originX = x; originZ = z; if (e.time() <= 0) return;
+        placed = true; engine = e; blocks = over; bricks = room = e.grid.slots; begun.made(false); originX = x; originZ = z; if (e.time() <= 0) return;
         double now = around.now(0); start = now - e.end(); idle = false; shown = 1; lastNow = now; Event first = null;
         for (Event s : events) { double age = s.age(now, now); if (first == null || s.born < first.born) first = s; if (age <= 0) continue;
-            s.given = age; Front wave = s.source.wave(); if (wave != null && age < wave.end()) s.wave = engine.wave(wave, (float) (s.at.x - originX), (float) (s.at.z - originZ), age, s.seed); }
+            s.given = even(age); Front wave = s.source.wave(); if (wave != null && age < wave.end()) s.wave = engine.wave(wave, (float) (s.at.x - originX), (float) (s.at.z - originZ), age, s.seed); }
         if (first != null) { Surroundings.Wind w = around.wind(null, now - first.born); engine.gusts.begin(first.seed, originX, originZ, now - first.born, w.x(), w.z()); }
     }
+
+    /** The lab said where the engine's zero is: it does not follow the eye. */
+    private boolean placed;
 
     /** Another world, or none: nothing carries over. */
     public void reset() { drop(e -> true); leave(b -> true); shown = 1; world = null; free("reset"); }
@@ -792,7 +795,7 @@ public final class Matter {
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         if (engine == null || idle) {
             if (engine != null && bricks != asked()) { room(); engine.close(); engine = null; anew(); }
-            boolean moved = originX != origin(eye.x) || originZ != origin(eye.z); originX = origin(eye.x); originZ = origin(eye.z);
+            boolean moved = !placed && (originX != origin(eye.x) || originZ != origin(eye.z)); if (moved) { originX = origin(eye.x); originZ = origin(eye.z); }
             if (moved && engine != null) { engine.clear(); near = List.of(); }
             if (engine == null && !EXACT && around.live() && !begun.afresh) {
                 // where frames are long the smoke would come late: the rest at once
@@ -881,7 +884,7 @@ public final class Matter {
             long before = EXACT ? System.nanoTime() : 0;
             MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
             if (single) break;
-            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: {} ms, bricks {}, cells kept {} times coarser over {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
+            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }
         taken = step; caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");

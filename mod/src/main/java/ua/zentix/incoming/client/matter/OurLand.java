@@ -122,6 +122,13 @@ public class OurLand implements Land {
         return 2 * n > of;
     }
 
+    /** What most of the land round a strike is; {@code surface}: at so many blocks east and south of it. */
+    static Ground most(java.util.function.BiFunction<Integer, Integer, Ground> surface) {
+        int[] n = new int[Ground.values().length]; Ground most = Ground.TURF;
+        for (int r : ROUND) for (int i = 0; i < 8; i++) { Ground g = surface.apply((int) Math.round(r * Math.cos(i * Math.PI / 4)), (int) Math.round(r * Math.sin(i * Math.PI / 4))); if (++n[g.ordinal()] > n[most.ordinal()]) most = g; }
+        return most;
+    }
+
     /** Walls round a strike that stop what runs along the ground: at least so high, m, and so steep, seen from it (est.); looked for so far, m. */
     private static final double WALL = 2, STEEP = 0.5, LOOK = 48;
 
@@ -129,7 +136,7 @@ public class OurLand implements Land {
      * How far the ground lies open round a strike, m: to the farthest of the walls when it stands in a bowl, an old crater or a quarry, else without end.
      * {@code rise}: the ground so many blocks east and south of it, m above its own.
      */
-    static double open(java.util.function.ToDoubleBiFunction<Integer, Integer> rise) {
+    public static double open(java.util.function.ToDoubleBiFunction<Integer, Integer> rise) {
         if (rise.applyAsDouble(0, 0) > WALL) return Double.POSITIVE_INFINITY;
         double far = 0;
         for (int i = 0; i < 8; i++) {
