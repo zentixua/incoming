@@ -79,7 +79,8 @@ class ReleaseTest {
             if (n == DROP) packets.add(new Packet(line, order++, () -> {
                 release = new Release(1, at, p, step, BAY);
                 double now = release.clock(plane.is), before = release.clock(plane.was);
-                assertTrue(bomb.queue.release(sample(at), step, plane.queue, now));
+                release = release.learned(now);
+                assertTrue(bomb.queue.release(sample(at), step, plane.queue, Math.min(0, now)));
                 bomb.is = release.beside(now);
                 bomb.was = release.beside(before);
             }));
@@ -116,24 +117,21 @@ class ReleaseTest {
 
     /** It leaves the bay: there from the first frame, going with the B-2, then down from it, never ahead of its nose nor hanging behind. */
     private void leavesTheBay(String name, List<Frame> frames, double uneven) {
-        leavesTheBay(name, frames, uneven, 0.3);
-    }
-
-    private void leavesTheBay(String name, List<Frame> frames, double uneven, double late) {
         StringBuilder all = new StringBuilder(name);
         for (Frame f : frames.subList(0, 40)) all.append(String.format(Locale.ROOT, " %.2f:(%.1f %.1f)", f.t, f.bomb.y - f.plane.y, f.bomb.z - f.plane.z));
         Frame first = frames.getFirst();
         assertEquals(0, first.bomb.z - first.plane.z, 0.5, "first frame along the B-2 — " + all);
-        assertEquals(-1.4, first.bomb.y - first.plane.y, late, "first frame under the belly — " + all);
+        assertEquals(-1.4, first.bomb.y - first.plane.y, 0.3, "first frame under the belly — " + all);
         double below = Double.POSITIVE_INFINITY;
         for (int i = 0; i < 24; i++) {
             Frame f = frames.get(i);
             double y = f.bomb.y - f.plane.y;
-            // half the aircraft's length is 9 to 10 blocks
-            if (y > -20) assertEquals(0, f.bomb.z - f.plane.z, 4.5, "beside the bay, frame " + i + " — " + all);
+            // near the aircraft; half its length is 9 to 10 blocks
+            boolean near = y > -12;
+            if (near) assertEquals(0, f.bomb.z - f.plane.z, 4.5, "beside the bay, frame " + i + " — " + all);
             assertTrue(y <= below + 1e-6, "falls away, frame " + i + " — " + all);
             below = y;
-            if (i == 0) continue;
+            if (i == 0 || !near) continue;
             Frame g = frames.get(i - 1);
             double bomb = (f.bomb.z - g.bomb.z) / (f.t - g.t), plane = (f.plane.z - g.plane.z) / (f.t - g.t);
             assertEquals(plane, bomb, SPEED * uneven, "the B-2's own speed, frame " + i + " — " + all);
@@ -168,12 +166,12 @@ class ReleaseTest {
         }
     }
 
-    /** A stall of 0.6 s about the drop: the bomb comes in the burst after it, some ticks after it left the shown B-2. */
+    /** A stall of 0.6 s about the drop: the bomb comes in the burst after it; it leaves then, and makes up the ticks. */
     @Test
     void bombLeavesTheBayAfterAStall() {
         for (int from = DROP - 11; from <= DROP; from += 3) {
             int f = from;
-            leavesTheBay("stall from " + (f - DROP), play(n -> n, n -> n >= f && n < f + 12 ? f + 12 - n + 1 : 1), 0.45, 2.6);
+            leavesTheBay("stall from " + (f - DROP), play(n -> n, n -> n >= f && n < f + 12 ? f + 12 - n + 1 : 1), 0.4);
         }
     }
 

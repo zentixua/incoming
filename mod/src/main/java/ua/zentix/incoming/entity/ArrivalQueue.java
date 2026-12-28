@@ -92,7 +92,7 @@ public final class ArrivalQueue {
 
     /**
      * Released in flight by a carrier shown by {@code carrier}: takes over its clock (rate, stall), at {@code now} server ticks
-     * after the release, and passes to its own lag by {@link Release#own}. Server tick 0 is the point of release {@code at}: the
+     * after the release (not above 0: it leaves as it comes, whatever the carrier's clock), and passes to its own lag by {@link Release#own}. Server tick 0 is the point of release {@code at}: the
      * first position the server sends (a new entity's position unmoved, a tick after its spawn); before it the entity flew with
      * the carrier, {@code step} blocks a tick. False: the carrier has no clock yet.
      */

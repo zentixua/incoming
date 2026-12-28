@@ -11,15 +11,17 @@ import ua.zentix.incoming.util.Nbt;
  * ticks behind the server ({@link ArrivalQueue}), but learns of a new entity at once: shown where the server put it, it would
  * stand tens of blocks ahead of its carrier's nose. So it is shown on its carrier's clock: it rides at its place on the carrier
  * until the carrier as shown comes to the point of release, goes on at the same rate from there, and passes over
- * {@link #HANDOVER} ticks to its own clock. The server's flight knows nothing of it.
+ * {@link #HANDOVER} ticks to its own clock. A client that learns of it late (after a stall, the carrier already shown past that point) shows it
+ * leaving then, and it makes up the rest over the same ticks. The server's flight knows nothing of it.
  *
  * @param carrier  entity id of the carrier
  * @param at       where the server put the released entity
  * @param from     where the carrier was then
  * @param velocity the carrier's, blocks/tick
  * @param seat     from {@code at} to the entity's place on the carrier (a bomb in its bay): presentation, gone over {@link #SEAT_TICKS}
+ * @param late     ticks of flight past the release at which the client shows it leaving
  */
-record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat) {
+record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat, double late) {
     /** Ticks of flight after release over which the entity passes from its carrier's clock to its own: within the bomb's shortest usual fall (some 20 ticks). */
     static final double HANDOVER = 16;
     /** Ticks of flight after release over which it leaves its place on the carrier for its own path (presentation). */
@@ -27,14 +29,18 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat) {
     /** Farther than this from {@link #at}, blocks, a client that got the entity got it later in its flight. */
     private static final double SAME_PLACE = 0.1;
 
+    Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat) {
+        this(carrier, at, from, velocity, seat, 0);
+    }
+
     /** Share of its own clock, 0 to 1, {@code ticks} after release. */
     static double own(double ticks) {
         return smooth(ticks / HANDOVER);
     }
 
-    /** Offset from its path {@code ticks} after release (negative: still on the carrier). */
+    /** Offset from its place at {@code ticks} of its path as shown (negative: still on the carrier). */
     Vec3 offset(double ticks) {
-        return offset(seat, ticks);
+        return offset(seat, ticks).add(velocity.scale(late * (1 - own(ticks))));
     }
 
     static Vec3 offset(Vec3 seat, double ticks) {
@@ -46,9 +52,14 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat) {
         return shown.subtract(from).dot(velocity) / velocity.lengthSqr();
     }
 
-    /** Its place {@code ticks} after release while it flies as its carrier did: on the carrier and in the first moment. */
-    Vec3 beside(double ticks) {
-        return at.add(velocity.scale(ticks)).add(offset(ticks));
+    /** Its place on the carrier, or beside it in the first moment, with the carrier shown at {@code clock}. */
+    Vec3 beside(double clock) {
+        return at.add(velocity.scale(clock)).add(offset(seat, clock - late));
+    }
+
+    /** As a client shows it whose carrier is at {@code clock} when it learns of it. */
+    Release learned(double clock) {
+        return new Release(carrier, at, from, velocity, seat, Math.max(0, clock));
     }
 
     /** Whether an entity a client got at {@code spawned} was released just now, from a carrier that moved. */
@@ -80,17 +91,19 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat) {
 
     /**
      * Client: the entity just came; puts it, for the frames before its first tick too, where its carrier is shown and starts
-     * {@code arrivals} on the carrier's clock. False: not just released, or the client does not have the carrier.
+     * {@code arrivals} on the carrier's clock. How it is shown; null: not just released, or the client does not have the carrier.
      */
-    boolean begin(Entity e, ArrivalQueue arrivals) {
-        if (e.tickCount > 0 || !fresh(e.position()) || !(e.level().getEntity(carrier) instanceof StrikeProjectile c)) return false;
+    @Nullable
+    Release begin(Entity e, ArrivalQueue arrivals) {
+        if (e.tickCount > 0 || !fresh(e.position()) || !(e.level().getEntity(carrier) instanceof StrikeProjectile c)) return null;
         double now = clock(c.position()), before = clock(new Vec3(c.xo, c.yo, c.zo));
-        if (!arrivals.release(new ArrivalQueue.Sample(at.x, at.y, at.z, e.getYRot(), e.getXRot()), velocity, c.arrivals(), now)) return false;
-        Vec3 was = beside(before), is = beside(now);
+        if (!arrivals.release(new ArrivalQueue.Sample(at.x, at.y, at.z, e.getYRot(), e.getXRot()), velocity, c.arrivals(), Math.min(0, now))) return null;
+        Release shown = learned(now);
+        Vec3 was = shown.beside(before), is = shown.beside(now);
         e.setPos(is);
         e.xo = e.xOld = was.x;
         e.yo = e.yOld = was.y;
         e.zo = e.zOld = was.z;
-        return true;
+        return shown;
     }
 }

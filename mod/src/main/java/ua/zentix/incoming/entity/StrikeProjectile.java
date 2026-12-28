@@ -1868,7 +1868,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     /** Client: it came with the way it left its carrier ({@link Release}). */
     final void showRelease(CompoundTag tag) {
         Release r = Release.load(tag);
-        if (r != null && r.begin(this, arrivals)) released = r;
+        if (r != null) released = r.begin(this, arrivals);
     }
 
     /** Where players who have no entity of it see it ({@code strike.FarFlights}): its position, but for one just released from a carrier. */

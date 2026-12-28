@@ -11,6 +11,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.strike.Article;
@@ -32,6 +33,9 @@ public class SpentBoosterEntity extends Entity {
     private int landedAt = -1;
     /** Client: server positions one per tick, played out as a projectile's: it leaves one shown the same way. */
     private final ArrivalQueue arrivals = new ArrivalQueue();
+    /** Client: how it left its projectile, while shown from there ({@link Release}). */
+    @Nullable
+    private Release released;
     /** Client: server tick ({@link ArrivalQueue#newest}) it reached the ground at; {@link Long#MAX_VALUE} — in the air. */
     private long groundTick = Long.MAX_VALUE;
     /** Client: tumbling, degrees per tick. */
@@ -94,7 +98,7 @@ public class SpentBoosterEntity extends Entity {
         super.onSyncedDataUpdated(key);
         if (!DATA_RELEASE.equals(key) || !level().isClientSide) return;
         Release r = Release.load(entityData.get(DATA_RELEASE));
-        if (r != null) r.begin(this, arrivals);
+        if (r != null) released = r.begin(this, arrivals);
     }
 
     @Override
@@ -129,7 +133,8 @@ public class SpentBoosterEntity extends Entity {
         else if (groundTick == Long.MAX_VALUE) groundTick = arrivals.newest();
         if (s == null) return;
         if (onGround() && arrivals.shown() > arrivals.newest()) s = arrivals.latest();
-        lerpPositionAndRotationStep(1, s.x(), s.y(), s.z(), s.yRot(), s.xRot());
+        Vec3 off = released == null ? Vec3.ZERO : released.offset(arrivals.shown());
+        lerpPositionAndRotationStep(1, s.x() + off.x, s.y() + off.y, s.z() + off.z, s.yRot(), s.xRot());
     }
 
     @Override
