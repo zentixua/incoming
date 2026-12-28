@@ -4,6 +4,7 @@ import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.Util;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.grid.Blackouts;
 import ua.zentix.incoming.grid.ChunkLights;
@@ -76,6 +78,8 @@ public final class AheadChunks {
     /** By player: chunks to send, the first at the end. */
     private final Map<UUID, LongArrayList> todo = new HashMap<>();
     private final ConcurrentLinkedQueue<Built> built = new ConcurrentLinkedQueue<>();
+    /** Sent to a player who then left them behind: Voxy may keep their ruins there. */
+    private final LongOpenHashSet left = new LongOpenHashSet();
     private long next;
     private boolean burst;
 
@@ -132,7 +136,11 @@ public final class AheadChunks {
         Sent had = sent.get(p.getUUID());
         if (had == null || had.start != start) sent.put(p.getUUID(), had = new Sent(start, new Long2ObjectOpenHashMap<>()));
         // the client forgets what it no longer holds
-        had.chunks.keySet().removeIf(c -> !p.getChunkTrackingView().contains(ChunkPos.getX(c), ChunkPos.getZ(c)));
+        had.chunks.keySet().removeIf(c -> {
+            boolean gone = !holds(p, c);
+            if (gone) left.add(c);
+            return gone;
+        });
         Sent has = had;
         List<ChunkPos> found = new ArrayList<>();
         p.getChunkTrackingView().forEach(c -> {
@@ -178,6 +186,21 @@ public final class AheadChunks {
             if (sections != null) built.add(new Built(to, new S2C.RuinAhead(of, ticks, false, dimension, pos.x, pos.z, sections)));
         });
         return true;
+    }
+
+    /** The strike will not come as planned: of what a player no longer holds the far picture gets the land as it stands. */
+    void undo(ServerLevel level) {
+        for (var e : sent.entrySet()) {
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(e.getKey());
+            for (long chunk : e.getValue().chunks.keySet()) if (p == null || p.level() != level || !holds(p, chunk)) left.add(chunk);
+        }
+        for (long chunk : left) DhUpdates.mark(level, new ChunkPos(chunk), level.getGameTime());
+        left.clear();
+        sent.clear();
+    }
+
+    private static boolean holds(ServerPlayer p, long chunk) {
+        return p.getChunkTrackingView().contains(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
     }
 
     static S2C.RuinAhead.Of of(int strike, Detonation d, long when) {
