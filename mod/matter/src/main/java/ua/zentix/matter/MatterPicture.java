@@ -73,6 +73,7 @@ public final class MatterPicture {
         private final int[] past = new int[2], pastAux = new int[2];
         private int turn;
         private boolean fresh = true;
+        private float hard = 1;      // how it takes the light of a great cloud ({@link #hard}), going over from one cloud to the next in about a second
         private long went = System.nanoTime() - (long) (STAND * 1e9);      // when the matter last moved on
         /** What of the matter stands before the frame's flames ({@code OF} in march.csh). */
         private final int parted;
@@ -217,8 +218,10 @@ public final class MatterPicture {
 
     /** Light of the sun and the sky under which the eye begins to lose colours ({@code march.csh}). By day the march is one without them: they cost it registers in every step of a ray. */
     static final float DUSK = .25f;
+    private static final float SOFTER = .35f;      // presentation: by eye
 
-    static boolean night(float[] sun, float[] sky) { return (sun[0] + sky[0]) * .2126f + (sun[1] + sky[1]) * .7152f + (sun[2] + sky[2]) * .0722f < DUSK; }
+    static boolean night(float[] sun, float[] sky) { return light(sun, sky) < DUSK; }
+    static float light(float[] sun, float[] sky) { return (sun[0] + sky[0]) * .2126f + (sun[1] + sky[1]) * .7152f + (sun[2] + sky[2]) * .0722f; }
 
     MatterPicture(MatterEngine engine) {
         e = engine;
@@ -437,9 +440,31 @@ public final class MatterPicture {
         return to;
     }
 
-    private void bodies(MatterGl.Program q, float share) {
+    /** A hot body's light stands behind smoke up to so many of its radii from its middle (est.). */
+    private static final double SMOKE = 1.2;
+
+    /**
+     * Where rays may meet fire, seen from the eye: a direction, how far its nearest is, m, and the least cosine to that direction of a ray towards it; {@code hot}: middle and radius of each hot
+     * body, seven numbers each, none after one without a radius. No fire: no ray. The march looks closer there ({@code PIECE}, march.csh).
+     */
+    static float[] heated(float eyeX, float eyeY, float eyeZ, float[]... hot) {
+        double x = 0, y = 0, z = 0, near = 1e9, wide = 0;
+        for (float[] b : hot) for (int k = 0; k < b.length && b[k + 3] > 0; k += 7) {
+            double dx = b[k] - eyeX, dy = b[k + 1] - eyeY, dz = b[k + 2] - eyeZ, far = Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz), 1e-3); near = Math.min(near, Math.max(far - SMOKE * b[k + 3], 0)); x += dx / far; y += dy / far; z += dz / far;
+        }
+        double all = Math.sqrt(x * x + y * y + z * z); if (near >= 1e9) return new float[]{0, 0, 0, 1e9f, 2}; if (near <= 0 || all < 1e-3) return new float[]{0, 0, 0, (float) near, -1};
+        x /= all; y /= all; z /= all;
+        for (float[] b : hot) for (int k = 0; k < b.length && b[k + 3] > 0; k += 7) {
+            double dx = b[k] - eyeX, dy = b[k + 1] - eyeY, dz = b[k + 2] - eyeZ, far = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            wide = Math.max(wide, Math.acos(Math.clamp((x * dx + y * dy + z * dz) / far, -1, 1)) + Math.asin(Math.min(SMOKE * b[k + 3] / far, 1)));
+        }
+        return new float[]{(float) x, (float) y, (float) z, (float) near, wide >= Math.PI ? -1 : (float) Math.cos(wide)};
+    }
+
+    private void bodies(MatterGl.Program q, float share, View v) {
+        float[][] both = {at(hots[0], hots[1], share, 7), at(hots[1], hots[0], 1 - share, 7)}; float[] to = heated(v.eyeX, v.eyeY, v.eyeZ, both); q.f4("HEATED", to[0], to[1], to[2], to[3]); q.f("HEATS", to[4]);
         for (int h = 0; h < 2; h++) {
-            float[] b = at(hots[h], hots[1 - h], h == 0 ? share : 1 - share, 7);
+            float[] b = both[h];
             for (int i = 0; i < 4; i++) { int k = 7 * i, n = 4 * h + i; q.f4("HOT[" + n + "]", b[k], b[k + 1], b[k + 2], b[k + 3]); q.f4("CORE[" + n + "]", b[k + 4], b[k + 5], b[k + 6], 0); }
         }
         float[] s = at(skins[1], skins[0], 1 - share, 8);
@@ -645,6 +670,15 @@ public final class MatterPicture {
         tiles.i("JOIN", 0); over(e.grid.slots); tiles.i("JOIN", 1); over((s.tiled[0] + 7) / 8); MatterGl.mark("tiles");
     }
 
+    /**
+     * How sharply the slopes of a great cloud take the light, 1 or less with the eye near the nearest of them ({@code march.csh}). By night there is no such law, and at dusk it is gone before
+     * the other program comes.
+     */
+    static float hard(float[] skin, float eyeX, float eyeZ, float light) {
+        double near = 1e9; for (int i = 0; i < skin.length; i += 8) if (skin[i + 3] > 0) near = Math.min(near, Math.hypot(eyeX - skin[i], eyeZ - skin[i + 2]));
+        float far = (float) Math.clamp((near - 700) / 900, 0, 1), dusk = Math.clamp(2 - light / DUSK, 0, 1); far = far * far * (3 - 2 * far); far += (1 - far) * dusk; return SOFTER + (1 - SOFTER) * far;
+    }
+
     private static void half(MatterGl.Program q, Screen s) { GL20C.glUniform2i(q.at("HALVED"), s.halfW, s.halfH); }
 
     /** Draws the matter in front of the world. */
@@ -654,6 +688,8 @@ public final class MatterPicture {
         int night = night(v.sunLight, v.skyLight) ? 2 : 0;
         double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
         boolean asked = behind.shine != null || behind.among != 0;
+        float hard = hard(skins[1], v.eyeX, v.eyeZ, light(v.sunLight, v.skyLight));
+        s.hard = s.fresh ? hard : s.hard + (hard - s.hard) * (float) (1 - Math.exp(-2 * v.seconds));
         for (int side = 0; side < 2; side++) {
             MatterGl.Program q = marches[side == 0 && e.great() && !plain ? MARCHES + night / 2 + (asked ? 2 : 0) : side == 0 && asked ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
             q.use(); half(q, s); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
@@ -663,7 +699,7 @@ public final class MatterPicture {
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
-            bodies(q, share); q.f("DETAIL", detail); if (!f && asked) {
+            bodies(q, share, v); q.f("HARD", s.hard); q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);
                 image(2, s.parted, GL30C.GL_RGBA16F);
