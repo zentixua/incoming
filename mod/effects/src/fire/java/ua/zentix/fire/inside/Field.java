@@ -69,7 +69,7 @@ public final class Field implements Place, Fire.Told {
 
     private final ServerLevel level;
     private final Fire fire;
-    /** By number; null: nothing carries that number any more ({@link #forget}). */
+    /** By number. One that is {@link #free} names its last cause until it is given out again. */
     private final List<Cause> causes = new ArrayList<>(List.of(NOBODY));
     private final Map<UUID, Integer> numbers = new HashMap<>();
     /** Numbers without a cause, to be given out again. */
@@ -385,12 +385,13 @@ public final class Field implements Place, Fire.Told {
         IntOpenHashSet used = new IntOpenHashSet();
         for (var carried : aloft.values()) for (Cell c : carried.values()) used.add(c.by());
         for (Cell c : gone.values()) used.add(c.by());
+        // lit since the last step; its block may be gone already, but the step still asks and tells of it
+        for (Cell c : news) used.add(c.by());
         fire.acting(used::add);
         writers.keySet().removeIf((int n) -> !used.contains(n));
         for (Cell c : fire.cells()) used.add(c.by());
         numbers.values().removeIf(n -> {
             if (used.contains((int) n)) return false;
-            causes.set(n, null);
             free.add((int) n);
             return true;
         });

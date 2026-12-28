@@ -123,7 +123,7 @@ class Soak:
         subprocess.check_call([sys.executable, str(ROOT / "tools/rig_config.py"), str(SERVER)])
         gradle = ["./gradlew", "--no-daemon", "--console=plain", "-q", "rigLaunch"]
         subprocess.check_call(gradle + ["-PrigRun=runServer", "-PserverDir=run/soak/server", "-PrigOut=soak-server"], cwd=MOD)
-        env = dict(os.environ, INCOMING_SCENARIO="soak", INCOMING_MP_PORT=str(self.port), INCOMING_CLIENT_HEAP="1500m", INCOMING_SIZE="320x240")
+        env = dict(os.environ, INCOMING_SCENARIO="soak", INCOMING_MP_PORT=str(self.port), INCOMING_CLIENT_HEAP="1200m", INCOMING_SIZE="320x240")
         for name in self.names:
             subprocess.check_call(gradle + ["-PrigRun=runClientScenario", f"-PscenarioDir=run/soak/{name}", f"-PscenarioUser={name}", f"-PrigOut=soak-{name}"], cwd=MOD, env=env)
 
@@ -144,7 +144,7 @@ class Soak:
             self.rcon("gamerule " + rule)
 
     def start_clients(self):
-        env = dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1", PIPEWIRE_REMOTE="none", PULSE_SERVER="none", INCOMING_MATTER_BRICKS="64")
+        env = dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1", PIPEWIRE_REMOTE="none", PULSE_SERVER="none", INCOMING_MATTER_BRICKS="64", MALLOC_ARENA_MAX="2")
         for name in self.names:
             d = RUN / name
             d.mkdir(parents=True, exist_ok=True)
@@ -220,7 +220,7 @@ class Soak:
             c(f"setblock {x + 1} 151 0 minecraft:hopper[facing=west]")
             c(f"setblock {x + 1} 152 0 minecraft:chest")
             for slot in range(27):
-                c(f"item replace block {x + 1} 152 0 container.{slot} with {item} 64")
+                c(f"item replace block {x + 1} 152 0 container.{slot} with {item} 16")
         c("setblock -20 151 20 incoming:substation")
         c("fill -25 151 10 -10 151 14 minecraft:glowstone")
         say("launcher: " + c("incoming launcher 0 151 0 mission rocket 20 25 300 0"))
@@ -228,7 +228,7 @@ class Soak:
     def refill(self):
         for x, item in ((0, "incoming:grad_rockets"), (20, "incoming:interceptor"), (40, "incoming:interceptor")):
             for slot in range(27):
-                self.rcon(f"item replace block {x + 1} 152 0 container.{slot} with {item} 64")
+                self.rcon(f"item replace block {x + 1} 152 0 container.{slot} with {item} 16")
 
     def move(self, name, x, z, dimension="overworld", y=None):
         """The ground is loaded in the background first: a teleport of the game onto ground that is not there holds the server for seconds, and it is measured here."""
@@ -250,7 +250,7 @@ class Soak:
         self.refill()
         self.home()
         c("effect give @a minecraft:resistance 5 4")
-        for item in ("strike_designator 1", "shahed 16", "lancet 16", "cruise_missile 16", "grad_rockets 64", "bunker_buster 8"):
+        for item in ("strike_designator 1", "shahed 16", "lancet 16", "cruise_missile 16", "grad_rockets 16", "bunker_buster 8"):
             c(f"give @a incoming:{item}")
         # every weapon alone, then in salvos, near and far, in claims
         for w in ("drone", "loiter", "missile", "rocket", "bunker"):
@@ -260,8 +260,8 @@ class Soak:
             self.strike(w, n, s, *self.site())
             time.sleep(4)
         # at the base, for the air defence (the launchers of the console are nobody's friends)
-        self.strike("drone", 8, 60, 20, 0)
-        self.strike("missile", 4, 60, 20, 0)
+        self.strike("drone", 4, 60, 20, 0)
+        self.strike("missile", 2, 60, 20, 0)
         # a player pays for a strike of his own, on a player
         for n in self.names[1:]:
             self.tell(n, "/incoming salvo drone 2 20 at 180 0")
@@ -344,7 +344,7 @@ class Soak:
         data = {f.name: f.stat().st_size for d in world.rglob("data") for f in d.glob("*.dat") if f.name.startswith(("incoming", "zentix"))}
         row = {"n": self.n, "hour": hour, "at": name, "time": time.strftime("%H:%M:%S"), "fired": self.fired, "heap_mb": round(int(total[2]) / 2**20, 1) if total else None,
                "ours_kb": ours // 1024, "rss_mb": int(re.search(r"VmRSS:\s+(\d+)", status)[1]) // 1024, "threads": int(re.search(r"Threads:\s+(\d+)", status)[1]),
-               "chunks": now["chunks"], "holders": now["holders"], "tickets": now["tickets"], "ticketTypes": now["ticketTypes"], "entities": now["entities"], "types": now["types"],
+               "chunks": now["chunks"], "holders": now["holders"], "tickets": now["tickets"], "ticketTypes": now["ticketTypes"], "entities": now["entities"], "types": now["types"], "came": now["came"],
                "play": {k: first[k] for k in ("ticks", "avg", "p95", "p99", "worst", "over50", "sent", "playerTicks")} if first else None, "rest": {k: now[k] for k in ("ticks", "avg", "p95", "worst")},
                "data": data, "data_kb": round(sum(data.values()) / 1024, 1), "world_mb": round(size(world.rglob("*.mca")) / 2**20, 1),
                "sent_kbs": first and round(int(first["sent"]) / 1024 / max(1, int(first["playerTicks"]) / 20), 1)}

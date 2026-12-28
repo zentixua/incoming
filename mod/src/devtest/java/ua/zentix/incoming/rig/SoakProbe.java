@@ -20,6 +20,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -46,6 +47,8 @@ public final class SoakProbe {
     private long[] ticks = new long[1 << 16];
     private int count;
     private long from, playerTicks;
+    /** Since the server's start: the mod's entities that came into a world, blocks the claims refused. */
+    private final Map<String, Integer> came = new TreeMap<>();
     private final LongAdder sent = new LongAdder();
 
     public SoakProbe() {
@@ -66,7 +69,16 @@ public final class SoakProbe {
                 }
             });
         });
-        NeoForge.EVENT_BUS.addListener((ExplosionEvent.Detonate e) -> e.getAffectedBlocks().removeIf(p -> p.getX() < -1000 && ((p.getX() >> 5) + (p.getZ() >> 5) & 1) == 0));
+        NeoForge.EVENT_BUS.addListener((ExplosionEvent.Detonate e) -> {
+            int asked = e.getAffectedBlocks().size();
+            e.getAffectedBlocks().removeIf(p -> p.getX() < -1000 && ((p.getX() >> 5) + (p.getZ() >> 5) & 1) == 0);
+            if (asked > e.getAffectedBlocks().size()) came.merge("claimed", asked - e.getAffectedBlocks().size(), Integer::sum);
+        });
+        NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
+            if (!(e.getLevel() instanceof ServerLevel) || e.loadedFromDisk()) return;
+            String id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getEntity().getType()).toString();
+            if (id.startsWith(Incoming.MOD_ID)) came.merge(id.substring(Incoming.MOD_ID.length() + 1), 1, Integer::sum);
+        });
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> e.getDispatcher().register(Commands.literal("soak").requires(s -> s.hasPermission(2)).executes(ctx -> {
             String line = sample(ctx.getSource().getServer());
             ctx.getSource().sendSuccess(() -> Component.literal(line), false);
@@ -104,7 +116,7 @@ public final class SoakProbe {
             }
             idle &= StrikeWorld.get(level).idle();
         }
-        return out + " chunks=" + chunks + " holders=" + holders + " tickets=" + all + " entities=" + entities + " idle=" + idle + " sent=" + sent.sumThenReset() + " playerTicks=" + seen + " ticketTypes=" + packed(tickets) + " types=" + packed(types);
+        return out + " chunks=" + chunks + " holders=" + holders + " tickets=" + all + " entities=" + entities + " idle=" + idle + " sent=" + sent.sumThenReset() + " playerTicks=" + seen + " ticketTypes=" + packed(tickets) + " types=" + packed(types) + " came=" + packed(came);
     }
 
     private static String packed(Map<String, Integer> m) {

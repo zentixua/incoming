@@ -110,7 +110,8 @@ public final class FireGameTests {
                 t.setBlock(a, Blocks.AIR);
                 t.setBlock(a, Blocks.OAK_PLANKS);
                 Fires.light(level, t.absolutePos(a), Cause.of(ORIGIN, null, EntityType.CREEPER, WorldRules.ALL));
-                lit[0]++;
+                // some are gone before the fire's next step, which still tells of them
+                if (++lit[0] % 2 == 0) t.setBlock(a, Blocks.AIR);
             }
         });
         t.runAfterDelay(500, () -> {
