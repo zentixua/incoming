@@ -479,7 +479,7 @@
   "incoming.remote.warhead.nuclear": "Боеголовка: ядерная",
   "incoming.remote.warhead.tooltip": "Ядерная боевая часть на «Томагавке» или бомбе B-2: один снаряд, мощность по выбору. «Томагавк» рвётся над целью или у земли, бомба — под землёй после бурения.",
   "incoming.config.launch_near_player": "Пуск с пусковой рядом с игроком",
-  "incoming.config.launch_near_player.tooltip": "Шахеды и «Томагавки» стартуют с мобильной пусковой позади игрока. Выключено — заходят издалека.",
+  "incoming.config.launch_near_player.tooltip": "Шахеды, «Ланцеты», «Томагавки» и ракеты «Града» стартуют с мобильной пусковой позади игрока. Выключено — заходят издалека.",
   "incoming.config.drone_flight_time": "Полёт шахеда, с",
   "incoming.config.drone_flight_time.tooltip": "От пуска до удара: маршрут в обход и заход на цель. Не меньше прямого пути.",
   "incoming.config.missile_flight_time": "Полёт крылатых ракет и реактивного шахеда, с",

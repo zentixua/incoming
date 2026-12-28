@@ -208,7 +208,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.sight_rules").define("sight_rules", true);
             sightMemory = b.comment("How many seconds a player and their team remember a spotted player or aircraft.")
                     .translation("incoming.config.sight_memory").defineInRange("sight_memory", 30, 0, 600);
-            launchNearPlayer = b.comment("Shaheds and Tomahawks take off from a mobile launcher near the player who launched them (off: they come in from afar).")
+            launchNearPlayer = b.comment("Shaheds, Lancets, Tomahawks and Grad rockets take off from a mobile launcher near the player who launched them (off: they come in from afar).")
                     .translation("incoming.config.launch_near_player").define("launch_near_player", true);
             droneFlightTime = b.comment("Shahed flight from launch to target, seconds: a detour and an attack run from behind (never shorter than the direct path).")
                     .translation("incoming.config.drone_flight_time").defineInRange("drone_flight_time", 50, 5, 600);

@@ -479,7 +479,7 @@
   "incoming.remote.warhead.nuclear": "Warhead: nuclear",
   "incoming.remote.warhead.tooltip": "Nuclear warhead on the Tomahawk or the B-2 bomb: a single round, yield of your choice. The Tomahawk bursts over the target or at the ground, the bomb underground after drilling.",
   "incoming.config.launch_near_player": "Launch from a launcher near the player",
-  "incoming.config.launch_near_player.tooltip": "Shaheds and Tomahawks take off from a mobile launcher behind the player. Off: they come in from afar.",
+  "incoming.config.launch_near_player.tooltip": "Shaheds, Lancets, Tomahawks and Grad rockets take off from a mobile launcher behind the player. Off: they come in from afar.",
   "incoming.config.drone_flight_time": "Shahed flight, s",
   "incoming.config.drone_flight_time.tooltip": "Launch to impact: a detour route and the attack run. Never shorter than the direct path.",
   "incoming.config.missile_flight_time": "Cruise missiles and jet Shahed flight, s",
