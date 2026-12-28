@@ -170,7 +170,7 @@ public final class Craft {
         }
     }
 
-    /** Craft center in the world. */
+    /** Centre of the box round a craft in the world, as of its last tick: a fast one is past it. */
     public static Vec3 center(SubLevelAccess sub) {
         try {
             Vector3d c = sub.boundingBox().center();

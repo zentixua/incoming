@@ -53,8 +53,8 @@ import ua.zentix.destruction.run.Physics;
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class FallGameTests {
-    /** New ground each run: the world may be kept. */
-    private static final int ORIGIN = 100_000 + new java.util.Random().nextInt(1000) * 10_000;
+    /** Not far out: Sable reckons in floats, and a craft at 30 m/s stood still 4.5 million blocks away. */
+    private static final int ORIGIN = 100_000;
 
     /** How often each place was asked for: a copy of a test ({@link Repeats}) stands on new ground. */
     private static final Map<Integer, Integer> TIMES = new HashMap<>();
@@ -76,6 +76,12 @@ public final class FallGameTests {
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(w + 20, h, d + 20))) if (!l.getBlockState(p).isAir()) n++;
         return n;
+    }
+
+    /** The craft's centre of mass now. {@link Craft#center} is a tick old: a push there goes past a small fast piece, spins it and throws it away. */
+    private static Vec3 middle(SubLevelAccess c) {
+        var p = c.logicalPose().position();
+        return new Vec3(p.x(), p.y(), p.z());
     }
 
     /** The server goes down in the middle of a fall: what was in the air is saved with the holes it left, and lies down when the world is read again. */
@@ -614,7 +620,7 @@ public final class FallGameTests {
             goes[0] = l.getGameTime();
             if (crafts.isEmpty()) return;
             for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 60)) {
-                Vec3 at = Craft.center(c), to = held.computeIfAbsent(Craft.uniqueId(c), k -> at), plot = Craft.toPlot(c, at);
+                Vec3 at = middle(c), to = held.computeIfAbsent(Craft.uniqueId(c), k -> at), plot = Craft.toPlot(c, at);
                 Craft.push(c, plot, Craft.toPlot(c, at.add(to.subtract(at).scale(4).subtract(Craft.velocity(l, c, plot)))).subtract(plot));
             }
         });
@@ -629,7 +635,10 @@ public final class FallGameTests {
             crafts.clear();
             for (BlockPos c : List.of(under, far)) crafts.addAll(Craft.near(l, Vec3.atCenterOf(c.offset(2, 2, 2)), 1));
             test.assertTrue(crafts.size() == 2, "crafts: " + crafts.size());
-            for (int i = 0; i < 2; i++) held.put(Craft.uniqueId(crafts.get(i)), Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5));
+            for (int i = 0; i < 2; i++) {
+                SubLevelAccess c = crafts.get(i);
+                held.put(Craft.uniqueId(c), middle(c).add(Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5)).subtract(Craft.center(c)));
+            }
         }).thenIdle(20).thenExecute(() -> {
             for (int i = 0; i < 2; i++) test.assertTrue(Craft.center(crafts.get(i)).distanceTo(Vec3.atLowerCornerOf(i == 0 ? under : far).add(2.5, 3, 2.5)) < 1.5, "it does not hover: " + Craft.center(crafts.get(i)).subtract(Vec3.atLowerCornerOf(o)));
             test.assertTrue(BlastGameTests.planks(l, crafts.get(0)) == 73, "it is not whole before");
