@@ -1429,7 +1429,8 @@ def drama():
     write("drama_hum", limit(drama_hum(), 0.93), "drama.hum")
     bodies, fires = drama_roar()
     variants("drama.roar", "subtitles.incoming.drama.roar", "drama_roar", [limit(x, 0.93) for x in bodies])
-    variants("drama.fire", None, "drama_fire", [limit(x, 0.93) for x in fires])
+    # a crack that stands out would tell the loop when it comes again
+    variants("drama.fire", None, "drama_fire", [limit(x, 4 * rms(x)) for x in fires])
     write("drama_rush", limit(drama_rush(), 0.93), "drama.rush", "subtitles.incoming.drama.rush")
     write("drama_push", limit(drama_push(), 0.93), "drama.push")
     PRELOAD.update({"drama.strike", "drama.push"})

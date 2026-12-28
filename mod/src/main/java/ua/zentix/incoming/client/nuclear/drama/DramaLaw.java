@@ -121,7 +121,7 @@ public final class DramaLaw {
 
     /** All clouds together, 0..1: powers add, the ceiling is one near cloud's. */
     public static double roar(double power, double unrestDb) {
-        return Math.min(1, 0.85 * Math.sqrt(Math.max(0, power)) * Math.pow(10, unrestDb / 20));
+        return Math.min(1, 0.76 * Math.sqrt(Math.max(0, power)) * Math.pow(10, unrestDb / 20));
     }
 
     // ---------------------------------------------------------------- the wave passing
