@@ -27,7 +27,7 @@ final class WaveShape {
 
     /**
      * Direction of one half of the rush at {@code t} seconds: from the burst ({@code from}, unit vector from the ear) over the head and away
-     * behind; {@code side} −1 or 1.
+     * behind; {@code side} −1 or 1 (0: one voice for both, in the middle).
      */
     static Vec3 pass(Vec3 from, int side, double t) {
         Vec3 flat = flat(from), across = new Vec3(-flat.z, 0, flat.x);
@@ -58,8 +58,16 @@ final class WaveShape {
 
     /** Volume of the deep push at {@code t} seconds behind a front with positive phase {@code phase} s; the recording itself fades by e in {@link #PUSH_MOST}. */
     static double push(double t, double phase) {
-        double tau = Math.max(PUSH_LEAST, Math.min(PUSH_MOST, PUSH_PER_PHASE * phase));
-        return Math.exp(-t * (1 / tau - 1 / PUSH_MOST));
+        return Math.exp(-t * (1 / fade(phase) - 1 / PUSH_MOST));
+    }
+
+    /** Seconds after which the push has sunk by 55 dB: its channel is free. */
+    static double pushed(double phase) {
+        return 6.4 * fade(phase);
+    }
+
+    private static double fade(double phase) {
+        return Math.max(PUSH_LEAST, Math.min(PUSH_MOST, PUSH_PER_PHASE * phase));
     }
 
     /**

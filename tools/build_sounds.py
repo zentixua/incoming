@@ -13,8 +13,8 @@
                                             assets/incoming/sounds.json, SOUND-CREDITS.md
   uv run tools/build_sounds.py blasts    → rebuild only these sections' files (leave other files unchanged;
                                             sounds.json and credits cover all sections)
-  uv run tools/build_sounds.py --alone after → only these sections, without other recordings (synthesis when Freesound
-                                            is unavailable): retain other sounds.json events and credits
+  uv run tools/build_sounds.py --alone after → only these sections, from synthesis and recordings already credited:
+                                            retain other sounds.json events and credits
   uv run tools/build_sounds.py --relevel  → bring built motor and launch files (MOTOR) to MOTOR_LUFS
                                             (loudness changed, Freesound recordings unavailable)
   uv run tools/build_sounds.py --measure  → write only source-sound spectra and loudness (SOURCES_AT) from built
@@ -1248,6 +1248,9 @@ def nuke():
             (syn.hurricane(32.5)[:int(32.5 * SR)], 0.35))
     write("nuke_wind", norm(loop(w, 10.0, 1.0), -11.5), "nuke.wind", "subtitles.incoming.nuke.wind")
 
+    # the front must sound on its tick: nothing of it is decoded at first use
+    PRELOAD.update(["nuke.crack", "nuke.boom_far", "nuke.wind"])
+
     # glass: windows shatter along the street, many shards out of sync
     shards = [cut(src(758207), 0, 1.9), cut(src(336425), 0, 3.6), cut(src(453499), 1.0, 4.7),
               cut(src(583065), 0.3, 1.2), cut(src(583065), 4.0, 5.6)]
@@ -1297,8 +1300,7 @@ def wave():
     variants("nuke.push", "subtitles.incoming.nuke.blast", "nuke_push", [fade(master(x, -13.5), 0, 0.2) for x in pushes])
     variants("nuke.rush", "subtitles.incoming.nuke.wind", "nuke_rush", [fade(master(x, -13.5), 0.002, 0.2) for x in rushes])
     write("nuke_tinnitus", syn.nuke_tinnitus(), "nuke.tinnitus")
-    # the front must sound on its tick: nothing of it is decoded at first use
-    PRELOAD.update(["nuke.push", "nuke.rush", "nuke.crack", "nuke.boom_far", "nuke.wind"])
+    PRELOAD.update(["nuke.push", "nuke.rush"])
 
 
 def after():
@@ -1517,7 +1519,7 @@ if __name__ == "__main__":
         sys.exit(0)
     PREVIEWS = "--previews" in args
     args = [a for a in args if a != "--previews"]
-    # --alone: only named sections (no Freesound recordings, e.g. synthesis in cloud); retain other
+    # --alone: only named sections (synthesis, recordings already credited); retain other
     # sounds.json events and credits
     alone = "--alone" in args
     only = set(a for a in args if a != "--alone")

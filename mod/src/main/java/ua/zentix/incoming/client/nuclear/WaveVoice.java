@@ -33,9 +33,11 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
     private final float whole, gain, highs;
     private final Way way;
     private final DoubleUnaryOperator level;
-    private final int life;
+    private final double life;
     private final boolean walls;
     private float open, openTo;
+    /** Seconds of the recording heard: it plays by the wall clock, ticks may be slower or faster ({@code /tick rate}, a replay). */
+    private double heard;
     private int age, ending = -1;
 
     /**
@@ -53,7 +55,7 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
         this.highs = highs;
         this.way = way;
         this.level = level;
-        this.life = (int) Math.ceil(20 * seconds / pitch) + 4;
+        this.life = seconds / pitch + 0.2;
         this.walls = SoundFilters.pathEffects();
         attenuation = Attenuation.NONE;
         relative = false;
@@ -71,7 +73,8 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
     @Override
     public void tick() {
         age++;
-        if (age > life || ending == 0) {
+        heard += Minecraft.getInstance().getTickTargetMillis(50) / 1000.0;
+        if (heard > life || ending == 0) {
             stop();
             return;
         }
@@ -81,7 +84,7 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
     }
 
     private void lead() {
-        double t = age / 20.0;
+        double t = heard;
         Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), dir = way.at(t);
         x = ear.x + AWAY * dir.x;
         y = ear.y + AWAY * dir.y;

@@ -127,7 +127,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   0.17 Pa·s / P, the listener's KG85 NE phase, 20 Hz cut) on an own source anchored before `play` of `nuke.boom_far`:
   a file has one rise for all ranges. Hills and shadow cut its highs (own filters are ear-local); air does
   not soften the shock (`farAir` only on the recording). Hit voice is `whole`: late starts play from the beginning (a
-  mid-track start has no shock). No free own source: `nuke.crack_far`. Direct hit (`ClientSounds.loudShot`) uses
+  mid-track start has no shock). No free own source: `nuke.crack_far`. A house round the ear (`WaveVoice`):
   `openToward` (12 blocks); farther terrain `Sightline`.
 - The wave's recordings are `WaveVoice` (place, volume, walls and ear led every tick) by the laws of `WaveShape`: crack near, push and roll
   everywhere, the rush over the head, two halves of wind (`AmbientLoop`, ∝ air speed through the Friedlander phase, the draught from the other

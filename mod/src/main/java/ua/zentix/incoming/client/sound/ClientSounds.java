@@ -453,19 +453,6 @@ public final class ClientSounds {
     }
 
     /**
-     * Like {@link #loudShot(SoundEvent, Vec3, float, float, long)}, but caller supplies the path filter
-     * ({@link Outdoor} already computed intervening hill, ground, weather, air): no ray to source or own air.
-     * Barrier at the ear itself (house walls and roof, {@link SoundFilters#openToward}: 12 blocks toward source;
-     * {@code Sightline} handles terrain beyond 16 blocks) is ours; omitted when sound path is disabled in settings.
-     */
-    public static SoundInstance loudShot(SoundEvent event, Vec3 source, float volume, float pitch, long seed, float gain, float highs) {
-        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        float open = SoundFilters.pathEffects() ? SoundFilters.openToward(ear, Math.atan2(source.z - ear.z, source.x - ear.x)) : 1;
-        return new Shot(event.getLocation(), SoundSource.MASTER, volume, pitch, RandomSource.create(seed), SoundInstance.Attenuation.NONE,
-                Ear.toward(ear, source), false, gain * SoundFilters.blockedGain(open), highs * SoundFilters.blockedHighs(open));
-    }
-
-    /**
      * Sound {@link #atEar(SoundEvent, Vec3, float, float, long)} (seed-selected recording, “Ambient” category), not
      * yet handed to the engine ({@link #start}): anyone awaiting its start sets up waiting before {@code play}.
      */

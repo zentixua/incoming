@@ -387,9 +387,9 @@ public final class SoundFilters {
         boolean ours = gain < 0.999f || highs < 0.999f;
         // Sound Physics Remastered just set this sound's filter (at start of Channel.play, event immediately
         // afterward in the same sound-thread task)
-        float[] spr = !own && (ours || sound.isLooping()) ? Spr.now() : null;
-        // manage others' loops every tick during deafness (loops): their Sound Physics filter is needed later too
-        if (spr != null && sound.isLooping()) SPR_AT_START.put(sound, spr);
+        float[] spr = !own ? Spr.now() : null;
+        // others' sounds follow hurt hearing every tick while they play (loops): their Sound Physics filter is needed later too
+        if (spr != null) SPR_AT_START.put(sound, spr);
         float[] f = direct(own, gain, highs, soundPhysics(), spr);
         if (f == null) return;
         set(source, f[0], f[1]);
@@ -419,6 +419,17 @@ public final class SoundFilters {
         if (own) return ours || soundPhysics ? new float[]{gain, highs} : null;
         if (!ours) return null;
         return spr != null ? new float[]{gain * spr[0], highs * spr[1]} : new float[]{gain, highs};
+    }
+
+    /**
+     * For a playing one-shot of ours whose way does not change: its filter again when hearing has changed. {@code was} is what
+     * it returned last, null at first.
+     */
+    static float[] follow(SoundInstance sound, float gain, float highs, float @Nullable [] was) {
+        float g = BOTH.gain(sound), h = BOTH.highs(sound);
+        if (was != null && same(g, was[0], LOOP_STEP) && same(h, was[1], LOOP_STEP)) return was;
+        if (was != null || g < 0.999f || h < 0.999f) update(sound, gain, highs);
+        return new float[]{g, h};
     }
 
     /** Each tick for playing sound: new filter parameters (engine flies away, hides behind hill). */
@@ -458,7 +469,7 @@ public final class SoundFilters {
                 });
                 continue;
             }
-            if (!sound.isLooping()) continue;
+            // one-shots too: the ear closes and opens within seconds, a long one would stay as it started
             float g = BOTH.gain(sound), h = Math.max(HEARING_FLOOR, BOTH.highs(sound));
             boolean on = g < 0.999f || h < 0.999f;
             float[] was = LOOPS.get(sound);

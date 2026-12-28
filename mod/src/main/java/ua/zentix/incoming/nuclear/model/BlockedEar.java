@@ -28,9 +28,39 @@ public final class BlockedEar {
     /** Below this share of the whole nothing is left to hear. */
     private static final double GONE = 0.01;
 
-    /** The last blast's share, seconds since it, and how far the ear is closed now (0..1). */
-    private double share, since;
-    private double low, high;
+    /** Lows and highs, each led by the blast that keeps it closed deepest. */
+    private final Band low = new Band(LOW_S), high = new Band(HIGH_S);
+
+    /** One end of the hearing: its blast's share, seconds since it, how far it is closed now (0..1). */
+    private static final class Band {
+        final double fall;
+        double share, since, level;
+
+        Band(double fall) {
+            this.fall = fall;
+        }
+
+        double target() {
+            return share <= 0 ? 0 : share * left(since, share, fall);
+        }
+
+        void blast(double s) {
+            if (s <= 0 || s < target()) return;
+            share = s;
+            since = 0;
+        }
+
+        void step(double seconds) {
+            if (share <= 0) return;
+            since += seconds;
+            level += (1 - Math.exp(-seconds / CLOSE_S)) * (target() - level);
+            if (since > HOLD_S && level < GONE) clear();
+        }
+
+        void clear() {
+            share = since = level = 0;
+        }
+    }
 
     /** Share of the whole blocked ear for a blast whose own threshold shift is {@code shift} dB. */
     public static double share(double shift) {
@@ -42,21 +72,16 @@ public final class BlockedEar {
         return most * (1 - Math.exp(-Math.max(0, loss) / most));
     }
 
-    /** A blast of share {@code s} reached the ear: it closes anew unless it is closed deeper already. */
+    /** A blast of share {@code s} reached the ear: lows and highs close anew unless closed deeper already. */
     public void blast(double s) {
-        if (s <= 0 || s < share * left(since, share, LOW_S)) return;
-        share = s;
-        since = 0;
+        low.blast(s);
+        high.blast(s);
     }
 
     /** {@code seconds} passed. */
     public void step(double seconds) {
-        if (share <= 0) return;
-        since += seconds;
-        double k = 1 - Math.exp(-seconds / CLOSE_S);
-        low += k * (share * left(since, share, LOW_S) - low);
-        high += k * (share * left(since, share, HIGH_S) - high);
-        if (since > HOLD_S && Math.max(low, high) < GONE) clear();
+        low.step(seconds);
+        high.step(seconds);
     }
 
     /** How much of its depth a blocked ear of share {@code s} still keeps after {@code t} seconds. */
@@ -71,20 +96,21 @@ public final class BlockedEar {
 
     /** Loss of lows, dB, over a lasting loss of {@code lasting} dB (already {@link #mild}). */
     public double lowLoss(double lasting) {
-        return lasting + Math.max(0, LOW_DB - lasting) * low;
+        return lasting + Math.max(0, LOW_DB - lasting) * low.level;
     }
 
     /** Depth of the high shelf, dB, over a lasting one of {@code lasting} dB. */
     public double shelf(double lasting) {
-        return lasting + Math.max(0, SHELF_DB - lasting) * high;
+        return lasting + Math.max(0, SHELF_DB - lasting) * high.level;
     }
 
     /** Whether the ear is still closed by a blast. */
     public boolean closed() {
-        return share > 0;
+        return low.share > 0 || high.share > 0;
     }
 
     public void clear() {
-        share = since = low = high = 0;
+        low.clear();
+        high.clear();
     }
 }

@@ -306,10 +306,10 @@ public final class Deafness {
         return b == null ? highs : own(b.highs, highs, 1, b.at);
     }
 
-    /** The wave's own sound: hearing before it, then closing with the ear by {@code share} of the decibels lost since. */
+    /** The wave's own sound: hearing before it, then closing (or opening) with the ear, by {@code share} of the decibels lost since. */
     private static float own(float before, float now, double share, int at) {
         double w = Math.max(0, Math.min(1, ((ticks - at) / 20.0 - OWN_CLEAR) / OWN_CLOSE));
-        return now >= before || w <= 0 ? before : (float) (before * Math.pow(now / before, share * w));
+        return now >= before ? now : w <= 0 ? before : (float) (before * Math.pow(now / before, share * w));
     }
 
     /** Current world-sound volume — including own OpenAL sources ({@link ua.zentix.scene.sound.OwnSources}). */

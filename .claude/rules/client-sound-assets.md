@@ -70,7 +70,8 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
   take in that section; a new take must pass `SoundAssetsTest` (`bomb.drill` measured −14.3 LUFS circular in a fresh
   take against −13.5 ± 0.5).
 - Without Freesound (cloud): `uv run tools/build_sounds.py --alone <sections>` builds only those sections, keeping other
-  `sounds.json` events and credits; sections using recordings cannot be built this way.
+  `sounds.json` events and credits; a section
+  may use recordings already in SOUND-CREDITS.md (previews download without a login).
 
 ## Measuring takes
 - Minecraft → OpenAL Soft → the WAV plays a mono file into stereo ~4 dB below file loudness, for every sound:

@@ -143,7 +143,7 @@ hear what the wave actually broke around you: windows shattering and debris fall
 after the wave got there. An open field with nothing to break stays quiet after the crack. Closer in, where the wave hurts your ears
 (from about 0.75 psi, a few kilometres from a 15 kt burst), your ears block as if water got into them, and closer still they ring. Most of your
 hearing comes back in about half a minute; a slight dullness goes within a game day, or takes game days if you were close
-and weeks if you survived right next to the burst; sleep counts. The ringing is gone within half a minute. From 5 psi the wave can tear your eardrums: then the slight
+and weeks if you survived right next to the burst; sleep counts. The ringing is gone in about half a minute. From 5 psi the wave can tear your eardrums: then the slight
 dullness stays for game weeks. Dying or leaving the world brings your hearing back. Then the blast echoes back from the hills,
 forests and towns around you: every slope that faces both the burst and you sends it back, later the farther it is. Animals around
 the burst go quiet for a few minutes. Indoors the echoes are as muffled as the blast itself. Mobs run away from the

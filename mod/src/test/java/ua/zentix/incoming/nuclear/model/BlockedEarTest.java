@@ -68,6 +68,12 @@ class BlockedEarTest {
             b.step(0.05);
         }
         assertEquals(a.shelf(0), b.shelf(0), 0);
+        // late, when the lows are half back but the highs are not: the highs stay closed
+        BlockedEar late = after(1, 9.2);
+        double closed = late.shelf(0);
+        late.blast(0.44);
+        for (int i = 0; i < 20; i++) late.step(0.05);
+        assertTrue(late.shelf(0) > closed - 5, closed + " " + late.shelf(0));
         BlockedEar c = after(0.3, 3);
         double was = c.shelf(0);
         c.blast(1);

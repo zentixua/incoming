@@ -48,6 +48,7 @@ class RingingTest {
             double shift = HearingModel.shift(HearingModel.blastExposureAt(c[0], c[1]));
             double peak = db(HearingModel.ringPlayed(shift)), seconds = audibleSeconds(shift);
             System.out.printf(Locale.ROOT, "RINGING %.1f kg at %.0f m: shift %.1f dB, ring %.1f dB re game, audible %.1f s%n", c[0], c[1], shift, peak, seconds);
+            assertTrue(HearingModel.rings(shift) && HearingModel.ringingAfter(shift, 3) > 0, "rings");
             assertTrue(peak <= -20 + 1e-9, "ring never louder than 20 dB under game sound");
             assertTrue(seconds > 0 && seconds <= 40, "rings, and only for seconds to tens of seconds: " + seconds);
         }
