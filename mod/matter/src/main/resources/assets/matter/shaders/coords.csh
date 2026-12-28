@@ -81,15 +81,15 @@ float widthAt(int b, vec3 p) { return texelFetch(Q1, nodeTexel(b, clamp(ivec3(fl
 // On their way to half floats, not left to the driver: one that cuts the rest off (llvmpipe) took a cloud's lumps in wide cells away in a minute and a half and held them back, for a step
 // changes w there by less than a half float tells apart. w is rounded by chance, right in the mean; places to the nearest: by chance, lumps would tremble.
 vec4 kept(vec4 x, ivec3 t) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return vec4(floor(x.xyz / e.xyz + .5) * e.xyz, unrounded(x, t).w); }
-// presentation: a cloud that rises draws out the gas it drags after itself, from the ground to its own foot, and lumps that lay in it are long strands: on film of Fizeau at 13 to 23 s the stem is smooth and stranded under a cap
-// of round clubs. The flow of a phase's own life draws it out by half only, so a phase begins as drawn as the gas is: DRAWN of the height is taken out of its coordinate, from the ground up to under the cloud, where the gas turns
-// over and stays round. By the cloud's way, not by the flow at each place: a sum of that jumps from cell to cell and laid folds across the stem. x: what is taken out, m; y: which share of the height, there. It ends far from the
+// presentation: a cloud that rises draws out the gas it drags after itself, from the ground to well under it, and lumps that lay in it are long strands: on film of Fizeau at 13 to 23 s the stem is smooth and stranded under a cap
+// of round clubs. The flow of a phase's own life draws it out by half only, so a phase begins as drawn as the gas is: DRAWN of the height is taken out of its coordinate, from the ground up to a good way under the cloud: the
+// gas that turns over and hangs under it as a collar is round. By the cloud's way, not by the flow at each place: a sum of that jumps from cell to cell and laid folds across the stem. x: what is taken out, m; y: which share of the height, there. It ends far from the
 // axis, the farther the higher: more is taken out up there, and where it ended close by the lumps of the cap were combed. Only once the fire is out (SMALLS).
-const float DRAWN = .75;
+const float DRAWN = .62;
 vec2 drawn(vec3 x) {
     vec2 most = vec2(0);
     for (int i = 0; i < 4 && ROLL[2 * i].w > 0.; i++) {
-        vec4 at = ROLL[2 * i]; float high = max(ROLL[2 * i + 1].w, 1.), over = .35 * high, foot = at.y - 1.25 * high - LOW, y = x.y - LOW; if (SMALLS[i] <= 0. || foot <= over) continue;
+        vec4 at = ROLL[2 * i]; float high = max(ROLL[2 * i + 1].w, 1.), over = .35 * high, foot = at.y - 1.9 * high - LOW, y = x.y - LOW; if (SMALLS[i] <= 0. || foot <= over) continue;
         float far = mix(.4, 2., clamp(y / foot, 0., 1.)) * at.w, s = (foot - y) / over;
         vec2 own = SMALLS[i] * DRAWN * (1. - smoothstep(far, 2. * far, length(x.xz - at.xz))) * vec2(over * (s > 20. ? s : log(1. + exp(max(s, -20.)))) - foot, 1. / (1. + exp(clamp(-s, -20., 20.)))); if (own.x < most.x) most = own;
     }
