@@ -163,6 +163,7 @@ public final class NukeFlash {
         }
         // Resample even a flash first received in shelter: leaving cover during its pulse can expose the camera.
         if (mc.level != null) lightUpWorld(mc.level, cover(partial));
+        NukeMoment.frame(partial);
     }
 
     /** Field dazzle from pulse {@code q} cal/cm² at the eye; keep existing dazzle that ends later. */

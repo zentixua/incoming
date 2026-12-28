@@ -1,0 +1,181 @@
+package ua.zentix.incoming.client.nuclear.moment;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.function.ToDoubleFunction;
+import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.Atmosphere.Length;
+import ua.zentix.incoming.nuclear.model.MushroomModel;
+
+/** The scene of a flash: every phase in its order, nothing jumps, the wave always wins. */
+class SceneClockTest {
+    private static final SceneClock.Devices CINEMA = new SceneClock.Devices(Length.LONG, Length.LONG, true, true), LIFE = new SceneClock.Devices(Length.SHORT, Length.SHORT, false, false);
+    private static final double[] WAVES = {1, 4, 12, 30, 90}, YIELDS = {1, 15, 100, 1000};
+    private static final List<ToDoubleFunction<Weights>> EACH = List.of(Weights::power, Weights::eyesShut, Weights::armUp, Weights::cutOff, Weights::roar, Weights::hush);
+
+    private static double roll(double kt) { return MushroomModel.rollUpSeconds(kt, true); }
+
+    private static Weights at(double t, double wave, double kt, double strength, SceneClock.Devices on) {
+        return SceneClock.at(List.of(new SceneClock.Flash(t, wave, roll(kt), strength)), on);
+    }
+
+    /** The first moment the weight is over {@code level}, and the last; NaN: never. */
+    private static double[] span(ToDoubleFunction<Weights> of, double level, double wave, double kt, SceneClock.Devices on) {
+        double from = Double.NaN, to = Double.NaN;
+        for (double t = 0; t <= wave + 5; t += .01) if (of.applyAsDouble(at(t, wave, kt, 1, on)) > level) { if (Double.isNaN(from)) from = t; to = t; }
+        return new double[]{from, to};
+    }
+
+    private static double top(ToDoubleFunction<Weights> of, double wave, double kt, SceneClock.Devices on) {
+        double most = 0;
+        for (double t = 0; t <= wave; t += .01) most = Math.max(most, of.applyAsDouble(at(t, wave, kt, 1, on)));
+        return most;
+    }
+
+    @Test
+    void boundedAndNeverJumps() {
+        for (var on : List.of(CINEMA, LIFE)) for (double wave : WAVES) for (double kt : YIELDS) for (double strength : new double[]{.1, .4, 1}) {
+            Weights last = at(0, wave, kt, strength, on);
+            for (int i = 1; i <= (wave + 2) * 1000; i++) {
+                Weights w = at(i / 1000.0, wave, kt, strength, on);
+                for (var of : EACH.subList(1, EACH.size())) {
+                    double v = of.applyAsDouble(w);
+                    assertTrue(v >= 0 && v <= 1, wave + " s " + kt + " kt: " + w);
+                    assertTrue(Math.abs(v - of.applyAsDouble(last)) <= .025, "a jump at " + i / 1000.0 + " s, wave " + wave + " s, " + kt + " kt: " + last + " " + w);
+                }
+                last = w;
+            }
+        }
+    }
+
+    /** The wave's foretelling moves with the player: a hundredth of a second of it never switches a weight, not even when the wave is a blink away. */
+    @Test
+    void smoothInTheWaveToo() {
+        for (var on : List.of(CINEMA, LIFE)) for (double t = 0; t < 40; t += .25) for (double wave = 1; wave < 60; wave += .01) {
+            Weights a = at(t, wave, 15, 1, on), b = at(t, wave + .01, 15, 1, on);
+            for (var of : EACH) assertEquals(of.applyAsDouble(a), of.applyAsDouble(b), .25, t + " s, wave " + wave);
+        }
+    }
+
+    @Test
+    void theAuthorsScene() {
+        double r = at(2, 15, 15, 1, CINEMA).reveal();
+        assertTrue(r >= 4 && r <= 5, "reveal " + r);
+        assertTrue(at(.5, 15, 15, 1, CINEMA).eyesShut() > .95);
+        assertTrue(at(.5, 15, 15, 1, CINEMA).cutOff() > .95);
+        assertEquals(.5, at(3, 15, 15, 1, CINEMA).eyesShut(), .05);
+        assertTrue(at(3, 15, 15, 1, CINEMA).armUp() > .95);
+        // the ear is led to the ball: silent a second before the first sight, most of the roar at it, all of it half a second on, when the arm is all but down
+        assertEquals(0, at(r - 1, 15, 15, 1, CINEMA).roar(), 1e-9);
+        assertTrue(at(r, 15, 15, 1, CINEMA).roar() > .7 && at(r, 15, 15, 1, CINEMA).cutOff() < .3);
+        assertTrue(at(r, 15, 15, 1, CINEMA).armUp() > .85 && at(r + .5, 15, 15, 1, CINEMA).armUp() < .15);
+        assertTrue(at(r + .5, 15, 15, 1, CINEMA).roar() > .95);
+        for (double kt : new double[]{15, 100, 1000}) assertTrue(at(2, 40, kt, 1, CINEMA).reveal() + .65 < .38 * roll(kt), kt + " kt: the ball is whole when the view is free");
+        assertTrue(at(13.5, 15, 15, 1, CINEMA).hush() > .95);
+        assertTrue(at(13.5, 15, 15, 1, CINEMA).roar() < .02);
+        // life: a reflex, the ball almost at once, no device of film
+        assertTrue(at(.2, 15, 15, 1, LIFE).eyesShut() > .95);
+        assertEquals(0, at(.6, 15, 15, 1, LIFE).eyesShut(), 1e-9);
+        assertTrue(at(1, 15, 15, 1, LIFE).reveal() <= 1);
+        for (double t = 0; t < 16; t += .1) { Weights w = at(t, 15, 15, 1, LIFE); assertEquals(0, w.cutOff() + w.roar() + w.hush(), 1e-12); }
+    }
+
+    /** Hit, dark, reveal, roar, hush, wave, at every yield; the arm sinks, hearing returns and the roar rises from one instant. */
+    @Test
+    void phasesInTheirOrder() {
+        for (double kt : YIELDS) for (double wave : new double[]{4, 12, 30, 90}) {
+            String here = kt + " kt, wave " + wave + " s"; double r = at(1, wave, kt, 1, CINEMA).reveal();
+            assertTrue(r <= .4 * wave + 1e-9 && r < .8 * roll(kt), here + ": revealed at " + r + " s, the ball gone by " + .8 * roll(kt));
+            Weights before = at(r - 1, wave, kt, 1, CINEMA), at = at(r, wave, kt, 1, CINEMA), after = at(r + .3, wave, kt, 1, CINEMA);
+            assertTrue(after.armUp() < at.armUp() && after.cutOff() < at.cutOff() && at.cutOff() < .5 * Math.max(before.cutOff(), .1) && at.roar() > 0, here);
+            assertEquals(0, before.roar(), 1e-9, here);
+            double[] roar = span(Weights::roar, .05, wave, kt, CINEMA), hush = span(Weights::hush, .05, wave, kt, CINEMA);
+            assertTrue(span(Weights::eyesShut, .05, wave, kt, CINEMA)[0] < roar[0] && roar[0] < r && roar[1] > r, here);
+            if (!Double.isNaN(hush[0])) assertTrue(roar[1] < hush[0] + 1 && hush[1] < wave, here);
+        }
+    }
+
+    /** At the wave nothing is left that could muffle it or hide it, however near. */
+    @Test
+    void theWaveAlwaysWins() {
+        for (var on : List.of(CINEMA, LIFE)) for (double kt : YIELDS) for (double wave = .02; wave < 90; wave += .13) for (double t = wave; t < wave + 3; t += .5)
+            assertTrue(at(t, wave, kt, 1, on).quiet(), kt + " kt, wave " + wave + " s, at " + t + ": " + at(t, wave, kt, 1, on));
+    }
+
+    /** Near, the hush goes first, then the roar, then the arm; the lids stay. */
+    @Test
+    void nearPhasesDropOutInOrder() {
+        assertTrue(top(Weights::eyesShut, 1, 15, CINEMA) > .8);
+        assertTrue(top(Weights::armUp, 1, 15, CINEMA) < .1);
+        assertEquals(0, top(Weights::roar, 1, 15, CINEMA) + top(Weights::hush, 1, 15, CINEMA), 1e-9);
+        assertTrue(top(Weights::hush, 4, 15, CINEMA) < top(Weights::roar, 4, 15, CINEMA));
+        assertTrue(top(Weights::roar, 4, 15, CINEMA) < top(Weights::armUp, 4, 15, CINEMA));
+        assertTrue(top(Weights::roar, 12, 15, CINEMA) > .95 && top(Weights::hush, 12, 15, CINEMA) > .95);
+    }
+
+    /** However late the wave, the roar is over within half a minute, and the hush keeps to the last seconds. */
+    @Test
+    void farNothingDrags() {
+        assertTrue(span(Weights::roar, .05, 90, 15, CINEMA)[1] < 30);
+        assertTrue(span(Weights::hush, .05, 90, 15, CINEMA)[0] > 85);
+        assertTrue(span(Weights::cutOff, .05, 90, 1000, CINEMA)[1] < 9);
+    }
+
+    @Test
+    void noLightNoScene() {
+        assertTrue(at(1, 15, 15, 0, CINEMA).quiet());
+        assertTrue(at(1, 15, 15, .04, CINEMA).quiet());
+        assertTrue(SceneClock.at(List.of(), CINEMA) == Weights.QUIET);
+    }
+
+    /** A second flash after a minute is weaker and shorter, after a quiet time whole again; one that never reached the eye taught it nothing. */
+    @Test
+    void repeats() {
+        Weights first = at(.5, 15, 15, 1, CINEMA), soon = after(60, 1), later = after(400, 1), unseen = after(60, 0), midway = after(240, 1);
+        assertTrue(soon.eyesShut() < .5 * first.eyesShut() && soon.eyesShut() > .2);
+        assertTrue(soon.reveal() < first.reveal());
+        assertEquals(first, later);
+        assertEquals(first, unseen);
+        assertTrue(midway.eyesShut() > soon.eyesShut() && midway.eyesShut() < first.eyesShut());
+    }
+
+    /** One seen before a respawn has no wave for this body any more: it makes the next weaker and nothing else, alone nothing at all. */
+    @Test
+    void rememberedWithoutAWave() {
+        var old = new SceneClock.Flash(60.5, Double.NEGATIVE_INFINITY, roll(15), 1);
+        assertEquals(after(60, 1), SceneClock.at(List.of(old, new SceneClock.Flash(.5, 15, roll(15), 1)), CINEMA));
+        assertTrue(SceneClock.at(List.of(old), CINEMA) == Weights.QUIET);
+    }
+
+    private static Weights after(double quiet, double strength) {
+        return SceneClock.at(List.of(new SceneClock.Flash(.5 + quiet, 20, roll(15), strength), new SceneClock.Flash(.5, 15, roll(15), 1)), CINEMA);
+    }
+
+    /** A salvo is one row: at once it is the row of one, a moment apart the scene does not start again, and the first wave ends it. */
+    @Test
+    void severalAtOnceAreOneRow() {
+        for (double t = 0; t < 16; t += .05) {
+            var f = new SceneClock.Flash(t, 15, roll(15), 1);
+            assertEquals(at(t, 15, 15, 1, CINEMA), SceneClock.at(List.of(f, new SceneClock.Flash(t, 15, roll(15), 1), new SceneClock.Flash(t, 15, roll(15), 1)), CINEMA));
+            if (t < 2) continue;
+            Weights two = SceneClock.at(List.of(f, new SceneClock.Flash(t - 2, 20, roll(15), 1)), CINEMA), one = at(t, 15, 15, 1, CINEMA);
+            assertEquals(one.roar(), two.roar(), 1e-9);
+            assertEquals(one.cutOff(), two.cutOff(), 1e-9);
+            assertEquals(one.hush(), two.hush(), 1e-9);
+            assertEquals(one.reveal(), two.reveal(), 1e-9);
+            if (t > 9) { Weights near = SceneClock.at(List.of(f, new SceneClock.Flash(t - 2, 7, roll(15), 1)), CINEMA); assertTrue(near.quiet(), t + ": " + near); }
+        }
+    }
+
+    @Test
+    void theWatchedWeightsGoAsFastAsTheyMay() {
+        Weights on = new Weights(1, 1, 1, 1, 1, 1, 4);
+        assertEquals(.1, on.near(Weights.QUIET, .1).eyesShut(), 1e-12);
+        assertEquals(on, on.near(Weights.QUIET, 1));
+        assertTrue(Weights.QUIET.near(on, 2).quiet());
+        assertEquals(0, on.bodiless().eyesShut() + on.bodiless().armUp(), 0);
+        assertEquals(1, on.bodiless().roar(), 0);
+    }
+}

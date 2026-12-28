@@ -1,0 +1,179 @@
+package ua.zentix.incoming.client.nuclear;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
+import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.TickTime;
+import ua.zentix.incoming.client.nuclear.moment.Moment;
+import ua.zentix.incoming.client.nuclear.moment.SceneClock;
+import ua.zentix.incoming.client.nuclear.moment.Weights;
+import ua.zentix.incoming.client.render.ScreenProjection;
+import ua.zentix.incoming.client.replay.Replay;
+import ua.zentix.incoming.nuclear.model.FlashLight;
+import ua.zentix.incoming.nuclear.model.MushroomModel;
+
+/**
+ * The one moment every effect of a nuclear flash reads: what the camera has of each live detonation ({@link Moment}) and what the scene asks now ({@link Weights}, by
+ * {@link SceneClock} and the player's {@code atmosphere}). Taken once a frame from the light already sampled for it ({@link NukeLight#camera}); a reader in a tick has the last
+ * frame's. Without a nuke it is empty and costs a look at an empty list.
+ * <p>
+ * In a replay a detonation sought is as good as one played: the scene is a function of its age. In the world one that came with entry, respawn or a portal is no flash.
+ */
+public final class NukeMoment {
+    /** What a detonation keeps of its light at this eye; a seek hands it on. */
+    static final class Felt {
+        double strength, met = Double.NaN;
+        /** Its light has been taken once. */
+        private boolean taken;
+        /** Of this frame, for the clock. */
+        private double age, wave, roll;
+    }
+
+    /** The weights move no faster than this, 1/s: faster than anything in the clock itself, so it holds only a cut of the camera or a step out of cover. */
+    private static final double QUICKEST = 25;
+    /** A camera that moved further than this in a frame, blocks, was put there. */
+    private static final double CUT = 64;
+    /** After the wave the scene is over, s. */
+    private static final double AFTER = 1;
+
+    private static List<Moment> all = List.of();
+    private static Weights weights = Weights.QUIET;
+    private static double last = Double.NaN;
+    @Nullable
+    private static Entity eye;
+    private static Vec3 stood = Vec3.ZERO;
+
+    private NukeMoment() {}
+
+    /** The live detonations whose wave this camera still waits for or has just met, the oldest first. */
+    public static List<Moment> all() { return all; }
+
+    /** Of {@link #all} the one that took the eye most: the ball the arm hides, the place the roar comes from; null: none. */
+    @Nullable
+    public static Moment lead() {
+        Moment best = null;
+        for (int i = 0; i < all.size(); i++) if (best == null || all.get(i).felt() > best.felt()) best = all.get(i);
+        return best;
+    }
+
+    /** What the scene asks now; {@link Weights#QUIET} when there is none. */
+    public static Weights weights() { return weights; }
+
+    static void reset() {
+        all = List.of();
+        weights = Weights.QUIET;
+        last = Double.NaN;
+        eye = null;
+    }
+
+    /** The main view's frame, its light sampled. */
+    static void frame(float partial) {
+        List<ClientNuclear.Active> known = ClientNuclear.detonations();
+        if (known.isEmpty()) {
+            if (eye != null || weights != Weights.QUIET) reset();
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        Camera camera = mc.gameRenderer.getMainCamera();
+        Vec3 at = camera.getPosition();
+        LocalPlayer p = mc.player;
+        Entity through = mc.getCameraEntity();
+        boolean cut = eye != null && (through != eye || at.distanceToSqr(stood) > CUT * CUT), replay = Replay.active();
+        eye = through;
+        stood = at;
+        boolean own = p != null && through == p, asleep = own && p.isSleeping();
+
+        List<Moment> now = null;
+        for (ClientNuclear.Active a : known) {
+            if (!a.live && !replay && a.felt.strength <= 0) continue;
+            double age = a.ticks(partial) / 20;
+            double roll = MushroomModel.rollUpSeconds(a.d.yieldKt(), a.d.surface()) * a.d.scale();
+            boolean shown = a.live || replay;
+            double wave = Double.NEGATIVE_INFINITY;
+            if (shown) {
+                wave = a.d.arrivalTicks(at.distanceTo(a.d.burst())) / 20;
+                boolean met = a.sounds.heard();
+                if (!met) a.felt.met = Double.NaN;
+                else if (Double.isNaN(a.felt.met)) a.felt.met = age;
+                // the judge of the meeting is FrontMeeting; the law only foretells it
+                if (met) wave = Math.min(wave, a.felt.met);
+                boolean scene = age < wave + AFTER;
+                if (scene || replay && !a.felt.taken) {
+                    Moment m = moment(a, camera, at, partial, age, wave, met, asleep);
+                    // the ball blinds while it is whole, and no more once it is gone
+                    double lit = m.strength() * (1 - smooth(.35 * roll, .8 * roll, age));
+                    // a replay opened or sought behind the flash: as if this eye had stood here since it
+                    if (replay && !a.live && !a.felt.taken) a.felt.strength = m.strength();
+                    else if (cut && age < .8 * roll) a.felt.strength = lit;
+                    else a.felt.strength = Math.max(a.felt.strength, lit);
+                    a.felt.taken = true;
+                    if (scene && now == null) now = new ArrayList<>();
+                    if (scene) now.add(new Moment(m.id(), age, m.strength(), a.felt.strength, m.seen(), m.ball(), m.distance(), m.right(), m.up(), m.x(), m.y(), m.untilWave(), met));
+                }
+            }
+            a.felt.age = age;
+            a.felt.wave = wave;
+            a.felt.roll = roll;
+        }
+        all = now == null ? List.of() : now;
+        double time = TickTime.at(ClientNuclear.ticked(), partial) / 20;
+        double most = Double.isNaN(last) ? 1 : Math.max(0, time - last) * QUICKEST;
+        last = time;
+        Weights to = Weights.QUIET;
+        if (now != null) {
+            List<SceneClock.Flash> flashes = new ArrayList<>();
+            for (ClientNuclear.Active a : known) if (a.felt.strength > 0) flashes.add(new SceneClock.Flash(a.felt.age, a.felt.wave, a.felt.roll, a.felt.strength));
+            IncomingConfig.Client c = IncomingConfig.CLIENT;
+            to = SceneClock.at(flashes, new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get()));
+            if (!own || asleep || p.isSpectator() || p.isDeadOrDying()) to = to.bodiless();
+        }
+        if (to == Weights.QUIET && weights == Weights.QUIET) return;
+        Weights next = to.near(weights, most);
+        weights = to == Weights.QUIET && next.quiet() ? Weights.QUIET : next;
+    }
+
+    private static final double[] CENTRE = new double[3];
+
+    private static Moment moment(ClientNuclear.Active a, Camera camera, Vec3 at, float partial, double age, double wave, boolean met, boolean asleep) {
+        FlashLight.Eye light = NukeLight.camera(a);
+        MushroomModel.Shape shape = NukeBall.shape(a, partial);
+        Vec3 ball = a.d.burst();
+        if (shape != null) {
+            NukeBall.centre(a, shape, CENTRE);
+            ball = new Vec3(CENTRE[0], CENTRE[1], CENTRE[2]);
+        }
+        Vec3 to = ball.subtract(at);
+        double distance = Math.max(to.length(), 1e-6);
+        // the camera's own vectors: read, never changed
+        Vector3f look = camera.getLookVector(), left = camera.getLeftVector(), over = camera.getUpVector();
+        double depth = to.x * look.x + to.y * look.y + to.z * look.z, right = -(to.x * left.x + to.y * left.y + to.z * left.z);
+        double up = to.x * over.x + to.y * over.y + to.z * over.z;
+        double angle = Math.toDegrees(Math.acos(Math.clamp(depth / distance, -1, 1)));
+        double strength = asleep ? 0 : light.strength() * NukeFlash.gaze(angle, light.seen());
+        boolean front = depth > 1e-3 * distance;
+        return new Moment(a.d.id(), age, strength, 0, light.seen(), ball, distance, Math.toDegrees(Math.atan2(right, depth)), Math.toDegrees(Math.asin(Math.clamp(up / distance, -1, 1))),
+                front ? .5 + right / depth * ScreenProjection.horizontalScale() : Double.NaN, front ? .5 - up / depth * ScreenProjection.verticalScale() : Double.NaN,
+                wave - age, met);
+    }
+
+    private static double smooth(double a, double b, double x) { return MushroomModel.smooth(a, b, x); }
+
+    /** The columns of {@link #describe}. */
+    public static final String COLUMNS = "age,until_wave,met,strength,felt,power,eyes_shut,arm_up,cut_off,roar,hush,reveal";
+
+    /** Diagnostics: the lead and the weights as one line of a table, seconds; empty without a scene. */
+    public static String describe() {
+        Moment m = lead();
+        if (m == null) return "";
+        Weights w = weights;
+        return String.format(java.util.Locale.ROOT, "%.3f,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f", m.age(), m.untilWave(), m.met() ? 1 : 0, m.strength(), m.felt(),
+                w.power(), w.eyesShut(), w.armUp(), w.cutOff(), w.roar(), w.hush(), w.reveal());
+    }
+}

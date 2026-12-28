@@ -1,0 +1,125 @@
+package ua.zentix.incoming.client.nuclear.moment;
+
+import java.util.List;
+import ua.zentix.incoming.Atmosphere.Length;
+
+/**
+ * The one clock of a flash's scene, a pure function (no Minecraft, no state): hit, dark, reveal, roar, hush, wave. Every effect of the scene takes its {@link Weights} from here,
+ * so that they act together. Times are real seconds of the shown age, for a body and an ear do not scale with the map.
+ * <p>
+ * The numbers are presentation, set for 15 kt with the wave at 15 s. A nearer wave presses the phases together, then drops them, the last first: hush, roar, deafness, arm; the
+ * lids stay longest. Everything is over just before the wave, which is the strongest event of the scene.
+ */
+public final class SceneClock {
+    /** Reveal as a share of the time the ball takes to roll up ({@code MushroomModel.rollUpSeconds}), 4.1 s at 15 kt: the ball is whole to about .37 of it, so the arm has let it free while it still is, and gone by .8. */
+    static final double REVEAL = .32;
+    /** No later than this however great the yield, s: nobody hides for longer. */
+    static final double REVEAL_MOST = 7;
+    /** Reveal of a reflex alone, s. */
+    static final double REFLEX = 1;
+    /** Reveal no later than this share of the way to the wave. */
+    static final double REVEAL_BY_WAVE = .4;
+    /** The hush, s, and its largest share of the way to the wave. */
+    static final double HUSH = 3, HUSH_SHARE = .25;
+    /** Hearing and the roar run ahead of the first sight, s, and the roar is whole so soon after it: the ear is led to the ball, and both are there at once. */
+    static final double LEAD = .9, WHOLE_AFTER = .4;
+    /** The arm and the lids free the view from just before the first sight, s, for so long after it. */
+    static final double FREES = .15, FREE = .65;
+    /** The roar is over this long after it was whole however late the wave, s. */
+    static final double ROAR = 20;
+    /** Light at the eye ({@code strength}) from which a person reacts at all, and from which wholly. */
+    static final double FELT = .05, WHOLE = .6;
+    /** What is left of a flash that is wholly expected. */
+    static final double EXPECTED = .35;
+    /** A flash is wholly expected for this long after another, s, and new again after this long. */
+    static final double REMEMBERED = 120, FORGOTTEN = 360;
+    /** Flashes this close, s, are one event; from the second number on each is its own. */
+    static final double ONE = 4, APART = 8;
+
+    private SceneClock() {}
+
+    /**
+     * One flash as this person has it.
+     *
+     * @param age      s since the flash
+     * @param wave     s from the flash to the front at this camera, the wave met included; infinite: its scene is over for this body, and only what it taught counts
+     * @param rollUp   s the ball takes to roll up, on the map's scale
+     * @param strength 0..1, the strongest its light has met this eye
+     */
+    public record Flash(double age, double wave, double rollUp, double strength) {}
+
+    /** The switches as the present preset has them. */
+    public record Devices(Length eyes, Length hand, boolean deafness, boolean roar) {
+        /** Something waits for the late reveal. */
+        boolean film() { return eyes == Length.LONG || hand == Length.LONG || deafness || roar; }
+    }
+
+    /** The scene now: one row, however many flashes there are. */
+    public static Weights at(List<Flash> flashes, Devices on) {
+        double power = 0, eyes = 0, arm = 0, cut = 0, roar = 0, hush = 0, reveal = Double.NaN;
+        for (Flash f : flashes) {
+            // one without a wave to come (seen before a respawn) is only remembered
+            if (f.age < 0 || f.strength <= 0 || Double.isInfinite(f.wave)) continue;
+            double wave = f.wave, expected = 0, joined = 0;
+            for (Flash g : flashes) {
+                double gap = g.age - f.age; if (g == f) continue;
+                // of a salvo the first wave ends the scene of all
+                if (Math.abs(gap) < APART && g.strength >= .5 * f.strength && g.wave - gap > 0) wave = Math.min(wave, g.wave - gap);
+                if (gap <= 0) continue;
+                expected = Math.max(expected, g.strength * (1 - smooth(REMEMBERED, FORGOTTEN, gap)));
+                joined = Math.max(joined, Math.min(1, g.strength / f.strength) * (1 - smooth(ONE, APART, gap)));
+            }
+            double fresh = 1 - (1 - EXPECTED) * Math.min(1, expected);
+            Weights w = one(f.age, wave, f.rollUp, fresh * smooth(FELT, WHOLE, f.strength), fresh, on);
+            // a later flash of the same salvo shuts the eyes again, and starts nothing else anew
+            double own = 1 - joined;
+            if (Double.isNaN(reveal) || w.power() * own > power) reveal = w.reveal();
+            power = Math.max(power, w.power()); eyes = Math.max(eyes, w.eyesShut()); arm = Math.max(arm, w.armUp() * own);
+            cut = Math.max(cut, w.cutOff() * own); roar = Math.max(roar, w.roar() * own); hush = Math.max(hush, w.hush() * own);
+        }
+        return Double.isNaN(reveal) ? Weights.QUIET : new Weights(power, eyes, arm, cut, roar * (1 - hush), hush, reveal);
+    }
+
+    /** The instant of the reveal, s after the flash. {@code fresh}: 1 a flash out of the blue, less for an expected one. */
+    static double reveal(double wave, double rollUp, double fresh, Devices on) {
+        double shorter = .45 + .55 * fresh;
+        return Math.min(REVEAL_BY_WAVE * wave, shorter * (on.film() ? Math.min(REVEAL * rollUp, REVEAL_MOST) : REFLEX));
+    }
+
+    private static Weights one(double t, double wave, double rollUp, double power, double fresh, Devices on) {
+        double r = reveal(wave, rollUp, fresh, on);
+        // over just before the wave
+        double end = wave - Math.min(.15, .1 * wave), before = 1 - smooth(end - Math.min(.5, .25 * wave), end, t);
+        double sink = Math.min(1, .4 * (wave - r)), k = Math.min(1, r / 4), from = r - FREES * k, free = r + Math.min(FREE, .4 * (wave - r));
+
+        double shut = smooth(.03, .11, t), eyes = switch (on.eyes) {
+            case OFF -> 0;
+            case SHORT -> shut * (1 - smooth(.25, .5, t));
+            case LONG -> shut * (1 - .5 * smooth(Math.min(1, .6 * r), Math.min(1.6, r), t) - .5 * smooth(from, free, t));
+        } * smooth(.1, .6, wave);
+
+        double reflex = Math.min(r, REFLEX);
+        double arm = switch (on.hand) {
+            case OFF -> 0;
+            case SHORT -> 1 - smooth(reflex, reflex + sink, t);
+            case LONG -> 1 - smooth(from, free, t);
+        } * smooth(.12, .4, t) * smooth(.8, 2.5, wave);
+
+        double cut = on.deafness ? smooth(.03, .25, t) * (1 - smooth(r - LEAD * k, r + WHOLE_AFTER * k, t)) * smooth(1, 3, wave) : 0;
+
+        double roar = 0, hush = 0;
+        if (on.roar) {
+            double quiet = Math.min(HUSH, HUSH_SHARE * wave), over = wave - quiet;
+            double full = r + WHOLE_AFTER * k, gone = Math.min(over, full + ROAR);
+            roar = smooth(r - LEAD * k, full, t) * (1 - smooth(full + .25 * (gone - full), gone, t)) * smooth(2, 5, wave);
+            hush = smooth(over - .35 * quiet, over, t) * (1 - smooth(wave - .1, wave, t)) * smooth(2.5, 6, wave);
+        }
+        return new Weights(power * (1 - smooth(end, wave, t)), power * eyes * before, power * arm * before, power * cut * before, power * roar, power * hush, r);
+    }
+
+    /** 0 below {@code a}, 1 above {@code b}, smooth between. */
+    static double smooth(double a, double b, double x) {
+        double s = Math.clamp((x - a) / Math.max(b - a, 1e-9), 0, 1);
+        return s * s * (3 - 2 * s);
+    }
+}

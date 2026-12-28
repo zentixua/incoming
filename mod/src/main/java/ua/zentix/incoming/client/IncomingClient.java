@@ -128,6 +128,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(BossBars::onBar);
         NeoForge.EVENT_BUS.addListener(IncomingClient::hideLayers);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.hud.StyleHint::command);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
         NeoForge.EVENT_BUS.addListener(ClientNuclear::respawned);
         NeoForge.EVENT_BUS.addListener(ClientFlights::onJoin);
@@ -282,6 +283,7 @@ public final class IncomingClient {
         StrikesHud.tick();
         ClientNuclear.tick();
         BossBars.tick();
+        ua.zentix.incoming.client.hud.StyleHint.tick(mc);
     }
 
     /**

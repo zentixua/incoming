@@ -108,7 +108,7 @@ public final class FirstUseHints {
     }
 
     /** Records {@code id} as shown; a failed write keeps it for this session (the config value is already set). */
-    private static void remember(String id) {
+    static void remember(String id) {
         List<String> shown = Ledger.claim(IncomingConfig.CLIENT.shownHints.get(), id);
         if (shown == null) return;
         IncomingConfig.CLIENT.shownHints.set(shown);

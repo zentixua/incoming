@@ -742,7 +742,7 @@ public final class Warheads {
         private void crushBodies(ServerLevel level) {
             double r = law.crush();
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(r), LivingEntity::isAlive)) {
-                if (e.position().distanceTo(pos) > r) continue;
+                if (e.position().distanceTo(pos) > r || !area.rules().blockDamage() && ua.zentix.base.api.Furnishing.is(e)) continue;
                 StrikeOwner.hurt(e, ModDamageTypes.source(level, ModDamageTypes.SHOCKWAVE, direct, StrikeOwner.online(level, owner)), Float.MAX_VALUE);
             }
         }
