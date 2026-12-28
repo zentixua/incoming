@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.incoming.client.nuclear.moment.SceneClock;
+
 /**
  * Who shields the eyes from a nuclear flash and how strongly, without Minecraft; when the arm is up says the scene's clock ({@code SceneClock}), how it moves the motion
  * capture ({@link EyeShieldTakes}). One law for the arm before the player's own eyes ({@link EyeShieldHand}) and for the body others see ({@link EyeShieldPose}). Everything is a
@@ -25,7 +27,14 @@ final class EyeShield {
     /** How much of the capture there is {@code t} s after the flash: it begins and ends with the actor's arms spread, so the first and the last of the way are blended with where the
      * arm really is. */
     static double captured(double t, double letGo) {
+        // no scene any more (its wave went by): the arm is down
+        if (Double.isNaN(letGo)) return 0;
         return smooth((t - 0.10) / 0.30) * (1 - smooth((t - letGo - 0.15) / 0.45));
+    }
+
+    /** Whether the movement that began {@code t} s ago is over, so that a new flash gets its own; {@code letGo} NaN: there is no scene any more. */
+    static boolean over(double t, double letGo) {
+        return !(t <= letGo + SceneClock.SINKS);
     }
 
     /**

@@ -116,7 +116,7 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   part. Entering cover does not erase an acquired afterimage.
 - **Your arm comes up by itself.** When a bright flash is in front of you, your character shuts the eyes and shields them with an arm: for about a
   second in the realistic style, until the fireball is revealed in the cinematic one; the players around you raise an arm too. It is your main arm with
-  whatever it holds, now and then the other one if its hand is empty, and it protects from nothing. An attack, a use, another item, a blow or an open screen takes it away at once.
+  whatever it holds, now and then, or while you draw a bow, eat or block, the other one if its hand is empty, and it protects from nothing. An attack, a use, another item, a blow or an open screen takes it away at once.
   The style or its own switches turn it off ([settings](settings.md)).
 - **Leave the fallout trail, or wait it out indoors.** Fallout lies on everything open to the sky and shines through
   roofs and walls: a block of stone or earth stops nearly all of it, a block of wood about 95%, glass almost nothing,

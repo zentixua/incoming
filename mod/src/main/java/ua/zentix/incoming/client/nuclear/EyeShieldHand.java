@@ -112,7 +112,7 @@ public final class EyeShieldHand {
         Vector3f tip = new Vector3f(TIP).mul(m, 1, 1).lerp(after.transform(at(c, EyeShieldTakes.TIP)), much);
         // y of the arm's box: from the elbow to the hand. The fist is turned so that a blade in it stands up in the picture, not along the look (presentation); its roll about
         // that is the actor's
-        Vector3f y = new Vector3f(tip).sub(elbow).normalize(), z = new Vector3f(-y.y, y.x, 0).mul(m).add(0, 0, 0.35f).fma(0.7f * much, r.roll());
+        Vector3f y = new Vector3f(tip).sub(elbow).normalize(), z = new Vector3f(-y.y, y.x, 0).mul(m).add(0, 0, 0.35f).fma(0.3f * much, r.roll());
         z.fma(-z.dot(y), y).normalize();
         Quaternionf turn = new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(y).cross(z), y, z));
 
@@ -152,7 +152,8 @@ public final class EyeShieldHand {
         }
         pose.popPose();
         ItemStack held = left == (p.getMainArm() == HumanoidArm.LEFT) ? p.getMainHandItem() : p.getOffhandItem();
-        if (!held.isEmpty()) {
+        // once: where another mod draws the main hand itself, ours comes with the other hand's event, and the item is that mod's
+        if (!held.isEmpty() && (e.getHand() == InteractionHand.MAIN_HAND) == (held == p.getMainHandItem())) {
             // in the fist as on the body others see (ItemInHandLayer)
             pose.scale(SIZE, SIZE, SIZE);
             pose.translate(0, -10 / 16f, 0);

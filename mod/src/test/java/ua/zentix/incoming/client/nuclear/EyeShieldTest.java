@@ -20,7 +20,7 @@ class EyeShieldTest {
     /** The arm of one who took the flash, by the scene's clock, {@code wave} s before the front. */
     static Now at(EyeShieldTakes.Take take, double t, double wave, double kt, double strength, Length hand, boolean mirrored) {
         Weights w = SceneClock.at(List.of(new SceneClock.Flash(t, wave, MushroomModel.rollUpSeconds(kt, true), strength)), new SceneClock.Devices(Length.OFF, hand, false, false));
-        return new Now(take.at(t, Double.isNaN(w.letGo()) ? 0 : w.letGo(), mirrored), Double.isNaN(w.letGo()) ? 0 : (float) (w.armHeld() * EyeShield.captured(t, w.letGo())));
+        return new Now(take.at(t, w.letGo(), mirrored), (float) (w.armHeld() * EyeShield.captured(t, w.letGo())));
     }
 
     static List<EyeShieldTakes.Take> takes() {
@@ -66,6 +66,27 @@ class EyeShieldTest {
                 before = a;
             }
         }
+    }
+
+    /** A second after its wave a scene is no more, and its instants are not numbers: the arm is down, the game's own hand where it was, and a new flash gets its own movement. */
+    @Test
+    void withoutASceneTheArmIsDown() {
+        Weights none = Weights.QUIET;
+        assertEquals(0, EyeShield.captured(3, none.letGo()));
+        assertEquals(0, (float) (none.armHeld() * EyeShield.captured(3, none.letGo())));
+        assertTrue(EyeShield.over(3, none.letGo()));
+        assertTrue(EyeShield.over(6, 4) && !EyeShield.over(3, 4));
+    }
+
+    /** A second flash after the first arm is down holds it up by its own instant. */
+    @Test
+    void aLaterFlashLetsGoByItself() {
+        var on = new SceneClock.Devices(Length.OFF, Length.LONG, false, false);
+        double roll = MushroomModel.rollUpSeconds(15, true);
+        var first = new SceneClock.Flash(10, 40, roll, 1);
+        var second = new SceneClock.Flash(1, 40, roll, 1);
+        Weights w = SceneClock.at(List.of(first, second), on);
+        assertTrue(w.armHeld() > 0.99 && w.letGo() < 3.5, w.toString());
     }
 
     @Test

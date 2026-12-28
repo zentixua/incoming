@@ -139,7 +139,7 @@ public final class EyeShields {
         double strength = EyeShield.strength(light.peakLight(), NukeLight.dayShare(FarView.ambient(level, 0)), angle, light.seen());
         if (strength <= 0) return;
         // the arm of an earlier flash is down again: this one has its own
-        if (!s.taken.isEmpty() && s.first.ticks(0) / 20 > weights(p, s, 0).letGo() + SceneClock.SINKS) {
+        if (!s.taken.isEmpty() && EyeShield.over(s.first.ticks(0) / 20, weights(p, s, 0).letGo())) {
             s.taken.clear();
             s.cutAt = Double.NaN;
         }
@@ -236,7 +236,7 @@ public final class EyeShields {
         if (left <= 0) return null;
         Weights w = weights(p, s, world);
         float much = (float) (w.armHeld() * left * EyeShield.captured(age, w.letGo()));
-        if (much <= 1e-3) return null;
+        if (!(much > 1e-3)) return null;
         boolean mirrored = s.take.left() != (s.arm == HumanoidArm.LEFT);
         float[] pose = s.take.at(age, w.letGo(), mirrored), roll = new float[3];
         s.take.roll(pose, mirrored, roll);

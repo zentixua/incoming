@@ -11,7 +11,7 @@ package ua.zentix.incoming.client.nuclear.moment;
  * @param cutOff   deafness from the flash (not from the wave: {@code Deafness})
  * @param roar     the roar of the rising cloud
  * @param hush     the quiet just before the wave
- * @param letGo    the instant the arm begins to come down, s after the flash; NaN: no flash
+ * @param letGo    the instant the arm begins to come down, s after the flash that holds it up; NaN: no flash
  * @param reveal   the instant the ball is first seen, s after the flash: hearing and the roar swell towards it from a second before, the arm and the lids free the view at it; NaN: no flash
  */
 public record Weights(double power, double eyesShut, double glare, double armUp, double armHeld, double cutOff, double roar, double hush, double letGo, double reveal) {

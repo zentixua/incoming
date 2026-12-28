@@ -79,8 +79,9 @@ public final class SceneClock {
             Weights w = one(f.age, wave, f.rollUp, smooth(FELT, WHOLE, f.strength), fresh, on);
             // a later flash of the same salvo shuts the eyes again, and starts nothing else anew
             double own = 1 - joined;
-            if (Double.isNaN(reveal) || w.power() * own > power) { reveal = w.reveal(); letGo = w.letGo(); }
-            power = Math.max(power, w.power()); eyes = Math.max(eyes, w.eyesShut()); glare = Math.max(glare, w.glare() * own); arm = Math.max(arm, w.armUp() * own); held = Math.max(held, w.armHeld() * own);
+            if (Double.isNaN(reveal) || w.power() * own > power) reveal = w.reveal();
+            power = Math.max(power, w.power()); eyes = Math.max(eyes, w.eyesShut()); glare = Math.max(glare, w.glare() * own); arm = Math.max(arm, w.armUp() * own); if (Double.isNaN(letGo) || w.armHeld() * own > held) letGo = w.letGo();
+            held = Math.max(held, w.armHeld() * own);
             cut = Math.max(cut, w.cutOff() * own); roar = Math.max(roar, w.roar() * own); hush = Math.max(hush, w.hush() * own);
         }
         return Double.isNaN(reveal) ? Weights.QUIET : new Weights(power, eyes, glare, arm, held, cut, roar * (1 - hush), hush, letGo, reveal);
