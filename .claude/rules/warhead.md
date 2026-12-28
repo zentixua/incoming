@@ -91,5 +91,5 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Explosions, falls and fires
   stream into `chip()`.
 - Clods by Housen (`EjectaLaw`, client `Ejecta`); surviving parts (`WreckPart.survivors`) fly by their energy share.
   Never thrown: campfire, fire, ember, concrete-airframe blocks.
-- `incoming:wreck` parts lie under `debris_stay`, saved only while `lying`, removed only by a player's hand (claims as
-  that player), never by blasts. A fuel-soaked part burns at pool rate and lights only fuel beside it.
+- `incoming:wreck` parts lie under `debris_stay`, saved only while `lying`, removed only by a player's hand (a claim
+  mod cancels a stranger's hit itself; an explosion question would refuse the claim's own player), never by blasts. A fuel-soaked part burns at pool rate and lights only fuel beside it.

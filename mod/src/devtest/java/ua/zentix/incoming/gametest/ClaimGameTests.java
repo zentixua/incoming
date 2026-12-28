@@ -394,13 +394,13 @@ public final class ClaimGameTests {
     }
 
     /** Local x of the first chunk edge past x = 29: chunks west of it are claimed, east of it are not. */
-    private static int edge(GameTestHelper h) {
+    static int edge(GameTestHelper h) {
         for (int x = 30; x < 48; x++) if ((h.absolutePos(new BlockPos(x, 0, 0)).getX() & 15) == 0) return x;
         throw new IllegalStateException("no chunk edge");
     }
 
     /** Claim every platform chunk west of {@code edge}. */
-    private static LongOpenHashSet claimWest(GameTestHelper h, int edge) {
+    static LongOpenHashSet claimWest(GameTestHelper h, int edge) {
         LongOpenHashSet out = new LongOpenHashSet();
         for (int x = 0; x < edge; x++) {
             for (int z = 0; z < 64; z++) {
@@ -412,7 +412,7 @@ public final class ClaimGameTests {
     }
 
     /** The rule arena's fixture plus stone bricks (fragment dents) and a plank shed across the claim edge (collapse). */
-    private static void arena(GameTestHelper h, int edge) {
+    static void arena(GameTestHelper h, int edge) {
         for (int x = 2; x <= 62; x += 4) {
             for (int z = 2; z <= 62; z += 4) {
                 BlockPos base = new BlockPos(x, 12, z);
@@ -432,7 +432,7 @@ public final class ClaimGameTests {
     }
 
     /** Glass pane in the middle of {@code chunk} at the platform floor, returns its world position. */
-    private static BlockPos glassIn(GameTestHelper h, LevelChunk chunk) {
+    static BlockPos glassIn(GameTestHelper h, LevelChunk chunk) {
         BlockPos at = new BlockPos(chunk.getPos().getMinBlockX() + 8, h.absolutePos(new BlockPos(0, 13, 0)).getY(), chunk.getPos().getMinBlockZ() + 8);
         h.getLevel().setBlock(at.below(), Blocks.OAK_PLANKS.defaultBlockState(), 2);
         h.getLevel().setBlock(at, Blocks.GLASS.defaultBlockState(), 2);
@@ -440,7 +440,7 @@ public final class ClaimGameTests {
     }
 
     /** Every block of the chunk from the platform floor 20 up. */
-    private static Map<BlockPos, BlockState> chunkBlocks(ServerLevel level, LevelChunk chunk) {
+    static Map<BlockPos, BlockState> chunkBlocks(ServerLevel level, LevelChunk chunk) {
         Map<BlockPos, BlockState> out = new HashMap<>();
         int y0 = level.getMinBuildHeight();
         for (BlockPos p : BlockPos.betweenClosed(chunk.getPos().getMinBlockX(), y0, chunk.getPos().getMinBlockZ(),
@@ -451,7 +451,7 @@ public final class ClaimGameTests {
         return out;
     }
 
-    private static boolean scarred(ServerLevel level, LevelChunk chunk, Detonation d) {
+    static boolean scarred(ServerLevel level, LevelChunk chunk, Detonation d) {
         return chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id();
     }
 }
