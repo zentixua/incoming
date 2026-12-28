@@ -71,7 +71,7 @@ final class LabMushroom {
         Wind near = new Wind(d.windDir(), d.windSpeed()).low(); air.windX = (float) (near.x() * near.speed()); air.windZ = (float) (near.z() * near.speed());
         if (set.containsKey("state")) { LabState.load(e, new File(set.get("state"))); air.now = e.time() - burst; }
         // the burst is at 0 of the clock
-        Matter matter = new Matter(air); Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed), () -> 1, age -> age); matter.take(e, lab.world, ox, oz);
+        Matter matter = new Matter(air); Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed), () -> 1, age -> age, () -> of.sea()); matter.take(e, lab.world, ox, oz);
         System.out.println("[matter] in the lab: " + of.words(eye)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m; the engine's zero at %d %d%n", r * size, top, ox, oz);
         LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(d) : null; double fed = air.now;
 

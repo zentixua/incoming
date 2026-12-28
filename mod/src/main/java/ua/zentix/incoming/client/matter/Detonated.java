@@ -14,6 +14,7 @@ import ua.zentix.matter.Matter;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.DoubleFunction;
 import java.util.function.DoubleSupplier;
 import java.util.function.DoubleUnaryOperator;
@@ -46,10 +47,11 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
      *
      * @param shown the exposure its ball is shown with, over the view's
      * @param burns the fires' clock at an age, s
+     * @param wet whether it is over water as far as is known when that is asked: a joiner's chunks may come after the events are made
      */
-    public Given give(Maker to, DoubleSupplier shown, DoubleUnaryOperator burns) {
+    public Given give(Maker to, DoubleSupplier shown, DoubleUnaryOperator burns, BooleanSupplier wet) {
         double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface();
-        Matter.Event wave = to.make(NuclearHaze.wave(d, sea), at(), d.groundY(), d.seed(), false).wide().left(age -> NuclearHaze.left(d, sea, age));
+        Matter.Event wave = to.make(NuclearHaze.wave(d, sea), at(), d.groundY(), d.seed(), false).wide().left(age -> NuclearHaze.left(d, wet.getAsBoolean(), age));
         Matter.Event cloud = bodies(to.make(source(), at(), d.groundY(), d.seed(), true)).wide().glow(new Ball(d, cap, shown))
                 .hot(age -> Mushroom.hot(age, kt, surface, scale, 1 / scale, cap))
                 .skin(age -> Mushroom.skin(MushroomModel.shape(Math.max(age / scale, .05), kt, hob, surface), kt, surface, cap.apply(age), earth == Ground.WATER));

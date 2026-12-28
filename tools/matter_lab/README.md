@@ -21,14 +21,14 @@ A line every ten steps gives what the sources put in (soot, fine dust + the wave
 holds. About half a minute of CPU for a second of a missile strike; keys: `angle` (cell seen from the eye, rad), `dist`, `up`, `fov`, `slots`, `wind`.
 
 ## A detonation: the game's own code
-`run.sh mushroom` makes nothing of the cloud itself: the events are the game's (`Detonated`), and the game's `Matter` steps them, with its seeds, steps, wind, cells and bricks (448, as players have). So what it shows is what the game does, but for these things:
-the game's clock runs up to 0.02 s apart from the lab's even one within the first steps (0.9 % of the matter at .4 s); the land is flat or as `relief=`, `town=`, `map=` (a square of shorts 16 m apart, `origin=` of the grid), `pit=` say, no crater is dug and nothing falls or breaks; every step is waited for, while a game that falls behind takes longer steps and larger cells; the sky's light is the lab's.
+`run.sh mushroom` makes nothing of the cloud itself: the events are the game's (`Detonated`), and the game's `Matter` steps them, with its seeds, steps, wind, cells and bricks (448, those of the MEDIUM setting). So what it shows is what the game does, but for these things:
+a detonation's clock in the game follows the server's and is put right by up to 0.02 s in a step, the lab's runs even (at .4 s .9 % of the matter apart, at 1 s 1.1 to 1.6 %, but 9 % in the few coarse cells of level 4, over the limit of `same.sh`); the land is flat or as `relief=`, `town=`, `map=` (a square of shorts 16 m apart, `origin=` of the grid), `pit=` say, no crater is dug and nothing falls or breaks; every step is waited for, while a game that falls behind takes longer steps and larger cells; the sky's light is the lab's.
 
 - **A burst seen in a game:** its log says `[matter] in the lab: tools/matter_lab/run.sh mushroom <out> kt=… seed=… eyes=…`. Run that line; the eye counts, for the cells go by the distance from it.
 - **By hand:** `kt= hob= size= x= z= base= wind= windz=` (low air, m/s) `seed= wave= earth= fires=`; the eye by `dist= azimuth= stand=` as in the sandbox's `cam`, or `eyes=x:y:z`. A word it does not know, or one that is the game's to say (`dt=`, `vast=`, `finest=`, `turn=` and such), is an error.
   `slots=` is a setting of the player's; `angle= rolls= stable=` are trials, and the log says that they are not the game's.
 - **Pictures and numbers:** `shots=` seconds, `cams=height/zoom` a shot, `light=morning haze=`, `run=24 per=3` the last steps before a shot frame on frame as the game draws them; `where=1 since=` the fastest air beside the ground and how broken the matter is; `states=a:b` kept at these seconds, `state=` goes on from one.
-  A state of the game goes on too: `INCOMING_MATTER_STATES=6,12 INCOMING_MATTER_STATES_TO=<folder> tools/sandbox.sh start`.
+  A state of the game goes on too: `INCOMING_MATTER_STATES=6,12 INCOMING_MATTER_STATES_TO=<folder> tools/sandbox.sh start`; it needs the burst's own words and `slots=` with the game's number of bricks.
 - **Whether that still holds:** `tools/matter_lab/same.sh`, a burst in the game and the same in the lab, cell by cell (about five minutes). `run.sh same <out> one= two=` compares any two states.
 
 The other strikes' scenes (`strike`, `house`, `film`, `fire`, `late`) still step the engine by a loop of their own: they show the engine and a source, not a take of the game; that is what the sandbox is for.
