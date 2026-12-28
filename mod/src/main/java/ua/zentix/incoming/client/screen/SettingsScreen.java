@@ -20,6 +20,7 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.ui.PushButton;
 import ua.zentix.incoming.client.ui.Ui;
 import ua.zentix.incoming.client.ui.ValueSlider;
@@ -169,6 +170,8 @@ public final class SettingsScreen extends Screen {
             String about = value.getSpec().getTranslationKey() + ".tooltip";
             w.active = locked == null;
             if (locked != null) w.setTooltip(Tooltip.create(locked));
+            // the reason alone: with what the setting does it would not fit over the button, and the full list says that
+            else if (value == IncomingConfig.CLIENT.effectsQuality && MatterPass.missing() != null) w.setTooltip(Tooltip.create(MatterPass.missing()));
             else if (Language.getInstance().has(about)) w.setTooltip(Tooltip.create(Component.translatable(about)));
             rows.addChild(w);
             return this;
@@ -194,7 +197,9 @@ public final class SettingsScreen extends Screen {
         }
 
         private Component choice(String key, Enum<?> e) {
-            return Component.translatable("incoming.settings." + key + "." + e.name().toLowerCase(Locale.ROOT));
+            Component name = Component.translatable("incoming.settings." + key + "." + e.name().toLowerCase(Locale.ROOT));
+            return e instanceof IncomingConfig.Client.EffectsQuality q && q != IncomingConfig.Client.EffectsQuality.OFF && MatterPass.missing() != null
+                    ? Component.translatable("incoming.settings.effects_quality.no_smoke", name) : name;
         }
 
         Page percent(String key, ModConfigSpec.DoubleValue v, int max) {

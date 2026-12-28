@@ -1,6 +1,6 @@
 ---
 name: deep-debug
-description: "Lag, freezes, FPS drops, a picture that looks wrong for an unknown reason, bugs from Artem's game or odd mod behavior: plan a run that answers the question at once, name the cause with a number, then fix that cause."
+description: "Lag, freezes, FPS drops, a picture that looks wrong for an unknown reason, memory that does not come back, bugs from Artem's game or odd mod behavior. RenderDoc (why this pixel), Nsight (what holds the card), spark and JFR (what the threads do), Eclipse Memory Analyzer (who holds the memory), logs and replays: plan a run that answers the question at once, name the cause with a number, then fix that cause."
 ---
 
 # Deep debug
@@ -65,7 +65,7 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   `-Dmatter.passes=true` (there the second `march` is `front`). Its ms compare only with each other, and only uncapped: under a frame cap the card slows down.
   All 153 measures: `BASE_UNLOCKED/*.xls` (tab-separated text). No network either, as under RenderDoc.
 - More work or slower work on a thread: `perf stat --per-thread -e instructions:u,cycles:u` joined with the frame log.
-- A cloud that pops or vanishes: `tools/dev_client.sh smoke on`, against the source's law. AMD's compiler: `tools/amd_shader_check.py`.
+- A cloud that pops or vanishes: `tools/dev_client.sh smoke on`, against the source's law. AMD's compiler: `tools/amd_shader_check.py`; registers of the smoke's drawing: skill `smoke-lab`.
 - Traps: Dynamic FPS caps at 15 after 300 s idle; `nukeDiag` costs 170-190 ms/s as the wave arrives; in single player the server shares the client's CPU.
 
 ## A bug from Artem's game

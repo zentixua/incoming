@@ -180,7 +180,8 @@ public final class NuclearKeys {
 
     /** “Second key” packet. */
     public static void onKey(C2S.NuclearKey p, IPayloadContext ctx) {
-        if (ctx.player() instanceof ServerPlayer player) confirm(player, player.server.getPlayerList().getPlayers());
+        ServerPlayer player = ServerActions.living(ctx);
+        if (player != null) confirm(player, player.server.getPlayerList().getPlayers());
     }
 
     /**
