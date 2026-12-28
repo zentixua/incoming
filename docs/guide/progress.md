@@ -10,7 +10,7 @@ The tab appears once any Incoming item is in your inventory or you launch your f
 | Advancement | How to get it |
 |---|---|
 | First Strike | Launch a round of any weapon: from the designator, with a command, or from your own fixed launcher. |
-| Eyes on Target | A round you steered through its camera goes off: you retargeted it with LMB in the projectile camera, or a Shahed-136 or Lancet followed a target you held in its camera frame. |
+| Eyes on Target | A round you steered through its camera goes off: you retargeted it with LMB in the projectile camera, or a Shahed or Lancet followed a target you held in its camera frame. |
 | Clear Skies | Shoot down a hostile round with a SAM you placed, or with your own weapon. |
 | Still Standing | Live through a nuclear blast wave that hits you at 5 psi or more: close enough to flatten houses. You must still be alive once the wave has passed you. A sealed bunker counts; creative and spectator mode do not. |
 | Lights Back On | Be in a blacked-out district when its outage ends and its lights come back. |
@@ -20,7 +20,7 @@ The tab appears once any Incoming item is in your inventory or you launch your f
 | Statistic | What it counts |
 |---|---|
 | Rounds Launched | every round you launch; a salvo of 6 is 6, one ICBM is 1 |
-| Shahed-136 Launched, Lancets Launched, Grad Rockets Launched, Cruise Missiles Launched, B-2 Sorties, ICBMs Launched | the same for one weapon |
+| Shahed-136 Launched, Shahed-238 Launched, Lancets Launched, Grad Rockets Launched, Tomahawks Launched, Kh-101 Launched, B-2 Sorties, ICBMs Launched | the same for one weapon |
 | Rounds Shot Down | hostile rounds you shot down |
 | Nuclear Detonations Witnessed | nuclear detonations you were within reach of: where they break glass or burn skin |
 

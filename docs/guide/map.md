@@ -10,7 +10,7 @@ behind a hill, in the next town. Open it with `,` or with Shift+RMB while holdin
 1. Pick a weapon on the left (or with keys `1`–`6`).
 2. Click the target: a place, a player or an aircraft nearby. Click yourself to strike around you, and step away.
 3. On the right set how many to launch and how widely to spread them, up to 30 rounds over up to 150 blocks from the
-   center. The missile and the B-2 can carry a [nuclear warhead](nuke.md#how-to-launch).
+   center. The Tomahawk and the B-2 can carry a [nuclear warhead](nuke.md#how-to-launch).
 4. **Launch.** The panel shows how long the flight takes; for an ICBM, its [preparation](nuke.md#how-to-launch) too. If something is missing, a red line above the button says what.
 
 | Action | Key |
@@ -33,7 +33,7 @@ the lower left corner opens the [settings](settings.md).
 
 ## Route
 
-The Shahed, the cruise missile, the Lancet and the B-2 fly through route points: around a SAM, or to come in from the side you
+The Shaheds, the Tomahawk, the Kh-101, the Lancet and the B-2 fly through route points: around a SAM, or to come in from the side you
 choose. The panel shows the flight time; point at the target for the route length. A route that is too long turns red and cannot be
 launched. Without points the projectile picks its own path. A salvo flies the route as a wave, each round in its own
 lane beside it ([how they fly](weapons.md#how-they-fly)). The B-2 finishes its points before lining up a straight bomb run; a point close to the target can require another approach. Routes reach up to 30 km (Lancet: 15 km). Grad and ICBM trajectories are ballistic and do not take route points.

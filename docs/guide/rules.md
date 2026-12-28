@@ -21,7 +21,7 @@ your own side is you alone.
 
 ## Moving targets
 
-Only the Shahed and the Lancet follow a moving target, and only while you keep it in frame in their
+Only the Shaheds and the Lancet follow a moving target, and only while you keep it in frame in their
 [camera](camera.md). Other weapons hit where the target was at launch.
 
 ## Limits

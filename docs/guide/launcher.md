@@ -2,17 +2,17 @@
 
 English · [Русский](ru/launcher.md)
 
-A block that launches Shaheds, Lancets, cruise missiles and Grad rockets by itself on a redstone signal. The designator
+A block that launches Shaheds, Lancets, Tomahawks and Grad rockets by itself on a redstone signal. The designator
 sets the target; a button, a lever or any circuit gives the order to fire. Several launchers make a battery on one
 button.
 
-![A redstone signal launches a cruise missile from a fixed launcher](img/launcher.webp)
+![A redstone signal launches a Tomahawk from a fixed launcher](img/launcher.webp)
 
 ## Loading
 
 Place it in the open: buildings in front of the rack block the launch. Munitions go in with a right click or through a
 hopper (and so from Create machines too); the stock has 9 slots. They come back out only when the block is broken. It
-does not launch B-2s or ICBMs, and does not accept a nuclear warhead on a cruise missile.
+does not launch the Kh-101, which comes from the air, B-2s or ICBMs, and does not accept a nuclear warhead on a Tomahawk.
 
 ## Mission
 
@@ -52,7 +52,7 @@ them every 5 seconds, as Create's own sources.
 
 A launcher built into a Create Aeronautics aircraft fires from it, in flight too. Its rack turns on the deck, and the
 rounds wait on the rails moving and turning with the aircraft, then leave from where the rack is at that moment, along
-its rails. A Shahed, Lancet or cruise missile also keeps the aircraft's speed along its rails; a Grad rocket aims
+its rails. A Shahed, Lancet or Tomahawk also keeps the aircraft's speed along its rails; a Grad rocket aims
 itself at the target as it leaves the tube. The aircraft's own hull and masts in front of the rack block the launch as
 buildings do. The launch sector is checked when the order is given: a turn of the aircraft while the rounds wait can
 point them at a slope or a building. Link and fire it as on the ground; a salvo waits while the aircraft is out of

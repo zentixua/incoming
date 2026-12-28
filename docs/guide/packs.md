@@ -143,7 +143,7 @@ Your own advancements can use the triggers with these conditions (all optional, 
 
 | Trigger | Conditions |
 |---|---|
-| `incoming:round_released` | `weapon`: `drone`, `loiter`, `rocket`, `missile`, `bunker` or `nuke` |
+| `incoming:round_released` | `weapon`: `drone`, `shahed_238`, `loiter`, `rocket`, `missile`, `kh_101`, `bunker` or `nuke` |
 | `incoming:camera_guided_hit` | `weapon` |
 | `incoming:round_intercepted` | `weapon` (of the round shot down), `by_sam` (true for a SAM, false for the player's own weapon) |
 | `incoming:nuclear_survived` | `overpressure_psi`, `yield_kt` (number ranges, as `{"min": 5}`) |
@@ -243,8 +243,8 @@ or deny each right per player or group, and per dimension through its contexts.
 | Node | Without a permission mod | What it allows |
 |---|---|---|
 | `incoming.launch` | everyone with `launch.designator_for_everyone` on, otherwise operators | the designator, its map and abort, strike commands |
-| `incoming.launch.<weapon>` | everyone | one weapon: `drone` (Shahed-136), `loiter` (Lancet), `rocket` (Grad), `missile` (cruise missile), `bunker` (B-2 with its bomb), `nuke` (ICBM) |
-| `incoming.nuclear` | everyone with `nuclear.ops_only` off, otherwise operators and the host of a single-player or LAN world | nuclear orders, a nuclear warhead on a cruise missile or B-2 included, and turning a second key |
+| `incoming.launch.<weapon>` | everyone | one weapon: `drone` (Shahed-136), `shahed_238` (Shahed-238), `loiter` (Lancet), `rocket` (Grad), `missile` (Tomahawk), `kh_101` (Kh-101), `bunker` (B-2 with its bomb), `nuke` (ICBM) |
+| `incoming.nuclear` | everyone with `nuclear.ops_only` off, otherwise operators and the host of a single-player or LAN world | nuclear orders, a nuclear warhead on a Tomahawk or B-2 included, and turning a second key |
 | `incoming.launcher.link` | as `incoming.launch` | linking fixed launchers to a designator and giving them missions |
 
 - The nodes apply to every order a player gives: the designator, the commands they type (an operator's too, and
@@ -374,7 +374,7 @@ Fixed launcher, peripheral type `incoming_launcher`:
 | Method | Returns |
 |---|---|
 | `getStatus()` | a table: `weapon` (the mission's, as on the rack; absent without a mission), `ready` (a signal now would give the order; buildings in front of the rack are checked only at launch), `busy`, and when it is not ready, `reason` (a code) and, for a reason about the launcher itself, `message` (the English text) |
-| `getStock()` | rounds held per weapon: `drone` (Shahed-136), `missile`, `rocket` (Grad), `loiter` (Lancet) |
+| `getStock()` | rounds held per weapon: `drone` (Shahed-136), `shahed_238` (Shahed-238), `missile` (Tomahawk), `rocket` (Grad), `loiter` (Lancet) |
 | `fire()` | `true` when the order is given, otherwise `false, reason, message` (`false, "private"` for a reason about the owner or the mission) |
 
 `fire()` is a redstone signal: the same order in the owner's name with the owner's rights and limit, the same refusals,
@@ -455,7 +455,7 @@ A mod's reinforced concrete as a bunker wall, one full metre of reinforced concr
 
 With it the B-2's bomb goes about 4 blocks into this concrete at game flight speeds (about 9 with real ones, preset
 `REAL`), where it goes through about 20 blocks of vanilla concrete. In the picture of a hit a
-cruise missile's warhead blows through a wall of up to 2 blocks of it into the room behind, a Shahed-136's through 1 block, a
+Tomahawk's warhead blows through a wall of up to 2 blocks of it into the room behind, a Shahed-136's through 1 block, a
 Grad rocket's or a Lancet's through none; the blocks it really breaks are set by the material in the next data map.
 
 ### Strength against a blast: the `facts` data map
@@ -507,7 +507,7 @@ The heat of a burst sets fire only to thin, dry fuel; each class needs its own a
 | `incoming:pulse_leaves` | leaves | leaves | a fuel fireball |
 
 The flash of a nuclear burst ignites only paper, fabric and dry plants, and the turf of dry biomes; live grass, leaves
-and wood char and smoke but do not catch. The fireball of a Shahed-136's or a cruise missile's burning fuel ignites
+and wood char and smoke but do not catch. The fireball of a Shahed-136's or a Tomahawk's burning fuel ignites
 every class in the table, but only blocks that vanilla fire can burn; a block in none of them counts as grass when
 vanilla fire spreads over it quickly, and otherwise does not catch from a flash that short (wood only chars).
 
