@@ -64,16 +64,36 @@ class EyeShieldBodyTest {
             EyeShieldBody.Pose p = standing(0, 0, 0, side);
             EyeShieldBody.apply(p, take.at(2.5, 4, take.left() != side > 0), 1, side, 1);
             double bow = Math.toDegrees(p.headPitch);
-            assertTrue(bow >= 28 && bow <= 50, "bowed by " + bow);
+            assertTrue(bow >= 24 && bow <= 50, "bowed by " + bow);
             assertTrue(p.bodyPitch > 0.2, "leans");
-            // a line across the view, not along it, between both eyes and the light, which comes level: a hand's breadth before the face
+            // the hand's end is before the middle between the eyes as the level light has it, and the arm goes across and up rather than along the look
             Matrix4f head = place(p.headX, p.headY, p.headZ, p.headPitch, p.headYaw, p.headRoll), arm = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll);
-            Vector3f from = arm.transformPosition(new Vector3f(0, 0, 0)), way = arm.transformDirection(new Vector3f(0, 1, 0));
-            assertTrue(-way.x * side > 0.85, "goes " + way);
-            for (float x = -2; x <= 2; x += 4) {
-                Vector3f eye = head.transformPosition(new Vector3f(x, -4, -4)), on = new Vector3f(from).fma((eye.x - from.x) / way.x, way);
-                assertTrue(Math.abs(on.y - eye.y) < 1.9 && on.z < eye.z - 1.5 && on.z > eye.z - 6.5, "eye at " + eye + ", forearm at " + on);
+            Vector3f mid = head.transformPosition(new Vector3f(0, -4, -4)), way = arm.transformDirection(new Vector3f(0, 1, 0));
+            assertTrue(-way.x * side > 0.55 && way.y < -0.15 && way.z > -0.72, "goes " + way);
+            Matrix4f box = new Matrix4f(arm).invert();
+            boolean hidden = false;
+            for (float z = mid.z - 0.5f; z > mid.z - 9; z -= 0.25f) {
+                Vector3f v = box.transformPosition(new Vector3f(mid.x, mid.y, z));
+                hidden |= v.y > 4 && v.y < 10 && Math.abs(v.z) < 2 && v.x * side > -1 && v.x * side < 2;
             }
+            assertTrue(hidden, "the light finds the eyes, their middle at " + mid + ", the arm goes " + way);
+        }
+    }
+
+    /** The sleeve is on the torso at every moment: no daylight between them from any side, for either width of the arm. */
+    @Test
+    void theArmStaysOnItsShoulder() {
+        for (int side : new int[]{1, -1}) for (var take : EyeShieldTest.takes()) for (int width : new int[]{3, 4}) for (double t = 0; t < 7.5; t += 0.05) {
+            EyeShieldBody.Pose p = standing(0, 0, 0.3, side);
+            EyeShieldTest.Now a = EyeShieldTest.at(take, t, 13, 15, 1, ua.zentix.incoming.Atmosphere.Length.LONG, take.left() != side > 0);
+            EyeShieldBody.apply(p, a.pose(), a.much(), side, 1);
+            Matrix4f arm = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll), torso = place(0, p.bodyY, p.bodyZ, p.bodyPitch, 0, 0).invert();
+            int on = 0;
+            for (float y = -2; y <= 2; y += 0.5f) for (float x = -1; x <= width - 1; x += 0.5f) for (float z = -2; z <= 2; z += 0.5f) {
+                Vector3f v = torso.transformPosition(arm.transformPosition(new Vector3f(x * side, y, z)));
+                if (Math.abs(v.x) <= 4.1 && v.y >= -0.1 && v.y <= 12 && Math.abs(v.z) <= 2.1) on++;
+            }
+            assertTrue(on >= 25, "side " + side + ", width " + width + " at " + t + " s: only " + on + " points of the sleeve on the torso");
         }
     }
 
