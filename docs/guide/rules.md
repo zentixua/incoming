@@ -11,7 +11,7 @@ struck only if you or your team have spotted them: with your own eyes or through
 
 - If you see the target now, the strike goes at it. If it was seen within the last 30 seconds, the strike goes to the
   place where it was seen.
-- The designator refuses a target nobody has spotted and says that the player has not been spotted.
+- The designator refuses a target nobody has spotted and says that the player is out of sight.
 - A team shares its sight: once one member spots someone, anyone on the team can strike.
 - If you hide behind a wall or go over the horizon, the other side loses you after 30 seconds.
 
