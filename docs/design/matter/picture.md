@@ -271,6 +271,8 @@ engine), when the player goes to another world or leaves, and when the engine is
   Its light is that of the lowest sky over the land, by sixteen ways round the eye in the world (`Sky.round`, `AIRS` in `march.csh`), so it is the same whichever way the eye turns; a look over a hill, where the sky is
   darker, is left while a better one is remembered. How thick it is follows from how fast the land gives way to that light with distance, against our own air. The picture tells of the air over the land alone:
   what is more than ours is put low (`LOW`, est.), or a cap 2 km up becomes a flat patch of sky.
+  No more than three times ours is believed (`THICK`): the shadows of a pack's clouds on the land pass for air. Ours on the left, the pack's on the right, at 2, 4 and 8 km: [Photon at noon](pack-air/photon-noon.jpg), [sunset](pack-air/photon-sunset.jpg), [BSL at noon](pack-air/bsl-noon.jpg),
+  [sunset](pack-air/bsl-sunset.jpg), [night](pack-air/night.jpg) of both, and [rain](pack-air/rain.jpg), 4 km, Photon over BSL.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
   Where the sixteen pixels round the place it is taken from see the scene at one distance it is read by a curve (Catmull-Rom, `resolve.csh`): read evenly it is blurred anew by every frame, and slow far matter in motion lost a quarter of
