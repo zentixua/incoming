@@ -45,6 +45,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   - The start of a ray stands off its face by the depth buffer's grain, or far ground shades itself in strokes.
   - `Solids` codes stay under a half for all but whole blocks: ordinary fire takes over a half for solid.
   - A frozen sandbox reads the land over several frames: `wait` before `snap` after a far jump of the camera.
+- A light held under a ceiling is held as a whole (`ballHeld`), never each channel by itself: that turns orange into white and green rings.
 - Vanilla draws the hand after `AFTER_LEVEL` into a cleared depth buffer: `ItemInHandMixin` → `NukePass.hand`.
 - Light is linear, the frame holds screen values: convert with a pure power γ 2.2 (`pallDisplay`, `pallLinear`), never the
   piecewise sRGB curve (the product of conversions must be the conversion of the product).

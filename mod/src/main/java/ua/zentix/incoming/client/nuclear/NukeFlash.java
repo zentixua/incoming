@@ -370,6 +370,18 @@ public final class NukeFlash {
      */
     private static final float[][] AFTER_KEYS = {{0, 1f, 0.92f, 0.7f}, {1.5f, 0.55f, 0.24f, 0.08f}, {6, 0.3f, 0.1f, 0.42f}};
 
+    /**
+     * presentation: share of its light that is left of the afterimage once it has turned violet, {@link #late}: a stain hardly noticed over the picture, with no bright core. At its
+     * whole light it hung over a street as a violet lamp.
+     */
+    static final float LATE = 0.18f;
+
+    /** How far the afterimage t s after the flash has gone from the white and orange image of the ball to the violet stain, 0..1. */
+    static float late(float t) {
+        float u = Mth.clamp((t - 0.7f) / 1.8f, 0, 1);
+        return u * u * (3 - 2 * u);
+    }
+
     static float[] afterColour(float t) {
         float[][] keys = AFTER_KEYS;
         if (t <= keys[0][0]) return new float[]{keys[0][1], keys[0][2], keys[0][3]};
@@ -408,9 +420,10 @@ public final class NukeFlash {
         // spot up to 800 pixels — analytic glow (an image would show texture-pixel squares)
         BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         Matrix4f m = g.pose().last().pose();
-        float[] c = afterColour((afterTotal - afterLeft + partial) / 20f);
-        spot(b, m, x, y, px, c[0], c[1], c[2], a);
-        spot(b, m, x, y, px / 3, Math.min(1, c[0] * 1.1f), Math.min(1, c[1] * 1.6f), Math.min(1, c[2] * 2.5f), a * 0.5f);
+        float age = (afterTotal - afterLeft + partial) / 20f, late = late(age);
+        float[] c = afterColour(age);
+        spot(b, m, x, y, px, c[0], c[1], c[2], a * (1 - (1 - LATE) * late));
+        spot(b, m, x, y, px / 3, Math.min(1, c[0] * 1.1f), Math.min(1, c[1] * 1.6f), Math.min(1, c[2] * 2.5f), a * 0.5f * (1 - late));
         BufferUploader.drawWithShader(b.buildOrThrow());
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();

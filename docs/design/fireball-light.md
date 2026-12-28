@@ -199,7 +199,7 @@ The two reviews measured each round. Their findings are why the proposal reads a
   over the finished picture. It never lowers the frame's exposure: an exposure tail would hold the world dark while the
   ball's light falls fifty times within a second, which is how mock round 3 darkened the night. The pass draws:
   - a strong afterimage where the ball was on the retina: white-yellow first, then a coloured negative (Feynman's
-    purple). It is larger than the ball, follows the gaze, and grows from the existing retina spot;
+    purple), by then a faint stain without a core (`NukeFlash.LATE`): bright, it hung over a street as a violet lamp. It is larger than the ball, follows the gaze, and grows from the existing retina spot;
   - lifted blacks, lower contrast and colour, each at most a bounded share of B: Artem's "pale screen". The world
     always stays visible through it;
   - the bleached eye's own glow first: a white clearing that holds for 0.5 % of the dazzle time (at most 0.3 s) and
@@ -271,7 +271,11 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   light on the world is held as long as the fire is seen (`FlashLight.world`: whole to about a third of the roll-up, gone at three quarters, only ever
   falling); by day the frame follows what lies far over white (`NukeLight.BLINDING`), or the shade itself was white for the first two seconds.
 - **The hand:** vanilla draws it after the layer; `ItemInHandMixin` lights it there by its own depth, with what the eye sees of the ball.
-- **The eye's veil** (4.3) comes only from the part of a ball the eye sees: it shone through the roof of a shelter.
+- **The eye's veil** (4.3) comes only from the part of a ball the eye sees: it shone through the roof of a shelter. It is held under its peak as a whole, hue
+  kept (`ballHeld`): held channel by channel, the orange light turned white, then green, in rings round the ball. Over what stands close before the eye it is a
+  fifth of itself and grows to whole at the ball's distance (presentation): a tree trunk stands before the ball, not behind a disc of light.
+- **Flash off** (`flash` 0, for whom it blinds or harms): the light on the world rises evenly on screen over half a second and stays under half a
+  noon white, near the ball too (`NukeLight.GENTLE`, `ballGentle`). Any other value changes nothing.
 - **Without shadows** (the setting off, a program that failed) the light itself is the same, and the
   open sky at a place says how much of it gets there; so it is too until the land and blocks round the eye are read.
 - **The scorch** (`FlashMarks`) is computed on the server by its own rays from the burst point; the live shadow is of the whole, rising ball and softer.

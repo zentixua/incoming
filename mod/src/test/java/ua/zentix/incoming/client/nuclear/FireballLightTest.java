@@ -86,6 +86,34 @@ class FireballLightTest {
         assertTrue(late[2] > late[1] && late[0] > late[1], "then violet (Feynman's purple splotch)");
     }
 
+    /** The violet stain hung over a street as a lamp: with a bright core of its own, at its whole light. */
+    @Test
+    void theVioletStainIsHardlySeen() {
+        assertEquals(0, NukeFlash.late(0.5f), "the white and orange image is whole");
+        assertEquals(1, NukeFlash.late(3));
+        float before = 0;
+        for (float t = 0; t < 4; t += 0.05f) {
+            assertTrue(NukeFlash.late(t) >= before, "it only fades");
+            before = NukeFlash.late(t);
+        }
+        float[] violet = NukeFlash.afterColour(8);
+        assertTrue(0.6f * NukeFlash.LATE * violet[2] < 0.06f, "at most a few steps in a hundred of the screen's light");
+    }
+
+    /** One share for all channels: an orange light stays orange however strong, and never passes the ceiling. */
+    @Test
+    void aHeldLightKeepsItsHue() throws IOException {
+        String light = Files.readString(SHADERS.resolve("include/ball_light.glsl")).replaceAll("//[^\n]*", "");
+        GlslFunction held = GlslFunction.parse(light, "ballHeld");
+        double before = 0;
+        for (double most = 0.001; most < 1e5; most *= 1.5) {
+            double shown = most * held.call(java.util.Map.of("most", most, "ceiling", 0.4));
+            assertTrue(shown < 0.4 + 1e-9 && shown >= before, "light " + most + " shown " + shown);
+            before = shown;
+        }
+        assertEquals(1, held.call(java.util.Map.of("most", 0.01, "ceiling", 0.4)), 1e-3, "a faint light is left as it is");
+    }
+
     @Test
     void creativePlayersHaveEyesSpectatorsAreCameras() throws IOException {
         String flash = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/nuclear/NukeFlash.java"));
@@ -116,11 +144,12 @@ class FireballLightTest {
     @Test
     void theEyesVeilStaysOffTheBallAndOutOfTheNight() throws IOException {
         String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
-        assertTrue(composite.contains("vec3 veil = flashVeil(dir, behind) * PallFlash.y;"), "the veil by day only");
+        assertTrue(composite.contains("vec3 veil = flashVeil(dir, behind, dist) * PallFlash.y;"), "the veil by day only");
         assertTrue(composite.contains("max(min(behind * 3.0, 1.0), smoothstep(disc * 1.15, disc * 1.3, theta))"),
                 "in the eye: over the shell and smoke, not over the ball, whose rim would stand round the engine's fire in it, and with no dark ring round its torn edge");
-        assertTrue(composite.contains("return min(veil, vec3(FLASH_VEIL_PEAK));") && composite.contains("const float FLASH_VEIL_PEAK = 0.3;"),
-                "under the ball's on-screen brightness: its pattern stays readable");
+        assertTrue(composite.contains("return veil * ballHeld(max(max(veil.r, veil.g), veil.b), FLASH_VEIL_PEAK);") && composite.contains("const float FLASH_VEIL_PEAK = 0.4;"),
+                "under the ball's on-screen brightness: its pattern stays readable; as a whole, or its orange turns white and green in rings");
+        assertTrue(composite.contains("k *= mix(FLASH_VEIL_NEAR, 1.0, smoothstep(0.0, 0.9, dist / d));"), "thin over what stands before the ball");
         assertTrue(composite.contains("laid.rgb += held * (1.0 - shown) * flashAmber(dir);"),
                 "the amber dome is ball light: only the sky under it dims");
     }

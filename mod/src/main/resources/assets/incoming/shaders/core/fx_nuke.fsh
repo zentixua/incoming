@@ -40,7 +40,8 @@ uniform vec4 BallShade;
 uniform vec3 PallOpenSky;
 uniform vec4 PallFaceShade;
 // The frame's one exposure under a nuclear flash (NukeLight): x, daylight multiplier (linear) for all the vanilla frame drew; y, share of the sky's
-// daylight for the eye's veil (0: no veil); z, strength of the amber sky dome (NukeSky), whose light is the ball's and keeps its own exposure
+// daylight for the eye's veil (0: no veil); z, strength of the amber sky dome (NukeSky), whose light is the ball's and keeps its own exposure;
+// w, the ceiling of the balls' light with the flash switched off (ballGentle; 0: none)
 uniform vec4 PallFlash;
 // direction to the brightest detonation
 uniform vec3 PallAmber;
@@ -130,9 +131,12 @@ vec3 flashAmber(vec3 dir) {
 // presentation, tuned to the reference films (DESIGN fireball-light §8: the ring at 2 ball radii 1.3–2 times the sky beside
 // it, Plumbbob Priscilla 1.4–1.75, and at most half the ball, Trinity 0.15–0.33).
 const float FLASH_VEIL = 0.35;
-const float FLASH_VEIL_PEAK = 0.3;
-// A ball behind a hill, a house or the roof of a shelter sends the eye nothing
-vec3 flashVeil(vec3 dir, float behind) {
+const float FLASH_VEIL_PEAK = 0.4;
+// presentation: share of the veil over what stands close before the eye; it grows to whole at the ball's own distance, as lit air would. Whole over a tree trunk ten
+// blocks away it stood before the trunk as a disc of light
+const float FLASH_VEIL_NEAR = 0.2;
+// A ball behind a hill, a house or the roof of a shelter sends the eye nothing. dist: how far the world behind the pixel is
+vec3 flashVeil(vec3 dir, float behind, float dist) {
     vec3 veil = vec3(0.0);
     vec4 sees = mix(vec4(flashOpening(nukeOpen(vec3(0.0)))), ballEye(), BallShade.x * BallShade.y);
     for (int i = 0; i < 4; i++) {
@@ -147,9 +151,10 @@ vec3 flashVeil(vec3 dir, float behind) {
         // engine's own fire in the ball takes none: a veil on the rim round it made two flat discs of the ball
         float disc = degrees(atan(b.w / d));
         float k = FLASH_VEIL * 31.4 / (th * th) * min(1.0, 30.0 / th) * max(min(behind * 3.0, 1.0), smoothstep(disc * 1.15, disc * 1.3, theta));
+        k *= mix(FLASH_VEIL_NEAR, 1.0, smoothstep(0.0, 0.9, dist / d));
         veil += PallBallLight[i].rgb * (sees[i] * b.w * b.w / max(d2, b.w * b.w)) * k;
     }
-    return min(veil, vec3(FLASH_VEIL_PEAK));
+    return veil * ballHeld(max(max(veil.r, veil.g), veil.b), FLASH_VEIL_PEAK);
 }
 
 
@@ -199,7 +204,7 @@ void main() {
         vec4 shades = vec4(1.0);
         if (hand) shades = ballEye();
         else shades = ballShades(full, size, p, n);
-        vec3 added = ballLight(p, n, shades, flashOpening(nukeOpen(air)), BallShade.x * BallShade.y) * seen;
+        vec3 added = ballGentle(ballLight(p, n, shades, flashOpening(nukeOpen(air)), BallShade.x * BallShade.y), PallFlash.w) * seen;
         if (dot(added, PALL_LUMA) > 1e-6) {
             ballLit = ballLitWorld(full, n, 1.0, added);
             whole = true;
@@ -210,7 +215,7 @@ void main() {
             if (level.w > 0.5) {
                 if (!whole) ballLit = ballLitWorld(full, n, 1.0, vec3(0.0));
                 whole = true;
-                vec3 lit = pallWashWhite(pallLinear3(ballLit) + ballGlitter(level.xyz, shades, flashOpening(nukeOpen(level.xyz + vec3(0.0, 0.1, 0.0))), BallShade.x * BallShade.y) * seen);
+                vec3 lit = pallWashWhite(pallLinear3(ballLit) + ballGentle(ballGlitter(level.xyz, shades, flashOpening(nukeOpen(level.xyz + vec3(0.0, 0.1, 0.0))), BallShade.x * BallShade.y), PallFlash.w) * seen);
                 ballLit = min(vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b)), vec3(1.0));
             }
         }
@@ -238,7 +243,7 @@ void main() {
         if (depth >= 1e8 && PallFlash.z > 0.004) laid.rgb += held * (1.0 - shown) * flashAmber(dir);
     }
     if (PallFlash.y > 0.0 && balls) {
-        vec3 veil = flashVeil(dir, behind) * PallFlash.y;
+        vec3 veil = flashVeil(dir, behind, dist) * PallFlash.y;
         if (dot(veil, PALL_LUMA) > 1e-4) {
             vec3 now = laid.rgb + laid.a * texelFetch(Sampler9, full, 0).rgb;
             laid = vec4(pallDisplay(pallLinear(now.r) + veil.r), pallDisplay(pallLinear(now.g) + veil.g), pallDisplay(pallLinear(now.b) + veil.b), 0.0);

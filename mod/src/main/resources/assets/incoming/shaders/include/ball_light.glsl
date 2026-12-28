@@ -38,6 +38,18 @@ vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
     return sum;
 }
 
+// What a light whose strongest channel is most is taken by to stay under a ceiling: one share for all channels, so the hue stays. Each channel held by itself turns orange light
+// white, then green, in rings
+float ballHeld(float most, float ceiling) {
+    return 1.0 / sqrt(1.0 + most * most / (ceiling * ceiling));
+}
+
+// The balls' light for a player who switched the flash off (NukeLight.GENTLE): brought under the ceiling most as a whole, hue kept, so that no land near the ball is white; most 0: as it is
+vec3 ballGentle(vec3 light, float most) {
+    if (most <= 0.0) return light;
+    return light * ballHeld(max(max(light.r, light.g), light.b), most);
+}
+
 // presentation: how much more red a green thing gives back in the balls' light than its colour under the sky says: on film of a burst over a field the grass is golden, and by
 // the block's own colour under orange light it was lime. world is the pixel, linear
 float ballGold(vec3 world) {

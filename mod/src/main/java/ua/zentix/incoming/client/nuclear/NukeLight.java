@@ -65,8 +65,17 @@ public final class NukeLight {
     static final double SLOW_UP_S = 4.0;
     /** {@link FarView#ambient} of a clear night: the one-exposure change fades out toward it (night stays as it was). */
     static final double NIGHT_AMBIENT = 0.17;
+    /**
+     * presentation: with the flash switched off ({@code flash} 0, for a player whom it blinds or harms) the balls' light on the world never passes this share of a white wall at noon, however near the
+     * ball the land is ({@code ballGentle}), and rises to it over {@link #GENTLE_S} s: the frame's exposure alone needs {@link NukeExposure#ADAPT_S}, and until then a night was white.
+     */
+    static final double GENTLE = 0.5, GENTLE_S = 0.5;
+    /** With the flash off: how bright a white wall at the eye stands in the balls' light, on screen, 0..1. */
+    private static double gentle;
+    /** The balls' light at the eye in this frame, noon whites. */
+    private static double lit;
     /** This frame's {@link #flashSetting}, read by the frame (the law itself takes no game state). */
-    private static double setting = 1;
+    static double setting = 1;
     private static boolean prepared;
     /** The game time (ticks plus partial tick) the frame's light was last sampled at. */
     private static double preparedAt = Double.NaN;
@@ -148,6 +157,8 @@ public final class NukeLight {
         exposure = Double.isNaN(last) ? target : FlashLight.follow(exposure, target, dt, NukeExposure.ADAPT_S);
         double x = Math.log(1 / ratio(exposure, bodyExposure));
         // a rebuilt state (seek, world entry, sync, respawn) takes the adaptation of an eye that watched the light since it began
+        gentle = gentle(gentle, fire * exposure, Double.isNaN(last) ? 1e9 : dt);
+        lit = fire;
         slow = Double.isNaN(last) ? (x > ABOVE_DAY ? 1 - Math.exp(-Math.max(lasting, 0) / SLOW_UP_S) : 0) : adapt(slow, x, dt);
         last = now;
     }
@@ -168,11 +179,16 @@ public final class NukeLight {
         return x > ABOVE_DAY ? 1 - (1 - a) * k : a * k;
     }
 
+    /** The next {@link #gentle}: it rises evenly on screen, from nothing to a white wall in {@link #GENTLE_S}, and falls with the light. {@code light}: that wall at the eye's exposure, linear. */
+    static double gentle(double shown, double light, double dt) {
+        return Math.min(Math.pow(Math.clamp(light, 0, 1), 1 / 2.2), shown + dt / GENTLE_S);
+    }
+
     /** Pre-flash state, before the first live source starts to brighten the frame. */
     static void detonation(ClientLevel level) {
         if (Double.isNaN(last)) {
             exposure = bodyExposure = Sight.exposure(FarView.ambient(level, 0), 0);
-            slow = 0;
+            slow = gentle = lit = 0;
             last = ticks / 20.0;
         }
     }
@@ -238,8 +254,13 @@ public final class NukeLight {
 
     /** {@link #exposure} as the frame shows the ball's light: the one frame exposure (DESIGN fireball-light §4.1). */
     public static double frameExposure() {
+        // the flash off: no brighter than the slow rise allows
+        if (setting <= 0 && lit > 0) return Math.min(exposure, Math.pow(gentle, 2.2) / lit);
         return exposure * ballGain(ratio(exposure, bodyExposure), day, slow);
     }
+
+    /** Ceiling of the balls' light on the world, 0: none ({@link #GENTLE}). */
+    static double ceiling() { return setting <= 0 ? GENTLE : 0; }
 
     /** This frame's daylight multiplier under the flash, linear, ≤ 1 (1 without a flash or at night). */
     public static double daylight() {
@@ -322,7 +343,8 @@ public final class NukeLight {
         last = Double.NaN;
         exposure = bodyExposure = 1;
         day = sky = 1;
-        slow = 0;
+        slow = gentle = lit = 0;
+        setting = 1;
         prepared = false;
         preparedAt = Double.NaN;
     }
@@ -335,7 +357,7 @@ public final class NukeLight {
         private double bodyExposure = 1;
         private double day = 1;
         private double sky = 1;
-        private double slow;
+        private double slow, gentle, lit;
         private boolean prepared;
         private double preparedAt = Double.NaN;
 
@@ -361,6 +383,9 @@ public final class NukeLight {
             double oldslow = NukeLight.slow;
             NukeLight.slow = slow;
             slow = oldslow;
+            double oldgentle = NukeLight.gentle, oldlit = NukeLight.lit;
+            NukeLight.gentle = gentle; NukeLight.lit = lit;
+            gentle = oldgentle; lit = oldlit;
             boolean oldprepared = NukeLight.prepared;
             NukeLight.prepared = prepared;
             prepared = oldprepared;
