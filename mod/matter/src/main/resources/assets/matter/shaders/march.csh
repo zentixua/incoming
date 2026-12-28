@@ -84,7 +84,7 @@ const float FULL = 3.;
 // presentation: in cells wider than this, m, and by the way from the eye, the dust round the cloud keeps the lumps it has in such ones. Cells grow for the whole view together, and every billow of a band of dust gave way to one
 // twice as wide within half a second. By one width everywhere the far dust was an even bristle.
 // Nor are they narrower by the eye, where cells are of a metre or two.
-const float ALIKE = 12., AFAR = .01;
+const float ALIKE = 12., AFAR = .01, GATHERS = 3.;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over.
 const float SUNNY = .78, OPEN = .65, WITHIN = .7;
@@ -170,6 +170,8 @@ float round_(vec3 p) { return smoothstep(.9, 1.1, distance(p.xz, SKIN[0].xz) / m
 float great(float cell, vec3 p) { return smoothstep(10., 30., cell * (2. - round_(p))); }
 // The dust a wave throws up, by its colour, dark and brown (blue over red): soot, drops and the pale dust of walls are none. It lies beside the clouds: their caps and stems hold the same.
 float brown(vec4 a) { return 1. - smoothstep(.5, .66, (a.b + 1e-7) / (a.r + 1e-7)); }
+// That dust with the pale one of walls in it, by how much of the light it gives back: soot gives back a sixth, drops nearly all.
+float dusty(vec4 a) { float g = a.r / (a.w + 1e-7); return max(brown(a), smoothstep(.22, .35, g) * (1. - smoothstep(.75, .88, g))); }
 float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothstep(.9, 1.1, distance(p.xz, SKIN[b].xz) / max(SKIN[b].w, 1e-3)); return o; }
 #else
 float great(float cell, vec3 p) { return 0.; }
@@ -241,7 +243,7 @@ void main() {
         float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
         { vec4 y = vec4(0); for (int k = 0; k < 3 && y.w <= 0.; k++) { y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * (k == 0 ? mid : k == 1 ? te : t))) / SZ, high), 0.); READ(1); }     // look.csh; the middle may be clear air
-          lies = brown(y) * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * lies); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
+          lies = brown(y) * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
 #endif
         Octaves wa = spread(great(size_, EYE + d * t), size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
@@ -297,6 +299,8 @@ void main() {
             float e = a.w;
 #ifdef VAST
             fl.w = mix(fl.w, max(e, min(fl.w, FULL / (size_ * (1. + .4 * smoothstep(7., 12., size_) * (1. - vast_))))), max(vast_, brown(a)));
+            // presentation: thin dust by the eye gathers in its lumps, as much as before in all: spread evenly it was a smooth pale hump among billows
+            fl.w = max(fl.w, min(GATHERS / size_, 5. * e) * dusty(a) * (1. - vast_) * (1. - smoothstep(150., 350., s)));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
             wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
@@ -336,7 +340,7 @@ void main() {
                 float deep_ = cell;
 #ifdef VAST
                 // a fold's shade goes by how thick its lump is, not the cell: in cells of a metre by the eye the wave's dust had none, and rose as a pale smooth lump out of the rest
-                deep_ = max(cell, size_ * brown(a));
+                deep_ = max(cell, max(size_, 1. / fl.w) * dusty(a) * (1. - vast));
 #endif
 #ifdef NOFOLD
                 if (false)
