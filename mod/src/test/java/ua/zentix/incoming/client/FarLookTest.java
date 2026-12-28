@@ -91,6 +91,14 @@ class FarLookTest {
         }
     }
 
+    /** The air-launched Kh-101 has no booster: no fire and no trail in any phase. */
+    @Test
+    void kh101LeavesNoTrail() {
+        FarLook look = far(WeaponType.KH_101);
+        for (FlightPhase ph : FlightPhase.values()) assertNull(look.stage(ph).trail(), "trail in " + ph);
+        assertNull(flame(look, FlightPhase.CRUISE), "a turbofan does not light up");
+    }
+
     @Test
     void icbmBurnsWholeFlight() {
         FarLook icbm = far(WeaponType.NUKE);

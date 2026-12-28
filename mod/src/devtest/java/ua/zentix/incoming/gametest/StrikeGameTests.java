@@ -1004,6 +1004,48 @@ public final class StrikeGameTests {
     }
 
     /**
+     * The Kh-101 has no launcher: also with a player and a free site beside, it is released high and far away, unfolding (CLIMB), at the time
+     * the remote names; sinks to its cruise height; and what its flares did is kept by the copy an off-world flight goes on as.
+     */
+    @GameTest(template = "runway", timeoutTicks = 1200, batch = "kh_101_release", skyAccess = true, manualOnly = true)
+    public static void airLaunchedMissileNeedsNoLauncher(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        FakePlayer shooter = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "incoming_kh_101"));
+        shooter.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(16, 4, 60))), 0, 0);
+        Vec3 point = top(h, RUNWAY_TARGET);
+        StrikeProjectile p = StrikeService.launchGuided(level, WeaponType.KH_101, point, 0, shooter, Waypoints.NONE);
+        StrikeGameTests.afterTest(h, () -> VirtualFlights.get(level).clear(level, f -> f == p));
+        h.assertTrue(p != null && p.isVirtual(), "the Kh-101 is not released from afar: " + p);
+        h.assertTrue(level.getEntitiesOfClass(LauncherEntity.class, h.getBounds().inflate(64)).isEmpty(), "a launcher was set up for an air-launched missile");
+        WeaponSpec.Airframe air = WeaponSpec.KH_101.airframe();
+        h.assertTrue(p.flightPhase() == FlightPhase.CLIMB && p.speed() < air.cruiseSpeed(), "released in " + p.flightPhase() + " at " + p.speed());
+        double released = p.getY() - point.y, away = p.position().subtract(point).horizontalDistance();
+        h.assertTrue(released > CruiseMissileEntity.RELEASE_ABOVE && away > 4000, "released " + released + " blocks up, " + away + " away");
+        int told = ua.zentix.incoming.strike.FlightTime.ticks(WeaponType.KH_101, shooter.position(), point, 0, Waypoints.NONE, true, false);
+        h.assertTrue(Math.abs(told - p.etaTicks()) <= 20, "the remote names " + told + " ticks, the missile flies " + p.etaTicks());
+
+        // near its target its flares fool one interceptor, once, also after a save
+        CruiseMissileEntity near = ModEntities.KH_101.get().create(level);
+        Vec3 there = point.add(0, 0, -600);
+        near.launch(there, new Target.Point(point), point, null);
+        h.assertTrue(near.flightPhase() == FlightPhase.CRUISE, "600 blocks from the target it starts cruising");
+        Vec3 behind = near.position().add(0, 0, -40);
+        h.assertFalse(near.lures(near.position().add(0, 0, -200)), "a flare draws an interceptor 200 blocks away");
+        CompoundTag fresh = near.saveWithoutId(new CompoundTag());
+        h.assertTrue(near.lures(behind), "the first interceptor is not fooled");
+        CruiseMissileEntity copy = ModEntities.KH_101.get().create(level);
+        copy.load(near.saveWithoutId(new CompoundTag()));
+        h.assertFalse(near.lures(behind) || copy.lures(behind), "a second interceptor is fooled");
+        CruiseMissileEntity other = ModEntities.KH_101.get().create(level);
+        other.load(fresh);
+        h.assertTrue(other.lures(behind), "a missile whose flares fooled nobody does not remember its decoys");
+        h.succeedWhen(() -> {
+            h.assertTrue(p.flightPhase() == FlightPhase.CRUISE, "still " + p.flightPhase());
+            h.assertTrue(p.getY() - point.y < air.cruiseHeight() + 60, "still " + (p.getY() - point.y) + " blocks up");
+        });
+    }
+
+    /**
      * Operator route ({@link Waypoints}): the launcher faces the first point, the path — the arming gate, points, the target, and
      * the range — by the path through the points (one and a half paths plus a margin, as for the loop). Without a launch site a Shahed and the “Lancet”
      * approach from afar — before the first point, on the extension of the first leg. A redirect drops the remaining points; a salvo

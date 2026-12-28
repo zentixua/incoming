@@ -1,6 +1,7 @@
 package ua.zentix.incoming.strike;
 
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.entity.CruiseMissileEntity;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.entity.LauncherEntity;
@@ -33,7 +34,7 @@ public final class FlightTime {
     public static int ticks(WeaponType weapon, Vec3 from, Vec3 aim, float yaw, Waypoints via, boolean launcher, boolean airBurst) {
         WeaponSpec spec = weapon.spec();
         return switch (spec.launch()) {
-            case GUIDED -> guided(weapon, from, aim, yaw, via, launcher, airBurst);
+            case GUIDED -> guided(weapon, from, aim, yaw, via, launcher && spec.rack() != null, airBurst);
             case LOITER -> {
                 Vec3 start = launcher ? level(from, aim) : (via.isEmpty() ? aim.subtract(Local.horizontal(yaw).scale(spec.standoff())) : via.afar(aim, spec.standoff()));
                 Vec3 heading = towards(start, via.isEmpty() ? aim : via.points().getFirst());
@@ -62,7 +63,7 @@ public final class FlightTime {
         WeaponSpec spec = weapon.spec();
         WeaponSpec.Airframe air = spec.airframe();
         double cruise = air.cruiseSpeed(), radius = air.turnRadius(cruise);
-        double length = StrikeService.pathLength(weapon), entry = StrikeService.entryDistance(weapon, aim, launcher ? from : null);
+        double length = StrikeService.pathLength(weapon), entry = StrikeService.entryDistance(weapon, aim, launcher || spec.rack() == null ? from : null);
         Vec3 approach = Local.horizontal(yaw);
         Vec3 start = launcher ? level(from, aim)
                 : (via.isEmpty() ? aim.subtract(approach.scale(Math.max(length, entry))) : level(via.afar(aim, spec.finalLeg()), aim)).add(0, air.cruiseHeight(), 0);
@@ -76,8 +77,12 @@ public final class FlightTime {
         FlightController flight = new FlightController(FlightController.anglesTo(start, start.add(heading))[0], launcher ? -spec.rack().elevation() : 0);
         FlightPhase phase = launcher ? FlightPhase.READY : FlightPhase.CRUISE;
         int wait = launcher ? waiting(spec) : 0;
-        if (weapon == WeaponType.MISSILE) {
-            return wait + MissileForecast.of(air, new MissileAutopilot(air), flight, start, launcher ? 0 : cruise, phase, 0, route, aim, airBurst).ticks();
+        if (air.impactAngle() > 0) {
+            // a pop-up attacker: flown ahead by its own autopilot; one released from the air starts as the entity does
+            boolean released = spec.rack() == null && CruiseMissileEntity.dropped(air, start, aim);
+            if (released) start = start.add(0, CruiseMissileEntity.RELEASE_ABOVE, 0);
+            return wait + MissileForecast.of(air, new MissileAutopilot(air), flight, start, launcher ? 0 : released ? CruiseMissileEntity.RELEASE_SPEED * cruise : cruise,
+                    released ? FlightPhase.CLIMB : phase, 0, route, aim, airBurst).ticks();
         }
         double path = route.flown(start, flight.forward(), aim, Route.Turning.of(air, cruise, false, phase, flight.pitch(), start.y - aim.y));
         return wait + (launcher ? air.launchProfile().boostTicks() : 0) + (int) Math.ceil(path / cruise);

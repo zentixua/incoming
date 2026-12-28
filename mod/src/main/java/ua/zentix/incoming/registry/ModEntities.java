@@ -32,6 +32,9 @@ public final class ModEntities {
             projectile("shahed_238", EntityType.Builder.of(DroneEntity::new, MobCategory.MISC).sized(1.6f, 0.6f), 24);
     public static final DeferredHolder<EntityType<?>, EntityType<CruiseMissileEntity>> CRUISE_MISSILE =
             projectile("cruise_missile", EntityType.Builder.of(CruiseMissileEntity::new, MobCategory.MISC).sized(0.8f, 0.8f), 24);
+    /** Air-launched Kh-101: the cruise missile's flight law ({@link CruiseMissileEntity}) with its own spec. */
+    public static final DeferredHolder<EntityType<?>, EntityType<CruiseMissileEntity>> KH_101 =
+            projectile("kh_101", EntityType.Builder.of(CruiseMissileEntity::new, MobCategory.MISC).sized(0.9f, 0.9f), 24);
     public static final DeferredHolder<EntityType<?>, EntityType<RocketEntity>> ROCKET =
             projectile("rocket", EntityType.Builder.of(RocketEntity::new, MobCategory.MISC).sized(0.5f, 0.5f), 20);
     public static final DeferredHolder<EntityType<?>, EntityType<LoiterEntity>> LOITER =

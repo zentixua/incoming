@@ -23,6 +23,8 @@ Models:
             (blades + blurred disc), launch booster under the tail;
   shahed_238 — jet Shahed-238 (×2): the same delta stretched to a 3 m span, a pointed black body, dorsal air scoop,
             turbojet with a glowing nozzle instead of the propeller, launch booster;
+  kh_101  — air-launched Kh-101 (×2): long faceted body with a chisel nose, wings that swing out from the belly, a
+            turbofan pod that lowers from under the tail, dispenser panels of decoy flares;
   missile — cruise missile (like Tomahawk, ×2): round body, wings extend from body, X-tail,
             belly air intake drops after launch, booster behind nozzle;
   bomber  — B-2: flying wing with sawtooth trailing edge, cockpit and nacelle hump, two pairs of bomb-bay doors;
@@ -359,6 +361,37 @@ class Model:
         zs = prof[:, 0]
         self.grid(part, P, UV, lambda p: v3(p[0] - cx, p[1] - cy, 0) if math.hypot(p[0] - cx, p[1] - cy) > 1e-4
                   else v3(0, 0, 1 if p[2] > zs.mean() else -1), material)
+        return lambda z: float(np.interp(-z, -zs, vs))
+
+    def loft(self, part, stations, section, region, material="paint"):
+        """
+        Faceted body along Z: stations [(z, half-width, half-height, centre y)] from nose to tail, section - closed polygon of unit
+        points (x, y) from the belly round; every side of the polygon is a flat strip with its own hard edges. u - around, v - along.
+        Returns z → v for drawing.
+        """
+        st = np.asarray(stations, float)
+        arc = np.concatenate([[0], np.cumsum(np.hypot(np.diff(st[:, 0]), np.diff(st[:, 1])))])
+        vs = arc / arc[-1]
+        poly = [np.asarray(p, float) for p in section]
+        edge = [np.linalg.norm(poly[(k + 1) % len(poly)] - poly[k]) for k in range(len(poly))]
+        us = np.concatenate([[0], np.cumsum(edge)]) / sum(edge)
+        for k in range(len(poly)):
+            ends = (poly[k], poly[(k + 1) % len(poly)])
+            mid = (ends[0] + ends[1]) / 2
+            P = [[v3(x * w, c + y * h, z) for z, w, h, c in st] for x, y in ends]
+            UV = [[region.uv(us[k + i], v) for v in vs] for i in range(2)]
+            self.grid(part, P, UV, lambda p, mid=mid: v3(mid[0], mid[1], 0), material)
+        for at, out in ((0, 1), (-1, -1)):
+            z, w, h, c = st[at]
+            if w < 1e-6:
+                continue
+            ring = [v3(x * w, c + y * h, z) for x, y in poly]
+            for k in range(1, len(ring) - 2, 2):
+                pts = [ring[0], ring[k], ring[k + 1], ring[k + 2]]
+                if np.dot(np.cross(pts[1] - pts[0], pts[2] - pts[0]), v3(0, 0, out)) < 0:
+                    pts.reverse()
+                self.add_face(part, pts, [region.uv(0.02, vs[at])] * 4, [v3(0, 0, out)] * 4, material)
+        zs = st[:, 0]
         return lambda z: float(np.interp(-z, -zs, vs))
 
     def wing(self, part, root_le, S, C, N, span, root_chord, tip_chord, sweep, h_root, h_tip, region,
@@ -1119,6 +1152,75 @@ def shahed_238():
     m.write()
 
 
+# ================================================================================= Kh-101
+
+# section from the belly's right corner round: flat belly, chines at the widest, sloping shoulders, narrow flat back
+KH_101_SECTION = [(-0.62, -1.0), (0.62, -1.0), (1.0, -0.22), (0.84, 0.5), (0.4, 1.0), (-0.4, 1.0), (-0.84, 0.5), (-1.0, -0.22)]
+
+
+def kh_101():
+    m = Model("kh_101", 512, 768, scale=0.5)            # 7.45 m, span 3 m, body 0.74 m wide (WeaponSpec.KH_101_ARTICLE)
+    body = m.cv.alloc(320, 448)
+    zv = m.loft("body", [(7.45, 0.10, 0.03, -0.16), (7.25, 0.24, 0.12, -0.14), (6.7, 0.42, 0.28, -0.09), (5.9, 0.58, 0.44, -0.04),
+                         (4.9, 0.70, 0.56, 0.0), (3.8, 0.742, 0.61, 0.0), (-4.3, 0.742, 0.61, 0.0), (-5.6, 0.66, 0.53, 0.05),
+                         (-6.7, 0.48, 0.38, 0.13), (-7.45, 0.30, 0.22, 0.2)], KH_101_SECTION, body)
+    body.paint((92, 99, 105), mottle=0.06)
+    body.rect(0, 0, 1, zv(6.1), (58, 62, 67), 1.0)                           # radio transparent nose
+    body.lines_v([zv(6.1), zv(4.6), zv(2.6), zv(0.6), zv(-2.0), zv(-4.3), zv(-5.9)], dark=0.42)
+    body.rivets([zv(4.6) + 0.004, zv(2.6) + 0.004, zv(-2.0) + 0.004], step_px=5)
+    body.rect(0, zv(3.4), 1, zv(3.28), (176, 150, 48), 0.8)                  # yellow warhead band
+    u, v = body.grid()
+    for a, b in ((0.30, 0.42), (0.76, 0.88)):                                  # flare dispensers on both rear shoulders
+        body.rect(a, zv(-4.6), b, zv(-5.5), (38, 40, 43), 0.95)
+        port = (u > a) & (u < b) & (v > zv(-4.65)) & (v < zv(-5.45)) & (np.sin((u - a) / (b - a) * 6 * math.pi) > 0.2) \
+            & (np.sin((v - zv(-4.65)) / (zv(-5.45) - zv(-4.65)) * 10 * math.pi) > 0.1)
+        body.mix(port, (120, 118, 112), 0.9)
+    body.text("X-101", 0.30, zv(-0.4), 3, (30, 32, 34), rot=True)
+    body.text("X-101", 0.72, zv(-0.4), 3, (30, 32, 34), rot=True)
+    streaks(body, 0.1)
+    soot(body, zv(-6.2), 0.35)
+
+    # folding tail: two stabilizers and one keel
+    fin = m.cv.alloc(128, 96)
+    for side in (1, -1):
+        m.wing("body", v3(0.36 * side, 0.16, -5.95), v3(side, 0.12, 0), v3(0, 0, -1), v3(0, 1, 0),
+               span=1.15, root_chord=0.95, tip_chord=0.55, sweep=0.45, h_root=0.05, h_tip=0.03, region=fin, ns=4, nc=8)
+    m.wing("body", v3(0, 0.42, -5.95), v3(0, 1, 0), v3(0, 0, -1), v3(1, 0, 0),
+           span=1.1, root_chord=0.95, tip_chord=0.55, sweep=0.45, h_root=0.05, h_tip=0.03, region=fin, ns=4, nc=8)
+    fin.paint((84, 91, 97))
+    fin.lines_v([0.38, 0.88], dark=0.3)
+    edge_wear(fin, 0.05, 0.25)
+
+    # wings from under the belly: hinges (±0.48, −0.5, 0.7); in OBJ - opened, the renderer folds them back along the body
+    wing = m.cv.alloc(256, 128)
+    for side, part in ((1, "wing_l"), (-1, "wing_r")):
+        m.wing(part, v3(0.48 * side, -0.52 - 0.03 * (side > 0), 1.05), v3(side, 0, 0), v3(0, 0, -1), v3(0, 1, 0),
+               span=2.52, root_chord=0.88, tip_chord=0.55, sweep=0.3, h_root=0.05, h_tip=0.03, region=wing, ns=6, nc=10)
+    wing.paint((88, 95, 101), mottle=0.05)
+    wing.lines_u([0.45], dark=0.25)
+    wing.lines_v([0.4, 0.9], dark=0.25)
+    edge_wear(wing, 0.04, 0.25)
+
+    # turbofan pod on its pylon: lowered in OBJ, the renderer draws it up into the tail before release
+    pod = m.cv.alloc(192, 128)
+    pz = m.lathe("engine", [(-3.98, 0.0, 0.0), (-3.95, 0.23, 0.23), (-3.88, 0.29, 0.29), (-3.95, 0.315, 0.315), (-4.25, 0.335, 0.335),
+                            (-5.2, 0.33, 0.33), (-5.65, 0.25, 0.25), (-5.9, 0.21, 0.21), (-5.86, 0.18, 0.18), (-5.6, 0.17, 0.17)],
+                 pod, seg=28, center=(0.0, -1.04))
+    pod.paint((98, 100, 100), mottle=0.07)
+    pod.rect(0, 0, 1, pz(-3.9) * 0.9, (12, 12, 14), 1.0)                     # fan face in the mouth
+    pod.lines_v([pz(-4.3), pz(-5.2), pz(-5.65)], dark=0.4)
+    soot(pod, pz(-5.5), 0.8)
+    glow = m.cv.alloc(32, 32)
+    glow.paint((255, 150, 70), mottle=0.12, grain=0.08)
+    r, y = 0.165, -1.04
+    m.plate("engine", [v3(r, y + r, -5.62), v3(-r, y + r, -5.62), v3(-r, y - r, -5.62), v3(r, y - r, -5.62)], glow, v3(0, 0, -1),
+            material="glow", double=False)
+    pylon = m.cv.alloc(48, 48)
+    pylon.paint((76, 82, 88))
+    m.box("engine", (-0.05, -0.76, -5.1), (0.05, -0.3, -4.25), pylon)
+    m.write()
+
+
 if __name__ == "__main__":
     drone()
     missile()
@@ -1131,3 +1233,4 @@ if __name__ == "__main__":
     interceptor()
     sam()
     shahed_238()
+    kh_101()

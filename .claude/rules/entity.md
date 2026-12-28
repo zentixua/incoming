@@ -24,6 +24,8 @@ paths:
 - Speeds: game values in `WeaponSpec.Airframe` (blocks/tick at flight scale 0, blended toward real by
   `strike/FlightScale`), interceptor in `defense/InterceptorSpec`; MLRS and bombs are ballistic with drag
   (`Ballistics.GRAVITY`).
+- `DroneEntity` and `CruiseMissileEntity` each carry two weapons (Shahed-136/-238, Tomahawk/Kh-101): the weapon comes from the entity type, every number from its
+  spec. A faster airframe on the Shahed's law needs height and slow thrust in proportion (`WeaponSpec.SHAHED_238`): its dive arc is planned at cruise speed.
 - Shahed and missile have no moving-target lead; `Dive.intercept` only for the Lancet dive (Artem, 21.10).
 
 ## Flight law (`guidance/FlightController`, `docs/design/flight-control.md`)

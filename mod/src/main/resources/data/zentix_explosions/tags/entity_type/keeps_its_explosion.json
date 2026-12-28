@@ -3,6 +3,7 @@
     "incoming:drone",
     "incoming:shahed_238",
     "incoming:cruise_missile",
+    "incoming:kh_101",
     "incoming:rocket",
     "incoming:loiter",
     "incoming:bomber",

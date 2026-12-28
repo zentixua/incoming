@@ -62,6 +62,9 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
         /** Shahed-238 turbojet: compressor whistle over a thin roar, near and far. */
         SHAHED_238_NEAR(() -> ModSounds.SHAHED_238_ENGINE.get(), Noise.Part.ENGINE, 0),
         SHAHED_238_FAR(() -> ModSounds.SHAHED_238_ENGINE_FAR.get(), Noise.Part.ENGINE, FAR_AIR),
+        /** Kh-101 turbofan in its pod: low fan drone over a broad jet, near and far. */
+        KH_101_NEAR(() -> ModSounds.KH_101_ENGINE.get(), Noise.Part.ENGINE, 0),
+        KH_101_FAR(() -> ModSounds.KH_101_ENGINE_FAR.get(), Noise.Part.ENGINE, FAR_AIR),
         /** Cruise missile nearby: fan whistle in front, jet roar behind, piercing whistle in a dive. */
         MISSILE_FRONT(() -> ModSounds.MISSILE_ENGINE.get(), Noise.Part.ENGINE, 0),
         MISSILE_REAR(() -> ModSounds.MISSILE_ENGINE_REAR.get(), Noise.Part.ENGINE, 0),
@@ -113,7 +116,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
             double share = 1;
             double pitch = e.doppler();
             switch (this) {
-                case DRONE_NEAR, DRONE_FAR, SHAHED_238_NEAR, SHAHED_238_FAR, LOITER_NEAR, LOITER_FAR, BOMBER_NEAR, BOMBER_FAR -> {
+                case DRONE_NEAR, DRONE_FAR, SHAHED_238_NEAR, SHAHED_238_FAR, KH_101_NEAR, KH_101_FAR, LOITER_NEAR, LOITER_FAR, BOMBER_NEAR, BOMBER_FAR -> {
                     share = share(this.air > 0 ? 1 - near(d) : near(d));
                     double n = spooled(track, noise.engine(), e.time());
                     level += spool(noise.engine(), n, ph, age, v);

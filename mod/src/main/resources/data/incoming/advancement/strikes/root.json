@@ -28,6 +28,7 @@
               "incoming:lancet",
               "incoming:grad_rockets",
               "incoming:cruise_missile",
+              "incoming:kh_101",
               "incoming:bunker_buster",
               "incoming:icbm",
               "incoming:nuclear_warhead",

@@ -76,7 +76,7 @@ class InterceptShareTest {
             shares.forEach((w, s) -> lines.add(String.format(Locale.ROOT, "scale %.1f %-8s shot down %5.1f %% raids, defeats %5.1f %% missiles (%d missiles on %d raids)",
                     x, w, 100 * s.downedShare(), 100 * s.hitShare(), s.missiles(), s.raids())));
             System.out.println(String.join("\n", lines));
-            assertEquals(List.of(WeaponType.DRONE, WeaponType.MISSILE, WeaponType.BUNKER, WeaponType.LOITER, WeaponType.SHAHED_238), List.copyOf(shares.keySet()),
+            assertEquals(List.of(WeaponType.DRONE, WeaponType.MISSILE, WeaponType.BUNKER, WeaponType.LOITER, WeaponType.SHAHED_238, WeaponType.KH_101), List.copyOf(shares.keySet()),
                     "sAM target classes");
             // shares are not a fitting, but a check that the model is not broken: every SAM class it can see at least sometimes fails
             // (above game scale the B-2 flies higher than the 450 blocks at which the radar sees it)
@@ -166,7 +166,7 @@ class InterceptShareTest {
             this.air = air;
             this.aim = aim;
             drone = weapon == WeaponType.DRONE || weapon == WeaponType.SHAHED_238 ? new DroneAutopilot(air) : null;
-            missile = weapon == WeaponType.MISSILE ? new MissileAutopilot(air) : null;
+            missile = weapon == WeaponType.MISSILE || weapon == WeaponType.KH_101 ? new MissileAutopilot(air) : null;
             orbit = weapon == WeaponType.LOITER ? new Orbit(air.orbitRadius(0, 1), r.nextBoolean() ? 1 : -1) : null;
             double y = drone != null ? drone.airborneAltitude(new Vec3(start.x, weapon == WeaponType.SHAHED_238 ? aim.y + air.cruiseHeight() : start.y, start.z), aim, GROUND) : missile != null ? missile.airborneAltitude(aim, GROUND)
                     : GROUND + air.cruiseHeight();

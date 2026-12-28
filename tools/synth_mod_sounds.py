@@ -103,6 +103,15 @@ def turbojet(seconds=8.0, shaft=1000.0):
     return bed / np.std(bed) + 1.15 * tones / np.std(tones)
 
 
+def fan_pod(seconds=8.0, shaft=110.0, blades=16):
+    """Turbofan in an open pod: the fan's low buzz-saw orders and its blade tone over a broad soft jet."""
+    n = int((seconds + 1) * SR)
+    jet = F(rng.standard_normal(n), lo=60, hi=900, bells=[(170, 6, 0.9)])
+    bed = loop(jet / np.std(jet), seconds, 0.8)
+    saw = spinning(seconds, [(k * shaft, 1 / k ** 0.6) for k in range(2, 9)] + [(blades * shaft, 0.35), (2 * blades * shaft, 0.12)], 0.001)
+    return bed / np.std(bed) + 1.05 * saw / np.std(saw)
+
+
 def drill(dur=6.0):
     n = int(dur * SR)
     grind = F(rng.standard_normal(n), lo=60, hi=1400, bells=[(180, 6, 0.8), (420, 4, 0.6)])

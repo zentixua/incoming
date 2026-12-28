@@ -162,6 +162,7 @@ public final class IncomingCommand {
             case DRONE -> new String[]{"drone", "shahed"};
             case SHAHED_238 -> new String[]{"shahed_238"};
             case MISSILE -> new String[]{"missile"};
+            case KH_101 -> new String[]{"kh_101"};
             case BUNKER -> new String[]{"bunker"};
             case ROCKET -> new String[]{"rocket", "grad"};
             case LOITER -> new String[]{"loiter", "lancet"};

@@ -6,6 +6,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -79,6 +80,18 @@ public final class SamCruiseGameTests {
         engage(h, 1, 300);
     }
 
+    /** The Kh-101 at the SAM's own place: its flares fool the first interceptor that reaches it, the next one shoots it down. */
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "sam_cruise", skyAccess = true, manualOnly = true)
+    public static void kh101FoolsTheFirstInterceptor(GameTestHelper h) {
+        engage(h, 4, 0, ModEntities.KH_101.get(), 1);
+    }
+
+    /** The jet Shahed is shot down like the piston one, only in a third of the time. */
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "sam_cruise", skyAccess = true, manualOnly = true)
+    public static void jetShahedIsShotDown(GameTestHelper h) {
+        engage(h, 5, 0, ModEntities.SHAHED_238.get(), 0);
+    }
+
     @GameTest(template = "range", timeoutTicks = 2400, batch = "flight_scale_sam_cruise_overhead", skyAccess = true, manualOnly = true)
     public static void realFlatOverhead(GameTestHelper h) {
         StrikeGameTests.flightScale(h, 1);
@@ -110,6 +123,11 @@ public final class SamCruiseGameTests {
      * at a point {@code aside} blocks from the SAM across its course.
      */
     private static void engage(GameTestHelper h, int cell, double aside) {
+        engage(h, cell, aside, ModEntities.CRUISE_MISSILE.get(), 0);
+    }
+
+    /** {@link #engage} by a round of {@code type} whose decoys fool exactly {@code fooled} interceptors before one hits. */
+    private static void engage(GameTestHelper h, int cell, double aside, EntityType<? extends StrikeProjectile> type, int fooled) {
         ServerLevel level = h.getLevel();
         String name = h.testInfo.getTestName();
         ChunkPos centre = new ChunkPos((ORIGIN - cell * SPACING) >> 4, ORIGIN >> 4);
@@ -149,7 +167,7 @@ public final class SamCruiseGameTests {
             if (missile[0] == null) {
                 // a player's SAM has stood loaded: launch once all four rails are up and the site ticks
                 if (sam.ready() < 4 || !level.isPositionEntityTicking(samPos)) return;
-                StrikeProjectile p = ModEntities.CRUISE_MISSILE.get().create(level);
+                StrikeProjectile p = type.create(level);
                 Vec3 start = new Vec3(aim.x + START, aim.y, aim.z);
                 p.launch(start, new Target.Point(aim), aim, null);
                 p.setRoute(Route.direct());
@@ -212,6 +230,8 @@ public final class SamCruiseGameTests {
                     kill ? "shot down" : "not shot down"));
             if (!told[0]) lines.forEach(Incoming.LOG::info);
             told[0] = true;
+            long decoyed = order.stream().filter(f -> f.end() == Interceptor.End.DECOYED).count();
+            h.assertTrue(decoyed == fooled, name + ": " + decoyed + " interceptors went for flares: " + String.join("; ", lines));
             h.assertTrue(kill, name + ": " + order.size() + " interceptors, none hit: " + String.join("; ", lines));
         });
     }

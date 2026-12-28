@@ -97,7 +97,8 @@ public final class DebrisSpawner {
             if (n >= room) break;
             Vec3 v = velocity.add((r.nextDouble() - 0.5) * 0.3, (r.nextDouble() - 0.5) * 0.3, (r.nextDouble() - 0.5) * 0.3);
             // the airframe holds the tank: it burns with the fuel left (the impact load, est.); engines, wings and doors fall cold
-            boolean tank = p == WreckPart.DRONE_BODY || p == WreckPart.SHAHED_238_BODY || p == WreckPart.MISSILE_BODY;
+            boolean tank = p == WreckPart.DRONE_BODY || p == WreckPart.SHAHED_238_BODY || p == WreckPart.MISSILE_BODY
+                    || p == WreckPart.KH_101_BODY;
             level.addFreshEntity(DebrisEntity.wreck(level, at, p, tank ? fuel : 0, v).under(rules, owner));
             n++;
         }

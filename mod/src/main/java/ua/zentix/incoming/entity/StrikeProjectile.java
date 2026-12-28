@@ -1755,6 +1755,11 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         crash(level, position());
     }
 
+    /** Its decoys draw the interceptor at {@code from} away from it, once per call that says so; no decoys: never. */
+    public boolean lures(Vec3 from) {
+        return false;
+    }
+
     /**
      * Shot down by SAM missile ({@code defense.Interceptor}): warhead does not detonate; body breaks and debris
      * falls along flight direction ({@link DebrisSpawner#wreck}); outside-world projectile simply removed — no world for debris

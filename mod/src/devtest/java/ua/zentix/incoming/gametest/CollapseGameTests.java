@@ -74,6 +74,7 @@ public final class CollapseGameTests {
             case DRONE -> ModEntities.DRONE.get();
             case SHAHED_238 -> ModEntities.SHAHED_238.get();
             case MISSILE -> ModEntities.CRUISE_MISSILE.get();
+            case KH_101 -> ModEntities.KH_101.get();
             default -> throw new IllegalArgumentException(weapon.name());
         };
         Entity e = type.create(level);

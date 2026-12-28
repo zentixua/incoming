@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Models in the distance: an atlas tile in the corner of the model, the entire model in a tile ball, simplified copies of parts. */
 class FarModelsTest {
     /** Parts on hinges on the side of the axle (wings and rocket air intake, flaps B-2): turning them away from the center. */
-    private static final Set<WeaponModels.Mesh> HINGED = Set.of(WeaponModels.Mesh.MISSILE_WING_L, WeaponModels.Mesh.MISSILE_WING_R,
+    private static final Set<WeaponModels.Mesh> HINGED = Set.of(WeaponModels.Mesh.MISSILE_WING_L, WeaponModels.Mesh.MISSILE_WING_R, WeaponModels.Mesh.KH_101_WING_L, WeaponModels.Mesh.KH_101_WING_R,
             WeaponModels.Mesh.MISSILE_INTAKE, WeaponModels.Mesh.BOMBER_DOOR_L_IN, WeaponModels.Mesh.BOMBER_DOOR_L_OUT,
             WeaponModels.Mesh.BOMBER_DOOR_R_IN, WeaponModels.Mesh.BOMBER_DOOR_R_OUT);
 
@@ -52,6 +52,7 @@ class FarModelsTest {
         ClientWeaponSpec.ClientAirframe a;
         if (n.startsWith("DRONE_")) a = ClientWeaponSpec.of(WeaponType.DRONE).airframe(false);
         else if (n.startsWith("MISSILE_")) a = ClientWeaponSpec.of(WeaponType.MISSILE).airframe(false);
+        else if (n.startsWith("KH_101_")) a = ClientWeaponSpec.of(WeaponType.KH_101).airframe(false);
         else if (n.startsWith("SHAHED_238_")) a = ClientWeaponSpec.of(WeaponType.SHAHED_238).airframe(false);
         else if (n.startsWith("BOMBER_")) a = ClientWeaponSpec.of(WeaponType.BUNKER).airframe(false);
         else if (n.startsWith("BOMB_")) a = ClientWeaponSpec.of(WeaponType.BUNKER).airframe(true);

@@ -56,6 +56,7 @@ public final class Spectra {
     public static final Spectrum SAM_ENGINE = Spectrum.of(-4.3, -0.6, 0.0, -3.6, -3.7, -8.8, -16.9, -26.2);
     public static final Spectrum SAM_LAUNCH = Spectrum.of(-6.2, 0.0, -0.3, -3.5, -3.3, -5.9, -12.1, -18.1);
     public static final Spectrum SHAHED_238_ENGINE = Spectrum.of(-37.0, -22.8, -11.6, -6.9, 0.0, -3.4, -5.9, -13.1);
+    public static final Spectrum KH_101_ENGINE = Spectrum.of(-15.3, -7.1, 0.0, -1.6, -4.8, -8.3, -17.4, -31.5);
     // @spectra-end
 
     private Spectra() {}

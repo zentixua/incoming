@@ -37,6 +37,8 @@ public final class ModItems {
             MunitionItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<MunitionItem> CRUISE_MISSILE = REGISTER.registerItem("cruise_missile",
             MunitionItem::new, new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<MunitionItem> KH_101 = REGISTER.registerItem("kh_101",
+            MunitionItem::new, new Item.Properties().stacksTo(16).rarity(Rarity.RARE));
     public static final DeferredItem<MunitionItem> GRAD_ROCKETS = REGISTER.registerItem("grad_rockets",
             MunitionItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<MunitionItem> BUNKER_BUSTER = REGISTER.registerItem("bunker_buster",

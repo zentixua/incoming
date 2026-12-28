@@ -32,7 +32,9 @@ public enum WeaponType implements StringRepresentable {
     /** Lancet loitering munition: circles above target, dives on command or loiter timeout. */
     LOITER(5, "loiter", WeaponSpec.LOITER),
     /** Shahed-238: the jet Shahed, three times the speed of {@link #DRONE} on its rack; its own type, since everything a player tells it by is the spec's. */
-    SHAHED_238(6, "shahed_238", WeaponSpec.SHAHED_238);
+    SHAHED_238(6, "shahed_238", WeaponSpec.SHAHED_238),
+    /** Kh-101: an air-launched cruise missile from beyond the map; heavier and farther-reaching than {@link #MISSILE}, drops decoy flares near its target. */
+    KH_101(7, "kh_101", WeaponSpec.KH_101);
 
     public static final Codec<WeaponType> CODEC = StringRepresentable.fromEnum(WeaponType::values);
     private static final IntFunction<WeaponType> BY_ID = ByIdMap.continuous(WeaponType::id, values(), ByIdMap.OutOfBoundsStrategy.CLAMP);
@@ -86,7 +88,7 @@ public enum WeaponType implements StringRepresentable {
 
     /** Designator/binocular scroll order: light to nuclear, relatives side by side. */
     public static List<WeaponType> menu() {
-        return List.of(DRONE, SHAHED_238, LOITER, MISSILE, ROCKET, BUNKER, NUKE);
+        return List.of(DRONE, SHAHED_238, LOITER, MISSILE, KH_101, ROCKET, BUNKER, NUKE);
     }
 
     public WeaponType next() {
@@ -104,6 +106,7 @@ public enum WeaponType implements StringRepresentable {
         return switch (s.toLowerCase(Locale.ROOT)) {
             case "drone", "shahed", "шахед", "дрон" -> DRONE;
             case "shahed_238", "shahed-238", "шахед-238" -> SHAHED_238;
+            case "kh_101", "kh-101", "х-101" -> KH_101;
             case "missile", "ракета" -> MISSILE;
             case "bunker", "bomb", "бомба" -> BUNKER;
             case "nuke", "icbm", "ядерка", "ядерная" -> NUKE;

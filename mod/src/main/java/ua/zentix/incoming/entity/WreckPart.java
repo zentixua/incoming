@@ -48,7 +48,14 @@ public enum WreckPart {
     /** Its turbojet with the nozzle: found whole after its own blast like the Shahed-136's engine (TJ100 class ~20 kg). */
     SHAHED_238_ENGINE(WeaponType.SHAHED_238, 20, true, 0.2),
     /** Its solid booster, while still attached (est.). */
-    SHAHED_238_BOOSTER(WeaponType.SHAHED_238, 45, false, 0.71);
+    SHAHED_238_BOOSTER(WeaponType.SHAHED_238, 45, false, 0.71),
+    /** Kh-101 airframe with its warhead (2.4 t at launch less fuel, engine and wings, Wikipedia "Kh-101"; est.). */
+    KH_101_BODY(WeaponType.KH_101, 1250, false, 3.73),
+    /** Its folding wings (est. 30 kg each). */
+    KH_101_WING_L(WeaponType.KH_101, 30, false, 0.63),
+    KH_101_WING_R(WeaponType.KH_101, 30, false, 0.63),
+    /** Its turbofan in the pod under the tail: hangs clear of the charge, thrown whole (TRDD-50 class, est. 95 kg). */
+    KH_101_ENGINE(WeaponType.KH_101, 95, true, 0.5);
 
     public final WeaponType weapon;
     public final double kg;

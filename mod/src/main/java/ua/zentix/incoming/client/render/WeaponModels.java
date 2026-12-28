@@ -55,7 +55,8 @@ public final class WeaponModels {
         INTERCEPTOR_BODY("interceptor_body", false),
         /** SAM container rack above its block: stationary, not drawn at distance, no simplified copy. */
         SAM_PACK("sam_pack", false),
-        SHAHED_238_BODY("shahed_238_body", true), SHAHED_238_ENGINE("shahed_238_engine", true), SHAHED_238_BOOSTER("shahed_238_booster", true);
+        SHAHED_238_BODY("shahed_238_body", true), SHAHED_238_ENGINE("shahed_238_engine", true), SHAHED_238_BOOSTER("shahed_238_booster", true),
+        KH_101_BODY("kh_101_body", true), KH_101_WING_L("kh_101_wing_l", true), KH_101_WING_R("kh_101_wing_r", true), KH_101_ENGINE("kh_101_engine", true);
 
         /** OBJ name (models/weapon/&lt;name&gt;.obj). */
         public final String file;
@@ -219,6 +220,31 @@ public final class WeaponModels {
         pose.pushPose();
         pose.translate(0, 0.16f * (1 - intake), 0);
         parts.part(Mesh.MISSILE_INTAKE, pose, p.coarse);
+        pose.popPose();
+    }
+
+    // ---------------------------------------------------------------- Kh-101
+
+    /** Kh-101 wing pivots: (±0.24, −, 0.35), rotation around Y; folded wings lie back under the belly. */
+    private static final float KH_101_PIVOT_X = 0.24f, KH_101_PIVOT_Z = 0.35f;
+    /** How far the engine pod lowers out of the tail, blocks. */
+    private static final float KH_101_ENGINE_DROP = 0.42f;
+
+    /** Kh-101: after release the wings swing out, then the engine lowers from the tail ({@link FlightPhase#CLIMB}). */
+    public static void kh101(ProjectilePose p, PoseStack pose, Parts parts) {
+        parts.part(Mesh.KH_101_BODY, pose, p.coarse);
+        float wings = deployed(p, 6, 14);
+        for (int side = -1; side <= 1; side += 2) {
+            pose.pushPose();
+            pose.translate(side * KH_101_PIVOT_X, 0, KH_101_PIVOT_Z);
+            pose.mulPose(new Quaternionf().rotationY(side * Mth.HALF_PI * (1 - wings)));
+            pose.translate(-side * KH_101_PIVOT_X, 0, -KH_101_PIVOT_Z);
+            parts.part(side > 0 ? Mesh.KH_101_WING_L : Mesh.KH_101_WING_R, pose, p.coarse);
+            pose.popPose();
+        }
+        pose.pushPose();
+        pose.translate(0, KH_101_ENGINE_DROP * (1 - deployed(p, 20, 14)), 0);
+        parts.part(Mesh.KH_101_ENGINE, pose, p.coarse);
         pose.popPose();
     }
 

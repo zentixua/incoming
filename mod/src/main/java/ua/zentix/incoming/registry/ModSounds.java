@@ -15,6 +15,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> DRONE_ENGINE_FAR = register("drone.engine.far");
     public static final DeferredHolder<SoundEvent, SoundEvent> SHAHED_238_ENGINE = register("shahed_238.engine");
     public static final DeferredHolder<SoundEvent, SoundEvent> SHAHED_238_ENGINE_FAR = register("shahed_238.engine.far");
+    public static final DeferredHolder<SoundEvent, SoundEvent> KH_101_ENGINE = register("kh_101.engine");
+    public static final DeferredHolder<SoundEvent, SoundEvent> KH_101_ENGINE_FAR = register("kh_101.engine.far");
     public static final DeferredHolder<SoundEvent, SoundEvent> MISSILE_ENGINE = register("missile.engine");
     public static final DeferredHolder<SoundEvent, SoundEvent> MISSILE_ENGINE_REAR = register("missile.engine.rear");
     public static final DeferredHolder<SoundEvent, SoundEvent> MISSILE_ENGINE_FAR = register("missile.engine.far");

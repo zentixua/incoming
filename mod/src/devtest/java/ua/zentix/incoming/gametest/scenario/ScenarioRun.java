@@ -321,7 +321,7 @@ final class ScenarioRun {
         aim = point;
         via = new Waypoints(p.waypoints().stream().map(targetBase::add).toList());
         StrikeProjectile proj = switch (s.launch()) {
-            case DRONE_FAR, SHAHED_238_FAR, MISSILE_FAR -> fromAfar(point);
+            case DRONE_FAR, SHAHED_238_FAR, MISSILE_FAR, KH_101_FAR -> fromAfar(point);
             case DRONE_RAIL, SHAHED_238_RAIL, MISSILE_RAIL -> guidedFromRail(point);
             case LOITER_FAR -> loiterFromAfar(point);
             case LOITER_RAIL -> loiterFromRail(point);

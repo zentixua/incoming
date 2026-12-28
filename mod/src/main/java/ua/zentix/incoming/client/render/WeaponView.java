@@ -28,7 +28,7 @@ public final class WeaponView {
             LARGE.put(w, switch (w) {
                 case DRONE, SHAHED_238 -> new View(w, 125, 40, 0, false);
                 case LOITER -> new View(w, 125, 35, 0, false);
-                case MISSILE -> new View(w, 125, 25, 0, false);
+                case MISSILE, KH_101 -> new View(w, 125, 25, 0, false);
                 case ROCKET -> new View(w, 130, 20, 0, false);
                 case BUNKER -> new View(w, 140, 40, 0, true);
                 case NUKE -> new View(w, 95, 8, 0, false);
@@ -36,7 +36,7 @@ public final class WeaponView {
             SMALL.put(w, switch (w) {
                 case DRONE, SHAHED_238 -> new View(w, 125, 40, 0, true);
                 case LOITER -> new View(w, 125, 35, 0, true);
-                case MISSILE -> new View(w, 125, 30, 28, true);
+                case MISSILE, KH_101 -> new View(w, 125, 30, 28, true);
                 case ROCKET -> new View(w, 130, 20, 0, false);
                 case BUNKER -> new View(w, 140, 40, 0, true);
                 case NUKE -> new View(w, 110, 25, 40, true);

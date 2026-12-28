@@ -29,7 +29,8 @@ public record Scenario(Launch launch, TargetKind target, Disturbance disturbance
         BOMBER(WeaponType.BUNKER, false),
         ICBM(WeaponType.NUKE, true),
         SHAHED_238_FAR(WeaponType.SHAHED_238, false),
-        SHAHED_238_RAIL(WeaponType.SHAHED_238, true);
+        SHAHED_238_RAIL(WeaponType.SHAHED_238, true),
+        KH_101_FAR(WeaponType.KH_101, false);
 
         public final WeaponType weapon;
         public final boolean rail;
@@ -41,7 +42,7 @@ public record Scenario(Launch launch, TargetKind target, Disturbance disturbance
 
         /** Guided: Holds the target, tracks it, and accepts retargeting. */
         boolean guided() {
-            return weapon == WeaponType.DRONE || weapon == WeaponType.SHAHED_238 || weapon == WeaponType.MISSILE || weapon == WeaponType.LOITER;
+            return weapon == WeaponType.DRONE || weapon == WeaponType.SHAHED_238 || weapon == WeaponType.MISSILE || weapon == WeaponType.KH_101 || weapon == WeaponType.LOITER;
         }
     }
 
@@ -212,7 +213,7 @@ public record Scenario(Launch launch, TargetKind target, Disturbance disturbance
         Vec3 shiftDir = new Vec3(Math.cos(s), 0, Math.sin(s));
         double flightTime = switch (launch.weapon) {
             case DRONE -> 15 + r.nextDouble() * 35;
-            case MISSILE, SHAHED_238 -> 8 + r.nextDouble() * 22;
+            case MISSILE, SHAHED_238, KH_101 -> 8 + r.nextDouble() * 22;
             default -> 10 + r.nextDouble() * 30;
         };
         double entry = (launch.weapon == WeaponType.DRONE ? 300 : launch.weapon == WeaponType.SHAHED_238 ? 1300 : 500) + r.nextDouble() * 200;

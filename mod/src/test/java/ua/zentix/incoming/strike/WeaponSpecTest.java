@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * turn in spec, this test will tell you which selected number to revise.
  */
 class WeaponSpecTest {
-    private static final List<WeaponSpec> GUIDED = List.of(WeaponSpec.DRONE, WeaponSpec.MISSILE, WeaponSpec.SHAHED_238);
+    private static final List<WeaponSpec> GUIDED = List.of(WeaponSpec.DRONE, WeaponSpec.MISSILE, WeaponSpec.SHAHED_238, WeaponSpec.KH_101);
 
     @Test
     void turnRadiusIsSpeedSquaredOverLoad() {
@@ -42,7 +42,7 @@ class WeaponSpecTest {
         for (WeaponType w : WeaponType.values()) {
             WeaponSpec.Signature r = w.spec().airframe().radar();
             assertTrue(r.visibility() > 0 && r.visibility() <= 1, w + ": visibility " + r.visibility());
-            assertEquals(w == WeaponType.DRONE || w == WeaponType.SHAHED_238 || w == WeaponType.MISSILE || w == WeaponType.LOITER || w == WeaponType.BUNKER, r.intercept(),
+            assertEquals(w == WeaponType.DRONE || w == WeaponType.SHAHED_238 || w == WeaponType.MISSILE || w == WeaponType.KH_101 || w == WeaponType.LOITER || w == WeaponType.BUNKER, r.intercept(),
                     w + ": interception");
         }
         assertTrue(WeaponSpec.BUNKER.airframe().radar().visibility() <= 0.2, "B-2 visible from afar");
@@ -105,7 +105,7 @@ class WeaponSpecTest {
     /** The alarm sounds before the projectile reaches the last straight section: at the target they have time to hear the approach. */
     @Test
     void sirenBeforeFinalLeg() {
-        for (WeaponSpec w : List.of(WeaponSpec.DRONE, WeaponSpec.SHAHED_238, WeaponSpec.MISSILE, WeaponSpec.BUNKER)) {
+        for (WeaponSpec w : List.of(WeaponSpec.DRONE, WeaponSpec.SHAHED_238, WeaponSpec.MISSILE, WeaponSpec.KH_101, WeaponSpec.BUNKER)) {
             double warned = w.sirenLead() * w.airframe().cruiseSpeed();
             assertTrue(warned >= w.finalLeg(), "anxiety for " + warned + " blocks, last section " + w.finalLeg());
         }
@@ -158,7 +158,7 @@ class WeaponSpecTest {
      */
     @Test
     void waypointCaptureAndReach() {
-        for (WeaponSpec w : List.of(WeaponSpec.DRONE, WeaponSpec.SHAHED_238, WeaponSpec.MISSILE, WeaponSpec.LOITER, WeaponSpec.BUNKER)) {
+        for (WeaponSpec w : List.of(WeaponSpec.DRONE, WeaponSpec.SHAHED_238, WeaponSpec.MISSILE, WeaponSpec.KH_101, WeaponSpec.LOITER, WeaponSpec.BUNKER)) {
             WeaponSpec.Airframe a = w.airframe();
             double r = a.turnRadius(a.cruiseSpeed());
             assertTrue(w.capture() >= 0.95 * r && w.capture() <= 2 * r, "capture point " + w.capture() + ", turning radius " + r);
@@ -183,7 +183,7 @@ class WeaponSpecTest {
     @Test
     void everyWeaponHasSpec() {
         assertEquals(List.of(WeaponType.DRONE, WeaponType.MISSILE, WeaponType.BUNKER, WeaponType.NUKE, WeaponType.ROCKET, WeaponType.LOITER,
-                        WeaponType.SHAHED_238),
+                        WeaponType.SHAHED_238, WeaponType.KH_101),
                 List.of(WeaponType.values()));
         for (WeaponType w : WeaponType.values()) {
             assertTrue(w.spec() != null, w.getSerializedName());
@@ -280,7 +280,7 @@ class WeaponSpecTest {
     /** Game marching speeds are no more than real ones (not physical, so that the approach is visible). */
     @Test
     void gameSpeedsBelowReal() {
-        for (WeaponSpec s : List.of(WeaponSpec.DRONE, WeaponSpec.SHAHED_238, WeaponSpec.MISSILE, WeaponSpec.BUNKER)) {
+        for (WeaponSpec s : List.of(WeaponSpec.DRONE, WeaponSpec.SHAHED_238, WeaponSpec.MISSILE, WeaponSpec.KH_101, WeaponSpec.BUNKER)) {
             WeaponSpec.Airframe a = s.airframe();
             assertTrue(a.cruiseSpeed() * 20 <= a.article().real().cruise(), s.blast() + "");
         }
@@ -314,6 +314,28 @@ class WeaponSpecTest {
         assertEquals(a.real().cruise(), v, a.real().cruise() * 0.05);
         assertEquals(a.real().dive(), weightDive(a, 90), a.real().dive() * 0.05, "vertical");
         assertEquals(a.impact().speed(), weightDive(a, a.impact().angle()), a.impact().speed() * 0.05, "dive kick");
+    }
+
+    /**
+     * The Kh-101 beside the Tomahawk: no launcher, twice the route reach, a heavier charge, decoys that work in the pop-up as well; its top
+     * speed follows from thrust and drag, and it carries no nuclear warhead.
+     */
+    @Test
+    void kh101IsTheFarHeavyMissile() {
+        WeaponSpec kh = WeaponSpec.KH_101, tomahawk = WeaponSpec.MISSILE;
+        assertEquals(null, kh.rack());
+        assertEquals(null, kh.airframe().launchProfile());
+        assertEquals(2 * tomahawk.route().reach(), kh.route().reach());
+        assertTrue(kh.charge() > 1.5 * tomahawk.charge(), "charge " + kh.charge());
+        assertTrue(!kh.warhead().optional() && !kh.warhead().always());
+        assertEquals(null, tomahawk.decoys());
+        assertTrue(kh.decoys().dropping(500) && !kh.decoys().dropping(kh.decoys().to() - 1) && !kh.decoys().dropping(kh.decoys().from() + 1));
+        Article a = kh.airframe().article();
+        double v = Math.sqrt(2 * ((Article.Turbofan) a.sustainer()).thrust() / (RHO0 * a.cda()));
+        assertEquals(a.real().dive(), v, a.real().dive() * 0.05);
+        // its fuel at the cruise flow carries it the published ~3500 km
+        double km = (a.launchMass() - a.dryMass()) / a.sustainer().fuelFlow() * a.real().cruise() / 1000;
+        assertTrue(km > 3500 && km < 4500, "range " + km + " km");
     }
 
     /** Steady dive at {@code angle}° with the engine idling, m/s: weight along the path against drag. */
