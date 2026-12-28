@@ -1,0 +1,10 @@
+{
+  "fml.menu.mods.info.description.zentix_fires": "Любой обычный огонь в мире горит по одним законам: занимается, идёт по ветру, наполняет комнаты дымом, а прогоревшее падает.",
+  "zentix_fires.configuration.title": "Zentix Fires",
+  "zentix_fires.settings.world": "Огонь в этом мире...",
+  "zentix_fires.settings.smoke": "Дым и пыль...",
+  "zentix_fires.configuration.section.zentix.fires.server.toml": "Огонь в этом мире",
+  "zentix_fires.configuration.section.zentix.fires.server.toml.title": "Огонь в этом мире",
+  "zentix_fires.configuration.fire_spreads": "Огонь распространяется",
+  "zentix_fires.configuration.fire_spreads.tooltip": "Обычный огонь переходит с блока на блок и с дома на дом. Выключено: горит только то, что подожгли. Огонь от взрывов и оружия идёт по правилам их модов. Игровое правило doFireTick останавливает любой."
+}
