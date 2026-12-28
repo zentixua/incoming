@@ -266,6 +266,11 @@ engine), when the player goes to another world or leaves, and when the engine is
   whole ball as white pillars.
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
+- **A shader pack's air** (trial, `PackAir`, `FarAir`; `-Dzentix.pack_air=false` leaves our own). The pack's haze never touches the matter, so the far matter takes the pack's air for ours, read from the
+  pack's finished picture before the layer draws: 96 x 54 of its pixels with their distances, some 16 times a second, some frames late and never waited for.
+  Its light is that of the lowest sky over the land, by sixteen ways round the eye in the world (`Sky.round`, `AIRS` in `march.csh`), so it is the same whichever way the eye turns; a look over a hill, where the sky is
+  darker, is left while a better one is remembered. How thick it is follows from how fast the land gives way to that light with distance, against our own air. The picture tells of the air over the land alone:
+  what is more than ours is put low (`LOW`, est.), or a cap 2 km up becomes a flat patch of sky.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
   Where the sixteen pixels round the place it is taken from see the scene at one distance it is read by a curve (Catmull-Rom, `resolve.csh`): read evenly it is blurred anew by every frame, and slow far matter in motion lost a quarter of
