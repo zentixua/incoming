@@ -133,7 +133,8 @@ paths:
   turns from south.
 - What a carrier releases in flight (B-2's bomb, spent booster) is shown on the carrier's clock and passes to its own (`Release`): a client learns of a new
   entity at once but shows the carrier `LAG` ticks behind, so without it the bomb stands tens of blocks ahead of the nose. A new release from a moving
-  carrier sends its `Release` as entity data (defined last: recordings name entity data by order). A Flashback recording holds
+  carrier sends its `Release` as entity data (defined last: recordings name entity data by order). An entity and a far flight are shown by clocks some
+  ticks apart: what is released off-world comes in together with its carrier (`Release.TOGETHER`), and both have one tracking range. A Flashback recording holds
   places as the recording client drew them, seat and clock included: `ArrivalQueue.recorded` adds neither again. `ReleaseTest`, batch `release`.
 - Clients see an entity only within `min(clientTrackingRange, render distance)`; beyond it the projectile camera shows
   the telemetry map. Slow cloud generation can keep a projectile 90 blocks away off-world: not a bug.

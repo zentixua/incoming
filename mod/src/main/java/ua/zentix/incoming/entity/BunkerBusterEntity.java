@@ -127,6 +127,12 @@ public class BunkerBusterEntity extends StrikeProjectile {
         return false;
     }
 
+    /** Dropped off-world, it comes into the world no sooner than its B-2 may ({@link Release#TOGETHER}), unless it falls to its end first. */
+    @Override
+    public boolean canMaterialize(ServerLevel level) {
+        return (arrived() || flightPhase() != FlightPhase.TERMINAL || phaseAge() >= Release.TOGETHER) && super.canMaterialize(level);
+    }
+
     /** Ground entry point (for bore smoke and gas venting). */
     public Vec3 entry() {
         Vector3f v = entityData.get(DATA_ENTRY);

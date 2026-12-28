@@ -888,6 +888,11 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         return clearAhead(level, position());
     }
 
+    /** Off-world it has come to its end; it bursts once in the world. */
+    protected final boolean arrived() {
+        return arrived;
+    }
+
     /** Projectile can reenter here: entire forward path ready and ticking ({@link VirtualFlights#clearAhead}). */
     private boolean clearAhead(ServerLevel level, Vec3 pos) {
         return VirtualFlights.clearAhead(pos, flight.forward(), speed,

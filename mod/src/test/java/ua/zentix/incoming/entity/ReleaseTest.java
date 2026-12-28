@@ -52,6 +52,8 @@ class ReleaseTest {
     }
 
     private Release release;
+    /** Server tick in which the client gets the B-2; 0: it had it all along. */
+    private int enters;
     /** The release as the server sent it. */
     private Release sent;
     /** The B-2 and the bomb (null: not yet) as drawn after each client tick: what Flashback records. */
@@ -81,7 +83,8 @@ class ReleaseTest {
         for (int n = 1; n < TICKS; n++) {
             line = Math.max(line, start.applyAsDouble(n) + delay.applyAsDouble(n));
             Vec3 p = plane(n - 1);
-            packets.add(new Packet(line, order++, () -> plane.queue.add(sample(p))));
+            if (n == enters) packets.add(new Packet(line, order++, () -> plane.was = plane.is = plane(enters)));
+            if (n > enters) packets.add(new Packet(line, order++, () -> plane.queue.add(sample(p))));
             if (n == DROP) packets.add(new Packet(line, order++, () -> {
                 sent = new Release(1, at, p, step, BAY);
                 release = begin(sent, plane, bomb);
@@ -116,7 +119,11 @@ class ReleaseTest {
     private static Release begin(Release sent, Drawn plane, Drawn bomb) {
         double now = sent.clock(plane.is), before = sent.clock(plane.was);
         Release shown = sent.learned(now);
-        assertTrue(bomb.queue.release(sample(sent.at()), sent.velocity(), plane.queue, Math.min(0, now)));
+        if (!bomb.queue.release(sample(sent.at()), sent.velocity(), plane.queue, now)) {
+            // the client does not know the B-2's clock: the bomb where the server puts it
+            bomb.was = bomb.is = sent.at();
+            return null;
+        }
         bomb.is = shown.beside(now);
         bomb.was = shown.beside(before);
         return shown;
@@ -217,6 +224,27 @@ class ReleaseTest {
         for (int from = DROP - 11; from <= DROP; from += 3) {
             int f = from;
             leavesTheBay("stall from " + (f - DROP), play(n -> n, n -> n >= f && n < f + 12 ? f + 12 - n + 1 : 1), 0.4);
+        }
+    }
+
+    /**
+     * The B-2 came into the client's sight some ticks before the drop, on a server at its pace and on slow ones: its clock has only begun,
+     * or runs at the full rate, not yet counted, up to its limit past the last position and stands there. Never is the bomb ahead of it.
+     */
+    @Test
+    void bombLeavesTheBayOfABomberJustCome() {
+        for (int before : new int[] {1, 2, 3, 4, 6, 10, 15, 20, 24, 30, 40, 60}) for (double tick : new double[] {1, 1.25, 1.65, 2}) for (double phase = 0.05; phase < 1; phase += 0.15) {
+            enters = DROP - before;
+            double p = phase;
+            List<Frame> frames = play(n -> tick * n + p, n -> 1);
+            String name = "came " + before + " ticks before, " + tick + " client ticks each, phase " + p;
+            Frame first = frames.getFirst();
+            assertEquals(0, first.bomb.z - first.plane.z, 0.5, name + ": first frame along the B-2");
+            assertEquals(-1.4, first.bomb.y - first.plane.y, 0.3, name + ": first frame under the belly");
+            for (Frame f : frames) {
+                double y = f.bomb.y - f.plane.y, z = f.bomb.z - f.plane.z;
+                if (y > -12) assertTrue(z < 4.5 && z > -12, name + ": " + z + " along the B-2, " + y + " below, at " + f.t);
+            }
         }
     }
 

@@ -26,6 +26,12 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat, double
     static final double HANDOVER = 16;
     /** Ticks of flight after release over which it leaves its place on the carrier for its own path (presentation). */
     static final double SEAT_TICKS = 10;
+    /**
+     * Ticks of flight for which a carrier and what it released off-world stay there: clients draw a far flight and an entity by clocks
+     * some ticks apart, so of the two the one that came into the world a tick later stood tens of blocks ahead of the other. By then the bomb
+     * is 25 blocks below.
+     */
+    static final int TOGETHER = 6;
     /** Farther than this from {@link #at}, blocks, a client that got the entity got it later in its flight. */
     static final double SAME_PLACE = 0.1;
 
@@ -102,7 +108,7 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat, double
     Release begin(Entity e, ArrivalQueue arrivals) {
         if (e.tickCount > 0 || !fresh(e.position()) || !(e.level().getEntity(carrier) instanceof StrikeProjectile c)) return null;
         double now = clock(c.position()), before = clock(new Vec3(c.xo, c.yo, c.zo));
-        if (!arrivals.release(new ArrivalQueue.Sample(at.x, at.y, at.z, e.getYRot(), e.getXRot()), velocity, c.arrivals(), Math.min(0, now))) return null;
+        if (!arrivals.release(new ArrivalQueue.Sample(at.x, at.y, at.z, e.getYRot(), e.getXRot()), velocity, c.arrivals(), now)) return null;
         Release shown = learned(now);
         Vec3 was = shown.beside(before), is = shown.beside(now);
         e.setPos(is);
