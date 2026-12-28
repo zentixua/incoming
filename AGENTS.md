@@ -5,8 +5,8 @@ ID/namespace `incoming`, command `/incoming`, packages `ua.zentix.incoming`, jar
 registries and `data/airstrike_*.dat`; `LegacyMigration` migrates the old datapack). Open Skies is Artem and friends'
 private pack; never mention it in the mod's public text.
 
-A Minecraft game mod: cinematic, realistic in-game strikes with weapons under their real names (Shahed-136, Lancet,
-Grad, cruise missile, B-2 bunker-buster, salvos, nuclear ICBM), launched from a remote with binoculars at whatever the
+A Minecraft game mod: cinematic, realistic in-game strikes with weapons under their real names (Shahed-136 and -238, Lancet,
+Grad, Tomahawk, Kh-101, B-2 bunker-buster, salvos, nuclear ICBM), launched from a remote with binoculars at whatever the
 player looks at (blocks, mobs, players, Create Aeronautics craft); custom Doppler 3D sound. Every strike, target,
 building, city and player in this repository, its briefs, reports and notes is in-game: Minecraft blocks, entities and
 player characters, nothing real. Played single-player, as an opened host world and on a whitelisted server; only the
@@ -92,6 +92,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Shaders on AMD, on macOS's limits, one term alone, without a game | `tools/amd_shader_check.py`, `tools/shader_samplers_gl.py`, `tools/*_gl.py` | `tools.md` |
 | Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |
 | Several players, joining and leaving | `tools/mp_scenario.sh` | `client-runs` |
+| A server over hours of play: heap, ticks, chunks, saved data | `tools/soak.py` | header |
 | A nuke's ruins block by block; an old world, a clean installation | `tools/nuke_survey.py`; `tools/old_world.py`, `tools/clean_install.py` | header; `release` |
 | Make textures, models, interface, sounds | `tools/gen_*.py`, `tools/build_sounds.py`; never edited by hand | `tools.md` |
 | Film: clips, page media, guide pictures, trailer; check a clip before it is shown | `tools/clips/`, `tools/media/`, `tools/guide_images.sh`, `tools/trailer/`; `tools/clip_check.py` | their README, `trailer.md`, `rigs.md` |

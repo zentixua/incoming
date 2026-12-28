@@ -8,7 +8,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.util.Terrain;
@@ -82,7 +81,7 @@ public final class Claims {
                 if (n > 0) {
                     events++;
                     offered += n;
-                    EventHooks.onExplosionDetonate(level, query, new ArrayList<Entity>(), 0);
+                    query.ask(level, new ArrayList<Entity>());
                     if (!unchanged(list, asked, n)) {
                         LongOpenHashSet kept = new LongOpenHashSet(list.size());
                         for (BlockPos p : list) kept.add(p.asLong());

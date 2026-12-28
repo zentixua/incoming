@@ -326,8 +326,9 @@ public final class NuclearPrep {
         void toDisk(long chunk) {
             if (detonation >= 0 || ruins == null || zoneRadius < 0 || plans.containsKey(chunk)) return;
             if (distance(chunk) > zoneRadius) {
-                // no plans from disk out there: snapshots round it wait for it no more
-                ruins.noPlan(chunk);
+                // no plans from disk out there: snapshots round it wait for it no more. Past the ruins' reach none ever did, and
+                // every chunk the world unloads during a flight comes here
+                if (ScarQueue.inRange(new ChunkPos(chunk), geometry)) ruins.noPlan(chunk);
                 return;
             }
             if (ruins.planAgain(chunk)) farSkipped--;

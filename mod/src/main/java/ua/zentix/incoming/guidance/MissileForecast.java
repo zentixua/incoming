@@ -8,7 +8,7 @@ import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.strike.WeaponSpec;
 
 /**
- * The rest of a cruise missile's flight, flown ahead of time by its own autopilot ({@link MissileAutopilot}) and launch
+ * The rest of a fast weapon's flight ({@link WeaponSpec.Airframe#flownAhead}), flown ahead of time by its own autopilot ({@link Pilot}) and launch
  * law ({@link WeaponSpec.LaunchProfile#boost}) on copies, over level ground at the aim's height and with nothing in the
  * way: time to impact and path. A missile near its target arrives high from its launch climb and may fly past and come
  * back ({@link Autopilot.Reapproach}); whether it does hangs on its height, speed and turn at that moment, and a loop
@@ -35,16 +35,11 @@ public record MissileForecast(int ticks, double blocks) {
      * @param route route ahead, null straight to the aim; not touched
      * @param airBurst the warhead bursts on the first pass over the aim ({@link #burstRange})
      */
-    public static MissileForecast of(WeaponSpec.Airframe air, MissileAutopilot autopilot, FlightController flight, Vec3 pos, double speed,
+    public static MissileForecast of(WeaponSpec.Airframe air, Pilot autopilot, FlightController flight, Vec3 pos, double speed,
                                      FlightPhase phase, int phaseAge, @Nullable Route route, Vec3 aim, boolean airBurst) {
         Ahead c = new Ahead(flight.copy(), pos, speed, phase, phaseAge);
         Route way = route == null ? Route.direct() : route.copy();
-        MissileAutopilot pilot = new MissileAutopilot(air) {
-            @Override
-            double terrain(Craft craft, Vec3 aim, Vec3 nav, Autopilot.Turn turn, boolean finalLeg) {
-                return aim.y;
-            }
-        };
+        Pilot pilot = autopilot.overLevelGround();
         CompoundTag decisions = new CompoundTag();
         autopilot.save(decisions);
         pilot.load(decisions);

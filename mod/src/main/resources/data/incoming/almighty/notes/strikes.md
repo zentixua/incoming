@@ -1,4 +1,4 @@
-Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet drones, cruise missiles, Grad rocket salvos, a B-2, and a nuclear strike.
+Incoming (https://github.com/zentixua/incoming): strikes by Shahed-136, jet Shahed-238 and Lancet drones, cruise missiles (Tomahawk, Kh-101), Grad rocket salvos, a B-2, and a nuclear strike.
 - Your commands run at permission level 4 with no player, at world spawn in the Overworld (gm.command always; the
   command tool takes pos and dimension). A form without a target uses that position: «incoming salvo <weapon> <count>
   <spread>» and «… me» strike world spawn, where players often are, and grid node add and grid blackout without x y z
@@ -11,7 +11,7 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet dr
   into the ground toward it as far as its speed and the rock allow). With spread, the salvo lands on the ground around the point, unless at launch the point is in
   the air over a loaded place.
   from is the launch site (rack weapons set up a launcher there until incoming clear; the ICBM boosts there; B-2 approaches from that side), via is up to 5 waypoints in order (drone,
-  missile, loiter, bunker). A single projectile is count 1, spread 0.
+  shahed_238, missile (the Tomahawk), kh_101, loiter, bunker). A single projectile is count 1, spread 0.
 - Nuclear strike: «incoming nuke [at x y z] [kt [air|ground]] [from x z]» launches an ICBM; from selects its ground pad (operator only; no via); «incoming nuke now [at x y z]
   [kt [air|ground]]» detonates immediately (operator only). Without kt, use nuclear.default_yield (15 kt by default);
   without a burst mode, use ground (surface contact, crater and fallout). Explicit «15 air» selects the existing
@@ -22,8 +22,9 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet dr
   signal at the block does the same as fire. A launcher on a Create Aeronautics craft is named by the position where
   the craft carries it now (it also fires from the craft).
 - Strikes load their own areas: there is no need to load the place in advance.
-- Routes at the default GAME scale: drone (shahed) flies 45 blocks above the launch site and the target, loiter (lancet) circles 45 blocks above
-  the target, missile flies 12 blocks above the terrain; all three follow via. bunker is a bomb from a B-2: it also follows via, then lines up a straight bomb run.
+- Routes at the default GAME scale: drone (shahed) flies 45 blocks above the launch site and the target, shahed_238 135 (three times faster, wide turns), loiter (lancet) circles 45 blocks above
+  the target, missile flies 12 blocks above the terrain, kh_101 16; all five follow via. kh_101 needs no launcher and always comes from
+  beyond the map (from only gives the side); a heavier charge than missile, and its flares fool the first interceptor of a SAM near the target. bunker is a bomb from a B-2: it also follows via, then lines up a straight bomb run.
   rocket (grad) and nuke (ICBM) are ballistic: they take no via, and a command with via fails.
 - incoming clear removes all launchers and every projectile in flight at once: an emergency stop. To stop a campaign,
   remove its rule first. It also ends every nuclear aftermath (clouds, dust, smoke, firestorm, black rain, fallout dose);
@@ -54,7 +55,7 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet dr
   are outside that, so turn nuclear.enabled false for an arena and back on after it, or use world.aftermath no_destruction, which covers both.
 - Progress: advancements incoming:strikes/first_strike, camera_strike, first_interception, nuclear_survivor
   (alive after a nuclear wave of at least 5 psi), lights_back; statistics as scoreboard criteria
-  minecraft.custom:incoming.rounds_launched (also .drone .loiter .rocket .missile .bunker .nuke), .interceptions,
+  minecraft.custom:incoming.rounds_launched (also .drone .shahed_238 .loiter .rocket .missile .kh_101 .bunker .nuke), .interceptions,
   .nuclear_detonations_witnessed. Your strikes have no owner and credit no player; a player shooting one down is credited.
 - A campaign (a salvo every N seconds) is a tick rule with a name, interval and run limit; pauses count toward the
   limit too. In the script, pass the whole command as one string to gm.command and pass numbers as numbers. Stop the
