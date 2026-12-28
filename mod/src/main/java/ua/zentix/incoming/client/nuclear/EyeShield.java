@@ -25,9 +25,12 @@ final class EyeShield {
     /** Of so many movements one is made with the other arm, if its hand is empty. */
     static final int RARELY = 6;
 
-    /** How much of the capture there is {@code t} s after the flash: it begins with the actor's arms spread, so the first of the way is blended with where the arm really is. */
+    /**
+     * How much of the capture there is {@code t} s after the flash: it begins with the actor's arms spread, so the first of the way is blended with where the arm really is. After
+     * {@code gone} it is out of the picture, and the game's own hand comes back as slowly as this ends.
+     */
     static double captured(double t, double gone) {
-        return smooth((t - 0.10) / 0.30) * (1 - smooth((t - gone) / 0.25));
+        return smooth((t - 0.10) / 0.30) * (1 - smooth((t - gone) / 0.8));
     }
 
     /** Where the arm is when it is not up, for a right one: under the picture. */
