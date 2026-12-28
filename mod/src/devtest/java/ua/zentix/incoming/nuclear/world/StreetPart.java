@@ -34,7 +34,7 @@ import ua.zentix.sandbox.SandboxPart;
 /**
  * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows] [wide] [floors of towers]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile, {@code streetnext} is
  * the effect of its burst,
- * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue|city} ({@code blue}: stained windows in the streets built from now on), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
+ * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue|city|shake} ({@code blue}: stained windows in the streets built from now on), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
  */
 @SandboxPart.Here
 final class StreetPart implements SandboxPart {
@@ -235,6 +235,8 @@ final class StreetPart implements SandboxPart {
                     }
                     // with what stands behind other things, or without again
                     case "all" -> ua.zentix.destruction.client.sweep.Sweep.all ^= true;
+                    // every third chunk leaves the card, and the others move together
+                    case "shake" -> ua.zentix.destruction.client.sweep.Sweep.shake();
                     case "city" -> Thread.ofPlatform().start(() -> CityCount.run(c.number(1, 1), c.number(2, 450)));
                     case "reload" -> WaveFalls.sweeps().forEach(s -> s.anew = true);
                     default -> WaveFalls.sweeps().forEach(s -> Incoming.LOG.info("STREET {}; drawn {}; {}", s, s.drawn(), s.hidden()));

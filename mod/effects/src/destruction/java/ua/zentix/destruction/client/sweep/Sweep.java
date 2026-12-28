@@ -313,6 +313,14 @@ public final class Sweep {
         Base.LOG.info("Sweep: {} of store {} moved together", to, i);
     }
 
+    /** For the lab: holes are left in all stores, and all is moved together over them. */
+    public static void shake() {
+        if (users == 0) return;
+        for (Sweep s : SWEEPS) for (int i = 0; i < s.batches.size(); i += 3) s.batches.get(i).gone = true;
+        for (Sweep s : SWEEPS) s.reclaim(Double.NEGATIVE_INFINITY);
+        for (int i = 0; i < 3; i++) pack(i);
+    }
+
     /** {@code null}: no room for it, it goes as if there were no pieces. */
     public @Nullable Batch add(Cut c) {
         int[] takes = c.takes();

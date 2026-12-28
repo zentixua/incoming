@@ -382,7 +382,7 @@ public final class WaveFalls {
         ClientLevel level = Minecraft.getInstance().level;
         if (Replay.active()) return;
         // a city has thousands, and they wait for the one thread that cuts
-        if (ON && level != null && level.dimension().location().equals(p.dimension())) GOT.add(p.far() ? new S2C.RuinAhead(p.of(), p.ticks(), true, p.dimension(), p.x(), p.z(), deflate(p.sections())) : p);
+        if (ON && level != null && level.dimension().location().equals(p.dimension())) GOT.add(p.far() ? new S2C.RuinAhead(p.of(), p.ticks(), true, p.dimension(), p.x(), p.z(), deflate(p.sections()), p.coming()) : p);
         else lost(p);
     }
 
@@ -554,7 +554,8 @@ public final class WaveFalls {
         e.reclaimed = System.nanoTime();
         for (Standing s : List.copyOf(e.waiting)) if (s.batch != null && !s.blown && s.part.near != null && s.part.far == null && world.getChunkSource().getChunk(s.part.x, s.part.z, false) == null) {
             e.retire(s.part.key());
-            e.prints.remove(s.part.key());
+            // the far picture's may have come already
+            e.prints.remove(s.part.key(), s.part.print);
         }
         double now = e.d == null || keep ? Double.NEGATIVE_INFINITY : seconds(e, partial);
         e.sweep.reclaim(now);
@@ -965,7 +966,8 @@ public final class WaveFalls {
                 try {
                     LevelChunkSection[] ruins = new LevelChunkSection[changed.length];
                     for (int i = 0; i < ruins.length; i++) if (changed[i] != 0) ruins[i] = ruined(then.getSection(i), then.getSection(i).getBiomes());
-                    Cut cut = c == null ? null : shared(due, away, lod ? new Share.Grade(coarse(away), 0, pixels < PLAIN * away) : near(away), g -> {
+                    Cut cut = shared(due, away, lod ? new Share.Grade(coarse(away), 0, pixels < PLAIN * away) : near(away), g -> {
+                        if (c == null) return null;
                         Cells cells = c;
                         for (int i = 0; i < g.look(); i++) cells = cells.coarser();
                         cells.far = lod;

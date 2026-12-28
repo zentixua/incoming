@@ -139,6 +139,7 @@ public final class AheadChunks {
             for (UUID to : b.players) if (level.getServer().getPlayerList().getPlayer(to) instanceof ServerPlayer p && p.level() == level) PacketDistributor.sendToPlayer(p, rest.tell(p, b.packet, b.high));
         }
         if (now >= next || burst != this.burst) {
+            if (burst && !this.burst) rest.burst();
             this.burst = burst;
             next = now + (burst ? REFRESH_BURST : REFRESH);
             todo.clear();
@@ -220,7 +221,7 @@ public final class AheadChunks {
         int high = AheadRest.high(plan);
         Util.backgroundExecutor().execute(() -> {
             byte[] sections = copy.ruined();
-            if (sections != null) built.add(new Built(to, new S2C.RuinAhead(of, ticks, false, dimension, pos.x, pos.z, sections), high));
+            if (sections != null) built.add(new Built(to, new S2C.RuinAhead(of, ticks, false, dimension, pos.x, pos.z, sections, S2C.RuinAhead.Coming.NONE), high));
         });
         return true;
     }

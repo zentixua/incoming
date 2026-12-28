@@ -15,11 +15,17 @@ paths:
   with the blocks' own faces in the background, `Sweep` moves and draws them on the card alone: a piece's place is a closed formula of the time since the blow, nothing is kept from frame
   to frame. The pieces stand in the place of the house from the moment the world shows its ruins (`Batch.shown`). Needs Sodium; far away also Voxy.
 - **One rule at any distance:** the smallest thing cut takes about six pixels (cells of 1 to 16 blocks), by the camera, so a zoom counts by itself; what falls by less than two pixels
-  only changes to its ruins. The fuller the card, the coarser what comes next, twice at most. No limit in blocks and no special case for a view.
+  only changes to its ruins. No limit in blocks and no special case for a view.
+- **Every house seen to fall gets pieces, however large the city** (`Share`, one ledger for all waves; `Cut.keep` asks, `Cut.drop` or the `Sweep.Batch` gives back). Up to a distance all is cut as the screen has it, from there on one step coarser, from
+  twice as far two: first the blocks' pictures go, then cells of 2 to 16 blocks tell the look; one cut the coarsest is some ten faces and always fits. The distance follows from all that is still to come: what waits here, and what the server says with every
+  chunk (`RuinAhead.Coming`, `AheadRest`: heights lost by distance; chunks not planned yet are reckoned like those planned). The server does not know the city when the first chunk goes, so the word is renewed. What a block of height costs is a table
+  (`Share.COST`) that the city corrects as it is cut. Sharp chunks may take all but .3 of the room.
+- **The faces of a dense house** (`falls city`): sharp, two fifths are breaks between pieces, a tenth were strips of panes (`Quads.joined`). Where a block is under three pixels the look decides, not the size of pieces: whatever is out of the open sky takes the
+  mean light of its piece (`Cut.Dim`), or no two sides of a room were alike; pane edges are left out; a piece without a face is not sent.
+- **Room comes back** (`Sweep.reclaim`, `Room`) from what has fallen, was replaced or was left behind by the player. The stores are one for all waves; holes too small are packed together.
 - **What stands looks as it did a frame before.** It is cut in pieces of six pixels, but its look is read finer than that: by single blocks near by, at the level Voxy draws in the place of its picture (`grain`). Where a
   block is under some three pixels a side has one colour and alike ones are joined, so it costs no more faces than coarse cells did. The law goes with who drew it before (`Cells.far`): the game (its light, dark corners,
-  leaves and panes with their holes) or Voxy (`voxy.md`). Coarse cells lost windows and put a white parapet over a whole roof. From .4 of the card on, what is still to be uploaded counted in, they are used all the same
-  (`FINE_TILL`; not at the rim).
+  leaves and panes with their holes) or Voxy (`voxy.md`). Coarse cells lost windows and put a white parapet over a whole roof. They are used only where the city is too large for the card.
   What one sees through (stained glass, a pane far away) is blended in a call of its own, the far ones before anything near, and writes no depth: `Hides` would drop what is behind it (`Cut.SHEER`). A shader pack draws it with the rest, less what is mostly holes (plain far panes).
 - **Leaves keep the world's colour:** near pieces cut before the flash get the new biome colours when it has changed them (`WaveFalls.dye`), or a scorched crown was green again as it fell.
 - **A tower has weight** (`Cut.TALL`, `piece.csh` `HEAVY`): over 24 blocks of height, in full from 80, a house breaks into larger sections that shed piece after piece as they come down, with
@@ -46,11 +52,11 @@ paths:
   ruins as given and skips the same bytes later, so what the client could not use it reports back (`LOST`, `C2S.VoxyStale`). Squares are held by strike: one that ends lets go only of its own.
   A respawn sends the whole state again (`synced`): strikes go on, near ruins come anew and the same ones are not cut twice (`prints`).
 - **Voxy's world is read between `VoxyCells.enter` and `leave`,** or it can close under the reader and stop the game.
-- **The card.** Without OpenGL 4.3 (`Sweep.able`) houses only change to their ruins. The room is one for all waves and grows with what is cut; what a frame is drawn with is shared.
+- **The card.** Without OpenGL 4.3 (`Sweep.able`) houses only change to their ruins. The room grows with what is cut; what a frame is drawn with is shared.
 - **Shaders.** NVIDIA takes no int among the floats of `mix` and `clamp`: float literals only. llvmpipe reads one level for all lanes in a `texelFetch` whose level differs: constant levels (`farAt`).
 - **Voxy runs in the cloud too,** on the processor: `MESA_GL_VERSION_OVERRIDE=4.6FC MESA_GLSL_VERSION_OVERRIDE=460 INCOMING_CPU_ONLY=1 tools/sandbox.sh start voxy`. Its picture beside the pieces in its place, same camera: `falls keep`, `street 70`,
   `snap a`, `streetlaunch 100 900 50`, after the burst `falls change`, `clear`, `time day`, `fallsplay 0 0`, `snap b`.
-- **Lab** (`StreetPart`): `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `falls info|voxy|all|keep|far|blue` (`far`: near houses as in the place of Voxy's, from the next strike on; `blue`: the next street has stained windows), `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
+- **Lab** (`StreetPart`): `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `falls info|voxy|all|keep|far|blue|city` (`far`: near houses as in the place of Voxy's, from the next strike on; `blue`: the next street has stained windows; `city [share with a house] [blocks from the burst]`: how a city of 8 600 chunks shares the card, in seconds, no strike needed; `-Dzentix.sweep.faces=<n>`: a smaller card), `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
   `-Dincoming.falls.count=true`.
 - With a shader pack the world's render events come from its shadow map too, with the sun's matrices: `draw` leaves those out (`ShaderPack.shadows`), or the size of a pixel is the sun's and
   houses are cut into cubes of sixteen blocks, each face one stretched texture. The shadows of pieces come by `Shadows`.

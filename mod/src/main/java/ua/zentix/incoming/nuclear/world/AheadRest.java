@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * How much of a strike's ruins a player is still to be sent, by the distance from their eye: with it the client shares the room it has for pieces among all of them from the first chunk on. Told
- * anew with every chunk, as the plans become known; a second old at most. Server thread.
+ * anew with every chunk, as the plans become known; some seconds old at most. Server thread.
  */
 final class AheadRest {
     private final Map<UUID, int[]> near = new HashMap<>(), far = new HashMap<>();
@@ -38,6 +38,11 @@ final class AheadRest {
     /** Of those only their far picture shows. */
     void far(UUID player, int[] rest) {
         far.put(player, rest);
+    }
+
+    /** From now on only the chunks players hold are sent. */
+    void burst() {
+        far.clear();
     }
 
     /** {@code packet} with what comes after it for this player. */

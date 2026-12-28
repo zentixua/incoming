@@ -92,15 +92,14 @@ public final class Share {
     }
 
     /** What all this takes if it is cut as fine as the screen would have it as far as {@code full} and coarser from there on, of all there is room for. {@code sharp}: 1 only what has pictures of its own there, 0 only the rest, −1 all. */
-    private double takes(double[] todo, Screen screen, double fine, int sharp) {
+    private double takes(double[] todo, Grade[] screen, double fine, int sharp) {
         double[] sum = new double[3];
         for (int c = 0; c < Distances.CLASSES; c++) {
             if (todo[c] <= 0) continue;
             for (int part = 0; part < PARTS; part++) {
-                double away = Distances.NEAREST * Math.pow(2, (c + (part + .5) / PARTS) / 2);
-                Grade g = screen.at(away);
+                Grade g = screen[c * PARTS + part];
                 if (sharp >= 0 && sharp == 1 == g.flat) continue;
-                double[] cost = COST[g.down(steps(away, fine)).kind()];
+                double[] cost = COST[g.down(steps(away(c * PARTS + part), fine)).kind()];
                 for (int i = 0; i < 3; i++) sum[i] += todo[c] / PARTS * cost[i] * learned(i);
             }
         }
@@ -113,7 +112,12 @@ public final class Share {
         return away <= fine ? 0 : Math.min(STEPS, 1 + (int) Math.floor(Math.log(away / fine) / Math.log(2)));
     }
 
-    private double fine(double[] todo, Screen screen, double left, int sharp) {
+    /** Middle of a part of a class. */
+    private static double away(int part) {
+        return Distances.NEAREST * Math.pow(2, (part + .5) / PARTS / 2);
+    }
+
+    private double fine(double[] todo, Grade[] screen, double left, int sharp) {
         for (int j = Distances.CLASSES * PARTS; ; j--) {
             double fine = j == Distances.CLASSES * PARTS ? Double.MAX_VALUE : Distances.NEAREST * Math.pow(2, j / 2. / PARTS);
             if (j < -12 * PARTS || takes(todo, screen, fine, sharp) <= left) return fine;
@@ -125,7 +129,9 @@ public final class Share {
      *
      * @param todo blocks of height still to be cut, by distance, this chunk among them
      */
-    public synchronized int down(double away, Grade as, double[] todo, Screen screen) {
+    public synchronized int down(double away, Grade as, double[] todo, Screen by) {
+        Grade[] screen = new Grade[Distances.CLASSES * PARTS];
+        for (int i = 0; i < screen.length; i++) screen[i] = by.at(away(i));
         double left = PLANNED - full(), fine = fine(todo, screen, left, -1);
         // what is sharp to the eye goes first, and leaves the rest its part
         if (!as.flat) fine = Math.max(fine, fine(todo, screen, left - Math.min(KEPT, takes(todo, screen, Double.MAX_VALUE, 0)), 1));

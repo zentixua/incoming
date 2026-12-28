@@ -94,7 +94,7 @@ final class FarAhead {
             });
             made.thenAccept(blocks -> {
                 if (blocks == null) return;
-                var packet = new S2C.RuinAhead(of, -1, true, dimension, at.x, at.z, blocks);
+                var packet = new S2C.RuinAhead(of, -1, true, dimension, at.x, at.z, blocks, S2C.RuinAhead.Coming.NONE);
                 level.getServer().execute(() -> {
                     for (ServerPlayer p : level.players())
                         if (AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key)) {

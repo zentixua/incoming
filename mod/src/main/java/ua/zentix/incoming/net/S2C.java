@@ -1295,10 +1295,6 @@ public final class S2C {
      * @param coming what else the player is to get
      */
     public record RuinAhead(Of of, int ticks, boolean far, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections, Coming coming) implements CustomPacketPayload {
-        public RuinAhead(Of of, int ticks, boolean far, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections) {
-            this(of, ticks, far, dimension, x, z, sections, Coming.NONE);
-        }
-
         public RuinAhead with(Coming coming) {
             return new RuinAhead(of, ticks, far, dimension, x, z, sections, coming);
         }
@@ -1336,7 +1332,8 @@ public final class S2C {
         private static final StreamCodec<ByteBuf, RuinAhead> CHUNK = NeoForgeStreamCodecs.composite(
                 Of.CODEC, RuinAhead::of, ByteBufCodecs.VAR_INT, RuinAhead::ticks, ByteBufCodecs.BOOL, RuinAhead::far,
                 net.minecraft.resources.ResourceLocation.STREAM_CODEC, RuinAhead::dimension, ByteBufCodecs.VAR_INT, RuinAhead::x,
-                ByteBufCodecs.VAR_INT, RuinAhead::z, StreamCodecs.deflated(VoxyChunk.MAX_BYTES), RuinAhead::sections, RuinAhead::new);
+                ByteBufCodecs.VAR_INT, RuinAhead::z, StreamCodecs.deflated(VoxyChunk.MAX_BYTES), RuinAhead::sections,
+                (of, ticks, far, dimension, x, z, sections) -> new RuinAhead(of, ticks, far, dimension, x, z, sections, Coming.NONE));
         public static final StreamCodec<ByteBuf, RuinAhead> CODEC = StreamCodec.composite(CHUNK, p -> p, StreamCodecs.trailing(Coming.CODEC, Coming.NONE), RuinAhead::coming, RuinAhead::with);
 
         public int strike() {
