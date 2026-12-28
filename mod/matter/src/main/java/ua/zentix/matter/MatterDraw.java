@@ -43,7 +43,7 @@ final class MatterDraw {
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         try {
             if (!MatterEngine.prepare()) { MatterLay.prepare(); ready = true; }
-        } catch (RuntimeException x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); } finally { GL20.glUseProgram(program); }
+        } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); } finally { GL20.glUseProgram(program); }
     }
 
     boolean failed() { return failed; }

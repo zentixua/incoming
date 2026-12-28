@@ -31,4 +31,17 @@ class GiversTest {
         of.clear();
         assertFalse(of.aside(400, 46, -4, 8, 8));
     }
+
+    /** However many trails there were since, a strike's cloud is its own, up to where it has risen. */
+    @Test
+    void aStrikeIsNeitherForgottenNorLeftBehind() {
+        Givers of = new Givers(); of.add(ball(0, 0, 6, false));
+        for (int i = 0; i < 2000; i++) of.add(ball(1000 + 10 * i, 50, 1, true));
+        assertFalse(of.aside(-4, 0, -4, 8, 8));
+        of.pass(9, 0, 0); for (int x = -300; x <= 300; x += 10) of.add(ball(x, 120, 1, true));
+        for (int y = 0; y <= 96; y += 8) assertFalse(of.aside(-4, y, -4, 8, 8), "its column at " + y);
+        assertTrue(of.aside(200, 116, -4, 8, 8), "the trail beside it");
+        for (int i = 0; i < 700; i++) of.pass(1, 0, 0);
+        assertTrue(of.alone());
+    }
 }

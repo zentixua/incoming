@@ -55,8 +55,9 @@ public final class WreckKeepGameTests {
     }
 
     /**
-     * One law for removal: a blast never clears a kept part, whether its owner is online or not; a player's hand does, except inside a
-     * claim that refuses that player (review #855 round 2).
+     * One law for removal: a blast never clears a kept part, whether its owner is online or not; a player's hand does, unless a claim
+     * mod cancels that player's hit ({@code AttackEntityEvent}, as Open Parties and Claims and FTB Chunks do to strangers). A claim that
+     * only forbids explosions keeps nobody's hand off (review #855 round 2; FTB Chunks refuses an explosion of the claim's own player too).
      */
     @GameTest(template = "range", timeoutTicks = 100, batch = "wreck_remove", skyAccess = true, manualOnly = true)
     public static void onlyAPlayersHandClearsAWreckOutsideClaims(GameTestHelper h) {
@@ -80,13 +81,24 @@ public final class WreckKeepGameTests {
             // a strike blast naming an online owner as attacker, and the same blast with no attacker
             h.assertFalse(open.hurt(level.damageSources().explosion(null, player), 100), "a blast credited to an online player cleared the wreck");
             h.assertFalse(open.hurt(level.damageSources().explosion(null, null), 100), "a blast cleared the wreck");
+            h.assertFalse(open.hurt(level.damageSources().explosion(player, player), 100), "a blast whose source is the player cleared the wreck");
             h.assertFalse(open.isRemoved(), "the wreck is gone after blasts");
             var claims = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
             claims.add(net.minecraft.world.level.ChunkPos.asLong(claimed.blockPosition().getX() >> 4, claimed.blockPosition().getZ() >> 4));
             ClaimGameTests.Handler.install(h, claims);
-            h.assertFalse(claimed.hurt(level.damageSources().playerAttack(player), 1), "a player cleared a wreck in a claim that refuses them");
-            h.assertFalse(claimed.isRemoved(), "the claimed wreck is gone");
-            h.assertTrue(open.hurt(level.damageSources().playerAttack(player), 1), "a player's hand did not clear the wreck");
+            java.util.function.Consumer<net.neoforged.neoforge.event.entity.player.AttackEntityEvent> refuse = e -> {
+                if (e.getEntity() == player && e.getTarget() == claimed) e.setCanceled(true);
+            };
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(refuse);
+            try {
+                player.attack(claimed);
+            } finally {
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(refuse);
+            }
+            h.assertFalse(claimed.isRemoved(), "a player whose hit the claim cancels cleared the wreck");
+            player.attack(claimed);
+            h.assertTrue(claimed.isRemoved(), "a claim that forbids explosions kept a player's hand off the wreck");
+            player.attack(open);
             h.assertTrue(open.isRemoved(), "the wreck stays after a player's hit");
         });
     }

@@ -226,18 +226,18 @@ public final class TrailModel {
      */
     public static void look(Trail t, double age, double inverseSpeed, double iceLife, double wind, double excess, double riseScale, double brunt,
                             double stability, double[] out) {
-        look(t, age, inverseSpeed, iceLife, wind, excess, riseScale, brunt, stability, 1, out);
+        look(t, age, inverseSpeed, iceLife, wind, excess, riseScale, brunt, stability, 1, 1, out);
     }
 
     /**
-     * Same for fraction mass of point matter (the remainder drawn otherwise): depth — mass × smoke and ice depths
+     * Same for fractions mass of the point's smoke and frozen of its ice (the remainder drawn otherwise): depth — their smoke and ice depths
      * (including ice from entrained-air vapour); same cross-section and rise.
      */
     public static void look(Trail t, double age, double inverseSpeed, double iceLife, double wind, double excess, double riseScale, double brunt,
-                            double stability, double mass, double[] out) {
+                            double stability, double mass, double frozen, double[] out) {
         double lift = riseScale * risen(brunt * age);
         double sigma = sigma(t, age, inverseSpeed, stability, wind, lift);
-        double smoke = mass * smoke(t, inverseSpeed), ice = age < iceLife ? mass * ice(t, inverseSpeed, excess, sigma) : 0, e = smoke + ice;
+        double smoke = mass * smoke(t, inverseSpeed), ice = age < iceLife ? frozen * ice(t, inverseSpeed, excess, sigma) : 0, e = smoke + ice;
         double tau = e / (Math.sqrt(2 * Math.PI) * sigma);
         out[2] = lift;
         Smoke s = t.motor().smoke();
@@ -308,7 +308,7 @@ public final class TrailModel {
         return Math.cbrt(s * s * s + 3 * JET / (8 * Math.PI) * push * Math.max(0, age));
     }
 
-    /** Growth of a jet's radius per unit of its speed: twice the entrainment coefficient of a round jet, .08 for a uniform section (Fischer et al. 1979, ch. 9). */
+    /** Growth of a jet's radius per unit of its speed: twice the entrainment coefficient of a round jet, .08 for a uniform section (Fischer et al. 1979, ch. 9); that is along a jet, taken here for a trail that spreads in time (est.). */
     private static final double JET = 0.16;
 
     /**

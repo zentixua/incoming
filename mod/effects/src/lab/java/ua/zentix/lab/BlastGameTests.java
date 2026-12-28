@@ -9,15 +9,21 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.projectile.WitherSkull;
+import net.minecraft.world.entity.vehicle.MinecartTNT;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
@@ -50,6 +56,7 @@ import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.run.Blasts;
+import ua.zentix.blast.run.Rays;
 import ua.zentix.blast.run.Takeover;
 
 /** Ordinary explosions under our laws in a real world. Each test has a place of its own high above the ground. */
@@ -68,7 +75,17 @@ public final class BlastGameTests {
 
     private static final Blasts BLASTS = Blasts.ALL;
 
+    /** What listeners were given, while {@link #listening}: such an explosion is looked at, never taken. */
+    private static final List<Object> rays = new ArrayList<>();
+    private static boolean listening;
+
     static {
+        NeoForge.EVENT_BUS.addListener((ExplosionEvent.Detonate e) -> {
+            if (!listening) return;
+            rays.addAll(e.getAffectedBlocks());
+            rays.addAll(e.getAffectedEntities());
+            on = false;
+        });
         TAKEOVER.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener((ExplosionEvent.Start e) -> {
             if (cancels) e.setCanceled(true);
@@ -216,6 +233,59 @@ public final class BlastGameTests {
             test.assertTrue(told.size() == 2 && BLASTS.waiting(level) == 0 && dug[1] > dug[0] / 5, "the heap dug " + dug[1] + ", the game's " + dug[0]);
             test.succeed();
         });
+    }
+
+    /**
+     * The list of blocks other mods read, its order, the bodies and the dice after it are the game's own to the last one, though an explosion of ours asks each
+     * place once: strong and weak, in air, rock, water and a heap of everything, at both ends of the world, by whatever entity. One whose author has
+     * rules of its own, and one that is not ours, is left to the game.
+     */
+    @GameTest(template = "pad", batch = "rays", timeoutTicks = 200)
+    public static void raysSayWhatTheGameSays(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos o = floor(test, 41, 24, Blocks.STONE);
+        Block[] all = {Blocks.AIR, Blocks.AIR, Blocks.STONE, Blocks.OBSIDIAN, Blocks.WATER, Blocks.LAVA, Blocks.OAK_LEAVES, Blocks.GLASS, Blocks.TNT, Blocks.CHEST, Blocks.STONE_SLAB, Blocks.DIRT};
+        RandomSource dice = RandomSource.create(7);
+        int[] middles = {150, level.getMinBuildHeight() + 2, level.getMaxBuildHeight() - 3};
+        fill(level, o.offset(-8, 0, -8), o.offset(8, 8, 8), Blocks.WATER);
+        for (int h : middles) for (BlockPos p : BlockPos.betweenClosed(o.getX() + 10, h - 7, o.getZ() - 7, o.getX() + 24, h + 7, o.getZ() + 7))
+            if (level.isInWorldBounds(p)) level.setBlock(p, all[dice.nextInt(all.length)].defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        ItemEntity item = new ItemEntity(level, o.getX() + 17, 151, o.getZ(), new ItemStack(Items.STICK));
+        // it stays for the second of the two
+        item.setInvulnerable(true);
+        level.addFreshEntity(item);
+        WitherSkull skull = new WitherSkull(EntityType.WITHER_SKULL, level);
+        skull.setDangerous(true);
+        Entity[] by = {null, new PrimedTnt(EntityType.TNT, level), new MinecartTNT(EntityType.TNT_MINECART, level), skull, new Creeper(EntityType.CREEPER, level)};
+        float[] powers = {.5f, 1, 3, 4, 6, 10, 14};
+        listening = true;
+        int longest = 0;
+        for (int k = 0; k < 420; k++) {
+            float power = powers[k % powers.length];
+            int h = middles[k / 3 % 3];
+            double x = o.getX() + (k % 4 == 0 ? 0 : 17) + dice.nextGaussian() * 3, y = (k % 4 == 0 ? o.getY() + 1 : h) + dice.nextGaussian() * 2, z = o.getZ() + dice.nextGaussian() * 3;
+            Entity source = by[k / 7 % by.length];
+            List<List<Object>> said = new ArrayList<>();
+            for (boolean ours : new boolean[]{false, true}) {
+                on = ours;
+                int cast = Rays.cast;
+                level.random.setSeed(k);
+                rays.clear();
+                new Explosion(level, source, x, y, z, power, false, Explosion.BlockInteraction.DESTROY).explode();
+                test.assertTrue(Rays.cast - cast == (ours ? 1 : 0), "rays of ours: " + (Rays.cast - cast) + ", asked for: " + ours);
+                said.add(List.of(List.copyOf(rays), level.random.nextLong()));
+            }
+            test.assertTrue(said.get(0).equals(said.get(1)), "case " + k + ", power " + power + ": the dice " + (said.get(0).get(1).equals(said.get(1).get(1)) ? "agree" : "differ") + ", lists of " + said.get(0).get(0) + " and " + said.get(1).get(0));
+            longest = Math.max(longest, rays.size());
+        }
+        int cast = Rays.cast;
+        on = true;
+        new Explosion(level, null, null, new ExplosionDamageCalculator() {}, o.getX(), o.getY(), o.getZ(), 4, false, Explosion.BlockInteraction.DESTROY, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION, SoundEvents.GENERIC_EXPLODE).explode();
+        listening = on = false;
+        test.assertTrue(Rays.cast == cast, "an author's own rules were asked only once");
+        test.assertTrue(longest > 1000, "the longest list: " + longest);
+        item.discard();
+        test.succeed();
     }
 
     /** TNT in a brick house takes it apart; a creeper with mobGriefing off hurts and breaks nothing; a wind charge is left alone. */

@@ -718,7 +718,7 @@ public final class FarFlightView {
                     int ci = TrailPoints.index(c);
                     // trail matter at nozzle is still plume (projectile without plume: already smoke)
                     TrailModel.look(trail, 0, POINTS.inverse[ci], POINTS.ice[ci] / 20, POINTS.wind[ci], POINTS.excess[ci], POINTS.rise[ci],
-                            POINTS.brunt[ci], POINTS.stability[ci], (1 - POINTS.engine[ci]) * TrailModel.emerged(0, f.flame), LOOK);
+                            POINTS.brunt[ci], POINTS.stability[ci], (1 - POINTS.engine[ci]) * TrailModel.emerged(0, f.flame), TrailModel.emerged(0, f.flame), LOOK);
                     end(LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, HEAD + j, f.framePath, 0);
                     if (DRAWN[ANCHOR[ci]] == frame) segment(out, ANCHOR[ci], HEAD + j);
                 }
@@ -883,9 +883,9 @@ public final class FarFlightView {
         // column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
         if (trail.ground[i] > 0 && owner != null && owner.impinging && owner.jetMotor != null)
             trail.column[i] = (float) LaunchJet.column(owner.jetMotor, owner.framePath - trail.path[i], trail.inverse[i]);
-        double mass = (1 - trail.engine[i]) * (trail.ground[i] > 0 ? LaunchJet.pointMatter(trail.ground[i], trail.column[i]) : 1);
+        double mass = smoke * (trail.ground[i] > 0 ? LaunchJet.pointMatter(trail.ground[i], trail.column[i]) : 1);      // the volume has no ice
         TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
-                trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
+                trail.brunt[i], trail.stability[i], (1 - trail.engine[i]) * mass, mass, LOOK);
         double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
         // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
         // for every point, one whose jet struck the ground too: an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
