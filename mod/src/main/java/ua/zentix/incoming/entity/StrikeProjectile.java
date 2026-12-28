@@ -790,8 +790,8 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         return true;
     }
 
-    /** Retargeting allowed (not after bomb drop, nor for bomber). */
-    protected boolean acceptsRetarget() {
+    /** It can be given another target now: neither the ICBM, a rocket nor a dropped bomb, nor the B-2 without its bomb. Both sides. */
+    public boolean acceptsRetarget() {
         return true;
     }
 

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,5 +24,17 @@ class AheadChunksSentTest {
         // nothing is lost by the wait: what was said last is answered when its time comes
         int last = 3 + 10 * AheadChunks.ANEW;
         assertEquals(last, AheadChunks.Sent.of(flood, last, 1021 + 12 * AheadChunks.ANEW).start());
+    }
+
+    /** A player leaves and comes back: the new connection's first beginning is not the old one's, though each began once; what they were sent is gone with the old client. */
+    @Test
+    void aNewLoginIsANewBeginning() {
+        EmbeddedChannel before = new EmbeddedChannel(), after = new EmbeddedChannel();
+        assertNull(AheadChunks.beginning(before), "a client that has not said it builds ahead");
+        AheadChunks.begins(before);
+        AheadChunks.Sent sent = AheadChunks.Sent.of(null, AheadChunks.beginning(before), 1000);
+        AheadChunks.begins(after);
+        assertNotSame(sent, AheadChunks.Sent.of(sent, AheadChunks.beginning(after), 1100));
+        assertSame(sent, AheadChunks.Sent.of(sent, AheadChunks.beginning(before), 1100));
     }
 }
