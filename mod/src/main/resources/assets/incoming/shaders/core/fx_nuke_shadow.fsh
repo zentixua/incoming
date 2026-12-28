@@ -50,8 +50,13 @@ void main() {
         vec4 b = PallBalls[i];
         if (b.w <= 0.0) continue;
         float d = length(b.xyz - p);
-        // turned away: no beam to hold back; in the ball: nothing stands between
-        if ((!eye && dot(n, b.xyz - p) < -b.w) || d < 1.2 * b.w) continue;
+        // in the ball: nothing stands between
+        if (d < 1.2 * b.w) continue;
+        // turned away: it sees none of it. As if it saw all of it, its neighbours on an edge took that from it: bright lines along the edges of a sealed room
+        if (!eye && dot(n, b.xyz - p) < -b.w) {
+            seen[i] = 0.0;
+            continue;
+        }
         float sum = 0.0;
         for (int k = 0; k < rays; k++) {
             vec3 q = ballPlace(turn, k, float(rays), b, BallUnder[i], p) - p;

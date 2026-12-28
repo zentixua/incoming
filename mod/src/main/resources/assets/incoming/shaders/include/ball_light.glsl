@@ -33,8 +33,8 @@ vec3 ballGentle(vec3 light, float most) {
     return light * ballHeld(max(max(light.r, light.g), light.b), most);
 }
 
-// Whether a face sees any of the ball's disc over its own horizon, 0 to 1 (nv, wide as in nukeBallCosine). fx_nuke_shadow asks no ray of a face that sees none, so nothing may be left
-// for it: a thousandth of the beam, at a thousand noons, lit the walls of a sealed cave
+// Whether a face sees any of the ball's disc over its own horizon, 0 to 1 (nv, wide as in nukeBallCosine). fx_nuke_shadow asks no ray of a face that sees none: it takes no beam, and
+// the haze's light round the ball is not held back from it (it is its share already). A thousandth of the beam, at a thousand noons, lit the walls of a sealed cave
 float ballFaces(float nv, float wide) {
     return smoothstep(-wide, -0.5 * wide, nv);
 }
@@ -53,7 +53,7 @@ vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
         vec3 v = l / max(d, 1e-3);
         float nv = dot(n, v), wide = min(b.w / max(d, 1e-3), 1.0), direct = exp(-sd), c = nukeBallCosine(nv, wide);
         float beam = direct * (c + nukeBallRough(c, n.y)) * ballFaces(nv, wide), rest = nukeBallFace(nv, v.y, n.y, sd, PALL_LAND, 1.0, 0.0) - direct * max(nv, 0.0) + nukeBallBounce(sd), near = nukeBallNear(nv, sd);
-        sum += ballGentle(PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * (beam * mix(open, seen[i], traced) + (rest - near * traced * (1.0 - seen[i])) * open)), BallHeld[i]);
+        sum += ballGentle(PallBallLight[i].rgb * (nukeBallFalloff(d2, b.w * b.w) * (beam * mix(open, seen[i], traced) + (rest - near * traced * (1.0 - seen[i]) * ballFaces(nv, wide)) * open)), BallHeld[i]);
     }
     return ballGentle(sum, step(1e-9, dot(BallHeld, vec4(1.0))) * 0.7);
 }
