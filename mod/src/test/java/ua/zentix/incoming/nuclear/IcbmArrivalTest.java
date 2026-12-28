@@ -24,6 +24,20 @@ class IcbmArrivalTest {
         assertTrue(p.light(p.start() + 0.001) < 1e-6);
     }
 
+    @Test void theShockTearsTheWakeItHasReached() {
+        var p = path(1, 1000);
+        assertEquals(990, p.newest(990));
+        assertEquals(1000, p.newest(1000), 1);
+        double was = p.newest(1000);
+        for (int t = 1001; t <= 1000 + IcbmArrival.WAKE; t++) {
+            double at = p.newest(t);
+            assertTrue(at <= was, "whole again at " + t);
+            assertTrue(p.at(at).distanceTo(p.geometry().burst()) >= p.geometry().frontRadius(t - 1000) - 1e-6);
+            was = at;
+        }
+        assertTrue(p.at(p.newest(1040)).distanceTo(p.geometry().burst()) > p.geometry().fireballRadius());
+    }
+
     @Test void everySupportedDurationRetainsBoostAndTheConfiguredDeadline() {
         for (int duration : new int[]{0, 200, 1800, 72000}) {
             long end = 12345 + duration, start = IcbmArrival.start(12345, end, new Vec3(0, -25, 0));

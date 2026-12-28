@@ -122,6 +122,8 @@ vec3 lamps(vec3 p, int L) {
     f *= 1.5; vec3 w = min(vec3(f, f * ((f * .6 + .4) * .6 + .4), f * (f * f * .6 + .4)), 1.), dark = 1. - w; dark *= dark;
     return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
+const float ROUND_ = .5;                     // presentation: of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too. By count it is a third (ground of albedo .3 over half of what a wall sees, and the glowing air); by that the wave stood by night as a black slab on the bright ground
+const float BALLLIT = .17;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
 const float PASSED = .7;                    // presentation: what a node by great cells takes of its neighbours' fire light: it spreads over a node or two
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
@@ -147,8 +149,8 @@ void main() {
     READ(16);
     meet(bi, c, m);
     // the air beside matter: the picture asks for its light between the nodes of the face behind it
-    bool lit = m > 1e-6;
-    for (int i = 0; i < 8 && !lit; i++) { int b = bi; vec3 x = c + (vec3(oct(i)) * 2. - 1.) * 3.5; if (locate(b, x)) lit = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.).w > 1e-6; READ(1); }
+    bool lit = m > 1e-6; vec4 near_ = look;
+    for (int i = 0; i < 8 && !lit; i++) { int b = bi; vec3 x = c + (vec3(oct(i)) * 2. - 1.) * 3.5; if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); lit = a.w > 1e-6; if (lit) near_ = a; } READ(1); }
     // a node inside blocks answers for the air beside it
     vec3 p = c;
     const vec3 SIDE[7] = vec3[7](vec3(.3), vec3(-.3), vec3(.3, 1.2, .3), vec3(1.3, .3, .3), vec3(-1.3, .3, .3), vec3(.3, .3, 1.3), vec3(.3, .3, -1.3));
@@ -184,17 +186,25 @@ void main() {
         float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
         low = exp(-.42 * down) * exp(-.42 * under); pale = 1.;
         }
+        vec3 beyond = vec3(0);
         for (int i = 0; i < min(nBall.x, 64); i++) {
             vec3 e = ball[i].p.xyz - own; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
-            if (r < R) w = 1. - .5 * r / R; else w *= 1. - ball[i].c.w * smoothstep(1.5, 3., r / R);      // MatterPicture.Ball.leaves
-            if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * w < 2e-3) continue;
-            glow += ball[i].c.rgb * w * exp(-.42 * depth(own, e / max(r, 1e-3), L, 4, 5, max(r - R, 0.)));
+            float off = smoothstep(1.5, 3., r / R), left = 1. - ball[i].c.w, great_ = DARK == 1 ? smoothstep(40., 100., R) : 0., wall = great_ * max(off, 1. - smoothstep(0., .5, ball[i].c.w));       // the cloud's own smoke is lit from within; a house on fire under it is no great ball
+            if (r < R) w = 1. - .5 * r / R; else w *= 1. - ball[i].c.w * off;      // MatterPicture.Ball.leaves
+            if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * max(w, wall * u * u * left) < 2e-3) continue;
+            // and as far as to the ball, by great clouds: with an end for small cells the near dust was lit through a kilometre of it, up to a straight edge
+            float through = exp(-.42 * depth(own, e / max(r, 1e-3), L, 4, great_ > 0. ? TOP + 1 : 5, max(r - R, 0.)));
+            // thick dust round a great burst is a wall to it, not a ball lit on one side: as much falls on it as on the ground there (`nukeBallFalloff`), and of what leaves the cloud alone
+            glow += ball[i].c.rgb * w * (1. - wall) * through; beyond += ball[i].c.rgb * u * u * left * wall * (through + ROUND_ * sky);
         }
         if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(own, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
+        // by a great burst it is what the matter gives back that is held back, not what falls on it: the ground there is as bright as its light, and dark dust beside it stood black before the ball
+        float gives = near_.w > 0. ? clamp(max(near_.r, near_.b) / near_.w, .03, 1.) : 1.;
         // smoke lit by a fire stays under the fire itself on the screen, and what is lit ten times more is still seen brighter: added up and
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
+        lit = max(beyond.x, max(beyond.y, beyond.z)) * gives; if (lit > BALLLIT) beyond *= pow(lit / BALLLIT, -.6); glow += beyond;
         // a ray to a fire's middle ends at the first dense cell, and held back so the light is even up to there: in a hollow of a great cloud it stood as a patch
         // cut off along the nodes. Smoke hands light on from grain to grain: a node takes part of what its neighbours had a step before
         float share = RIM == 0 && WAS != HIGH && nBall.x > 0 ? PASSED * smoothstep(10., 30., size) : 0.;

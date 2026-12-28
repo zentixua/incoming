@@ -26,10 +26,12 @@ const int LOBES = 16; const float LOBED = .12;       // over the ball, none on i
 // UNEVEN: one lobe stands out by so much more than another, or both sides of the cloud were alike; BULGES: a lobe goes out, and a crease in, at this share of the speed the cloud rises at: smoke slides over
 // a lobed ball in the time it needs to rise by its radius, and with the ring's own wind alone it did not take the shape. None under it: they filled the neck.
 const float UNEVEN = .4, BULGES = .2;
-// DRAWS: a cloud that rises takes in air from behind (Turner 1957): under it the air goes to its axis at this share of the speed it rises at, and along the axis up into it, UP times as fast. What smoke it lost goes back with it;
-// without that it stayed under the edge as a cone that filled neck and stem. What is drawn in must go up: left to find its own way half of it went down, and dust lay round the foot as a hill. None of it by the ground
-// (est., by film of Fizeau at 12 to 24 s).
-const float DRAWS = .8, UP = 1.5;
+// DRAWS: a cloud that rises takes in air from behind (Turner 1957): under it the air goes to its axis, at about this share of the speed it rises at, and along the axis up into it. What comes in goes up, all of it (drawn: x how much comes in at
+// a height, of the cloud's half height from its middle, y what has come in below that): when more came in than went up the rest fell, struck the ground at 80 m/s and swept the dust of the foot into two mounds beside the stem (est.).
+const float DRAWS = .4;
+vec2 drawn(float y) {
+    float a = clamp(y + 1.7, 0., .5), b = clamp(y + 1.2, 0., .4), c = clamp(y + .8, 0., .5); return vec2(a * 2. - c * 2., a * a + b + c - c * c);
+}
 float lobe(vec3 n, float turn) {
     float best = -1., second = -1., strong = 1.;
     for (int k = 0; k < LOBES; k++) {
@@ -41,12 +43,16 @@ float lobe(vec3 n, float turn) {
 vec4 roll(vec3 x, int i) {
     vec4 at = ROLL[i], to = ROLL[i + 1]; if (to.y <= 0.) return vec4(0); vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q), out_ = 0.; if (PARTS[i / 2] > 0. && r > .01 && r < 4. * (1. + LOBED * (1. + UNEVEN)) * (1. + LOBED * (1. + UNEVEN))) { out_ = PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); q /= 1. + LOBED * out_; r = dot(q, q); } if (r >= 4.) return vec4(0); vec3 v;
     if (r < 1.) v = vec3(1.5 * q.x * q.y, 1. + 1.5 * (1. - 2. * (q.x * q.x + q.z * q.z) - q.y * q.y), 1.5 * q.z * q.y);
-    else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); if (n.y < 0.) { float w = length(q.xz); v.xz -= q.xz / max(w, .05) * DRAWS * smoothstep(.2, 1.4, (x.y - WIND.y) / at.w) * smoothstep(0., .5, -n.y) * smoothstep(.1, .4, w); v.y += UP * DRAWS * exp(-4. * w * w) * smoothstep(.2, 1.4, (x.y - WIND.y) / at.w) * smoothstep(0., .5, -n.y); } }
+    else {
+        vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); float w = dot(q.xz, q.xz), inner = exp(-4. * w), much = DRAWS * smoothstep(.3, 1.2, (at.y - to.w - WIND.y) / at.w);
+        if (q.y < -.3) { v.xz -= q.xz * much * drawn(q.y).x * (1. - inner) / max(w, 1e-6); v.y += 8. * much * drawn(q.y).y * inner; }
+    }
     if (r > .01) { float off = sqrt(r) - 1.; v += q / sqrt(r) * BULGES * out_ * smoothstep(-.8, -.1, q.y / sqrt(r)) * exp(-8. * off * off); }
     v.xz *= at.w / to.w * egg;
     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
     v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * (1. - smoothstep(2., 4., r)));
 }
+const float RUBS = .05;                     // a street's own drag: its walls with what stands out of them (est.)
 void main() {
     cell(); if (none() || covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = whole(bi, t, texelFetch(A, t, 0)); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
     vec4 s = texelFetch(S, t, 0), s2 = texelFetch(S2, t, 0); u.w = 0.; float m = clamp((s.x + s.y + s.z + s2.x + s2.y) * h.x * 40., 0., 1.);
@@ -68,6 +74,13 @@ void main() {
             vec4 to = roll(x, i); if (to.w <= 0.) continue;
             for (int j = 0; j < 8 && ROLL[j].w > 0.; j += 2) if (j != i && ROLL[j + 1].y > 0.) { vec3 q = (x - ROLL[j].xyz) / vec3(ROLL[j].w, ROLL[j + 1].w, ROLL[j].w), o = (x - ROLL[i].xyz) / vec3(ROLL[i].w, ROLL[i + 1].w, ROLL[i].w); if (dot(o, o) > dot(q, q)) to.w *= smoothstep(1., 2., dot(q, q)); }
             u[a] += (air[a] + to[a] - u[a]) * to.w;
+        }
+        // what stands on two sides of a stream rubs on it (form drag, by the speed squared): between houses, in cells as wide as a street, nothing else did, and a jet of a blast went on for half a minute at
+        // hundreds of m/s and blew the dust up as a lone smooth dome. One side, open ground, is no channel: the winds over it are laws of their own (hurl.csh)
+        if (walled(bi)) {
+            int i = (a + 1) % 3, j = (a + 2) % 3; ivec3 ei = ivec3(0), ej = ivec3(0); ei[i] = 1; ej[j] = 1; vec4 b4 = whole(bi, t - e, texelFetch(A, t - e, 0));
+            float shut = 1. - .125 * (a4[i] + a4[j] + b4[i] + b4[j] + whole(bi, t + ei, texelFetch(A, t + ei, 0))[i] + whole(bi, t + ej, texelFetch(A, t + ej, 0))[j] + whole(bi, t - e + ei, texelFetch(A, t - e + ei, 0))[i] + whole(bi, t - e + ej, texelFetch(A, t - e + ej, 0))[j]);
+            u[a] /= 1. + DT * RUBS * max(shut - .25, 0.) / .75 * abs(u[a]) / h.x;
         }
         u[a] = clamp(u[a], -400., 400.);
     }
