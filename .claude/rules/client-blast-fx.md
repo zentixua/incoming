@@ -73,7 +73,8 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
 - The trail is strip pieces between chain neighbours (matter per metre
   = each puff's mass over its share of the axis, placed along by path and `CHAIN_FLOW`), drawn as a ribbon
   (`client-ribbons.md`). A run ends as a tube does; a puff fades over its last `END_FADE` of life (a dense strip's end was cut at depth 3 every
-  0.1 s). All trails hold at most `TRAIL_PUFFS`; a strike's burning drops one source (100 strikes: 34 000 pieces,
+  0.1 s). A clod's and a booster's puffs come in over `Exhaust.SHED_RISE` (`Puffs.rising`): whole at birth, the first stood as a
+  black ball and the trail grew by bars. All trails hold at most `TRAIL_PUFFS`; a strike's burning drops one source (100 strikes: 34 000 pieces,
   35 ms → 2 845, 2.4–3.7 ms). Trails: burning debris (`Exhaust.debris`: a tree's face `FirePlume.BLOCK_WATTS` per
   0.1 s of path), loose clod dust (only `BlockTags.MINEABLE_WITH_SHOVEL`: stone and planks shed none, BLASTSEQ D12;
   `Exhaust.CLOD_DUST_PER_M`, est.), a spent booster's smouldering nozzle (`Exhaust.SPENT_SMOKE_PER_S`, est., first

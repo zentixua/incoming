@@ -537,10 +537,10 @@ public final class Exhaust {
     static final int SPENT_SMOKE_TICKS = 70;
     /**
      * Smoke of the hot nozzle insulation smouldering on a falling spent booster, extinction per second, m²/s (est.: a light grey
-     * line about a metre wide behind a ~20 m/s fall, centre opacity ~0.5), and its colour on screen. No fire: thrust decayed to
+     * line behind a ~25 m/s fall, centre opacity ~0.5 where it is narrowest), and its colour on screen. No fire: thrust decayed to
      * zero before separation ({@code ThrustCurve}).
      */
-    static final double SPENT_SMOKE_PER_S = 25;
+    static final double SPENT_SMOKE_PER_S = 12;
     static final float[] SPENT_SMOKE = {0.60f, 0.58f, 0.55f};
 
     /**
@@ -559,12 +559,15 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- shared
 
+    /** A shed trail's smoke or dust comes in over this many seconds ({@link Puffs#rising}; est.: between two puffs and the thing's own gap). */
+    static final double SHED_RISE = 2.5 * PUFF_S;
+
     /** The trail of {@code key} (made at its first call, at p, in colour {@code rgb}). */
     private static <K> Shed shed(Map<K, Shed> trails, K key, ClientLevel level, Vec3 p, float[] rgb, long seed) {
         Shed s = trails.get(key);
         if (s == null || s.smoke.forgotten()) {
             double now = SmokeClock.seconds(0);
-            s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed), now, p);
+            s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed).rising(SHED_RISE), now, p);
             trails.put(key, s);
             ThinSmoke.add(s.smoke);
         }

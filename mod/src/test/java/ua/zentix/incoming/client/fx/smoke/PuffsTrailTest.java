@@ -83,6 +83,22 @@ class PuffsTrailTest {
         assertEquals(Puffs.CHAIN_FLOW * 0.1, middle.alongB() - middle.alongA(), 1e-9, "the gas leaving it moves the place along");
     }
 
+    /** A shed trail grows out of its thing: no ball before its second puff, and its newest end holds next to nothing. */
+    @Test
+    void aRisingTrailStartsWithoutABallAndThinsTowardItsThing() {
+        Puffs p = new Puffs(SiteAir.STANDARD, 0.6f, 0.58f, 0.55f, 8).rising(0.25);
+        for (int i = 0; i < 5; i++) {
+            p.add(2.5 * i, 0, 0, 0.1 * i, 0, CloudModel.T_AIR_K, 0.3, 0, 1.2, 1, Double.NaN);
+            if (i == 0) assertTrue(frame(p, 0.05).isEmpty(), "the first puff alone draws no ball");
+        }
+        List<Piece> pieces = frame(p, 0.4);
+        double newest = pieces.stream().filter(c -> c.bx() > 9.9).mapToDouble(Piece::tauB).max().orElseThrow();
+        double body = pieces.stream().mapToDouble(Piece::tauA).max().orElseThrow();
+        assertTrue(newest < 0.05 * body, "the newest end is thin: " + newest + " of " + body);
+        double k = SmokeOptics.dustK(SmokeOptics.dustAlbedo(0.6f), SmokeOptics.dustAlbedo(0.58f), SmokeOptics.dustAlbedo(0.55f));
+        assertEquals(5 * 1.2, frame(p, 0.7).stream().mapToDouble(Piece::dust).sum() * k, 0.15, "risen, it holds all it was given");
+    }
+
     /** The depth across at the old end's node (the first piece's inner end) the frame before each puff leaves. */
     private static double[] endsAtExpiry(Puffs p, double fedUntil, double step, DoubleConsumer feed) {
         for (double t = 0; t < fedUntil; t += step) feed.accept(t);

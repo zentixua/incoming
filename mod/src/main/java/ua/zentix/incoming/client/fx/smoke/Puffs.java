@@ -71,6 +71,8 @@ public final class Puffs implements ThinSmoke.Source {
     private final int counted = generation;
 
     private final SiteAir air;
+    /** A puff's matter comes in over this many seconds from its birth ({@link #rising}); 0: at once. */
+    private double rise;
     private final float dustR, dustG, dustB;
     private final long seed;
     private final List<Puff> puffs = new ArrayList<>();
@@ -113,6 +115,15 @@ public final class Puffs implements ThinSmoke.Source {
         this.dustG = SmokeOptics.dustAlbedo(albedoG);
         this.dustB = SmokeOptics.dustAlbedo(albedoB);
         this.seed = seed;
+    }
+
+    /**
+     * The smoke of each puff comes in over {@code seconds}: a trail then grows out of the thing that sheds it, thinning toward it. A puff
+     * whole from its birth stands as a dense ball until the next one, and the trail behind it lengthens by whole bars.
+     */
+    public Puffs rising(double seconds) {
+        rise = seconds;
+        return this;
     }
 
     /** Thermal from buoyancy of {@code heat}, J, with initial {@code kelvin} temperature and radius at least {@code r0}. */
@@ -212,10 +223,11 @@ public final class Puffs implements ThinSmoke.Source {
         return p.life < CloudModel.LIFE_MAX ? 1 : Math.min(1, (p.life - t) / (0.1 * p.life));
     }
 
-    /** A trail puff's matter share at age t: {@link #fade}, and its last {@link #END_FADE} of life fading to nothing. */
-    private static double trailFade(Puff p, double t) {
+    /** A trail puff's matter share at age t: {@link #fade}, its last {@link #END_FADE} of life fading to nothing, and its coming in ({@link #rising}). */
+    private double trailFade(Puff p, double t) {
         double x = Math.clamp((p.life - t) / (END_FADE * p.life), 0, 1);
-        return fade(p, t) * x * x * (3 - 2 * x);
+        double in = rise > 0 ? Math.min(t / rise, 1) : 1;
+        return fade(p, t) * x * x * (3 - 2 * x) * in * in * (3 - 2 * in);
     }
 
     /**
@@ -288,6 +300,8 @@ public final class Puffs implements ThinSmoke.Source {
             double sg = sigma(i);
             double share = axis[i];
             if (behind[i] < 0 && j < 0) {
+                // the first of a trail still coming in: its matter is the beginning of a piece, not a ball
+                if (now - p.born < rise) continue;
                 // a lone puff: two upright ends through its centre
                 double l = at[7 * i + 5] / share, d = at[7 * i + 6] / share;
                 cap(out, p, i, 0, 1, 0, sg, l, d, now, true);
