@@ -3,6 +3,7 @@
 English · [Русский](ru/compatibility.md)
 
 Incoming needs **Minecraft 1.21.1, NeoForge 21.1.264+ and Java 21**. It works without any of the mods below.
+The smoke and dust of strikes and the mushroom cloud also need a graphics card with OpenGL 4.3 ([details](settings.md#your-settings)).
 On a server, install the same Incoming version for everyone: the server refuses a player whose version differs and
 names both versions.
 

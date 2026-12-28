@@ -47,7 +47,7 @@ hearing comes back in real time; then by the hours of the world's day. Closer in
 softens both. Hearing damage can be turned off in the [settings](settings.md).
 
 - **Get underground.** Earth and thick walls stop a blast; underground and under water even glass stays intact.
-- **The bunker buster** goes through about 4 blocks of stone or concrete, or tens of blocks of dirt, and explodes there;
+- **The bunker buster** goes through about 4 blocks of stone, about 20 of concrete or tens of blocks of dirt, and explodes there;
   it crushes rock about 10 blocks around and brings down tunnel roofs about 27 blocks away
   ([details](weapons.md#bomb-b-2)). Depth in rock protects against it, or a SAM that shoots down the B-2.
 - **Nuclear strike**: see [how to survive](nuke.md#how-to-survive).
@@ -78,9 +78,10 @@ behind a hill straight at it) gets through.
   plus half the target's length), the target is shot down. There is no dice roll. If it passes farther away, the target
   flies on and the interceptor turns back after it until its fuel runs out (15 s). A shot-down drone, missile or B-2
   falls as its own broken model, on its own momentum: its parts tumble down and, with debris persistence on, stay where
-  they land as a wreck; an airframe that still holds fuel burns on the way down and on the ground until the fuel is gone.
+  they land as a wreck; an airframe that still holds fuel burns on the way down and on the ground until the fuel is gone. This happens
+  only over land the server is simulating near players; a target shot down farther out just disappears in the burst.
 - It does not shoot down ICBMs or Grad rockets. It does not see players, mobs or aircraft.
-- It needs open sky above it and a player nearby: it does not work in an unloaded chunk.
+- It needs open sky above it (leaves block it too) and a player nearby: it does not work in an unloaded chunk.
 - Its own side gets "Air raid alert!" with the direction to the target. Near the SAM, a radar screen appears in the
   top right corner: enemy targets are red, those
   already fired at yellow, your side's rounds and interceptors blue.
