@@ -438,7 +438,7 @@ public final class MatterEngine {
     }
 
     /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
-    static final float HEAPED = 3.2f;
+    static final float HEAPED = 4.8f;
 
     /**
      * The widest cells that still show all there is in dust {@code top} m deep, m, {@code away} m from the eye. Thrown dust has nothing finer than its lobes from afar, but who stands among them
