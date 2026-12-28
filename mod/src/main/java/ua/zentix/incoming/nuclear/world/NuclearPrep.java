@@ -3,6 +3,7 @@ package ua.zentix.incoming.nuclear.world;
 import ua.zentix.base.api.WorkClock;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.Util;
@@ -261,6 +262,13 @@ public final class NuclearPrep {
         final Object2IntOpenHashMap<String> unreadWhy = new Object2IntOpenHashMap<>();
         /** {@link #order} cursors: submitted window reads and plans. */
         int nextRead, nextFar;
+        /**
+         * Zone chunks the near preparation gave up ({@link #toDisk}): {@link #nextFar} may have passed them as its own.
+         * Planned from disk after {@link #order}.
+         */
+        final LongLinkedOpenHashSet left = new LongLinkedOpenHashSet();
+        /** Radius of {@link #order}, blocks; negative until the layout is there. */
+        double zoneRadius = -1;
         /** Chunks whose disk-snapshot plans background threads build. */
         final LongArrayList farRunning = new LongArrayList();
         int farPlans, diskShots, farSkipped;
@@ -287,6 +295,22 @@ public final class NuclearPrep {
             this.ahead = new AheadChunks(strike);
             this.far = new FarAhead(strike);
             this.reads = new RuinInbox<>(accounting, READ_BYTES);
+        }
+
+        /** The near preparation gives this chunk up: it, or a neighbour, has left memory. */
+        void toDisk(long chunk) {
+            if (detonation < 0 && !plans.containsKey(chunk) && horizontal(new ChunkPos(chunk), geometry) <= zoneRadius) left.add(chunk);
+        }
+
+        /** No zone chunk still waits to be submitted from disk. */
+        boolean farSubmitted() {
+            return nextFar >= order.length && left.isEmpty();
+        }
+
+        /** The chunk just looked at is done with: the next of {@link #order}, then of {@link #left}. */
+        void farPassed() {
+            if (nextFar < order.length) nextFar++;
+            else left.removeFirstLong();
         }
     }
 
@@ -321,7 +345,7 @@ public final class NuclearPrep {
     /** Chunk unloaded: background plan unnecessary. */
     void forget(long chunk) {
         for (Prep p : preps) {
-            p.submitted.rem(chunk);
+            if (p.submitted.rem(chunk)) p.toDisk(chunk);
             // before detonation preparation ruins outside NuclearWorld: preparation removes task itself
             if (p.ruins != null && p.detonation < 0) p.ruins.forget(chunk);
             p.considered.remove(chunk);
@@ -474,7 +498,7 @@ public final class NuclearPrep {
         frontLods(level, p, now);
         p.ahead.tick(level, p.geometry, s.detonateTime(), false, p.plans::get, now, clock);
         p.far.tick(level, p.geometry, s.detonateTime(), p.plans, now, clock);
-        if (!p.announced && p.nextTodo >= p.todo.size() && p.submitted.isEmpty() && p.nextFar >= p.order.length && p.farRunning.isEmpty()) {
+        if (!p.announced && p.nextTodo >= p.todo.size() && p.submitted.isEmpty() && p.farSubmitted() && p.farRunning.isEmpty()) {
             p.announced = true;
             // line for tests/recording: strike ruins prebuilt (later-loaded chunks still picked up)
             Runtime rt = Runtime.getRuntime();
@@ -642,11 +666,12 @@ public final class NuclearPrep {
             p.nextRead++;
         }
         // plans in wave order: ready window goes to background threads; pending reads stop cursor
-        while (p.nextFar < p.order.length && !p.capped && clock.canStart() && shared.canStart()) {
-            long c = p.order[p.nextFar];
+        while (!p.farSubmitted() && !p.capped && clock.canStart() && shared.canStart()) {
+            boolean again = p.nextFar >= p.order.length;
+            long c = again ? p.left.firstLong() : p.order[p.nextFar];
             if (p.plans.containsKey(c) || p.ruins.running(c) || p.ruins.failed(c) || p.ruins.doneAt(c) >= 0 || readyChunk(level, c) != null) {
                 // ready, building, or in-memory chunk with neighbors, preplanned by near preparation
-                p.nextFar++;
+                p.farPassed();
                 continue;
             }
             int missing = 0;
@@ -655,14 +680,22 @@ public final class NuclearPrep {
                 for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) {
                     long k = ChunkPos.asLong(ChunkPos.getX(c) + dx, ChunkPos.getZ(c) + dz);
                     if (p.unreadable.contains(k) && !p.ruins.shotAvailable(level, k)) skip = true;
-                    else if (!p.ruins.shotAvailable(level, k)) missing++;
+                    else if (!p.ruins.shotAvailable(level, k)) {
+                        missing++;
+                        // the read-ahead has passed this window, but a snapshot is gone: the chunk was in memory then and
+                        // has left it since, or the property table was reset. Nothing else would read it, and the cursor
+                        // would wait for good, its read-ahead holding the memory cap; so this one window ignores the cap
+                        if ((again || p.nextFar < p.nextRead) && p.reading.add(k)) {
+                            DiskShots.read(p.format, new ChunkPos(k), RuinWorkers.Priority.FAR).thenAccept(p.reads.expect());
+                        }
+                    }
                 }
             }
             if (skip) {
                 // cannot read entire window: chunk ruins after wave
-                p.farSkipped++;
+                if (!again) p.farSkipped++;
                 p.ruins.noPlan(c);
-                p.nextFar++;
+                p.farPassed();
                 continue;
             }
             // after detonation reserve half pool for ruin queue: player chunks before distant rings
@@ -671,9 +704,9 @@ public final class NuclearPrep {
             try {
                 if (!p.ruins.submitDisk(level, new ChunkPos(c))) break;
                 p.farRunning.add(c);
-                p.nextFar++;
+                p.farPassed();
             } catch (RuntimeException e) {
-                p.nextFar++;
+                p.farPassed();
                 Incoming.LOG.error("Pre-built ruins: snapshots of chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
             } finally {
                 clock.record(shared.end(c0));
@@ -704,7 +737,7 @@ public final class NuclearPrep {
             p.lods.clear(level);
             return;
         }
-        boolean plansDone = p.capped || p.nextFar >= p.order.length && p.farRunning.isEmpty();
+        boolean plansDone = p.capped || p.farSubmitted() && p.farRunning.isEmpty();
         p.lods.tick(level, p.plans, Math.max(0, PLANS_CAP - memory(level) + p.lods.bytes()), plansDone, now);
     }
 
@@ -786,14 +819,19 @@ public final class NuclearPrep {
             // chunk without loaded neighbors (loaded-world edge) gets no preplan: unreadable window
             LevelChunk chunk = readyChunk(level, c);
             if (chunk == null) {
-                // neighbors not loaded (loaded-world edge): picked up again once loaded
+                // neighbors not loaded (loaded-world edge): picked up again once loaded, from disk until then
                 p.considered.remove(c);
+                p.toDisk(c);
                 continue;
             }
             long c0 = shared.begin();
             try {
                 if (p.ruins.submit(level, chunk)) p.submitted.add(c);
-                else p.nextTodo--;
+                else {
+                    // as many plans running and uncollected as it takes: next tick, not again and again in this one
+                    p.nextTodo--;
+                    return;
+                }
             } catch (RuntimeException e) {
                 Incoming.LOG.error("Pre-built ruins: snapshots of chunk {} failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
             } finally {
@@ -819,6 +857,7 @@ public final class NuclearPrep {
     private static void install(Prep p, Layout l) {
         p.layout = null;
         p.order = l.order;
+        p.zoneRadius = heavyRadius(p.geometry) + 16;
         p.edge = l.edge;
         p.tiles = l.tiles;
         p.askedBy = l.askedBy;
