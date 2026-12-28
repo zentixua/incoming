@@ -340,6 +340,11 @@ public final class NuclearPrep {
             return plans.containsKey(chunk) || ruins.running(chunk) || ruins.failed(chunk) || ruins.doneAt(chunk) >= 0;
         }
 
+        /** The chunk's ruins will be built on the spot after the wave: the snapshots around it wait for it no more. */
+        void unplanned(long chunk) {
+            if (ruins.noPlan(chunk) && distance(chunk) <= zoneRadius) farSkipped++;
+        }
+
         void unread(long chunk, String why) {
             if (unreadable.put(chunk, why) == null) unreadWhy.addTo(why, 1);
         }
@@ -631,8 +636,13 @@ public final class NuclearPrep {
         for (int i = 0; i < p.submitted.size() && clock.canStart() && shared.canStart(); ) {
             long c = p.submitted.getLong(i);
             if (!p.ruins.done(c)) {
-                if (!p.ruins.running(c)) p.submitted.removeLong(i); // task removed (chunk unloaded)
-                else i++;
+                if (p.ruins.running(c)) {
+                    i++;
+                    continue;
+                }
+                // task removed: chunk unloaded, or its plan hung
+                p.submitted.removeLong(i);
+                if (p.ruins.failed(c)) p.unplanned(c);
                 continue;
             }
             p.submitted.removeLong(i);
@@ -646,9 +656,12 @@ public final class NuclearPrep {
                     p.nearPlans++;
                 } else if (p.ruins.running(c)) {
                     p.submitted.add(c); // chunk reloaded: rebuild plan
+                } else {
+                    p.unplanned(c);
                 }
             } catch (RuntimeException e) {
                 Incoming.LOG.error("Pre-built ruins: plan for chunk {} failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+                if (!p.settled(c)) p.unplanned(c);
             } finally {
                 clock.record(shared.end(c0));
             }
@@ -707,7 +720,11 @@ public final class NuclearPrep {
                 continue;
             }
             p.farRunning.removeLong(i);
-            if (!p.ruins.done(c)) continue; // collected elsewhere (ruin queue) or task abandoned
+            if (!p.ruins.done(c)) {
+                // collected elsewhere (ruin queue) or task abandoned
+                if (p.ruins.failed(c)) p.unplanned(c);
+                continue;
+            }
             long c0 = shared.begin();
             try {
                 RuinPlan plan = p.ruins.collect(new ChunkPos(c));
@@ -715,9 +732,12 @@ public final class NuclearPrep {
                     keep(level, p, c, plan);
                     p.farPlans++;
                     p.lods.offer(c);
+                } else {
+                    p.unplanned(c);
                 }
             } catch (RuntimeException e) {
                 Incoming.LOG.error("Pre-built ruins: plan for chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+                if (!p.settled(c)) p.unplanned(c);
             } finally {
                 clock.record(shared.end(c0));
             }
@@ -769,10 +789,15 @@ public final class NuclearPrep {
      */
     private Step plan(ServerLevel level, Prep p, long c, boolean reads, boolean must, WorkClock shared) {
         // ready, building, or in-memory chunk with neighbors, preplanned by near preparation
+        if (p.ruins.failed(c)) {
+            // given back meanwhile ({@link Prep#toDisk}, {@link Prep#arrived}); still built on the spot
+            p.unplanned(c);
+            return Step.PASSED;
+        }
         if (p.settled(c) || readyChunk(level, c) != null) return Step.PASSED;
         if (!window(level, p, c)) {
             // cannot read entire window: chunk ruins after wave
-            if (p.ruins.noPlan(c)) p.farSkipped++;
+            p.unplanned(c);
             return Step.PASSED;
         }
         if (!missing.isEmpty()) {
@@ -794,6 +819,7 @@ public final class NuclearPrep {
             p.farRunning.add(c);
         } catch (RuntimeException e) {
             Incoming.LOG.error("Pre-built ruins: snapshots of chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+            p.unplanned(c);
         } finally {
             clock.record(shared.end(c0));
         }
@@ -954,6 +980,7 @@ public final class NuclearPrep {
                 }
             } catch (RuntimeException e) {
                 Incoming.LOG.error("Pre-built ruins: snapshots of chunk {} failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
+                p.unplanned(c);
             } finally {
                 clock.record(shared.end(c0));
             }

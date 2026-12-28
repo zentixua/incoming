@@ -121,6 +121,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Chunks leave memory in flight (a player walks off, an earlier strike's settlement lets go). What a cursor passed as "in memory"
   is then read from disk (`far`: the window at the cursor; `Prep.left`: what the near preparation gave up or lost, in its place of the wave's
   order); without that one chunk stopped every later disk plan and its read-ahead held the memory cap (`PrepUnloadGameTests`).
+- A chunk that gets no plan ahead, a failed one too, is marked so (`Prep.unplanned`): else its window's snapshots wait for it to the end.
 - A chunk not whole on disk (`Prep.unreadable`) gets another read, and the windows skipped for it another turn, only when it is loaded or saved
   whole (`Prep.arrived`), never by time. A snapshot no plan will read is not kept; the window whose turn has come is pinned against
   `trimShots` (`Prep.await`): `PrepFarGameTests`, batches `nuke_prep_far_.*`.
