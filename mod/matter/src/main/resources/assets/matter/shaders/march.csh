@@ -81,6 +81,8 @@ const float KNOB = 5., ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 // So it is with the dust round it: its billows are as wide as it is thick, and they cut it through to the ground.
 const float FULL = 3.;
+// presentation: in cells wider than this the dust round the cloud keeps the lumps it has in these. Cells grow for the whole view together, and every billow of a band of dust gave way to one twice as wide within half a second.
+const float ALIKE = 12.;
 // And there the light is that of a clear day on a great body: the sun's part over that on other smoke, the sky's and the ground's, a fire's within. By the light of small smoke the sky gave as much
 // as the sun, and a cap was pale all over.
 const float SUNNY = .78, OPEN = .65, WITHIN = .7;
@@ -228,7 +230,7 @@ void main() {
         float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
         { vec4 y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * mid)) / SZ, high), 0.); READ(1);     // what is no soot (look.csh), beside the cloud
-          lies = smoothstep(.175, .24, max(y.r, y.b) / max(y.w, 1e-9)) * round_(EYE + d * t) * (1. - great(size_, EYE + d * t)) * smoothstep(2., 6., size_); }
+          lies = smoothstep(.175, .24, max(y.r, y.b) / max(y.w, 1e-9)) * round_(EYE + d * t) * smoothstep(2., 6., size_); size_ = mix(size_, min(size_, ALIKE), lies); }
 #endif
         Octaves wa = spread(great(size_, EYE + d * t), size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
@@ -268,7 +270,7 @@ void main() {
                 a = cellAt(h, c, high, apart); READ(1);
             }
             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
-#ifndef FRONT
+#if !defined FRONT && !defined VAST
             li.x += 1e-5 * size_;                               // nothing to the eye: used here, size_ lets the compiler do with 96 registers and not 112 (registers.py)
 #endif
             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
@@ -282,7 +284,7 @@ void main() {
                 if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
 #ifdef VAST
-            fl.w = mix(fl.w, max(e, min(fl.w, FULL / size_)), max(vast_, smoothstep(.175, .24, max(a.r, a.b) / max(a.w, 1e-9))));
+            fl.w = mix(fl.w, max(e, min(fl.w, FULL / cell)), max(vast_, smoothstep(.175, .24, max(a.r, a.b) / max(a.w, 1e-9))));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
             wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
