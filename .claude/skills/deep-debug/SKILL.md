@@ -66,6 +66,7 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   All 153 measures: `BASE_UNLOCKED/*.xls` (tab-separated text). No network either, as under RenderDoc.
 - More work or slower work on a thread: `perf stat --per-thread -e instructions:u,cycles:u` joined with the frame log.
 - A cloud that pops or vanishes: `tools/dev_client.sh smoke on`, against the source's law. AMD's compiler: `tools/amd_shader_check.py`.
+- After every edit of the smoke's drawing (`march.csh` and what it includes) count its registers: `tools/matter_lab/registers.py`, no card needed; limit and meaning in rule `matter.md`.
 - Traps: Dynamic FPS caps at 15 after 300 s idle; `nukeDiag` costs 170-190 ms/s as the wave arrives; in single player the server shares the client's CPU.
 
 ## A bug from Artem's game
