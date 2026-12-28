@@ -194,7 +194,7 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
 - New pixels start from their neighbours, not from noise.
 - The composite weighs the four rays by the surface behind them, only as far as the matter reaches that surface; where the matter hides both surfaces
-  alike all four count. That fades out as one of them lets more through, or the sky behind a chip in dark smoke draws its outline.
+  alike all four count. That fades out as the further one meets more behind the nearer one's end (`pastEnd`: it lets less through and sees its matter further off), or the sky behind a chip in dark smoke draws its outline.
 - The game's layer quads stand among the matter: `fx.fsh` reads the front volume at their depth (`MatterPass.bindFront`,
   `matter_front.glsl`), so a trail behind the cloud is hidden and one in it fades.
   The volume is coarse, so it only gives the share of the matter that stands before the quad; shape and light are the
