@@ -44,6 +44,9 @@ import ua.zentix.scene.view.SceneDepth;
  *   <li>{@code hud on|off} — F1;</li>
  *   <li>{@code press <button text>} — a click on that button of the open screen (a one-time world warning); answered
  *       "ok none" once the player is in the world without such a screen;</li>
+ *   <li>{@code hand <words>} — a player's hands and eyes: {@code key:<mapping>:down|up|tap}, {@code slot:1-9}, {@code look:<yaw>,<pitch>},
+ *       {@code wheel:±n} (binoculars); {@code see} — the open screen's buttons and the line over the hotbar, in words;</li>
+ *   <li>{@code join <address>} — a server;</li>
  *   <li>{@code ready} — answered once the player stands in the world with every section in view built, HUD hidden;</li>
  *   <li>{@code leave}, {@code open <save>} — save and quit to the title, and a world from there (answered as {@code ready});</li>
  *   <li>{@code fps now|flash <seconds> <warm s> <command>} — the command, then frames by second ({@link DevTake});</li>
@@ -83,7 +86,10 @@ public final class DevHands {
         NeoForge.EVENT_BUS.addListener(this::opened);
         NeoForge.EVENT_BUS.addListener(this::frame);
         NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
-            if (e.isOverlay()) return;
+            if (e.isOverlay()) {
+                Incoming.LOG.info("DEV overlay {}", e.getMessage().getString());
+                return;
+            }
             boolean refused = TextColor.fromLegacyFormat(ChatFormatting.RED).equals(e.getMessage().getStyle().getColor());
             said.add((refused ? "refused: " : "") + e.getMessage().getString());
             DevTake t = take;
@@ -242,6 +248,35 @@ public final class DevHands {
         }
     }
 
+    private static void hand(Minecraft mc, String word) {
+        String[] w = word.split(":");
+        switch (w[0]) {
+            case "key" -> {
+                var key = java.util.Arrays.stream(mc.options.keyMappings).filter(k -> k.getName().equals(w[1])).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("no key " + w[1]));
+                if (w[2].equals("tap")) net.minecraft.client.KeyMapping.click(key.getKey());
+                else key.setDown(w[2].equals("down"));
+            }
+            case "slot" -> mc.player.getInventory().selected = Integer.parseInt(w[1]) - 1;
+            case "look" -> {
+                String[] a = w[1].split(",");
+                mc.player.setYRot(Float.parseFloat(a[0]));
+                mc.player.setXRot(Float.parseFloat(a[1]));
+            }
+            case "wheel" -> ua.zentix.incoming.client.aim.Designator.scroll(Double.parseDouble(w[1]));
+            default -> throw new IllegalArgumentException("hand key:|slot:|look:|wheel:");
+        }
+    }
+
+    private static String see(Minecraft mc) {
+        StringBuilder b = new StringBuilder(mc.screen == null ? "no screen" : mc.screen.getClass().getSimpleName() + " " + mc.screen.width + "x" + mc.screen.height);
+        if (mc.screen != null) for (var c : mc.screen.children()) {
+            if (c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.visible) b.append(" [").append(w.getMessage().getString())
+                    .append(w.active ? "" : " (off)").append(' ').append(w.getX()).append(',').append(w.getY()).append(' ').append(w.getWidth()).append('x').append(w.getHeight()).append(']');
+        }
+        return b.toString();
+    }
+
     private void run(Minecraft mc, String id, String line) {
         int space = line.indexOf(' ');
         String verb = space < 0 ? line : line.substring(0, space), arg = space < 0 ? "" : line.substring(space + 1).strip();
@@ -258,6 +293,19 @@ public final class DevHands {
                 ua.zentix.incoming.scenario.UiScene.show(mc, mc.player.position(), java.util.List.of(arg.split(" +")));
                 done(id, "ok");
             }
+            case "hand" -> {
+                for (String word : arg.split(" +")) hand(mc, word);
+                done(id, "ok");
+            }
+            case "join" -> {
+                // a server by its address, from the title screen or after a disconnect
+                if (mc.level != null) throw new IllegalStateException("leave first");
+                net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new net.minecraft.client.gui.screens.TitleScreen(), mc,
+                        net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(arg),
+                        new net.minecraft.client.multiplayer.ServerData("dev", arg, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
+                done(id, "ok");
+            }
+            case "see" -> done(id, "ok " + see(mc));
             case "reload" -> {
                 long t0 = System.nanoTime();
                 mc.reloadResourcePacks().thenRun(() -> mc.execute(() ->

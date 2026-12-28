@@ -229,11 +229,7 @@ final class RuinSettle {
             pass.complete = true;
             progress.setDirty();
             ua.zentix.incoming.strike.Orders.queue(level, new ua.zentix.incoming.api.NuclearRuinsSettledEvent(level.dimension(), detonation.id(), order.length));
-            detonation = null;
-            until = Long.MAX_VALUE;
-            order = null;
-            pass = null;
-            busy = false;
+            over();
         } else if (now >= nextReport) {
             report(level, now, false);
             nextReport = now + 1200;
@@ -561,14 +557,21 @@ final class RuinSettle {
         ready.clear();
         unread.clear();
         holding = reading = 0;
+        over();
+        if (layout != null) layout.cancel(false);
+        layout = null;
+        checkAt = 0;
+    }
+
+    /** No pass any more, and nothing of it kept: its layout is a long for each saved chunk of the zone, held by {@link #behind} too. */
+    private void over() {
         detonation = null;
         until = Long.MAX_VALUE;
         pass = null;
         order = null;
-        if (layout != null) layout.cancel(false);
-        layout = null;
+        present = null;
+        behind = k -> false;
         busy = false;
-        checkAt = 0;
     }
 
     int held() { return holding; }
