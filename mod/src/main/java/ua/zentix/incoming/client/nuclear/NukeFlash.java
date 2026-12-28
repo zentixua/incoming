@@ -395,6 +395,8 @@ public final class NukeFlash {
         float px = Mth.clamp(afterSize * h, 14, 400);
         float life = (afterLeft - partial) / afterTotal;
         float a = Mth.clamp(life * 1.3f, 0, 0.6f) * Math.min(1, afterStrength * 1.5f);
+        // not on the arm before the eyes: what of the ball it hides would be cut out of the spot (nuke_flare.fsh, NukeSeen)
+        a *= 1 - EyeShields.hides();
         if (a <= 0.01f) return;
         ShaderInstance shader = NukeRenderer.flare;
         if (shader == null) return;

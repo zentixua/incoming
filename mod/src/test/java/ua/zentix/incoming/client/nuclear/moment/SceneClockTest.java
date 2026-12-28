@@ -13,7 +13,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 class SceneClockTest {
     private static final SceneClock.Devices CINEMA = new SceneClock.Devices(Length.LONG, Length.LONG, true, true), LIFE = new SceneClock.Devices(Length.SHORT, Length.SHORT, false, false);
     private static final double[] WAVES = {1, 4, 12, 30, 90}, YIELDS = {1, 15, 100, 1000};
-    private static final List<ToDoubleFunction<Weights>> EACH = List.of(Weights::power, Weights::eyesShut, Weights::armUp, Weights::cutOff, Weights::roar, Weights::hush);
+    private static final List<ToDoubleFunction<Weights>> EACH = List.of(Weights::power, Weights::eyesShut, Weights::glare, Weights::armUp, Weights::armHeld, Weights::cutOff, Weights::roar, Weights::hush);
 
     private static double roll(double kt) { return MushroomModel.rollUpSeconds(kt, true); }
 
@@ -40,6 +40,7 @@ class SceneClockTest {
             Weights last = at(0, wave, kt, strength, on);
             for (int i = 1; i <= (wave + 2) * 1000; i++) {
                 Weights w = at(i / 1000.0, wave, kt, strength, on);
+                assertTrue(w.armHeld() >= w.armUp(), "the arm sinks under the view it freed, " + w);
                 for (var of : EACH.subList(1, EACH.size())) {
                     double v = of.applyAsDouble(w);
                     assertTrue(v >= 0 && v <= 1, wave + " s " + kt + " kt: " + w);
@@ -65,7 +66,10 @@ class SceneClockTest {
         assertTrue(r >= 4 && r <= 5, "reveal " + r);
         assertTrue(at(.5, 15, 15, 1, CINEMA).eyesShut() > .95);
         assertTrue(at(.5, 15, 15, 1, CINEMA).cutOff() > .95);
-        assertEquals(.5, at(3, 15, 15, 1, CINEMA).eyesShut(), .05);
+        // a slit through the hold, wider only towards the first sight; past it everything is overexposed until the eyes get used to it
+        for (double t = 1.8; t < 2.8; t += .05) { double e = at(t, 15, 15, 1, CINEMA).eyesShut(); assertTrue(e > .7 && e < .86, "lids at " + t + ": " + e); }
+        assertTrue(at(r - .2, 15, 15, 1, CINEMA).eyesShut() < .5);
+        assertTrue(at(r, 15, 15, 1, CINEMA).glare() > .99 && at(r + 2, 15, 15, 1, CINEMA).glare() < .01 && at(1, 15, 15, 1, LIFE).glare() == 0);
         assertTrue(at(3, 15, 15, 1, CINEMA).armUp() > .95);
         // the ear is led to the ball: silent a second before the first sight, most of the roar at it, all of it half a second on, when the arm is all but down
         assertEquals(0, at(r - 1, 15, 15, 1, CINEMA).roar(), 1e-9);
@@ -130,15 +134,17 @@ class SceneClockTest {
         assertTrue(SceneClock.at(List.of(), CINEMA) == Weights.QUIET);
     }
 
-    /** A second flash after a minute is weaker and shorter, after a quiet time whole again; one that never reached the eye taught it nothing. */
+    /** A second flash after a minute takes less and is shorter, the lids and the arm as whole as ever, after a quiet time whole again; one that never reached the eye taught it nothing. */
     @Test
     void repeats() {
         Weights first = at(.5, 15, 15, 1, CINEMA), soon = after(60, 1), later = after(400, 1), unseen = after(60, 0), midway = after(240, 1);
-        assertTrue(soon.eyesShut() < .5 * first.eyesShut() && soon.eyesShut() > .2);
+        assertTrue(soon.power() < .5 * first.power() && soon.power() > .2);
+        assertEquals(first.eyesShut(), soon.eyesShut(), 1e-9);
+        assertEquals(first.armUp(), soon.armUp(), 1e-9);
         assertTrue(soon.reveal() < first.reveal());
         assertEquals(first, later);
         assertEquals(first, unseen);
-        assertTrue(midway.eyesShut() > soon.eyesShut() && midway.eyesShut() < first.eyesShut());
+        assertTrue(midway.power() > soon.power() && midway.power() < first.power());
     }
 
     /** One seen before a respawn has no wave for this body any more: it makes the next weaker and nothing else, alone nothing at all. */
@@ -171,11 +177,11 @@ class SceneClockTest {
 
     @Test
     void theWatchedWeightsGoAsFastAsTheyMay() {
-        Weights on = new Weights(1, 1, 1, 1, 1, 1, 4);
+        Weights on = new Weights(1, 1, 1, 1, 1, 1, 1, 1, 4);
         assertEquals(.1, on.near(Weights.QUIET, .1).eyesShut(), 1e-12);
         assertEquals(on, on.near(Weights.QUIET, 1));
         assertTrue(Weights.QUIET.near(on, 2).quiet());
-        assertEquals(0, on.bodiless().eyesShut() + on.bodiless().armUp(), 0);
+        assertEquals(0, on.bodiless().eyesShut() + on.bodiless().glare() + on.bodiless().armUp() + on.bodiless().armHeld(), 0);
         assertEquals(1, on.bodiless().roar(), 0);
     }
 }

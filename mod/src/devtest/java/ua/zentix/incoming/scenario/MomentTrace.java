@@ -32,6 +32,8 @@ final class MomentTrace {
         var mod = ModList.get().getModContainerById(Incoming.MOD_ID).orElseThrow();
         switch (args.getFirst()) {
             case "off" -> on = false;
+            // the world as players have it: the sandbox starts with the real wave (TestScale)
+            case "world" -> IncomingConfig.SERVER.speed.choose(IncomingConfig.ScalePreset.GAME, MomentTrace::put);
             case "settings" -> mc.setScreen(new SettingsScreen(mod, null));
             // the game's own music, which a flash breaks off
             case "music" -> {
@@ -41,8 +43,6 @@ final class MomentTrace {
             }
             case "page" -> SettingsScreen.flash(mod);
             case "all" -> mc.setScreen(new IncomingConfigScreen(mod, null));
-            // the world's wave speed: the sandbox plays life's (TestScale), a new world .6
-            case "wave" -> mc.getSingleplayerServer().execute(() -> IncomingConfig.SERVER.nukeWaveSpeed.set(Double.parseDouble(args.get(1))));
             case "law" -> write(LAW, law(Double.parseDouble(args.get(1)), Double.parseDouble(args.get(2))), false);
             default -> {
                 IncomingConfig.CLIENT.style.choose(Atmosphere.valueOf(args.getFirst().toUpperCase(Locale.ROOT)), MomentTrace::put);

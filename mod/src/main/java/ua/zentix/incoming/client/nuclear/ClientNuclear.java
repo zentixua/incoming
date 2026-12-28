@@ -633,6 +633,7 @@ public final class ClientNuclear {
         NukeFlash.reset();
         NukeMoment.reset();
         WaveCrowd.reset();
+        EyeShields.reset();
         Deafness.reset();
         NukeDust.reset();
         NukePall.reset();
@@ -746,6 +747,7 @@ public final class ClientNuclear {
         APPROACHES.reset();
         NukeFlash.reset();
         NukeMoment.reset();
+        EyeShields.reset();
         // retinal burns are server player state: seeking leaves them, exit forgets them (entry sends again)
         NukeFlash.scars(RetinaScars.NONE);
         NukeSounds.reset();
@@ -908,6 +910,7 @@ public final class ClientNuclear {
         NukeSounds.tick();
         NukeLight.tick();
         NukeFlash.tick();
+        EyeShields.tick(mc, level);
         Deafness.tick(level);
         FlashSounds.tick();
         NukePall.tick(level, eye, heights);

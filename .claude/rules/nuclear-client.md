@@ -149,7 +149,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 
 ## The flash's scene: one moment, one clock (`NukeMoment`, `moment/`)
 - Every effect of a flash (lids, arm, deafness, roar, haze, mobs' answer on the client) reads `NukeMoment`, never a time or a distance of its own:
-  - `weights()`: `Weights` now, 0..1 and without jumps: `eyesShut` (.5 half open), `armUp`, `cutOff`, `roar`, `hush`, `power` (how strongly the flash took the person: scales
+  - `weights()`: `Weights` now, 0..1 and without jumps: `eyesShut` (.7 a slit), `glare` (the eyes still overwhelmed: overexposed and golden), `armUp` (it hides the ball), `armHeld` (not yet down), `cutOff`, `roar`, `hush`, `power` (how strongly the flash took the person: scales
     a one-shot); `reveal`: s from the flash to the first sight of the ball, hearing and the roar swell towards it from .9 s before, the arm and the lids free the view at it. No scene: `Weights.QUIET`.
   - `lead()`: `Moment` of the flash that leads (null: none), `all()` each: age, light at the eye, the ball's place in the world and on screen, `untilWave` (foretold), `met`.
 - `SceneClock` is the law, pure: a new phase or number goes there and into `SceneClockTest`. A near wave drops hush, roar, deafness, arm, in that order; all is 0 at the wave,
@@ -158,6 +158,12 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - The style's switches are plain settings: `IncomingConfig.CLIENT.flashDeafness.get()` and the like (`settings.md`). The task that brings an effect turns the last word of its
   `part(…, false)` in `IncomingConfig` to `true`: the screens show it from then on.
 - Check a take by `fx 'moment cinema'`: the weights of every frame, `fx/out/moment.csv` (skill `sandbox`).
+
+## Players shield their eyes (`EyeShield*`)
+- `EyeShield` is the gesture and who makes it; when it is up says the clock. `EyeShields` is its state per player and what interrupts it, `EyeShieldHand` the own
+  arm, which follows the ball's place on the screen, `EyeLids` the lids (over the hand) and the glare (under it, `AFTER_LEVEL`), `EyeShieldBody` and `EyeShieldPose` the body. Each client decides for every player it draws, no packet. It only looks: no input is held back.
+- The body's numbers were found by search against the head's box, a change goes by `EyeShieldBodyTest`; the vanilla arm has no elbow, so the shoulder moves.
+- One player model draws the body and the bare hand: the pose goes in only between `RenderPlayerEvent.Pre` and `Post`, and `Post` puts back what vanilla's `setupAnim` never resets.
 
 ## Shared flash light
 - `NukeLight` is one exposure for all nuclear light (`NukeLight.adapt`; `daylight()`, `frameExposure()`, `flashVeil`).
