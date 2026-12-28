@@ -9,8 +9,8 @@ paths:
 
 # Tools, paths and CI
 
-Each script's header states its usage and options; here what to reach for and what is not in the header. Release
-steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: skill `client-runs`; rigs, laptop jobs, GPU lease: `rigs.md`.
+Which tool for which job: the table in AGENTS.md. Here every script by name, with what is not in its header (the header states usage and options).
+`check_knowledge.py` fails on a script that no instruction names and on a named one that does not exist.
 
 ## Paths
 - All game paths live only in `tools/paths.py`. Prism: `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/`
@@ -44,6 +44,7 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
+- `matter_lab/`: the smoke lab (skill `smoke-lab`; README there).
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
   night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
 - `dev_client.sh probe` (skill `client-runs`): the only measure of speed; `FrameProfile.java` reads what it recorded.
@@ -61,11 +62,14 @@ steps: skill `release`. The live sandbox: skill `sandbox`; other client runs: sk
   overlap check, read-only (`docs/sound-audition.md`).
 - Generators (never edit their output by hand): `gen_textures.py` (fixed seed; each group has its own random
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
-  (`client-models.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway).
+  (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway).
 - Rigs (`rigs.md`): `laptop_job.sh`, `power_mode.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
   `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; works in the cloud), `stray_clients.sh`,
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`,
   `client_scenario.sh`, `prod_client.py`.
+- A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).
+- Parts other scripts call: `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.
+- Release: `release_checks.py`, `prepare_publish.py` (the workflows), `clean_install.py`, `old_world.py` (skill `release`), `check_libraries.py` (`libraries.md`).
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.
 
 ## CI (`.github/workflows/build.yml`)
