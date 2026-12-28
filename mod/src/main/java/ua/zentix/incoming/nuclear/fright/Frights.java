@@ -105,9 +105,9 @@ public final class Frights {
     }
 
     /** The wave caught the mob. */
-    public static void blown(Mob mob) {
+    public static void blown(Mob mob, Detonation d) {
         FrightGoal g = goal(mob);
-        if (g != null) g.blown();
+        if (g != null) g.blown(d);
     }
 
     /**

@@ -89,7 +89,7 @@ public final class MobPanic {
     /** Mob caught by wave. */
     public static void wave(Detonation d, LivingEntity e, long now) {
         if (!(e instanceof Mob mob)) return;
-        Frights.blown(mob);
+        Frights.blown(mob, d);
         scare(mob, d.burst(), now, WAVE + spread(mob, WAVE_SPREAD));
         // the wave ends a stare at the ball
         Flee f = flee(mob);
@@ -198,6 +198,8 @@ public final class MobPanic {
             sincePath += 2;
             if (sincePath < MIN_REPATH) return;
             // arrived: continue immediately (no earlier than MIN_REPATH); enclosed waits its delay regardless of navigation
+            // vanilla's fright of the hurt makes a villager forget where it runs
+            if (mob instanceof Villager v && v.getBrain().hasMemoryValue(MemoryModuleType.HURT_BY) && !v.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) repath = 0;
             if (repath <= 0 || stuck == 0 && !brain() && mob.getNavigation().isDone()) path();
         }
 
@@ -211,7 +213,8 @@ public final class MobPanic {
             }
             if (mob instanceof Villager v) FrightGoal.calm(v);
             walking = null;
-            from = null;
+            // stopped only to cover its eyes from a further flash: it runs on after that
+            if (until <= now()) from = null;
         }
 
         /** Whether brain drives movement (position in memory, brain moves). */
