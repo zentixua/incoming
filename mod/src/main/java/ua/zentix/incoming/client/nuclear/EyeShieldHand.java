@@ -80,9 +80,9 @@ public final class EyeShieldHand {
         boolean left = r.side() == HumanoidArm.LEFT;
         float m = left ? 1 : -1, lift = (float) a.lift(), cover = (float) (a.cover() / Math.max(a.lift(), 1e-6));
         Place at = down().to(raised().to(across(), cover), lift);
-        Vector3f hand = at.hand.add(0.022f * (float) a.x(), 0.020f * (float) a.y(), 0);
+        Vector3f hand = at.hand.add(0.040f * (float) a.x(), 0.034f * (float) a.y(), 0);
         // y of the arm's box: from the elbow to the hand; z: its wide side to the eye
-        Vector3f y = at.elbow.normalize().negate();
+        Vector3f y = at.elbow.normalize().add(0, 0.05f * (float) a.roll(), 0).normalize().negate();
         Vector3f z = new Vector3f(0, 0, 1).fma(-y.z, y).normalize();
         Vector3f x = new Vector3f(y).cross(z);
         x.x *= m; y.x *= m; z.x *= m; hand.x *= m;

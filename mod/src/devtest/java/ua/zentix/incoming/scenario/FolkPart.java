@@ -13,6 +13,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -26,7 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Other players to look at, and hands of one's own: {@code folk <ahead> <right> [turn] [main] [off] [slim,cape,iron,wings,sneak]} puts a player of this
+ * Other players to look at, and hands of one's own: {@code folk <ahead> <right> [turn] [main] [off] [slim,cape,iron,wings,sneak,boat]} puts a player of this
  * client alone before the camera, facing the point, turned by so many degrees ({@code air}: nothing held; {@code wide} skin by default);
  * {@code folk off}; {@code act <second> attack|use|slot|screen|swing} does it at that second of the effect ({@code swing}: the others);
  * {@code act off}; {@code view first|back|front}: the player's own view.
@@ -96,7 +97,10 @@ public final class FolkPart implements SandboxPart {
             }
             default -> {
                 if (off) {
-                    folk.forEach(p -> p.remove(Entity.RemovalReason.DISCARDED));
+                    for (RemotePlayer p : folk) {
+                        if (p.getVehicle() != null) p.getVehicle().remove(Entity.RemovalReason.DISCARDED);
+                        p.remove(Entity.RemovalReason.DISCARDED);
+                    }
                     folk.clear();
                     places.clear();
                 } else stand(mc, mc.level, box, c);
@@ -139,6 +143,12 @@ public final class FolkPart implements SandboxPart {
         if (wears.contains("sneak")) p.setPose(Pose.CROUCHING);
         p.setShiftKeyDown(wears.contains("sneak"));
         level.addEntity(p);
+        if (wears.contains("boat")) {
+            Boat boat = new Boat(level, p.getX(), p.getY(), p.getZ());
+            boat.setId(FIRST_ID - 100 - n);
+            level.addEntity(boat);
+            p.startRiding(boat, true);
+        }
         folk.add(p);
         places.add(c);
     }
@@ -150,6 +160,7 @@ public final class FolkPart implements SandboxPart {
         Vec3 at = mc.player.position().add(ahead.scale(c.number(0))).add(right.scale(c.number(1)));
         Vec3 to = box.site().subtract(at);
         float turn = (float) (Math.toDegrees(Math.atan2(-to.x, to.z)) + c.number(2, 0));
+        if (p.getVehicle() != null) p.getVehicle().moveTo(at.x, Sandbox.GROUND + 1, at.z, turn, 0);
         p.moveTo(at.x, Sandbox.GROUND + 1, at.z, turn, 0);
         p.yHeadRot = p.yHeadRotO = p.yBodyRot = p.yBodyRotO = turn;
         p.xCloak = p.xCloakO = at.x;

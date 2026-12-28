@@ -70,8 +70,8 @@ class EyeShieldBodyTest {
             // past the far eye and above both, from where the light comes
             Vector3f eyes = place(p.headX, p.headY, p.headZ, p.headPitch, p.headYaw, p.headRoll).transformPosition(new Vector3f(0, -4, -4));
             Vector3f hand = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll).transformPosition(new Vector3f(side, 10, 0));
-            assertTrue((hand.x - eyes.x) * side < -2, "hand at " + hand + ", eyes at " + eyes);
-            assertTrue(hand.y < eyes.y - 1 && hand.y > eyes.y - 5 && hand.z < eyes.z - 4, "hand at " + hand + ", eyes at " + eyes);
+            assertTrue((hand.x - eyes.x) * side < -3, "hand at " + hand + ", eyes at " + eyes);
+            assertTrue(hand.y < eyes.y - 1 && hand.y > eyes.y - 6 && hand.z < eyes.z - 4, "hand at " + hand + ", eyes at " + eyes);
         }
     }
 
