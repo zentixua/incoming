@@ -41,11 +41,11 @@ code = x.XKeysymToKeycode(d, 0xffc8)  # F11, the key Nsight waits for in the eve
 for down in 1, 0:
     e = Key(type=3 - down, display=d, window=w.value, root=x.XDefaultRootWindow(d), code=code, same=1)
     x.XSendEvent(d, w, 1, down or 2, C.byref(e)); x.XSync(d, 0); time.sleep(.1)'
-    for _ in $(seq 240); do sleep 0.5; [ -s "$HOME_DIR/new/BASE/GPUTRACE_REGIMES.xls" ] && break; done
-    [ -s "$HOME_DIR/new/BASE/GPUTRACE_REGIMES.xls" ] || { echo "no trace in 120 s" >&2; exit 1; }
+    for _ in $(seq 240); do sleep 0.5; [ -s "$HOME_DIR/new/BASE_UNLOCKED/GPUTRACE_REGIMES.xls" ] && break; done
+    [ -s "$HOME_DIR/new/BASE_UNLOCKED/GPUTRACE_REGIMES.xls" ] || { echo "no trace in 120 s" >&2; exit 1; }
     sleep 2; mkdir -p "$2"; mv "$HOME_DIR"/new/* "$2"/; exec "$0" show "$2" ;;
   show) [ $# = 2 ] || { echo "show <folder>" >&2; exit 2; }
-    python3 -I - "$2/BASE" <<'PY'
+    python3 -I - "$2/BASE_UNLOCKED" <<'PY'
 import csv, sys
 def table(name):
     with open(f"{sys.argv[1]}/{name}.xls", encoding="utf-8", newline="") as f: return [r for r in csv.reader(f, delimiter="\t") if r]

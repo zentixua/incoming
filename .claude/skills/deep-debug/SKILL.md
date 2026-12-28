@@ -59,8 +59,8 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   In % of the most the card can do: `shader` (`alu` its arithmetic) high: too much to compute; `vram` or `L2` high: memory, smaller textures or fewer reads;
   `threads` high and `shader` low: threads wait, `tex`, `L2` and `vram` say for what; `regs` near 100: too many values kept, no more threads fit; `empty` high with
   `regs` low: too little work at once, short runs with waits between them or a few long rays at the end. Fix that one, then compare the pass's time by
-  `-Dmatter.passes=true` (there the second `march` is `front`). Its ms compare only with each other.
-  All 153 measures: `BASE/*.xls` (tab-separated text). No network either, as under RenderDoc.
+  `-Dmatter.passes=true` (there the second `march` is `front`). Its ms compare only with each other, and only uncapped: under a frame cap the card slows down.
+  All 153 measures: `BASE_UNLOCKED/*.xls` (tab-separated text). No network either, as under RenderDoc.
 - More work or slower work on a thread: `perf stat --per-thread -e instructions:u,cycles:u` joined with the frame log.
 - A cloud that pops or vanishes: `tools/dev_client.sh smoke on`, against the source's law. AMD's compiler: `tools/amd_shader_check.py`.
 - Traps: Dynamic FPS caps at 15 after 300 s idle; `nukeDiag` costs 170-190 ms/s as the wave arrives; in single player the server shares the client's CPU.
