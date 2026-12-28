@@ -22,8 +22,10 @@ change one by one: then the choice becomes **custom** by itself, and the rest st
 
 - **Style** (`atmosphere`: CINEMA, LIFE, SOFT). The strike, its light on the world and its damage are the same in all. Gentle: no white or
   blurred screen, no blocked or ringing ears, hardly a shake; the fireball and the light it casts still show that something burst. Cinematic and
-  realistic look alike today: what sets them apart, the parts of a nuclear flash (`flash_strike`, `flash_deafness`, `mushroom_roar`, `wide_haze`,
-  `flash_hand`, `flash_eyes`), is not in the mod yet, and each shows in the settings once it is.
+  realistic differ at a nuclear flash. Realistic: you blink, an arm flies up for about a second, and you see the fireball almost at once. Cinematic: your
+  eyes stay shut for a second, then a golden light comes through the slit of the lids, and the arm hides the fireball until it is revealed, about four
+  seconds after a 15 kt flash. Both are switches of their own under "Nuclear flash…" (`flash_hand`, `flash_eyes`: OFF, SHORT, LONG). The style also
+  sets `flash_strike`, `flash_deafness`, `mushroom_roar` and `wide_haze` in the file: their effects are not in the mod yet.
 - **Speed** (`scale.scale_preset`: GAME, REAL). As in life, missiles and the nuclear wave come faster. Damage, craters and nuclear radii are the same.
 - **Aftermath** (`world.aftermath`: FULL, NO_RADIATION, NO_DESTRUCTION). No radiation: no fallout, radiation or black rain; a mob near a nuclear burst
   can still die of its first rays. No destruction: neither these nor ruins, craters, broken glass, fires, falls, debris or blackout, and what is built
