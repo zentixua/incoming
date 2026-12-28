@@ -21,4 +21,10 @@ class AirAlertTest {
         assertEquals("ne", AirAlert.compass(Math.tan(Math.toRadians(23)), -1));
         assertEquals("n", AirAlert.compass(-Math.tan(Math.toRadians(22)), -1));
     }
+
+    @Test
+    void aNearTargetIsNotZeroAway() {
+        assertEquals("0.1", AirAlert.km(41));
+        assertEquals("2.5", AirAlert.km(2480));
+    }
 }
