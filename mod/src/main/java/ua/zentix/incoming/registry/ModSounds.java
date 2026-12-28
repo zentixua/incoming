@@ -68,6 +68,13 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FIRE = register("nuke.fire");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FIRE_WIND = register("nuke.fire_wind");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_COLLAPSE = register("nuke.collapse");
+    // The dramatic mode (client/nuclear/NukeDrama): strike at the flash, hum in stopped ears, the cloud's roar and its fire, rushing air, the wave's push.
+    public static final DeferredHolder<SoundEvent, SoundEvent> DRAMA_STRIKE = register("drama.strike");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DRAMA_HUM = register("drama.hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DRAMA_ROAR = register("drama.roar");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DRAMA_FIRE = register("drama.fire");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DRAMA_RUSH = register("drama.rush");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DRAMA_PUSH = register("drama.push");
     public static final DeferredHolder<SoundEvent, SoundEvent> GEIGER_CLICK = register("geiger.click");
 
     // Blackout: substation failure (bang, arc, fading hum), district lights off/on, substation hum and sparks.

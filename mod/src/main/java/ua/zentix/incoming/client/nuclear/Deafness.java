@@ -229,10 +229,16 @@ public final class Deafness {
         highs = (float) Math.pow(10, -Math.max(0, lossHigh - lossLow) / 20);
     }
 
+    /** Volume of the real ringing now, 0: none ({@link NukeDrama} is silent under a louder one). */
+    static float ringing() {
+        return (float) (RINGING * ringNow);
+    }
+
     /** Ringing in the ears: loop in the head, a faint tone after a close blast ({@link HearingModel#ringingAfter}). */
     private static void ring(Minecraft mc) {
         ringNow = RING.tick(shiftNow);
-        float v = (float) (RINGING * ringNow);
+        float v = ringing();
+        if (v < NukeDrama.ringing()) v = 0;
         if (ringing != null && !ringing.playing()) ringing = null;
         if (v <= 0) {
             if (ringing != null) ringing.end();

@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.nuclear.Deafness;
+import ua.zentix.incoming.client.nuclear.NukeDrama;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.scene.sound.BlastVoices;
@@ -73,12 +74,12 @@ public final class ClientSounds {
             // distant sounds are duller still in the dust pall after a nuclear wave
             @Override
             public float gain(SoundInstance sound) {
-                return Deafness.gain(sound) * (1 - 0.3f * NukePall.muffle(sound));
+                return NukeDrama.own(sound) ? 1 : NukeDrama.gain(sound) * Deafness.gain(sound) * (1 - 0.3f * NukePall.muffle(sound));
             }
 
             @Override
             public float highs(SoundInstance sound) {
-                return Deafness.highs(sound) * (1 - 0.75f * NukePall.muffle(sound));
+                return NukeDrama.own(sound) ? 1 : NukeDrama.highs(sound) * Deafness.highs(sound) * (1 - 0.75f * NukePall.muffle(sound));
             }
 
             @Override
@@ -88,12 +89,12 @@ public final class ClientSounds {
 
             @Override
             public float gain(boolean before) {
-                return Deafness.gain();
+                return NukeDrama.gain(before) * Deafness.gain();
             }
 
             @Override
             public float highs(boolean before) {
-                return Deafness.highs();
+                return NukeDrama.highs(before) * Deafness.highs();
             }
         });
     }

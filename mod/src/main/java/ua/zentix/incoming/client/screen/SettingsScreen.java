@@ -93,7 +93,7 @@ public final class SettingsScreen extends Screen {
                 .percent("camera_shake", c.cameraShake, 200).percent("screen_effects", c.screenEffects, 100)
                 .number("zoom", 2, 10, false, z -> (int) Math.round(z), v -> set(c.zoom, (double) v), v -> Component.literal(v + "×"), c.zoom).flag("nuke_tinnitus", c.nukeTinnitus)
                 .flag("hud", c.hud).flag("auto_camera", c.autoCamera)
-                .flag("sound_muffling", c.soundMuffling);
+                .flag("sound_muffling", c.soundMuffling).open("incoming.config.dramatic_mode", () -> new DramaScreen(this));
     }
 
     private Page strikes() {
@@ -181,6 +181,14 @@ public final class SettingsScreen extends Screen {
                 b[0].setMessage(named(key, CommonComponents.optionStatus(v.get())));
             });
             return add(b[0], v);
+        }
+
+        /** A page of its own, by a button. */
+        Page open(String key, java.util.function.Supplier<Screen> page) {
+            Button b = Button.builder(Component.translatable(key).append(CommonComponents.ELLIPSIS), x -> minecraft.setScreen(page.get())).width(W).build();
+            b.setTooltip(Tooltip.create(Component.translatable(key + ".tooltip")));
+            rows.addChild(b);
+            return this;
         }
 
         <E extends Enum<E>> Page pick(String key, ModConfigSpec.EnumValue<E> v) {

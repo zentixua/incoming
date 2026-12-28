@@ -493,6 +493,7 @@ public final class ClientNuclear {
         if (live) {
             NukeLight.detonation(level);
             NukeFlash.detonation(a);
+            NukeDrama.detonation(a);
             FlashAftermath.detonation(d, partial -> {
                 // Sync can replace the active clock. Smoke must follow the clock still driving this detonation.
                 Active current = DETONATIONS.get(d.id());
@@ -641,6 +642,7 @@ public final class ClientNuclear {
     public static void respawned(ClientPlayerNetworkEvent.Clone e) {
         if (!e.getOldPlayer().isDeadOrDying()) return;
         Deafness.reset();
+        NukeDrama.reset();
         CameraShake.reset();
         NukeFlash.respawned();
         NukeLight.reset();
@@ -750,6 +752,7 @@ public final class ClientNuclear {
 
     /** Stop all detonation sounds (detonations disappear or are replaced). */
     private static void stopAll() {
+        NukeDrama.reset();
         for (Active a : DETONATIONS.values()) a.sounds.stop();
     }
 
@@ -900,6 +903,7 @@ public final class ClientNuclear {
         NukeLight.tick();
         NukeFlash.tick();
         Deafness.tick(level);
+        NukeDrama.tick();
         NukePall.tick(level, eye, heights);
         Geiger.tick();
         // after every clock moved: a reader keeping a value for the tick reads it again from here on

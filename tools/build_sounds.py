@@ -302,7 +302,7 @@ SHIFT_MAX = 1.25
 # Sachs scaling from the recorded charge to kilotons would shift tens of times; 0.62 and 0.7 were chosen by eye. Nuke scale comes from
 # client laws: pressure jump at the ear with the modeled positive phase (BlastPulse), terrain echo, post-front wind, glass and
 # debris removed by the wave (Clatter), storm roar from its heat.
-NATIVE = {"sirens", "nuke", "after"}
+NATIVE = {"sirens", "nuke", "after", "drama"}
 SECTION = None  # section currently being built
 
 
@@ -1296,6 +1296,139 @@ def after():
     variants("nuke.collapse", "subtitles.incoming.nuke.collapse", "nuke_collapse", [syn.nuke_collapse(4.5) for _ in range(3)])
 
 
+# ================================================================ dramatic mode
+
+DRAMA_HIT_DB = -10.0  # loudest half second of the strike at the flash, dBFS; the rest of the row is set against it
+
+
+def slope(x, db_oct, top=63, low=6.0):
+    """x with its long-time spectrum bent to a straight line: db_oct per octave from `top` Hz up, falling by `low` dB per octave
+    below it. What the recording does in time stays."""
+    f, p = welch(x, SR, nperseg=8192)
+    p = 10 * np.log10(np.maximum(p * f, 1e-20))  # power per octave
+    oct_f = 25 * 2 ** np.arange(0, 9.4, 1 / 3)
+    have = np.array([np.mean(p[(f >= c / 1.26) & (f <= c * 1.26)]) for c in oct_f])
+    want = np.array([db_oct * np.log2(c / top) if c > top else low * np.log2(c / top) for c in oct_f])
+    d = np.clip(want - have, *(np.median(want - have) + np.array([-40, 25])))
+    X = np.fft.rfft(x)
+    ff = np.maximum(np.fft.rfftfreq(len(x), 1 / SR), 1)
+    y = np.fft.irfft(X * 10 ** (np.interp(np.log2(ff), np.log2(oct_f), d) / 20) / (1 + (18 / ff) ** 4), len(x))
+    return y / rms(y)
+
+
+def steady(x, seconds=1.5, keep=0.08):
+    """The slow loudness of a recording evened out octave by octave: `keep` of its swells (dB) stay; a launch's rise and fall, and a
+    timbre that wanders off and would jump back at the loop's seam, do not."""
+    n = int(seconds * SR)
+    out, left = np.zeros(len(x)), x
+    for f in (60, 90, 130, 180, 260, 500, 1000, 2000, 4000, 8000):
+        low = F(left, hi=f) if f < 8000 else left
+        band, left = low, left - low
+        e = 10 * np.log10(uniform_filter1d(band ** 2, n, mode="reflect") + 1e-12)
+        out += band * 10 ** ((keep - 1) * (e - np.mean(e)) / 20)
+    return out
+
+
+def drama_hit(dur=7.0):
+    """The strike at the flash: a broad first blow, a fifth of a second later the heavy one, whose lows hold for over a second,
+    throb and go down slowly, while everything above them is gone within three seconds, as if the head went under water."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    s = np.maximum(t - 0.19, 0)
+    on = np.clip((t - 0.19) / 0.012, 0, 1)
+    noise = lambda lo, hi: (lambda y: y / rms(y))(F(syn.rng.standard_normal(n), lo=lo, hi=hi))
+    rec = pad(align(cut(src(741174), 0, 9), pre=0.001), n)  # a recorded great explosion: grain for what is above the lows
+    crack = slope(rec, -2.0, top=200, low=9.0)
+    first = np.minimum(1, t / 0.002) * np.exp(-t / 0.13)
+    hold = 1 / (1 + np.exp((s - 1.55) / 0.28))
+    low = 0.62 * np.exp(-s / 2.7) + 0.38 * hold
+    throb = 1 + 0.22 * np.sin(2 * np.pi * (4.6 * s - 0.35 * s * s) + 0.7) * np.minimum(1, s / 0.15)
+    body = noise(24, 92)
+    tones = sum(g * np.sin(2 * np.pi * (f * s + 2.2 * (1 - np.exp(-s / 0.09)))) for f, g in [(38, 0.75), (56, 0.9), (64, 0.7)])
+    heavy = on * low * throb * (0.62 * body + 0.85 * tones)
+    x = 1.05 * heavy + first * (0.42 * noise(55, 420) + 0.30 * crack)
+    # what stands above the lows dies the sooner the higher it is
+    for lo, hi, g, tau in [(100, 230, 0.36, 1.1), (230, 700, 0.14, 0.62), (700, 2400, 0.105, 0.42), (2400, 9000, 0.07, 0.30)]:
+        band = F(crack, lo=lo, hi=hi)
+        x += on * g * (0.55 * band / rms(band[:int(2 * SR)]) + 0.6 * noise(lo, hi)) * np.exp(-s / tau)
+    x *= np.clip((dur - t) / 3.0, 0, 1) ** 1.5
+    w = int(0.5 * SR)
+    top = np.sqrt(np.max(uniform_filter1d(x ** 2, w)[w // 2:-w // 2]))
+    return limit(x * 10 ** (DRAMA_HIT_DB / 20) / top, 0.93, attack=0.004, release=0.12)
+
+
+def drama_hum(seconds=27.0):
+    """What is left to ears under water: a hum of the lows, and now and then a dull blow in it, never in step."""
+    n = int((seconds + 1.5) * SR)
+    t = np.arange(n) / SR
+    hum = F(F(syn.rng.standard_normal(n), lo=24, hi=74), hi=95)
+    hum = hum / rms(hum) * syn.env_noise(n, 0.5, 0.18)
+    blows = np.zeros(n)
+    at = 0.6
+    while at < seconds - 0.2:
+        s = np.maximum(t - at, 0)
+        e = np.clip(s / 0.05, 0, 1) * np.exp(-s / syn.rng.uniform(0.16, 0.34))
+        blows += syn.rng.uniform(1.1, 2.2) * e * np.sin(2 * np.pi * (syn.rng.uniform(36, 58) * s + 1.2 * (1 - np.exp(-s / 0.07))))
+        at += syn.rng.uniform(0.7, 1.5) * (2 if syn.rng.random() < 0.15 else 1)
+    x = loop(hum + blows, seconds, 1.0)
+    return x / rms(x) * 10 ** ((DRAMA_HIT_DB - 14.5) / 20)
+
+
+def drama_roar():
+    """The burning cloud: the roar of a great rocket motor (Titan, Canaveral) bent to a burning cloud's lows, in two loops of unlike length: the
+    body, and the fire in it (tearing crackle, thumps). Together they repeat only after minutes."""
+    # two times of one launch over each other: its echo from the ground glides as it climbs, and alone would jump back at the seam
+    titan = steady(cut(src(675750), 9, 62))
+    far = steady(cut(src(613855), 25, 90))
+    burn = steady(cut(src(483323), 38, 72))
+    n = int(25 * SR)
+    body = slope(mix((titan[:n], 0.7), (titan[int(27 * SR):int(27 * SR) + n], 0.7), (far[:n], 0.8)), -4.6)
+    thumps = np.zeros(n)
+    k = 0
+    while (k := k + int(syn.rng.uniform(0.35, 2.4) * SR)) < n - SR:
+        m = np.arange(int(0.9 * SR)) / SR
+        hit = F(syn.rng.standard_normal(len(m)), lo=35, hi=syn.rng.uniform(110, 260))
+        thumps[k:k + len(m)] += syn.rng.uniform(0.4, 1.0) * hit / rms(hit) * np.minimum(1, m / 0.02) * np.exp(-m / 0.2)
+    body = loop(body * syn.env_noise(n, 0.35, 0.28) + 0.8 * thumps, 23.0, 1.8)
+    n = int(33 * SR)
+    fire = mix((slope(titan[int(19 * SR):int(19 * SR) + n], -3.2, top=250, low=9.0), 1.0),
+               (slope(burn[:n], -3.0, top=250, low=9.0), 0.8))
+    fire = loop(fire * syn.env_noise(n, 0.8, 0.45), 31.0, 1.8)
+    return body / rms(body) * 10 ** ((DRAMA_HIT_DB - 4.6) / 20), fire / rms(fire) * 10 ** ((DRAMA_HIT_DB - 12.0) / 20)
+
+
+def drama_rush(seconds=11.0):
+    """Air torn past: the wind along an airframe under broad noise, gusting; the client gives it its rise, its highs and its end."""
+    n = int((seconds + 1) * SR)
+    wind = noise_loop([src(162417), F(cut(src(438346), 50, 72), lo=60)], seconds + 1)[:n]
+    air_ = slope(wind + syn.rng.standard_normal(n) * 0.6 * rms(wind), -2.6)
+    flutter = 1 + 0.30 * (syn.env_noise(n, 9, 1.0) - 1) + 0.35 * (syn.env_noise(n, 1.6, 1.0) - 1)
+    x = loop(air_ * flutter, seconds, 0.8)
+    return x / rms(x) * 10 ** ((DRAMA_HIT_DB - 4.0) / 20)
+
+
+def drama_push(dur=5.0):
+    """The wave closing over the listener: one low push of air, nothing above it, gone in four seconds."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    y = F(F(syn.rng.standard_normal(n), lo=22, hi=62), hi=110)
+    x = (y / rms(y) + 1.1 * np.sin(2 * np.pi * (44 * t - 1.6 * t * t))) * np.clip(t / 0.05, 0, 1) * np.exp(-t / 1.15) * np.clip((dur - t) / 1.5, 0, 1)
+    return x / rms(x[:int(0.5 * SR)]) * 10 ** ((DRAMA_HIT_DB - 5.0) / 20)
+
+
+def drama():
+    """The nuke's dramatic mode (client/nuclear/NukeDrama), after a film reference: strike at the flash, hum under water, the cloud's
+    roar, rushing air, the wave's push. Levels are set against the strike: the client only turns them down."""
+    write("drama_strike", drama_hit(), "drama.strike", "subtitles.incoming.nuke.blast")
+    write("drama_hum", limit(drama_hum(), 0.93), "drama.hum")
+    body, fire = drama_roar()
+    write("drama_roar", limit(body, 0.93), "drama.roar", "subtitles.incoming.drama.roar")
+    write("drama_fire", limit(fire, 0.93), "drama.fire")
+    write("drama_rush", limit(drama_rush(), 0.93), "drama.rush", "subtitles.incoming.drama.rush")
+    write("drama_push", limit(drama_push(), 0.93), "drama.push")
+    PRELOAD.update({"drama.strike", "drama.push"})
+
+
 def misc():
     write("designator_lock", syn.lock_beep(), "designator.lock", "subtitles.incoming.designator.lock")
     write("silent", np.zeros(int(0.05 * SR)), "silent")
@@ -1397,7 +1530,8 @@ ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine",
          "bomber.engine.far", "bomb.fall", "bomb.fall.far", "bomb.drill", "siren", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
          "designator.lock", "silent", "nuke.alarm", "nuke.launch", "nuke.crack", "nuke.boom_far",
          "nuke.wind", "nuke.glass", "nuke.tinnitus", "nuke.rain", "nuke.crack_far", "nuke.fire",
-         "nuke.fire_wind", "nuke.collapse", "geiger.click", "rocket.launch",
+         "nuke.fire_wind", "nuke.collapse", "geiger.click",
+         "drama.strike", "drama.hum", "drama.roar", "drama.fire", "drama.rush", "drama.push", "rocket.launch",
          "rocket.incoming", "loiter.engine",
          "loiter.engine.far", "loiter.dive", "loiter.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
          "grid.power_up", "sonic.crack", "sonic.boom"]
@@ -1485,7 +1619,7 @@ def relevel():
 
 
 if __name__ == "__main__":
-    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, misc, sam, landing, rocket, loiter, grid,
+    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, drama, misc, sam, landing, rocket, loiter, grid,
              sonic)
     args = sys.argv[1:]
     if args == ["--measure"]:
@@ -1520,8 +1654,10 @@ if __name__ == "__main__":
         syn.rng = np.random.default_rng(zlib.crc32(("syn." + part.__name__).encode()))
         part()
     if alone:
-        if USED:
-            sys.exit("--alone: sections use recordings, which would change SOUND-CREDITS.md attribution; build without --alone")
+        with open(os.path.join(ROOT, "SOUND-CREDITS.md"), encoding="utf-8") as fh:
+            credited = {int(i) for i in re.findall(r"freesound\.org/s/(\d+)/", fh.read())}
+        if USED - credited:
+            sys.exit("--alone: sections use recordings not credited yet, which would change SOUND-CREDITS.md attribution; build without --alone")
         stale = {f["name"].split(":")[1] + ".ogg" for ev in EVENTS if ev in old for f in old[ev]["sounds"]}
         old = {ev: entry for ev, entry in old.items() if ev not in EVENTS}
         write_json(old)

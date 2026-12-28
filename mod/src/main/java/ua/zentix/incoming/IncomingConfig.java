@@ -345,6 +345,38 @@ public final class IncomingConfig {
         public final ModConfigSpec.BooleanValue mapPrefetch;
         public final ModConfigSpec.BooleanValue blastEffects;
         public final ModConfigSpec.ConfigValue<List<? extends String>> shownHints;
+        public final ModConfigSpec.BooleanValue dramaticMode;
+        public final java.util.Map<Drama, ModConfigSpec.BooleanValue> drama = new java.util.EnumMap<>(Drama.class);
+
+        /**
+         * The effects of the dramatic mode ({@code client/nuclear/NukeDrama}), each with its own switch {@code dramatic_<name>}. One more effect
+         * is one line here and its name and tooltip in each lang file.
+         */
+        public enum Drama {
+            STRIKE(false, "Dramatic mode: the strike of a nuclear blast is heard at the moment of the flash."),
+            EARS(true, "Dramatic mode: after the flash everything sounds dull, as under water, for up to half a minute. Needs nuke_tinnitus."),
+            RINGING(true, "Dramatic mode: a faint ringing after the flash, for up to half a minute. Needs nuke_tinnitus."),
+            ROAR(false, "Dramatic mode: the burning mushroom cloud is heard from afar for its first minutes."),
+            WAVE(false, "Dramatic mode: air rushes past as the blast wave passes, with a low push when it closes over you.");
+
+            /** Done to the ears: a player without hearing damage ({@code nuke_tinnitus}) is spared it. */
+            public final boolean hurts;
+            private final String about;
+
+            Drama(boolean hurts, String about) {
+                this.hurts = hurts;
+                this.about = about;
+            }
+
+            public String key() {
+                return "dramatic_" + name().toLowerCase(java.util.Locale.ROOT);
+            }
+
+            /** Whether the player wants it now. */
+            public boolean on() {
+                return CLIENT.dramaticMode.get() && CLIENT.drama.get(this).get() && (!hurts || CLIENT.nukeTinnitus.get());
+            }
+        }
 
         /**
          * The one effects setting ({@code ClientConfigMigration} folds the former {@code nuke_dust_quality} and {@code bloom}
@@ -417,6 +449,10 @@ public final class IncomingConfig {
                     .translation("incoming.config.blast_effects").define("blast_effects", true);
             shownHints = b.comment("First-use hints this client has already shown or whose action the player has used; clear the list to see them again.")
                     .translation("incoming.config.shown_hints").defineListAllowEmpty("shown_hints", List.of(), () -> "", o -> o instanceof String);
+            dramaticMode = b.comment("Dramatic mode of nuclear blasts, as in a film, not physical: sounds that belong to the mood rather than to life.",
+                            "The effects below work only while it is on. This player's sound only; the real wave still comes at its own time.")
+                    .translation("incoming.config.dramatic_mode").define("dramatic_mode", false);
+            for (Drama d : Drama.values()) drama.put(d, b.comment(d.about).translation("incoming.config." + d.key()).define(d.key(), true));
         }
     }
 }

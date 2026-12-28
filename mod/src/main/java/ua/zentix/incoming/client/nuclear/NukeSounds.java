@@ -418,6 +418,7 @@ public final class NukeSounds {
         /** Wave sound at listener; if player ears are hit this tick too ({@code hit}), heard as before the wave. */
         private SoundInstance wave(SoundInstance sound, boolean hit) {
             if (hit) Deafness.before(sound);
+            NukeDrama.whole(sound);
             shots.add(sound);
             return sound;
         }
