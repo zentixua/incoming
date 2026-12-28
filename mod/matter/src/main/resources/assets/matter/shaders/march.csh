@@ -155,7 +155,7 @@ const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3., HOTTER = .8;
 const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle and radius across; how it tints the light it scatters, and how young it is, 0: no longer
-const vec3 UNDER = vec3(1.1, 1., .87);         // presentation: what hangs under such a body is of the ground's soil, redder than its smoke (est., by film of Fizeau: the skirt)
+const vec3 UNDER = vec3(1.1, 1., .87);         // presentation: what hangs under such a body is of the ground's soil, redder than its smoke (est., by film of Fizeau: the skirt); a white one's, over water, is white
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
 // within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
@@ -364,7 +364,7 @@ void main() {
             if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
 #endif
 #if defined(VAST) && !defined(FRONT)
-            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb * mix(UNDER, vec3(1), smoothstep(-.7, -.45, (EYE.y + d.y * s - SKIN[b].y) / SKIN[b].w)), HUE[b].w * (1. - smoothstep(1., 1.3, distance((EYE + d * s).xz, SKIN[b].xz) / SKIN[b].w)));
+            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb * mix(UNDER, vec3(1), max(smoothstep(-.7, -.45, (EYE.y + d.y * s - SKIN[b].y) / SKIN[b].w), smoothstep(.9, 1., HUE[b].g))), HUE[b].w * (1. - smoothstep(1., 1.3, distance((EYE + d * s).xz, SKIN[b].xz) / SKIN[b].w)));
 #endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * min(fold * fold, 1.); /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }

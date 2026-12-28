@@ -489,7 +489,7 @@ public final class Mushroom {
      */
     private static final int HEAPS = 34;
     private static final double FAR = 2.2, OUTWARDS = .3, SQUAT = .45;
-    /** Optical depth through a heap; its lift for each cubic metre, m/s² (est.: carries it up its own height in ten seconds). */
+    /** Optical depth through a heap; its lift for each cubic metre, m/s² (est., by film of Fizeau: the bank stays low and torn; with five times as much it rose to a hill that hid the stem). */
     private static final double THICK = 12, TEPID = .1;
     /** A heap grows out of the ground in so long, s, from so much of its height. Given whole within two seconds they stood as clouds hundreds of metres high about the ball, and hid it. */
     private static final double SWELLS = 9, FLAT_AT_FIRST = .1;
