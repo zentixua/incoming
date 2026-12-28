@@ -157,12 +157,11 @@ const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle across, height up to which it is but a stem (y), radius; how it tints the light it scatters, and how young it is, 0: no longer
 // presentation: nearer than some hundreds of m such a lump fills a good part of the view, and by the light of far ones it was one flat brown patch between blue black holes, as on camouflage. There slopes are softer
-// to the light, and what comes through the smoke lies in the holes too: 1 far off, SOFTER by the eye.
-const float SOFTER = .35;
+// to the light, and what comes through the smoke lies in the holes too: 1 far off, less by the eye (MatterPicture.hard).
 #ifdef NIGHT
 float hard() { return 1.; }                     // by night no such patches are seen, and it would take 96 registers to 110
 #else
-float hard() { return mix(SOFTER, 1., smoothstep(700., 1600., distance(EYE.xz, SKIN[0].xz))); }
+uniform float HARD; float hard() { return HARD; }
 #endif
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
