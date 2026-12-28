@@ -24,6 +24,12 @@ class WorldAirTest {
             Moment m = Moment.of((long) (p[1] * 20), 13_000, .3);
             assertEquals(server.at(p[0], 40, p[2], m), client.at(p[0], 40, p[2], m));
         }
+        // one moment asked for many points remembers the last masses: a point's answer does not depend on the points before it
+        WorldAir.Now now = server.at(noon(0));
+        for (int i = 0; i < 100; i++) for (double z : new double[]{0, 20_000}) {
+            double x = i % 7 * 9_000;
+            assertEquals(client.at(x, 40, z, noon(0)), now.at(x, 40, z));
+        }
         assertNotEquals(server.at(0, 40, 0, noon(0)), new WorldAir(SEED + 1).at(0, 40, 0, noon(0)));
     }
 
