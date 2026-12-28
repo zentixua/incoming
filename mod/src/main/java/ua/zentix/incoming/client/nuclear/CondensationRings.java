@@ -85,8 +85,8 @@ public final class CondensationRings {
                 front[i] = d.arrivalTicks(d.blocks(slant)) / (20 * d.scale()); phase[i] = d.positivePhaseSeconds(at);
                 double w = Table.at(kpa); int q = Math.min((int) w, Table.FRONTS - 2);
                 calm[i] = humidity * Mth.lerp(w - q, Table.RATIO[q][PHASES], Table.RATIO[q + 1][PHASES]) - 1;
-                // no air is left where the ball was, only its own gas
-                double air = BlastWall.smooth(1, 1.7, slant / ball);
+                // no air is left where the ball was, only its own gas; toward its reach the mist thins out (in rain it would end there at once)
+                double air = BlastWall.smooth(1, 1.7, slant / ball) * (1 - BlastWall.smooth(.75, 1, (double) i / (NODES - 1)));
                 // presentation: a sheet over the burst is open there from its birth, where the cloud will break through it; whole, it began as a round spot in the sky
                 if (layer != null && up > 0) air *= BlastWall.smooth(.35, 1, r / up);
                 double sigma = 0, step = (CALM - 1) / PHASES * phase[i];

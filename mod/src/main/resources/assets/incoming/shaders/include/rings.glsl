@@ -23,12 +23,12 @@ vec2 ringNoise(vec2 p, vec4 own) {
     return vec2(atan(p.y, p.x + 1e-4) / 6.2831853 + own.x, length(p) * own.z + own.y);
 }
 
-// (est.) How much farther or nearer by its mist a place lies than by its way from the axis, where the noise is n
+// (est.) How much farther out by its mist a place lies than by its way from the axis, where the noise is n: never nearer, or mist would stand before the front
 float ringBent(float n) {
-    return 1.0 + 0.3 * (n - 0.5);
+    return 1.0 + 0.3 * n;
 }
 
-// Light that l gives through mist over a ball that shows cap: never more than the ball itself
+// Light l of the mist held under cap, what the ball beside it shows, by day a white wall if that is more
 float ringUnder(float l, float cap) {
     return cap * (1.0 - exp(-l / max(cap, 1e-6)));
 }

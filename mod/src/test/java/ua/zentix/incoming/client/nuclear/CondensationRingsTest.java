@@ -161,6 +161,7 @@ class CondensationRingsTest {
                 boolean falling = false;
                 assertTrue(step < 90 * pace, "nodes " + step + " m apart");
                 for (double t = .5 * pace; t < m.until; t += .1 * pace) {
+                    assertTrue(m.extinction(CondensationRings.NODES - 1, t) < 1e-9, "no hard rim at its reach");
                     double front = r.d.metres(r.d.frontRadius(t * 20)), across = m.layer == null ? 0 : Math.abs(m.height - c[1]), sum = 0;
                     for (int i = 0; i < CondensationRings.NODES; i++) {
                         double e = m.extinction(i, t);
@@ -188,7 +189,7 @@ class CondensationRingsTest {
         assertTrue(a[6] > 0); assertEquals(.25 * a[6], b[6], .05 * a[6], "reach in blocks");
     }
 
-    /** Mist lit by a ball never shows brighter than the ball does, by any ball, exposure and place. */
+    /** Mist lit by a ball is held under what the ball shows (by day: under a white wall), at any light. */
     @Test
     void neverOutshinesTheBall() throws IOException {
         String s = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/rings.glsl"));
@@ -200,6 +201,8 @@ class CondensationRingsTest {
         String core = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/core/fx_rings.fsh"));
         assertTrue(core.contains("l *= ringUnder(most, under) / max(most, 1e-6);"), "the light of the mist goes under the ball's");
         assertTrue(core.contains("under = RINGS_UNDER * max(top,") && s.contains("const float RINGS_UNDER = 0.85;"), "and under by a share of it");
+        GlslFunction bent = GlslFunction.parse(s, "ringBent");
+        for (double n = 0; n <= 1; n += .1) assertTrue(bent.call(Map.of("n", n)) >= 1, "no mist before the front");
         GlslFunction across = GlslFunction.parse(s, "ringAcross");
         for (double tau = 0; tau < 50; tau += .1) assertTrue(across.call(Map.of("tau", tau)) <= Math.min(tau, 1.3) + 1e-9, "the ball and the stem are seen through a sheet from its edge");
         for (double n = 0; n <= 1; n += .1) {
