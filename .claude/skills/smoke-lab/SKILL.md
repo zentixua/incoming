@@ -14,8 +14,9 @@ game. What a take shows here is a hint; the game proves it (skill `look`). Every
 | a strike or a burst seen in a game | the line its log says: `[matter] in the lab: tools/matter_lab/run.sh …`, with `end= shots= states=` |
 | a strike or a burst by hand | `run.sh strike <out> weapon=missile ground=turf end=8`, `run.sh mushroom <out> kt=15 hob=0 dist=1900 stand=80` |
 | other light, eye or drawing of one moment | `run.sh view <out> state=<saved .state> view=near,far light=day,night` |
-| frame by frame, jumps | `run.sh film`, `run.sh seam`, then `uv run tools/matter_lab/jumps.py <out>` |
-| whether the fault is the engine's or ours | `run.sh examples <out>`: campfire, chimney, fog and storm of general types alone |
+| frame by frame, whether the pattern changes all at once | `run.sh film <out> state=… live=1` or `run.sh fire <out> weapon=missile view=near from=.4`, then `uv run tools/matter_lab/jumps.py <out>` |
+| the leap where two solutions hand over to the next | `run.sh seam <out> weapon=missile view=near from=.5 seconds=.3` |
+| whether the fault is the engine's or ours | `run.sh examples <out>`: campfire, chimney, fog and storm of general types alone, each fails by numbers |
 | the engine's laws after a change of its steps or shaders | `tools/matter_lab/check.sh` (15 minutes) |
 | whether lab and game still make one cloud | `tools/matter_lab/same.sh`: after a change of `Struck`, `Detonated`, `Matter` or the lab's side |
 | registers of a program: how many rays a card works on at once | `python3 tools/matter_lab/registers.py march` (`--who march`: what is live); after every edit of `march.csh` or what it includes |

@@ -2,7 +2,7 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{FlashFaces,FlashScorch,ThermalShadow,ScorchedBiomes}.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{Kindling,NukeFires}.java"
-  - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{RuinPlan,RuinPlanner,RuinContext,ScarQueue}.java"
+  - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{NuclearWorld,RuinPlan,RuinPlanner,RuinContext,ScarQueue}.java"
   - "mod/src/test/java/ua/zentix/incoming/nuclear/world/{FlashScorchOrder,PlanCurrent,ThermalShadow}Test.java"
 ---
 

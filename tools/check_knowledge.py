@@ -104,9 +104,14 @@ def check_tools(root: Path, files: list[str]) -> list[str]:
             problems.append(f"{SKILLS}/{skill}: AGENTS.md does not name it in its table of tools")
     for f, text in texts.items():
         for named in sorted(set(re.findall(r"(?<![\w./-])tools/(?!\.)[\w./*{},-]*[\w*}]", text))):
-            for path in braces(named):
+            for path in braces(re.sub(r"(?<!/)\*\*$", "", named)):  # **bold** ends in stars of its own
                 if not any(root.glob(path)):
                     problems.append(f"{f.relative_to(root)}: names `{path}`, which does not exist")
+    catalogue = root / ".claude/rules/tools.md"  # names the scripts without their folder
+    known = {f.rsplit("/", 1)[-1] for f in files}
+    for named in sorted(set(re.findall(r"`([\w./-]+\.(?:py|sh))\b", texts.get(catalogue, "")))):
+        if named.rsplit("/", 1)[-1] not in known:
+            problems.append(f"{catalogue.relative_to(root)}: names `{named}`, which does not exist")
     return problems
 
 

@@ -74,8 +74,8 @@ networking) follow published industry architecture, written in a design document
 **Effort:** medium; high for unknown causes, physics, rendering, performance, concurrency. A subagent call names its model by the task (team.md).
 
 ## Tools: the job and what does it
-The whole workshop, so look here before making anything of your own, a script for one use too. **How** names the skill to open first, else the header of the
-script; every script by name: `.claude/rules/tools.md`. A new tool enters its row or `tools.md` in the PR that adds it, a removed one leaves with it.
+The whole workshop, so look here before making anything of your own, a script for one use too. **How** names the skill to open first, else a rule of
+`.claude/rules/`, a README or the script's header; every script by name: `.claude/rules/tools.md`. A new tool enters its row or `tools.md` in the PR that adds it, a removed one leaves with it.
 
 | The job | The tool | How |
 |---|---|---|
@@ -88,14 +88,15 @@ script; every script by name: `.claude/rules/tools.md`. A new tool enters its ro
 | FPS, long frames (laptop) | `tools/dev_client.sh probe` | `client-runs` |
 | Lag, freezes, a busy thread | spark, JFR | `deep-debug` |
 | Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
-| What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug` |
+| What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug`; its README; `rigs.md` |
 | Shaders on AMD, on macOS's limits, one term alone, without a game | `tools/amd_shader_check.py`, `tools/shader_samplers_gl.py`, `tools/*_gl.py` | `tools.md` |
 | Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |
-| Several players, joining and leaving | `tools/mp_scenario.sh` | `rigs.md` |
+| Several players, joining and leaving | `tools/mp_scenario.sh` | `client-runs` |
 | A nuke's ruins block by block; an old world, a clean installation | `tools/nuke_survey.py`; `tools/old_world.py`, `tools/clean_install.py` | header; `release` |
 | Make textures, models, interface, sounds | `tools/gen_*.py`, `tools/build_sounds.py`; never edited by hand | `tools.md` |
-| Film: clips, page media, guide pictures, trailer; check a clip before it is shown | `tools/clips/`, `tools/media/`, `tools/guide_images.sh`, `tools/trailer/`; `tools/clip_check.py` | `rigs.md`, their README |
+| Film: clips, page media, guide pictures, trailer; check a clip before it is shown | `tools/clips/`, `tools/media/`, `tools/guide_images.sh`, `tools/trailer/`; `tools/clip_check.py` | their README, `trailer.md`, `rigs.md` |
 | A long or heavy job, the card's queue (laptop) | `tools/laptop_job.sh`, `tools/gpu_lease.sh` | `rigs.md` |
+| Wait for a PR's checks; check these instructions after a change | `tools/pr_ci.sh`; `tools/check_knowledge.py` | `tools.md` |
 | Publish a version, on Artem's word | the release workflow | `release` |
 | Give a task to another account; game servers | skills `delegate`, `game-servers`, where the session lists them | team.md |
 
@@ -154,7 +155,7 @@ like the best real footage, and the world remembers it.
   observation, not hidden heavy physics.
 - **Presentation is free within plausibility:** light, colour, contrast, detail, motion, sound and camera may be
   strengthened toward the reference, marked `presentation:` in code; sizes and shapes serving the agreed look are the
-  owner's call. Never add what reality lacks (fire on every block, smoke from nowhere, Hollywood craters, cartoon looks).
+  call of whoever owns the part, no question for Artem. Never add what reality lacks (fire on every block, smoke from nowhere, Hollywood craters, cartoon looks).
 - **Reference:** the most trustworthy model of the phenomenon we can find: real footage as a rule, then plausible film VFX,
   a simulation or another mod, for comparison only (nuclear blast wave and haze: Silo S3E09,
   01:00:26–01:00:37).

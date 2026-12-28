@@ -102,11 +102,12 @@ class GateTest(unittest.TestCase):
         self.repo.write("tools/lost.py", "")
         self.repo.write("tools/lab/run.sh", "")
         self.repo.write("tools/test_x.py", "")
-        self.repo.write(str(check_knowledge.SKILLS / "hidden/SKILL.md"), "see `tools/gone.sh` and `tools/{x,none}.py`")
+        self.repo.write(str(check_knowledge.SKILLS / "hidden/SKILL.md"), "see `tools/gone.sh` and `tools/{x,none}.py`, **tools/x.py**")
+        self.repo.write(".claude/rules/tools.md", RULE + "`ghost.py`, `x.py --all`\n")
         self.repo.commit("tools")
         found = "\n".join(self.problems())
         for told in ["tools/lost.py: no instruction", "tools/lab: no instruction", "hidden: AGENTS.md does not name it",
-                     "names `tools/gone.sh`", "names `tools/none.py`"]:
+                     "names `tools/gone.sh`", "names `tools/none.py`", "names `ghost.py`"]:
             self.assertIn(told, found)
         self.assertNotIn("test_x", found)
         self.assertNotIn("tools/x.py", found)

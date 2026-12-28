@@ -1,9 +1,9 @@
 ---
 paths:
-  - "mod/matter/src/main/java/ua/zentix/matter/{MatterPicture,MatterDraw,MatterLay,MatterView,MatterSight}.java"
-  - "mod/matter/src/main/resources/assets/matter/shaders/{march,light,shade,sight,look,coords,composite,resolve,halves,tiles,wide}.csh"
-  - "mod/matter/src/main/resources/assets/matter/shaders/{detail,lobes,hot,front,rays,node,alike,shown,over,thrown,rim}.glsl"
+  - "mod/matter/src/main/java/ua/zentix/matter/{Matter,MatterPicture,MatterDraw,MatterLay,MatterView,MatterSight,Turns}.java"
+  - "mod/matter/src/main/resources/assets/matter/shaders/**"
   - "mod/src/main/java/ua/zentix/incoming/client/matter/MatterPass.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/matter/source/**"
   - "tools/matter_lab/registers.py"
 ---
 

@@ -12,7 +12,8 @@ paths:
 
 Smoke, dust and haze as matter carried by a solved flow of air on the GPU. Design and laws: `docs/design/matter-engine.md`;
 picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matter/sources.md`; what it reads of blocks:
-`matter-blocks.md`. Not the engine's: flash and fireball, sprites of solids, ordinary block fire, the Wilson shell.
+`matter-blocks.md`; what is drawn: `matter-picture.md`. Trials without the game, checks after a change, the `[matter]` lines of a log: skill `smoke-lab`.
+Not the engine's: flash and fireball, sprites of solids, ordinary block fire, the Wilson shell.
 
 ## Boundary (Artem, 22.12)
 The engine is a product of its own inside this repository; Incoming is its first user. So a fault has one owner, and other mods can use it later.
@@ -34,6 +35,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   clock, the origin. `MatterDraw`: the pass over a view. `MatterCost`: what the card may spend.
 - Ours (`client/matter`): `MatterGame`: strikes, fires, launches and detonations to events; `source/`: their laws. `OurSurroundings`, `OurLand`: what the
   engine asks. `MatterPass`: its place in the effects layer.
+- What a strike gives the engine is said once, in `Struck`, a detonation in `Detonated`, and stepped once, by `Matter`, for the game and the lab alike. A new input goes into one of
+  these three and its word into `words` there; then `tools/matter_lab/same.sh`.
 - A new event gives a `MatterSource`; it never draws anything and never touches cells. Amounts follow from the charge, fuel and
   ground (`Amounts`, `Ground`), never from the wanted picture.
 
@@ -93,7 +96,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), and what each pass costs the card in the game: `-Dmatter.passes=true` (lines `[matter] PASSES`, no waiting), what holds a pass back: `tools/nsight.sh`, in the lab the line `CALLS` of `bench … busy=N`.
 - Whether matter is lost or made: `StrikeLab sums` (a raid's soot given, summed by the card and read back whole; `hills=`, `sway=`).
 
-## Programs and the card (what is drawn: `matter-picture.md`)
+## Programs and the card
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. It tells OpenGL and the game's cache (`GlStateManager`) alike: a cache off by the active unit binds the game's next texture where nobody reads it (seen: cracks in garbage beside a fire, with Sodium; lab scene `cracks-fire`). In exact mode what is left
   changed is an ERROR line.
 - One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
@@ -118,7 +121,6 @@ The engine is a product of its own inside this repository; Incoming is its first
 - A heat source narrower than its cell is given along its plume's way (`Release.fitted`), unless blocks stand over it.
 
 ## Time of a frame
-Trials without the game, checks after a change, the `[matter]` lines of a log: skill `smoke-lab`.
 - No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
   then `columns`, `estimate`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes some frames (`Matter.Start`,
   its memory four volumes a frame by `MatterEngine.stock`; one made afresh in an unseen past does not wait, or that past is judged again each frame). What prepares a step (bricks, waves, blocks, records)
