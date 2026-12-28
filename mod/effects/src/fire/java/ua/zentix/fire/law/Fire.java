@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.IntConsumer;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -124,6 +125,12 @@ public final class Fire {
         List<Cell> all = new ArrayList<>();
         for (Cell c : active) if (!c.dead && c.stage == Cell.Stage.BURNS) all.add(c);
         return all;
+    }
+
+    /** The numbers something is still going on by, between two steps: whatever can light or burn through next. */
+    public void acting(IntConsumer by) {
+        for (Cell c : active) if (!c.dead) by.accept(c.by);
+        for (Rooms.Room r : rooms.gas.values()) by.accept(r.by());
     }
 
     public @Nullable Cell at(int x, int y, int z) {

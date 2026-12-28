@@ -91,6 +91,35 @@ public final class FireGameTests {
         });
     }
 
+    /** Somewhere it always burns; a strike that is over is not kept for that. */
+    @GameTest(template = "pad", timeoutTicks = 1200)
+    public static void whoLitAFireThatIsOutIsForgotten(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos always = new BlockPos(2, 4, 2);
+        Cause one = cause(true);
+        var spots = BlockPos.betweenClosedStream(0, 2, 0, 4, 2, 4).map(BlockPos::immutable).toList();
+        int[] lit = {0};
+        t.onEachTick(() -> {
+            if (!Fires.burns(level, t.absolutePos(always))) {
+                t.setBlock(always, Blocks.AIR);
+                t.setBlock(always, Blocks.OAK_LOG);
+                Fires.light(level, t.absolutePos(always), one);
+            }
+            if (t.getTick() % 25 != 0) return;
+            for (BlockPos a : spots) {
+                t.setBlock(a, Blocks.AIR);
+                t.setBlock(a, Blocks.OAK_PLANKS);
+                Fires.light(level, t.absolutePos(a), Cause.of(ORIGIN, null, EntityType.CREEPER, WorldRules.ALL));
+                lit[0]++;
+            }
+        });
+        t.runAfterDelay(500, () -> {
+            t.assertTrue(lit[0] >= 400, "lit only " + lit[0]);
+            t.assertTrue(Field.of(level).held() < 300, Field.of(level).held() + " causes and writers are kept of " + lit[0]);
+            t.succeed();
+        });
+    }
+
     @GameTest(template = "pad", timeoutTicks = 300)
     public static void waterPutsItOut(GameTestHelper t) {
         BlockPos a = new BlockPos(2, 2, 2);
