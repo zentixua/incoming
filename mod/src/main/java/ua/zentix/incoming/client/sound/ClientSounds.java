@@ -71,15 +71,15 @@ public final class ClientSounds {
                 return IncomingConfig.CLIENT.soundMuffling.get();
             }
 
-            // distant sounds are duller still in the dust pall after a nuclear wave
+            // distant sounds are duller still in the dust pall after a nuclear wave; of the show's stopped ears and hurt ones the deeper is heard
             @Override
             public float gain(SoundInstance sound) {
-                return NukeDrama.own(sound) ? 1 : NukeDrama.gain(sound) * Deafness.gain(sound) * (1 - 0.3f * NukePall.muffle(sound));
+                return NukeDrama.own(sound) ? 1 : Math.min(NukeDrama.gain(sound), Deafness.gain(sound)) * (1 - 0.3f * NukePall.muffle(sound));
             }
 
             @Override
             public float highs(SoundInstance sound) {
-                return NukeDrama.own(sound) ? 1 : NukeDrama.highs(sound) * Deafness.highs(sound) * (1 - 0.75f * NukePall.muffle(sound));
+                return NukeDrama.own(sound) ? 1 : Math.min(NukeDrama.highs(sound), Deafness.highs(sound)) * (1 - 0.75f * NukePall.muffle(sound));
             }
 
             @Override
@@ -89,12 +89,12 @@ public final class ClientSounds {
 
             @Override
             public float gain(boolean before) {
-                return NukeDrama.gain(before) * Deafness.gain();
+                return Math.min(NukeDrama.gain(before), Deafness.gain());
             }
 
             @Override
             public float highs(boolean before) {
-                return NukeDrama.highs(before) * Deafness.highs();
+                return Math.min(NukeDrama.highs(before), Deafness.highs());
             }
         });
     }

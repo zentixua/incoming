@@ -17,7 +17,7 @@ public final class DramaRow {
      */
     static final double SOON = 7, CLEAR_SHARE = 0.6, AFTER = 14;
     /** Full dullness, dB: of everything, and of the highs besides. */
-    static final double DEEP = 24, DEEP_HIGHS = 34;
+    static final double DEEP = 24, DEEP_HIGHS = 46;
     /** The wave closing over the listener: the ears stop at once and clear within seconds. */
     static final double COVER_HOLD = 1.6, COVER_BACK = 4.5, COVER_DEPTH = 0.75;
     /** The ring of the recording, Hz ({@code nuke.tinnitus}), where it slides from and where it stays. */

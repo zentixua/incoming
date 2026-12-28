@@ -36,7 +36,7 @@ import java.util.function.Supplier;
  * dull as under water and ring, then the burning cloud is heard from afar and the air of the passing wave. The clock of it is {@link DramaRow}, the
  * loudness {@link DramaLaw}; the real wave comes at its own time with its own sound ({@link NukeSounds}).
  * <p>
- * The dullness is the show's, no injury: it multiplies what the world is heard with ({@link SoundFilters.Hearing}, set up by {@code ClientSounds}), is never told
+ * The dullness is the show's, no injury: it enters what the world is heard with ({@link SoundFilters.Hearing}, set up by {@code ClientSounds}: the deeper of it and the hurt ear), is never told
  * to the server and never enters the dose of {@link Deafness}. What belongs to the ear runs on client ticks; what belongs to the cloud and the wave runs on
  * the detonation's own age and falls silent while that stands still. All state is one player's: any number of bursts share the voices.
  */
@@ -77,7 +77,7 @@ public final class NukeDrama {
     /** A live detonation has just flashed: {@code ClientNuclear.detonation}, in the tick of its white. */
     static void detonation(ClientNuclear.Active a) {
         Minecraft mc = Minecraft.getInstance();
-        if (!on() || mc.player == null || mc.level == null) return;
+        if (mc.player == null || mc.level == null || !on()) return;
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
         Detonation d = a.d;
         double open = d.fluence(ear), light = NukeLight.sample(mc.level, a, ear, 0).fluence();

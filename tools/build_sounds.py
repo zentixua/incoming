@@ -302,7 +302,8 @@ SHIFT_MAX = 1.25
 # Sachs scaling from the recorded charge to kilotons would shift tens of times; 0.62 and 0.7 were chosen by eye. Nuke scale comes from
 # client laws: pressure jump at the ear with the modeled positive phase (BlastPulse), terrain echo, post-front wind, glass and
 # debris removed by the wave (Clatter), storm roar from its heat.
-NATIVE = {"sirens", "nuke", "after", "drama"}
+NATIVE = {"sirens", "nuke", "after"}
+NATIVE |= {"drama"}
 SECTION = None  # section currently being built
 
 
@@ -1361,14 +1362,14 @@ def drama_hum(seconds=27.0):
     """What is left to ears under water: a hum of the lows, and now and then a dull blow in it, never in step."""
     n = int((seconds + 1.5) * SR)
     t = np.arange(n) / SR
-    hum = F(F(syn.rng.standard_normal(n), lo=24, hi=74), hi=95)
+    hum = F(F(F(syn.rng.standard_normal(n), lo=24, hi=66), hi=84), hi=100)
     hum = hum / rms(hum) * syn.env_noise(n, 0.5, 0.18)
     blows = np.zeros(n)
     at = 0.6
     while at < seconds - 0.2:
         s = np.maximum(t - at, 0)
         e = np.clip(s / 0.05, 0, 1) * np.exp(-s / syn.rng.uniform(0.16, 0.34))
-        blows += syn.rng.uniform(1.1, 2.2) * e * np.sin(2 * np.pi * (syn.rng.uniform(36, 58) * s + 1.2 * (1 - np.exp(-s / 0.07))))
+        blows += syn.rng.uniform(1.1, 2.2) * e * np.sin(2 * np.pi * (syn.rng.uniform(34, 54) * s + 0.9 * (1 - np.exp(-s / 0.07))))
         at += syn.rng.uniform(0.7, 1.5) * (2 if syn.rng.random() < 0.15 else 1)
     x = loop(hum + blows, seconds, 1.0)
     return x / rms(x) * 10 ** ((DRAMA_HIT_DB - 14.5) / 20)
@@ -1619,8 +1620,9 @@ def relevel():
 
 
 if __name__ == "__main__":
-    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, drama, misc, sam, landing, rocket, loiter, grid,
+    PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, after, misc, sam, landing, rocket, loiter, grid,
              sonic)
+    PARTS += (drama,)
     args = sys.argv[1:]
     if args == ["--measure"]:
         measure()
@@ -1655,8 +1657,8 @@ if __name__ == "__main__":
         part()
     if alone:
         with open(os.path.join(ROOT, "SOUND-CREDITS.md"), encoding="utf-8") as fh:
-            credited = {int(i) for i in re.findall(r"freesound\.org/s/(\d+)/", fh.read())}
-        if USED - credited:
+            credited = fh.read()
+        if any(isinstance(i, str) or f"/s/{i}/" not in credited for i in USED):
             sys.exit("--alone: sections use recordings not credited yet, which would change SOUND-CREDITS.md attribution; build without --alone")
         stale = {f["name"].split(":")[1] + ".ogg" for ev in EVENTS if ev in old for f in old[ev]["sounds"]}
         old = {ev: entry for ev, entry in old.items() if ev not in EVENTS}

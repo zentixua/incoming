@@ -39,7 +39,7 @@ class DramaRowTest {
                         assertTrue(Math.abs(r.ring() - ring) < 0.12 && Math.abs(r.hum() - hum) < 0.2, "ring or hum jumps at " + i / 20.0);
                         if (ring > 0 && r.ring() > 0) assertTrue(Math.abs(r.ringPitch() - pitch) < 0.01, "tone jumps");
                     }
-                    assertTrue(r.gain() > 0.05 && r.gain() <= 1 && r.highs() > 0.015 && r.highs() <= 1);
+                    assertTrue(r.gain() > 0.05 && r.gain() <= 1 && r.highs() > 0.004 && r.highs() <= 1);
                     assertTrue(r.ring() <= 1 && r.hum() <= 1 && r.open() >= 0 && r.open() <= 1);
                     g = ng;
                     h = nh;
