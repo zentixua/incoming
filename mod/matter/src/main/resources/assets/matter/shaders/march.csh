@@ -294,7 +294,7 @@ void main() {
                 if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
 #ifdef VAST
-            fl.w = mix(fl.w, max(e, min(fl.w, FULL / size_)), max(vast_, brown(a)));
+            fl.w = mix(fl.w, max(e, min(fl.w, FULL / max(size_, .75 * cell))), max(vast_, brown(a)));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
             wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
