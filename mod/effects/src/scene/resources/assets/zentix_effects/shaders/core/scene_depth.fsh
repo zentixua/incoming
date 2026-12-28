@@ -25,7 +25,7 @@ uniform float LodWorld;
 uniform vec4 See;
 // the game's clouds that its fog has made one with the sky (SceneDepth.clouds): up in the view (xyz), and past what distance (w); 0: none
 uniform vec4 CloudUp;
-// x, y: from where to where they stand, blocks over the eye; z: 1 if the fog is a cylinder; w: past what distance the land is one with the sky too, 0: nowhere
+// x, y: from where to where they stand, blocks over the eye; z: 1 if the fog is a cylinder; w: 1 if the land past that distance is one with the sky too
 uniform vec4 CloudAt;
 // Two 24-bit depth steps below 1: only clamped LOD is this close to Minecraft far plane (Voxy
 // blit_texture_depth_cutout: FAR − 2/(2²⁴−1) in NDC); blocks within render distance are an order closer
@@ -71,8 +71,8 @@ bool unseen(vec2 ndc, float depth) {
     vec4 view = InvProj * vec4(ndc, depth * 2.0 - 1.0, 1.0);
     vec3 at = view.xyz / view.w;
     float up = dot(at, CloudUp.xyz), far = CloudAt.z > 0.5 ? max(length(at - up * CloudUp.xyz), abs(up)) : length(at);
-    if (CloudAt.w > 0.0 && far > CloudAt.w) return true;
-    return far > CloudUp.w && up > CloudAt.x && up < CloudAt.y;
+    if (far <= CloudUp.w) return false;
+    return CloudAt.w > 0.5 || (up > CloudAt.x && up < CloudAt.y);
 }
 
 void main() {
