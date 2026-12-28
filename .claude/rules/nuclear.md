@@ -95,8 +95,9 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 - Before fleeing (`nuclear/fright/`): `Frights` takes the pulse's answer who sees the ball (those near a player at once, `first`), `Fright` is the
   pure timing server and client share, `FrightGoal` (−2) stands, runs to a room (`Shelters`: vanilla `HIDE` draws random beds and asks the
   storage every tick) and hides. The brain is in `ModActivities.TAKE_COVER`, renewed every tick: it falls back to the schedule by itself.
-  One villager rings the bell till the wave (`Tocsin`: who would be there first; vanilla's own ringing, so who has not seen the ball hides vanilla's
-  way; `quiet` keeps `HEARD_BELL_TIME` from those who already react). Sitting low is `Pose.CROUCHING` (synced, not saved). Client: `FrightPose`, `FrightVoices`. A room is what one walks to from a bed or a
+  One villager rings the bell till the wave (`Tocsin`: who would be there first; vanilla's own ringing; who hears it and saw no ball is
+  `called` to the nearest room; `quiet` keeps vanilla's answer, a random bed, from them). `AcquirePoi` leaves its target in the villager's navigation
+  and a door that opens recomputes the way to it: whoever steers a villager checks `Path.getTarget` (`astray`). Sitting low is `Pose.CROUCHING` (synced, not saved). Client: `FrightPose`, `FrightVoices`. A room is what one walks to from a bed or a
   workplace without a door, under a roof. Batches `nuke_fright.*`; scene: sandbox `fright`.
 - The flee goal (priority −1) overrides sitting, so owned mobs (tamed, leashed, named) are left alone. Enclosed mobs
   report `isDone()` forever: repath at most every `MIN_REPATH`, doubling (GameTest `nuke_panic`).

@@ -153,7 +153,7 @@ public final class FrightPart implements SandboxPart {
                 BlockPos eye = s.getPlayerList().getPlayers().getFirst().blockPosition();
                 int wide = level.canSeeSky(eye.above(2)) ? 1 : 0;
                 if (eye.getY() < o.getY() + 3) for (BlockPos p : BlockPos.betweenClosed(eye.offset(-wide, 0, -wide), eye.offset(wide, 0, wide))) {
-                    BlockPos g = new BlockPos(p.getX(), o.getY() - 1, p.getZ());
+                    BlockPos g = new BlockPos(p.getX(), wide == 0 ? eye.getY() - 1 : o.getY() - 1, p.getZ());
                     level.setBlock(g, net.minecraft.world.level.block.Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
                 }
                 for (int i = 0, n = 0; n < STREETS && i < 400; i++) {

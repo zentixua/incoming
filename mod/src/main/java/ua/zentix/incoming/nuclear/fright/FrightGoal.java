@@ -20,6 +20,7 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
@@ -57,6 +58,8 @@ public final class FrightGoal extends Goal {
 
     /** A bell this near is in reach of the hand; a runner this near to one who stares pulls it along; blocks. */
     private static final double ARM = 2.6, PULL = 2.5;
+    /** How far a villager hears a bell, as vanilla has it, blocks. */
+    private static final double HEARD = 32;
 
     private enum Beat { COVER, TOLL, RUN, HIDE, LEAVE }
 
@@ -73,7 +76,7 @@ public final class FrightGoal extends Goal {
     @Nullable
     private BlockPos from;
     @Nullable
-    private BlockPos bell;
+    private BlockPos bell, aim;
     private long out, since, waits, up, next;
     private int tries, strokes, last = -1;
     private float aside;
@@ -160,6 +163,22 @@ public final class FrightGoal extends Goal {
 
     private boolean shelters() {
         return mob instanceof AbstractVillager && IncomingConfig.SERVER.villagersTakeCover.get() && !MobPanic.mine(mob) && !mob.isPassenger();
+    }
+
+    /**
+     * It hears the village bell of {@code d} and has not seen the ball: it runs to the nearest room too, or stays in the one it is in. Vanilla's own
+     * answer to a bell sends each to a bed drawn at random within 32 blocks, past its own door.
+     */
+    void called(ServerLevel level, Detonation d) {
+        if (this.d != null || last == d.id() || mob.isSleeping() || !shelters()) return;
+        last = d.id();
+        if (Shelters.room(level, mob.blockPosition())) {
+            shaken(level, d);
+            return;
+        }
+        Fright f = Fright.of(mob.getUUID(), d.id());
+        // no light to cover its eyes from: it listens for up to a second and runs
+        saw(d, new Fright((now(mob) - d.gameTime()) / 20.0 + f.voice(), 0, 0, f.side(), 0, 0, f.voice()));
     }
 
     /** Whether it hides in a room now (for tests). */
@@ -272,7 +291,7 @@ public final class FrightGoal extends Goal {
             // thrown down by the wave: on its feet again it runs on to the house, if that still stands
             if (now < up || !mob.onGround() || !Shelters.of(level).admit(now)) return;
             blown = false;
-            if (Shelters.open(level, place.cell())) {
+            if (Shelters.ruined(level, place.cell())) {
                 end();
                 return;
             }
@@ -280,6 +299,7 @@ public final class FrightGoal extends Goal {
             go(Shelters.of(level).again(mob, place.cell()));
             return;
         }
+        if (astray(level, now, 0)) return;
         if (mob.blockPosition().distManhattan(place.cell()) <= 1 && mob.getNavigation().isDone()) {
             beat = Beat.HIDE;
             tries = 0;
@@ -375,8 +395,8 @@ public final class FrightGoal extends Goal {
     }
 
     /**
-     * Rings the bell with slow single strokes until the wave comes. It is vanilla's own ringing, sound, swing and all: villagers who hear it
-     * and have not seen the flash go to hide too ({@code ReactToBell}); it calls no golem and starts no raid.
+     * Rings the bell with slow single strokes until the wave comes. It is vanilla's own ringing, sound, swing and all; it calls no golem and
+     * starts no raid. Villagers who hear it and have not seen the flash go to hide too ({@link #called}).
      */
     private void toll(ServerLevel level, Detonation d, long now) {
         assert bell != null;
@@ -386,6 +406,7 @@ public final class FrightGoal extends Goal {
             home(level, now, now >= wave);
             return;
         }
+        if (astray(level, now, 2)) return;
         if (!bell.closerToCenterThan(mob.getEyePosition(), ARM) || !mob.getNavigation().isDone()) {
             Shelters.open(level, mob);
             if (!mob.getNavigation().isDone() || !mob.onGround() || !Shelters.of(level).admit(now)) return;
@@ -400,6 +421,10 @@ public final class FrightGoal extends Goal {
         // a stroke in the wave's first moment would only be cut off
         if (now < next || now > wave - 4) return;
         block.attemptToRing(mob, level, bell, null);
+        for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(HEARD))) {
+            FrightGoal g = Frights.goal(v);
+            if (g != null) g.called(level, d);
+        }
         next = now + Tocsin.STROKE + Math.floorMod(mob.getId() * 31 + ++strokes * 17, Tocsin.STROKE_SPREAD);
     }
 
@@ -425,8 +450,8 @@ public final class FrightGoal extends Goal {
             return;
         }
         if ((now + mob.getId()) % CHECK == 0) {
-            // the roof is gone: nothing to stay for. A villager hurt by the wave under a roof that holds stays.
-            if (Shelters.open(level, mob.blockPosition())) {
+            // the house is gone: nothing to stay for. A villager hurt by the wave in one that holds stays.
+            if (Shelters.ruined(level, mob.blockPosition())) {
                 over(now);
                 return;
             }
@@ -459,8 +484,20 @@ public final class FrightGoal extends Goal {
         else if ((now - since) % CHECK == 1 && mob.onGround()) mob.getNavigation().moveTo(Shelters.of(level).again(mob, from), 0.6);
     }
 
+    /**
+     * Its way leads elsewhere: vanilla's search for a bed or a work place ({@code AcquirePoi}, in every villager's core) asks the same navigation
+     * for ways of its own and leaves its last target there, and the next door that opens nearby makes the navigation find its way anew, to that one.
+     */
+    private boolean astray(ServerLevel level, long now, int near) {
+        Path p = mob.getNavigation().getPath();
+        if (aim == null || p == null || p.isDone() || p.getTarget().equals(aim)) return false;
+        if (mob.onGround() && Shelters.of(level).admit(now)) go(Shelters.of(level).again(mob, aim, near));
+        return true;
+    }
+
     private void go(@Nullable Path path) {
         if (path == null) return;
+        aim = path.getTarget();
         Brain<?> b = mob.getBrain();
         b.eraseMemory(MemoryModuleType.LOOK_TARGET);
         mob.getNavigation().moveTo(path, MobPanic.speed(mob));

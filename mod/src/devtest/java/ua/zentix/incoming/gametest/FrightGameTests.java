@@ -142,7 +142,7 @@ public final class FrightGameTests {
 
     /**
      * Five villagers, a house and a bell. One of them, no more, runs to the bell and gives it slow single strokes until the wave comes; the others hide
-     * meanwhile. One in a closed room without a bed, who did not see the ball, answers the bell as vanilla has it. No golem is called and no raid begins, and
+     * meanwhile. One in the house and one behind a wall, who did not see the ball, hide at the bell too, the first where it stands. No golem is called and no raid begins, and
      * after the wave the ringer hides with the others.
      */
     @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_fright_bell", skyAccess = true, manualOnly = true)
@@ -153,7 +153,7 @@ public final class FrightGameTests {
         h.setBlock(bell, Blocks.BELL);
         List<Villager> all = new ArrayList<>();
         for (int i = 0; i < 5; i++) all.add(villager(h, new BlockPos(24 + i % 2 * 4, 12, 26 + 3 * i)));
-        Villager in = villager(h, IN.offset(3, 0, 0));
+        Villager in = villager(h, IN.offset(3, 0, 0)), shade = villager(h, new BlockPos(30, 12, 20));
         Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
         for (Villager v : all) NuclearWarhead.expose(level, d, v, null);
         NuclearEvents.get(level).add(d, level);
@@ -161,7 +161,7 @@ public final class FrightGameTests {
         double wave = d.arrivalTicks(h.absoluteVec(Vec3.atCenterOf(bell)).distanceTo(d.burst()));
         List<Long> strokes = new ArrayList<>();
         int[] was = new int[5];
-        boolean[] answered = {false};
+        boolean[] answered = new boolean[2];
         h.onEachTick(() -> {
             h.assertTrue(all.stream().filter(v -> goal(v).tolling()).count() <= 1, "two run to one bell");
             for (int i = 0; i < 5; i++) {
@@ -170,7 +170,8 @@ public final class FrightGameTests {
                 was[i] = n;
                 h.assertFalse(all.get(i).getBrain().isActive(net.minecraft.world.entity.schedule.Activity.HIDE) && goal(all.get(i)).hiding(), "the bell calls one who hides out of its place");
             }
-            answered[0] |= in.getBrain().isActive(net.minecraft.world.entity.schedule.Activity.HIDE);
+            answered[0] |= goal(in).hiding();
+            answered[1] |= goal(shade).hiding();
             if (level.getGameTime() - t0 < wave + 100) {
                 h.assertTrue(level.getEntitiesOfClass(IronGolem.class, new AABB(h.absolutePos(new BlockPos(32, 12, 32))).inflate(40)).isEmpty(), "a golem was called");
                 h.assertTrue(level.getRaidAt(h.absolutePos(bell)) == null, "a raid began");
@@ -183,13 +184,14 @@ public final class FrightGameTests {
                     h.assertTrue(strokes.size() >= 3, "only " + strokes.size() + " strokes");
                     for (int i = 1; i < strokes.size(); i++) h.assertTrue(strokes.get(i) - strokes.get(i - 1) >= 30, "strokes too fast: " + strokes);
                     h.assertTrue(strokes.getLast() < wave, "rings after the wave");
-                    h.assertTrue(answered[0], "one who did not see the flash does not answer the bell");
+                    h.assertTrue(answered[0] && answered[1], "one who did not see the flash does not answer the bell: " + goal(in) + ", " + goal(shade));
                     h.assertTrue(all.stream().filter(v -> goal(v).hiding()).count() == 4, "the others do not hide");
                 })
                 .thenWaitUntil(() -> h.assertTrue(all.stream().allMatch(v -> goal(v).hiding()), "the ringer does not hide"))
                 .thenWaitUntil(() -> h.assertTrue(all.stream().noneMatch(v -> goal(v).hiding() || v.getBrain().isActive(ModActivities.TAKE_COVER.get())), "still hides"))
                 .thenExecute(() -> {
                     all.add(in);
+                    all.add(shade);
                     clean(h, all);
                     NuclearStrikes.resetForTest(level);
                 })
@@ -222,6 +224,28 @@ public final class FrightGameTests {
                     }
                     clean(h, all);
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * Vanilla's search for a work place leaves its own target in the villager's navigation, and a door that opens then sends the villager there: it notices
+     * and goes on to its shelter.
+     */
+    @GameTest(template = "range", timeoutTicks = 700, batch = "nuke_fright_astray", skyAccess = true, manualOnly = true)
+    public static void anotherTargetInItsNavigationDoesNotLeadItAway(GameTestHelper h) {
+        house(h);
+        Villager v = villager(h, new BlockPos(20, 12, 32));
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        NuclearWarhead.expose(h.getLevel(), d, v, null);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(!goal(v).covering() && !v.getNavigation().isDone(), "does not run"))
+                .thenExecuteAfter(5, () -> {
+                    // as AcquirePoi does, then as a door near its way does
+                    v.getNavigation().createPath(java.util.Set.of(h.absolutePos(new BlockPos(8, 12, 60))), 1);
+                    v.getNavigation().recomputePath();
+                })
+                .thenExecuteAfter(90, () -> h.assertTrue(goal(v).hiding() && inside(h, v), "led away to " + h.relativePos(v.blockPosition()) + " " + goal(v)))
+                .thenExecute(() -> clean(h, List.of(v)))
                 .thenSucceed();
     }
 

@@ -40,7 +40,7 @@ import java.util.Set;
  * drawn at random within 32 blocks, not to the nearest, draws again whenever the villager stands two blocks from the bed, and
  * asks the point-of-interest storage anew every tick for every villager who has arrived.
  * <p>
- * The bell still sounds for real ({@link Tocsin}), and whoever hears it without having seen the flash hides vanilla's way.
+ * The bell still sounds for real ({@link Tocsin}), and whoever hears it without having seen the flash hides here too.
  * <p>
  * Searches are small steps (one place looked at, one path), and all villagers of a level share {@link #TICK_NANOS} a tick for
  * them: a big village decides over the second or two in which it still covers its eyes. Only chunks already in memory are read.
@@ -60,6 +60,8 @@ public final class Shelters {
     private static final int CELLS = 96, LEAST = 3, GUESTS = 6;
     /** A house may have a doorway without a door; a porch or an awning is open along whole sides. */
     private static final int OPENINGS = 3;
+    /** So many of the 25 columns around one who hides have to be covered still, by the roof or a wall, for a house. */
+    private static final int HOUSE = 11;
     /** Farther than this from a door or a window is all the same. */
     private static final double SAFE = 4;
     private static final AttributeModifier FAR = new AttributeModifier(Incoming.id("shelter_search"), REACH, AttributeModifier.Operation.ADD_VALUE);
@@ -310,7 +312,8 @@ public final class Shelters {
             for (BlockPos e : exposed) d = Math.min(d, Math.sqrt(p.distSqr(e)));
             safe.put(p, d);
         }
-        in.sort(Comparator.comparingDouble((BlockPos p) -> -safe.get(p)));
+        // on the floor, not on a bench or a chest
+        in.sort(Comparator.comparing((BlockPos p) -> p.getY() > at.getY()).thenComparingDouble(p -> -safe.get(p)));
         return in;
     }
 
@@ -361,7 +364,20 @@ public final class Shelters {
         }
     }
 
-    /** Whether the sky is over {@code p}: its roof is gone. */
+    /** Whether {@code p} is in a room, not under a porch or an awning. */
+    static boolean room(ServerLevel level, BlockPos p) {
+        return !cells(level, p, new ArrayList<>()).isEmpty();
+    }
+
+    /** Whether the house around {@code p} is gone. A hole in the roof is no reason to run out under the cloud. */
+    static boolean ruined(ServerLevel level, BlockPos p) {
+        if (!open(level, p)) return false;
+        int roof = 0;
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-2, 0, -2), p.offset(2, 0, 2))) if (!open(level, q)) roof++;
+        return roof < HOUSE;
+    }
+
+    /** Whether the sky is over {@code p}. */
     static boolean open(ServerLevel level, BlockPos p) {
         return Terrain.ready(level, p) && Terrain.height(level, Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()) <= p.getY() + 1;
     }
