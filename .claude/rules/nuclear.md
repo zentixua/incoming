@@ -113,7 +113,7 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   when the count rises (`countedRose`, before detonations on join). None received = 20-minute show, no jumps
   (`Clocks.NONE`). Anchors (`NuclearEvents.Anchor`: world clock at burst and show end, plus `StrikeClock` anchors) and
   history persist; a save without them = 20-minute show.
-- On M: `Active.airTicks`, `PallField.motion` (`AirWiringTest`); front, flash, Wilson cloud, sounds and ruins keep real
+- On M: `Active.airTicks`, `PallField.motion` (`AirWiringTest`); front, flash, condensation rings, sounds and ruins keep real
   age; fire runs on S.
 - Shared states (time.md rule 8, `util/RecoveryClock`): real while a cause is in its show (youngest acting detonation;
   conventional `warhead/StrikeShow`), then the blend; every jump counts; event time (real + counted) for exposure.

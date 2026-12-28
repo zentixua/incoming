@@ -40,7 +40,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   (`SourceProbes`, `fx_probe`) measures world distance over the source's upper half disk; a quad takes its probe by
   number (`FxQuads.seenBy`). A terrain ray (`Sightline`) alone misses DH LODs: fire outside the city shone through
   distant houses. The probe also takes engine matter (`matter_front.glsl`, `tools/matter_front_gl.py`) to the source's front
-  edge, balls and Wilson shells (`nuke.glsl` `nukeThrough`, same numbers as quads, a source's own ball excepted). The nuclear
+  edge, balls (`nuke.glsl` `nukeThrough`, same numbers as quads, a source's own ball excepted). The nuclear
   ball's glare and veil use the same probe (`FarSprites.eyeLight`). Glare quads are not cut at corners by matter
   (`fx.vsh`: light comes from the source). The probe runs after `NukePass` and the engine.
 - Under Iris the layer runs after the pack's passes: the pack neither lights nor fogs it. Light is the Minecraft light

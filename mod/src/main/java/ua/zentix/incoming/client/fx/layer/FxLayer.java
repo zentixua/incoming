@@ -115,6 +115,12 @@ public final class FxLayer {
             Incoming.LOG.error("Source probe shader failed to load: glare of hidden distant fire is not dimmed", ex);
         }
         try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_rings"), DefaultVertexFormat.POSITION), s -> RingPass.shader = s);
+        } catch (IOException ex) {
+            RingPass.shader = null;
+            Incoming.LOG.error("Condensation ring shader failed to load: no mist round a nuclear burst", ex);
+        }
+        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_water"), DefaultVertexFormat.POSITION), s -> WaterDecal.shader = s);
         } catch (IOException ex) {
             WaterDecal.shader = null;
@@ -126,12 +132,6 @@ public final class FxLayer {
         } catch (IOException ex) {
             NukePass.ball = NukePass.frame = null;
             Incoming.LOG.error("Nuclear light shaders failed to load: no fireball, no light of it on the world", ex);
-        }
-        try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_rings"), DefaultVertexFormat.POSITION), s -> RingPass.shader = s);
-        } catch (IOException ex) {
-            RingPass.shader = null;
-            Incoming.LOG.error("Condensation ring shader failed to load: no mist round a nuclear burst", ex);
         }
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_heat"), DefaultVertexFormat.POSITION), s -> HeatPass.shader = s);
@@ -348,7 +348,7 @@ public final class FxLayer {
             // the nearest surface: fx_water reads the distance texture's g)
             if (WaterDecal.active()) WaterDecal.draw(e, view, scene, FOG);
             LayerTimes.mark(LayerTimes.Pass.WATER);
-            // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
+            // fireballs and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
             boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
             NukePass.Frame front = nuclear ? nuke : NukePass.NONE;
             boolean among = front.drawn > 0;

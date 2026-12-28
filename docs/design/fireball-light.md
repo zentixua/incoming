@@ -183,11 +183,10 @@ The two reviews measured each round. Their findings are why the proposal reads a
   the ball is 5–6 times a side face by 2 s (`NukeGlslTest.ballLightsWhatFacesAway`). 4.1 keeps that law: faces
   turned away get the same scattered light × r^−½. A new screen-level check holds the toward/away ratio on screen to
   the test's at its geometry (15 kt, 4 km). The old test checks the model, not the screen.
-- **Wilson shell:** dimming its sun and sky light with the sky would keep it as dark against the sky as now; only its
-  ball term can lift it. The exposure factor applies before `mushBallCap`, so the cap still holds the shell's ball
-  light under the ball's on-screen value. The shell lightens against the dimmed sky without merging into the ball
-  (the fix of "the shell merged with the sphere as a white disk at 0.5–1 s"). A check holds that the shell never
-  merges with the ball at 0.3–1.5 s for 1, 15 and 250 kt.
+- **Mist round the ball** (`fx_rings`): before the open sky it takes nothing of the sky away (mist gives back what it scatters), so it is never darker
+  than the sky beside it, by day, under the flash or under a shader pack; the sun's and the ball's light come on top, added as light. The ball's
+  light falls off in full and only then goes under 0.7 of the ball's on-screen value (`ringUnder`), so mist and ball never become one white disk
+  (`CondensationRingsTest.neverOutshinesTheBall`).
 - **Where:** `fx_nuke` (`relit`, the sky pixels), the engine's light on matter, `NukeLight`
   (the ratio and its weight), the hand, `FarView.exposure`.
 

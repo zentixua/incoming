@@ -47,7 +47,7 @@ public final class ClientNuclear {
     public static final class Active {
         public final Detonation d;
         public final boolean live;
-        /** The blast wave: its shock front and the Wilson cloud ({@link BlastWall}; the dust it lofts is the matter engine's, {@link MatterGame#nuclear}). */
+        /** The blast wave: its shock front ({@link BlastWall}; the dust it lofts is the matter engine's, {@link MatterGame#nuclear}). */
         public final BlastWall wall;
         private @org.jetbrains.annotations.Nullable CondensationRings rings;
         /** Water under burst ({@link NukeWater#resolve}): the column in the mushroom volume; the base surge is the matter engine's. */
@@ -119,6 +119,9 @@ public final class ClientNuclear {
             this.sounds = new NukeSounds.Schedule(this);
         }
 
+        /** The mist its wave leaves in moist air. */
+        CondensationRings rings() { return rings == null ? rings = new CondensationRings(d, ua.zentix.incoming.client.fx.ClientAir.now().sea()) : rings; }
+
         /** Water lies under the burst, as far as this client can tell. */
         public boolean overWater() { return water.under() > .5; }
 
@@ -145,9 +148,6 @@ public final class ClientNuclear {
         public double ticks(float partialTick) {
             return clock.at(partialTick);
         }
-
-        /** The mist its wave leaves in moist air. */
-        CondensationRings rings() { return rings == null ? rings = new CondensationRings(d, ua.zentix.incoming.client.fx.ClientAir.now().sea()) : rings; }
 
         /** Model seconds since detonation (world scale applied). */
         public double seconds(float partialTick) {
