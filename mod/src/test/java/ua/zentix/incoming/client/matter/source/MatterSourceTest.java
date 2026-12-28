@@ -1,12 +1,15 @@
 package ua.zentix.incoming.client.matter.source;
 
 import ua.zentix.blast.client.LandBlast;
+import ua.zentix.blast.client.Shot;
+import ua.zentix.blast.client.WaterBlast;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Unevenness;
+import ua.zentix.scene.Scene;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.blast.law.Thermal;
@@ -96,6 +99,35 @@ class MatterSourceTest {
                 same(s.total(), sum, name + " at " + step + " s");
             }
         });
+    }
+
+    /** The engine asks every live source for its end each time one is added: it is kept, not counted then, and is what counting gives. */
+    @Test
+    void theEndIsCountedOnce() {
+        Map<String, MatterSource> m = all(7);
+        m.put("mushroom", Mushroom.of(15, 0, true, 1, 1, 3, 1, Ground.SOIL));
+        m.put("thrown earth", Burst.thrown(Ground.SOIL, 40, 3, 7));
+        m.put("jolt", Buried.jolt(new BuriedBlast(2423, 16), Ground.SOIL, 7));
+        m.put("land", LandBlast.of(new Shot(50, 0, 0, 0, 0, 0, 0, 0), new LandBlast.Place(Ground.SOIL.dug, 0, 2, 8, 100, false, Map.of(Dust.EARTH, Scene.Lies.LOOSE)), 7));
+        m.put("sea", WaterBlast.of(new Shot(50, 0, 0, 0, 0, 0, 0, 0), 2, 50, 1, false, 7));
+        m.put("nothing", MatterSource.NONE);
+        Map.copyOf(m).forEach((name, s) -> m.put(name + " in rain", s.soaked()));
+        m.forEach((name, s) -> assertEquals(counted(s), s.end(), name));
+
+        // kept: what is done to the front's own numbers afterwards, which nothing in the mod does, is not seen
+        MatterSource wave = m.get("nuclear wave");
+        double end = wave.end();
+        wave.wave().arrival()[0] = 2 * end;
+        assertTrue(counted(wave) > end);
+        assertEquals(end, wave.end());
+    }
+
+    private static double counted(MatterSource s) {
+        double end = 0;
+        Front w = s.wave();
+        if (w != null) for (int i = 0; i < w.r().length; i++) end = Math.max(end, w.arrival()[i] + (w.heat()[i] > 0 ? Math.max(w.duration()[i], w.warm()) : w.duration()[i]));
+        for (Emitter e : s.emitters()) for (Emitter.Key k : e.keys()) end = Math.max(end, k.age());
+        return end;
     }
 
     @Test

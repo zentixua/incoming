@@ -30,6 +30,7 @@ import ua.zentix.incoming.client.hud.HudDraw;
 import ua.zentix.incoming.client.hud.StrikesHud;
 import ua.zentix.incoming.client.map.MapSymbols;
 import ua.zentix.incoming.client.render.ScreenProjection;
+import ua.zentix.incoming.client.screen.Order;
 import ua.zentix.incoming.client.ui.KeyHints;
 import ua.zentix.incoming.client.ui.Ui;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -423,9 +424,21 @@ public final class ProjectileCamera {
         if (e.isAttack()) retarget();
     }
 
+    /** Why this round takes no new target from the player, as the server decides it ({@code ServerActions.retarget}); null: it does. */
+    @Nullable
+    private static Component steeringRefusal(StrikeProjectile p) {
+        if (!p.acceptsRetarget()) return Component.translatable("incoming.camera.unguided");
+        return p.isNuclear() && !Order.trusted() ? Component.translatable("incoming.nuke.no_retarget") : null;
+    }
+
     private static void retarget() {
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.getCameraEntity() instanceof StrikeProjectile p) || mc.level == null || mc.player == null) return;
+        Component refusal = steeringRefusal(p);
+        if (refusal != null) {
+            mc.player.displayClientMessage(refusal.copy().withStyle(ChatFormatting.RED), true);
+            return;
+        }
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         Vec3 look = Vec3.directionFromRotation(mc.player.getXRot(), mc.player.getYRot());
         TargetPicker.Pick pick = TargetPicker.pick(mc.level, p, eye, look, 1024);
@@ -549,7 +562,7 @@ public final class ProjectileCamera {
         if (!FirstUseHints.offers(KEYS_HINT, KEYS_TIMES)) return;
         KeyHints.Hint next = KeyHints.Hint.of(Keys.CAMERA, "incoming.camera.key.next"),
                 leave = new KeyHints.Hint(KeyHints.name(Minecraft.getInstance().options.keyShift), KeyHints.Mouse.NONE, Component.translatable("incoming.camera.key.leave"));
-        if (picture) KeyHints.draw(g, KeyHints.Hint.click("incoming.camera.key.target"), next, leave);
+        if (picture && Minecraft.getInstance().getCameraEntity() instanceof StrikeProjectile p && steeringRefusal(p) == null) KeyHints.draw(g, KeyHints.Hint.click("incoming.camera.key.target"), next, leave);
         else KeyHints.draw(g, next, leave);
     }
 

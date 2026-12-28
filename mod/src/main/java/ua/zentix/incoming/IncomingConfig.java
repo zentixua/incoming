@@ -427,7 +427,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.flash_eyes").defineEnum("flash_eyes", by.flashEyes()), false);
             cameraShake = b.comment("Set by the style (atmosphere). Camera shake strength (0: off). Aim is never disturbed: only the camera shakes.")
                     .translation("incoming.config.camera_shake").defineInRange("camera_shake", by.cameraShake(), 0.0, 2.0);
-            flash = b.comment("Set by the style (atmosphere). Brightness of the on-screen explosion flash (0: off).")
+            flash = b.comment("Set by the style (atmosphere). Brightness of the on-screen explosion flash and of what a nuclear one leaves in the eyes, blind spots included (0: off).")
                     .translation("incoming.config.flash").defineInRange("flash", by.flash(), 0.0, 1.0);
             screenEffects = b.comment("Set by the style (atmosphere). Strength of the blast concussion on screen (0: off): after a blast wave strong enough to stun, the picture blurs,",
                             "loses colour and darkens at the edges for one to three seconds. Also scaled by the vanilla Distortion Effects option.")

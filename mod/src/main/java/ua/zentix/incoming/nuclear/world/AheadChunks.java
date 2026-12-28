@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongFunction;
 
 /**
@@ -61,8 +62,11 @@ public final class AheadChunks {
     static final int ANEW = 200;
     /** Of these, while the wave's own work has filled the tick. */
     private static final int PER_TICK_BUSY = 2;
-    /** How often the player's client has begun to build ahead: it starts from nothing each time ({@link C2S.BuildsAhead}); null: it does not. */
+    /** Which beginning the client is at: it starts from nothing each time ({@link C2S.BuildsAhead}); null: it does not build ahead. */
     private static final AttributeKey<Integer> BUILDS = AttributeKey.valueOf(Incoming.MOD_ID + ":builds_ahead");
+
+    /** Every beginning of every client has its number: one counted on the connection would be the same again after a new login. Only ever differs, so it may outlive a world. */
+    private static final AtomicInteger BEGINNINGS = new AtomicInteger();
 
     private record Built(List<UUID> players, S2C.RuinAhead packet) {}
 
@@ -101,14 +105,20 @@ public final class AheadChunks {
 
     /** The client reported that it builds ahead, from nothing: it entered the world, another dimension, or made its renderer anew. */
     public static void builds(C2S.BuildsAhead packet, IPayloadContext context) {
-        var starts = context.connection().channel().attr(BUILDS);
-        Integer had = starts.get();
-        starts.set(had == null ? 1 : had + 1);
+        begins(context.connection().channel());
+    }
+
+    static void begins(Channel channel) {
+        channel.attr(BUILDS).set(BEGINNINGS.incrementAndGet());
     }
 
     @Nullable
     static Integer builds(ServerPlayer p) {
-        Channel channel = p.connection.getConnection().channel();
+        return beginning(p.connection.getConnection().channel());
+    }
+
+    @Nullable
+    static Integer beginning(@Nullable Channel channel) {
         return channel == null ? null : channel.attr(BUILDS).get();
     }
 

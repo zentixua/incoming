@@ -1,6 +1,7 @@
 package ua.zentix.incoming.launcher;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -13,7 +14,9 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -29,6 +32,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.item.DesignatorItem;
+
+import java.util.List;
 
 /**
  * Fixed launcher ({@link FixedLauncherBlockEntity}): pedestal with a turntable carrying the mission weapon's
@@ -116,7 +121,7 @@ public class FixedLauncherBlock extends BaseEntityBlock {
                                               BlockHitResult hit) {
         if (stack.getItem() instanceof DesignatorItem) {
             if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof FixedLauncherBlockEntity be) {
-                sp.displayClientMessage(LauncherLinks.toggle(sp, stack, be), true);
+                if (LauncherLinks.begins(sp, pos)) sp.displayClientMessage(LauncherLinks.toggle(sp, stack, be), true);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -137,9 +142,19 @@ public class FixedLauncherBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof FixedLauncherBlockEntity be) {
-            if (player instanceof ServerPlayer sp) player.displayClientMessage(be.status(sp), true);
+            if (player instanceof ServerPlayer sp) {
+                // the reason comes in place of the target: the whole line goes to the chat, which wraps it
+                if (LauncherLinks.begins(sp, pos) && be.refusal(sp) != null) sp.sendSystemMessage(be.status(sp));
+                sp.displayClientMessage(be.shown(sp), true);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable("block.incoming.fixed_launcher.tip").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("block.incoming.fixed_launcher.tip.link").withStyle(ChatFormatting.GRAY));
     }
 
     @Override

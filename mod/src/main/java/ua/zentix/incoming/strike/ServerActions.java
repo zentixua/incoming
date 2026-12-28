@@ -296,7 +296,7 @@ public final class ServerActions {
         if (!valid(h) || h.point().distanceToSqr(proj.position()) > 1024 * 1024) return;
         if (tooSoon(player, ModAttachments.LAST_RETARGET.get())) return;
         Aim hinted = resolveHint(level, player, h);
-        Aim aim = hinted == null ? null : sighted(player, hinted, subject -> CameraLink.holds(level, proj, subject, hinted.point()));
+        Aim aim = hinted == null ? null : sighted(player, hinted, subject -> CameraLink.aims(player, proj, subject, hinted.point()));
         if (aim == null || !proj.retarget(aim.target(), aim.point())) return;
         Component what = aim.label() != null ? aim.label() : Component.translatable("incoming.target.point");
         player.displayClientMessage(Component.translatable("incoming.retargeted", what).withStyle(ChatFormatting.GOLD), true);
@@ -578,7 +578,7 @@ public final class ServerActions {
     /**
      * Player order rules. Hostile player (and entity carrying them) or Sable craft must be sighted ({@code
      * sight_rules}, {@link Sightings}): shooter sees now ({@code seen}: designator via eyes or own projectile
-     * camera, {@link #seesNow}; camera retarget within frame, {@link CameraLink#holds}), or side saw just now:
+     * camera, {@link #seesNow}; camera retarget within frame, {@link CameraLink#aims}), or side saw just now:
      * strike target; earlier but within {@code sight_memory}: strike last-seen position; otherwise reject. Moving
      * entity/craft becomes sighted ({@link Target.Sighted}): strike where seen, then only camera weapons follow
      * while operator holds frame ({@link WeaponSpec.Tracking}). Otherwise names would permit map-wide strikes and
