@@ -106,7 +106,7 @@ public record CameraLink(UUID projectile, Vec3 look, long tick, long boarded, Op
 
     /**
      * {@link #holds} for one order to {@code p}, a new target: the {@link #waiting} view counts too, since the operator already looks
-     * through it. An order is no guidance, and how often it comes is limited on its own ({@link ServerActions#retarget}).
+     * through it. An order gives one place, it does not follow; how often orders come is limited on its own ({@link ServerActions#retarget}).
      */
     public static boolean aims(ServerPlayer operator, StrikeProjectile p, Target subject, Vec3 at) {
         return holds(operator, p, subject, at)
