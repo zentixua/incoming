@@ -251,4 +251,25 @@ class WorkClockTest {
         clock.end(b);
         assertFalse(clock.canStart(1), "the 5 ms estimate decayed without a refusal by it");
     }
+
+    /** A lane's clock outlives the server: once released it does not hold what told the spare time of the last tick. */
+    @Test
+    void releasedClockHoldsNoServer() throws InterruptedException {
+        WorkClock c = new WorkClock();
+        var server = startedByAServer(c);
+        c.release();
+        for (int i = 0; i < 50 && !server.refersTo(null); i++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+        assertTrue(server.refersTo(null), "the clock holds the server that is gone");
+        c.start(BUDGET);
+        assertTrue(c.canStart(), "a released clock does not start again");
+    }
+
+    private static java.lang.ref.WeakReference<Object> startedByAServer(WorkClock c) {
+        Object server = new Object();
+        c.start(BUDGET, () -> server.hashCode() != 0 || true, BUDGET);
+        return new java.lang.ref.WeakReference<>(server);
+    }
 }
