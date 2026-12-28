@@ -77,7 +77,7 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   `ColumnReliefTest`).
 - Clump noise moves matter, never adds it (`RibbonNoiseTest` within 5 %, `tools/ribbon_noise_gl.py`): lattice turned
   `TURN` off the axis (aligned strung lumps), samples standardized by local spread and kurtosis, octaves under two pixels
-  fade to their mean. Break-up is the law's (`TrailModel.torn`, intact while τ₀ ≥ `INTACT`). Colour per opacity from a
+  fade to their mean; up close, a lump over a hundred pixels wide, the trail stays whole (`RibbonNoise.whole`). Break-up is the law's (`TrailModel.torn`, intact while τ₀ ≥ `INTACT`). Colour per opacity from a
   finite two-stream slab (`Smoke.perOpacity`, `GradRibbonTest`). A tube under `Sight.MIN_PIXELS` widens with depth
   lowered and fades over its last doubling (`RibbonFadeTest`). Puff trails reuse ribbons (`SmokeRibbons.strip`).
 - Shahed-136 and cruise-missile trails only while the booster burns (`FarLookTest`). Matter nearer the nozzle than the

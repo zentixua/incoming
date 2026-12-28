@@ -251,11 +251,12 @@ engine), when the player goes to another world or leaves, and when the engine is
   front volume says only how the picture divides at the pane (`before` in `composite.csh`), so nothing changes where all matter is before it. Its rows are
   16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
   pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
-- **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). A slice of the front volume is a third of its distance deep, so read
-  at the ball's face it holds the gas behind the face too, square at its bricks. `beforeFace` reads it a slice and two before the face and carries it on; what the picture's
-  own rays met well before the face is before it whole, or a ball shone in squares of 16 pixels through dust that begins within that last slice. The volume has 37 slices, to 15.6 km:
-  past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
-  The front volume knows no fire: what of the picture is white hot (`blaze` in `composite.csh`) is seen through such a cloud wherever its face is, never dimmer than alone. Without
+- **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). Rays go on through it and keep what they had met when they came to its face (`stops`, `met` in `march.csh`;
+  `face.glsl`), as at a flame; `beforeFace` in `composite.csh` takes the mean of the rays around. The front volume cannot divide there: a slice of it is a third of its distance deep and sixteen
+  pixels wide, and it knows no fire, so smoke before a white ball changed its strength at the edge of the engine's fire inside, a disc within a disc. Rays that end at the face, some by chance while the
+  ball gives way, are worse: the picture sparkled for a tenth of a second and far land showed through the ball. A flare in the eye is dimmed only by what stands before such a ball (`fx.fsh`, `closed`).
+  The volume has 37 slices, to 15.6 km: past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
+  What of the picture is white hot (`blaze` in `composite.csh`) is seen through such a cloud wherever its face is, never dimmer than alone. Without
   it burning gas stood grey while the ball before it gave way to it. A cloud that lets nothing through yet hides it: gas that burns white in places stood on the
   whole ball as white pillars.
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides

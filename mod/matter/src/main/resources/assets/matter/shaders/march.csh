@@ -33,7 +33,9 @@ uniform float FIRE;                                             // their light a
 uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
 #ifdef FLAMES
 layout(rgba16f, binding = 3) uniform readonly image2D FLAMEAT;  // flames in the frame, two layers: distance, cover; the game knows no texture unit past the eleventh
-layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // the ray when it met the flame: share of the scene seen, light; the flame's distance; 1, or 0 for no flame. The further layer in the right half
+layout(rgba16f, binding = 2) uniform writeonly image2D OF;      // in thirds. The ray when it met the flame: share of the scene seen, light; the flame's distance; 1, or 0 for no flame. Then the same of the further layer. Then the ray at the face of a cloud that is not the engine's: share, light by colours
+uniform ivec2 GIVEN;                                            // flames, such clouds
+#include face
 #endif
 uniform vec3 NODES;                                             // a place in the nodes' volumes is (node + c / 2) of these (node.glsl)
 uniform vec4 NEARC;                                             // light of the air before the matter; how much it is night, 0..1 (MatterPicture.near)
@@ -124,10 +126,16 @@ ivec2 pixel() {
 }
 vec2 placeOf(ivec2 q) { return (vec2(q) + .5 + JIT.xy) / PIX.xy; }
 #ifdef FLAMES
-vec4 flames() { ivec2 full = textureSize(DIST, 0); return imageLoad(FLAMEAT, clamp(ivec2(placeOf(pixel()) * vec2(full)), ivec2(0), full - 1)); }
-// Keeps the ray as it is at the flame, and tells of the next; -1: none
-float met(float flame, float T, float light) {
-    vec4 f = flames(); bool far_ = flame == f.z; imageStore(OF, pixel() + ivec2(far_ ? imageSize(OF).x / 2 : 0, 0), vec4(T, light, flame, 1)); return !far_ && f.w > .004 ? f.z : -1.;
+// Where on its way the ray d is asked for: the two flames, the cloud's face
+vec3 stops(vec3 d) {
+    ivec2 full = textureSize(DIST, 0); vec4 f = vec4(0); if (GIVEN.x == 1) f = imageLoad(FLAMEAT, clamp(ivec2(placeOf(pixel()) * vec2(full)), ivec2(0), full - 1));
+    return vec3(f.y > .004 ? f.x : -1., f.w > .004 ? f.z : -1., GIVEN.y == 1 ? max(face(d), .01) : -1.);
+}
+// Keeps the ray as it is at the place it was asked for, and tells of the next; -1: none
+float met(vec3 d, float at, float T, vec3 C) {
+    vec3 s = stops(d); float next = 1e10; int third = imageSize(OF).x / 3;
+    for (int k = 0; k < 3; k++) { if (abs(s[k] - at) <= 1e-5 * at) imageStore(OF, pixel() + ivec2(k * third, 0), k == 2 ? vec4(T, C) : vec4(T, C.r + C.g + C.b, at, 1)); if (s[k] > at + 1e-5 * at) next = min(next, s[k]); }
+    return next < 1e10 ? next : -1.;
 }
 #endif
 #if defined(VAST) && !defined(FRONT)
@@ -185,7 +193,7 @@ void main() {
     }
     float carry = j, fine = .5, first = t;     // never back behind the eye
 #ifdef FLAMES
-    float flame; { vec4 f = flames(); flame = f.y > .004 ? f.x : f.w > .004 ? f.z : -1.; imageStore(OF, pixel(), vec4(0)); imageStore(OF, pixel() + ivec2(imageSize(OF).x / 2, 0), vec4(0)); }
+    float flame; { vec3 s = stops(d); s = mix(s, vec3(1e10), lessThan(s, vec3(0))); flame = min(s.x, min(s.y, s.z)); if (flame == 1e10) flame = -1.; for (int k = 0; k < 3; k++) imageStore(OF, pixel() + ivec2(k * (imageSize(OF).x / 3), 0), vec4(k == 2 ? -1 : 0)); }
 #endif
 #ifdef FRONT
     ivec2 q = pixel(); int slice = 0;
@@ -220,7 +228,7 @@ void main() {
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FLAMES
-            if (flame > 0. && s >= flame) flame = met(flame, T, C.r + C.g + C.b);     // kept to the end it would cost the loop registers
+            for (int k = 0; k < 3 && flame > 0. && s >= flame; k++) flame = met(d, flame, T, C);     // kept to the end it would cost the loop registers
 #endif
 #ifdef FRONT
             for (; slice < 37 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
@@ -375,7 +383,7 @@ void main() {
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }
 #ifdef FLAMES
-    for (int k = 0; k < 2 && flame > 0.; k++) flame = met(flame, T, C.r + C.g + C.b);
+    for (int k = 0; k < 3 && flame > 0.; k++) flame = met(d, flame, T, C);
 #endif
     float mw = 1. - T; if (T < .025 * 1.4) { C /= 1. - T; T = 0.; }
 #ifdef FRONT

@@ -18,6 +18,8 @@ uniform sampler2D Sampler3;
 uniform sampler2D Sampler6;
 // 1: there are some
 uniform float NukeOn;
+// where the balls stand from the eye, and their radii
+uniform mat4 NukeAt;
 // place of the halo far/glow on the sheet (u0, v0, u1, v1; FxAtlas.glow)
 uniform vec4 FxGlow;
 // Ball: frame size (u, v), start (v), number of frames. Fire maps are mixed to alpha-over: without loss of opacity.
@@ -234,6 +236,16 @@ float ribbonOctave(float cells) {
     return 1.0 - smoothstep(0.25, 0.5, cells);
 }
 
+// How far a field's lumps stay whole up close (RibbonNoise.whole)
+float ribbonWhole(float cells) {
+    return cells > 0.0 ? 1.0 - smoothstep(0.008, 0.03, cells) : 0.0;
+}
+
+// A clump's matter, never less than nothing; whole — ribbonWhole's share: there a rare gap of an unbroken trail fills in too (RibbonNoise.full)
+float ribbonFull(float x, float whole) {
+    return 0.5 * (x + sqrt(x * x + 0.16 * whole * whole));
+}
+
 // the noise lattice turned against the strip's axes by RibbonNoise.TURN (cos, sin): sampled along the axis, an axis-aligned
 // value-noise lattice repeats once a cell (lumps strung at one period)
 const vec2 RIBBON_TURN = vec2(0.87758256, 0.47942554);
@@ -285,6 +297,7 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     float spread = 0.0;
     float cum = 0.0;
     float detail = 0.0;
+    float near = 0.0;
     int first = 0;
     int last = 2;
     if (coarse < 0.001) last = 1;
@@ -306,6 +319,7 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
         cum += s2 * s2 * (0.17850625 * ribbonValueCum(q) + 0.01500625 * f2 * f2 * ribbonValueCum(q2));
         w += share * ribbonValue(vec3(a * 1.3, t, 50.0 + 31.0 * kf));
         detail += share * ribbonOctave(cells) * ribbonThrough(across, r);
+        near += share * ribbonWhole(cells);
     }
     // a field left out carries a share under a thousandth: the kept one stands for the whole
     float kept = 1.0;
@@ -314,6 +328,8 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     n /= kept;
     w /= kept;
     detail /= kept;
+    near /= kept;
+    sparse *= 1.0 - near;
     float kurt = cum / (spread * spread);
     spread = sqrt(spread) / kept;
     float yw = y + RIBBON_WOBBLE * 2.0 * (w - 0.5);
@@ -321,7 +337,7 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     float profile = exp(-0.5 * yw * yw) * e * e * (3.0 - 2.0 * e);
     float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse;
     // the clumps where the first octave resolves; their mean, 1, where it is finer than the pixel
-    float clump = max(0.0, mu + k * n / spread) / ribbonClumpMean(mu, k, kurt);
+    float clump = ribbonFull(mu + k * n / spread, near) / ribbonClumpMean(mu, k, kurt);
     return 1.0 - exp(-tau * profile * mix(1.0, clump, detail));
 }
 
@@ -340,6 +356,7 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
     float cum = 0.0;
     float cumHere = 0.0;
     float detail = 0.0;
+    float near = 0.0;
     int first = 0;
     int last = 2;
     if (coarse < 0.001) last = 1;
@@ -361,6 +378,7 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
         spreadHere += share * share * 0.4225 * ribbonValueVar(q0);
         cumHere += s4 * ribbonValueCum(q0);
         detail += share * ribbonOctave(cells) * ribbonThrough(across, r);
+        near += share * ribbonWhole(cells);
     }
     float kept = 1.0;
     if (coarse < 0.001) kept = 1.0 - coarse;
@@ -368,12 +386,14 @@ vec2 ribbonSunLump(vec2 uv, float scale, vec3 look, float edge, vec2 sun, vec2 p
     n /= kept;
     here /= kept;
     detail /= kept;
+    near /= kept;
+    sparse *= 1.0 - near;
     float kurt = cum / (spread * spread), kurtHere = cumHere / (spreadHere * spreadHere);
     spread = sqrt(spread) / kept;
     spreadHere = sqrt(spreadHere) / kept;
     float k = RIBBON_CONTRAST + RIBBON_CONTRAST_AGE * sparse, mu = 1.0 - RIBBON_SHIFT * sparse;
-    float toward = mix(1.0, max(0.0, mu + k * n / spread) / ribbonClumpMean(mu, k, kurt), detail);
-    float at = mix(1.0, max(0.0, mu + k * here / spreadHere) / ribbonClumpMean(mu, k, kurtHere), detail);
+    float toward = mix(1.0, ribbonFull(mu + k * n / spread, near) / ribbonClumpMean(mu, k, kurt), detail);
+    float at = mix(1.0, ribbonFull(mu + k * here / spreadHere, near) / ribbonClumpMean(mu, k, kurtHere), detail);
     return vec2(toward, toward - at);
 }
 
@@ -529,6 +549,8 @@ void main() {
         glow = bloomLight(vec4(color.rgb - vertexColor.rgb * lit * cut, color.a), cover, emitGain);
     }
     vec4 clouds = vec4(0.0);      // their light, and how much of them stands before the square
+    vec3 own = color.rgb;
+    float closed = 0.0;           // a ball hides all behind it
     if (NukeOn > 0.5) {
         // a ball or a shell in front of the square dims it, and what the square covers is already their light: by the square's share of all they cover on the
         // frame, which reaches up to the world
@@ -536,8 +558,12 @@ void main() {
         if (!pallValid(frame)) frame = vec4(0.0, 0.0, 0.0, 1.0);
         float front = max(nukeFront, frame.a);
         clouds = vec4(frame.rgb, (1.0 - front) / max(1.0 - frame.a, 1e-3));
-        color.rgb = color.rgb * front + color.a * clouds.rgb * clouds.a;
+        own *= front;
+        color.rgb = color.a * clouds.rgb * clouds.a;
         glow *= front;
+        closed = 1.0 - smoothstep(0.0, 0.15, frame.a);
+    } else {
+        color.rgb = vec3(0.0);
     }
     if (MatterFrontOn > 0.0) {
         float eyeWay = length(eyeAt);
@@ -550,8 +576,22 @@ void main() {
         }
         float left = mix(1.0, matter.a, MatterFrontOn);
         color.rgb = color.rgb * left + color.a * matter.rgb * MatterFrontOn;
+        // A flare in the eye shines before such a ball, and only the matter before the ball dims it: the ball's own fire is the engine's too, and dimmed by that the flare lay
+        // only in the ring round the fire, a disc within a disc. Short of the face by the front volume's slice, which holds that fire
+        if (closed > 0.0 && FxScene > 0.5) {
+            vec3 way = eyeAt / max(eyeWay, 1e-3);
+            float face = eyeWay;
+            for (int k = 0; k < 4; k++) {
+                vec3 c = cross(NukeAt[k].xyz, way);
+                float r2 = NukeAt[k].w * NukeAt[k].w, at = dot(NukeAt[k].xyz, way) - sqrt(max(r2 - dot(c, c), 0.0));
+                if (dot(c, c) < r2 && at > 0.0) face = min(face, 0.8 * at);
+            }
+            if (face < eyeWay) left = mix(left, mix(1.0, matterFront(MatterFront, frag / ScreenSize, face).a, MatterFrontOn), closed);
+        }
+        own *= left;
         glow *= left;
     }
+    color.rgb += own;
     // visible share of the square — colour and emission have the same one
     float seen = 1.0;
     bool veil = abs(nearest - VEIL_MODE) < 0.004;

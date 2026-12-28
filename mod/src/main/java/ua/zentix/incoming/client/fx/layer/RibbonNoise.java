@@ -209,7 +209,7 @@ public final class RibbonNoise {
         int base = Math.min((int) Math.floor(level), LEVELS - 2);
         double coarse = level - base, r = slant(pxAlong, pxAcross, level);
         int first = coarse > 0.999 ? 1 : 0, last = coarse < 0.001 ? 1 : 2;
-        double n = 0, var = 0, here = 0, varHere = 0, detail = 0, cum = 0, cumHere = 0;
+        double n = 0, var = 0, here = 0, varHere = 0, detail = 0, near = 0, cum = 0, cumHere = 0;
         for (int f = first; f < last; f++) {
             int kk = base + f;
             double share = f == 0 ? 1 - coarse : coarse, span = LENGTH * Math.pow(STEP, kk), a = along / span + 0.5 * sunAlong, z = t + 31 * kk;
@@ -224,15 +224,18 @@ public final class RibbonNoise {
             varHere += share * share * 0.65 * 0.65 * valueVariance(hc, ha, z);
             cumHere += Math.pow(share * 0.65, 4) * valueCumulant(hc, ha, z);
             detail += share * octave(cells) * through(across, r);
+            near += share * whole(cells);
         }
         double kept = first == 1 ? coarse : last == 1 ? 1 - coarse : 1;
         n /= kept;
         here /= kept;
         detail /= kept;
+        near /= kept;
+        sparse *= 1 - near;
         var /= kept * kept;
         varHere /= kept * kept;
-        double k4 = Math.pow(kept, 4), toward = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / k4 / (var * var)) - 1),
-                at = 1 + detail * (clump(here / Math.sqrt(varHere), sparse, cumHere / k4 / (varHere * varHere)) - 1);
+        double k4 = Math.pow(kept, 4), toward = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / k4 / (var * var), near) - 1),
+                at = 1 + detail * (clump(here / Math.sqrt(varHere), sparse, cumHere / k4 / (varHere * varHere), near) - 1);
         return new double[]{toward, toward - at};
     }
 
@@ -244,7 +247,7 @@ public final class RibbonNoise {
         double coarse = level - base, r = slant(pxAlong, pxAcross, level);
         // as the shader: a field whose share is under a thousandth is not evaluated
         int first = coarse > 0.999 ? 1 : 0, last = coarse < 0.001 ? 1 : 2;
-        double n = 0, var = 0, w = 0, detail = 0, cum = 0;
+        double n = 0, var = 0, w = 0, detail = 0, near = 0, cum = 0;
         for (int f = first; f < last; f++) {
             int kk = base + f;
             double share = f == 0 ? 1 - coarse : coarse, span = LENGTH * Math.pow(STEP, kk), a = along / span, z = t + 31 * kk;
@@ -259,13 +262,16 @@ public final class RibbonNoise {
                     + Math.pow(0.35 * fine, 4) * valueCumulant(2 * c + 17.3, 2 * b + 17.3, 2 * z + 17.3));
             w += share * value(a * 1.3, t, 50 + 31 * kk);
             detail += share * octave(cells) * through(across, r);
+            near += share * whole(cells);
         }
         double kept = first == 1 ? coarse : last == 1 ? 1 - coarse : 1;
         n /= kept;
         w /= kept;
         detail /= kept;
+        near /= kept;
+        sparse *= 1 - near;
         var /= kept * kept;
-        out[0] = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / Math.pow(kept, 4) / (var * var)) - 1);
+        out[0] = 1 + detail * (clump(n / Math.sqrt(var), sparse, cum / Math.pow(kept, 4) / (var * var), near) - 1);
         out[1] = w;
     }
 
@@ -380,6 +386,15 @@ public final class RibbonNoise {
         return Math.max(pxAlong / Math.max(pxAcross * ACROSS * LENGTH * Math.pow(STEP, level), 1e-6), 1);
     }
 
+    /**
+     * How far a trail stays whole for a noise cell of {@code cells} per pixel: a torn trail has gaps, but no noise finer than half a cell,
+     * and where a lump is over a hundred pixels wide its gap stood in the haze as a dark smooth object, much like a missile. 0: no pixel given.
+     */
+    static double whole(double cells) {
+        double x = Math.clamp((cells - 0.008) / 0.022, 0, 1);
+        return cells > 0 ? 1 - x * x * (3 - 2 * x) : 0;
+    }
+
     /** Weight of a noise octave whose cells span {@code cells} per pixel: 1 to a quarter, 0 from half ({@code fx.fsh} {@code ribbonOctave}). */
     public static double octave(double cells) {
         double x = Math.clamp((cells - 0.25) / 0.25, 0, 1);
@@ -394,7 +409,7 @@ public final class RibbonNoise {
 
     /** Clump factor g of the depth at standardized noise z ((n − ½)/σ_n) and break-up s (mean 1 over a normal noise). */
     public static double clump(double z, double s) {
-        return clump(z, s, 0);
+        return clump(z, s, 0, 0);
     }
 
     /**
@@ -402,10 +417,16 @@ public final class RibbonNoise {
      * ({@link #valueCumulant} over the variance squared). The lattice turned off the strip's axes ({@link #TURN}) samples the
      * noise on its lattice planes too, where it is a few lattice values (one at a lattice point, kurtosis −1.2) and clips less
      * than a normal noise: normalized as normal, a torn trail kept 91-93 % of its matter ({@code RibbonNoiseTest}).
+     * {@code whole}: {@link #whole}'s share; there a gap the noise tears in an unbroken trail once in five hundred places (z under −2.9) fills in too.
      */
-    public static double clump(double z, double s, double kurtosis) {
+    static double clump(double z, double s, double kurtosis, double whole) {
         double c = CONTRAST + CONTRAST_AGE * s, mu = 1 - SHIFT * s;
-        return Math.max(0, mu + c * z) / mean(mu, c, kurtosis);
+        return full(mu + c * z, whole) / mean(mu, c, kurtosis);
+    }
+
+    /** A clump's matter, never less than nothing; {@code whole} 1: a fifth of the even trail's where the noise would leave none ({@code fx.fsh} {@code ribbonFull}). */
+    private static double full(double x, double whole) {
+        return 0.5 * (x + Math.sqrt(x * x + 0.16 * whole * whole));
     }
 
     /**
