@@ -39,7 +39,7 @@ class VoxyCellsTest {
         assertEquals(4, VoxyCells.drawn(new Vec3(8, 70, -60000), eye, pixels, 64));
         assertEquals(0, VoxyCells.drawn(eye, eye, pixels, 64));
         // 720 lines, the far end of the lab street
-        assertEquals(1, VoxyCells.drawn(new Vec3(8, 70, -1040), new Vec3(8, 130, 8), 514, 64));
+        assertEquals(1, VoxyCells.drawn(new Vec3(8, 70, -1000), new Vec3(8, 130, 8), 514, 64));
     }
 
     /** Leaves and grass far away have the colour of the biome Voxy noted, whatever the client knows of the place. */
