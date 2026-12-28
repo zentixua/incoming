@@ -255,6 +255,23 @@ public final class MatterGame {
         add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }
 
+    /**
+     * TRIAL: a tick of a motor's trail as the engine's matter, in place of the ribbon. {@code v}: of the nozzle, blocks a tick; {@code radius}: of the trail
+     * leaving the flame, m; {@code laid}: matter a metre against that of the motor at this speed; {@code kept}: share the ground does not take.
+     */
+    public static void trail(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double radius, double laid, double kept, double ground, long late, long seed) {
+        Vec3 at = new Vec3(x, y, z);
+        // far over the ground for the law of its share: that share is given here
+        MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -v.x, -v.y, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(.05, 0, 0, 0, jet.x, jet.y, jet.z, 1)),
+                Ground.STONE, -1e6, radius, seed);
+        List<Emitter> air = s.emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC)
+                .map(e -> new Emitter(e.total().times(laid * kept), e.keys(), e.dust(), .5, e.seed())).toList();
+        if (!air.isEmpty()) add(new MatterSource(air, null), at, ground, late, seed);
+    }
+
+    /** TRIAL: trails as matter while the file {@code trail-volume} stands in the game's folder. */
+    public static boolean trails() { return new java.io.File(Minecraft.getInstance().gameDirectory, "trail-volume").exists(); }
+
     public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); MATTER.reset(); }
 
     /** A jump of the air's clock shorter than this is caught up in place, ticks. */
