@@ -36,7 +36,8 @@ final class RuinSettle {
     private static final int RETRY = 20;
     /**
      * Failures of one chunk (unreadable, not written, not finished under its ticket) before it is given up. The pause after
-     * each is four times the last, 85 s in all: what passes by itself (a full disk, a busy file) has passed by then.
+     * each is four times the last, 85 s in all: a short trouble (a busy file) has passed by then. A disk that fails for longer
+     * leaves its chunks to be ruined when something loads them.
      */
     static final int TRIES = 5;
     /** Pause before a pass whose layout failed starts again, ticks. */
@@ -96,6 +97,8 @@ final class RuinSettle {
         boolean held, applied, finalBlocks;
         /** When {@link #read} started, the applied ruins had been handed to the storage: a read without them means the write was lost. */
         boolean written;
+        /** The held chunk was given to the scar queue. */
+        boolean offered;
         int failures;
         long retryAt, heldAt;
         Entry(long key) { pos = new ChunkPos(key); }
@@ -250,16 +253,21 @@ final class RuinSettle {
             LevelChunk chunk = NuclearTickets.inMemory(level, e.pos.toLong());
             if (chunk != null) {
                 ScarQueue scars = NuclearWorld.get(level).scars();
-                scars.offer(chunk, detonation);
+                if (!e.offered) scars.offer(chunk, detonation);
                 if (chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= detonation.id()) {
                     e.applied = true;
                     release(level, e);
+                } else if (e.offered && !scars.queued(key, detonation)) {
+                    // the queue logged why; offered again at once it would throw and log every tick
+                    release(level, e);
+                    return failed(level, key, e, now, progress, "its ruins could not be made", null);
                 } else if (scars.waitsNeighbours(e.pos.toLong()) && scars.tileHoldsLeft() > 0) {
                     // A job loaded under another scar's neighbor ticket cannot acquire its own by default.
                     // Give it the normal bounded handoff, otherwise every settlement slot can wait forever.
                     scars.holdForTile(level, e.pos.toLong());
                 }
             }
+            e.offered = chunk != null;
         }
         if (e.read != null && e.read.isDone()) {
             Header h;
@@ -305,7 +313,7 @@ final class RuinSettle {
      * loads it or makes it anew, it gets its ruins then, as any chunk without the mark. Returns false when given up.
      */
     private boolean failed(ServerLevel level, long key, Entry e, long now, RuinProgress progress, String why, @org.jetbrains.annotations.Nullable Throwable ex) {
-        e.applied = e.finalBlocks = false;
+        e.applied = e.finalBlocks = e.offered = false;
         if (++e.failures < TRIES) {
             e.retryAt = now + ((long) RETRY << 2 * (e.failures - 1));
             return true;
@@ -319,9 +327,7 @@ final class RuinSettle {
     /** The game handed the chunk's last state to the storage: saved in memory, or out of memory. */
     private static boolean written(ServerLevel level, long key) {
         LevelChunk chunk = NuclearTickets.inMemory(level, key);
-        if (chunk != null) return !chunk.isUnsaved();
-        var map = level.getChunkSource().chunkMap;
-        return map.getVisibleChunkIfPresent(key) == null && !map.pendingUnloads.containsKey(key);
+        return chunk == null || !chunk.isUnsaved();
     }
 
     private void add(long key) {

@@ -51,10 +51,10 @@ Ruins in general: `nuclear-world.md`. Without `NuclearStrikes.resetForTest` a re
 - `RuinProgress` saves cursor and unconfirmed positions; confirm a chunk only after an async storage read sees its scar;
   a restart retries them even behind the cursor. Shutdown releases settlement tickets before `StopDrain`; storage reads
   return only detached headers.
-- A pass always ends: a chunk that cannot be read, does not finish under its ticket or whose ruins the storage lost (`Entry.written`: a read begun
+- A pass always ends: a chunk that cannot be read, does not finish under its ticket, whose ruins throw (`ScarQueue.queued`: no job left) or were lost by the storage (`Entry.written`: a read begun
   after the game's save shows no scar) starts over after a growing pause and is given up after `TRIES`, out of `pending` for good; loaded or made anew
   later it gets its ruins on load. A failed write does not stop the layout; a failed layout starts the pass again after `LAYOUT_RETRY`
-  (`nuke_settle_unwritable`, `_unreadable`, `_lost_write`, `_lost_writes`).
+  (`nuke_settle_unwritable`, `_unreadable`, `_lost_write`, `_lost_writes`, `_throws`).
 - The report line names each stall's limit (`NuclearWorld.workingReport`). Progress (`NuclearWorld.settling`) feeds
   `/incoming status` and the clear report; completion posts `NuclearRuinsSettledEvent`.
 - Tests: `nuke_settle_*`, `RuinSettleTest`. Benches log `SETTLESCALE`/`SETTLESERIES`, run alone on the dedicated-server

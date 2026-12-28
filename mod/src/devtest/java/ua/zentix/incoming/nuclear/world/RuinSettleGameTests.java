@@ -875,6 +875,46 @@ public final class RuinSettleGameTests {
         });
     }
 
+    /** A chunk whose ruins throw fails a few times, not every tick of its ticket, and is given up. */
+    @GameTest(template = "range", batch = "nuke_settle_throws", timeoutTicks = 3000, skyAccess = true, manualOnly = true)
+    public static void chunkWhoseRuinsThrowDoesNotHoldThePass(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
+        NuclearEvents events = NuclearEvents.get(level);
+        DiskFixture fixture = DiskFixture.traced(level, new ChunkPos(pad.x + 1100, pad.z + 1100), events.nextId());
+        ChunkPos target = fixture.target;
+        Detonation d = fixture.d;
+        ua.zentix.incoming.util.RegionFiles.write(level, target, fixture.before);
+        events.past().add(d);
+        events.setDirty();
+        RuinProgress.Pass p = RuinProgress.get(level).pass(d.id());
+        p.cursor = Long.MAX_VALUE; // restored scan: only this unconfirmed position remains
+        p.pending.add(target.toLong());
+        int[] thrown = {0};
+        java.util.function.Consumer<net.neoforged.neoforge.event.level.ExplosionEvent.Detonate> broken = e -> {
+            if (e.getLevel() != level || !(e.getExplosion() instanceof ua.zentix.incoming.api.ClaimQuery)) return;
+            thrown[0]++;
+            throw new IllegalStateException("test: the ruins cannot be made");
+        };
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(broken);
+        StrikeGameTests.afterTest(h, () -> {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(broken);
+            events.past().remove(d);
+            events.setDirty();
+            NuclearWorld.get(level).clear(level);
+        });
+        StrikeGameTests.gameSpeed(h);
+        RuinSettle settle = NuclearWorld.get(level).settleForTest();
+        h.onEachTick(() -> {
+            // a chunk is queued as it loads and once more by the pass: two tries a load at most
+            h.assertTrue(thrown[0] <= 2 * RuinSettle.TRIES, "the ruins were tried again and again");
+            if (!p.complete || !p.pending.isEmpty()) return;
+            h.assertTrue(thrown[0] >= RuinSettle.TRIES && settle.givenUpForTest() == 1, thrown[0] + " tries, given up " + settle.givenUpForTest());
+            h.assertTrue(settle.held() == 0, "a place is still held");
+            h.succeed();
+        });
+    }
+
     private static java.nio.file.Path regionFile(ServerLevel level, ChunkPos pos) {
         return ua.zentix.incoming.util.RegionFiles.folder(level).resolve("r." + pos.getRegionX() + "." + pos.getRegionZ() + ".mca");
     }
