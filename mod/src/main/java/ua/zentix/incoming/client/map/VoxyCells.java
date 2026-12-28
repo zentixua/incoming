@@ -124,6 +124,8 @@ public final class VoxyCells {
     }
 
     static int drawn(Vec3 place, Vec3 eye, double pixels, double most) {
+        // near its limit the camera's tilt decides, and a level too coarse loses windows where one too fine loses nothing
+        most *= .9;
         int level = SECTIONS.length - 1;
         while (level > 0 && covers(place, eye, SECTION << level) * pixels * pixels > most * most) level--;
         return level;

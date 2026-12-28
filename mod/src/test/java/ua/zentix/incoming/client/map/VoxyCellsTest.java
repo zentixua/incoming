@@ -38,8 +38,8 @@ class VoxyCellsTest {
         assertEquals(2, VoxyCells.drawn(new Vec3(8, 70, -1000), eye, pixels, 128), "its owner has set it coarser");
         assertEquals(4, VoxyCells.drawn(new Vec3(8, 70, -60000), eye, pixels, 64));
         assertEquals(0, VoxyCells.drawn(eye, eye, pixels, 64));
-        // 720 lines, the far end of the lab street
-        assertEquals(1, VoxyCells.drawn(new Vec3(8, 70, -1000), new Vec3(8, 130, 8), 514, 64));
+        // 720 lines, the far end of the lab street: 63.5 pixels by this sum, and Voxy splits it
+        assertEquals(1, VoxyCells.drawn(new Vec3(8, 70, -1100), new Vec3(8, 130, 8), 514, 64));
     }
 
     /** Leaves and grass far away have the colour of the biome Voxy noted, whatever the client knows of the place. */
