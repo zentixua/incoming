@@ -235,7 +235,7 @@ requirements it must meet:
   blackout listener, effect mods), and a listener can never make Incoming read an unloaded chunk on the tick;
 - `Detonate` filtering is position-level for an arbitrary listener; a per-chunk representative is valid only for the
   documented chunk policy of OPAC and FTB Chunks, and FTB Chunks protects against a sourceless explosion only with
-  its unknown-explosion protection on (operator `nuke now` has no source entity);
+  its unknown-explosion protection on, so every question of ours names one, `nuke now` too;
 - decisions are taken on the server thread inside the work budget and stored per detonation and chunk, durable across
   restart, shared by live, settlement, crater and LOD paths, so a disk-only chunk denied for a LOD copy is not ruined
   later on load, and another detonation is decided on its own.
