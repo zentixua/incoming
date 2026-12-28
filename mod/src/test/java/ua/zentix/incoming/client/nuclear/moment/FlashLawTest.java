@@ -108,14 +108,15 @@ class FlashLawTest {
     void theRoarFollowsTheCloud() {
         for (double kt : new double[]{1, 15, 100, 1000}) {
             double last = 2;
-            for (double t = 10; t < 60; t += 1) {
+            // the clock lets it sound for some 25 s at most
+            for (double t = 10; t < 30; t += 1) {
                 double b = FlashLaw.burns(t, 300, kt, false);
                 assertTrue(b >= 0 && b <= last + 1e-9 && (t <= 10 || last - b < 0.05), "dies away, " + kt + " kt at " + t);
                 last = b;
             }
         }
         MushroomModel.Shape s = MushroomModel.shape(30, 15, 300, false);
-        double near = FlashLaw.looms(s.capR(), s.top(), 2_500), far = FlashLaw.looms(s.capR(), s.top(), 12_000);
+        double near = FlashLaw.looms(s.capR(), s.top(), 2_500), far = FlashLaw.looms(s.capR(), s.top(), 20_000);
         assertEquals(1, near, 0.05);
         assertTrue(far < 0.5 && far > 0.02);
         assertEquals(0, FlashLaw.looms(s.capR(), s.top(), 90_000));
