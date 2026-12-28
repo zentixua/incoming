@@ -207,6 +207,56 @@ public final class RuinMemoryGameTests {
         });
     }
 
+    /**
+     * A chunk drops below full loading while its plan is made: the finished plan takes none of the detonation's places, of which there
+     * are few, else a view's edge of such chunks stops the settling until the player moves. The chunk gets its ruins when it is whole again.
+     */
+    @GameTest(template = "range", batch = "nuke_memory_view_edge", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
+    public static void planOfAnEdgeChunkTakesNoPlace(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        NuclearWorld world = NuclearWorld.get(level);
+        ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
+        ChunkPos edge = new ChunkPos(pad.x + 2100, pad.z), beside = new ChunkPos(edge.x + 1, edge.z);
+        var chunks = level.getChunkSource();
+        chunks.addRegionTicket(HELD, edge, 2, edge);
+        chunks.addRegionTicket(HELD, beside, 0, beside);
+        ChunkPos.rangeClosed(edge, RuinPlanner.REACH).forEach(c -> level.getChunk(c.x, c.z));
+        LevelChunk chunk = level.getChunk(edge.x, edge.z);
+        Detonation d = new Detonation(NuclearEvents.get(level).nextId(), new Vec3(edge.getMiddleBlockX() - 30, 65, edge.getMiddleBlockZ()),
+                65, KT, true, level.getGameTime() - 10_000, 0, 0, 20_000, 42, SCALE, false, 1, 0, false);
+        StrikeGameTests.afterTest(h, () -> {
+            chunks.removeRegionTicket(HELD, edge, 2, edge);
+            chunks.removeRegionTicket(HELD, edge, 0, edge);
+            chunks.removeRegionTicket(HELD, beside, 0, beside);
+            world.clear(level);
+        });
+        RuinContext ctx = world.ruins(level, d, level.getGameTime());
+        h.assertTrue(ctx.submit(level, chunk), "the chunk got no plan");
+        chunks.removeRegionTicket(HELD, edge, 2, edge);
+        int[] stage = {0};
+        long[] at = {0};
+        h.onEachTick(() -> {
+            LockSupport.parkNanos(1_000_000L);
+            if (stage[0] == 0) {
+                if (chunks.getChunkNow(edge.x, edge.z) != null || !ctx.done(edge.toLong())) return;
+                h.assertTrue(NuclearTickets.inMemory(level, edge.toLong()) == chunk, "the chunk left memory");
+                world.scars().offer(chunk, d);
+                at[0] = level.getGameTime();
+                stage[0] = 1;
+            } else if (stage[0] == 1) {
+                h.assertTrue(world.scars().queued(edge.toLong()), "the chunk no longer waits");
+                if (ctx.tasks() > 0) {
+                    h.assertTrue(level.getGameTime() - at[0] < 100, "the finished plan still takes one of the detonation's places");
+                    return;
+                }
+                chunks.addRegionTicket(HELD, edge, 0, edge);
+                stage[0] = 2;
+            } else if (chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id()) {
+                h.succeed();
+            }
+        });
+    }
+
     /** A chunk whose ruins cannot be built even on the server thread leaves the queue, and its window waits for nothing. */
     @GameTest(template = "range", batch = "nuke_memory_throws", timeoutTicks = 200, skyAccess = true, manualOnly = true)
     public static void chunkThatThrowsKeepsNoWindow(GameTestHelper h) throws ReflectiveOperationException {

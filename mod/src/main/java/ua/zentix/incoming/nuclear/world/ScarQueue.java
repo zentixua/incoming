@@ -1683,7 +1683,12 @@ public final class ScarQueue {
         RuinContext ctx = NuclearWorld.get(level).ruins(level, d, now);
         boolean ready = hasPlan(d.id(), job.chunk), background = background(ctx, job.chunk);
         if (chunk == null) {
-            // below full loading (view edge): ruin when full
+            // below full loading (view edge): ruin when full. Its finished plan waits here, not among the detonation's tasks: a view's
+            // edge of them, left while the player stands still, took every place, and the settlement never came to its end
+            if (!ready && ctx.done(job.chunk)) {
+                RuinPlan plan = ctx.collect(pos);
+                if (plan != null) parked.put(job.chunk, new Parked(d.id(), plan));
+            }
             leaveAssembly(level, job.chunk);
             waited(job, NukeDiag.Wait.BELOW_FULL);
             waitNeighbours(level, job, now, 0);
