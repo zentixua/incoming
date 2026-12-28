@@ -88,16 +88,26 @@ public final class OtherModsGameTests {
      */
     @GameTest(template = "pad", batch = "fuel_pool", timeoutTicks = 4000)
     public static void aPoolOfFuelBurnsAsItsAuthorHasIt(GameTestHelper t) {
+        pool(t, 3000, 22, 4);
+    }
+
+    /** Its way over the pool depends on the sign of the coordinates: here the plain game's 25 explosions leave one block. */
+    @GameTest(template = "pad", batch = "fuel_pool_west", timeoutTicks = 4000)
+    public static void aPoolOfFuelInTheWestToo(GameTestHelper t) {
+        pool(t, -3000, 25, 1);
+    }
+
+    private static void pool(GameTestHelper t, int place, int explosions, int stays) {
         if (!ModList.get().isLoaded(DIESEL)) {
             t.succeed();
             return;
         }
         ServerLevel level = t.getLevel();
         Block fuel = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath(DIESEL, "gasoline"));
-        // its way over the pool depends on the sign of the coordinates
-        BlockPos o = new BlockPos(3000, 100, 3000);
+        BlockPos o = new BlockPos(place, 100, place);
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
         int[] blasts = new int[1];
+        int before = Blasts.ALL.runs;
         Consumer<ExplosionEvent.Detonate> count = e -> {
             if (!OwnExplosions.is(e.getExplosion()) && e.getExplosion().center().distanceTo(o.getCenter()) < 20) blasts[0]++;
         };
@@ -110,7 +120,8 @@ public final class OtherModsGameTests {
             NeoForge.EVENT_BUS.unregister(count);
             int left = 0;
             for (BlockPos p : BlockPos.betweenClosed(o.offset(0, -1, 0), o.offset(4, -1, 4))) if (level.getFluidState(p).isSource()) left++;
-            t.assertTrue(blasts[0] == 22 && left == 4, blasts[0] + " explosions left " + left + " blocks of fuel");
+            t.assertTrue(Blasts.ALL.runs - before == blasts[0], "ours: " + (Blasts.ALL.runs - before) + " of " + blasts[0]);
+            t.assertTrue(blasts[0] == explosions && left == stays, blasts[0] + " explosions left " + left + " blocks of fuel");
         }).thenSucceed();
     }
 

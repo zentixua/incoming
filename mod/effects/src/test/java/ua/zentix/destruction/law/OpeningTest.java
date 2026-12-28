@@ -220,6 +220,15 @@ class OpeningTest {
                 assertTrue(in >= on, "a narrower hole");
             }
         }
+        // from every side, wherever in the struck block the point has come to lie
+        for (int axis = 0; axis < 3; axis++) for (int way = -1; way <= 1; way += 2) for (double off : new double[]{-.05, 0, .25, .5}) for (double deep : new double[]{0, .1, .5}) {
+            int a = axis;
+            Cells wall = (x, y, z) -> new int[]{x, y, z}[a] == 0 ? Stuffs.BRICK : Stuff.AIR;
+            double[] p = {.5, .5, .5}, into = new double[3];
+            into[a] = way;
+            p[a] = (way > 0 ? 0 : 1) + way * off;
+            assertEquals(69, cut(Opening.contact(wall, p[0], p[1], p[2], into[0], into[1], into[2], deep, 1000, 1, new Removals())), "axis " + a + " " + way + ", " + off + " in the block, " + deep + " m in");
+        }
         // the cellar's own floor, the ceiling four metres over it
         Town cellar = new Town().box(-9, -1, -9, 9, -1, 9, Stuffs.BRICK).box(-9, -5, -9, 9, -2, 9, Stuff.AIR);
         Removals r = hit(cellar, .5, 0, .5, 0, -1, 0, 5.5, 100);

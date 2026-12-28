@@ -20,7 +20,8 @@ import ua.zentix.blast.mixin.CalculatorAccessor;
 /**
  * What the rays of one explosion of the game have learnt of the world. The game asks the same few hundred places some twenty thousand times; an
  * explosion that {@link Takeover} takes asks each once. The loop, its dice and its list, order included, stay the game's: other mods read that list,
- * claims above all. Only the asking is saved, and only where the answers are the game's own code, which gives the same one twice.
+ * claims above all. Only the asking is saved, and only where the rules of the explosion are the game's own code. What a block of another mod answers for its
+ * strength is taken to be the same all through one explosion.
  */
 public final class Rays {
     /** How far a ray goes in air, blocks for a unit of power: 1.3 of it at most, .225 spent on every .3 of the way. */

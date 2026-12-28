@@ -65,18 +65,22 @@ public final class Opening {
         if (out.struck.form() == Form.FIRM) return out;
 
         double c = deep > 0 ? Cut.INSIDE : Cut.ON_FACE;
-        double[] cut = new double[Cut.values().length];
-        for (Cut m : Cut.values()) cut[m.ordinal()] = m.depth(kg, c);
+        double[] cut = new double[Cut.values().length], lying = new double[cut.length];
+        for (Cut m : Cut.values()) {
+            cut[m.ordinal()] = m.depth(kg, c);
+            lying[m.ordinal()] = m.depth(kg, Cut.ON_FACE);
+        }
         double law = crater(kg, deep), soil = law * scale, built = Math.min(1, scale);
         double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil > 0 ? soil + deep + 1 : 0);
         int[] end = new int[3];
         double straight = through(cells, cx, cy, cz, ax, ay, az, 1, cut, reach, 0, end);
         if (straight >= 0) out.through = 1 - straight * straight * straight;
+        double ahead = out.through;
 
         // one that has gone on through a room has left the plate it went in at
         boolean within = deep > 0;
-        for (double k = 0; within && k < deep + .2; k += .2) {
-            double l = Math.min(k, deep);
+        for (double k = .02; within && k < deep + .2; k += .2) {
+            double l = Math.max(.02, Math.min(k, deep));
             within = cells.at(floor(fx + ax * l), floor(fy + ay * l), floor(fz + az * l)).solid();
         }
         int r = (int) Math.ceil(reach), bx = floor(cx), by = floor(cy), bz = floor(cz);
@@ -90,11 +94,11 @@ public final class Opening {
             boolean first = d < .87;
             double in = d < 1e-6 ? 1 : (dx * ax + dy * ay + dz * az) / d;
             double t = first ? straight : way(cells, s, cx, cy, cz, dx / d, dy / d, dz / d, in, ax, ay, az, deep > 0, cut, reach, d, end), share = deep > 0 ? t : t / in;
-            // gone in, it drives out all that it would from the face and has less before it, as far as it cuts itself: seen from inside a plate the way out is a long slant
+            // gone in, it drives out all that it would lying on the face, as far as it cuts itself: seen from inside a plate the way out is a long slant
             boolean plate = t < 0 && !first && within && d <= cut[s.cut().ordinal()];
             if (plate) {
                 double ex = x + .5 - fx, ey = y + .5 - fy, ez = z + .5 - fz, e = Math.sqrt(ex * ex + ey * ey + ez * ez), down = (ex * ax + ey * ay + ez * az) / e;
-                t = way(cells, s, fx, fy, fz, ex / e, ey / e, ez / e, down, ax, ay, az, false, cut, reach, e, end);
+                t = way(cells, s, fx, fy, fz, ex / e, ey / e, ez / e, down, ax, ay, az, false, lying, reach, e, end);
                 share = t / down;
             }
             if (t >= 0) {
@@ -104,7 +108,7 @@ public final class Opening {
                 double sx = first ? ax : dx / d, sy = first ? ay : dy / d, sz = first ? az : dz / d;
                 out.add(x, y, z, sx * v, sy * v, sz * v, share < .25, false);
                 // a wall under the charge and a room on either side of it: the hole is beside the straight way
-                double lets = deep > 0 && !plate ? out.through : 1 - t * t * t;
+                double lets = deep > 0 && !plate ? ahead : 1 - t * t * t;
                 out.lets[out.size - 1] = (float) lets;
                 out.through = Math.max(out.through, lets);
                 mass += s.mass();
