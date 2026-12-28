@@ -177,7 +177,7 @@ public final class NukeRenderer {
             float cr = (float) Math.pow(PICTURE[0] / top, 1 / 2.2), cg = (float) Math.pow(PICTURE[1] / top, 1 / 2.2), cb = (float) Math.pow(PICTURE[2] / top, 1 / 2.2);
             double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = PICTURE[3] * exposure * air;
             // ball fire on screen (fraction of white), with fire exposure: glare and veiling light do not exceed it
-            double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt);
+            double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt) * NukeLight.rise(a, view.partial());
             // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall
             double framed = WORLD[3] * NukeLight.frameExposure() * NukeLight.rise(a, view.partial());
             if (WORLD[3] * exposure >= 1e-3) lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
