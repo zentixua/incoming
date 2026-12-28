@@ -167,18 +167,17 @@ uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, f
 #endif
 #ifdef VAST
 // How far out p is, in radii of cloud b. Under a cap that has risen the cloud is but its stem: the wave's dust on the ground there, taken for the cloud's own, lay in its great lumps as smooth brown patches on black
-// between the stem and the small billows by the eye.
+// between the stem and the small billows by the eye. The cloud's own mist and smoke hang there too, and are its own out to the cap's edge (`dust` 0): they stood white before the dark stem.
 const float STEM = .35;
-float outOf(int b, vec3 p) { vec4 c = SKIN[b]; return distance(p.xz, c.xz) / max(c.w * mix(STEM, 1., smoothstep(0., .4, (p.y - c.y) / max(c.w, 1e-3))), 1e-3); }
-float round_(vec3 p) { return smoothstep(.9, 1.1, outOf(0, p)); }
-float great(float cell, vec3 p) { return smoothstep(10., 30., cell * (2. - round_(p))); }
+float outOf(int b, vec3 p, float dust) { vec4 c = SKIN[b]; return distance(p.xz, c.xz) / max(c.w * mix(mix(1., STEM, dust), 1., smoothstep(0., .4, (p.y - c.y) / max(c.w, 1e-3))), 1e-3); }
+float great(float cell, vec3 p, float dust) { return smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, outOf(0, p, dust)))); }
 // The dust a wave throws up, by its colour, dark and brown (blue over red): soot, drops and the pale dust of walls are none. It lies beside the clouds: their caps and stems hold the same.
 float brown(vec4 a) { return 1. - smoothstep(.5, .66, (a.b + 1e-7) / (a.r + 1e-7)); }
 // That dust with the pale one of walls in it, by how much of the light it gives back: soot gives back a sixth, drops nearly all.
 float dusty(vec4 a) { float g = a.r / (a.w + 1e-7); return max(brown(a), smoothstep(.22, .35, g) * (1. - smoothstep(.75, .88, g))); }
-float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothstep(.9, 1.1, outOf(b, p)); return o; }
+float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothstep(.9, 1.1, outOf(b, p, 1.)); return o; }
 #else
-float great(float cell, vec3 p) { return 0.; }
+float great(float cell, vec3 p, float dust) { return 0.; }
 #endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
@@ -244,12 +243,12 @@ void main() {
         float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
 #ifndef FRONT
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
-        float got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
+        float dust_ = 0., got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
         { vec4 y = vec4(0); for (int k = 0; k < 3 && y.w <= 0.; k++) { y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * (k == 0 ? mid : k == 1 ? te : t))) / SZ, high), 0.); READ(1); }     // look.csh; the middle may be clear air
-          lies = brown(y) * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
+          dust_ = brown(y); lies = dust_ * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
 #endif
-        Octaves wa = spread(great(size_, EYE + d * t), size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
+        Octaves wa = spread(great(size_, EYE + d * t, dust_), size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
         for (; s < te && T > .025 && i < 400; s += st) {
 #ifdef FLAMES
@@ -295,7 +294,7 @@ void main() {
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
-            float vast_ = great(size_, EYE + d * t), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
+            float vast_ = great(size_, EYE + d * t, dust_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
@@ -383,7 +382,7 @@ void main() {
             if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
 #endif
 #if defined(VAST) && !defined(FRONT)
-            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s))));
+            for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, HUE[b].w * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s, brown(a)))));
 #endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb * min(fold * fold, 1.); /* presentation: twice the sky's shade, the fire is behind the folds */ READ(1); }

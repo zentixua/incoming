@@ -43,6 +43,7 @@ vec4 roll(vec3 x, int i) {
     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
     v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * (1. - smoothstep(2., 4., r)));
 }
+const float RUBS = .05;                     // a street's own drag: its walls with what stands out of them (est.)
 void main() {
     cell(); if (none() || covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = whole(bi, t, texelFetch(A, t, 0)); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
     vec4 s = texelFetch(S, t, 0), s2 = texelFetch(S2, t, 0); u.w = 0.; float m = clamp((s.x + s.y + s.z + s2.x + s2.y) * h.x * 40., 0., 1.);
@@ -64,6 +65,13 @@ void main() {
             vec4 to = roll(x, i); if (to.w <= 0.) continue;
             for (int j = 0; j < 8 && ROLL[j].w > 0.; j += 2) if (j != i && ROLL[j + 1].y > 0.) { vec3 q = (x - ROLL[j].xyz) / vec3(ROLL[j].w, ROLL[j + 1].w, ROLL[j].w), o = (x - ROLL[i].xyz) / vec3(ROLL[i].w, ROLL[i + 1].w, ROLL[i].w); if (dot(o, o) > dot(q, q)) to.w *= smoothstep(1., 2., dot(q, q)); }
             u[a] += (air[a] + to[a] - u[a]) * to.w;
+        }
+        // what stands on two sides of a stream rubs on it (form drag, by the speed squared): between houses, in cells as wide as a street, nothing else did, and a jet of a blast went on for half a minute at
+        // hundreds of m/s and blew the dust up as a lone smooth dome. One side, open ground, is no channel: the winds over it are laws of their own (hurl.csh)
+        if (walled(bi)) {
+            int i = (a + 1) % 3, j = (a + 2) % 3; ivec3 ei = ivec3(0), ej = ivec3(0); ei[i] = 1; ej[j] = 1; vec4 b4 = whole(bi, t - e, texelFetch(A, t - e, 0));
+            float shut = 1. - .125 * (a4[i] + a4[j] + b4[i] + b4[j] + texelFetch(A, t + ei, 0)[i] + texelFetch(A, t + ej, 0)[j] + texelFetch(A, t - e + ei, 0)[i] + texelFetch(A, t - e + ej, 0)[j]);
+            u[a] /= 1. + DT * RUBS * max(shut - .25, 0.) / .75 * abs(u[a]) / h.x;
         }
         u[a] = clamp(u[a], -400., 400.);
     }
