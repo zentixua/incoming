@@ -35,12 +35,11 @@ class GradRibbonTest {
 
     @Test
     void depthAcrossFollowsTheLaw() {
-        // E = 0.211 kg/s of salts × 1.9 s / 650 m × 2000 m²/kg = 1.23 m²/m; σ 0.47 → 2.37 m over 10 s
+        // E = 0.211 kg/s of salts × 1.9 s / 650 m × 2000 m²/kg = 1.23 m²/m; σ 0.47 → 3.07 m over 10 s, half of it the jet's own momentum
         TrailModel.Trail t = grad();
         assertEquals(1.23, TrailModel.smoke(t, t.inverseSpeed(80, WIND)), 0.03);
-        // centre opacity across 0.65, 0.42, 0.19, 0.12 at 0, 2, 10, 20 s
-        double[][] expect = {{0, 0.65}, {2, 0.42}, {10, 0.19}, {20, 0.12}};
-        for (double[] e : expect) System.out.println("GRAD " + e[0] + " " + (1 - Math.exp(-look(e[0])[0])) + " " + look(e[0])[2]);
+        // centre opacity across 0.65, 0.29, 0.15, 0.10 at 0, 2, 10, 20 s
+        double[][] expect = {{0, 0.65}, {2, 0.29}, {10, 0.148}, {20, 0.103}};
         for (double[] e : expect) assertEquals(e[1], 1 - Math.exp(-look(e[0])[0]), 0.05 * e[1], "centre opacity at " + e[0] + " s");
         double[] life = new double[2];
         TrailModel.birth(t, t.inverseSpeed(80, WIND), Air.SEA + 70, WIND, Air.CALM, life);

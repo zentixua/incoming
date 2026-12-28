@@ -267,7 +267,7 @@ public final class TrailModel {
     /**
      * Centre depth across, τ₀, down to which a trail still reads as one continuous body ({@link #torn}; est.: BM-21 launch footage
      * shows the salvo's trails as continuous columns for their first ~10 s, breaking into clumps only as they fade toward
-     * invisibility; the Grad's trail is at τ₀ 0.21 at 10 s, 0.13 at 20 s, and from 0.5 its break-up had begun by 8 s).
+     * invisibility; the Grad's trail is at τ₀ 0.16 at 10 s, 0.11 at 20 s, and from 0.5 its break-up had begun by 8 s).
      */
     public static final double INTACT = 0.1;
 
