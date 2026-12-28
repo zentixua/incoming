@@ -224,6 +224,7 @@ public final class Incoming {
         // First: other save listeners see the tag with twins already removed.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ChunkSaves::onSave);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.RegionFiles::onSave);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.NuclearWorld::onChunkSave);
         NeoForge.EVENT_BUS.addListener(ChunkSaves::onLoad);
     }
 

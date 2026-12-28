@@ -53,13 +53,13 @@ public final class ModEntities {
 
     /**
      * Spent booster: falls ballistically like debris. Lives seconds, not world-saved ({@code noSave}): a chunk unloaded
-     * mid-fall does not retain it until next load.
+     * mid-fall does not retain it until next load. Position every tick, as a projectile's ({@code ArrivalQueue}).
      */
     public static final DeferredHolder<EntityType<?>, EntityType<SpentBoosterEntity>> SPENT_BOOSTER = REGISTER.register("spent_booster",
             () -> EntityType.Builder.<SpentBoosterEntity>of(SpentBoosterEntity::new, MobCategory.MISC)
                     .sized(0.6f, 0.6f)
                     .clientTrackingRange(16)
-                    .updateInterval(2)
+                    .updateInterval(1)
                     .fireImmune()
                     .noSummon()
                     .noSave()
