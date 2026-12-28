@@ -30,6 +30,10 @@ public final class NukeMoment {
     /** What a detonation keeps of its light at this eye; a seek hands it on. */
     static final class Felt {
         double strength, met = Double.NaN;
+        /** Its light has been taken once. */
+        private boolean taken;
+        /** Of this frame, for the clock. */
+        private double age, wave, roll;
     }
 
     /** The weights move no faster than this, 1/s: faster than anything in the clock itself, so it holds only a cut of the camera or a step out of cover. */
@@ -81,13 +85,12 @@ public final class NukeMoment {
         Vec3 at = camera.getPosition();
         LocalPlayer p = mc.player;
         Entity through = mc.getCameraEntity();
-        boolean cut = through != eye || at.distanceToSqr(stood) > CUT * CUT, replay = Replay.active();
+        boolean cut = eye != null && (through != eye || at.distanceToSqr(stood) > CUT * CUT), replay = Replay.active();
         eye = through;
         stood = at;
         boolean own = p != null && through == p, asleep = own && p.isSleeping();
 
         List<Moment> now = null;
-        List<SceneClock.Flash> flashes = null;
         for (ClientNuclear.Active a : known) {
             if (!a.live && !replay && a.felt.strength <= 0) continue;
             double age = a.ticks(partial) / 20;
@@ -101,27 +104,32 @@ public final class NukeMoment {
                 else if (Double.isNaN(a.felt.met)) a.felt.met = age;
                 // the judge of the meeting is FrontMeeting; the law only foretells it
                 if (met) wave = Math.min(wave, a.felt.met);
-                if (age < wave + AFTER) {
-                    if (now == null) now = new ArrayList<>();
+                boolean scene = age < wave + AFTER;
+                if (scene || replay && !a.felt.taken) {
                     Moment m = moment(a, camera, at, partial, age, wave, met, asleep);
                     // the ball blinds while it is whole, and no more once it is gone
-                    double met0 = m.strength() * (1 - smooth(.35 * roll, .8 * roll, age));
-                    if (cut && age < .8 * roll) a.felt.strength = met0;
-                    else a.felt.strength = Math.max(a.felt.strength, met0);
-                    now.add(new Moment(m.id(), age, m.strength(), a.felt.strength, m.seen(), m.ball(), m.distance(), m.right(), m.up(), m.x(), m.y(), m.untilWave(), met));
+                    double lit = m.strength() * (1 - smooth(.35 * roll, .8 * roll, age));
+                    // a replay opened or sought behind the flash: as if this eye had stood here since it
+                    if (replay && !a.live && !a.felt.taken) a.felt.strength = m.strength();
+                    else if (cut && age < .8 * roll) a.felt.strength = lit;
+                    else a.felt.strength = Math.max(a.felt.strength, lit);
+                    a.felt.taken = true;
+                    if (scene && now == null) now = new ArrayList<>();
+                    if (scene) now.add(new Moment(m.id(), age, m.strength(), a.felt.strength, m.seen(), m.ball(), m.distance(), m.right(), m.up(), m.x(), m.y(), m.untilWave(), met));
                 }
             }
-            if (a.felt.strength > 0) {
-                if (flashes == null) flashes = new ArrayList<>();
-                flashes.add(new SceneClock.Flash(age, wave, roll, a.felt.strength));
-            }
+            a.felt.age = age;
+            a.felt.wave = wave;
+            a.felt.roll = roll;
         }
         all = now == null ? List.of() : now;
         double time = TickTime.at(ClientNuclear.ticked(), partial) / 20;
         double most = Double.isNaN(last) ? 1 : Math.max(0, time - last) * QUICKEST;
         last = time;
         Weights to = Weights.QUIET;
-        if (now != null && flashes != null) {
+        if (now != null) {
+            List<SceneClock.Flash> flashes = new ArrayList<>();
+            for (ClientNuclear.Active a : known) if (a.felt.strength > 0) flashes.add(new SceneClock.Flash(a.felt.age, a.felt.wave, a.felt.roll, a.felt.strength));
             IncomingConfig.Client c = IncomingConfig.CLIENT;
             to = SceneClock.at(flashes, new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get()));
             if (!own || asleep || p.isSpectator() || p.isDeadOrDying()) to = to.bodiless();

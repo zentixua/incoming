@@ -44,8 +44,8 @@ public final class StyleHint {
         WAIT.reset();
         if (Replay.active() || !IncomingConfig.CLIENT.styleShown() || IncomingConfig.CLIENT.shownHints.get().contains(ID)) return;
         FirstUseHints.remember(ID);
-        // who chose life has made the choice
-        if (IncomingConfig.CLIENT.atmosphere.get() == Atmosphere.LIFE) return;
+        // it was not: who has no device of film on has made the choice
+        if (IncomingConfig.CLIENT.scene.stream().noneMatch(s -> Boolean.TRUE.equals(s.get()) || s.get() == Atmosphere.Length.LONG)) return;
         Component open = Component.translatable("incoming.style.open").withStyle(s -> s.withColor(ChatFormatting.WHITE)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + COMMAND))
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("incoming.style.open.about"))));

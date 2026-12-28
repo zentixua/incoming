@@ -51,7 +51,12 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
         delegate.correct(config);
         if (!before) return;
         for (StyledSetting<?> s : IncomingConfig.CLIENT.styled)
-            if (!s.set.getDefault().equals(config.get(s.set.getPath())) && !s.set.getDefault().toString().equals(String.valueOf(config.<Object>get(s.set.getPath())))) config.set(PRESET, Atmosphere.CUSTOM);
+            if (!same(s.set.getDefault(), config.get(s.set.getPath()))) config.set(PRESET, Atmosphere.CUSTOM);
+    }
+
+    /** The same value, as the file may write it: a whole number for a fraction, a name for a choice. */
+    private static boolean same(Object a, @Nullable Object b) {
+        return a instanceof Number x && b instanceof Number y ? x.doubleValue() == y.doubleValue() : a.toString().equals(String.valueOf(b));
     }
 
     /** The old value as a quality; {@code null} for none or one no build wrote (the spec's correction sets the default). */

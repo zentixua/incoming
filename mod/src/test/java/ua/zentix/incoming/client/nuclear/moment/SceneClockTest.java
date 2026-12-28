@@ -137,6 +137,14 @@ class SceneClockTest {
         assertTrue(midway.eyesShut() > soon.eyesShut() && midway.eyesShut() < first.eyesShut());
     }
 
+    /** One seen before a respawn has no wave for this body any more: it makes the next weaker and nothing else, alone nothing at all. */
+    @Test
+    void rememberedWithoutAWave() {
+        var old = new SceneClock.Flash(60.5, Double.NEGATIVE_INFINITY, roll(15), 1);
+        assertEquals(after(60, 1), SceneClock.at(List.of(old, new SceneClock.Flash(.5, 15, roll(15), 1)), CINEMA));
+        assertTrue(SceneClock.at(List.of(old), CINEMA) == Weights.QUIET);
+    }
+
     private static Weights after(double quiet, double strength) {
         return SceneClock.at(List.of(new SceneClock.Flash(.5 + quiet, 20, roll(15), strength), new SceneClock.Flash(.5, 15, roll(15), 1)), CINEMA);
     }

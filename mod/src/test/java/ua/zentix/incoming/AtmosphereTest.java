@@ -105,7 +105,7 @@ class AtmosphereTest {
     @Test
     void anOlderFileKeepsItsOwnValues() {
         String[][] cases = {{"", "CINEMA"}, {"flash = 1.0\ncamera_shake = 1.0\nnuke_tinnitus = true\n", "CINEMA"}, {"flash = 0.3\n", "CUSTOM"}, {"nuke_tinnitus = false\n", "CUSTOM"},
-                {"camera_shake = 0\n", "CUSTOM"}, {"atmosphere = \"LIFE\"\nflash = 0.3\n", "LIFE"}, {"flash = 7.0\n", "CINEMA"}, {"zoom = 6.0\n", "CINEMA"}};
+                {"camera_shake = 0\n", "CUSTOM"}, {"atmosphere = \"LIFE\"\nflash = 0.3\n", "LIFE"}, {"flash = 7.0\n", "CINEMA"}, {"zoom = 6.0\n", "CINEMA"}, {"flash = 1\n", "CINEMA"}};
         for (String[] c : cases) {
             CommentedConfig config = new com.electronwill.nightconfig.toml.TomlParser().parse(c[0]);
             new ClientConfigMigration(IncomingConfig.CLIENT_SPEC).correct(config);

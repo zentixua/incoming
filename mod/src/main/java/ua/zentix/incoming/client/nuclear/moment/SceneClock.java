@@ -38,7 +38,7 @@ public final class SceneClock {
      * One flash as this person has it.
      *
      * @param age      s since the flash
-     * @param wave     s from the flash to the front at this camera, the wave met included
+     * @param wave     s from the flash to the front at this camera, the wave met included; infinite: its scene is over for this body, and only what it taught counts
      * @param rollUp   s the ball takes to roll up, on the map's scale
      * @param strength 0..1, the strongest its light has met this eye
      */
@@ -54,7 +54,8 @@ public final class SceneClock {
     public static Weights at(List<Flash> flashes, Devices on) {
         double power = 0, eyes = 0, arm = 0, cut = 0, roar = 0, hush = 0, reveal = Double.NaN;
         for (Flash f : flashes) {
-            if (f.age < 0 || f.strength <= 0) continue;
+            // one without a wave to come (seen before a respawn) is only remembered
+            if (f.age < 0 || f.strength <= 0 || Double.isInfinite(f.wave)) continue;
             double wave = f.wave, expected = 0, joined = 0;
             for (Flash g : flashes) {
                 double gap = g.age - f.age; if (g == f) continue;

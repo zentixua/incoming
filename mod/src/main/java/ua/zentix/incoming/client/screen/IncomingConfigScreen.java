@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.screen;
 
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,7 +19,11 @@ import ua.zentix.incoming.ConfigMigration;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.StyledSetting;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -58,12 +61,18 @@ public final class IncomingConfigScreen extends OptionsSubScreen {
         private final boolean client;
         /** The preset's own button. */
         @Nullable
-        private AbstractWidget preset;
+        private CycleButton<Atmosphere> preset;
+        /** What the preset governs, and itself, as stored now and before each step that can be undone. */
+        private Map<ModConfigSpec.ConfigValue<?>, Object> state = Map.of();
+        private final Deque<Map<ModConfigSpec.ConfigValue<?>, Object>> states = new ArrayDeque<>();
+        /** An undo or a reset is at work. */
+        private boolean whole;
 
         Section(Screen parent, ModConfig config, ModConfigSpec spec, Component title) {
             super(new Context(config.getModId(), parent, config, spec, spec.getValues().entrySet(), spec.getSpec().entrySet().stream().collect(java.util.stream.Collectors.toMap(e -> e.getKey(), e -> e.getValue())),
                     List.of(), (c, k, e) -> hidden(config, k) ? null : e), title);
             client = config.getType() == ModConfig.Type.CLIENT;
+            if (client) state = state();
         }
 
         /** A switch whose effect is not in the game yet, and the preset while it has none. */
@@ -98,24 +107,75 @@ public final class IncomingConfigScreen extends OptionsSubScreen {
 
         @Override
         protected <T extends Enum<T>> Element createEnumValue(String key, ModConfigSpec.ValueSpec spec, Supplier<T> source, Consumer<T> target) {
-            Element made = super.createEnumValue(key, spec, now(key, source), target);
-            if (!client || !key.equals("atmosphere") || made == null) return made;
-            preset = made.getWidget(options);
-            return new Element(made.name(), made.tooltip(), preset);
+            if (!client || !key.equals("atmosphere")) return super.createEnumValue(key, spec, now(key, source), target);
+            // not the usual one: that keeps a value of its own, which would not know of a preset changed by a touch
+            var value = IncomingConfig.CLIENT.atmosphere;
+            preset = CycleButton.<Atmosphere>builder(a -> Component.literal(a.name())).withValues(Atmosphere.values()).displayOnlyValue().withInitialValue(value.get())
+                    .create(0, 0, Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT, getTranslationComponent(key), (b, to) -> {
+                        Consumer<Atmosphere> put = v -> {
+                            value.set(v);
+                            onChanged(key);
+                        };
+                        undoManager.add(put, to, put, value.get());
+                    });
+            preset.setTooltip(Tooltip.create(getTooltipComponent(key, null)));
+            return new Element(getTranslationComponent(key), getTooltipComponent(key, null), preset);
         }
 
         @Override
-        @SuppressWarnings("unchecked")
         protected void onChanged(String key) {
             super.onChanged(key);
-            if (!client) return;
+            if (!client || whole) return;
+            states.addLast(state);
             StyledSetting<?> s = part(key);
             if (s != null) {
-                IncomingConfig.CLIENT.customize(s, (v, to) -> ((ModConfigSpec.ConfigValue<Object>) v).set(to));
-                if (preset instanceof CycleButton<?> b) ((CycleButton<Atmosphere>) b).setValue(IncomingConfig.CLIENT.atmosphere.get());
+                IncomingConfig.CLIENT.customize(s, Section::write);
+                if (preset != null) preset.setValue(IncomingConfig.CLIENT.atmosphere.get());
             }
+            state = state();
             // the values of all it governs; not inside the click on a row of the list that is made anew
             if (key.equals("atmosphere")) minecraft.tell(this::rebuild);
+        }
+
+        // One touch changes the preset and all it governs, which the undo of the touched value knows nothing of: with each step goes the state before it.
+
+        private static Map<ModConfigSpec.ConfigValue<?>, Object> state() {
+            Map<ModConfigSpec.ConfigValue<?>, Object> out = new LinkedHashMap<>();
+            for (StyledSetting<?> s : IncomingConfig.CLIENT.styled) out.put(s.set, s.set.get());
+            out.put(IncomingConfig.CLIENT.atmosphere, IncomingConfig.CLIENT.atmosphere.get());
+            return out;
+        }
+
+        @SuppressWarnings("unchecked")
+        private static void write(ModConfigSpec.ConfigValue<?> v, Object to) { ((ModConfigSpec.ConfigValue<Object>) v).set(to); }
+
+        @Override
+        protected void createUndoButton() {
+            super.createUndoButton();
+            if (client) undoButton = whole(undoButton, () -> {
+                var before = states.pollLast();
+                if (before != null) before.forEach(Section::write);
+            });
+        }
+
+        @Override
+        protected void createResetButton() {
+            super.createResetButton();
+            if (client) resetButton = whole(resetButton, () -> states.addLast(state));
+        }
+
+        /** The button's press as one step, then {@code after} it. */
+        private Button whole(Button of, Runnable after) {
+            Button b = Button.builder(of.getMessage(), pressed -> {
+                whole = true;
+                of.onPress();
+                whole = false;
+                after.run();
+                state = state();
+                rebuild();
+            }).tooltip(of.getTooltip()).width(of.getWidth()).build();
+            b.active = of.active;
+            return b;
         }
     }
 }
