@@ -5,16 +5,22 @@
 """The digital fingerprint of a take: its look and motion in numbers over the whole picture and the whole clip, so that
 nothing out of place is missed. One command, whatever there is to compare with (when to take it: skill `look`):
 
+  uv run tools/fingerprint.py OUR --life S,S,... --ref CLIP --ref-at S --out DIR   first: the whole life side by side
   uv run tools/fingerprint.py OUR --window=A,B --out DIR                      the take by itself
   ... --ref CLIP --ref-at S                                                   against a reference
   ... --before CLIP [--before-at S]                                           against our take before the change
       [--at S] [--crop x0,y0,x1,y1] [--ref-crop ...] [--before-crop ...] [--empty S] [--fps 24] [--width 960]
       [--body x0,y0,x1,y1] [--ref-body ...] [--before-body ...]             the outline of the effect as well
+      [--ref-pace K]                                                         with --life: the reference runs K times slower than life
 
 A take is a video or a directory of PNG frames evenly apart (their seconds are those in the names, `_<second>s.png`). --at, --ref-at and --before-at are the second of the same event in each
 clip, --window the seconds about it. Crops (fractions of the frame) bring the takes to one framing; they are
 not for looking at the fault alone. The quick loop is a short window of the whole frame with --before.
 
+  life         life.jpg: the reference, the take before and ours at the same seconds of the event, one under another. With --body each
+               effect is cut out and brought to one height, its outline drawn (green), and the outlines laid over each other; printed: its width
+               at ten heights and its height in shares of its own at the last moment all clips have. Grey: the clip has no such second. "cut": the effect
+               leaves the picture or its box (widen it); with its top cut off the outline is left out. Look here before any number; without --window nothing else is done.
   numbers      light, colour, texture, edge, motion, change and flicker as means over the picture, for each take.
   by itself    faults that need no reference: flicker (light goes there and back between frames), jump (light changes in one
                frame), vanish (goes or appears on the spot), all with motion taken out (vanish: up to
@@ -114,19 +120,22 @@ class Clip:
         self.box = np.s_[round(y0 * h) : round(y1 * h), round(x0 * w) : round(x1 * w)]
         self.aspect = (x1 - x0) * w / ((y1 - y0) * h)
 
-    def read(self, start: float, end: float, size, room: float = 0.0) -> Take:
-        """Every frame shown in start..end seconds about the event, and in `room` seconds more on each side where there are."""
+    def read(self, start: float, end: float, size, room: float = 0.0, short: bool = False) -> Take:
+        """Every frame shown in start..end seconds about the event, and in `room` seconds more on each side where there are;
+        a clip that ends sooner is refused unless `short`."""
         a, b = self.at + start - self.start, self.at + end - self.start
         first = max(0, int(np.floor((a - room) * self.fps + 1e-3)))
         last = int(np.floor((b + room) * self.fps + 1e-3))
         frames = []
+        if last < 0:
+            raise SystemExit(f"{self.path} does not cover {a + self.start:.2f}..{b + self.start:.2f} s")
         if self.files is not None:
             source = (cv2.imread(str(f)) for f in self.files[first : last + 1])
         else:
             source = self._decode(first, last)
         for f in source:
             frames.append(cv2.resize(f[self.box], size, interpolation=cv2.INTER_AREA))
-        if a < -0.05 or first + len(frames) < b * self.fps - 1:
+        if not frames or not short and (a < -0.05 or first + len(frames) < b * self.fps - 1):
             raise SystemExit(f"{self.path} does not cover {a + self.start:.2f}..{b + self.start:.2f} s")
         return Take(frames, self.start + (first + np.arange(len(frames))) / self.fps)
 
@@ -363,6 +372,64 @@ def outlined(take: Take, masks: list[np.ndarray], picks: np.ndarray, times: np.n
     return cv2.hconcat(pics)
 
 
+def life(clips: dict[str, tuple[Clip, float]], moments: list[float], cut: bool, out: Path, pool) -> None:
+    """The whole life of the effect in each clip (with its pace) at the same moments, writes life.jpg."""
+    fps, side, colours = 6.0, 320, {"ours": (80, 255, 80), "ref": (80, 200, 255), "before": (255, 160, 80)}
+    about = np.arange(-3, 4) / fps if cut else np.zeros(1)
+    rows, outlines, told = {}, [np.full((side, side, 3), 30, np.uint8) for _ in moments], {}
+    for name, (clip, pace) in clips.items():
+        size = (side, round(side / clip.aspect))
+        take = clip.read(max(0.0, moments[0] + about[0]) * pace, (moments[-1] + about[-1]) * pace, size, short=True)
+        begin, end = (take.shown[0] - clip.at) / pace, (take.shown[-1] + 1 / clip.fps - clip.at) / pace
+        tiles, tall = [], {}
+        for k, t in enumerate(moments):
+            tile = np.full((side, side, 3), 60, np.uint8)
+            if not begin - 0.05 <= t <= end + 0.05:
+                tiles.append(caption(tile, f"{name} {t:g}: none"))
+                continue
+            near = clip.sample(take, np.clip(t + about, begin, end) * pace)
+            f = near.frames[len(about) // 2]
+            m = body(near, fps, pool)[len(about) // 2] if cut else np.ones(f.shape[:2], np.uint8)
+            ys, xs = np.nonzero(m)
+            if not len(ys):
+                tiles.append(caption(tile, f"{name} {t:g}: no body"))
+                continue
+            left, right, top, foot = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+            z = min((side - 40) / (foot - top), side / (right - left)) if cut else side / max(f.shape[:2])
+            move = np.float32([[z, 0, side / 2 - z * (left + right) / 2], [0, z, side - z * foot]])
+            tile = cv2.warpAffine(f, move, (side, side), borderValue=(60, 60, 60))
+            title = f"{name} {t:g}"
+            if cut:
+                line = cv2.findContours(cv2.warpAffine(m, move, (side, side), flags=cv2.INTER_NEAREST), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
+                cv2.drawContours(tile, line, -1, (0, 255, 0), 1)
+                edge = m.shape[1] // 20 + 1  # what `body` takes for background
+                off = top <= edge or left <= edge or right >= m.shape[1] - edge
+                title += ": cut" if off else ""
+                if top > edge:
+                    cv2.drawContours(outlines[k], line, -1, colours[name], 2 if name == "ours" else 1)
+                    tall[t] = foot - top, form([m])[0], " cut" if off else ""
+            tiles.append(caption(tile, title))
+        rows[name] = tiles
+        told[name] = tall
+    if cut:
+        rows["outlines"] = [caption(o, f"outlines {t:g}") for o, t in zip(outlines, moments)]
+        # growth is measured from one moment that every clip shows whole: clips end at different seconds
+        same = max(set.intersection(*(set(v) for v in told.values())), default=None)
+        print(f"life: height, % of its own at {same} s | height by width | width at each tenth of the height from the top, % of the widest")
+        for t in moments:
+            for name, tall in told.items():
+                if t in tall:
+                    h, w, off = tall[t]
+                    share = "   -" if same is None else f"{100 * h / tall[same][0]:4.0f}"
+                    print(f"{t:7.2f} s  {name:7} {share} | {np.exp(w[-1]):5.2f} |", "".join(f"{100 * v:5.0f}" for v in w[:-1]) + off)
+    sheet = []
+    for k in range(0, len(moments), 6):
+        for tiles in rows.values():
+            row = cv2.hconcat(tiles[k : k + 6])
+            sheet.append(cv2.copyMakeBorder(row, 0, 0, 0, side * min(6, len(moments)) - row.shape[1], cv2.BORDER_CONSTANT))
+    cv2.imwrite(str(out / "life.jpg"), cv2.vconcat(sheet))
+
+
 def compare_forms(clips: dict[str, Clip], span: tuple[float, float], out: Path, pool) -> dict[str, list[dict]]:
     """The outlines of ours and of every other take; prints them, writes form.jpg."""
     fps = 6.0
@@ -489,6 +556,13 @@ def window(text: str) -> tuple[float, float]:
     return a, b
 
 
+def seconds(text: str) -> list[float]:
+    out = sorted(float(v) for v in text.split(","))
+    if out[0] < 0:
+        raise argparse.ArgumentTypeError("seconds after the event expected")
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     whole = (0.0, 0.0, 1.0, 1.0)
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -502,7 +576,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument(f"--{name}-body", type=lambda t: fractions(t, 4))
     p.add_argument("--body", type=lambda t: fractions(t, 4))
     p.add_argument("--empty", type=float)
-    p.add_argument("--window", type=window, required=True)
+    p.add_argument("--life", type=seconds)
+    p.add_argument("--ref-pace", type=float, default=1.0)
+    p.add_argument("--window", type=window)
     p.add_argument("--fps", type=float, default=24.0)
     p.add_argument("--width", type=int, default=960)
     p.add_argument("--out", type=Path, required=True)
@@ -511,7 +587,11 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--ref needs --ref-at")
     if a.ref and bool(a.body) != bool(a.ref_body):
         p.error("--body and --ref-body go together")
-    if a.body and a.window[1] - a.window[0] < 0.5:
+    if not a.life and not a.window:
+        p.error("--life or --window expected")
+    if a.ref_pace != 1 and a.window:
+        p.error("--ref-pace is for --life alone: motion and flicker are not compared at another pace")
+    if a.body and a.window and a.window[1] - a.window[0] < 0.5:
         p.error("--body needs a window of at least 0.5 s")
 
     our = Clip(a.our, a.at, a.crop)
@@ -520,6 +600,17 @@ def main(argv: list[str] | None = None) -> int:
         against["ref"] = Clip(a.ref, a.ref_at, a.ref_crop or whole)
     if a.before:  # the same camera unless told otherwise
         against["before"] = Clip(a.before, a.at if a.before_at is None else a.before_at, a.before_crop or a.crop)
+    if a.life:
+        a.out.mkdir(parents=True, exist_ok=True)
+        clips = {}
+        for name, clip in against.items():
+            box = {"ref": a.ref_body, "before": a.before_body or a.body}[name] if a.body else None
+            clips[name] = (Clip(clip.path, clip.at, box) if box else clip, a.ref_pace if name == "ref" else 1.0)
+        clips["ours"] = (Clip(a.our, a.at, a.body or a.crop), 1.0)
+        with ThreadPoolExecutor() as pool:
+            life(clips, a.life, bool(a.body), a.out, pool)
+        if not a.window:
+            return 0
     aspect = next(iter(against.values()), our).aspect
     size = (a.width, round(a.width / aspect))
     for c in (our, *against.values()):
