@@ -22,7 +22,8 @@ paths:
 - **With the front, at any distance:** the law's blow comes .3 s before it (`WaveFalls.AHEAD`), as long as a wall needs to be seen moving. Under .2 s the dust covers near houses still whole;
   by a second far ones break by themselves long before the wave.
   Known gap: only what goes is covered by pieces. Blocks that are new in the ruins (felled trunks, `RuinPlanner.lay`) show at the swap, about .3 s before the front
-  near by, and by the code (not measured) with Voxy as soon as the first house of their square is due.
+  near by, and by the code (not measured) with Voxy as soon as the first changed chunk of their
+  held square is due; a far chunk not held (a sudden burst) goes to Voxy 2.5 to 10 s before (`FAR_LEAD`, `FAR_EARLY`).
 - **Hidden pieces are not drawn** (`Hides`): `hide.csh` makes squares of the farthest depth from the last frame, `piece.csh` drops what lies behind them or in thick smoke. Only while the depth
   of exactly the last frame is known (`SceneDepth.made`).
 - **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Clamped to the far plane they were all lost: Voxy pins its whole
