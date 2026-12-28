@@ -212,6 +212,12 @@ public final class SectionsAhead {
         bytes = made = shown = 0;
     }
 
+    /** The renderer ends: what its threads finish while they stop comes in after a drop, and nobody collects it any more. */
+    public void end(Runnable stopThreads) {
+        stopThreads.run();
+        drop();
+    }
+
     @Override
     public String toString() {
         return made + " sections built, " + shown + " shown";
