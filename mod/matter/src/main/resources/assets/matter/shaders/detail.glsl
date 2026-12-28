@@ -40,7 +40,7 @@ bool small(float cell) { return cell < 4.5; }
 vec4 weights(float tile, float up_, vec4 grow, float great, float cell, float foot, float least, inout float got) {
     float most = cell;
 #ifdef VAST
-    most = max(cell, full);
+    most = clamp(full, cell, 2. * cell);         // no wider: a lump of 128 m in a layer of dust forty deep was a black pit hundreds of metres long with a level edge
 #endif
     vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * most || l.x < foot) return vec4(0);
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / most) * smoothstep(vec4(1.), vec4(2.6), l / foot);
