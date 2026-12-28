@@ -45,7 +45,7 @@ final class FrightVoices {
     /** Shares of mobs that gasp, that call out twice on the run, and that call out at the wave. */
     private static final double GASP = 0.5, TWICE = 0.5, WAVE = 0.35;
     /** One who hides murmurs about every so many ticks. */
-    private static final int MURMUR = 260;
+    private static final int MURMUR = 500;
     private static final double MURMUR_HEARD = 14;
 
     private enum Say { GASP, CRY, MURMUR }

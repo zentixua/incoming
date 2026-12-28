@@ -173,7 +173,7 @@ public final class FrightGoal extends Goal {
         if (d == null) return;
         ServerLevel level = (ServerLevel) mob.level();
         long now = level.getGameTime();
-        holdBrain(level);
+        holdBrain();
         switch (beat) {
             case COVER -> cover(level, d, now);
             case RUN -> run(level, now);
@@ -333,10 +333,18 @@ public final class FrightGoal extends Goal {
         if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.REGISTERED)) b.eraseMemory(MemoryModuleType.PATH);
     }
 
-    private void holdBrain(ServerLevel level) {
+    private void holdBrain() {
         Brain<?> b = mob.getBrain();
         if (b.checkMemory(MemoryModuleType.WALK_TARGET, MemoryStatus.REGISTERED)) b.eraseMemory(MemoryModuleType.WALK_TARGET);
-        if (!(mob instanceof Villager v)) return;
+        if (mob instanceof Villager v) quiet(v, beat == Beat.COVER);
+    }
+
+    /**
+     * A frightened villager has nothing else in mind: work, sleep and a chat with a neighbour wait. To be said again at least every second.
+     *
+     * @param begin the fright has just begun
+     */
+    public static void quiet(Villager v, boolean begin) {
         Brain<Villager> brain = v.getBrain();
         if (!brain.isActive(ModActivities.TAKE_COVER.get())) {
             brain.setActiveActivityIfPossible(ModActivities.TAKE_COVER.get());
@@ -347,7 +355,7 @@ public final class FrightGoal extends Goal {
             }
         }
         // vanilla's own word for "a golem is near": the burnt and the thrown do not call one against a detonation
-        if ((level.getGameTime() + v.getId()) % 100 == 0 || beat == Beat.COVER) GolemSensor.golemDetected(v);
+        if (begin || (v.level().getGameTime() + v.getId()) % 100 < 2) GolemSensor.golemDetected(v);
     }
 
     /** Where it turns from the ball: aside, on the side it already faces; one that stands with its back to the ball stays so. */
@@ -391,6 +399,11 @@ public final class FrightGoal extends Goal {
     @Override
     public void stop() {
         if (d != null) end();
-        if (mob instanceof Villager v) v.getBrain().updateActivityFromSchedule(v.level().getDayTime(), v.level().getGameTime());
+        if (mob instanceof Villager v) calm(v);
+    }
+
+    /** Back to what the hour of the day says. */
+    public static void calm(Villager v) {
+        v.getBrain().updateActivityFromSchedule(v.level().getDayTime(), v.level().getGameTime());
     }
 }

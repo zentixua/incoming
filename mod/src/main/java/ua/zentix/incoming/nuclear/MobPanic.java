@@ -20,11 +20,13 @@ import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.ai.util.GoalUtils;
 import net.minecraft.world.entity.ai.util.LandRandomPos;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.nuclear.fright.FrightGoal;
 import ua.zentix.incoming.nuclear.fright.Frights;
 
 import java.util.EnumSet;
@@ -185,6 +187,8 @@ public final class MobPanic {
 
         @Override
         public void tick() {
+            // else two of them stop to chat under the cloud: vanilla gives them other places to go
+            if (mob instanceof Villager v) FrightGoal.quiet(v, false);
             // goal ticks every other tick: count by twos
             repath -= 2;
             sincePath += 2;
@@ -201,6 +205,7 @@ public final class MobPanic {
             } else {
                 mob.getNavigation().stop();
             }
+            if (mob instanceof Villager v) FrightGoal.calm(v);
             walking = null;
             from = null;
         }
