@@ -2,7 +2,8 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/claim/**"
   - "mod/src/main/java/ua/zentix/incoming/api/ClaimQuery.java"
-  - "mod/src/devtest/java/ua/zentix/incoming/gametest/{ClaimGameTests,FtbChunksGameTests}.java"
+  - "mod/effects/src/base/java/ua/zentix/base/inside/{Claims,ClaimQuestion,Hush}.java"
+  - "mod/src/devtest/java/ua/zentix/incoming/gametest/{ClaimGameTests,ClaimModsGameTests,FtbChunksGameTests}.java"
 ---
 
 # Claim protection (`claim/`)
@@ -14,6 +15,11 @@ paths:
   any other `Detonate` filter is asked too. FTB Chunks decides by the claim's `allow_explosions` alone, never
   by who: its own players and fake players are refused like strangers. So only what an explosion does is asked: a player's hit on a wreck is not
   (a claim mod cancels a stranger's `AttackEntityEvent`). No custom event, no OPAC `onPosAffectedByAnotherPos`.
+- Every question goes out by `ClaimAsk.ask` alone, says `KEEP` and has no radius. Of ten claim mods read none spares `KEEP`
+  (Open Parties and Claims spares only `TRIGGER_BLOCK`); mods that throw or drop blocks leave it alone. For those that
+  look at neither (Shrapnel Explosions) `Hush` keeps out of the world whatever a listener does while it is asked: entities, sounds, explosions, block changes.
+  Out of its reach: packets of a mod's own, work put off to a later tick. Do not move the centre of a strike's question away from the strike: a shield mod
+  finds its shields round it.
 - `Claims.offer` batches by `BATCH` (OPAC removes via the iterator, n² for a fully protected batch); positions in
   unready chunks are refused unasked.
 - `StrikeClaims`: the real charge keeps its own `Start` veto (follow-ups run only if `happened()`); its real `Detonate` list is diffed and a chunk with any removed position is denied to every later
@@ -42,8 +48,8 @@ paths:
   Generators reads fluid within 2 blocks, no load check, and removes fuel there as if exploded). Nuclear queries centre
   in the asked chunk's middle, in air (`NuclearClaims.query`); `ClaimQuery.at` moves others into their first ready
   chunk (GameTest `claim_review_centre`).
-- Ask a portion at once (`Writes`, `BlockGate.filter`): each event runs every listener. Fireball cells ask one position
-  at a time, bounded by their unit.
+- Ask a portion at once (`Writes`, `BlockGate.filter`): each event runs every listener. A library's writer keeps what it was allowed for the same tick
+  and no longer: a claim made in flight holds from the next tick on.
 - Denied chunks are still planned in the background and dropped at `ScarQueue.claimed`: bounded waste.
 - Our own `Detonate` listeners must skip `OwnExplosions.question` (`Blackouts.onExplosion`).
 - A LOD copy of a disk-only chunk cannot be asked: it shows ruins unless already denied; the world write asks on load.
@@ -53,4 +59,10 @@ paths:
   `./gradlew runGameTestServer -PwithFtbChunks '-PgametestOnly=ftb_.*'`. `-PwithFtbChunks` puts it beside the mod in `runServer` too
   (real flights, restarts, far ruins: orders by `/incoming`, claims by `/ftbchunks admin claim_as <server team> 0 <x> <z> <dimension>`, then compare
   region files; player teams have no claims to give until a player was online).
-- A nuclear question has no source: with `protect_unknown_explosions` off FTB Chunks lets the nuke into claims, conventional strikes not.
+- `ClaimModsGameTests` (`claimmods_*`): missile, fire, nuke and TNT beside a claim mod or a mod that answers explosions, and how often each was asked
+  (`CLAIMMODS` in the log): `-PworldMods -PgametestBeside=opac` (or `shrapnel`, `explosionoverhaul`, `tntlogic`; `-PwithFtbChunks`), each run in a
+  `-PgametestDir=run/<name>` of its own.
+- A nuclear question names a stand-in of the ICBM, given by `ClaimQuery` itself so that whoever asks for the detonation asks alike: FTB Chunks with
+  `protect_unknown_explosions` off lets through what has no source.
+- "Explosion Overhaul: A new level of destruction" (0.x, the id `explosionoverhaul` it shares with another mod) empties the list of every explosion: all
+  reads as protected, fires and the nuke change nothing beside it.

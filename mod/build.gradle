@@ -47,6 +47,11 @@ ext.otherMods = [
     ftbteams: 'dev.ftb.mods:ftb-teams-neoforge:2101.1.12',
     ftblibrary: 'dev.ftb.mods:ftb-library-neoforge:2101.1.41',
     architectury: 'dev.architectury:architectury-neoforge:13.0.11',
+    opac: 'open-parties-and-claims:ZekDWLzZ', // 0.34.1
+    // mods that answer an explosion with effects of their own (gametest/ClaimModsGameTests)
+    shrapnel: 'shrapnelexplosions:GHFUAiMc', // 2.0.7.3
+    explosionoverhaul: 'explosionoverhaul:27aJY7WN', // 2.1.0
+    tntlogic: 'tnt-logic-realistic-explosion-physics:N2umflX9', // 2.0.2
 ]
 
 // The libraries (settings.gradle, docs/design/modules.md): Incoming uses them, never the other way
@@ -159,7 +164,9 @@ def sandboxProjects = sandboxModNames.findAll { it != 'incoming' }.collect {
 }
 def scenarioDir = project.findProperty('scenarioDir') ?: (sandbox ? 'run/sandbox' : 'run/scenario')
 // -PwithFtbChunks: FTB Chunks beside the mod in the GameTests (gametest/FtbChunksGameTests) and in runServer
-def claimMods = project.hasProperty('withFtbChunks') ? ['ftbchunks', 'ftbteams', 'ftblibrary', 'architectury'] : []
+// -PgametestBeside=opac,shrapnel: names of otherMods beside the mod in the GameTests (gametest/ClaimModsGameTests)
+def claimMods = (project.hasProperty('withFtbChunks') ? ['ftbchunks', 'ftbteams', 'ftblibrary', 'architectury'] : []) +
+        ((project.findProperty('gametestBeside') ?: '') as String).split(',').findAll { it }
 def runMods = { String run ->
     if (run == 'server') return withMods + claimMods + ['spark']
     if (run in ['gametest', 'scenario-sweep', 'scenario-record'])
@@ -277,7 +284,8 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             if (project.hasProperty('withLss')) systemProperty 'lss.test.integratedServer', 'true'
-            gameDirectory = project.file('run/gametest')
+            // -PgametestDir=run/<name>: a folder of its own, for runs beside different mods at the same time
+            gameDirectory = project.file(project.findProperty('gametestDir') ?: 'run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             programArguments.addAll '--mixin.config', 'incoming-gametest.mixins.json'
             // only batches matching a regular expression, manualOnly tests too: -PgametestOnly='nuke_scorch|nuke_fresh' (devtest GameTestSelection)
