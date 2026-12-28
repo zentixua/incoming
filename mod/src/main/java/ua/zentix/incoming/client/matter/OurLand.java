@@ -17,6 +17,7 @@ import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.matter.blocks.Land;
 import ua.zentix.matter.source.Dust;
+import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.warhead.GroundMaterial;
 import ua.zentix.base.api.DustTop;
@@ -32,11 +33,32 @@ public class OurLand implements Land {
 
     /** Under a canopy the forest floor. */
     @Override
-    public double far(int x, int z) {
+    public double far(int x, int z) { return SceneDepth.landBeyond() ? floor(x, z) : low(OurLand::floor, x, z); }
+
+    private static double floor(int x, int z) {
         double floor = TerrainTiles.dustGround(x, z);
         if (!Double.isNaN(floor)) return floor;
         OptionalInt top = TerrainTiles.height(x, z);
         return top.isPresent() ? top.getAsInt() : Double.NaN;
+    }
+
+    /** What stands on the land is looked for so far round, m, and may rise over it by so many m: a tower is some 50 m wide, dust stands 20 m and more over it (est.). */
+    private static final int ROUND_TOWER = 24, RISES = 6;
+
+    /**
+     * The ground beyond the chunks where no other mod draws it: without what stands on it. Dust flowed round a tower the game does not show, and the sky
+     * shone through the brown wall by its outline.
+     */
+    static double low(java.util.function.ToDoubleBiFunction<Integer, Integer> floor, int x, int z) {
+        double own = floor.applyAsDouble(x, z);
+        if (Double.isNaN(own)) return own;
+        double[] round = new double[8];
+        for (int i = 0; i < 8; i++) {
+            double h = floor.applyAsDouble(x + (int) Math.round(ROUND_TOWER * Math.cos(i * Math.PI / 4)), z + (int) Math.round(ROUND_TOWER * Math.sin(i * Math.PI / 4)));
+            round[i] = Double.isNaN(h) ? own : h;
+        }
+        java.util.Arrays.sort(round);
+        return Math.min(own, round[2] + RISES);
     }
 
     @Override public Dust farKind(int x, int z) { return far(TerrainTiles::color, x, z).dust; }

@@ -65,6 +65,8 @@ public final class SceneDepth {
     private static int layerFbo = -1, layerDraw = -1, layerRead = -1;
     /** This frame looks through see-through surfaces. */
     private static boolean see, lodDrawn;
+    /** As {@link #lodDrawn}, of the last frame of the player's own eyes: a lens or a map drawn after it tells nothing of the far land. */
+    private static boolean landDrawn;
     /** 1×1 stand-in for {@code FxGlass} with nothing to read (a sampler on the frame being drawn is a feedback loop, on 0 incomplete). */
     private static int idle = -1;
     /** The other texture holds the frame before this one: the last two updates both succeeded at this size. */
@@ -132,6 +134,7 @@ public final class SceneDepth {
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         boolean lod = primary && LodDepth.current(LOD);
         lodDrawn = lod;
+        if (primary) landDrawn = lod;
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
         RenderSystem.viewport(0, 0, width, height);
         int flames = OwnLight.after(w, h);
@@ -353,6 +356,11 @@ public final class SceneDepth {
     /** Whether this frame's scene depth holds an LOD mod's far ground ({@link LodDepth}). */
     public static boolean lod() {
         return lodDrawn;
+    }
+
+    /** Whether another mod draws the land beyond the render distance. */
+    public static boolean landBeyond() {
+        return landDrawn;
     }
 
     /** This frame's see-through surfaces ({@link #glass}, the distance texture's second channel) are filled. */

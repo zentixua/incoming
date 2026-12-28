@@ -103,14 +103,17 @@ const float VEIL_MODE = 25.0 / 127.0;
 // its source. Sky light on screen is not multiplied in here: the night is already in eye adaptation (Sight.exposure); a
 // second time it dimmed
 // fire on smoke and particles at night 3 times
-vec3 balls(vec3 p) {
+// tau: the depth of a wide trail's matter (as wide as ribbonBillow, fx.fsh), 0 for all else. What the eye sees of thick smoke is its near side: a ball behind it lights the far one, and an ICBM's
+// trail before the fire of its own strike shone pink all over.
+vec3 balls(vec3 p, float tau) {
     vec3 sum = vec3(0.0);
     for (int i = 0; i < 4; i++) {
         float r = FxBalls[i].w;
         if (r <= 0.0) continue;
         vec3 v = FxBalls[i].xyz - p;
         float d2 = max(dot(v, v), r * r), reach = BALL_REACH * r * BALL_REACH * r;
-        vec3 add = FxBallLight[i].rgb * (r * r / d2) * (1.0 - smoothstep(0.25 * reach, reach, d2));
+        float near = 1.0 - 0.45 * (1.0 - exp(-0.5 * tau)) * (1.0 + dot(normalize(v), normalize(p)));
+        vec3 add = near * FxBallLight[i].rgb * (r * r / d2) * (1.0 - smoothstep(0.25 * reach, reach, d2));
         sum += add / (1.0 + dot(add, LUMA) / max(FxBallLight[i].w, 1e-4));
     }
     return sum;
@@ -158,7 +161,7 @@ void main() {
         light.rgb *= mix(vec3(1.0), FxSkyFix, float(lightmap.y) / 240.0);
         // Add fireball light to the lightmap relative to open-sky light on screen, capped at daylight brightness.
         // The screen cannot show more; self-lit material (FULL_BRIGHT) does not receive it.
-        vec3 add = balls(Position / unfold);
+        vec3 add = balls(Position / unfold, ribbon && Emit > 0.5 ? RIBBON_TAU_MIN * exp((Emit - 1.0) * RIBBON_TAU_STEP) * smoothstep(16.0, 48.0, 4.0 * pow(64.0, Normal.z)) : 0.0);
         add += firelight(Sampler7, PallFireAt0, PallFire0, Position / unfold) + firelight(Sampler8, PallFireAt1, PallFire1, Position / unfold);
         light.rgb += add / max(1.0, dot(add, LUMA));
     }

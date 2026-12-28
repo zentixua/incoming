@@ -325,6 +325,26 @@ float ribbonAlpha(vec2 uv, float scale, vec3 look, float tau, float edge, vec2 p
     return 1.0 - exp(-tau * profile * mix(1.0, clump, detail));
 }
 
+// The billows on a wide trail, about −2.5…2.5 with a mean of 0. ribbonAlpha's lumps are as wide as the trail: an ICBM's minute-old column, 80 m
+// across and 200 m off, had no pattern at all. Lengths from 32 m halving, each while it resolves; nothing on a narrow trail.
+const vec2 RIBBON_WIDE = vec2(16.0, 48.0);     // m of a trail's width over which they come in
+float ribbonBillow(vec2 uv, float scale, vec3 look, float edge, vec2 px) {
+    float width = RIBBON_LENGTH * pow(RIBBON_STEP, scale * (RIBBON_LEVELS - 1.0)), wide = smoothstep(RIBBON_WIDE.x, RIBBON_WIDE.y, width);
+    if (wide <= 0.0) return 0.0;
+    float metres = width * RIBBON_ACROSS, foot = max(px.x, px.y * metres), n = 0.0, weight = 1.0, span = 32.0, t = look.y * RIBBON_BOIL * 0.5 + look.z * 7.1;
+    vec2 at = vec2(uv.x * edge * metres, uv.y);
+    for (int i = 0; i < 6; i++) {
+        float seen = ribbonOctave(foot / span);
+        if (seen <= 0.0) break;
+        at = ribbonTurn(at);
+        n += weight * seen * (4.0 * ribbonValue(vec3(at / span + 7.7 * float(i), t + 13.0 * float(i))) - 2.0);
+        weight *= 0.62;
+        span *= 0.5;
+        t *= 1.6;
+    }
+    return n * wide;
+}
+
 // The clump factor half a noise cell toward the direct light (RibbonNoise.sunLump, the same numbers): sun — the light's direction in
 // the strip's plane, along its across vector and along the trail; the first octave only, fading as ribbonAlpha's clumps do. Its
 // share of the depth the light crosses (ribbonSun's lump) lights a lump's sunward flank and shades its far side.
@@ -489,6 +509,12 @@ void main() {
             vec2 lump = ribbonSunLump(texCoord0, opacity, ribbonLook, ribbonEdge, vec2(ribbonSunAcross.x, ribbonSunAcross.z), px);
             vec2 side = f > 1e-4 ? ribbonSunAcross.xy / f : vec2(1.0, 0.0);
             lit = 1.0 - sunW + sunW * ribbonSun(texCoord0.x * ribbonEdge, ribbonTau, side.x, side.y, min(f, 1.0), fog, lump.x, lump.y);
+        }
+        // presentation: a hollow holds less matter and lies in its billows' shade, whatever lights them
+        float billow = ribbonBillow(texCoord0, opacity, ribbonLook, ribbonEdge, vec2(fwidth(texCoord0.y), fwidth(texCoord0.x) * ribbonEdge));
+        if (billow != 0.0) {
+            alpha = 1.0 - pow(max(1.0 - alpha, 1e-6), exp(0.45 * billow - 0.08));
+            lit *= clamp(1.0 + 0.17 * billow, 0.45, 1.5);
         }
         tex = vec4(vec3(alpha * lit), alpha);
     } else if (nearest > 0.68) {
