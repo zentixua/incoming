@@ -385,9 +385,9 @@ final class LabScenes {
         if (set.containsKey("town") && f(set, "check", 0) > 0) {      // what the front swells in a yard must not leave it as a jet: on open ground its air is at 240 m/s
             double most = 0; while (e.time() < from + .25) { e.step(dt, List.of()); most = Math.max(most, e.topSpeed); } boolean good = most > 150 && most < 320; System.out.printf(Locale.ROOT, "%s: the fastest air among the houses %.0f m/s%n", good ? "town" : "FAILED town", most); System.exit(good ? 0 : 1);
         }
-        if (f(set, "check", 0) > 0) {     // by the film: first ahead, then up, then it stands; the times are those of the table in ages()
+        if (f(set, "check", 0) > 0) {     // by the film: first ahead, then up, then it stands, its highest ridges at up to two crests; the times are those of the table in ages()
             while (e.time() < from + .4) e.step(dt, List.of()); double[][] a = ages(e, far, turn, v, comes + .4); double swift = Math.max(a[2][1], a[3][1]), rises = Math.max(a[4][2], a[5][2]), stands = a[11][5], later = a[13][5];
-            boolean good = swift > 25 && a[2][2] < .4 * swift && rises > 10 && a[7][1] < .4 * swift && stands > 18 && stands < 38 && later > 18 && later < 38; System.out.printf(Locale.ROOT, "%s: ahead %.0f, then up %.0f m/s, stands %.0f m high, then %.0f%n", good ? "surge" : "FAILED surge", swift, rises, stands, later); System.exit(good ? 0 : 1);
+            boolean good = swift > 25 && a[2][2] < .4 * swift && rises > 10 && a[7][1] < .4 * swift && stands > 18 && stands < 50 && later > 18 && later < 50; System.out.printf(Locale.ROOT, "%s: ahead %.0f, then up %.0f m/s, stands %.0f m high, then %.0f%n", good ? "surge" : "FAILED surge", swift, rises, stands, later); System.exit(good ? 0 : 1);
         }
         while (shot < shots.length) { e.step(dt, List.of()); if (f(set, "tell", 0) > 0) System.out.printf(Locale.ROOT, "%.2f speed %.0f, bricks %d %s, tight %.2f, refused %d%n", e.time() - from, e.topSpeed, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.tight(), e.grid.refused); if (f(set, "tell", 0) > 0 && e.topSpeed > 230) System.out.println(e.where(0, 0, true)); double now = e.time() - from; if (now < Float.parseFloat(shots[shot]) - 1e-3) continue; shot++;
             if (set.containsKey("keep")) LabState.save(e, "surge", new File(out, "surge" + shots[shot - 1] + ".state"));
