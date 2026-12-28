@@ -24,6 +24,7 @@ import java.util.Set;
  */
 @SandboxPart.Here
 public final class FrightPart implements SandboxPart {
+    private static final ua.zentix.incoming.IncomingConfig.Server SERVER = ua.zentix.incoming.IncomingConfig.SERVER;
     private static final int STREETS = 16, LEAD = 60;
     private static final String[] KINDS = {"wandering_trader", "witch", "villager", "piglin{IsImmuneToZombification:1b}", "vindicator", "cow", "zombie{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}"};
 
@@ -32,6 +33,7 @@ public final class FrightPart implements SandboxPart {
     private String burst;
     private int at;
     private boolean free, fast;
+    private volatile ua.zentix.incoming.IncomingConfig.ScalePreset scale;
 
     /** Every voice of the scene to the log: whose, when, how far. */
     private void listen(Sandbox box) {
@@ -103,12 +105,16 @@ public final class FrightPart implements SandboxPart {
                 if (free) Sandbox.console(s, "execute as @e[tag=fright] run data merge entity @s {NoAI:0b}");
                 if (fast) Sandbox.console(s, "attribute @e[tag=fright,limit=1] minecraft:generic.movement_speed base set 0.5");
                 // the wave of a player's world: the sandbox's own is that of real life, too early for the scene
-                var server = ua.zentix.incoming.IncomingConfig.SERVER;
-                var scale = server.scalePreset.get();
-                server.scalePreset.set(ua.zentix.incoming.IncomingConfig.ScalePreset.GAME);
+                scale = SERVER.scalePreset.get();
+                SERVER.scalePreset.set(ua.zentix.incoming.IncomingConfig.ScalePreset.GAME);
                 Sandbox.console(s, order);
-                server.scalePreset.set(scale);
             });
+        }
+        // the burst takes the scale with it when it comes, a few ticks after the order
+        if (scale != null && box.age(0) > 1) {
+            var was = scale;
+            scale = null;
+            box.onServer(s -> SERVER.scalePreset.set(was));
         }
         if (Double.isNaN(box.age(0)) || box.tick() % 40 != 0) return;
         Vec3 at = box.site();
