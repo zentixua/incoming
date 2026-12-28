@@ -77,8 +77,7 @@ void main() {
     float pixel = 2.0 * z * length(top.xyz / top.w - mid.xyz / mid.w) / (dot(mid.xyz / mid.w, PallForward) * 0.5 * float(size.y));
     // on the face as it runs, or anywhere this near (grass, leaves)
     float near = 0.05 + pixel + 1e-3 * z;
-    vec4 sum = vec4(0.0);
-    float weight = 0.0;
+    vec4 sum = vec4(0.0), weight = vec4(0.0);
     for (int y = -2; y < 3; y++) {
         for (int x = -2; x < 3; x++) {
             ivec2 at = clamp(cell + ivec2(x, y), ivec2(0), last);
@@ -86,15 +85,15 @@ void main() {
             // the outer ring by a half (a corner by a quarter): each of the sixteen places counts once, and no side more than the other
             if (abs(x) == 2) w *= 0.5;
             if (abs(y) == 2) w *= 0.5;
-            sum += w * texelFetch(Sampler2, at, 0);
-            weight += w;
+            vec4 kept = texelFetch(Sampler2, at, 0), asked = w * shadeAsked(kept);
+            sum += asked * kept;
+            weight += asked;
         }
     }
-    vec4 seen = texelFetch(Sampler2, cell, 0);
-    if (weight > 0.0) seen = sum / weight;
+    vec4 own = texelFetch(Sampler2, cell, 0), asked = shadeAsked(own), seen = shadeSeen(mix(own, sum / max(weight, vec4(1e-6)), step(vec4(1e-6), weight)));
     if (BallBodies.x > 0.5) {
         vec3 p = sceneAt(Sampler1, InvViewProj, PallForward, cell * 2, size);
         for (int i = 0; i < 4; i++) if (PallBalls[i].w > 0.0 && seen[i] > 0.0) seen[i] *= body(p, PallBalls[i], pixel);
     }
-    fragColor = seen;
+    fragColor = shadeKept(seen) * asked;
 }

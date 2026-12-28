@@ -91,6 +91,20 @@ float relit(float world, float kept, float open, float added) {
     return lin * pallLinear(kept) + min(lin / max(pallLinear(open), 1e-4), 1.0) * added;
 }
 
+// How much of each ball a point sees, as it stands in the half pictures of shadows (fx_nuke_shadow, fx_nuke_soft; 8 bits): 0 is no answer, a face turned away from the whole ball, of
+// which no ray was asked. Filters pass over it: as all seen it drew bright lines along the edges of a sealed room, as nothing seen it would darken the lit side of every edge
+vec4 shadeKept(vec4 seen) {
+    return (1.0 + 254.0 * seen) / 255.0;
+}
+
+vec4 shadeAsked(vec4 kept) {
+    return step(vec4(0.002), kept);
+}
+
+vec4 shadeSeen(vec4 kept) {
+    return max((kept * 255.0 - 1.0) / 254.0, 0.0);
+}
+
 // Place of the see-through surface before the world at this pixel (from the eye; green of the distance map) when it lies level and is seen from above: water, ice, a glass
 // roof. w 1: there is such a surface. Light comes to what lies under it through it, not along the ground
 vec4 sceneLevel(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec2 size) {

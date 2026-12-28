@@ -52,7 +52,7 @@ void main() {
         float d = length(b.xyz - p);
         // in the ball: nothing stands between
         if (d < 1.2 * b.w) continue;
-        // turned away: it sees none of it. As if it saw all of it, its neighbours on an edge took that from it: bright lines along the edges of a sealed room
+        // turned away: no beam to hold back, no answer
         if (!eye && dot(n, b.xyz - p) < -b.w) {
             seen[i] = 0.0;
             continue;
@@ -64,6 +64,8 @@ void main() {
             sum += ballRay(p, q / far, far - b.w, fract(0.618034 * float(turn + 16 * k) + 0.5));
         }
         seen[i] = sum / float(rays);
+        // what the eye sees is read as it is
+        if (!eye) seen[i] = shadeKept(vec4(seen[i])).x;
     }
     fragColor = seen;
 }

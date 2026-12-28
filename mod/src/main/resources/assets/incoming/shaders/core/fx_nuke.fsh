@@ -54,17 +54,18 @@ vec4 ballShades(ivec2 full, ivec2 size, vec3 p, vec3 n) {
     if (BallShade.x < 0.5) return vec4(1.0);
     vec2 at = vec2(full) * 0.5, part = fract(at);
     ivec2 low = ivec2(floor(at)), last = textureSize(Sampler5, 0) - 1;
-    vec4 sum = vec4(0.0);
-    float weight = 0.0, fine = 0.05 + 2e-3 * length(p);
+    vec4 sum = vec4(0.0), weight = vec4(0.0);
+    float fine = 0.05 + 2e-3 * length(p);
     for (int i = 0; i < 4; i++) {
         ivec2 o = ivec2(i & 1, i >> 1), t = min(low + o, last);
         vec2 side = abs(1.0 - vec2(o) - part);
         vec3 q = sceneAt(Sampler1, InvViewProj, PallForward, t * 2, size) - p;
         float w = (side.x * side.y + 1e-3) * (1e-4 + clamp(2.0 - min(abs(dot(q, n)), 0.3 * length(q)) / fine, 0.0, 1.0));
-        sum += w * texelFetch(Sampler5, t, 0);
-        weight += w;
+        vec4 kept = texelFetch(Sampler5, t, 0), asked = w * shadeAsked(kept);
+        sum += asked * kept;
+        weight += asked;
     }
-    return sum / weight;
+    return shadeSeen(sum / max(weight, vec4(1e-9)));
 }
 
 // What the eye itself sees of the balls: for the hand and the veil in the eye. The coarsest level of a small picture, the mean of all its rays
