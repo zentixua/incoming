@@ -65,12 +65,10 @@ vec4 ballShades(ivec2 full, ivec2 size, vec3 p, vec3 n) {
     return sum / weight;
 }
 
-// What the eye sees of the balls: for the hand
+// What the eye itself sees of the balls: for the hand and the veil in the eye. The coarsest level of a small picture, the mean of all its rays
 vec4 ballEye() {
     if (BallShade.x < 0.5) return vec4(1.0);
-    vec4 sum = vec4(0.0);
-    for (int i = 0; i < 16; i++) sum += texelFetch(Sampler6, ivec2(i & 3, i >> 2), 0);
-    return sum / 16.0;
+    return texelFetch(Sampler6, ivec2(0), 2);
 }
 
 // Burning-city surface flame at eye-relative p, dist to it, pixel width there (blocks): where burning, noise patches (houses, yards) at map-cell
@@ -133,8 +131,10 @@ vec3 flashAmber(vec3 dir) {
 // it, Plumbbob Priscilla 1.4–1.75, and at most half the ball, Trinity 0.15–0.33).
 const float FLASH_VEIL = 0.35;
 const float FLASH_VEIL_PEAK = 0.3;
+// A ball behind a hill, a house or the roof of a shelter sends the eye nothing
 vec3 flashVeil(vec3 dir, float behind) {
     vec3 veil = vec3(0.0);
+    vec4 sees = mix(vec4(flashOpening(nukeOpen(vec3(0.0)))), ballEye(), BallShade.x * BallShade.y);
     for (int i = 0; i < 4; i++) {
         vec4 b = PallBalls[i];
         if (b.w <= 0.0) continue;
@@ -147,7 +147,7 @@ vec3 flashVeil(vec3 dir, float behind) {
         // engine's own fire in the ball takes none: a veil on the rim round it made two flat discs of the ball
         float disc = degrees(atan(b.w / d));
         float k = FLASH_VEIL * 31.4 / (th * th) * min(1.0, 30.0 / th) * max(min(behind * 3.0, 1.0), smoothstep(disc * 1.15, disc * 1.3, theta));
-        veil += PallBallLight[i].rgb * (b.w * b.w / max(d2, b.w * b.w)) * k;
+        veil += PallBallLight[i].rgb * (sees[i] * b.w * b.w / max(d2, b.w * b.w)) * k;
     }
     return min(veil, vec3(FLASH_VEIL_PEAK));
 }

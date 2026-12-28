@@ -271,6 +271,7 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   light on the world is held as long as the fire is seen (`FlashLight.world`: whole to about a third of the roll-up, gone at three quarters, only ever
   falling); by day the frame follows what lies far over white (`NukeLight.BLINDING`), or the shade itself was white for the first two seconds.
 - **The hand:** vanilla draws it after the layer; `ItemInHandMixin` lights it there by its own depth, with what the eye sees of the ball.
+- **The eye's veil** (4.3) comes only from the part of a ball the eye sees: it shone through the roof of a shelter.
 - **Without shadows** (the setting off, a program that failed) the light itself is the same, and the
   open sky at a place says how much of it gets there; so it is too until the land and blocks round the eye are read.
 - **The scorch** (`FlashMarks`) is computed on the server by its own rays from the burst point; the live shadow is of the whole, rising ball and softer.

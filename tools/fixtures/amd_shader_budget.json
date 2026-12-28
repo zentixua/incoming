@@ -47,7 +47,7 @@
   "fx_half_depth": {
    "code_vert": 476,
    "code_frag": 1480,
-   "memory_mb": 64,
+   "memory_mb": 65,
    "scratch": 0
   },
   "fx_heat": {
@@ -64,8 +64,8 @@
   },
   "fx_nuke": {
    "code_vert": 476,
-   "code_frag": 31068,
-   "memory_mb": 90,
+   "code_frag": 31152,
+   "memory_mb": 91,
    "scratch": 0
   },
   "fx_nuke_ball": {
@@ -76,14 +76,14 @@
   },
   "fx_nuke_hand": {
    "code_vert": 476,
-   "code_frag": 5096,
-   "memory_mb": 60,
+   "code_frag": 4496,
+   "memory_mb": 59,
    "scratch": 0
   },
   "fx_nuke_shadow": {
    "code_vert": 476,
    "code_frag": 17984,
-   "memory_mb": 73,
+   "memory_mb": 72,
    "scratch": 0
   },
   "fx_nuke_soft": {
@@ -125,7 +125,7 @@
   "scene_depth": {
    "code_vert": 476,
    "code_frag": 3184,
-   "memory_mb": 65,
+   "memory_mb": 66,
    "scratch": 0
   },
   "scene_see": {

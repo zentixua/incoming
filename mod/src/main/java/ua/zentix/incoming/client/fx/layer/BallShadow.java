@@ -68,6 +68,7 @@ final class BallShadow {
                 if (picture[i] < 0) { picture[i] = NukePass.texture(GlConst.GL_NEAREST); buffer[i] = GlStateManager.glGenFramebuffers(); }
                 GlStateManager._bindTexture(picture[i]);
                 GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, i == 2 ? 4 : w, i == 2 ? 4 : h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
+                if (i == 2) { GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST_MIPMAP_NEAREST); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D); }
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, buffer[i]);
                 GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, picture[i], 0);
                 broken |= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) != GlConst.GL_FRAMEBUFFER_COMPLETE;
@@ -140,6 +141,8 @@ final class BallShadow {
             a.safeGetUniform("BallCount").set((float) balls, i == 2 ? 1f : 0f, 0f, 0f);
             NukePass.quad(a, false);
         }
+        // the mean of all the eye's rays, for one read a pixel
+        GlStateManager._bindTexture(targets.picture[2]); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
         Solids.unbind();
 
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[1]);
