@@ -554,14 +554,17 @@ public final class RuinsAhead {
         }
         t.bare = m.bare;
         t.bareChunk = new LevelChunk(level, t.chunk.getPos(), UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0, blocks, null, null);
-        if (was == null || t.split == null) {
+        if (t.split == null) {
             BARE_WAITING.add(t.chunk.getPos().toLong());
+            // neighbours chosen before this one came
+            again(t, t.bare.comes());
+            again(t, t.bare.goes());
         } else {
             // the flash was here since: only what it touched is built again, and the older picture stays till then
             int[] touched = new int[blocks.length];
             for (int i = 0; i < blocks.length; i++) touched[i] = changed(was.getSection(i), blocks[i]) | (SectionMarks.sameBiomes(was.getSection(i).getBiomes(), blocks[i].getBiomes()) ? 0 : SectionMarks.SELF);
             sides(t);
-            again(t, touched, false);
+            again(t, touched);
         }
         make(level, t);
     }
@@ -593,17 +596,14 @@ public final class RuinsAhead {
     private static void planBare(Twin t) {
         sides(t);
         for (int i = 0; i < t.split.length; i++) if (t.split[i] && t.moved[i]) BARE_TODO.add(section(t, i));
-        // neighbours chosen before this one came
-        again(t, t.bare.comes(), true);
-        again(t, t.bare.goes(), true);
     }
 
     /** The bare pictures that {@code touched} of this chunk reaches are built again. */
-    private static void again(Twin t, int[] touched, boolean onlyBeside) {
+    private static void again(Twin t, int[] touched) {
         ChunkPos at = t.chunk.getPos();
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
             Twin n = twin(at.x + dx, at.z + dz);
-            if (n == null || n.split == null || n.stage != STANDS || onlyBeside && n == t) continue;
+            if (n == null || n.split == null || n.stage != STANDS) continue;
             boolean[] theirs = new boolean[n.sections.length];
             reach(touched, dx, dz, theirs);
             sides(n);
@@ -656,7 +656,7 @@ public final class RuinsAhead {
             reach(touched, dx, dz, theirs);
             for (int i = 0; i < theirs.length; i++) if (theirs[i] && n.chosen[i]) TODO.add(section(n, i));
         }
-        again(t, touched, false);
+        again(t, touched);
     }
 
     /** The sections round a chunk's marks, as {@link SectionMarks#bit}. */

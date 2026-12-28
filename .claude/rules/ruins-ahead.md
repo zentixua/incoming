@@ -18,6 +18,13 @@ paths:
 - **Client** (`client/RuinsAhead`, with Sodium `client/sodium/SectionsAhead` and `mixin/sodium`). A chunk as the wave will leave it is a `Twin`; Sodium's own task builds its sections from copies of the twin, the results
   are held, and `submitSectionTask` hands one over when the real section came with the same blocks. One way for a flight and a sudden burst,
   only the time differs. Off: `-Dincoming.ahead.off=true`. One log line a strike: built, shown, came as foreseen, different. Pitfalls:
+  - **Two pictures** where `WaveFalls` cuts pieces: `Bare` between the blow and the front, the twin itself after it. A section in which nothing is new, nor beside it (`Twin.split`), has one
+    for both. The bare one is made in the background from the chunk as it stands, and again when the flash has changed that.
+  - **Only the ruins are "arrived"** (`RuinsAhead.ruins`): blocks as foreseen, or any whole chunk once its wave is due. The flash sends chunks whole too, a second before the wave; taken for
+    the ruins, they ended the building ahead.
+  - The colours a chunk gets with its ruins are the twin's. With those it had before the flash every section with grass or leaves was "repainted", and nothing built ahead was shown there.
+  - Charred faces are part of a section's mesh: with the flash's marks what they touch is built again (`marked`). The clean one stays in the store till then: a house that stands on for want of a
+    picture is worse than a clean wall. Of two builds the one begun later wins (`Source.order`).
   - A twin or a neighbour that comes later puts out of date what was built with the older one (`Twin.version`, `Source.current`).
   - A mark is put off only when what changed is the ruins as foreseen, and Sodium's copy of that section is dropped all the same (`incoming$stale`), or a
     neighbour is built from it. `SETTLE` later a shown section is compared with the world (`differs`: blocks at its sides, light, biomes) and drawn

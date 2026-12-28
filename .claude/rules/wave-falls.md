@@ -21,9 +21,13 @@ paths:
 - **The rim of what the client holds** (a chunk with a neighbour missing, `WaveFalls.rim`) is drawn by Voxy though the chunk is here: it changes both ways, else half a house stood a second too long. What comes for it meanwhile (the flash scorches it) waits for the wave (`WaveFalls.foretold`).
 - **With the front, at any distance:** the law's blow comes .3 s before it (`WaveFalls.AHEAD`), as long as a wall needs to be seen moving. Under .2 s the dust covers near houses still whole;
   by a second far ones break by themselves long before the wave.
-  Known gap: only what goes is covered by pieces. Blocks that are new in the ruins (felled trunks, `RuinPlanner.lay`) show at the swap, about .3 s before the front
-  near by, and by the code (not measured) with Voxy as soon as the first changed chunk of their
-  held square is due; a far chunk not held (a sudden burst) goes to Voxy 2.5 to 10 s before (`FAR_LEAD`, `FAR_EARLY`).
+- **What is new comes with the front** (`Bare`). Pieces cover what goes; felled trunks, heaps, torn turf are new, and nothing covers them. So a chunk changes twice: with the blow it loses what the
+  pieces take (`RuinsAhead.blow`), once the front has passed all of it (`WaveFalls.passed`) it is the ruins (`whole`). One law for every block: what no piece takes stands as it is till then; a wall that
+  is rubble in its own place changes under its piece, or the ground would have a hole. The server's ruins come a tick before the front: they go into the client's chunk but are not drawn
+  (`Twin.awaited`, `owed`).
+- **Voxy has two pictures too** (`VoxyHold.second`): in flight first all chunks without what is new (`WaveFalls.first`), then, once Voxy has rested, the same chunks whole into the second picture of their
+  square, shown section by section where the front has passed (`pass`). What was not given by the burst, and a far chunk of a sudden one, is given whole after the front.
+  Known gap: where a block is less than a pixel, or Voxy does not know the land, a far chunk has one picture, and its square shows it when the first house in it breaks, up to 3 s early.
 - **Hidden pieces are not drawn** (`Hides`): `hide.csh` makes squares of the farthest depth from the last frame, `piece.csh` drops what lies behind them or in thick smoke. Only while the depth
   of exactly the last frame is known (`SceneDepth.made`).
 - **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Clamped to the far plane they were all lost: Voxy pins its whole
