@@ -86,8 +86,10 @@ class TubeEndTest {
         FarSprites.RibbonShape q = new FarSprites.RibbonShape();
         float[] joint = {Float.NaN, 0, 0};
         assertTrue(q.set(FAR, 1, 0, 0, a, b, joint), "the end's piece lies as a strip");
-        assertEquals(0.4 * 0.98, q.keepA, 1e-6);
-        assertEquals(0.4 * 0.98, q.keepB, 1e-6);
+        // the share is of the depth: strip and disc over each other let through what the whole piece lets through
+        assertEquals(RibbonNoise.tau(RibbonNoise.code(0.57 * 0.4f)), q.tauA, 1e-6);
+        assertEquals(RibbonNoise.tau(RibbonNoise.code(1.95 * 0.4f)), q.tauB, 1e-6);
+        assertEquals(FarSprites.layer(0.98f, 0.57, 0.4f), q.keepA, 1e-3);
         assertEquals(0, q.capAlpha, 1e-9, "the closing piece's disc stands for the end");
         a.strip = b.strip = 0;
         assertTrue(!q.set(FAR, 1, 0, 0, a, b, joint) && !q.cap, "an end at share 0 draws nothing");
@@ -128,10 +130,22 @@ class TubeEndTest {
         // a strip at share 1 at one node and 0 at the other keeps half the piece; its disc the other half
         b.strip = 1;
         assertTrue(q.set(FAR, 0, 0, 1, a, b, joint), "the piece lies as a strip");
-        assertEquals(0.5 * whole, q.capAlpha, 1e-6, "the disc takes what the strip leaves");
-        assertEquals(0, q.keepA, 1e-9);
-        assertEquals(0.98, q.keepB, 1e-6);
+        assertEquals(1 - Math.sqrt(1 - whole), q.capAlpha, 1e-6, "the disc takes the depth the strip leaves");
+        assertEquals(0, q.tauA, 1e-9);
+        assertEquals(tau, q.tauB, 1e-6);
         assertEquals(1, q.shareB, 1e-9, "the share the piece arrives with at b (End#arrive)");
+    }
+
+    /** Strip and disc over each other cover what the whole piece does, at any share, depth and haze: a new cut changes the share, not the trail. */
+    @Test
+    void layersCoverWhatThePieceDoes() {
+        for (double air : new double[]{0.05, 0.5, 0.98, 1})
+            for (double tau : new double[]{0.01, 0.5, 3, 20})
+                for (double share = 0; share <= 1; share += 0.125) {
+                    double strip = FarSprites.layer(air, tau, share) * (1 - Math.exp(-tau * share));
+                    double disc = FarSprites.layer(air, tau, 1 - share) * (1 - Math.exp(-tau * (1 - share)));
+                    assertEquals(air * (1 - Math.exp(-tau)), 1 - (1 - strip) * (1 - disc), 1e-6, "air " + air + " depth " + tau + " share " + share);
+                }
     }
 
     /** Depth at x of nodes xs, taus (n), linear between them, 0 outside. */

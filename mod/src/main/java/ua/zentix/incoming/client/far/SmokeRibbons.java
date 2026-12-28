@@ -1234,6 +1234,9 @@ public final class SmokeRibbons {
             into.z += uz * x;
             into.tau = tau * RibbonNoise.endShare(k, tau);
             into.along += sign * x;
+            into.atX += ux * x;
+            into.atY += uy * x;
+            into.atZ += uz * x;
             into.miterX = Float.NaN;
             into.miterIn = 0;
             return into;
