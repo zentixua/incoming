@@ -191,16 +191,18 @@ void main() {
         float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
         low = exp(-.42 * down) * exp(-.42 * under); pale = 1.;
         }
-        vec3 beyond = vec3(0); vec2 all_ = vec2(1e-6);
+        vec3 beyond = vec3(0), heart = vec3(0);
         for (int i = 0; i < min(nBall.x, 64); i++) {
             vec3 e = ball[i].p.xyz - own; float r = length(e), R = ball[i].p.w, u = min(R / max(r, 1e-3), 1.), w = .5 * (1. - sqrt(max(1. - u * u, 0.)));
             float kept = mod(ball[i].c.w, 2.), dies = floor(ball[i].c.w * .5) / 64., core = min(dies, 1.), off = smoothstep(1.5, 3., r / R), left = 1. - kept, great_ = DARK == 1 ? smoothstep(40., 100., R) : 0., wall = great_ * max(off, 1. - smoothstep(0., .5, kept));       // the cloud's own smoke is lit from within; a house on fire under it is no great ball
-            if (r < R) w = 1. - .5 * r / R; else w *= 1. - kept * off * (1. - core);      // MatterPicture.Ball.leaves
-            if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * max(w, wall * u * u * left) < 2e-3) continue;
+            if (r < R) w = 1. - .5 * r / R; float all_ = w, near = core * min(2. - dies, 1.) * (1. - smoothstep(NEAR, SPENT, r / R)), was = 1. - core; if (r >= R) w *= 1. - kept * off;      // MatterPicture.Ball.leaves
+            if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * max(max(w, near), wall * u * u * left) < 2e-3) continue;
             // and as far as to the ball, by great clouds: with an end for small cells the near dust was lit through a kilometre of it, up to a straight edge
-            float through = exp(-.42 * mix(1., SEEPS, core * smoothstep(.35, .65, e.y / max(r, 1e-3))) * depth(own, e / max(r, 1e-3), L, 4, great_ > 0. ? TOP + 1 : 5, max(r - R, 0.)));
+            float deep = -.42 * depth(own, e / max(r, 1e-3), L, 4, great_ > 0. ? TOP + 1 : 5, max(r - R, 0.)), through = exp(deep);
             // thick dust round a great burst is a wall to it, not a ball lit on one side: as much falls on it as on the ground there (`nukeBallFalloff`), and of what leaves the cloud alone
-            vec3 to_ = ball[i].c.rgb * w * (1. - wall * (1. - core)) * through; float most = max(to_.r, max(to_.g, to_.b)); glow += to_; all_ += vec2(most, most * mix(1., 1. - smoothstep(NEAR, SPENT, r / R), core) * min(2. - dies, 1.)); beyond += ball[i].c.rgb * u * u * left * wall * (through + ROUND_ * sky);
+            glow += ball[i].c.rgb * w * (1. - wall) * through * was * was * was * was; beyond += ball[i].c.rgb * u * u * left * wall * (through + ROUND_ * sky);
+            // a core: held back by itself, then its fall. Held back with the rest, that fall would put out a lamp or a house on fire beside it; the ball it was goes as the fourth power, so evenly once held back
+            if (near > 0.) { vec3 to_ = ball[i].c.rgb * all_ * exp(deep * mix(1., SEEPS, smoothstep(.35, .65, e.y / max(r, 1e-3)))); heart += to_ * near * pow(max(max(to_.r, max(to_.g, to_.b)) / FIRELIT, 1.), -.75); }
         }
         if (LAMPS > 0 && sky * DAY < 1.) glow += lamps(own, L) * (1. - sky * DAY);      // the game too lets a lamp add nothing to a noon's light
         // by a great burst it is what the matter gives back that is held back, not what falls on it: the ground there is as bright as its light, and dark dust beside it stood black before the ball
@@ -209,7 +211,7 @@ void main() {
         // cut at white, all of a cloud at night was one flat orange. Once: a coarser neighbour's light is held back already.
         // Lamps with it: a fire of blocks is a lamp too, and its light held back but once would come twice
         float lit = max(glow.x, max(glow.y, glow.z)); if (lit > FIRELIT) glow *= pow(lit / FIRELIT, -.75);
-        if (all_.y < all_.x) glow *= (all_.y + 1e-6) / (all_.x + 1e-6);
+        glow += heart;
         lit = max(beyond.x, max(beyond.y, beyond.z)) * gives; if (lit > BALLLIT) beyond *= pow(lit / BALLLIT, -.6); glow += beyond;
         // a ray to a fire's middle ends at the first dense cell, and held back so the light is even up to there: in a hollow of a great cloud it stood as a patch
         // cut off along the nodes. Smoke hands light on from grain to grain: a node takes part of what its neighbours had a step before
