@@ -93,8 +93,8 @@ public final class NuclearClaims extends SavedData {
     }
 
     /**
-     * Detonation {@code d}'s question about {@code chunk}: no source entity, nuclear blast damage, centred in the middle
-     * of the chunk under the build limit (never at ground zero, which need not be in memory; a listener that acts around
+     * Detonation {@code d}'s question about {@code chunk}: nuclear blast damage, which names the ICBM as its source ({@link
+     * ClaimQuery}), centred in the middle of the chunk under the build limit (never at ground zero, which need not be in memory; a listener that acts around
      * an explosion's centre finds only air there).
      */
     static ClaimQuery query(ServerLevel level, Detonation d, long chunk) {
