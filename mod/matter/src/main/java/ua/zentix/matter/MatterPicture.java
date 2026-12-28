@@ -90,7 +90,7 @@ public final class MatterPicture {
             now = flat(GL30C.GL_RGBA16F, halfW, halfH); aux = flat(GL30C.GL_RGBA16F, halfW, halfH);
             for (int i = 0; i < 2; i++) { past[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); pastAux[i] = flat(GL30C.GL_RGBA16F, halfW, halfH); }
             wide = flat(GL30C.GL_RGBA16F, (halfW + 1) / 2 * 2, (halfH + 1) / 2 * 2); folds = flat(GL30C.GL_RG16F, (halfW + 1) / 2, (halfH + 1) / 2);
-            parted = flat(GL30C.GL_RGBA16F, 2 * halfW, halfH);
+            parted = flat(GL30C.GL_RGBA16F, 3 * halfW, halfH);
             picture = flat(GL30C.GL_RGBA16F, width, height); shadow = flat(GL30C.GL_R8, width, height); others = flat(GL30C.GL_RGBA16F, width, height);
             front = MatterGl.volume(GL30C.GL_RGBA16F, frontW(), frontH(), FRONT_SLICES, true);
             int x = (halfW + 15) / 16, y = (halfH + 15) / 16, all = 0; for (int i = 0; i < 8; i++) all += (x + (1 << i) - 1 >> i) * (y + (1 << i) - 1 >> i);
@@ -102,7 +102,7 @@ public final class MatterPicture {
         /** What the constructor takes, to be made ahead ({@link MatterGl#stock}): format, width, height, depth. */
         static int[][] textures(int width, int height) {
             int w = (width + 1) / 2, h = (height + 1) / 2, f = GL30C.GL_RGBA16F; int[] half = {f, w, h, 0}, full = {f, width, height, 0};
-            return new int[][]{half, half, half, half, half, half, {f, 2 * w, h, 0}, {f, (w + 1) / 2 * 2, (h + 1) / 2 * 2, 0}, {GL30C.GL_RG16F, (w + 1) / 2, (h + 1) / 2, 0}, full, full, {GL30C.GL_R8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
+            return new int[][]{half, half, half, half, half, half, {f, 3 * w, h, 0}, {f, (w + 1) / 2 * 2, (h + 1) / 2 * 2, 0}, {GL30C.GL_RG16F, (w + 1) / 2, (h + 1) / 2, 0}, full, full, {GL30C.GL_R8, width, height, 0}, {f, (w + FRONT_STEP - 1) / FRONT_STEP, (h + FRONT_STEP - 1) / FRONT_STEP, FRONT_SLICES}};
         }
 
         int frontW() { return (halfW + FRONT_STEP - 1) / FRONT_STEP; }
@@ -651,8 +651,9 @@ public final class MatterPicture {
         buffers();
         int night = night(v.sunLight, v.skyLight) ? 2 : 0;
         double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
+        boolean asked = behind.shine != null || behind.among != 0;
         for (int side = 0; side < 2; side++) {
-            MatterGl.Program q = marches[side == 0 && e.great() && !plain ? MARCHES + night / 2 + (behind.shine != null ? 2 : 0) : side == 0 && behind.shine != null ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
+            MatterGl.Program q = marches[side == 0 && e.great() && !plain ? MARCHES + night / 2 + (asked ? 2 : 0) : side == 0 && asked ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.halfW, h = f ? s.frontH() : s.halfH;
             q.use(); half(q, s); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
@@ -660,7 +661,11 @@ public final class MatterPicture {
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
-            bodies(q, share); q.f("DETAIL", detail); if (!f && behind.shine != null) { seen(3, behind.shine.at(), GL30C.GL_RGBA16F); image(2, s.parted, GL30C.GL_RGBA16F); }
+            bodies(q, share); q.f("DETAIL", detail); if (!f && asked) {
+                GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
+                if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);
+                image(2, s.parted, GL30C.GL_RGBA16F);
+            }
             int[] a = area(v.rays, v.eyeX, v.eyeY, v.eyeZ, box0, box1, w, h, 16);
             if (f) { int[] o = both(a, s.heldFront); s.heldFront = a; a = o; } else part = a;
             GL20C.glUniform4iv(q.at("AREA"), a); int across = a[2] - a[0], up = a[3] - a[1]; if (across <= 0 || up <= 0) { MatterGl.mark(f ? "front" : "march"); continue; }

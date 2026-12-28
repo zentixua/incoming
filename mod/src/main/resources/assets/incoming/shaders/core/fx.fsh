@@ -18,6 +18,8 @@ uniform sampler2D Sampler3;
 uniform sampler2D Sampler6;
 // 1: there are some
 uniform float NukeOn;
+// where the balls stand from the eye, and their radii
+uniform mat4 NukeAt;
 // place of the halo far/glow on the sheet (u0, v0, u1, v1; FxAtlas.glow)
 uniform vec4 FxGlow;
 // Ball: frame size (u, v), start (v), number of frames. Fire maps are mixed to alpha-over: without loss of opacity.
@@ -556,6 +558,8 @@ void main() {
         glow = bloomLight(vec4(color.rgb - vertexColor.rgb * lit * cut, color.a), cover, emitGain);
     }
     vec4 clouds = vec4(0.0);      // their light, and how much of them stands before the square
+    vec3 own = color.rgb;
+    float closed = 0.0;           // a ball hides all behind it
     if (NukeOn > 0.5) {
         // a ball or a shell in front of the square dims it, and what the square covers is already their light: by the square's share of all they cover on the
         // frame, which reaches up to the world
@@ -563,8 +567,12 @@ void main() {
         if (!pallValid(frame)) frame = vec4(0.0, 0.0, 0.0, 1.0);
         float front = max(nukeFront, frame.a);
         clouds = vec4(frame.rgb, (1.0 - front) / max(1.0 - frame.a, 1e-3));
-        color.rgb = color.rgb * front + color.a * clouds.rgb * clouds.a;
+        own *= front;
+        color.rgb = color.a * clouds.rgb * clouds.a;
         glow *= front;
+        closed = 1.0 - smoothstep(0.0, 0.15, frame.a);
+    } else {
+        color.rgb = vec3(0.0);
     }
     if (MatterFrontOn > 0.0) {
         float eyeWay = length(eyeAt);
@@ -577,8 +585,22 @@ void main() {
         }
         float left = mix(1.0, matter.a, MatterFrontOn);
         color.rgb = color.rgb * left + color.a * matter.rgb * MatterFrontOn;
+        // A flare in the eye shines before such a ball, and only the matter before the ball dims it: the ball's own fire is the engine's too, and dimmed by that the flare lay
+        // only in the ring round the fire, a disc within a disc. Short of the face by the front volume's slice, which holds that fire
+        if (closed > 0.0 && FxScene > 0.5) {
+            vec3 way = eyeAt / max(eyeWay, 1e-3);
+            float face = eyeWay;
+            for (int k = 0; k < 4; k++) {
+                vec3 c = cross(NukeAt[k].xyz, way);
+                float r2 = NukeAt[k].w * NukeAt[k].w, at = dot(NukeAt[k].xyz, way) - sqrt(max(r2 - dot(c, c), 0.0));
+                if (dot(c, c) < r2 && at > 0.0) face = min(face, 0.8 * at);
+            }
+            if (face < eyeWay) left = mix(left, mix(1.0, matterFront(MatterFront, frag / ScreenSize, face).a, MatterFrontOn), closed);
+        }
+        own *= left;
         glow *= left;
     }
+    color.rgb += own;
     // visible share of the square — colour and emission have the same one
     float seen = 1.0;
     bool veil = abs(nearest - VEIL_MODE) < 0.004;
