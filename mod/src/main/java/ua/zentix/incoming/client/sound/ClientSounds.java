@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.nuclear.Deafness;
+import ua.zentix.incoming.client.nuclear.FlashSounds;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.scene.sound.BlastVoices;
@@ -70,15 +71,15 @@ public final class ClientSounds {
                 return IncomingConfig.CLIENT.soundMuffling.get();
             }
 
-            // distant sounds are duller still in the dust pall after a nuclear wave
+            // distant sounds are duller still in the dust pall after a nuclear wave; of the ears a flash has closed and hurt ones the deeper is heard
             @Override
             public float gain(SoundInstance sound) {
-                return Deafness.gain(sound) * (1 - 0.3f * NukePall.muffle(sound));
+                return FlashSounds.own(sound) ? 1 : Math.min(FlashSounds.gain(sound), Deafness.gain(sound)) * (1 - 0.3f * NukePall.muffle(sound));
             }
 
             @Override
             public float highs(SoundInstance sound) {
-                return Deafness.highs(sound) * (1 - 0.75f * NukePall.muffle(sound));
+                return FlashSounds.own(sound) ? 1 : Math.min(FlashSounds.highs(sound), Deafness.highs(sound)) * (1 - 0.75f * NukePall.muffle(sound));
             }
 
             @Override
@@ -88,12 +89,12 @@ public final class ClientSounds {
 
             @Override
             public float gain(boolean before) {
-                return Deafness.gain();
+                return Math.min(FlashSounds.gain(before), Deafness.gain());
             }
 
             @Override
             public float highs(boolean before) {
-                return Deafness.highs();
+                return Math.min(FlashSounds.highs(before), Deafness.highs());
             }
         });
     }

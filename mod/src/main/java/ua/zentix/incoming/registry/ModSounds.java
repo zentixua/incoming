@@ -70,6 +70,12 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FIRE = register("nuke.fire");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FIRE_WIND = register("nuke.fire_wind");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_COLLAPSE = register("nuke.collapse");
+    // A flash before its wave (client/nuclear/FlashSounds): the blow, the hum in stopped ears, the cloud's roar and the fire in it; the thunder that comes back after a far wave.
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_STRIKE = register("nuke.strike");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_HUM = register("nuke.hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_ROAR = register("nuke.roar");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_BURN = register("nuke.burn");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_THUNDER = register("nuke.thunder");
     public static final DeferredHolder<SoundEvent, SoundEvent> GEIGER_CLICK = register("geiger.click");
 
     // Blackout: substation failure (bang, arc, fading hum), district lights off/on, substation hum and sparks.

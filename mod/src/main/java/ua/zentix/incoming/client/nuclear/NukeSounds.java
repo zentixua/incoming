@@ -189,14 +189,16 @@ public final class NukeSounds {
         /** Where the three cracks stand round the burst's direction, rad: from one side alone the other ear hears nothing. */
         private static final double[] CRACK_AT = {0, Math.toRadians(75), Math.toRadians(-75)};
         /** Volumes of the parts of a front at full pressure (presentation): together no louder than the near blast of a bomb. */
-        private static final double CRACK = 0.42, CRACK_ASIDE = 0.7, PUSH = 0.72, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, RUSH = 0.8, FRONT_NEAR = 0.45, FRONT_FAR = 0.85;
+        private static final double CRACK = 0.42, CRACK_ASIDE = 0.7, PUSH = 0.72, ROLL_NEAR = 0.3, ROLL_FAR = 0.75, THUNDER = 0.62, RUSH = 0.8, FRONT_NEAR = 0.45, FRONT_FAR = 0.85;
         /** The push stands to both sides of the burst's direction, rad: a wave this size has no edge. */
         private static final double PUSH_AT = Math.toRadians(70);
+        /** The thunder that comes back stands to both sides of it, rad. */
+        private static final double ROLL_AT = Math.toRadians(65);
         /** Wind loop's two halves: side of the burst's direction, rad, and pitch. */
         private static final double WIND_AT = Math.toRadians(50);
         private static final float[] WIND_TONES = {0.94f, 1.07f};
         /** Lengths of the recordings, s. */
-        private static final double CRACK_S = 9, ROLL_S = 16, PUSH_S = 22, RUSH_S = 4;
+        private static final double CRACK_S = 9, ROLL_S = 16, PUSH_S = 22, RUSH_S = 4, THUNDER_S = 24;
 
         private final ClientNuclear.Active a;
         private final Detonation d;
@@ -219,6 +221,12 @@ public final class NukeSounds {
         private double swayPeak, swayOpen = -1;
         /** Immediate post-front lean rate, front jolt, °/s (scenario line). */
         private double swayRate;
+        /** The thunder still to come back after the front ({@link WaveShape#back}); null: none. */
+        @Nullable
+        private Thunder thunder;
+
+        private record Thunder(double due, float volume, float highs, double km, boolean dense) {}
+
         /** Wave sounds at listener: removed if listener is ahead of front again ({@link #again}). */
         private final List<SoundInstance> shots = new ArrayList<>();
         /** Wave-removed glass/debris near listener, to ear ({@link #clatter}); played events for scenario line. */
@@ -251,6 +259,7 @@ public final class NukeSounds {
             for (SoundInstance s : shots) if (s instanceof WaveVoice v) v.end();
             shots.clear();
             calm();
+            thunder = null;
             after.end();
         }
 
@@ -407,6 +416,19 @@ public final class NukeSounds {
             // dust wall passes player for about three seconds
             if (now - arrivalTick < 60 && psi >= 0.5) NukeDust.gust(a, ear, psi, (int) (now - arrivalTick));
             wind(ear, now - arrivalTick);
+            if (thunder != null && now >= thunder.due) {
+                roll(ear, thunder);
+                thunder = null;
+            }
+        }
+
+        /** The thunder comes back from the burst's half of the sky. */
+        private void roll(Vec3 ear, Thunder t) {
+            Vec3 from = d.burst().subtract(ear).normalize();
+            for (int side = t.dense ? 1 : -1; side <= 1; side += 2) {
+                Vec3 at = t.dense ? new Vec3(0, 1, 0) : WaveShape.beside(from, side * ROLL_AT).add(0, 0.6, 0).normalize();
+                play(new WaveVoice(ModSounds.NUKE_THUNDER.get(), Quarters.seed(2, (side + 1) / 2), t.volume, 1, 1, t.highs, s -> at, s -> WaveShape.thunder(s, t.km), THUNDER_S), false);
+            }
         }
 
         /** The front has met the listener. */
@@ -431,6 +453,7 @@ public final class NukeSounds {
             shots.clear();
             // front has not been here: eye-local dust waits for new meeting
             psi = 0;
+            thunder = null;
             OwnSources.stop(this);
             calm();
             if (echoes != null) {
@@ -442,6 +465,7 @@ public final class NukeSounds {
         /** Wave sound at listener; if player ears are hit this tick too ({@code hit}), heard as before the wave. */
         private SoundInstance wave(SoundInstance sound, boolean hit) {
             if (hit) Deafness.before(sound);
+            FlashSounds.whole(sound);
             shots.add(sound);
             return sound;
         }
@@ -469,10 +493,11 @@ public final class NukeSounds {
             long boom = echoes == null ? d.seed() : echoes.seed;
             boolean dense = WaveCrowd.dense();
             WaveCrowd.add(v);
-            double near = WaveShape.crack(psi);
+            double near = WaveShape.crack(psi), km = dist / 1000, back = WaveShape.back(km, near);
+            thunder = v * back >= AUDIBLE ? new Thunder(arrivalTick + 20 * WaveShape.returns(km), (float) (v * THUNDER * back), highs, km, dense) : null;
             // echo/front hit wait for actual direct-hit onset: anchor before play (ready buffer starts sound immediately)
             WaveVoice direct = new WaveVoice(ModSounds.NUKE_BOOM_FAR.get(), boom, (float) (v * Mth.lerp(near, ROLL_FAR, ROLL_NEAR)), BOOM_TONE, 1, highs,
-                    t -> WaveShape.sky(from, t), WaveShape::roll, ROLL_S);
+                    t -> WaveShape.sky(from, t), t -> WaveShape.roll(t) * WaveShape.gap(t, back), ROLL_S);
             // wave sounds heard with pre-wave hearing (hearing damage afterward, hurtEars)
             wave(direct, hit);
             if (echoes != null) echoes.expect(arrivalTick, direct);
@@ -500,7 +525,7 @@ public final class NukeSounds {
                     Vec3 at = dense ? new Vec3(0, 1, 0) : WaveShape.beside(from, side * PUSH_AT);
                     // two takes of each: one recording from two sides stands in the middle of the head
                     long take = Quarters.seed(2, (side + 1) / 2);
-                    play(new WaveVoice(ModSounds.NUKE_PUSH.get(), take, (float) (v * PUSH), 1, 1, 1, t -> at, t -> WaveShape.push(t, phase), Math.min(PUSH_S, WaveShape.pushed(phase))), hit);
+                    play(new WaveVoice(ModSounds.NUKE_PUSH.get(), take, (float) (v * PUSH), 1, 1, 1, t -> at, t -> WaveShape.push(t, phase) * WaveShape.gap(t, back), Math.min(PUSH_S, WaveShape.pushed(phase))), hit);
                     if (rush >= AUDIBLE) play(new WaveVoice(ModSounds.NUKE_RUSH.get(), take, rush, 1, 1, 1, t -> WaveShape.pass(from, dense ? 0 : half, t), t -> 1, RUSH_S), hit);
                 }
                 ClientSounds.start(direct);

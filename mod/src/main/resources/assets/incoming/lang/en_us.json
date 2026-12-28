@@ -363,6 +363,7 @@
   "incoming.config.flash_hand.tooltip": "Your arm goes up before your eyes at a nuclear flash. “Short”: a reflex, about a second. “Long”: until the fireball is revealed.",
   "incoming.config.flash_eyes": "Eyes shut at the flash",
   "incoming.config.flash_eyes.tooltip": "Your eyes shut at a nuclear flash. “Short”: a blink. “Long”: shut for a second, then half open until the fireball is revealed.",
+  "subtitles.incoming.nuke.roar": "Burning cloud roars",
   "incoming.config.sound_muffling": "Muffle distant and hidden strikes",
   "incoming.config.sound_muffling.tooltip": "Strikes far away lose their high tones, and strikes behind a hill or wall sound muffled, with or without Sound Physics Remastered. Inside the nuclear dust pall, distant sounds are muffled too.",
   "incoming.config.map_prefetch": "Prepare map terrain in advance",

@@ -51,6 +51,26 @@ class WaveShapeTest {
         assertTrue(WaveShape.roll(1.5) <= 0.46 && WaveShape.roll(6) <= 0.46);
     }
 
+    /** Near by nothing comes back; from far off a bang, a gap of some three seconds, then the thunder, later and longer the farther. */
+    @Test
+    void theThunderComesBackFromFarOff() {
+        assertEquals(0, WaveShape.back(1, 1), 0);
+        assertTrue(WaveShape.back(3, 0.7) < 0.15, "weak while the wind rules");
+        assertEquals(1, WaveShape.back(11, 0), 0);
+        double back = 0, peak = 0;
+        for (double km = 1; km < 20; km += 0.5) {
+            double height = WaveShape.returns(km) + WaveShape.SWELL_S;
+            assertTrue(WaveShape.back(km, 0) >= back && height >= peak);
+            back = WaveShape.back(km, 0);
+            peak = height;
+        }
+        assertEquals(8.5, WaveShape.returns(11) + WaveShape.SWELL_S, 0.5);
+        assertTrue(WaveShape.thunder(15, 11) > 2 * WaveShape.thunder(15, 3));
+        assertEquals(1, WaveShape.gap(1, 1), 0);
+        assertTrue(WaveShape.gap(2.5, 1) < 0.2);
+        assertEquals(1, WaveShape.gap(10, 0), 0);
+    }
+
     /** Any number of waves at once is as loud as one; when they have passed the volume comes back without a jump. */
     @Test
     void manyWavesShareTheCeiling() {

@@ -142,6 +142,15 @@ suit stops all of it. It does not lower a dose you already took or remove dust a
 The Geiger Counter still shows the dose rate around you; with the suit your dose grows more slowly. Incoming adds no
 suit of its own.
 
+## Dramatic mode
+
+In life you see a distant burst in silence and hear it when the wave comes. With **Dramatic mode** on (mod settings, off by default)
+it sounds as in a film: a deep double blow at the moment of the flash, then the world goes dull, as under water, with a faint ringing;
+hearing comes back, and the burning mushroom roars from its side of the sky for its first minute or two; when the wave passes, air rushes by. The real wave still
+arrives at its own time with its own sound and its own harm to the ears. The farther and smaller the flash, the weaker all this is; in a house it is quieter and duller, deep
+underground there is nothing. Each effect has its own switch. Only you hear it, on any server with the mod, and it injures nobody.
+With **Hearing damage** off, the blocked ears and the ringing stay off too.
+
 ## What happens
 
 The siren warns players near the target. The flash comes first. By day, for a second or two, the fireball outshines the

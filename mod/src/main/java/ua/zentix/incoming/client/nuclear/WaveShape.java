@@ -78,6 +78,33 @@ final class WaveShape {
         return 1 - 0.55 * smooth((t - 0.35) / 0.5);
     }
 
+    /**
+     * How much of its thunder a wave gives back {@code km} away, 0..1 ({@code near}: share of the crack): the blast comes again from hills and layers of the air, late and long far
+     * off, not at all where the wind and the hurt ear rule. presentation: shape and times after a test film that kept its own sound (16 kt at 11 km: a bang of 1.3 s,
+     * a gap of three, the thunder back to nearly the same at the 8th second, rolling on for fifteen).
+     */
+    static double back(double km, double near) {
+        return smooth((km - 1.8) / 5.2) * (1 - 0.7 * near);
+    }
+
+    /** Seconds after the front at which the thunder's recording starts: it is at its height {@link #SWELL_S} later. */
+    static double returns(double km) {
+        return Math.max(1.2, 3.6 + 0.45 * Math.min(km, 14) - SWELL_S);
+    }
+
+    /** The thunder's recording swells for so long, s. */
+    static final double SWELL_S = 4.3;
+
+    /** Volume of the returned thunder at {@code t} seconds of its recording: from farther it rolls on longer. */
+    static double thunder(double t, double km) {
+        return Math.exp(-Math.max(0, t - SWELL_S) * Math.max(0, 0.11 - 0.011 * km));
+    }
+
+    /** What is left of the front's own long sounds at {@code t} seconds: a wave whose thunder comes back ({@code back}) falls into a gap first. */
+    static double gap(double t, double back) {
+        return 1 - 0.86 * back * smooth((t - 1.1) / 1.1);
+    }
+
     /** Direction of the roll at {@code t} seconds: the blow from the burst's side, then the thunder fills the sky, heard by both ears. */
     static Vec3 sky(Vec3 from, double t) {
         double up = Math.toRadians(80) * smooth((t - 0.2) / 2);

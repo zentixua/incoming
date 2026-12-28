@@ -1321,6 +1321,147 @@ def after():
     variants("nuke.collapse", "subtitles.incoming.nuke.collapse", "nuke_collapse", [syn.nuke_collapse(4.5) for _ in range(3)])
 
 
+# ================================================================ a flash before its wave
+
+NATIVE |= {"scene"}
+BLOW_DB = -10.0  # loudest half second of the blow at the flash, dBFS; the rest of the scene is set against it
+
+
+def slope(x, db_oct, top=63, low=6.0):
+    """x with its long-time spectrum bent to a straight line: db_oct per octave from `top` Hz up, falling by `low` dB per octave
+    below it. What the recording does in time stays."""
+    f, p = welch(x, SR, nperseg=8192)
+    p = 10 * np.log10(np.maximum(p * f, 1e-20))  # power per octave
+    oct_f = 25 * 2 ** np.arange(0, 9.4, 1 / 3)
+    have = np.array([np.mean(p[(f >= c / 1.26) & (f <= c * 1.26)]) for c in oct_f])
+    want = np.array([db_oct * np.log2(c / top) if c > top else low * np.log2(c / top) for c in oct_f])
+    d = np.clip(want - have, *(np.median(want - have) + np.array([-40, 25])))
+    X = np.fft.rfft(x)
+    ff = np.maximum(np.fft.rfftfreq(len(x), 1 / SR), 1)
+    y = np.fft.irfft(X * 10 ** (np.interp(np.log2(ff), np.log2(oct_f), d) / 20) / (1 + (18 / ff) ** 4), len(x))
+    return y / rms(y)
+
+
+def steady(x, seconds=1.5, keep=0.08):
+    """The slow loudness of a recording evened out octave by octave: `keep` of its swells (dB) stay; a launch's rise and fall, and a
+    timbre that wanders off and would jump back at the loop's seam, do not."""
+    n = int(seconds * SR)
+    out, left = np.zeros(len(x)), x
+    for f in (60, 90, 130, 180, 260, 500, 1000, 2000, 4000, 8000):
+        low = F(left, hi=f) if f < 8000 else left
+        band, left = low, left - low
+        e = 10 * np.log10(uniform_filter1d(band ** 2, n, mode="reflect") + 1e-12)
+        out += band * 10 ** ((keep - 1) * (e - np.mean(e)) / 20)
+    return out
+
+
+def nuke_strike(dur=7.0):
+    """The blow at the flash: a broad first blow, a fifth of a second later the heavy one, whose lows hold for over a second,
+    throb and go down slowly, while everything above them is gone within three seconds, as if the head went under water."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    s = np.maximum(t - 0.19, 0)
+    on = np.clip((t - 0.19) / 0.012, 0, 1)
+    noise = lambda lo, hi: (lambda y: y / rms(y))(F(syn.rng.standard_normal(n), lo=lo, hi=hi))
+    rec = pad(align(cut(src(741174), 0, 9), pre=0.001), n)  # a recorded great explosion: grain for what is above the lows
+    crack = slope(rec, -2.0, top=200, low=9.0)
+    first = np.minimum(1, t / 0.002) * np.exp(-t / 0.13)
+    hold = 1 / (1 + np.exp((s - 1.55) / 0.28))
+    low = 0.62 * np.exp(-s / 2.7) + 0.38 * hold
+    throb = 1 + 0.22 * np.sin(2 * np.pi * (4.6 * s - 0.35 * s * s) + 0.7) * np.minimum(1, s / 0.15)
+    body = noise(24, 92)
+    tones = sum(g * np.sin(2 * np.pi * (f * s + 2.2 * (1 - np.exp(-s / 0.09)))) for f, g in [(38, 0.75), (56, 0.9), (64, 0.7)])
+    heavy = on * low * throb * (0.62 * body + 0.85 * tones)
+    x = 1.05 * heavy + first * (0.42 * noise(55, 420) + 0.30 * crack)
+    # what stands above the lows dies the sooner the higher it is
+    for lo, hi, g, tau in [(100, 230, 0.36, 1.1), (230, 700, 0.14, 0.62), (700, 2400, 0.105, 0.42), (2400, 9000, 0.07, 0.30)]:
+        band = F(crack, lo=lo, hi=hi)
+        x += on * g * (0.55 * band / rms(band[:int(2 * SR)]) + 0.6 * noise(lo, hi)) * np.exp(-s / tau)
+    x *= np.clip((dur - t) / 3.0, 0, 1) ** 1.5
+    w = int(0.5 * SR)
+    top = np.sqrt(np.max(uniform_filter1d(x ** 2, w)[w // 2:-w // 2]))
+    return limit(x * 10 ** (BLOW_DB / 20) / top, 0.93, attack=0.004, release=0.12)
+
+
+def nuke_hum(seconds=27.0):
+    """What is left to ears under water: a hum of the lows, and now and then a dull blow in it, never in step."""
+    n = int((seconds + 1.5) * SR)
+    t = np.arange(n) / SR
+    hum = F(F(F(syn.rng.standard_normal(n), lo=24, hi=66), hi=84), hi=100)
+    hum = hum / rms(hum) * syn.env_noise(n, 0.5, 0.18)
+    blows = np.zeros(n)
+    at = 0.6
+    while at < seconds - 0.2:
+        s = np.maximum(t - at, 0)
+        e = np.clip(s / 0.05, 0, 1) * np.exp(-s / syn.rng.uniform(0.16, 0.34))
+        blows += syn.rng.uniform(2.0, 4.2) * e * np.sin(2 * np.pi * (syn.rng.uniform(34, 54) * s + 0.9 * (1 - np.exp(-s / 0.07))))
+        at += syn.rng.uniform(0.7, 1.5) * (2 if syn.rng.random() < 0.15 else 1)
+    x = loop(hum + blows, seconds, 1.0)
+    return x / rms(x) * 10 ** ((BLOW_DB - 14.5) / 20)
+
+
+def nuke_roar():
+    """The burning cloud: the roar of a great rocket motor (Titan, Canaveral) bent to a burning cloud's lows. Four loops, two to either side of
+    the listener, none of the length of another: two of the body and two of the fire in it (tearing crackle). What one repeats the others
+    cover, and between the two sides the sky is wide."""
+    # two times of one launch over each other: its echo from the ground glides as it climbs, and alone would jump back at the seam
+    titan = steady(cut(src(675750), 9, 84))
+    far = steady(cut(src(613855), 25, 130))
+    burn = steady(cut(src(483323), 6, 72))
+    at = lambda x, a, n: x[int(a * SR):int(a * SR) + n]
+    bodies, fires = [], []
+    for seconds, a, b, c in [(23.0, 0, 27, 0), (29.3, 13, 42, 45)]:
+        n = int((seconds + 2) * SR)
+        body = slope(mix((at(titan, a, n), 0.7), (at(titan, b, n), 0.7), (at(far, c, n), 0.8)), -4.2)
+        thumps = np.zeros(n)
+        k = 0
+        while (k := k + int(syn.rng.uniform(0.35, 2.4) * SR)) < n - SR:
+            m = np.arange(int(0.9 * SR)) / SR
+            hit = F(syn.rng.standard_normal(len(m)), lo=35, hi=syn.rng.uniform(110, 260))
+            thumps[k:k + len(m)] += syn.rng.uniform(0.4, 1.0) * hit / rms(hit) * np.minimum(1, m / 0.02) * np.exp(-m / 0.2)
+        bodies.append(loop(body * syn.env_noise(n, 0.35, 0.28) + 0.8 * thumps, seconds, 1.8))
+    for seconds, a, b in [(31.0, 19, 32), (36.7, 36, 2)]:
+        n = int((seconds + 2) * SR)
+        fire = mix((slope(at(titan, a, n), -2.4, top=300, low=9.0), 1.0), (slope(at(burn, b, n), -2.4, top=300, low=9.0), 0.8))
+        fires.append(loop(fire * syn.env_noise(n, 0.8, 0.45), seconds, 1.8))
+    # two by power make one
+    return [x / rms(x) * 10 ** ((BLOW_DB - 4.6 - 3) / 20) for x in bodies], [x / rms(x) * 10 ** ((BLOW_DB - 8.0 - 3) / 20) for x in fires]
+
+
+def scene():
+    """What is heard of a nuclear flash before its wave (client/nuclear/FlashSounds), after a film reference: the blow at the flash, the hum in
+    stopped ears, the cloud's roar. Levels are set against the blow: the client only turns them down."""
+    write("nuke_strike", nuke_strike(), "nuke.strike", "subtitles.incoming.nuke.blast")
+    write("nuke_hum", limit(nuke_hum(), 0.93), "nuke.hum")
+    bodies, fires = nuke_roar()
+    variants("nuke.roar", "subtitles.incoming.nuke.roar", "nuke_roar", [limit(x, 0.93) for x in bodies])
+    # a crack that stands out would tell the loop when it comes again
+    variants("nuke.burn", None, "nuke_burn", [limit(x, 4 * rms(x)) for x in fires])
+    PRELOAD.add("nuke.strike")
+
+
+def thunder():
+    """The thunder that comes back after a far nuclear wave (client/nuclear/WaveShape.back), from hills and layers of the air: it swells for four seconds,
+    rolls unevenly and dies over some twenty. Its rise, its rolls and its end are as in the one test film that kept its own sound; the recordings are other
+    thunder, evened out, two takes for two sides of the sky that never roll together."""
+    peal, near = src(243782), src(267551)
+    takes = []
+    for at, rev, rolls in [(4.0, False, [(0, -34), (1.2, -17), (2.4, -8), (3.4, -2), (4.2, 0), (5.2, -1), (6.4, -4), (8, -6.5), (9.4, -8), (10.4, -3.5), (11.6, -7), (13.5, -10), (16, -12), (19, -17), (24, -34)]),
+                           (12.0, True, [(0, -34), (1.6, -18), (2.9, -8), (4.0, -2), (4.8, 0), (5.7, -2.5), (6.6, -1.5), (7.8, -6), (9.2, -5), (10.8, -8), (12.2, -5.5), (14, -10), (17, -13), (20, -18), (24, -34)])]:
+        n = int(24 * SR)
+        long = np.concatenate([peal, peal[::-1]])
+        x = mix((pad(cut(long, at), n), 1.0), (pad(np.tile(near, 8)[int(2 * at * SR):], n), 0.35))
+        x = slope(x[::-1] if rev else x, -2.6, top=160, low=2.5)
+        x = steady(x, 0.9, 0.12)
+        x = F(x, lo=26, hi=1800)
+        t = np.arange(n) / SR
+        db = np.interp(t, [k for k, _ in rolls], [v for _, v in rolls])
+        db = uniform_filter1d(db, int(0.7 * SR), mode="nearest")
+        takes.append(x / rms(x) * 10 ** (db / 20) * syn.env_noise(n, 2.2, 0.3))
+    variants("nuke.thunder", "subtitles.incoming.nuke.blast", "nuke_thunder", [fade(master(x, -13.0), 0.01, 0.5) for x in takes])
+    PRELOAD.add("nuke.thunder")
+
+
 def misc():
     write("designator_lock", syn.lock_beep(), "designator.lock", "subtitles.incoming.designator.lock")
     write("silent", np.zeros(int(0.05 * SR)), "silent")
@@ -1425,7 +1566,8 @@ ORDER = ["drone.engine", "drone.engine.far", "launch.booster", "booster.engine",
          "nuke.fire_wind", "nuke.collapse", "geiger.click", "rocket.launch",
          "rocket.incoming", "loiter.engine",
          "loiter.engine.far", "loiter.dive", "loiter.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
-         "grid.power_up", "sonic.crack", "sonic.boom"]
+         "grid.power_up", "sonic.crack", "sonic.boom",
+         "nuke.strike", "nuke.hum", "nuke.roar", "nuke.burn", "nuke.thunder"]
 
 
 def write_json(old=None):
@@ -1512,6 +1654,7 @@ def relevel():
 if __name__ == "__main__":
     PARTS = (drone, missile, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, wave, after, misc, sam, landing, rocket, loiter, grid,
              sonic)
+    PARTS += (scene, thunder)
     args = sys.argv[1:]
     if args == ["--measure"]:
         measure()
