@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -25,7 +26,6 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.model.data.ModelData;
-import net.neoforged.neoforge.client.textures.UnitTextureAtlasSprite;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -47,6 +47,8 @@ public final class Cut {
     private static final float WHOLE = .97f;
     /** Sides joined into one overlap the next by this, blocks: edges of unlike length would let the sky through between them. */
     private static final float LAP = 1 / 128f;
+    /** The loader's own, in the atlas of the blocks. */
+    private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("neoforge", "white");
     private static final Direction[] SIDES = Direction.values();
 
     final int x, y, z, size, nx, nz;
@@ -485,7 +487,7 @@ public final class Cut {
 
     /** The sides of blocks too small on the screen for a pattern. */
     private static int[] sides(Cells c, int[] cells, int[] slab, int[] piece, double[] lit, int sz, int sy, int grain) {
-        TextureAtlasSprite white = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(UnitTextureAtlasSprite.LOCATION);
+        TextureAtlasSprite white = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(WHITE);
         int uv = Mth.clamp(Math.round((white.getU0() + white.getU1()) / 2 * 65535), 0, 65535) | Mth.clamp(Math.round((white.getV0() + white.getV1()) / 2 * 65535), 0, 65535) << 16;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int[] tints = new int[c.states.length];

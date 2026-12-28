@@ -46,7 +46,7 @@ paths:
 - **Voxy's world is read between `VoxyCells.enter` and `leave`,** or it can close under the reader and stop the game.
 - **The card.** Without OpenGL 4.3 (`Sweep.able`) houses only change to their ruins. The room is one for all waves and grows with what is cut; what a frame is drawn with is shared.
 - **Shaders.** NVIDIA takes no int among the floats of `mix` and `clamp`: float literals only. llvmpipe reads one level for all lanes in a `texelFetch` whose level differs: constant levels (`farAt`).
-- **Lab** (`StreetPart`): `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `falls info|voxy|all|keep|far` (`far`: near houses as in the place of Voxy's, from the next strike on), `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
+- **Lab** (`StreetPart`): `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `falls info|voxy|all|keep|far|blue` (`far`: near houses as in the place of Voxy's, from the next strike on; `blue`: the next street has stained windows), `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
   `-Dincoming.falls.count=true`.
 - With a shader pack the world's render events come from its shadow map too, with the sun's matrices: `draw` leaves those out (`ShaderPack.shadows`), or the size of a pixel is the sun's and
   houses are cut into cubes of sixteen blocks, each face one stretched texture. The shadows of pieces come by `Shadows`.

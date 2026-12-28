@@ -34,7 +34,7 @@ import ua.zentix.sandbox.SandboxPart;
 /**
  * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows] [wide] [floors of towers]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile, {@code streetnext} is
  * the effect of its burst,
- * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far}, {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
+ * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue} ({@code blue}: stained windows in the streets built from now on), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
  */
 @SandboxPart.Here
 final class StreetPart implements SandboxPart {
@@ -135,7 +135,10 @@ final class StreetPart implements SandboxPart {
         }
     }
 
+    private static boolean blue;
+
     private static BlockState pane(boolean alongZ) {
+        if (blue) return Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
         BlockState s = Blocks.GLASS_PANE.defaultBlockState();
         return alongZ ? s.setValue(IronBarsBlock.NORTH, true).setValue(IronBarsBlock.SOUTH, true) : s.setValue(IronBarsBlock.EAST, true).setValue(IronBarsBlock.WEST, true);
     }
@@ -205,6 +208,7 @@ final class StreetPart implements SandboxPart {
                 switch (c.args().isEmpty() ? "info" : c.args().getFirst()) {
                     case "keep" -> WaveFalls.keep = true;
                     // near houses as the far renderer shows them: from the next strike on
+                    case "blue" -> blue ^= true;
                     case "far" -> WaveFalls.labFar ^= true;
                     case "now" -> WaveFalls.labClock = null;
                     case "change" -> WaveFalls.changeAll();
