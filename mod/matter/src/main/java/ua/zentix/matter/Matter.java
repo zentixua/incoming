@@ -228,7 +228,7 @@ public final class Matter {
         /** Age after which it is dark, s. */
         double end();
 
-        /** Its state at an age: middle east of the event, over its ground and south of it, radius, m (0: dark), red, green, blue ({@link Surroundings#lights}), and the share of that light its own smoke keeps in: a core that shows only from within lights no dust far away. */
+        /** Its state at an age: middle east of the event, over its ground and south of it, radius, m (0: dark), red, green, blue ({@link Surroundings#lights}), and the share of that light its own smoke keeps in: a core that shows only from within lights no dust far away; how far it is a core that a cap has rolled round, 0 to 1, then how far that has gone out to the eye, 1 to 2. */
         void at(double age, double[] out);
     }
 
@@ -526,7 +526,7 @@ public final class Matter {
 
     boolean any() { return !events.isEmpty() || engine != null && !idle && (engine.bricksInUse() > 0 || engine.busy()); }
 
-    private final double[] light = new double[8];
+    private final double[] light = new double[9];
 
     /** Balls of light at engine places. */
     List<MatterPicture.Ball> lights(double exposure) {
@@ -534,8 +534,8 @@ public final class Matter {
         for (Event s : events) {
             double t = start + engine.time(), age = s.clock == null ? t - s.born : s.age(t, around.now(0));
             if (age >= 0) for (Glow g : s.glow) {
-                light[7] = 0; g.at(age, light); float r = (float) light[3]; if (r <= 0) continue;
-                out.add(new MatterPicture.Ball((float) (s.at.x + light[0] - originX), (float) (s.ground + light[1]), (float) (s.at.z + light[2] - originZ), r, (float) (light[4] * exposure), (float) (light[5] * exposure), (float) (light[6] * exposure), (float) light[7]));
+                light[7] = light[8] = 0; g.at(age, light); float r = (float) light[3]; if (r <= 0) continue;
+                out.add(new MatterPicture.Ball((float) (s.at.x + light[0] - originX), (float) (s.ground + light[1]), (float) (s.at.z + light[2] - originZ), r, (float) (light[4] * exposure), (float) (light[5] * exposure), (float) (light[6] * exposure), (float) light[7], (float) light[8]));
             }
         }
         around.lights((x, y, z, r, red, green, blue) -> out.add(new MatterPicture.Ball((float) (x - originX), (float) y, (float) (z - originZ), (float) r, (float) (red * exposure), (float) (green * exposure), (float) (blue * exposure))));

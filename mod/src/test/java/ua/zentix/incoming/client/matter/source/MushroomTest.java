@@ -69,7 +69,7 @@ class MushroomTest {
     /** Dust far away is lit by what comes out of the cloud, not by the core inside it: at night, to an eye that adapts to the same light, it got brighter from 5 s to 9 s beside a cloud that had gone dark. */
     @Test
     void theCoreInsideTheCloudLightsNoFarDust() {
-        var cap = Mushroom.cap(15, 0, true, 1, 1, 0, 0); double[] light = new double[8]; double last = 1e9;
+        var cap = Mushroom.cap(15, 0, true, 1, 1, 0, 0); double[] light = new double[9]; double last = 1e9;
         for (double t = 3; t <= 16; t++) {
             var s = ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, 0, true); Mushroom.shine(s, 15, true, cap.apply(t), 1, light); double[] skin = new double[4]; ua.zentix.incoming.nuclear.model.FlashLight.source(s, 15, true, skin);
             double away = 1500, dark = 1 / 1200., seen = light[4] * (1 - light[7]) * Math.pow(light[3] / away, 2) / (dark + skin[3] * ua.zentix.incoming.nuclear.model.FlashLight.dilution(s.capR(), away));

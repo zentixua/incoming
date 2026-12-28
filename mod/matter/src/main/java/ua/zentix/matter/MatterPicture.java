@@ -40,9 +40,10 @@ public final class MatterPicture {
     /** Until matter that no longer moves counts as standing, s: longer than a late step takes. */
     private static final double STAND = .4;
 
-    /** A light among the matter: a flash, a flame, a lamp. Brightness as the sun's in {@link View}; {@code kept}: the share of it that never leaves the smoke round it ({@link Matter.Glow}). */
-    public record Ball(float x, float y, float z, float radius, float r, float g, float b, float kept) {
-        public Ball(float x, float y, float z, float radius, float r, float g, float b) { this(x, y, z, radius, r, g, b, 0); }
+    /** A light among the matter: a flash, a flame, a lamp. Brightness as the sun's in {@link View}; {@code kept}: the share of it that never leaves the smoke round it; {@code core}: how far it is
+     * a core that a cap has rolled round, 0 to 1, and how far that has gone out to the eye, 1 to 2 ({@link Matter.Glow}). */
+    public record Ball(float x, float y, float z, float radius, float r, float g, float b, float kept, float core) {
+        public Ball(float x, float y, float z, float radius, float r, float g, float b) { this(x, y, z, radius, r, g, b, 0, 0); }
 
         /** What of its light comes so many radii away. */
         double leaves(double radii) { double u = Math.clamp((radii - NEAR_BALL) / (FAR_BALL - NEAR_BALL), 0, 1); return 1 - kept * u * u * (3 - 2 * u); }
@@ -388,7 +389,7 @@ public final class MatterPicture {
         if (e.total == 0) { turn = -1; this.lights[late] = 0; made.clear(); for (int i = 0; i <= NEAR; i++) squares[4 * (late * (NEAR + 1) + i) + 3] = 0; low[late] = new float[]{1e9f, 1e9f, 1e9f}; high[late] = new float[]{-1e9f, -1e9f, -1e9f}; return; }
         MatterGl.mark(null); e.costs.begin(Costs.LIGHT);
         fires = List.copyOf(lights); int n = Math.min(lights.size(), 64); this.lights[late] = n + (lamps == null ? 0 : 1); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
-        for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, l.kept}) b.putFloat(f);
+        for (Ball l : lights.subList(0, n)) for (float f : new float[]{l.x, l.y, l.z, l.radius, l.r, l.g, l.b, l.kept + 2 * (float) Math.floor(64 * l.core)}) b.putFloat(f);
         e.stream.to(balls, 0, 0, 16 + n * 32);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
         GL43C.glClearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, late * half(), half(), GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);

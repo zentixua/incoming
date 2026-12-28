@@ -101,6 +101,8 @@ public final class Mushroom {
     /** And from when to when it goes out for good, of the roll-up. The engine holds bright light back to its fourth root ({@code light.csh}, {@code FIRELIT}): by the hotter of its bodies alone a hundredth of it still stood in the cap's hollow as a red patch at
      * 20 s, brighter by night than at 14; taken to the fourth power it goes out evenly to the eye. */
     private static final double DIMS = .8, DARK = 1.4;
+    /** From when to when the light of the ball becomes that of a core within a cap ({@code light.csh}, {@code SPENT}), of the roll-up: once the fire is no longer seen on its outside (est.). */
+    private static final double ROUND0 = .68, ROUND1 = .8;
 
     /**
      * What of the cloud shines on its smoke, by its hottest matter ({@link FlashLight#coreTemperature}): the whole ball, then the core that the cap rolls round and that shows under it, orange up to
@@ -109,13 +111,13 @@ public final class Mushroom {
      * cloud that lit it, and than at 5 s.
      *
      * @param s    the cloud by its law, {@code cap} where it is at that age, {@code scale} blocks to a metre
-     * @param out  its middle from the burst's axis and over the ground, radius, blocks; red, green, blue over noon white; the share of it that the cloud keeps in
+     * @param out  its middle from the burst's axis and over the ground, radius, blocks; red, green, blue over noon white; the share of it that the cloud keeps in; how far the cap has rolled round it, 0 to 1, then how far it has gone out, 1 to 2
      */
     public static void shine(MushroomModel.Shape s, double kt, boolean surface, Shape cap, double scale, double[] out) {
         double seconds = MushroomModel.rollUpSeconds(kt, surface), roll = MushroomModel.rollUp(s.t(), kt, surface), own = FlashLight.coreTemperature(s, kt, surface); light(own + Math.max(ORANGE - own, 0) * roll, out);
         double late = s.t() / (OPENS * seconds), dim = 1 - MushroomModel.smooth(DIMS, DARK, s.t() / seconds), shown = (1 + (SHOWN - 1) * Math.cbrt(roll)) * Math.exp(-late * late * roll) * dim * dim * dim * dim; for (int c = 4; c < 7; c++) out[c] *= shown;
         out[0] = cap.x(); out[1] = cap.y() - LOW * roll * (s.top() - s.capBottom()) * scale; out[2] = cap.z(); out[3] = s.capR() * (1 - (1 - CORE) * roll) * scale;
-        double all = out[4]; FlashLight.source(s, kt, surface, SKIN); out[7] = all > 0 ? Math.clamp(1 - SKIN[0] * (s.capR() * s.capR() * scale * scale) / (out[3] * out[3]) / all, 0, 1) : 0;
+        double all = out[4]; FlashLight.source(s, kt, surface, SKIN); out[7] = all > 0 ? Math.clamp(1 - SKIN[0] * (s.capR() * s.capR() * scale * scale) / (out[3] * out[3]) / all, 0, 1) : 0; out[8] = MushroomModel.smooth(ROUND0, ROUND1, s.t() / seconds) + 1 - dim * dim;
     }
 
     private static final double[] SKIN = new double[4];
