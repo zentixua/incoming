@@ -27,7 +27,7 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat, double
     /** Ticks of flight after release over which it leaves its place on the carrier for its own path (presentation). */
     static final double SEAT_TICKS = 10;
     /** Farther than this from {@link #at}, blocks, a client that got the entity got it later in its flight. */
-    private static final double SAME_PLACE = 0.1;
+    static final double SAME_PLACE = 0.1;
 
     Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat) {
         this(carrier, at, from, velocity, seat, 0);
@@ -36,6 +36,11 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat, double
     /** Share of its own clock, 0 to 1, {@code ticks} after release. */
     static double own(double ticks) {
         return smooth(ticks / HANDOVER);
+    }
+
+    /** Offset from its place on the path {@code arrivals} shows; none on a recorded path, drawn with it already. */
+    Vec3 offset(ArrivalQueue arrivals) {
+        return arrivals.recorded() ? Vec3.ZERO : offset(arrivals.shown());
     }
 
     /** Offset from its place at {@code ticks} of its path as shown (negative: still on the carrier). */

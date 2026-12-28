@@ -133,7 +133,7 @@ public class SpentBoosterEntity extends Entity {
         else if (groundTick == Long.MAX_VALUE) groundTick = arrivals.newest();
         if (s == null) return;
         if (onGround() && arrivals.shown() > arrivals.newest()) s = arrivals.latest();
-        Vec3 off = released == null ? Vec3.ZERO : released.offset(arrivals.shown());
+        Vec3 off = released == null ? Vec3.ZERO : released.offset(arrivals);
         lerpPositionAndRotationStep(1, s.x() + off.x, s.y() + off.y, s.z() + off.z, s.yRot(), s.xRot());
     }
 

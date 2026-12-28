@@ -1856,7 +1856,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         ArrivalQueue.Sample s = arrivals.next(getX(), getY(), getZ(), getYRot(), getXRot());
         if (clientRail()) return;
         if (s == null) return;
-        Vec3 seat = released == null ? Vec3.ZERO : released.offset(arrivals.shown());
+        Vec3 seat = released == null ? Vec3.ZERO : released.offset(arrivals);
         lerpPositionAndRotationStep(1, s.x() + seat.x, s.y() + seat.y, s.z() + seat.z, s.yRot(), s.xRot());
     }
 

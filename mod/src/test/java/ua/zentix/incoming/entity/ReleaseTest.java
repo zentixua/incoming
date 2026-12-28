@@ -37,7 +37,7 @@ class ReleaseTest {
         void tick(Release from) {
             was = is;
             ArrivalQueue.Sample s = queue.next(0, 0, 0, 0, 0);
-            if (s != null) is = new Vec3(s.x(), s.y(), s.z()).add(from == null ? Vec3.ZERO : from.offset(queue.shown()));
+            if (s != null) is = new Vec3(s.x(), s.y(), s.z()).add(from == null ? Vec3.ZERO : from.offset(queue));
         }
 
         Vec3 at(double partial) {
@@ -52,6 +52,10 @@ class ReleaseTest {
     }
 
     private Release release;
+    /** The release as the server sent it. */
+    private Release sent;
+    /** The B-2 and the bomb (null: not yet) as drawn after each client tick: what Flashback records. */
+    private final List<Vec3> planes = new ArrayList<>(), bombs = new ArrayList<>();
 
     /**
      * Plays the drop; {@code start}: when server tick n runs, client ticks (one client tick is 50 ms); {@code delay}: its packets' way.
@@ -60,6 +64,8 @@ class ReleaseTest {
         Drawn plane = new Drawn(), bomb = new Drawn();
         plane.was = plane.is = plane(0);
         release = null;
+        planes.clear();
+        bombs.clear();
         Vec3 aim = new Vec3(0, 0, SPEED * (DROP - 1) + FROM_AIM);
         List<Vec3> fall = new ArrayList<>();
         Vec3 at = plane(DROP - 1).add(0, -BombDrop.DROP_BELOW, 0), step = new Vec3(0, 0, SPEED);
@@ -77,12 +83,8 @@ class ReleaseTest {
             Vec3 p = plane(n - 1);
             packets.add(new Packet(line, order++, () -> plane.queue.add(sample(p))));
             if (n == DROP) packets.add(new Packet(line, order++, () -> {
-                release = new Release(1, at, p, step, BAY);
-                double now = release.clock(plane.is), before = release.clock(plane.was);
-                release = release.learned(now);
-                assertTrue(bomb.queue.release(sample(at), step, plane.queue, Math.min(0, now)));
-                bomb.is = release.beside(now);
-                bomb.was = release.beside(before);
+                sent = new Release(1, at, p, step, BAY);
+                release = begin(sent, plane, bomb);
             }));
             int k = n - DROP - 1;
             if (k >= 0 && k < fall.size()) packets.add(new Packet(line, order++, () -> bomb.queue.add(sample(fall.get(k)))));
@@ -98,6 +100,8 @@ class ReleaseTest {
                 bomb.queue.diving(true);
                 bomb.tick(release);
             }
+            planes.add(plane.is);
+            bombs.add(bomb.is);
             for (int f = 0; f < 4; f++) {
                 while (next < packets.size() && packets.get(next).at < c + f / 4.0) packets.get(next++).run.run();
                 if (bomb.is != null) frames.add(new Frame(c + f / 4.0, plane.at(f / 4.0), bomb.at(f / 4.0)));
@@ -105,6 +109,47 @@ class ReleaseTest {
             if (next == packets.size() || bomb.queue.newest() >= fall.size() - 1) break;
         }
         end = fall.size() - 1 - bomb.queue.shown();
+        return frames;
+    }
+
+    /** The bomb comes to a client ({@link Release#begin}). */
+    private static Release begin(Release sent, Drawn plane, Drawn bomb) {
+        double now = sent.clock(plane.is), before = sent.clock(plane.was);
+        Release shown = sent.learned(now);
+        assertTrue(bomb.queue.release(sample(sent.at()), sent.velocity(), plane.queue, Math.min(0, now)));
+        bomb.is = shown.beside(now);
+        bomb.was = shown.beside(before);
+        return shown;
+    }
+
+    /**
+     * The last {@link #play} seen in a Flashback replay: its server sends the bomb where the first server did, with the same release, then each
+     * tick both places as they were drawn; {@code wait}: client ticks between the bomb and its first place.
+     */
+    private List<Frame> replay(double phase, int wait) {
+        List<Vec3> planes = new ArrayList<>(this.planes), bombs = new ArrayList<>(this.bombs);
+        Drawn plane = new Drawn(), bomb = new Drawn();
+        plane.was = plane.is = planes.getFirst();
+        Release shown = null;
+        List<Frame> frames = new ArrayList<>();
+        for (int c = 0; c < planes.size() + wait; c++) {
+            plane.tick(null);
+            if (bomb.is != null) {
+                bomb.queue.diving(true);
+                bomb.tick(shown);
+            }
+            for (int f = 0; f < 4; f++) {
+                if (f == (int) (phase * 4)) {
+                    if (c < planes.size() && bombs.get(c) != null && shown == null) shown = begin(sent, plane, bomb);
+                    int n = c - wait;
+                    if (n >= 0) {
+                        plane.queue.add(sample(planes.get(n)));
+                        if (bombs.get(n) != null) bomb.queue.add(sample(bombs.get(n)));
+                    }
+                }
+                if (bomb.is != null) frames.add(new Frame(c + f / 4.0, plane.at(f / 4.0), bomb.at(f / 4.0)));
+            }
+        }
         return frames;
     }
 
@@ -179,6 +224,23 @@ class ReleaseTest {
     @Test
     void bombLeavesTheBayOfASlowServer() {
         leavesTheBay("slow", play(n -> 2 * n, n -> 1), 0.2);
+    }
+
+    /** A replay holds what the recording client drew: the bomb leaves the bay in it too, of an even game and of one with uneven packets. */
+    @Test
+    void bombLeavesTheBayInAReplay() {
+        for (double phase = 0; phase < 1; phase += 0.25) {
+            for (int wait = 0; wait <= 1; wait++) {
+                play(n -> n + 0.3, n -> 1);
+                leavesTheBay("replay, phase " + phase + ", wait " + wait, replay(phase, wait), 0.25);
+                for (int seed = 0; seed < 20; seed++) {
+                    java.util.Random r = new java.util.Random(seed);
+                    double[] way = r.doubles(TICKS).map(x -> 1 + 1.6 * x).toArray();
+                    play(n -> n, n -> way[n]);
+                    leavesTheBay("replay of seed " + seed + ", phase " + phase + ", wait " + wait, replay(phase, wait), 0.3);
+                }
+            }
+        }
     }
 
     /** It comes to its own clock by the end of its fall: shown at its last place about as the blast comes. */

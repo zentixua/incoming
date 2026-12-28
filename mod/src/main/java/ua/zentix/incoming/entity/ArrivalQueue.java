@@ -65,6 +65,13 @@ public final class ArrivalQueue {
     private double lag = LAG;
     /** Released from a carrier: ticks behind the last received position that keep it on the carrier's clock; NaN — not released. */
     private double carried = Double.NaN;
+    /** Released, its first position yet to come: the carrier's clock and the point of release; null — no longer. */
+    @Nullable
+    private ArrivalQueue carrier;
+    @Nullable
+    private Sample release;
+    /** Released in a replay, whose positions are those a client drew ({@link #recorded}). */
+    private boolean recorded;
     /** Client ticks counted, up to {@link #RATE_TICKS}. */
     private int ticks;
     /**
@@ -119,7 +126,42 @@ public final class ArrivalQueue {
         steady = carrier.steady;
         stalled = carrier.stalled;
         still = false;
+        this.carrier = carrier;
+        release = at;
+        recorded = false;
         return true;
+    }
+
+    /**
+     * Whether the positions are those a client drew, not the server's: a replay (Flashback) keeps every entity's place as the recording
+     * client showed it, a tick at a time. A server's first position is the point of release itself; a recorded one is on the carrier, with
+     * the place on it and the clock already in it, and only the replay's own lag is left to share with the carrier.
+     */
+    boolean recorded() {
+        return recorded;
+    }
+
+    /** The first position after a release tells a server from a recording, whose path before it is counted from that position. */
+    private void began(Sample s) {
+        Sample at = release, step = last;
+        release = null;
+        if (at == null || step == null || distance(s, at) < Release.SAME_PLACE) {
+            carrier = null;
+            return;
+        }
+        recorded = true;
+        double x = at.x() - step.x(), y = at.y() - step.y(), z = at.z() - step.z();
+        queue.clear();
+        before = new Sample(s.x() - 2 * x, s.y() - 2 * y, s.z() - 2 * z, s.yRot(), s.xRot());
+        last = new Sample(s.x() - x, s.y() - y, s.z() - z, s.yRot(), s.xRot());
+        queue.add(before);
+        queue.add(last);
+        first = -2;
+        received = 0;
+    }
+
+    private static double distance(Sample a, Sample b) {
+        return Math.abs(a.x() - b.x()) + Math.abs(a.y() - b.y()) + Math.abs(a.z() - b.z());
     }
 
     /** Ticks behind the last received position the clock keeps at server tick {@code t}: the carrier's just after a release, then its own. */
@@ -129,8 +171,10 @@ public final class ArrivalQueue {
 
     /** A position packet arrived. */
     public void add(Sample s) {
-        if (last != null && Math.abs(s.x() - last.x()) + Math.abs(s.y() - last.y()) + Math.abs(s.z() - last.z()) > JUMP) {
+        if (release != null) began(s);
+        if (last != null && distance(s, last) > JUMP) {
             queue.clear();
+            carrier = null;
             first = received;
             shown = Double.NaN;
             carried = Double.NaN;
@@ -176,6 +220,11 @@ public final class ArrivalQueue {
         if (Double.isNaN(shown)) {
             // the first position, or the first after a jump: shown as it comes
             shown = newest;
+        } else if (recorded && carrier != null) {
+            // recorded in the same ticks as the carrier's: shown as far behind the last one as the carrier is, which has ticked already
+            shown = newest - (carrier.newest() - carrier.shown);
+            carried = carrier.lag;
+            carrier = null;
         } else {
             double behind = newest - shown, was = shown;
             if (behind > MAX_QUEUE) shown = newest - lag;
