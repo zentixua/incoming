@@ -76,19 +76,16 @@ final class LabMushroom {
             if (set.containsKey("calm")) dt = t > (e.violent(2 * first) ? Matter.GREAT : LabScenes.f(set, "calm", 4)) - 1e-3 ? 2 * first : first;
             // the wave's dust round zero, what the air drawn in takes up
             if (t < 2 - 1e-3) now.add(new Release(X, base, Z, Shape.disc(0, 0, 0, reach, r * size * .35), new Amounts(0, Math.PI * reach * reach * dust * dt / 2, 0, 0, 0, 0, 0, 0, 0, 0, 0), .6f, 9, Dust.EARTH, false));
-            for (Emitter o : all) { Release l = Release.of(o, X, base, Z, n == 0 ? 0 : t, t + dt); if (l != null) now.add(l); }
+            for (Emitter o : all) { Release l = Release.of(o, X, base, Z, n == 0 && !set.containsKey("state") ? 0 : t, t + dt); if (l != null) now.add(l); }
             if (storm != null) for (Emitter o : storm.give(t, dt, 7 + n)) { Release l = Release.of(o, X, base, Z, 0, dt); if (l != null) now.add(l); }
             e.law.stirred = (float) Mushroom.stirred(kt, hob, surface, size, pace, t) * LabScenes.f(set, "stirs", 1);
             Shape cap = body.apply(t); e.whole = LabScenes.f(set, "keep", 1) > 0 ? new float[]{X + (float) cap.x(), base + (float) cap.y(), Z + (float) cap.z(), (float) cap.radius(), (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(cap.radius())} : new float[0]; e.rolls = new float[4]; if (e.whole.length > 0) MatterEngine.rolls(body, t, e.rolls, 0);
-            Shape bell = Mushroom.bell(kt, hob, surface, pace, body).apply(t); if (e.whole.length > 0 && bell.radius() > 0 && LabScenes.f(set, "bell", 1) > 0) {
-                e.whole = java.util.Arrays.copyOf(e.whole, 10); e.whole[5] = X + (float) bell.x(); e.whole[6] = base + (float) bell.y(); e.whole[7] = Z + (float) bell.z(); e.whole[8] = (float) bell.radius(); e.whole[9] = (float) Mushroom.cell(kt, hob, surface, size).applyAsDouble(bell.radius());
-                e.rolls = java.util.Arrays.copyOf(e.rolls, 8); MatterEngine.rolls(Mushroom.bell(kt, hob, surface, pace, body), t, e.rolls, 4); }
             System.arraycopy(Mushroom.skin(MushroomModel.shape(Math.max(t * pace, .05), kt, hob, surface), kt, surface, cap, false), 0, e.skin, 0, 8); e.skin[0] += X; e.skin[1] += base; e.skin[2] += Z;
-            float[] hot = Mushroom.hot(t + dt, kt, surface, size, pace, body, Mushroom.bell(kt, hob, surface, pace, body)); java.util.Arrays.fill(e.hot, 0); System.arraycopy(hot, 0, e.hot, 0, hot.length);
+            float[] hot = Mushroom.hot(t + dt, kt, surface, size, pace, body); java.util.Arrays.fill(e.hot, 0); System.arraycopy(hot, 0, e.hot, 0, hot.length);
             for (int i = 0; i < hot.length; i += 7) { e.hot[i] += X; e.hot[i + 1] += base; e.hot[i + 2] += Z; e.hot[i + 4] *= LabScenes.f(set, "hotter", 1); }
-            float[] fine = Mushroom.fine(kt, hob, surface, size, cap, bell); for (int i = 0; i < fine.length; i += 6) { fine[i] += X; fine[i + 1] += Z; fine[i + 2] += base; fine[i + 3] += base; } e.thin = LabScenes.f(set, "fine", 1) > 0 ? fine : new float[0];
-            float lobed = LabScenes.f(set, "lobed", 1); e.lobes = new float[]{lobed * MatterEngine.lobes(body, t), lobed * MatterEngine.lobes(Mushroom.bell(kt, hob, surface, pace, body), t)};
-            e.turns = new float[]{LabScenes.f(set, "turn", 1.3f), LabScenes.f(set, "turn", 4)};
+            float[] fine = Mushroom.fine(kt, hob, surface, size, cap); for (int i = 0; i < fine.length; i += 6) { fine[i] += X; fine[i + 1] += Z; fine[i + 2] += base; fine[i + 3] += base; } e.thin = LabScenes.f(set, "fine", 1) > 0 ? fine : new float[0];
+            float lobed = LabScenes.f(set, "lobed", 1); e.lobes = new float[]{lobed * MatterEngine.lobes(body, t)};
+            e.turns = new float[]{LabScenes.f(set, "turn", 1.3f)};
             e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); e.step(dt, now); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));

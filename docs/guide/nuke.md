@@ -145,7 +145,7 @@ suit of its own.
 The siren warns players near the target. The flash comes first. By day, for a second or two, the fireball outshines the
 sun: everything facing it is lit white, the ordinary daylight steps back behind it, and the air around it glows. A large
 burst shines for many seconds: your eyes adjust to it, so the land and dust it lights keep their colour and detail
-while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud: it breaks into white lumps, dark smoke closes over them, and fire burns on in its folds and in a skirt under the cap to about the tenth second at 15 kt. At night the fireball lights the land orange.
+while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud: it breaks into white lumps, dark smoke closes over them, and fire burns on in its folds to about the tenth second at 15 kt. At night the fireball lights the land orange.
 Then the wave reaches the ground around it, breaking buildings and throwing up dust. The sound reaches you with the wave.
 With Sodium installed you see houses in the hard-hit zone break into pieces as the wave passes them; through Voxy also far beyond your render distance.
 It takes some preparation, so it works after a flight; a burst without warning, or a game without Sodium, changes houses to ruins at once.

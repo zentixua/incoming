@@ -155,7 +155,7 @@ const float FILM = 1900., SOFT = .5, TORN = .35, BLINDS = 3., HOTTER = .8;
 const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle and radius across; how it tints the light it scatters, and how young it is, 0: no longer
-const vec3 UNDER = vec3(1.1, 1., .87);         // presentation: what hangs under such a body is of the ground's soil, redder than its smoke (est., by film of Fizeau: the skirt); a white one's, over water, is white
+const vec3 UNDER = vec3(1.1, 1., .87);         // presentation: what hangs under such a body is of the ground's soil, redder than its smoke (est., by film of Fizeau); a white one's, over water, is white
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
 // within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
