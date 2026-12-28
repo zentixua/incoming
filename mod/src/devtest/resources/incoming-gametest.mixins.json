@@ -3,6 +3,6 @@
   "minVersion": "0.8.5",
   "package": "ua.zentix.incoming.gametest.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["StructureUtilsMixin"],
+  "mixins": ["ProfileCacheMixin", "StructureUtilsMixin"],
   "injectors": { "defaultRequire": 1 }
 }
