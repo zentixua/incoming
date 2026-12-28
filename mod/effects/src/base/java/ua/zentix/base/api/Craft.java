@@ -214,8 +214,8 @@ public final class Craft {
     }
 
     /**
-     * A blow that gives the whole craft this speed, and a spin if it does not go through its centre; less if it flies so fast already that more would
-     * take it through walls. Server thread.
+     * A blow that gives the whole craft this speed, and a spin if it does not go through its centre; less if more would make it so fast
+     * that it goes through walls. Server thread.
      *
      * @param plot  where it hits, in the craft's frame
      * @param speed m/s, in the craft's frame
@@ -238,7 +238,11 @@ public final class Craft {
             if (!(sub instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel body)) return;
             var handle = dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(body);
             if (handle == null || !handle.isValid()) return;
-            double left = Math.min(1, (FASTEST - handle.getLinearVelocity(new org.joml.Vector3d()).length()) / speed.length());
+            Vec3 blow = sub.logicalPose().transformNormal(speed);
+            var flies = handle.getLinearVelocity(new org.joml.Vector3d());
+            // the largest share of the blow after which it is no faster than FASTEST, or than it was: one against its flight is given whole
+            double a = blow.lengthSqr(), b = flies.dot(blow.x, blow.y, blow.z), c = Math.min(0, flies.lengthSquared() - FASTEST * FASTEST);
+            double left = a > 0 ? Math.min(1, (Math.sqrt(b * b - a * c) - b) / a) : 0;
             if (left > 0) handle.applyImpulseAtPoint(plot, speed.scale(left * body.getMassTracker().getMass()));
         }
     }

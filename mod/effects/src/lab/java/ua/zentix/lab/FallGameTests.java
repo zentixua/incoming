@@ -32,9 +32,11 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
@@ -54,10 +56,17 @@ public final class FallGameTests {
     /** New ground each run: the world may be kept. */
     private static final int ORIGIN = 100_000 + new java.util.Random().nextInt(1000) * 10_000;
 
+    /** How often each place was asked for: a copy of a test ({@link Repeats}) stands on new ground. */
+    private static final Map<Integer, Integer> TIMES = new HashMap<>();
+
     /** The ground of the test world is at -60; chunks are loaded by hand, the pad is only the test's address. */
     private static BlockPos place(GameTestHelper test, int number) {
         // not from the test's own address: tests stand in a row, and their places would meet
-        BlockPos o = new BlockPos(ORIGIN + 200 * number, 0, 0);
+        int again = TIMES.merge(number, 1, Integer::sum) - 1;
+        if (again > 0 && Repeats.TIMES == 1) throw new IllegalStateException("two tests stand on place " + number);
+        // the place of the copy before is done with
+        if (again > 0) for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((ORIGIN + 200 * number >> 4) + x, (400 * (again - 1) >> 4) + z, false);
+        BlockPos o = new BlockPos(ORIGIN + 200 * number, 0, 400 * again);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z);
         return new BlockPos(o.getX(), test.getLevel().getMinBuildHeight() + 4, o.getZ());
@@ -585,15 +594,25 @@ public final class FallGameTests {
         // the game's test server runs ahead of Sable, which has no ground there yet: they hover, as craft in flight do
         // every part of the one under the roof too, or what the roof splits off falls out of the world before it is counted
         Map<UUID, Vec3> held = new HashMap<>();
-        // looked at when the rubble comes: a craft that is held down on it later leans a little way into it, and that is Sable's
+        // looked at in the tick the rubble is written, after the writers (LOW) and before Sable moves anything: a tick later a craft may have come over it by itself
         Set<BlockPos> lies = new HashSet<>();
         int[] in = new int[1];
-        test.onEachTick(() -> {
-            if (crafts.isEmpty()) return;
-            for (BlockPos p : BlockPos.betweenClosed(o.offset(-6, 0, -6), o.offset(14, 13, 14))) {
-                if (l.getBlockState(p).isAir()) lies.remove(p);
-                else if (lies.add(p.immutable())) for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in[0]++;
+        // the test's last tick: it looks no longer than the test goes on, however that ends
+        long[] goes = {l.getGameTime()};
+        Consumer<ServerTickEvent.Post> looks = new Consumer<>() {
+            @Override
+            public void accept(ServerTickEvent.Post e) {
+                if (l.getGameTime() > goes[0] + 2) NeoForge.EVENT_BUS.unregister(this);
+                else if (!crafts.isEmpty()) for (BlockPos p : BlockPos.betweenClosed(o.offset(-6, 0, -6), o.offset(14, 13, 14))) {
+                    if (l.getBlockState(p).isAir()) lies.remove(p);
+                    else if (lies.add(p.immutable())) for (BlockPos b : Craft.plotBlocksAt(l, Vec3.atCenterOf(p))) if (!l.getBlockState(b).isAir()) in[0]++;
+                }
             }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, looks);
+        test.onEachTick(() -> {
+            goes[0] = l.getGameTime();
+            if (crafts.isEmpty()) return;
             for (SubLevelAccess c : Craft.near(l, Vec3.atCenterOf(o), 60)) {
                 Vec3 at = Craft.center(c), to = held.computeIfAbsent(Craft.uniqueId(c), k -> at), plot = Craft.toPlot(c, at);
                 Craft.push(c, plot, Craft.toPlot(c, at.add(to.subtract(at).scale(4).subtract(Craft.velocity(l, c, plot)))).subtract(plot));
@@ -629,6 +648,30 @@ public final class FallGameTests {
             test.assertTrue(in[0] == 0, in[0] + " blocks of rubble were laid into it");
             test.assertTrue(dropped > 0, "nothing of it dropped");
             test.assertTrue(BlastGameTests.planks(l, crafts.get(1)) == 73, "the far one was touched");
+        }).thenSucceed();
+    }
+
+    /** A blow makes no craft faster than 30 m/s, but one against its flight slows it at any speed. Without Sable there is nothing to see. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
+    public static void aBlowSlowsAFastCraft(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!ModList.get().isLoaded("sable")) {
+            test.succeed();
+            return;
+        }
+        BlockPos at = place(test, 27).offset(2, 8, 2);
+        l.setBlock(at, Blocks.IRON_BLOCK.defaultBlockState(), 2);
+        l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l),
+                "sable assemble area %d %d %d %d %d %d".formatted(at.getX(), at.getY(), at.getZ(), at.getX(), at.getY(), at.getZ()));
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(Craft.near(l, Vec3.atCenterOf(at), 1).size() == 1, "no craft yet")).thenExecute(() -> {
+            SubLevelAccess c = Craft.near(l, Vec3.atCenterOf(at), 1).getFirst();
+            Vec3 mid = Craft.toPlot(c, Craft.center(c));
+            Craft.push(c, mid, new Vec3(60, 0, 0));
+            double on = Craft.velocity(l, c, mid).x;
+            Craft.push(c, mid, new Vec3(-20, 0, 0));
+            double back = Craft.velocity(l, c, mid).x;
+            test.assertTrue(Math.abs(on - 30) < 1, "a blow of 60 m/s gave it " + on);
+            test.assertTrue(Math.abs(back - 10) < 1, "a blow of 20 m/s against 30 leaves " + back);
         }).thenSucceed();
     }
 
