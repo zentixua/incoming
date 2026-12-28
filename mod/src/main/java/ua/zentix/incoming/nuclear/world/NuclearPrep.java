@@ -106,7 +106,10 @@ public final class NuclearPrep {
     /** Concurrent disk reads and estimated memory per read (parsed city chunk tens of KB). */
     static final int READS = 64;
     static final long READ_BYTES = 96L << 10;
-    /** Chunks past the heavy zone marked as never planned: windows of its edge read {@link RuinPlanner#REACH} beyond it, and those snapshots go once all within the same reach of them is settled. */
+    /**
+     * Chunks past the heavy zone marked as never planned from disk: windows of its edge read {@link RuinPlanner#REACH} beyond it,
+     * and those snapshots go once all within the same reach of them is settled.
+     */
     private static final int EDGE = 2 * RuinPlanner.REACH;
     /** Windows the read-ahead looks through per tick: a zone mostly not generated has few to read, thousands to pass. */
     private static final int LOOKS = 256;
@@ -321,9 +324,19 @@ public final class NuclearPrep {
 
         /** The near preparation gives this chunk up: it, or a neighbour, has left memory. */
         void toDisk(long chunk) {
-            if (detonation >= 0 || ruins == null || plans.containsKey(chunk) || distance(chunk) > zoneRadius) return;
+            if (detonation >= 0 || ruins == null || zoneRadius < 0 || plans.containsKey(chunk)) return;
+            if (distance(chunk) > zoneRadius) {
+                // no plans from disk out there: snapshots round it wait for it no more
+                ruins.noPlan(chunk);
+                return;
+            }
             if (ruins.planAgain(chunk)) farSkipped--;
             left.add(chunk);
+        }
+
+        /** The chunk has a plan, or one in work, or will be planned on the spot. */
+        boolean settled(long chunk) {
+            return plans.containsKey(chunk) || ruins.running(chunk) || ruins.failed(chunk) || ruins.doneAt(chunk) >= 0;
         }
 
         void unread(long chunk, String why) {
@@ -590,6 +603,8 @@ public final class NuclearPrep {
             if (p.considered.contains(c.toLong()) || horizontal(c, d) > radius || NuclearTickets.inMemory(level, c.toLong()) == null) continue;
             p.considered.add(c.toLong());
             p.everInMemory.add(c.toLong());
+            // past the heavy zone only chunks in memory get plans: this one is expected again
+            if (p.zoneRadius >= 0 && horizontal(c, d) > p.zoneRadius) p.ruins.planAgain(c.toLong());
             fresh.add(c.toLong());
         }
         if (fresh.isEmpty()) return;
@@ -661,7 +676,7 @@ public final class NuclearPrep {
         if (p.format == null) {
             p.format = DiskShots.Format.of(level);
             // no preplans beyond heavy-zone edge: neighbor snapshots do not await them
-            for (long k : p.edge) p.ruins.markNoPlan(k);
+            for (long k : p.edge) if (!p.considered.contains(k)) p.ruins.markNoPlan(k);
         }
         // disk results: snapshots into ruins (states into property table), one work unit per chunk
         for (DiskShots.Read r; clock.canStart() && shared.canStart() && (r = p.reads.poll()) != null; ) {
@@ -709,9 +724,10 @@ public final class NuclearPrep {
         if (p.capped) return;
         // window read-ahead in wave order; what the plans' cursor has passed needs no reading
         p.nextRead = Math.max(p.nextRead, p.nextFar);
-        for (int looks = LOOKS; looks > 0 && p.nextRead < p.order.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
+        for (int looks = clock.canStart() && shared.canStart() ? LOOKS : READS; looks > 0 && p.nextRead < p.order.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
             // a window that will be skipped is not read: nobody would take its snapshots
-            if (window(level, p, p.order[p.nextRead]) && !read(level, p, false)) break;
+            long c = p.order[p.nextRead];
+            if (!p.settled(c) && window(level, p, c) && !read(level, p, false)) break;
             p.nextRead++;
         }
         // plans in wave order: a ready window goes to background threads, a pending one stops the cursor. Chunks given up
@@ -752,7 +768,7 @@ public final class NuclearPrep {
      */
     private Step plan(ServerLevel level, Prep p, long c, boolean reads, boolean must, WorkClock shared) {
         // ready, building, or in-memory chunk with neighbors, preplanned by near preparation
-        if (p.plans.containsKey(c) || p.ruins.running(c) || p.ruins.failed(c) || p.ruins.doneAt(c) >= 0 || readyChunk(level, c) != null) return Step.PASSED;
+        if (p.settled(c) || readyChunk(level, c) != null) return Step.PASSED;
         if (!window(level, p, c)) {
             // cannot read entire window: chunk ruins after wave
             if (p.ruins.noPlan(c)) p.farSkipped++;

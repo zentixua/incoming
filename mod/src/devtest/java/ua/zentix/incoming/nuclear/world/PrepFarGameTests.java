@@ -3,7 +3,6 @@ package ua.zentix.incoming.nuclear.world;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
-import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -219,7 +218,7 @@ public final class PrepFarGameTests {
         Flight(GameTestHelper h, int away, int saved) {
             this.h = h;
             level = h.getLevel();
-            target = new ChunkPos(h.absolutePos(BlockPos.ZERO).offset(-away, 0, 9000));
+            target = PrepUnloadGameTests.site(h, away);
             for (ChunkPos c : square(target, saved)) save(c);
         }
 
