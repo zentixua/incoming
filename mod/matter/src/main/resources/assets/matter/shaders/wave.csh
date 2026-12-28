@@ -18,7 +18,7 @@ float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - ex
 // by, lower before: the film's wall is opaque to two thirds of its crest .12 s after its edge has come, a face of 45 degrees no thrown grain could climb so soon
 const float BORN = .85, STEEP = .16, WARM = .25; // the ground's heat goes into the lowest quarter
 // presentation: it stands up to TALL crests high near by; a place has from THIN of its dust in the hollows to THICK in the ridges, or a high ridge was a veil and a low place black
-const float TALL = 3., THIN = .8, THICK = 2.3;
+const float TALL = 2.2, THIN = .8, THICK = 2.3;
 // The heaps, six crests wide, in crests (wide): few high ones among many low. With as many high as low they all ended in one line
 float far(vec2 q, float top) { float n = .7 * unoise(97, vec3(q / (6. * top), 0)) + .3 * unoise(98, vec3(q / (2.6 * top), 0)); n = clamp((n - .32) / .5, 0., 1.); return mix(.5, HEAPED, n * n); }
 void lift() {

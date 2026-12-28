@@ -27,7 +27,7 @@ vec3 eddies(vec3 x, float top, float cell) {
 }
 // presentation: the great rolls the fast air under turns up against the still air over it, about 1 strong, their axes across its way but no two alike: 2.5, 5 and 10 crests wide, so cells of any size far off hold some. By the whirls
 // alone, which such cells cannot tell, the air behind the front stood within a second and the dust lay as a flat cake, its lumps 2 m on 21. ROLLS: how strong, in parts of the front's speed; they lift the dust's top to SWOLLEN crests more
-const float ROLLS = .8, SWOLLEN = 1.8;
+const float ROLLS = .8, SWOLLEN = 1.;
 vec3 rolls(vec3 x, vec2 dir, float top, float cell) {
     vec3 a = vec3(-dir.y, 0, dir.x), p = x * vec3(1, 1.5, 1) / (2.5 * top), o = x * vec3(1, 1.5, 1) / (5. * top), w = x * vec3(1, 1.5, 1) / (10. * top); vec3 told = 1. - smoothstep(.2, .45, cell / (vec3(2.5, 5., 10.) * top));
     return .8 * told.x * cross(slope(101, p), a) + 1.4 * told.y * cross(slope(102, o), a + .5 * vec3(dir.x, 0, dir.y)) + 1.8 * told.z * cross(slope(103, w), a - .5 * vec3(dir.x, 0, dir.y));
@@ -77,7 +77,7 @@ void main() {
             u[a] += mix(lacks, along * dir[i], free) * hold;
         }
         // from the crest up, and down only over it: air sent down to the ground swept it bare
-        float turns = smoothstep(.15, .6, s) * (1. - smoothstep(2., BLOWS, s)) * (1. - smoothstep(1.8, 2.8, at)) * smoothstep(.15, .8, at);
+        float turns = smoothstep(.15, .6, s) * (1. - smoothstep(2., BLOWS, s)) * (1. - smoothstep(1.5, 2.4, at)) * smoothstep(.3, 1., at);
         if (turns > 0.) { vec3 v = ROLLS * min(th.x, WILD) * rolls(x - vec3(dir.x, 0, dir.y) * th.x * cs.y * carried(max(s, 0.)), dir, th.z, h.x) * turns * min(DT / cs.y, 1.); if (v.y < 0.) v.y *= smoothstep(.5, 1.5, at); for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += v[a]; }
         // the air is pressed at the front and widens behind it: this much goes in and comes out where the wind changes, or the pressure would take the wind for a fault and undo it
         if (only < 0) u.w += force * (blows(even.y - EDGE) - blows(even.y + EDGE)) / (2. * EDGE) * max(course(k, r + 8.).x - cs.x, 0.) / (8. * cs.y);
