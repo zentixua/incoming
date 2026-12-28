@@ -42,3 +42,29 @@ type = "required"
 versionRange = "${libraries_range}"
 ordering = "AFTER"
 side = "BOTH"
+
+# Land protection is asked by the explosion event of the game: a mod that acts on every such event acts on every question too. Burning blocks fly off, houses
+# fall, splinters rain while a fire burns.
+[[dependencies.${mod_id}]]
+modId = "explosionoverhaul"
+type = "discouraged"
+reason = "it answers every question to land protection as if a block had exploded, keep one of the two"
+versionRange = ""
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "tntlogic"
+type = "discouraged"
+reason = "it answers every question to land protection as if a block had exploded, keep one of the two"
+versionRange = ""
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "shrapnelexplosionsmod"
+type = "discouraged"
+reason = "it answers every question to land protection as if a block had exploded, keep one of the two"
+versionRange = ""
+ordering = "NONE"
+side = "BOTH"
