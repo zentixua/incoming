@@ -13,7 +13,7 @@ import java.util.Map;
 /**
  * Who rings a village's bell between a nuclear flash and its wave: of all villagers who saw the ball and have the bell in reach, the one who
  * would be there first. Each says when that would be; whose turn to run it is, asks whether nobody else is earlier. One who finds
- * no way or no time gives it up to the next. Part of {@link Shelters}, unsaved.
+ * no way or no time leaves it to the next who still stands there, if any; nobody waits for a turn. Part of {@link Shelters}, unsaved.
  */
 final class Tocsin {
     /** Ticks from stroke to stroke, and what lot adds: a hand, not a clock. */

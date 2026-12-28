@@ -137,7 +137,7 @@ public final class Shelters {
             return bell;
         }
 
-        /** The place found, promised to this villager; {@code null}: none in reach. Once, after {@link #done}. */
+        /** The place found, promised to this villager; {@code null}: none in reach. After {@link #done}. */
         @Nullable
         Place take() {
             return best;
@@ -364,9 +364,14 @@ public final class Shelters {
         }
     }
 
-    /** Whether {@code p} is in a room, not under a porch or an awning. */
-    static boolean room(ServerLevel level, BlockPos p) {
-        return !cells(level, p, new ArrayList<>()).isEmpty();
+    /** Whether {@code p} is in a room, not under a porch or an awning; costs as a search does, ask {@link #admit} first. */
+    boolean in(ServerLevel level, BlockPos p) {
+        long t0 = System.nanoTime();
+        try {
+            return !cells(level, p, new ArrayList<>()).isEmpty();
+        } finally {
+            charge(t0);
+        }
     }
 
     /** Whether the house around {@code p} is gone. A hole in the roof is no reason to run out under the cloud. */

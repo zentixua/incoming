@@ -78,8 +78,13 @@ public final class Frights {
     /** The mob saw the ball of {@code d}. @return game time before which it does not run */
     public static long saw(Detonation d, Mob mob, long now) {
         boolean arms = covers(mob);
-        if (!arms && !(mob instanceof Animal) || mob.isSleeping()) return now;
-        FrightGoal goal = arms ? goal(mob) : null;
+        if (!arms && !(mob instanceof Animal)) return now;
+        // a mob without AI only throws its arms up: its goals never run
+        FrightGoal goal = arms && !mob.isNoAi() ? goal(mob) : null;
+        if (mob.isSleeping()) {
+            if (goal != null) goal.woken(d);
+            return now;
+        }
         if (goal != null && goal.met(d)) return goal.runs();
         if (goal != null && goal.busy()) {
             goal.saw(d, Fright.of(mob.getUUID(), d.id()));

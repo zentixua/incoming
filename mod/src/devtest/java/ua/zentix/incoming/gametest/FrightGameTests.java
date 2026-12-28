@@ -249,6 +249,32 @@ public final class FrightGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A flash at night through the window: who sleeps in the house wakes, covers nothing and hides where it is, and does not run out before the wave. One whose
+     * AI is off, as shops on built maps have them, is not left sitting low.
+     */
+    @GameTest(template = "range", timeoutTicks = 700, batch = "nuke_fright_sleeper", skyAccess = true, manualOnly = true)
+    public static void aSleeperHidesInItsRoom(GameTestHelper h) {
+        house(h);
+        Villager v = villager(h, IN.offset(2, 0, 2)), still = villager(h, IN.offset(0, 0, 4));
+        still.setNoAi(true);
+        v.startSleeping(h.absolutePos(BED));
+        h.assertTrue(v.isSleeping(), "does not sleep");
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        for (Villager w : List.of(v, still)) Frights.saw(d, w, h.getLevel().getGameTime());
+        // whatever frightens it besides
+        MobPanic.wave(d, v, h.getLevel().getGameTime());
+        Frights.shaken(h.getLevel(), d, still);
+        h.onEachTick(() -> h.assertTrue(inside(h, v), "ran out of its house"));
+        h.startSequence()
+                .thenExecuteAfter(200, () -> {
+                    h.assertTrue(goal(v).hiding() && v.getPose() == Pose.CROUCHING, "does not hide: " + goal(v));
+                    h.assertTrue(still.getPose() == Pose.STANDING, "one without AI is left sitting");
+                    clean(h, List.of(v, still));
+                })
+                .thenSucceed();
+    }
+
     /** Six fill the house and are gone (killed, unloaded) while they hide: their places are free for the next six. */
     @GameTest(template = "range", timeoutTicks = 1600, batch = "nuke_fright_again", skyAccess = true, manualOnly = true)
     public static void theLostGiveTheirPlacesBack(GameTestHelper h) {
