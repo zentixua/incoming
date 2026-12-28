@@ -330,6 +330,9 @@ public final class MatterEngine {
         double radii = risen(body, age); return (float) (smooth(radii / 1.2) * (1 - smooth((radii - 1.5) / 1.5)));
     }
 
+    /** {@link #lobes} of a body whose small lobes have come so far: these take their place, whatever the yield. By the way risen alone the great ones of 1 kt and of 1 Mt stayed whole under them, and the two together stood out by half a radius. */
+    static float great(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float small) { return lobes(body, age) * (1 - small); }
+
     private static double smooth(double x) { x = Math.clamp(x, 0., 1.); return x * x * (3 - 2 * x); }
 
     /** By how many of its radii a body has risen by an age, each stretch of the way over the radius it had there. */
