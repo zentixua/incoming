@@ -383,9 +383,9 @@ public final class Mushroom {
     /**
      * Of a surface burst's soil, what the air rushing in under a ball that did not touch the ground draws up in the stem (est., by film of Grable: a stem one does not see through). No more than that: with a hundred times
      * as much any cell with a trace of dust hid all behind it, and the stem was a pillar with a flat face whose sides were the steps of the cells, the squarer the slimmer it was;
-     * with three times as much, on strands that stood apart, what mixed out of them hung round the stem as a grey veil with the sky in its holes.
+     * with twice as much, on strands that stood apart, what mixed out of them hung round the stem as a grey veil with the sky in its holes.
      */
-    private static final double STEM = .02;
+    private static final double STEM = .035;
 
     /** Lift of the stem's hot dust for each cubic metre of the ball, m/s² (est.: under a high burst it comes up to the cloud by itself in some ten seconds). */
     private static final double HOT = 1.5;
