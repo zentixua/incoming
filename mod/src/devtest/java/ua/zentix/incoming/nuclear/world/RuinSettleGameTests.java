@@ -6,12 +6,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.visitors.CollectFields;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
+import net.minecraft.world.level.chunk.storage.IOWorker;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.attachment.AttachmentHolder;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -25,6 +27,7 @@ import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -675,6 +678,11 @@ public final class RuinSettleGameTests {
         events.add(new Detonation(id, new Vec3(80000, 64, 80000), 64, 7, true, -10000, 0, 0, 20000, 3, 0.03f, false, 1), level);
         WorkClock clock = WorkClock.counting(1_000_000);
         RuinProgress.Pass p = RuinProgress.get(level).pass(id);
+        // the pass starts here; its layout waits for the disk's queue and a free background thread, however long the machine takes
+        clock.start(3_000_000);
+        settle.work(level, events, clock);
+        h.assertTrue(settle.detonationForTest() == id, "the pass did not start");
+        h.assertTrue(settle.awaitLayoutForTest(60_000), "the layout hangs");
         int[] ticks = {0};
         h.onEachTick(() -> {
             long before = p.cursor;
@@ -690,6 +698,185 @@ public final class RuinSettleGameTests {
             h.assertTrue(settle.held() == 0 && settle.reads() == 0, "stop retained tickets or work");
             h.succeed();
         });
+    }
+
+    /** A chunk the disk refused, or a layout that failed, costs neither the server nor the pass and its saved cursor. */
+    @GameTest(template = "range", batch = "nuke_settle_unwritable", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
+    public static void failedWriteAndLayoutKeepThePass(GameTestHelper h) throws java.io.IOException {
+        ServerLevel level = h.getLevel();
+        ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
+        ChunkPos good = new ChunkPos(pad.x + 800, pad.z + 800), bad = new ChunkPos(good.x + 64, good.z);
+        // a folder in place of the region file: the write of its chunk fails
+        java.nio.file.Path blocked = regionFile(level, bad);
+        java.nio.file.Files.createDirectories(blocked);
+        NuclearEvents events = new NuclearEvents();
+        int id = NuclearEvents.get(level).nextId();
+        events.add(new Detonation(id, new Vec3(good.getMiddleBlockX(), 65, good.getMiddleBlockZ()),
+                65, 7, true, -10000, 0, 0, 20000, 5, 0.1f, false, 1), level);
+        RuinProgress.Pass p = RuinProgress.get(level).pass(id);
+        p.cursor = 7;
+        RuinSettle settle = new RuinSettle();
+        int[] layouts = {0};
+        settle.regions = (rx, rz) -> {
+            if (layouts[0]++ == 0) throw new IllegalStateException("test: the first layout fails");
+            return true;
+        };
+        CountDownLatch gate = new CountDownLatch(1);
+        StrikeGameTests.afterTest(h, () -> {
+            gate.countDown();
+            settle.clear(level);
+            blocked.toFile().delete();
+        });
+        var io = (IOWorker) level.getChunkSource().chunkMap.chunkScanner();
+        // The disk's thread waits while the write and the pass's wait for it are queued behind: the wait takes the write in
+        CompoundTag any = new CompoundTag();
+        any.putInt("any", 1);
+        ua.zentix.incoming.util.RegionFiles.write(level, good, any);
+        io.scanChunk(good, new CollectFields() {
+            @Override
+            public ValueResult visitRootEntry(net.minecraft.nbt.TagType<?> type) {
+                try {
+                    gate.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return ValueResult.HALT;
+            }
+        });
+        CompletableFuture<Void> write = level.getChunkSource().chunkMap.write(bad, any);
+        WorkClock clock = WorkClock.counting(1_000_000);
+        clock.start(3_000_000);
+        settle.work(level, events, clock);
+        gate.countDown();
+        h.assertTrue(settle.awaitLayoutForTest(60_000), "the layout hangs");
+        h.assertTrue(write.isCompletedExceptionally(), "the write did not fail");
+        h.assertTrue(layouts[0] == 1, "the failed write stopped the layout");
+        clock.start(3_000_000);
+        settle.work(level, events, clock);
+        h.assertTrue(settle.detonationForTest() == -1 && p.cursor == 7 && !p.complete, "a failed layout must leave the saved pass and wait");
+        long failedAt = level.getGameTime();
+        h.onEachTick(() -> {
+            clock.start(3_000_000);
+            settle.work(level, events, clock);
+            long waited = level.getGameTime() - failedAt;
+            if (settle.detonationForTest() == -1) {
+                h.assertTrue(waited <= RuinSettle.LAYOUT_RETRY, "the pass did not start again");
+                return;
+            }
+            h.assertTrue(waited >= RuinSettle.LAYOUT_RETRY, "started again without a pause");
+            h.assertTrue(settle.awaitLayoutForTest(60_000), "the second layout hangs");
+            if (settle.totalForTest() == 0) return;
+            h.assertTrue(p.cursor >= 7, "the saved cursor was lost: " + p.cursor);
+            h.succeed();
+        });
+    }
+
+    /** A chunk whose saved data is broken is given up after a few tries: the pass ends, also for a restart. */
+    @GameTest(template = "range", batch = "nuke_settle_unreadable", timeoutTicks = 4000, skyAccess = true, manualOnly = true)
+    public static void unreadableChunkDoesNotHoldThePass(GameTestHelper h) throws java.io.IOException {
+        ServerLevel level = h.getLevel();
+        ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
+        ChunkPos bad = new ChunkPos(pad.x + 900, pad.z + 900);
+        var io = (IOWorker) level.getChunkSource().chunkMap.chunkScanner();
+        CompoundTag any = new CompoundTag();
+        any.putInt("any", 1);
+        ua.zentix.incoming.util.RegionFiles.write(level, bad, any);
+        io.synchronize(true).join();
+        try (var file = new java.io.RandomAccessFile(regionFile(level, bad).toFile(), "rw")) {
+            file.seek(4L * (bad.getRegionLocalX() + bad.getRegionLocalZ() * 32));
+            // past the length and the kind of compression: the packed data itself
+            file.seek((file.readInt() >>> 8) * 4096L + 5);
+            file.write(new byte[]{1, 2, 3, 4, 5, 6, 7, 8});
+        }
+        h.assertTrue(level.getChunkSource().chunkMap.read(bad).handle((tag, ex) -> ex != null).join(), "the fixture chunk is readable");
+        NuclearEvents events = new NuclearEvents();
+        int id = NuclearEvents.get(level).nextId();
+        events.add(new Detonation(id, new Vec3(bad.getMiddleBlockX(), 65, bad.getMiddleBlockZ()),
+                65, 7, true, -10000, 0, 0, 20000, 5, 0.1f, false, 1), level);
+        RuinProgress progress = RuinProgress.get(level);
+        RuinProgress.Pass p = progress.pass(id);
+        p.cursor = Long.MAX_VALUE; // restored scan: only this unconfirmed position remains
+        p.pending.add(bad.toLong());
+        RuinSettle settle = new RuinSettle();
+        settle.regions = (rx, rz) -> true;
+        StrikeGameTests.afterTest(h, () -> settle.clear(level));
+        WorkClock clock = WorkClock.counting(1_000_000);
+        int[] tries = {0};
+        h.onEachTick(() -> {
+            clock.start(3_000_000);
+            int before = settle.reads();
+            settle.work(level, events, clock);
+            if (settle.reads() > before) tries[0]++;
+            h.assertTrue(settle.awaitLayoutForTest(60_000), "the layout hangs");
+            io.synchronize(false).join(); // the read is answered
+            h.assertTrue(tries[0] <= RuinSettle.TRIES, "read again and again");
+            if (!p.complete) return;
+            h.assertTrue(tries[0] == RuinSettle.TRIES && settle.givenUpForTest() == 1, tries[0] + " tries, given up " + settle.givenUpForTest());
+            h.assertTrue(settle.reads() == 0 && settle.held() == 0 && settle.pendingForTest() == 0, "a place is still held");
+            RuinProgress.Pass restored = RuinProgress.load(progress.save(new CompoundTag(), level.registryAccess()), level.registryAccess()).pass(id);
+            h.assertTrue(restored.complete && restored.pending.isEmpty(), "a restart would take the chunk up again");
+            h.succeed();
+        });
+    }
+
+    /** Ruins the disk did not take twice are made and saved again. */
+    @GameTest(template = "range", batch = "nuke_settle_lost_write", timeoutTicks = 2400, skyAccess = true, manualOnly = true)
+    public static void lostWriteIsRepeated(GameTestHelper h) {
+        lostWrites(h, 2);
+    }
+
+    /** Ruins the disk never takes do not hold the pass. */
+    @GameTest(template = "range", batch = "nuke_settle_lost_writes", timeoutTicks = 3000, skyAccess = true, manualOnly = true)
+    public static void chunkNeverWrittenDoesNotHoldThePass(GameTestHelper h) {
+        lostWrites(h, Integer.MAX_VALUE);
+    }
+
+    /** @param lost loads of the chunk after which no save of it succeeds (it may be saved several times in one) */
+    private static void lostWrites(GameTestHelper h, int lost) {
+        ServerLevel level = h.getLevel();
+        ChunkPos pad = new ChunkPos(h.absolutePos(new BlockPos(32, 1, 32)));
+        NuclearEvents events = NuclearEvents.get(level);
+        DiskFixture fixture = DiskFixture.traced(level, new ChunkPos(pad.x + 1000, pad.z + 1000), events.nextId());
+        ChunkPos target = fixture.target;
+        long key = target.toLong();
+        Detonation d = fixture.d;
+        ua.zentix.incoming.util.RegionFiles.write(level, target, fixture.before);
+        events.past().add(d);
+        events.setDirty();
+        RuinProgress.Pass p = RuinProgress.get(level).pass(d.id());
+        p.cursor = Long.MAX_VALUE; // restored scan: only this unconfirmed position remains
+        p.pending.add(key);
+        RuinSettle settle = NuclearWorld.get(level).settleForTest();
+        // the game reports a save that throws and forgets it, as it does a write that fails
+        java.util.function.Consumer<net.neoforged.neoforge.event.level.ChunkDataEvent.Save> refuse = e -> {
+            if (e.getLevel() == level && e.getChunk().getPos().equals(target) && settle.loadedForTest() <= lost) throw new IllegalStateException("test: the chunk is not saved");
+        };
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(refuse);
+        StrikeGameTests.afterTest(h, () -> {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(refuse);
+            events.past().remove(d);
+            events.setDirty();
+            NuclearWorld.get(level).clear(level);
+        });
+        StrikeGameTests.gameSpeed(h);
+        var map = level.getChunkSource().chunkMap;
+        h.onEachTick(() -> {
+            if (map.toDrop.contains(key) || map.pendingUnloads.containsKey(key)) { // as in diskPass
+                int[] opportunities = {256};
+                level.getChunkSource().tick(() -> opportunities[0]-- > 0, false);
+            }
+            if (!p.complete || !p.pending.isEmpty()) return;
+            boolean ruined = map.read(target).join().orElseThrow().getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY).getInt("incoming:chunk_scar") >= d.id();
+            boolean kept = lost < RuinSettle.TRIES;
+            h.assertTrue(ruined == kept, "after " + settle.loadedForTest() + " loads the chunk on disk is " + (ruined ? "ruined" : "whole"));
+            h.assertTrue(settle.givenUpForTest() == (kept ? 0 : 1), "given up: " + settle.givenUpForTest());
+            h.assertTrue(settle.loadedForTest() == (kept ? lost + 1 : RuinSettle.TRIES), "loaded " + settle.loadedForTest() + " times");
+            h.succeed();
+        });
+    }
+
+    private static java.nio.file.Path regionFile(ServerLevel level, ChunkPos pos) {
+        return ua.zentix.incoming.util.RegionFiles.folder(level).resolve("r." + pos.getRegionX() + "." + pos.getRegionZ() + ".mca");
     }
 
     /**

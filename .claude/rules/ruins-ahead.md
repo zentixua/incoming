@@ -26,3 +26,4 @@ paths:
   - The server's memory of what was sent is of one `BuildsAhead`: a new renderer, world or dimension says it again.
   - See-through sections and those with model data of block entities are not held: they are built when they come.
   - The server's lag stretches the wave's way: twins are dropped by the last chunk that came, not by the wave's time alone.
+  - A kept section holds memory outside the heap. The renderer's threads end their tasks while they stop, so the store is emptied after that (`SectionsAhead.end`).

@@ -34,6 +34,13 @@ final class RuinSettle {
     private long adaptAt;
     private boolean spare = true;
     private static final int RETRY = 20;
+    /**
+     * Failures of one chunk (unreadable, not written, not finished under its ticket) before it is given up. The pause after
+     * each is four times the last, 85 s in all: what passes by itself (a full disk, a busy file) has passed by then.
+     */
+    static final int TRIES = 5;
+    /** Pause before a pass whose layout failed starts again, ticks. */
+    static final int LAYOUT_RETRY = 1200;
     private final HeapWatch.Tracker heap = new HeapWatch.Tracker();
     /**
      * Pending chunks in rotation order. fastutil's mixing hash: {@code Long.hashCode} of a chunk key is {@code x ^ z},
@@ -71,7 +78,7 @@ final class RuinSettle {
     /** Game tick {@link #detonation}'s ruins were cut at by an operator's clear ({@link NuclearEvents.Cleared}); else none. */
     private long until = Long.MAX_VALUE;
     private RuinProgress.Pass pass;
-    private long nextReport, settled, loaded, began, checkAt;
+    private long nextReport, settled, loaded, givenUp, began, checkAt;
     private boolean busy;
     /** Settlement room at the last call, and calls since the last report on which admission waited, by reason. */
     private long lastRoom;
@@ -87,6 +94,9 @@ final class RuinSettle {
         final ChunkPos pos;
         CompletableFuture<Header> read;
         boolean held, applied, finalBlocks;
+        /** When {@link #read} started, the applied ruins had been handed to the storage: a read without them means the write was lost. */
+        boolean written;
+        int failures;
         long retryAt, heldAt;
         Entry(long key) { pos = new ChunkPos(key); }
     }
@@ -106,7 +116,15 @@ final class RuinSettle {
         }
         if (order == null) {
             if (!layout.isDone()) return;
-            order = layout.join();
+            try {
+                order = layout.join();
+            } catch (RuntimeException ex) {
+                Incoming.LOG.error("Ruin settlement #{}: the list of saved chunks could not be made; trying again in {} s", detonation.id(), LAYOUT_RETRY / 20, ex);
+                // the cursor and the unconfirmed chunks stay in RuinProgress
+                clear(level);
+                checkAt = level.getGameTime() + LAYOUT_RETRY;
+                return;
+            }
             layout = null;
             if (pass.total != order.length) {
                 pass.total = order.length;
@@ -186,6 +204,7 @@ final class RuinSettle {
             }
             long unit = clock.begin();
             try {
+                e.written = e.applied && written(level, key);
                 e.read = read(level, e.pos);
                 reading++;
             } finally {
@@ -225,9 +244,7 @@ final class RuinSettle {
     private boolean advance(ServerLevel level, long key, Entry e, long now, RuinProgress progress) {
         if (e.held && now - e.heldAt > FarZone.HOLD_LIMIT) {
             release(level, e);
-            e.finalBlocks = false;
-            e.retryAt = now + RETRY;
-            Incoming.LOG.warn("Ruin settlement: chunk {} did not finish; releasing and retrying", e.pos);
+            return failed(level, key, e, now, progress, "its ruins did not finish in time", null);
         }
         if (e.held) {
             LevelChunk chunk = NuclearTickets.inMemory(level, e.pos.toLong());
@@ -250,27 +267,61 @@ final class RuinSettle {
             catch (RuntimeException ex) {
                 e.read = null;
                 reading--;
-                e.retryAt = now + RETRY;
-                Incoming.LOG.warn("Ruin settlement: chunk {} read failed; retrying", e.pos, ex);
-                return true;
+                return failed(level, key, e, now, progress, "its saved data cannot be read", ex);
             }
             e.read = null;
             reading--;
             if (!h.finalBlocks || h.scar >= detonation.id()) {
-                release(level, e);
-                entries.remove(key);
-                pass.pending.remove(key);
-                progress.setDirty();
-                // not visited again: neighbors stop keeping old blocks for its windows
-                RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(detonation.id());
-                if (ctx != null) ctx.neverPlanned(e.pos);
+                leave(level, key, e, progress);
                 if (h.scar >= detonation.id()) settled++;
                 return false;
+            }
+            if (e.written) {
+                // still in memory: the game saves it only if asked again; else it is loaded and ruined anew
+                LevelChunk chunk = NuclearTickets.inMemory(level, key);
+                if (chunk != null) chunk.setUnsaved(true);
+                return failed(level, key, e, now, progress, "its ruins were not saved", null);
             }
             e.finalBlocks = true;
             e.retryAt = now + RETRY;
         }
         return true;
+    }
+
+    /** The pass is done with the chunk. */
+    private void leave(ServerLevel level, long key, Entry e, RuinProgress progress) {
+        release(level, e);
+        entries.remove(key);
+        pass.pending.remove(key);
+        progress.setDirty();
+        // not visited again: neighbors stop keeping old blocks for its windows
+        RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(detonation.id());
+        if (ctx != null) ctx.neverPlanned(e.pos);
+    }
+
+    /**
+     * One more failure of the chunk: it starts over after a pause, or is given up after {@link #TRIES}, so that a broken
+     * chunk does not keep the pass from its end. A given-up chunk is not looked for after a restart either; if the game ever
+     * loads it or makes it anew, it gets its ruins then, as any chunk without the mark. Returns false when given up.
+     */
+    private boolean failed(ServerLevel level, long key, Entry e, long now, RuinProgress progress, String why, @org.jetbrains.annotations.Nullable Throwable ex) {
+        e.applied = e.finalBlocks = false;
+        if (++e.failures < TRIES) {
+            e.retryAt = now + ((long) RETRY << 2 * (e.failures - 1));
+            return true;
+        }
+        Incoming.LOG.warn("Ruin settlement #{}: chunk {} left as it is after {} tries: {}", detonation.id(), e.pos, TRIES, why, ex);
+        leave(level, key, e, progress);
+        givenUp++;
+        return false;
+    }
+
+    /** The game handed the chunk's last state to the storage: saved in memory, or out of memory. */
+    private static boolean written(ServerLevel level, long key) {
+        LevelChunk chunk = NuclearTickets.inMemory(level, key);
+        if (chunk != null) return !chunk.isUnsaved();
+        var map = level.getChunkSource().chunkMap;
+        return map.getVisibleChunkIfPresent(key) == null && !map.pendingUnloads.containsKey(key);
     }
 
     private void add(long key) {
@@ -335,11 +386,15 @@ final class RuinSettle {
             // cuts nothing from its layout (every chunk's wave arrived by then): a saved cursor stays valid.
             long cut = c.until();
             present = on;
-            layout = written.thenApplyAsync(v -> layout(d, on, cut), net.minecraft.Util.backgroundExecutor());
+            // a write that failed is the game's loss of that chunk alone (reported by it): the rest are on disk by now
+            layout = written.handleAsync((v, ex) -> {
+                if (ex != null) Incoming.LOG.warn("Ruin settlement #{}: some chunk was not written to disk; going on without it", d.id(), ex);
+                return layout(d, on, cut);
+            }, net.minecraft.Util.backgroundExecutor());
             for (long key : p.pending) add(key);
             began = level.getGameTime();
             nextReport = began + 1200;
-            settled = loaded = 0;
+            settled = loaded = givenUp = 0;
             return;
         }
     }
@@ -523,14 +578,15 @@ final class RuinSettle {
     int pendingForTest() { return entries.size(); }
     long settledForTest() { return settled; }
     long loadedForTest() { return loaded; }
+    long givenUpForTest() { return givenUp; }
 
     private void report(ServerLevel level, long now, boolean done) {
         NuclearWorld world = NuclearWorld.get(level);
         RuinContext ctx = world.ruinsIfKept(detonation.id());
         RuinContext.Memory m = ctx == null ? null : ctx.memory();
-        Incoming.LOG.info("Ruin settlement #{}{}: {} of {} positions scanned, {} saved chunks confirmed, {} loads, {} pending ({} held, admission {}, {} reads), {}, {} ticks; memory room {} MB, old blocks kept {} MB of {} MB ({} chunks here, {} dropped early), snapshots here {} MB ({}); working memory: {}; admission waited for memory {}, heap {}, a strike's preparation {} times{}",
+        Incoming.LOG.info("Ruin settlement #{}{}: {} of {} positions scanned, {} saved chunks confirmed, {} given up, {} loads, {} pending ({} held, admission {}, {} reads), {}, {} ticks; memory room {} MB, old blocks kept {} MB of {} MB ({} chunks here, {} dropped early), snapshots here {} MB ({}); working memory: {}; admission waited for memory {}, heap {}, a strike's preparation {} times{}",
                 detonation.id(), until == Long.MAX_VALUE ? "" : " (cleared, to the wave's reach at tick " + until + ")",
-                pass.cursor, total(), settled, loaded, entries.size(), held(), loadingLimit, reads(),
+                pass.cursor, total(), settled, givenUp, loaded, entries.size(), held(), loadingLimit, reads(),
                 window.report(), now - began, lastRoom >> 20, world.keptRuinBytes() >> 20, NuclearWorld.KEPT_CAP >> 20,
                 m == null ? 0 : m.plansKept(), ctx == null ? 0 : ctx.evictedKept(), m == null ? 0 : m.shots() >> 20, m == null ? 0 : m.shotCount(), world.workingReport(),
                 blockedRoom, blockedHeap, blockedPrep, done ? "; complete" : "");

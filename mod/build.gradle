@@ -371,6 +371,7 @@ dependencies {
     compileOnly "maven.modrinth:lod-server-support:${lss_version}"
     // Sodium: only for compilation (mixin/sodium, client/sodium): its classes lie in a jar inside the published one
     compileOnly files(layout.buildDirectory.file('sodium/sodium.jar')) { builtBy 'sodiumClasses' }
+    testImplementation files(layout.buildDirectory.file('sodium/sodium.jar')) { builtBy 'sodiumClasses' }
     // Mekanism: only the API for compilation — worn radiation shielding from its item capability (compat/mekanism);
     // unit tests use it too (the adapter against a stand-in shielding)
     compileOnly "mekanism:Mekanism:${minecraft_version}-${mekanism_version}:api"
