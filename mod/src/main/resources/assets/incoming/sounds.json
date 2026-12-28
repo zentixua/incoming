@@ -15,6 +15,38 @@
       }
     ]
   },
+  "shahed_238.engine": {
+    "subtitle": "subtitles.incoming.shahed_238",
+    "sounds": [
+      {
+        "name": "incoming:shahed_238_engine"
+      }
+    ]
+  },
+  "shahed_238.engine.far": {
+    "subtitle": "subtitles.incoming.shahed_238",
+    "sounds": [
+      {
+        "name": "incoming:shahed_238_engine_far"
+      }
+    ]
+  },
+  "kh_101.engine": {
+    "subtitle": "subtitles.incoming.kh_101",
+    "sounds": [
+      {
+        "name": "incoming:kh_101_engine"
+      }
+    ]
+  },
+  "kh_101.engine.far": {
+    "subtitle": "subtitles.incoming.kh_101",
+    "sounds": [
+      {
+        "name": "incoming:kh_101_engine_far"
+      }
+    ]
+  },
   "launch.booster": {
     "subtitle": "subtitles.incoming.launch",
     "sounds": [

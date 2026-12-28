@@ -8,10 +8,12 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.entity.flight.FlightAhead;
 import ua.zentix.incoming.guidance.MissileAutopilot;
 import ua.zentix.incoming.guidance.MissileForecast;
 import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
+import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
@@ -33,15 +35,25 @@ import java.util.UUID;
  * The {@code missile_flight_time} setting determines time to impact: route length is speed × time. The last
  * {@link WeaponSpec.Airframe#visibleLeg} blocks fly in the world (approach strip) when a player is at the target,
  * rather than outside it; otherwise it would appear only within server simulation distance of the player.
- * Post-launch flight law: {@link MissileAutopilot}.
+ * Post-launch flight law: {@link MissileAutopilot}. The air-launched Kh-101 ({@link ModEntities#KH_101}) flies the same law with its own
+ * spec: released high beyond the loaded world ({@link #RELEASE_ABOVE}), it unfolds, starts its engine and sinks to its cruise height; near
+ * the target it drops decoy flares ({@link WeaponSpec.Decoys}).
  */
 public class CruiseMissileEntity extends StrikeProjectile {
-    /** Spec: cruise and dive speeds, turn limits, terrain-hugging height, launch, approach strip. */
-    private static final WeaponSpec.Airframe AIR = WeaponSpec.MISSILE.airframe();
     /** Cruise speed for a missile saved in flight without the {@code cruise_speed} key (2.3.0 and earlier). */
     private static final double LEGACY_CRUISE_SPEED = 11.5;
 
-    private final MissileAutopilot autopilot = new MissileAutopilot(AIR);
+    /** An air-launched missile leaves its carrier this far above its cruise height, blocks (game, not physical), … */
+    public static final double RELEASE_ABOVE = 150;
+    /** … at this share of its cruise speed (est.: a carrier slower than the missile). */
+    public static final double RELEASE_SPEED = 0.75;
+    /** Room it needs to sink from there before its attack begins, blocks: nearer the target it starts already cruising. */
+    private static final double RELEASE_ROOM = 1500;
+
+    private final MissileAutopilot autopilot = new MissileAutopilot(airframe());
+
+    /** Interceptors its flares have fooled ({@link WeaponSpec.Decoys#fooled}). */
+    private int fooled;
 
     /** Its autopilot flies past a target inside the turn circle and comes back ({@code MissileAutopilot}). */
     @Override
@@ -54,63 +66,35 @@ public class CruiseMissileEntity extends StrikeProjectile {
         return autopilot.extending();
     }
 
-    /** Flight ahead as last computed ({@link #forecast}); unsaved: computed again after load. */
-    @Nullable
-    private MissileForecast forecast;
-    /** What {@link #forecast} was computed for: {@link #age}, on the launcher or not, airburst or not, target point, route and its passed points. */
-    private int forecastAge, forecastPoint;
-    private boolean forecastWaiting, forecastAirBurst;
-    private Vec3 forecastAim = Vec3.ZERO;
-    @Nullable
-    private Route forecastRoute;
+    /** The rest of the flight, flown ahead by the autopilot itself ({@link MissileForecast}). */
+    private final FlightAhead ahead = new FlightAhead();
 
     /** Nuclear warhead set to burst above the target: it ends the flight on the first pass over it. */
     private boolean airBurst() {
         return nuclear != null && nuclear.airBurst();
     }
 
-    /** Ticks flown since {@link #forecast} was computed. */
-    private int forecastFlown() {
-        return forecastWaiting ? 0 : age - forecastAge;
-    }
-
-    /**
-     * The rest of the flight, flown ahead by the autopilot itself ({@link MissileForecast}). Computed again once a
-     * twentieth of it has passed, at every turn point and when the target moves by as much: some twenty simulated ticks
-     * per tick of flight at any range.
-     */
-    private MissileForecast forecast() {
+    private void forecast() {
         Vec3 aim = tracker.point();
-        int point = route == null ? 0 : route.index();
         boolean waiting = flightPhase().onLauncher();
-        boolean fresh = forecast != null && age >= forecastAge && age - forecastAge <= forecast.ticks() / 20 && forecastWaiting == waiting
-                && forecastRoute == route && forecastAirBurst == airBurst() && forecastPoint == point && aim.distanceTo(forecastAim) <= forecast.blocks() / 20;
-        if (!fresh) {
-            forecast = MissileForecast.of(airframe(), autopilot, flight, position(), waiting ? releaseSpeed() : speed, flightPhase(), phaseAge(), route, aim, airBurst());
-            forecastAirBurst = airBurst();
-            forecastAge = age;
-            forecastWaiting = waiting;
-            forecastRoute = route;
-            forecastPoint = point;
-            forecastAim = aim;
-        }
-        return forecast;
+        ahead.at(age, waiting, airBurst(), aim, route, () -> MissileForecast.of(airframe(), autopilot, flight, position(), waiting ? releaseSpeed() : speed,
+                flightPhase(), phaseAge(), route, aim, airBurst()));
     }
 
     /** Path to the target as the autopilot will fly it, launch climb and a pass over a target too near included. */
     @Override
     protected double pathToAim() {
         if (tracker == null) return super.pathToAim();
-        MissileForecast f = forecast();
-        return Math.max(position().distanceTo(tracker.point()), f.blocks() * (1 - (double) forecastFlown() / Math.max(1, f.ticks())));
+        forecast();
+        return Math.max(position().distanceTo(tracker.point()), ahead.blocksLeft(age));
     }
 
     @Override
     public int etaTicks() {
         if (tracker == null) return 0;
-        int flight = Math.max(0, forecast().ticks() - forecastFlown());
+        forecast();
         // the forecast flies the boost itself: what is left on the launcher comes before it
-        return flightPhase().onLauncher() ? flight + launchTicksLeft() - AIR.launchProfile().boostTicks() : flight;
+        return ahead.ticksLeft(age) + (flightPhase().onLauncher() ? launchTicksLeft() - airframe().launchProfile().boostTicks() : 0);
     }
 
     public CruiseMissileEntity(EntityType<? extends CruiseMissileEntity> type, Level level) {
@@ -119,7 +103,7 @@ public class CruiseMissileEntity extends StrikeProjectile {
 
     @Override
     public WeaponType weapon() {
-        return WeaponType.MISSILE;
+        return getType() == ModEntities.KH_101.get() ? WeaponType.KH_101 : WeaponType.MISSILE;
     }
 
     /**
@@ -136,8 +120,28 @@ public class CruiseMissileEntity extends StrikeProjectile {
             start = new Vec3(pos.x, clear, pos.z);
             super.launch(start, target, targetPoint, owner);
         }
-        speed = AIR.cruiseSpeed();
+        speed = airframe().cruiseSpeed();
         setPhase(FlightPhase.CRUISE);
+        if (weapon().spec().rack() == null && dropped(airframe(), start, targetPoint)) {
+            super.launch(start.add(0, RELEASE_ABOVE, 0), target, targetPoint, owner);
+            speed = RELEASE_SPEED * airframe().cruiseSpeed();
+            setPhase(FlightPhase.CLIMB);
+        }
+    }
+
+    /** Far enough from {@code aim} for an air launch at {@code start} to be flown: sinking, then the pop-up attack. */
+    public static boolean dropped(WeaponSpec.Airframe air, Vec3 start, Vec3 aim) {
+        return Math.hypot(aim.x - start.x, aim.z - start.z) >= air.attack().terminalRange() + RELEASE_ROOM;
+    }
+
+    /** Its flares draw away an interceptor at {@code from} ({@link WeaponSpec.Decoys}: while it drops them, near it, until spent). */
+    @Override
+    public boolean lures(Vec3 from) {
+        WeaponSpec.Decoys d = weapon().spec().decoys();
+        if (d == null || tracker == null || fooled >= d.fooled() || from.distanceTo(position()) > d.lure()
+                || !d.dropping(bearingTo(tracker.point()).horizontal())) return false;
+        fooled++;
+        return true;
     }
 
     @Override
@@ -157,7 +161,7 @@ public class CruiseMissileEntity extends StrikeProjectile {
             return;
         }
         autopilot.fly(craft, aim, nav, onFinalLeg());
-        advance(level, aim, AIR.reachPad());
+        advance(level, aim, airframe().reachPad());
     }
 
     @Override
@@ -174,8 +178,9 @@ public class CruiseMissileEntity extends StrikeProjectile {
         super.readAdditionalSaveData(tag);
         // Saved at a higher cruise speed (2.3.0 and earlier): now flies at the new one; route speed drops automatically
         // to cruise, but popup would retain the old speed. Remaining path in blocks is speed-independent (range).
-        if (savedCruiseSpeed(tag) > AIR.cruiseSpeed()) speed = Math.min(speed, AIR.cruiseSpeed());
+        if (savedCruiseSpeed(tag) > airframe().cruiseSpeed()) speed = Math.min(speed, airframe().cruiseSpeed());
         autopilot.load(tag.getCompound("autopilot"));
+        fooled = tag.getInt("fooled");
     }
 
     /** Saved cruise speed; without {@code cruise_speed}, 2.3.0 and earlier. */
@@ -187,7 +192,8 @@ public class CruiseMissileEntity extends StrikeProjectile {
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putDouble("cruise_speed", AIR.cruiseSpeed());
+        tag.putDouble("cruise_speed", airframe().cruiseSpeed());
+        if (fooled > 0) tag.putInt("fooled", fooled);
         CompoundTag a = new CompoundTag();
         autopilot.save(a);
         tag.put("autopilot", a);

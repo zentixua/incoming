@@ -107,7 +107,8 @@ public abstract class StrikeOrderEvent extends Event {
         return order.dimension();
     }
 
-    /** Weapon id: {@code drone} (Shahed-136), {@code loiter} (Lancet), {@code rocket} (Grad), {@code missile}, {@code bunker} (B-2), {@code nuke} (ICBM). */
+    /** Weapon id: {@code drone} (Shahed-136), {@code loiter} (Lancet), {@code rocket} (Grad), {@code missile}, {@code bunker} (B-2), {@code nuke} (ICBM),
+     * {@code shahed_238}, {@code kh_101}. */
     public String getWeapon() {
         return order.weapon().getSerializedName();
     }

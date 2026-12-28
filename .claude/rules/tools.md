@@ -40,6 +40,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   16 samplers per stage: macOS has exactly 16), `ribbon_noise_gl.py` (fixture written by `RibbonFixtureTest` with
   `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
+- `soak.py run`: does a dedicated server slow down or fill up over an evening of play? Hours of dense strikes with real clients, a row of heap, threads,
+  tickets, entities, ticks and saved data after each round (`table`); in the background, needs about 11 GB of memory and no card.
 - `heap.sh`: who holds the memory of a running game, or what it gained between two moments (when: skill `deep-debug`).
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,

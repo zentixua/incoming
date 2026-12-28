@@ -350,7 +350,8 @@ public final class MunitionGameTests {
         var recipes = level.getServer().getRecipeManager();
         boolean create = ModList.get().isLoaded("create");
         // item → does the recipe have an option without Create
-        Map<Item, Boolean> munitions = Map.of(ModItems.SHAHED.get(), true, ModItems.LANCET.get(), true, ModItems.CRUISE_MISSILE.get(), true,
+        Map<Item, Boolean> munitions = Map.of(ModItems.SHAHED.get(), true, ModItems.SHAHED_238.get(), true, ModItems.LANCET.get(), true, ModItems.CRUISE_MISSILE.get(), true,
+                ModItems.KH_101.get(), true,
                 ModItems.GRAD_ROCKETS.get(), false, ModItems.BUNKER_BUSTER.get(), false, ModItems.ICBM.get(), true, ModItems.NUCLEAR_WARHEAD.get(), false);
         for (WeaponType w : WeaponType.values()) h.assertTrue(munitions.containsKey(w.spec().munition().item().get()), "ammunition " + w + " without checking a prescription");
         for (Map.Entry<Item, Boolean> e : munitions.entrySet()) {
