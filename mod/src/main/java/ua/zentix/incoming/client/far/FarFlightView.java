@@ -97,6 +97,8 @@ public final class FarFlightView {
      * ticks (est.) (smoke-particle acceleration time with 0.9 drag per tick; ribbon and its volume move alike).
      */
     static final double LAG = 0.9 / (1 - 0.9);
+    /** The farthest along the path a point's place is counted from, m: a capsule's pattern turns about that point as the eye moves. */
+    static final double NEAR = 64;
     /** Air for new points and frame (tick takes it from {@link ClientAir}; unit tests supply their own). */
     static Air air = Air.CALM;
     /** Point light outside loaded world is open sky. */
@@ -183,6 +185,9 @@ public final class FarFlightView {
         final WeaponModels.Look model;
         /** Point owner in {@link TrailPoints}. */
         final int owner;
+        /** The trail point the next ones' places are counted from ({@code TrailPoints.atX}), and the path there. */
+        final double[] near = new double[3];
+        double nearPath = Double.NaN;
         long seen;
         /** Path tick up to which points have been laid. */
         long cursor = -1;
@@ -486,6 +491,13 @@ public final class FarFlightView {
             points.ground[at] = f.impinging ? (float) f.share : 0;
             points.column[at] = f.impinging && f.jetMotor != null ? (float) LaunchJet.column(f.jetMotor, 0, inv) : 0;
             points.path[TrailPoints.index(f.chain[k])] = f.path;
+            if (!(f.path - f.nearPath < NEAR)) {
+                f.nearPath = f.path;
+                System.arraycopy(POS, 0, f.near, 0, 3);
+            }
+            points.atX[at] = (float) (POS[0] - f.near[0]);
+            points.atY[at] = (float) (POS[1] - f.near[1]);
+            points.atZ[at] = (float) (POS[2] - f.near[2]);
             ClientLevel lv = level;
             points.clearance[at] = (float) clearance(POS[1], lv == null ? Double.NaN : ground(lv, POS[0], POS[2]),
                     f.impinging ? f.struck : Double.NaN);
@@ -764,6 +776,9 @@ public final class FarFlightView {
                 wz = LAWS[o + 2];
             }
             end(LOOK, wx - cam.x, wy - cam.y, wz - cam.z, trail.light[i], view, i, trail.path[i], age);
+            END[i].atX = trail.atX[i];
+            END[i].atY = trail.atY[i];
+            END[i].atZ = trail.atZ[i];
             EOWNER[i] = trail.owner[i];
             points++;
             long p = trail.prev[i];
