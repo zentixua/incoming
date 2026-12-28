@@ -687,7 +687,7 @@ public final class Matter {
 
     /**
      * Whether an event first met at {@code age} in an unseen past should have given matter longer ago than {@link #LATE}, so that this past has to be run again with it. Its age alone does not say so: walls that a great burst's wave breaks far off go by the burst's
-     * clock, are told of as the wave comes to them and begin only then. Each such word threw away all of the past there was, and a joiner in a town saw no cloud until the wave was through it. {@code other}: its emitters go by another clock.
+     * clock, are told of as the wave comes to them and begin only then. Each such word that came meanwhile threw away all of the past there was ({@code run.sh joined}). {@code other}: its emitters go by another clock.
      */
     static boolean missed(MatterSource source, boolean other, double age) {
         double begins = source.wave() != null || other ? 0 : source.emitters().stream().mapToDouble(Emitter::start).min().orElse(0); return age - begins > LATE;
