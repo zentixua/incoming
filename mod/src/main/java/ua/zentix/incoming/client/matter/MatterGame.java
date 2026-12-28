@@ -266,7 +266,7 @@ public final class MatterGame {
                 Ground.STONE, -1e6, radius, seed);
         List<Emitter> air = s.emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC)
                 .map(e -> new Emitter(e.total().times(laid * kept), e.keys(), e.dust(), .5, e.seed())).toList();
-        if (!air.isEmpty()) add(new MatterSource(air, null), at, ground, late, seed).aside();
+        if (!air.isEmpty()) add(new MatterSource(air, null), at, ground, late, seed).aside().steady();
     }
 
     /** The largest cell of a trail a metre from the eye, m ({@link Matter#cell}). */
