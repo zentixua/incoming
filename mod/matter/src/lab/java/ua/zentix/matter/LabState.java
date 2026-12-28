@@ -63,7 +63,7 @@ final class LabState {
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
         try (DataInputStream i = new DataInputStream(new GZIPInputStream(new FileInputStream(from), 1 << 16))) {
             i.readUTF(); int slots = i.readInt(), deep = slots < 0 ? MatterGrid.LEVELS : MatterGrid.SHALLOW; if (Math.abs(slots) != e.grid.slots) throw new IOException("made with another number of slots");
-            e.time = i.readFloat(); i.readInt();
+            e.time = i.readFloat(); e.end = e.time; i.readInt();
             for (int k = 0; k < 3 * deep; k++) e.low[k] = i.readInt();
             java.util.List<Brick> all = new java.util.ArrayList<>();
             for (int s = 0; s < e.grid.slots; s++) {

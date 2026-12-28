@@ -13,7 +13,7 @@ float lobe(vec3 n, float turn) {
     for (int k = 0; k < LOBES; k++) {
         float l = float(k), near = dot(n, lobed(k, turn)) - .025 * (1. + sin(3.7 * l + turn)); if (near > best) { second = best; best = near; strong = UNEVEN * sin(2.9 * l + turn); } else second = max(second, near);
     }
-    float up = clamp(1. - (1. - best) * 10., -1., 1.); if (up > 0.) up *= 1. + strong * smoothstep(0., .04, best - second); else up *= 1. - .8 * smoothstep(.4, .85, n.y); return up;      // as strong as each other where two meet
+    float up = clamp(1. - (1. - best) * 10., -1., 1.); if (up > 0.) up *= 1. + strong * smoothstep(0., .04, best - second); else up *= 1. - .8 * smoothstep(.4, .85, n.y); return up * smoothstep(-.7, 0., n.y);      // as strong as each other where two meet; none on its lower side, which is drawn in under it
 }
 // presentation: BURNS: a lobe burns, and the crease between two is dark, by this share of their heat, and by SOME more or less of it one lobe than another; WANDERS: how far their borders stray, or they were cut by a ruler.
 // By the heat that the engine mixes alone fire lay as even small spots over the whole ball; on film of Fizeau at 4 to 6 s four to six great fields of it, all unlike, deep dark between them.

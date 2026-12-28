@@ -22,10 +22,10 @@ vec3 conf(ivec3 q) {
 // DRAWS: a cloud that rises takes in air from behind (Turner 1957): at most so many times as fast as it rises air goes up its axis there. The flow has no source of its own: what goes up at a height (part x of its most)
 // came in from the sides below it (y: how that part grows downwards), and in the cloud it goes out to the sides again. When more came in than went on, the rest fell, struck the ground at 80 m/s and swept
 // the dust of the foot into two mounds beside the stem. Without it smoke stays under the edge as a cone that fills the neck (est., by the lab, 15 kt to 22 s). CORE: how wide that column of air is, of the cloud's radius, squared.
-const float DRAWS = 2.2, CORE = .25, STEMS = .35, SOUND = 320.;   // SOUND: with the ring's own 2.5 on the axis no faster than this, m/s, or a young cloud's air outran sound
+const float DRAWS = 2.2, CORE = .25, STEMS = .35, EARTH = .25, SOUND = 320.;   // SOUND: with the ring's own 2.5 on the axis no faster than this, m/s, or a young cloud's air outran sound: what is then slower goes up in a wider column (core), as much of it. With less air drawn in the smoke that slid off the ring stayed under it and hung beside the stem as a lump
 vec2 part(float down, float from, float to) { float k = clamp((down - from) / (to - from), 0., 1.); return vec2(k * k * (3. - 2. * k), 6. * k * (1. - k) / (to - from)); }
-vec2 drawn(float down, float low) {     // down: under the cloud's middle, low: where the ground is, of its half height: half comes in close under it, half along the ground
-    if (down < .9) return part(down, -.5, .9); vec2 near = part(down, .9, min(low, 1.9)), far = part(down, max(low - 1., .9), low); return .5 * vec2(2. - near.x - far.x, -near.y - far.y);
+vec2 drawn(float down, float low) {     // down: under the cloud's middle, low: where the ground is, of its half height: EARTH of it comes in along the ground, the rest close under it
+    if (down < .9) return part(down, -.5, .9); vec2 near = part(down, .9, min(low, 1.9)), far = part(down, max(low - 1., .9), low); return vec2(1. - (1. - EARTH) * near.x - EARTH * far.x, (EARTH - 1.) * near.y - EARTH * far.y);
 }
 vec4 roll(vec3 x, int i) {
     vec4 at = ROLL[i], to = ROLL[i + 1]; if (to.y <= 0.) return vec4(0); vec3 q = (x - at.xyz) / vec3(at.w, to.w, at.w); float egg = 1. - EGG * clamp(q.y, -1., 1.); q.xz /= egg; float r = dot(q, q), out_ = 0.; if (PARTS[i / 2] > 0. && r > .01 && r < 4. * (1. + LOBED * (1. + UNEVEN)) * (1. + LOBED * (1. + UNEVEN))) { out_ = PARTS[i / 2] * lobe(q / sqrt(r), TURNS[i / 2]); q /= 1. + LOBED * out_; r = dot(q, q); } vec3 o = (x - at.xyz) / vec3(at.w, to.w, at.w); float low = (at.y - WIND.y) / to.w - .3, stem = o.y < 0. && -o.y < low + .3 ? STEMS * (1. - smoothstep(1., 2.5, dot(o.xz, o.xz))) : 0.; if (r >= 4. && stem <= 0.) return vec4(0); vec3 v;
@@ -33,7 +33,7 @@ vec4 roll(vec3 x, int i) {
     else { vec3 n = q / sqrt(r); v = .5 / (r * sqrt(r)) * (3. * n.y * n - vec3(0, 1, 0)); }
     if (r > .01) { float off = sqrt(r) - 1.; v += q / sqrt(r) * BULGES * out_ * smoothstep(-.8, -.1, q.y / sqrt(r)) * exp(-8. * off * off); }
     v.xz *= at.w / to.w * egg;
-    { float much = min(DRAWS, max(SOUND / to.y - 2.5, 0.)) * smoothstep(.4, 1., low - .9), w = CORE / (dot(o.xz, o.xz) + CORE);
+    { float much = min(DRAWS, max(SOUND / to.y - 2.5, .6)), core = CORE * DRAWS / much, w = core / (dot(o.xz, o.xz) + core); much *= smoothstep(.4, 1., low - .9);
       vec2 d = drawn(-o.y, max(low, 1.)); v += much * vec3(.5 * o.x * d.y * at.w / to.w * w, d.x * w * w, .5 * o.z * d.y * at.w / to.w * w); }
     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
     v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * max(1. - smoothstep(2., 4., r), stem));

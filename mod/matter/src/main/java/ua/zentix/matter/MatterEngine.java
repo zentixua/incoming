@@ -508,7 +508,7 @@ public final class MatterEngine {
     boolean busy() { return works.busy(); }
 
     /** End of the step begun last, engine time. */
-    private double end;
+    double end;
 
     /** The moving solids from the next step on, in the engine's coordinates and time. */
     void solids(List<Bodies.Held> now) { bodies.set(now); }
