@@ -204,8 +204,9 @@ public final class MatterEngine {
     public boolean vast;
     /** Up to this share of the height of a cloud's middle it is but its stem, and around that lies the dust of its wave (presentation). */
     static final float FOOT = .33f;
-    /** Bodies in it whose skin is still young, the youngest first: middle across, the height up to which it is but a stem, and radius, m, then how it tints the light it scatters, and how young it is: 2 while its fire shows, from 1 on its tint goes, 0 no longer. For the picture alone. */
-    public final float[] skin = new float[3 * 8];
+    /** Bodies in it whose skin is still young, the youngest first: middle across, the height up to which it is but a stem, and radius, m, then how it tints the light it scatters, and how young it is: 2 while its fire shows, from 1 on its tint goes, 0 no longer; last the height of its cap's underside. For the picture alone. */
+    public static final int SKIN = 9;
+    public final float[] skin = new float[3 * SKIN];
     /**
      * Bodies in it of gas so hot that it shines, the hottest first: middle and radius, m; temperature where no air is mixed in yet, K, and its buoyancy there, m/s²; how far its skin has come apart into dark knobs and bright creases, 0 to 1. What is around them has the
      * temperature its own heat gives it by that. Radius 0: none, and none after it. For the picture of a cloud kilometres high ({@link #vast}) alone.

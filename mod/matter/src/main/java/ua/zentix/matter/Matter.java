@@ -589,8 +589,11 @@ public final class Matter {
         for (int i = 0; i < Math.min(all.size(), engine.hot.length / 7); i++) System.arraycopy(all.get(i), 0, engine.hot, 7 * i, 7);
     }
 
-    /** Clouds in the air whose events are over: middle and radius across, by the world. */
+    /** Clouds in the air whose events are over: middle, radius across and the height of the cap's underside, by the world. */
     private final List<double[]> grown = new ArrayList<>();
+
+    /** Height of a cap's underside over that of its middle: by the law of the cloud .75 to .78 at any yield and age, and the smoke hangs somewhat lower. */
+    private static final double UNDER = .68;
 
     /** The youngest clouds among the events in the air, their place and their skin. */
     private void skin(double t, double now) {
@@ -598,12 +601,12 @@ public final class Matter {
         for (Event s : events) {
             if (s.skin == null || s.age(t, now) < 0) continue;
             float[] one = s.skin.apply(s.age(t, now)).clone(); if (one[3] <= 0) continue;     // grown it has a place still: what is brown beside it is a wave's dust, in it is its own
-            one[1] *= MatterEngine.FOOT; s.place = new double[]{s.at.x + one[0], s.at.y + one[1], s.at.z + one[2], one[3]};
-            one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); all.add(one);
+            double under = s.at.y + UNDER * one[1]; one[1] *= MatterEngine.FOOT; s.place = new double[]{s.at.x + one[0], s.at.y + one[1], s.at.z + one[2], one[3], under};
+            one[0] += (float) (s.at.x - originX); one[1] += (float) s.at.y; one[2] += (float) (s.at.z - originZ); one = java.util.Arrays.copyOf(one, MatterEngine.SKIN); one[8] = (float) under; all.add(one);
         }
-        for (double[] p : grown) all.addFirst(new float[]{(float) (p[0] - originX), (float) p[1], (float) (p[2] - originZ), (float) p[3], 1, 1, 1, 0});
+        for (double[] p : grown) all.addFirst(new float[]{(float) (p[0] - originX), (float) p[1], (float) (p[2] - originZ), (float) p[3], 1, 1, 1, 0, (float) p[4]});
         java.util.Collections.reverse(all); all.sort((a, b) -> Float.compare(b[7], a[7]));      // of two as young the later one: the first has the lumps of a young cloud (march.csh, great)
-        for (int i = 0; i < Math.min(all.size(), engine.skin.length / 8); i++) System.arraycopy(all.get(i), 0, engine.skin, 8 * i, 8);
+        for (int i = 0; i < Math.min(all.size(), engine.skin.length / MatterEngine.SKIN); i++) System.arraycopy(all.get(i), 0, engine.skin, MatterEngine.SKIN * i, MatterEngine.SKIN);
     }
 
     /** The places of the events in the air that need finer cells ({@link MatterEngine#thin}). */

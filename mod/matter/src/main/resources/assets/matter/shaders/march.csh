@@ -157,9 +157,9 @@ const float FILM = 1900., SOFT = .5, TORN = .18, BLINDS = 3., HOTTER = .8;
 // presentation: the hue of what is over white is the drawn ball's on film (NukePass): in neutral white, the smoke that comes out of it early stood beside it as cotton
 const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
-// EASE: how far the fire of the cloud's cap is out, 0 to 1 (MatterPicture). It has then great lobes (EASED in detail.glsl), and the stem under it keeps the knobs. It goes in `great`, over 1, and the slope's
-// strength SLOPE comes ready: a value more in the loop, or a product worked out here, took 96 registers to 112.
-uniform float EASE, SLOPE;
+// EASE: of the youngest cloud and of the next, how far the fire of its cap is out, 0 to 1; the height at which the great lobes begin (EASED in detail.glsl), under the cap, for the stem keeps its knobs; one over the
+// height in which they do (MatterPicture.ease). They go in `great`, over 1, and the slope's strength SLOPE comes ready: a value more in the loop, or a product worked out here, took 96 registers to 112.
+uniform float SLOPE; uniform vec3 EASE[2];
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle across, height up to which it is but a stem (y), radius; how it tints the light it scatters, and how young it is, 2: its fire shows, under 1: its tint goes, 0: no longer
 // presentation: nearer than some hundreds of m such a lump fills a good part of the view, and by the light of far ones it was one flat brown patch between blue black holes, as on camouflage. There slopes are softer
 // to the light, and what comes through the smoke lies in the holes too: 1 far off, less by the eye (MatterPicture.hard).
@@ -183,12 +183,13 @@ uniform float HARD; float hard() { return HARD; }
 const float STEM = .35;
 float outOf(int b, vec3 p, float dust) { vec4 c = SKIN[b]; return distance(p.xz, c.xz) / max(c.w * mix(mix(1., STEM, dust), 1., smoothstep(0., .4, (p.y - c.y) / max(c.w, 1e-3))), 1e-3); }
 float great(float cell, vec3 p, float dust) { return smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, outOf(0, p, dust)))); }
-// One and the same, written two ways: the first way the card's compiler takes 96 registers by day and 110 by night, the second the other way round.
+// Written two ways, for either way the card's compiler takes 96 registers by one light and 110 by the other. By day a place asks the cloud it is in; by night all, which is the same, as the older one's lobes begin over the younger.
+float lobed(int k, float y) { return EASE[k].x * clamp((y - EASE[k].y) * EASE[k].z, 0., 1.); }
 #ifndef NIGHT
-float greater(float cell, vec3 p, float dust) { return great(cell, p, dust) * (1. + EASE * smoothstep(-.2, -.05, (p.y - SKIN[0].y) / max(SKIN[0].w, 1e-3))); }
+float greater(float cell, vec3 p, float dust) { float out_ = smoothstep(.9, 1.1, outOf(0, p, dust)); return smoothstep(10., 30., cell * (2. - out_)) * (1. + mix(lobed(0, p.y), lobed(1, p.y), out_)); }
 #define GREATER greater(size_, EYE + d * t, dust_)
 #else
-#define GREATER great(size_, EYE + d * t, dust_) * (1. + EASE * smoothstep(-.2, -.05, (EYE.y + d.y * t - SKIN[0].y) / max(SKIN[0].w, 1e-3)))
+#define GREATER great(size_, EYE + d * t, dust_) * (1. + max(lobed(0, EYE.y + d.y * t), lobed(1, EYE.y + d.y * t)))
 #endif
 // The dust a wave throws up, by its colour, dark and brown (blue over red; share of the red given back): soot, drops and the pale dust of walls are none. Pale dust must be browner to be taken for it than dark dust.
 // It lies beside the clouds: their caps and stems hold the same.
