@@ -43,7 +43,8 @@ see, as far as the air lets you make it out: 20 km in clear weather, 5 km in rai
 than the map reaches. Past your render distance this needs distant terrain from Voxy, Distant Horizons or LOD Server
 Support; without one, use [the map](map.md).
 
-The map and the binoculars share one order: what you set on one, the other launches.
+The map and the binoculars share the weapon, count, spread and nuclear settings: what you set on one, the other launches. The
+route and the launch site work only for launches from the map.
 
 ## Projectiles on screen
 

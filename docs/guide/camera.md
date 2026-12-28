@@ -14,7 +14,8 @@ of your projectiles you are looking through and how far it has flown.
 
 - When the projectile is beyond your render distance, you see a map with its path instead of video. The video starts
   by itself once it comes closer.
-- **LMB**: new target, whatever is under the crosshair.
+- **LMB**: new target, whatever is under the crosshair. Grad rockets, a bomb already dropped and the ICBM cannot be given one; a nuclear
+  missile or a B-2 with a nuclear bomb only by an operator or the host.
 - **F5**: switch to an outside view using the normal perspective key.
 - The Shahed and the Lancet follow a moving target while you keep it in frame. Other weapons hit where the target was
   at launch.
@@ -24,7 +25,7 @@ of your projectiles you are looking through and how far it has flown.
 ## Lancet
 
 The Lancet flies to the target and circles over it. Put the crosshair on a target below and press LMB: it dives at
-once. If you pick nothing, it dives by itself after about 25 seconds.
+once. A target more than about 140 blocks away it flies to first and circles over. If you pick nothing, it dives by itself after about 25 seconds.
 
 ![Lancet camera while circling: the crosshair, the distance to the target, speed and height](img/loiter-ui.jpg)
 
