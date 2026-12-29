@@ -10,6 +10,7 @@ import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Material;
 import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Shown;
+import ua.zentix.matter.source.Cause;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.MatterSource;
@@ -99,7 +100,7 @@ final class Struck {
         }
         order.subList(0, n).stream().sorted((a, b) -> Double.compare(blows.get(b)[3], blows.get(a)[3])).limit(3).forEach(i -> sound(of.get(i), blows.get(i)));
         given++;
-        if (!out.isEmpty()) Scene.add(MatterSource.of(out), at, at.y, seed + given);
+        if (!out.isEmpty()) Scene.add(Cause.FALL, MatterSource.of(out), at, at.y, seed + given);
         blows.clear();
         of.clear();
     }

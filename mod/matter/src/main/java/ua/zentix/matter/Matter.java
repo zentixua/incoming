@@ -11,6 +11,7 @@ import org.joml.Matrix4f;
 import org.slf4j.Logger;
 import ua.zentix.matter.blocks.ClientGas;
 import ua.zentix.matter.source.Emitter;
+import ua.zentix.matter.source.Cause;
 import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
@@ -98,6 +99,7 @@ public final class Matter {
         private Glow[] glow = {};
         private final List<Round> round = new ArrayList<>(2); private @Nullable DoubleFunction<float[]> thin, skin, hot;
         private boolean sudden, steady, wide, vast, aside, kept, live;
+        private @Nullable Cause cause;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
         /** Where its cloud was at the last step, by the world: middle and radius; null: it has none. */
@@ -183,6 +185,12 @@ public final class Matter {
 
         /** Whether something may still come of it. */
         public boolean live() { return live; }
+
+        /** What it comes of: every giver of the mods and libraries says it. */
+        public Event by(Cause cause) { this.cause = cause; return this; }
+
+        /** Null: nobody has said, as in a lab. */
+        public @Nullable Cause cause() { return cause; }
 
         public MatterSource source() { return source; }
         public Vec3 at() { return at; }

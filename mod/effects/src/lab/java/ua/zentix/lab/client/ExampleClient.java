@@ -57,7 +57,7 @@ public final class ExampleClient {
     }
 
     private static void burst(Vec3 at, double kg, long seed) {
-        Scene.add(MatterSource.of(Emitter.steady(Amounts.heat(kg * 2e6).plus(Amounts.matter(kg * 40, kg * 120, kg * 40, 0)).plus(Amounts.outward(kg * 160)), 0, .1,
+        Scene.add(ua.zentix.matter.source.Cause.STRIKE, MatterSource.of(Emitter.steady(Amounts.heat(kg * 2e6).plus(Amounts.matter(kg * 40, kg * 120, kg * 40, 0)).plus(Amounts.outward(kg * 160)), 0, .1,
                 Shape.ball(0, 0, 0, 1.2), Dust.EARTH, .8, seed)), at, at.y, seed).sudden();
         Scene.flash(at, 1.5, 20, .15);
         Scene.shake(.4);
@@ -67,7 +67,7 @@ public final class ExampleClient {
     /** Smoke of {@code seconds} of the smouldering wood: 15 MJ/kg, 2 % of it leaves as smoke of 4500 m²/kg. */
     private static void smoke(Running.Shown<Example.Smoulder> b, double seconds) {
         double joules = b.state().watts() * seconds;
-        Scene.add(MatterSource.of(Emitter.steady(Amounts.heat(joules * .7).plus(Amounts.matter(0, joules / 15e6 * .02 * 4500, 0, 0)), 0, seconds,
+        Scene.add(ua.zentix.matter.source.Cause.FIRE, MatterSource.of(Emitter.steady(Amounts.heat(joules * .7).plus(Amounts.matter(0, joules / 15e6 * .02 * 4500, 0, 0)), 0, seconds,
                 Shape.disc(0, 0, 0, 1, .8), Dust.GREY, .5, b.id())), b.at(), b.at().y, b.id());
     }
 

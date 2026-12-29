@@ -29,6 +29,7 @@ import ua.zentix.blast.law.Fireball;
 import ua.zentix.blast.law.Water;
 import ua.zentix.blast.run.Shown;
 import ua.zentix.matter.Matter;
+import ua.zentix.matter.source.Cause;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.scene.Scene;
@@ -130,7 +131,7 @@ public final class BlastClient {
                 : LandBlast.of(shot, place(s, liquid ? Soil.WATER : soil(under, of), few), seed);
         if (Scene.soaked(Minecraft.getInstance().level, at)) source = source.soaked();
         source = Swept.by(Minecraft.getInstance().level, source, from, Math.round(age * 20));
-        Matter.Event cloud = Scene.add(source, from, wet ? from.y : at.y - s.high(), age, seed).sudden();
+        Matter.Event cloud = Scene.add(wet ? Cause.WATER : Cause.STRIKE, source, from, wet ? from.y : at.y - s.high(), age, seed).sudden();
         double shines = wet ? s.kg() * Water.vents(s.kg(), -s.high()) : s.kg();
         if (shines > .1) {
             ClientLevel level = Minecraft.getInstance().level;
