@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.base.api.CleanAir;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.MatterSettings;
 import ua.zentix.matter.Surroundings;
@@ -54,6 +55,7 @@ final class OurSurroundings extends OurLand implements Surroundings {
     @Override public boolean on() { return IncomingConfig.CLIENT.effectsQuality.get() != IncomingConfig.Client.EffectsQuality.OFF; }
     @Override public boolean live() { return !FlashbackReplay.exporting(); }
     @Override public boolean tells() { return DIAG; }
+    @Override public double cleared() { return CleanAir.ago(Minecraft.getInstance().level); }
     @Override public boolean waits() { return ClientStrikeClouds.waits(); }
 
     /** Why the engine went off; null: it did not. */

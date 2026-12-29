@@ -194,6 +194,9 @@ public final class Matter {
 
         private boolean shines(double age) { for (Glow g : glow) if (age < g.end()) return true; return false; }
 
+        /** Age up to which its matter was taken out of the world ({@link Surroundings#cleared}), at {@code now}: nothing of before is given again. 0: none was. */
+        private double cleared(double now) { return Matter.cleared(age(now, now), around.cleared()); }
+
         /** Age at {@code t} of the air's clock, which stands at {@code now}, s. */
         private double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); double age = Double.isNaN(own) ? t - born : own - (now - t); return t == now ? age : even(age); }
     }
@@ -741,6 +744,10 @@ public final class Matter {
     /** Share shown of a cloud {@code since} s after its first step, which came {@code late} s after its birth. */
     static double up(double since, double late) { return late <= 0 ? 1 : Math.clamp(since / late, 0, 1); }
 
+    /** Age up to which an event of {@code age} gives nothing any more, for the air was cleared {@code ago} s ago. One that had hardly begun then gives all of it: a clock of ticks does not tell it from one that began right after. */
+    static double cleared(double age, double ago) { return age - ago > FRESH ? age - ago : 0; }
+    private static final double FRESH = .25;
+
     /** Age from which an event first met at {@code age} gives its matter, s. */
     static double from(double age) { return age > LATE ? age : 0; }
 
@@ -878,7 +885,7 @@ public final class Matter {
             if (engine == null) { blocks = new GameBlocks(EXACT); if (room == 0 || bricks != asked()) room(); engine = new MatterEngine(room, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
             else if (begun.waits()) return;
             double first = now;
-            long seed = 0; for (Event s : events) { double born = now - s.age(now, now); if (born <= first) { first = born; seed = s.seed; } }
+            long seed = 0; for (Event s : events) { double born = now - s.age(now, now) + s.cleared(now); if (born <= first) { first = born; seed = s.seed; } }
             if (gone) first = now;
             // a past begun again keeps what it has learned of the card
             if (!past) { rough = open = false; steps = 1; pass.cost().last = 0; pastFirst = now; }
@@ -931,9 +938,9 @@ public final class Matter {
                     // where many begin at once, what surrounds each takes its time: some begin a step later, and give at once what they owe
                     if (first == 0) first = System.nanoTime();
                     if (!EXACT && !past && fresh++ > 0 && System.nanoTime() - first > SLICE) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
-                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = past && !missed(s.source, s.burning != null, met) ? 0 : from(met); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
+                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); double swept = s.cleared(now); s.given = Math.max(past && !missed(s.source, s.burning != null, met) ? 0 : from(met), swept); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
-                    if (wave != null && met >= wave.end()) { wave = s.left == null ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
+                    if (wave != null && met >= wave.end()) { wave = s.left == null || swept > 0 ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
                     if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
                 }
                 // the server breaks the walls some ticks after the burst: then the wave is out, and what it has missed comes at once

@@ -77,6 +77,13 @@ class MatterTest {
         assertTrue(Matter.missed(new MatterSource(java.util.List.of(), wave), false, 5));
     }
 
+    /** After the command that clears the air an event goes on from its present age, for a joiner from its age at the command; one that began after it gives everything. */
+    @Test
+    void whatWasClearedIsNotGivenAgain() {
+        assertEquals(0, Matter.cleared(90, Double.POSITIVE_INFINITY), "never cleared"); assertEquals(90, Matter.cleared(90, 0), "cleared now: only what comes from now on");
+        assertEquals(60, Matter.cleared(90, 30), "told of it 30 s later: nothing of its first minute"); assertEquals(0, Matter.cleared(29, 30), "it began after"); assertEquals(0, Matter.cleared(30.1, 30), "or in the same moment");
+    }
+
     /** Who has just come sees the cloud at once, as it stands for the others; one that took long to work out does not leap into an empty sky. */
     @Test
     void aQuickPastIsShownAtOnce() { assertTrue(Matter.atOnce(0)); assertTrue(Matter.atOnce(2.5)); assertFalse(Matter.atOnce(3)); assertFalse(Matter.atOnce(18)); }
