@@ -6,7 +6,6 @@ Synthesis supplies what recordings lack or cut off: infrabass explosion "chest h
 concrete drilling grind, tinnitus, target-lock signal; the rest is mixed into recordings.
 """
 import numpy as np
-from scipy.signal import lfilter
 
 SR = 32000
 rng = np.random.default_rng(42)
@@ -179,25 +178,6 @@ def lock_beep():
 
 # ---------------------------------------------------------------- nuclear strike
 
-def nuke_crack(dur=6.5):
-    """Front arrival nearby: Friedlander impact, clang, huge bass; deliberately overloaded (clipping)."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    s = np.maximum(t - 0.05, 0)
-    on = t >= 0.05
-    slam = on * np.minimum(1, s / 0.002) * (1 - s / 0.35) * np.exp(-s / 0.35)
-    body = on * np.sin(2 * np.pi * (32 * np.minimum(s, 2.5) - 6 * np.minimum(s, 2.5) ** 2)) * np.exp(-s / 0.8)
-    rumble = F(rng.standard_normal(n), lo=18, hi=160) * np.exp(-s / 1.4) * on
-    front = F(rng.standard_normal(n), lo=300, hi=11000) * np.exp(-s / 0.03) * on
-    clang = on * sum(a * np.sin(2 * np.pi * fr * s) * np.exp(-s / (0.3 * (300 / fr) ** 0.4))
-                     for fr, a in [(287, 1), (461, 0.8), (733, 0.7), (1170, 0.5), (1690, 0.4), (2410, 0.3)])
-    debris = F(rng.standard_normal(n), lo=800, hi=6000) * (rng.random(n) < 0.015) * np.exp(-s / 1.2) * on
-    x = 2.5 * slam + 1.4 * body + 0.9 * rumble / np.std(rumble) + 0.8 * front / np.std(front) \
-        + 0.35 * clang + 0.2 * debris / np.std(debris)
-    x = F(np.clip(3 * x / np.max(np.abs(x)), -1, 1), hi=8000)  # treble cut: Vorbis overshoots at the clipping step
-    return norm(reverb(x, t60=2.4, mix=0.3, hi=3500), -11, 0.6)
-
-
 def nuke_boom_far(dur=14.0):
     """Distant detonation: muffled impact, then long rolling thunder (terrain reflections)."""
     n = int(dur * SR)
@@ -227,15 +207,15 @@ def hurricane(dur=9.0):
     return x + 0.7 * rumble / np.std(rumble) * env_noise(n, 1.0, 0.4) + 0.2 * hiss / np.std(hiss) * env_noise(n, 2, 0.6)
 
 
-def nuke_tinnitus(dur=10.0):
-    """Tinnitus loop: pure 4870 Hz tone (near the post-impulse threshold-shift notch, 4 kHz), with slight wobble and
-beating, steady; the game controls loudness by threshold shift. With dur = 10 s, the tone, beats and wobble (0.1 Hz)
-have integer cycle counts: loop seam without a click. Quiet: −29 plus ~3 dB from the norm limiter ≈ −26."""
+def nuke_tinnitus(dur=20.0):
+    """Ringing loop: one quiet tone near 4750 Hz (by the post-impulse threshold-shift notch, 4 kHz) that drifts by about ±60 Hz over
+5–10 s, as a real ring does, without beats; the game controls loudness by threshold shift. The drift's two periods (10 and 20/3 s) and the
+tone itself have whole counts in dur: a seam without a click. Quiet: −29 plus ~3 dB from the norm limiter ≈ −26."""
     n = int(dur * SR)
     t = np.arange(n) / SR
-    ph = 4870 * (t - 0.0008 / (2 * np.pi * 0.1) * (np.cos(2 * np.pi * 0.1 * t) - 1))
-    x = np.sin(2 * np.pi * ph) + 0.35 * np.sin(2 * np.pi * (ph + 3.1 * t) + 1)
-    return norm(x, -29, 0.5)
+    drift = 38 * np.sin(2 * np.pi * 2 / dur * t) + 24 * np.sin(2 * np.pi * 3 / dur * t + 1.1)
+    drift -= np.mean(drift)
+    return norm(np.sin(2 * np.pi * np.cumsum(4750 + drift) / SR), -29, 0.5)
 
 
 def black_rain(dur=7.0):
@@ -258,25 +238,6 @@ def black_rain(dur=7.0):
 
 
 # ---------------------------------------------------------------- after the impact: distant bang, burning city
-
-def nuke_crack_far(dur=4.0, t_plus=1.2, pa=345.0):
-    """Nuclear detonation front impact kilometers away: recording for when the game cannot play the model-generated track
-(base/api/sound/BlastPulse: its pressure and phase are at the listener; here they are typical values). Weak shock wave:
-one pressure jump pa, smooth positive-phase decay t_plus and rarefaction (Friedlander pulse); no N-wave tail shock,
-which develops only beyond a hundred kilometers. Front rise time 0.17/pa s (wave itself maintains steepness, per sonic-boom
-measurements); hearing does not detect below 20 Hz, so a second-order Butterworth cut, causal: nothing before the front."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    theta = max(0.5 / SR, 0.17 / pa / (2 * np.arctanh(0.8)))
-    s = t - (4 * theta + 0.002)
-    x = 0.5 * (1 + np.tanh(s / theta)) * (1 - np.maximum(s, 0) / t_plus) * np.exp(-np.maximum(s, 0) / t_plus)
-    k = np.tan(np.pi * 20 / SR)
-    q = np.sqrt(0.5)
-    a0 = 1 + k / q + k * k
-    x = lfilter(np.array([1, -2, 1]) / a0, [1, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0], x)
-    x *= np.clip((dur - t) / (dur / 4), 0, 1)
-    return 0.98 * x / np.max(np.abs(x))
-
 
 def nuke_collapse(dur=4.5):
     """Collapse in ruins: cracking support, cascade of heavy masonry and beam impacts, a shower of small debris
