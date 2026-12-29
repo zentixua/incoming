@@ -121,6 +121,13 @@ public final class Matter {
         private double shows = Double.NaN;
         /** Whether it was new when a frame met it first: who sees it burst is no joiner. Null: none has yet. */
         private @Nullable Boolean fresh;
+
+        /**
+         * A great burst that has given nothing yet goes before all others and waits for none. With its flash hundreds of fires begin; in a session's first burst the first of them took the time there is
+         * to begin any, for its code ran for the first time, and the burst's own dust came after all theirs, seconds late.
+         */
+        boolean leads() { return vast && !steady && Double.isNaN(given); }
+
         private @Nullable Object wave;
         /** What its wave took of the dust that lies on the ground once. */
         private Swept.@Nullable Share took;
@@ -991,6 +998,12 @@ public final class Matter {
     /** So far, blocks, that nothing there is seen, and that the engine must not reckon from it. */
     static boolean far(double x, double z) { return Math.max(Math.abs(x), Math.abs(z)) > 65536; }
 
+    /** An event's place in a step, the least first: a great burst that {@code leads}, then who is owed most. */
+    static double turn(boolean leads, double given, double due, double age) { return leads ? Double.NEGATIVE_INFINITY : Double.isNaN(given) ? Double.isNaN(due) ? 0 : due - age : given - age; }
+
+    /** Whether an event begins only with a later step, {@code before} others and {@code ns} after the first of them. */
+    static boolean waits(boolean leads, int before, long ns) { return !leads && before > 0 && ns > SLICE; }
+
     /** Counts the frames of the bursts, and whether each was there from its beginning. */
     private void meet(double now, boolean drawn) {
         for (Event s : events) { double age = s.age(now, now); if (s.fresh == null && !(s.fresh = age < 1)) s.unseen = -1; if (drawn && s.unseen >= 0 && s.vast && age >= 0) s.unseen++; }
@@ -1119,7 +1132,7 @@ public final class Matter {
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
             engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now, step); engine.thin = thin(events, t, now); skin(t, now); hot(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
-            List<Event> all = events; if (waiting) { all = new ArrayList<>(events); all.sort(java.util.Comparator.comparingDouble(s -> Double.isNaN(s.given) ? Double.isNaN(s.due) ? 0 : s.due - s.age(t, now) : s.given - s.age(t, now))); }
+            List<Event> all = events; if (waiting || events.stream().anyMatch(Event::leads)) { all = new ArrayList<>(events); all.sort(java.util.Comparator.comparingDouble(s -> turn(s.leads(), s.given, s.due, s.age(t, now)))); }
             int places = engine.places(), fresh = 0; waiting = false; long first = 0;
             for (Event s : all) {
                 double age = s.age(t, now), until = age + step;
@@ -1127,7 +1140,7 @@ public final class Matter {
                 if (Double.isNaN(s.given)) {
                     // where many begin at once, what surrounds each takes its time: some begin a step later, and give at once what they owe
                     if (first == 0) first = System.nanoTime();
-                    if (!EXACT && !past && fresh++ > 0 && System.nanoTime() - first > SLICE) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
+                    if (!EXACT && !past && waits(s.leads(), fresh++, System.nanoTime() - first)) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
                     MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); double swept = s.cleared(now); s.given = Math.max(past && !missed(s.source, s.burning != null, met) ? 0 : from(met), swept); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands"); room(s, age, t); MatterCalls.mark("rooms");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && met >= wave.end()) { if (wave.sweeps() && (s.wide || !inside(s, age, t))) takes(s, wave, age, t).unseen(wave, s.at.x - originX, from(s, age, t), s.at.z - originZ); wave = s.left == null || swept > 0 ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
