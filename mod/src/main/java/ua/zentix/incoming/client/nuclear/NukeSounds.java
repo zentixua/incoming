@@ -21,6 +21,8 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.CameraShake;
+import ua.zentix.incoming.client.fx.NearLitter;
+import ua.zentix.incoming.client.fx.Concussion;
 import ua.zentix.scene.sound.AmbientLoop;
 import ua.zentix.scene.sound.Quarters;
 import ua.zentix.blast.client.BlastSound;
@@ -37,6 +39,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.HearingModel;
+import ua.zentix.incoming.nuclear.model.ShockAtBody;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.base.api.sound.Propagation;
@@ -544,13 +547,20 @@ public final class NukeSounds {
         }
 
         /**
-         * Front at player body: hearing ({@link #hurtEars})/lean ({@link #sway}) use player position, pressure, path
-         * and phase rather than camera.
+         * Front at player body: hearing ({@link #hurtEars})/lean ({@link #sway})/jolt of the view ({@link CameraShake#tremor}, by the same law as
+         * any blast's, felt when riding or flying too)/litter torn off around the player/concussion on screen ({@link Concussion}) use player position, path and phase rather than camera, and
+         * the pressure that comes to that place ({@link WaveInside}).
          */
         private void hit(LocalPlayer p, Vec3 body) {
-            bodyPsi = d.psi(body);
-            sway(p, body, Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(body)));
-            if (IncomingConfig.CLIENT.nukeTinnitus.get()) hurtEars(1000 * d.overpressureKpa(body), d.positivePhaseSeconds(body), path(body, body.distanceTo(d.burst())));
+            // what of the wave in the air comes in here: once, for all of them
+            double open = WaveInside.open(p.clientLevel, body);
+            ShockAtBody shock = d.shock(body, open);
+            bodyPsi = open * d.psi(body);
+            CameraShake.tremor(shock, a.ticks(0), d.seed());
+            NukeDust.tear(a, body, shock, open);
+            sway(p, body, Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(body)), shock);
+            Concussion.front(shock, Math.toRadians(swayPeak), a.ticks(0));
+            if (IncomingConfig.CLIENT.nukeTinnitus.get() && open > 0) hurtEars(shock.pressurePa(), shock.positiveSeconds(), path(body, body.distanceTo(d.burst())));
         }
 
         /**
@@ -558,7 +568,8 @@ public final class NukeSounds {
          * {@code tPlus}, s; phase fractions of a second or longer uses shock energy), minus path loss: hill/shadow
          * attenuate pressure and highs more strongly; front A-energy is at 1–3 kHz, so use low loss plus high share
          * ({@link Outdoor#pressureHighs}: excluding ground, whose reflection is already in wave pressure). Eardrums use pressure with
-         * path loss. Indoors same as outdoors: windows broke long ago (0.34 psi), wave enters house.
+         * path loss. In a house same as outdoors: windows broke long ago (0.34 psi), wave enters
+         * house; {@code pa} already holds what comes underground ({@link WaveInside}).
          */
         private void hurtEars(double pa, double tPlus, Outdoor.@Nullable Path path) {
             double lost = path == null ? 0 : Outdoor.pressureLoss(path), highs = path == null ? 1 : Outdoor.pressureHighs(path);
@@ -575,14 +586,14 @@ public final class NukeSounds {
          * along ground). Bodies carried entirely by wind (riding, swimming, flying)
          * do not sway; server computes throw. No lean while jumping until standing ({@link CameraShake#standing}).
          */
-        private void sway(LocalPlayer p, Vec3 body, double phase) {
+        private void sway(LocalPlayer p, Vec3 body, double phase, ShockAtBody shock) {
             if (CameraShake.carried(p)) return;
             Vec3 b = d.burst();
             swayOpen = SoundFilters.openRays(body, Math.atan2(b.z - body.z, b.x - body.x));
             // front crossed body between previous/current tick: jolt starts at arrival
             double late = a.ticks(0) - d.arrivalTicks(body.distanceTo(b));
-            double[] tilt = CameraShake.sway(1000 * d.overpressureKpa(body), 1000 * d.dynamicPressureKpa(body), swayOpen, phase / 20,
-                    d.positivePhaseSeconds(body), late, body.subtract(b), p.getYRot(), false).body();
+            double[] tilt = CameraShake.sway(shock.pressurePa(), shock.dynamicPressurePa() * NearLitter.along(d, body), swayOpen, phase / 20,
+                    shock.positiveSeconds(), late, body.subtract(b), p.getYRot(), false).body();
             swayPeak = Math.toDegrees(BodySway.peak(tilt, 0));
             swayRate = tilt.length < 2 ? 0 : Math.toDegrees(tilt[1]) * BodySway.RATE;
         }

@@ -363,7 +363,7 @@ public final class IncomingConfig {
         public final ModConfigSpec.BooleanValue flashStrike, flashDeafness, mushroomRoar, wideHaze;
         /** The arm before the eyes, and the eyelids. */
         public final ModConfigSpec.EnumValue<Atmosphere.Length> flashHand, flashEyes;
-        public final ModConfigSpec.DoubleValue cameraShake, flash, screenEffects;
+        public final ModConfigSpec.DoubleValue cameraShake, flash, screenEffects, groundTremor;
         public final ModConfigSpec.BooleanValue nukeTinnitus;
         /** The scene's parts in the order of their page: whether the effect is in the game, so that the screens show the switch. */
         private final java.util.Map<ModConfigSpec.ConfigValue<?>, Boolean> scene = new java.util.LinkedHashMap<>();
@@ -463,6 +463,9 @@ public final class IncomingConfig {
                     .translation("incoming.config.mob_flash_pose").define("mob_flash_pose", true);
             mobFlashVoices = part(b.comment("Set by the style (atmosphere). Villagers and other mobs gasp at a nuclear flash and call out in fright in its first seconds, a few again when the blast wave comes.")
                     .translation("incoming.config.mob_flash_voices").define("mob_flash_voices", by.mobFlashVoices()), true);
+            groundTremor = b.comment("Set by the style (atmosphere). How strongly the ground trembles before a nuclear blast wave comes, against life (1; 0: off): the view, dust trickling",
+                            "from roofs and mine ceilings, hopping pebbles. The shake of the view also follows camera_shake.")
+                    .translation("incoming.config.ground_tremor").defineInRange("ground_tremor", by.groundTremor(), 0.0, 3.0);
             soundMuffling = b.comment("Strike sounds lose high tones with distance and are muffled behind hills and walls, with or without Sound Physics Remastered;",
                             "inside the nuclear dust pall, distant sounds are muffled too.")
                     .translation("incoming.config.sound_muffling").define("sound_muffling", true);
@@ -481,7 +484,7 @@ public final class IncomingConfig {
                     .over(mushroomRoar, of(Atmosphere.Row::mushroomRoar)).over(wideHaze, of(Atmosphere.Row::wideHaze)).over(flashHand, of(Atmosphere.Row::flashHand))
                     .over(flashEyes, of(Atmosphere.Row::flashEyes)).over(cameraShake, of(Atmosphere.Row::cameraShake)).over(flash, of(Atmosphere.Row::flash))
                     .over(screenEffects, of(Atmosphere.Row::screenEffects)).over(nukeTinnitus, of(Atmosphere.Row::nukeTinnitus))
-                    .over(mobFlashVoices, of(Atmosphere.Row::mobFlashVoices));
+                    .over(mobFlashVoices, of(Atmosphere.Row::mobFlashVoices)).over(groundTremor, of(Atmosphere.Row::groundTremor));
         }
 
         private static <T> java.util.function.Function<Atmosphere, T> of(java.util.function.Function<Atmosphere.Row, T> part) { return a -> part.apply(a.row); }
