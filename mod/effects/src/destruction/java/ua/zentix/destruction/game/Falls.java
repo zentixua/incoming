@@ -77,14 +77,14 @@ public final class Falls {
         leavings(writes.level).lay(all, i.position());
     }
 
-    private record Left(ServerLevel level, LevelChunk chunk) {}
+    private record Left(ServerLevel level, LevelChunk chunk, int since) {}
 
     /** Chunks read with blocks that an earlier run left in the air. */
     private final List<Left> left = new ArrayList<>();
 
     /** A chunk has been read. */
     public void read(ServerLevel level, LevelChunk c) {
-        if (Aloft.waits(c, run)) left.add(new Left(level, c));
+        if (Aloft.waits(c, run)) left.add(new Left(level, c, level.getServer().getTickCount()));
     }
 
     public void forget(ServerLevel level) {
@@ -103,10 +103,27 @@ public final class Falls {
                 continue;
             }
             if (!BlockWriter.of(l.level, Cause.of(Base.id("fall"), null, null, WorldRules.ALL)).ready(p.getMiddleBlockPosition(0))) continue;
+            // what hung on the places is looked for once the building round them can be seen, or is not in memory for longer than its chunks take to come
+            if (Aloft.flies(l.chunk)) {
+                DestructionMod.LOG.info("Destruction: {} blocks that were falling when the server went down lie down at {}", Aloft.lay(l.level, l.chunk), p);
+                return;
+            }
+            if (l.level.getServer().getTickCount() - l.since < WAITS && !seen(l.level, p)) continue;
             left.remove(i);
-            DestructionMod.LOG.info("Destruction: {} blocks that were falling when the server went down lie down at {}", Aloft.lay(l.level, l.chunk), p);
+            Cause on = Cause.of(Base.id("fall"), null, null, Aloft.rules(l.chunk));
+            int[] holes = Aloft.cut(l.chunk);
+            if (holes.length > 0) at(l.level, new BlockPos(holes[0], holes[1], holes[2]), on).resume(holes);
             return;
         }
+    }
+
+    /** Ticks. */
+    private static final int WAITS = 200;
+
+    private static boolean seen(ServerLevel level, ChunkPos at) {
+        int far = Wreck.REACH >> 4;
+        for (int z = -far; z <= far; z++) for (int x = -far; x <= far; x++) if (level.getChunkSource().getChunkNow(at.x + x, at.z + z) == null) return false;
+        return true;
     }
 
     /** For tests: {@link Wreck#early} of the fall there. */
@@ -172,7 +189,7 @@ public final class Falls {
                 w.finish(System.nanoTime() + patience);
                 continue;
             }
-            w.free();
+            w.closes();
             all.remove(i--);
             if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: %.1f s, %d pieces at most; server %.1f ms, worst %.2f; laws %.1f ms (frame %.1f in %d looks, physics %.1f, longest %.1f), late %d ticks", w.lasted(), w.most,
                     w.nsServer / 1e6, w.worstServer / 1e6, w.nsLaws / 1e6, w.nsFrame / 1e6, w.anew, w.nsPhysics / 1e6, w.longest / 1e6, w.late);

@@ -30,6 +30,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -153,6 +154,8 @@ public final class Wreck {
     private final Reference2DoubleOpenHashMap<Block> owed = new Reference2DoubleOpenHashMap<>();
     /** Blocks in the air by their numbers, and the cell each left ({@link Aloft}). */
     private final Int2LongOpenHashMap aloft = new Int2LongOpenHashMap();
+    /** Chunks it took blocks from. */
+    private final LongOpenHashSet holes = new LongOpenHashSet();
     /** Of all its events the largest share: they are one fall. */
     private float drops;
     private int idle, opens;
@@ -655,6 +658,10 @@ public final class Wreck {
             for (BlockPos p : done) went.add(p.asLong());
             for (Change c : in) if (went.contains(c.at)) {
                 landed(c.block);
+                if (c.kind == Kind.LEAVES) {
+                    holes.add(ChunkPos.asLong(BlockPos.of(c.at)));
+                    Aloft.hole(level, falls.run, id, c.at, cause.may());
+                }
                 // where nothing stays as rubble, nothing is owed
                 if (c.kind != Kind.LEAVES || !cause.may().rubbleStays() || c.is.hasBlockEntity()) continue;
                 aloft.put(c.block, c.at);
@@ -720,6 +727,7 @@ public final class Wreck {
 
     /** For tests: the fall is gone, and nothing it owed is written. */
     void crash() {
+        halted.set(true);
         if (job != null) result();
         if (run != null) run.free();
         shown.end();
@@ -869,8 +877,8 @@ public final class Wreck {
                 return NOTHING;
             });
             if (last(until) == null) return;
-            // these moved once more in the same breath: their first cell is where they stood
-            for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.fromX[b], run.fromY[b], run.fromZ[b]), look(b), null));
+            // these moved once more in the same breath, rubble that lay too: the world has them where they left from
+            for (int i = 0; i < run.left.size(); i++) moves(new Change(Kind.LEAVES, run.left.getInt(i), BlockPos.asLong(run.leftX(i), run.leftY(i), run.leftZ(i)), look(run.left.getInt(i)), null));
             run.left.clear();
             take(NOTHING);
         } else if (still.size > 0) {
@@ -885,7 +893,29 @@ public final class Wreck {
             ends();
         }
         while (write()) {}
+        over();
         free();
+    }
+
+    /** It has come to its end: a server that starts again has nothing to go on with. */
+    void over() {
+        for (long c : holes) Aloft.over(level, id, c);
+        holes.clear();
+    }
+
+    /** It came to rest by itself, or broke off: then the next run looks at what it left. */
+    void closes() {
+        if (!broken) over();
+        free();
+    }
+
+    /** A fall that went down with its server goes on: what hangs beside the places it emptied. */
+    void resume(int[] at) {
+        if (run == null || !cause.may().falls()) return;
+        idle = 0;
+        told = ticks;
+        old = stays = true;
+        orders.add(() -> run.resume(at));
     }
 
     void free() {

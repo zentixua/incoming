@@ -1,6 +1,8 @@
 package ua.zentix.destruction.game;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -16,6 +18,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -33,7 +36,8 @@ import ua.zentix.base.api.WorldRules;
 
 /**
  * Blocks of a chunk that are in the air: gone from the world, not come to lie yet. Saved with the chunk, so with the holes they left: a server that
- * crashed or was killed in the middle of a fall finds them when the chunk is read again, and they lie down below where they stood.
+ * crashed or was killed in the middle of a fall finds them when the chunk is read again, and they lie down below where they stood. So are the places a fall
+ * that still goes on has emptied: what was held by them and hangs comes down then.
  */
 public final class Aloft {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
@@ -51,6 +55,12 @@ public final class Aloft {
     private List<One> left = List.of();
     /** And the run they flew in. */
     private long from;
+    /** By fall: places it has emptied here. Whoever was held by them may still stand when the server goes down, and comes down after it is up again. */
+    private final Int2ObjectOpenHashMap<LongOpenHashSet> holes = new Int2ObjectOpenHashMap<>();
+    /** Those of a fall that an earlier run did not end. */
+    private long[] cut = {};
+    /** What the world allowed the last fall here. */
+    private WorldRules rules = WorldRules.ALL;
 
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
@@ -65,25 +75,76 @@ public final class Aloft {
         c.setUnsaved(true);
     }
 
+    static void hole(ServerLevel level, long run, int fall, long at, WorldRules rules) {
+        LevelChunk c = level.getChunkSource().getChunkNow(BlockPos.getX(at) >> 4, BlockPos.getZ(at) >> 4);
+        if (c == null) return;
+        Aloft a = c.getData(TYPE);
+        a.run = run;
+        a.rules = rules;
+        a.holes.computeIfAbsent(fall, k -> new LongOpenHashSet()).add(at);
+        c.setUnsaved(true);
+    }
+
+    /** The fall has ended. */
+    static void over(ServerLevel level, int fall, long chunk) {
+        LevelChunk c = level.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+        if (c == null || !c.hasData(TYPE)) return;
+        Aloft a = c.getData(TYPE);
+        if (a.holes.remove(fall) == null) return;
+        a.tidy(c);
+    }
+
+    private boolean waits() {
+        return !left.isEmpty() || cut.length > 0;
+    }
+
+    private void tidy(LevelChunk c) {
+        if (now.isEmpty() && holes.isEmpty() && !waits()) c.removeData(TYPE);
+        c.setUnsaved(true);
+    }
+
+    /** Whether blocks of an earlier run wait to lie down here. */
+    static boolean flies(LevelChunk c) {
+        return c.hasData(TYPE) && !c.getData(TYPE).left.isEmpty();
+    }
+
+    static WorldRules rules(LevelChunk c) {
+        return c.hasData(TYPE) ? c.getData(TYPE).rules : WorldRules.ALL;
+    }
+
+    /** Places an earlier run emptied and did not see to the end; asked once. */
+    static int[] cut(LevelChunk c) {
+        if (!c.hasData(TYPE)) return new int[0];
+        Aloft a = c.getData(TYPE);
+        int[] at = new int[a.cut.length * 3];
+        for (int i = 0; i < a.cut.length; i++) {
+            at[i * 3] = BlockPos.getX(a.cut[i]);
+            at[i * 3 + 1] = BlockPos.getY(a.cut[i]);
+            at[i * 3 + 2] = BlockPos.getZ(a.cut[i]);
+        }
+        a.cut = new long[0];
+        a.tidy(c);
+        return at;
+    }
+
     static void lies(ServerLevel level, int fall, int block, long at) {
         LevelChunk c = level.getChunkSource().getChunkNow(BlockPos.getX(at) >> 4, BlockPos.getZ(at) >> 4);
         if (c == null || !c.hasData(TYPE)) return;
         Aloft a = c.getData(TYPE);
         if (a.now.remove((long) fall << 32 | block) == null) return;
-        if (a.now.isEmpty() && a.left.isEmpty()) c.removeData(TYPE);
-        c.setUnsaved(true);
+        a.tidy(c);
     }
 
     /** Whether a chunk just read has blocks that a fall of an earlier run of the server left in the air. What flies in this run its fall lays itself. */
     static boolean waits(LevelChunk c, long run) {
         if (!c.hasData(TYPE)) return false;
         Aloft a = c.getData(TYPE);
-        if (!a.left.isEmpty() && a.from == run) {
+        if (a.waits() && a.from == run) {
             a.left = List.of();
-            if (a.now.isEmpty()) c.removeData(TYPE);
-            c.setUnsaved(true);
+            a.cut = new long[0];
+            a.tidy(c);
         }
-        return !a.left.isEmpty();
+        return a.waits();
     }
 
     /** They lie down, lowest first; what may not or finds no room becomes an item. */
@@ -91,8 +152,7 @@ public final class Aloft {
         Aloft a = c.getData(TYPE);
         List<One> all = new ArrayList<>(a.left);
         a.left = List.of();
-        if (a.now.isEmpty()) c.removeData(TYPE);
-        c.setUnsaved(true);
+        a.tidy(c);
         all.sort(Comparator.comparingInt(o -> o.at.getY()));
         BlockWriter writer = BlockWriter.of(level, Cause.of(Base.id("fall"), null, null, WorldRules.ALL));
         List<BlockPos> done = new ArrayList<>();
@@ -137,6 +197,8 @@ public final class Aloft {
             Aloft a = new Aloft();
             a.from = tag.getLong("run");
             a.left = new ArrayList<>();
+            a.cut = tag.getLongArray("holes");
+            if (tag.contains("rules")) a.rules = WorldRules.of(tag.getInt("rules"));
             // a block of a mod that is gone reads as air
             for (int i = 0; i < at.length && i < is.length; i++)
                 if (is[i] >= 0 && is[i] < looks.size() && !looks.get(is[i]).isAir()) a.left.add(new One(BlockPos.of(at[i]), looks.get(is[i])));
@@ -147,7 +209,9 @@ public final class Aloft {
         public @Nullable CompoundTag write(Aloft a, HolderLookup.Provider provider) {
             List<One> all = new ArrayList<>(a.left);
             all.addAll(a.now.values());
-            if (all.isEmpty()) return null;
+            LongOpenHashSet holes = new LongOpenHashSet(a.cut);
+            for (LongOpenHashSet h : a.holes.values()) holes.addAll(h);
+            if (all.isEmpty() && holes.isEmpty()) return null;
             Map<BlockState, Integer> looks = new LinkedHashMap<>();
             long[] at = new long[all.size()];
             int[] is = new int[at.length];
@@ -162,7 +226,11 @@ public final class Aloft {
             tag.putLongArray("at", at);
             tag.putIntArray("is", is);
             // what an earlier run left stays its own until it lies: this one lays it at once
-            tag.putLong("run", a.left.isEmpty() ? a.run : a.from);
+            tag.putLong("run", a.waits() ? a.from : a.run);
+            if (!holes.isEmpty()) {
+                tag.putLongArray("holes", holes.toLongArray());
+                tag.putInt("rules", a.rules.bits());
+            }
             return tag;
         }
     }
