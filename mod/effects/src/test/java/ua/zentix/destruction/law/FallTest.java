@@ -186,7 +186,8 @@ class FallTest {
 
     @Test
     void aCutEdgeHolds() {
-        Town t = new Town().box(-200, 12, 0, 200, 12, 3, Stuffs.CONCRETE).box(0, 0, 0, 1, 11, 3, Stuffs.MASONRY);
+        // it goes on to piers of its own; on the one pier alone it would fall to its last block (JoinedTest)
+        Town t = new Town().box(-200, 12, 0, 200, 12, 3, Stuffs.CONCRETE).box(0, 0, 0, 1, 11, 3, Stuffs.MASONRY).box(-199, 0, 0, -198, 11, 3, Stuffs.MASONRY).box(198, 0, 0, 199, 11, 3, Stuffs.MASONRY);
         Fall f = go("long deck, looked at in part", t, box(t, 0, 5, 0, 1, 6, 3));
         for (int[] b : f.fell) assertTrue(Math.abs(b[0]) <= 48);
     }
