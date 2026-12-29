@@ -30,9 +30,13 @@ public final class BomberAutopilot {
         else flight.steerYaw(Bearing.of(c.position(), nav).yaw(), Autopilot.Turn.cruise(h).ticks(), c.speed(), e);
     }
 
-    /** The course flown once the wings are level passes {@code aim}, still ahead, within {@link #BOMB_ASIDE}. */
+    /**
+     * The course flown once the wings are level passes {@code aim}, still ahead, within {@link #BOMB_ASIDE}. Asked from one lead of a turn before
+     * it: farther out there is time to bring the course right over it.
+     */
     private static boolean onCourse(Craft c, Vec3 aim, WeaponSpec.Envelope e) {
         Bearing b = Bearing.of(c.position(), aim);
+        if (b.horizontal() > e.radius(c.speed()) + e.onset(c.speed())) return false;
         double off = Math.toRadians(Mth.wrapDegrees(b.yaw() - c.flight().headingLevelled(c.speed(), e)));
         return Math.cos(off) > 0 && Math.abs(Math.sin(off)) * b.horizontal() <= BOMB_ASIDE;
     }
