@@ -75,7 +75,7 @@ public final class RuinWorkers {
     /** Pool queue priorities: earlier means more important. */
     public enum Priority {
         /**
-         * Flash layers of chunks players see ({@link FlashScorch}): due under the white of the flash, before any ruin. As {@link #SEEN} they waited behind the
+         * Flash layers of chunks players see, in the first ticks of a burst ({@link FlashScorch}): due under the white of the flash, before any ruin. As {@link #SEEN} they waited behind the
          * ruin plans of the same burst (15 kt at 740 m on 4 cores: 99 of 628 layers made it, the first on tick 5).
          */
         FLASH,
