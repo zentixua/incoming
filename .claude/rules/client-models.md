@@ -29,7 +29,7 @@ paths:
   has no shaderpack shadow); animations share one code path (`WeaponModels.Look` passes parts to `Parts`: nearby as
   vertices into the layer buffer, far away as a part and its matrices). Distant part meshes live in VRAM (`VertexBuffer`,
   like vanilla sky and chunks: this is not the entity path), uploaded on world entry (`FarRenderer` warmup); each frame
-  submits part matrices and a draw call (CPU vertices cost up to 1 ms for a full B-2 in frame on the laptop). Add new
+  submits part matrices and a draw call (CPU vertices cost up to 1 ms for a full B-2 in frame). Add new
   parts to `FarModelsTest` (the entire model fits in the tile sphere `TILE_RADIUS × FarLook.size`). A nearby body shorter than
   `COARSE_BELOW` pixels takes the same simplified parts (`FarModels.coarse`; a Shahed from about 70 blocks at 1080 lines, 100 at 1600): each of its vertices is written anew every
   frame, under a shader pack twice.

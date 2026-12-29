@@ -369,11 +369,3 @@ def fronts(src):
     dull = np.stack([sum(y * db(g) for y, g in zip(split(far[:, c]), np.interp(OCT, np.log2([60, 130, 400, 1000, 3000, 9000]), soft))) for c in (0, 1)], 1)
     dull *= (smooth(-.02, .16, u) * (1 - .35 * (1 - smooth(.2, 1.2, u))))[:, None]
     return finish(near), finish(far), finish(dull * .8 / np.abs(dull).max())
-
-
-def shudder(rng):
-    """The ground, a second before the air: the shock runs faster through it."""
-    n = int(1.6 * SR)
-    t = np.arange(n) / SR
-    x = sosfiltfilt(butter(4, [20, 44], "bp", fs=SR, output="sos"), rng.standard_normal(n))
-    return x / x.std() * smooth(0, .3, t) * (1 - smooth(1.2, 1.55, t)) * db(life(n, 2.2, 501))
