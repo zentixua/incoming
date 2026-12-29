@@ -178,6 +178,7 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 - **On a card that falls behind** the picture has fewer rays (`Screen.rays`, `Relief.rays`): fewer pixels in the same textures, down to half as many each way. The past goes on, read by its place on the screen (`LAST` in
   `resolve.csh`), and detail finer than a pixel fades by its own law, so a change shows neither in shape nor in light, only in how sharp the folds are. Rays go first because that is seen least: longer steps of a ray eat thin smoke, and light refreshed later
   stands still while the smoke moves. The front volume keeps its size, for others read it.
+  All rays and short steps on the left, a quarter of the rays on the right, below with steps of .1 s too (a missile after 1 and 2 s): ![weak card](weak-card.jpg)
 - The past is found by the matter's own motion, so the distance a ray reports is never behind the eye: a step back from a dense front stops where the march
   began, or a view from inside loses its past and shows dots. The motion is stored as an offset: a place in half floats is a fifth of a pixel
   off, and a still picture gathered that way breaks into blocks.
