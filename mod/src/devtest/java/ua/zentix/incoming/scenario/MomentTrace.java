@@ -21,7 +21,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 
 /** The sandbox's word {@code moment}: the scene of a flash as a table, one line a frame. */
 final class MomentTrace {
-    private static final Path OUT = Path.of("fx", "out", "moment.csv"), LAW = Path.of("fx", "out", "moment-law.csv"), HEARD = Path.of("fx", "out", "moment-sounds.txt");
+    private static final Path OUT = Path.of("fx", "out", "moment.csv"), LAW = Path.of("fx", "out", "moment-law.csv"), HEARD = Path.of("fx", "out", "moment-sounds.txt"), JOLT = Path.of("fx", "out", "moment-jolt.csv"), WAV = Path.of("audio.wav");
     private static boolean on;
     private static String last = "";
 
@@ -51,6 +51,7 @@ final class MomentTrace {
                 on = true;
                 write(OUT, NukeMoment.COLUMNS + "\n", false);
                 write(HEARD, "", false);
+                write(JOLT, "age,met,audio_bytes,pitch,yaw,roll\n", false);
             }
         }
     }
@@ -65,6 +66,15 @@ final class MomentTrace {
         last = line;
         write(OUT, line + "\n", true);
         heard(line.substring(0, line.indexOf(',')));
+        jolt(line.split(","));
+    }
+
+    /** Where the camera leans in this frame, and how much of the sound has been written by then: the wave's blow and its jolt must meet within a tick. */
+    private static void jolt(String[] line) {
+        Minecraft mc = Minecraft.getInstance();
+        var c = mc.gameRenderer.getMainCamera();
+        long bytes = mc.gameDirectory.toPath().resolve(WAV).toFile().length();
+        write(JOLT, String.format(Locale.ROOT, "%s,%s,%d,%.4f,%.4f,%.4f\n", line[0], line[2], bytes, c.getXRot(), c.getYRot(), c.getRoll()), true);
     }
 
     /** What holds a channel in this frame, with its volume: whose is a sound nobody expects. */
