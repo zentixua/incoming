@@ -561,10 +561,15 @@ public final class Matter {
     private record Round(DoubleFunction<Shape> body, DoubleUnaryOperator cell, DoubleUnaryOperator grown) {}
 
     /**
-     * presentation: of the way its gas is drawn out ({@link MatterEngine#draws}) a cloud goes this share as its small lobes come, the rest so many times later: on film of Fizeau (11 kt) the stem is one column with
-     * faint strands at 13 to 16 s, plain ones by 19 s.
+     * presentation: how far a cloud has drawn out the gas under it ({@link MatterEngine#draws}): this share as its small lobes come, the rest by three even steps so many times later. On film of Fizeau (11 kt) the stem is one
+     * column with faint strands at 13 to 16 s, plainer and plainer ones to 23 s; in one step lumps gave way to strands within a second.
      */
-    private static final double DRAWN_AT_ONCE = .4, DRAWS = 1.5;
+    private static final double DRAWN_AT_ONCE = .4; private static final double[] DRAWS = {1.35, 1.6, 1.9};
+
+    private static float drawn(Round r, double age, float smalls) {
+        double late = 0; for (double d : DRAWS) late += r.grown.applyAsDouble(age / d) / DRAWS.length;
+        return (float) (DRAWN_AT_ONCE * smalls + (1 - DRAWN_AT_ONCE) * late);
+    }
 
     /** The round bodies in the air ({@link MatterEngine#whole}, {@link MatterEngine#rolls}), the first of each event before the others: the engine moves only so many; and the ground under them in the step of {@code step} s. */
     private void whole(double t, double now, float step) {
@@ -572,7 +577,7 @@ public final class Matter {
         for (int k = 0; k < most; k++) for (Event s : in) {
             if (k >= s.round.size()) continue;
             Round r = s.round.get(k); double age = s.age(t, now); if (!round(s, r, age, all, 5 * n)) continue;
-            over[n] = s.ground; smalls[n] = (float) r.grown.applyAsDouble(age); draws[n] = (float) (DRAWN_AT_ONCE * smalls[n] + (1 - DRAWN_AT_ONCE) * r.grown.applyAsDouble(age / DRAWS)); parts[n] = MatterEngine.great(r.body, age, smalls[n]); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
+            over[n] = s.ground; smalls[n] = (float) r.grown.applyAsDouble(age); draws[n] = drawn(r, age, smalls[n]); parts[n] = MatterEngine.great(r.body, age, smalls[n]); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
         }
         engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n); engine.smalls = Arrays.copyOf(smalls, n); engine.draws = Arrays.copyOf(draws, n); engine.grounds = new float[n]; for (int i = 0; i < n; i++) engine.grounds[i] = (float) over[i];
         // else the wind's ground is the last one's that gives, whoever waits
