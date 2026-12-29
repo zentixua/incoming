@@ -59,6 +59,9 @@ float ballRay(vec3 p, vec3 v, float far, float u) {
     // land farther out than the maps go is not known; they wrap, and would show what lies on the other side
     float t = max(r2.x, 0.0), light = 1.0;
     int lod = 2;
+    // A ray that begins inside solid blocks is not stopped by them until it has come out: for a frame or two after the wave has broken a wall the blocks are the rubble's already
+    // while the picture still shows the wall, and its foot was black. A point that stands right is in the air before its face
+    bool within = true;
     for (int i = 0; i < BALL_STEPS; i++) {
         if (t >= far || t >= r2.y) return light;
         float y = p.y + v.y * t;
@@ -89,6 +92,7 @@ float ballRay(vec3 p, vec3 v, float far, float u) {
         else top = texelFetch(Sampler6, texel & ((512 >> lod) - 1), lod).r;
         top -= BallMapAt.y;
         if (low >= top) {
+            within = false;
             t = next;
             // up only into a cell not looked at yet: the one round this is known to hold something high
             if (any(notEqual(floor(floor((ground + safe.xz * (t + 1e-3)) / size) * 0.5), floor(at * 0.5)))) lod = min(lod + 1, 8);
@@ -105,10 +109,10 @@ float ballRay(vec3 p, vec3 v, float far, float u) {
             next = max(min(next, rise), t + 2e-3);
             int code = int(textureLod(HeatSolids, (block + HeatSolidsWrap + 0.5) * scale, 0.0).r * 255.0 + 0.5);
             if (code == 255) {
-                // the block the point itself is on may be this one, by the grain of far depth
-                if (t > 0.0) return 0.0;
-            } else if (code == 127) light *= exp(-BALL_LEAF * (next - t));
-            else if (code > 0) light *= ballPart(code, inside - block, inv, t, next);
+                if (!within) return 0.0;
+            } else within = false;
+            if (code == 127) light *= exp(-BALL_LEAF * (next - t));
+            else if (code > 0 && code < 255) light *= ballPart(code, inside - block, inv, t, next);
             if (light < 0.02) return 0.0;
         } else if (map == 0) {
             if (t > 0.0) return 0.0;
