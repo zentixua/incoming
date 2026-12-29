@@ -149,8 +149,8 @@ suit of its own.
 ## What you hear at the flash
 
 In life a far burst is silent until its wave comes. In the **cinematic** style (the default) you hear it as in a film, as one sound with a beginning and an
-end: a heavy blow with the light; a few seconds of near deafness with a faint ringing; then hearing returns as the fireball shows, and its cloud roars,
-sinking away over some twenty seconds. If the wave comes while it still sounds, it draws back for half a second, like a breath, and the wave strikes; the
+end: a heavy blow with the light; a few seconds of near deafness with a thin ringing; then hearing returns as the fireball shows: the ringing sinks, frays
+and dissolves, and out of it the roar of the cloud opens, from the lowest sounds up, and dies away over some twenty seconds. If the wave comes while it still sounds, it draws back for half a second, like a breath, and the wave strikes; the
 wind, the rain and the voices around you do not. If the wave is far, there is quiet before it. A second burst within minutes brings less of it. The switches are
 **Blow at the flash** (`flash_strike`), **Deafness from the flash** (`flash_deafness`) and **Roar of the cloud** (`mushroom_roar`); the ringing also needs
 **Hearing damage** (`nuke_tinnitus`). Only you hear it, and it injures nobody. The **realistic** style has none of it. In both, the game's music breaks off at the
