@@ -482,6 +482,25 @@ public final class BaseGameTests {
     }
 
     @GameTest(template = "pad")
+    public static void aLogHearsWhatStoodThere(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos chest = t.absolutePos(new BlockPos(2, 2, 2)), other = chest.above();
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(3, new ItemStack(Items.DIAMOND, 5));
+        BlockState was = level.getBlockState(chest), air = Blocks.AIR.defaultBlockState(), bricks = Blocks.BRICKS.defaultBlockState();
+        Cause cause = cause();
+        List<String> told = new ArrayList<>();
+        BlockWriter.log((l, at, before, now, held, by) -> {
+            // other tests go on meanwhile
+            if (by == cause) told.add(at.toShortString() + before + now + (held == null ? "" : held.getList("Items", 10).size()));
+        });
+        // the last is not what the law took it for: it stays, and nothing is told of it
+        BlockWriter.of(level, cause).set(new BlockWriter.Portion().add(chest, was, air).add(other, air, bricks).add(chest.below(), Blocks.TNT.defaultBlockState(), air));
+        t.assertTrue(told.equals(List.of(chest.toShortString() + was + air + 1, other.toShortString() + air + bricks)), "told: " + told);
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
     public static void claimsAskAboutWhoLeft(GameTestHelper t) {
         UUID gone = UUID.randomUUID();
         Cause cause = new Cause(UUID.randomUUID(), Base.id("test"), gone, null, WorldRules.ALL);

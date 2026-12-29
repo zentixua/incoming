@@ -8,9 +8,12 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
@@ -20,8 +23,10 @@ import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.inside.Claims;
 import ua.zentix.base.inside.Grains;
 import ua.zentix.base.inside.Pois;
@@ -46,16 +51,64 @@ public final class BlockWriter {
         WATCHERS.add(told);
     }
 
+    /** Keeps what stood where, so that it can be put back. */
+    @FunctionalInterface
+    public interface Log {
+        /** @param held what the block that stood there kept, a chest its things; null: it kept nothing */
+        void changed(ServerLevel level, BlockPos at, BlockState was, BlockState now, @Nullable CompoundTag held, Cause cause);
+    }
+
+    private static final List<Log> LOGS = new CopyOnWriteArrayList<>();
+
+    /**
+     * For a mod that keeps a block log: is told each block of the world that {@link #set} and {@link #logged} change, for no event of the game tells of these. What goes the
+     * game's own way ({@link #exploded}, {@link #wake}) it hears from the game. In the tick, block by block: only take it down. At setup; the server's thread.
+     */
+    public static void log(Log log) {
+        LOGS.add(log);
+    }
+
+    /**
+     * A change of one block that a mod makes past this writer and the game's own ways, told to the {@link #log}s. The cause is asked for only if there is one.
+     *
+     * @return what {@code change} did: whether it changed the block
+     */
+    public static boolean logged(ServerLevel level, BlockPos at, Supplier<Cause> cause, BooleanSupplier change) {
+        if (LOGS.isEmpty()) return change.getAsBoolean();
+        BlockState was = level.getBlockState(at);
+        // before it goes: a chest that is gone has spilled
+        CompoundTag held = was.hasBlockEntity() ? held(level.getBlockEntity(at)) : null;
+        if (!change.getAsBoolean()) return false;
+        BlockState now = level.getBlockState(at);
+        if (now != was) {
+            Cause by = cause.get();
+            BlockPos place = at.immutable();
+            for (Log l : LOGS) l.changed(level, place, was, now, held, by);
+        }
+        return true;
+    }
+
+    private static @Nullable CompoundTag held(@Nullable BlockEntity inside) {
+        try {
+            return inside == null ? null : inside.saveWithoutMetadata(inside.getLevel().registryAccess());
+        } catch (RuntimeException e) {
+            // another mod's block that cannot save itself: the game leaves it out of the chunk too, and a log must not stop a fall
+            return null;
+        }
+    }
+
     private static List<BlockPos> tell(ServerLevel level, List<BlockPos> changed) {
         if (!changed.isEmpty()) for (var w : WATCHERS) w.accept(level, Collections.unmodifiableList(changed));
         return changed;
     }
 
     private final ServerLevel level;
+    private final Cause cause;
     private final Claims claims;
 
     private BlockWriter(ServerLevel level, Cause cause) {
         this.level = level;
+        this.cause = cause;
         claims = new Claims(level, cause);
     }
 
@@ -125,7 +178,9 @@ public final class BlockWriter {
             k++;
             BlockState was = level.getBlockState(p);
             if (!was.is(portion.to.get(i).getBlock())) Pois.known(level, p, was);
-            if (was.is(portion.was.get(i).getBlock()) && level.setBlock(p, portion.to.get(i), FLAGS)) {
+            if (!was.is(portion.was.get(i).getBlock())) continue;
+            BlockState to = portion.to.get(i);
+            if (logged(level, p, () -> cause, () -> level.setBlock(p, to, FLAGS))) {
                 Shots.changed(level, p);
                 done.add(p);
             }
