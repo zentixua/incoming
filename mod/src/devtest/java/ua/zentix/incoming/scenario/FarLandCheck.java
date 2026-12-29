@@ -38,11 +38,13 @@ import java.util.function.BooleanSupplier;
  * the burst and after the wave. Then the recording is opened and sought through: at each place Voxy must hold what it held then. A video is exported across the burst. Last, the
  * player's database on the disk must hold byte for byte what it held before the replay.
  * <p>
- * {@code -Dincoming.farland.kt=15}: the strike; {@code .after=2400}: ticks of the recording after it; {@code .export=false}: no video. Lines {@code SCENARIO far-land}, at the end
+ * {@code -Dincoming.farland.kt=15}: the strike; {@code .after=2400}: ticks of the recording after it; {@code .export=false}: no video; {@code .old=true}: the recording is made one of an
+ * earlier version, which shows the ruins from its beginning, as it always did. Lines {@code SCENARIO far-land}, at the end
  * {@code SCENARIO far-land ok|FAIL}, frames {@code far_<name>.png}, the video's in {@code <game folder>/far_export/}.
  */
 final class FarLandCheck {
     private static final int KT = Integer.getInteger("incoming.farland.kt", 15);
+    private static final boolean OLD = Boolean.getBoolean("incoming.farland.old");
     private static final int AFTER = Integer.getInteger("incoming.farland.after", 2400);
     private static final int AWAY = 900, AROUND = 240;
     /** Ticks a step may take. */
@@ -133,6 +135,7 @@ final class FarLandCheck {
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
+            if (OLD) hide(saved);
             Path open = saved;
             Minecraft.getInstance().tell(() -> {
                 try {
@@ -144,11 +147,11 @@ final class FarLandCheck {
             });
         });
         steps.add(() -> Minecraft.getInstance().level != null && Minecraft.getInstance().player != null && Replay.active() && inStep > 100);
-        at("opened", () -> tickBefore, () -> before);
+        at("opened", () -> tickBefore, () -> OLD ? after : before);
         at("after", () -> tickAfter, () -> after);
-        at("back", () -> tickBefore, () -> before);
+        at("back", () -> tickBefore, () -> OLD ? after : before);
         at("again", () -> tickAfter, () -> after);
-        at("last", () -> tickBefore, () -> before);
+        at("last", () -> tickBefore, () -> OLD ? after : before);
         if (!"false".equals(System.getProperty("incoming.farland.export"))) {
             run(() -> seek(tickAfter));
             pause(60);
@@ -438,6 +441,19 @@ final class FarLandCheck {
         }
     }
 
+    /** Our actions under a name nobody knows: Flashback passes over them, and so do we. */
+    private static void hide(Path zip) {
+        try (var files = java.nio.file.FileSystems.newFileSystem(zip)) {
+            for (int i = 0; Files.exists(files.getPath("c" + i + ".flashback")); i++) {
+                Path part = files.getPath("c" + i + ".flashback");
+                var latin = java.nio.charset.StandardCharsets.ISO_8859_1;
+                Files.write(part, new String(Files.readAllBytes(part), latin).replaceFirst("incoming:far_land_optional", "incoming:far_gone_optional").getBytes(latin));
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     private Path replay() {
         if (Minecraft.getInstance().level != null || inStep < 100) return null;
         try (var files = Files.newDirectoryStream((Path) call("com.moulberry.flashback.Flashback", "getReplayFolder"), "*.zip")) {
@@ -496,7 +512,7 @@ final class FarLandCheck {
         if (exportedFrom || Replay.position() > tickBefore) return;
         exportedFrom = true;
         exported = true;
-        int wrong = differ(before, sums());
+        int wrong = differ(OLD ? after : before, sums());
         Incoming.LOG.info("SCENARIO far-land export from tick {}: {} sections wrong at its first tick", tickBefore, wrong);
         if (wrong > 0) fails.add("export: " + wrong + " sections");
     }

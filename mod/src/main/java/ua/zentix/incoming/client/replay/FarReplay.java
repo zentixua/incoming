@@ -80,10 +80,12 @@ public final class FarReplay {
             WorldEngine engine = land == null ? null : VoxyWorld.of(level);
             if (engine == null || !(engine.storage instanceof FarCopy)) {
                 now = null;
+                FinishedFrames.want(false, PATIENCE);
                 return;
             }
             FarReplay r = now;
             if (r == null || r.engine != engine || r.past != past) now = r = new FarReplay(engine, level, past, land);
+            FinishedFrames.want(exporting, PATIENCE);
             int place = (int) Replay.position();
             r.go(place);
             // a video's frames are not in real time: none is drawn with the land of another moment
@@ -103,6 +105,7 @@ public final class FarReplay {
         FarReplay r = now;
         now = null;
         if (r == null) return;
+        FinishedFrames.want(false, PATIENCE);
         r.left = true;
         if (r.working == null) return;
         try {
@@ -116,6 +119,7 @@ public final class FarReplay {
 
     private static void off(Throwable e) {
         broken = true;
+        FinishedFrames.want(false, PATIENCE);
         now = null;
         Incoming.LOG.warn("Replay: far land stays as it is, Voxy cannot be given the recorded one", e);
     }
