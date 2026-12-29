@@ -1,15 +1,20 @@
 package ua.zentix.incoming.client.nuclear;
 
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.math.Axis;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
@@ -20,12 +25,17 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
 import ua.zentix.incoming.Atmosphere.Length;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.nuclear.moment.Moment;
+import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.ShaderPack;
 
 import java.util.ArrayList;
@@ -42,6 +52,12 @@ public final class EyeShieldHand {
     private static PoseStack view;
     private static boolean drawn;
     private static float shifted;
+    /** Under a shader pack: the arm of this frame, drawn once the pack's picture is finished. */
+    @Nullable
+    private static Late late;
+
+    /** @param pose the hands' pose before the eye, x right, y up, z back */
+    private record Late(EyeShields.Raised arm, Matrix4f pose, Matrix4f projection, InteractionHand hand, int light) {}
 
     private EyeShieldHand() {}
 
@@ -85,7 +101,11 @@ public final class EyeShieldHand {
         if (e.isCanceled() || p == null || p.isInvisible() || p.isScoping() || IncomingConfig.CLIENT.flashHand.get() == Length.OFF) return;
         EyeShields.Raised r = EyeShields.of(p);
         if (r == null) return;
-        if (!drawn && r.much() > 1e-3f) arm(p, r, pose, e);
+        if (!drawn && r.much() > 1e-3f) {
+            // a pack lights the hand by its own sun, which has it black against the ball, and our glare would lie over it
+            if (ShaderPack.on()) late = new Late(r, new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose()), new Matrix4f(RenderSystem.getProjectionMatrix()), e.getHand(), e.getPackedLight());
+            else arm(p, r, pose, e.getHand(), e.getPackedLight(), e.getMultiBufferSource());
+        }
         drawn = true;
         HumanoidArm side = e.getHand() == InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
         if (side == r.side() || e.getItemStack().isEmpty()) {
@@ -96,10 +116,45 @@ public final class EyeShieldHand {
         }
     }
 
+    /** Under a shader pack, after its picture and our glare: the same arm the same way as without one, the game's own light and shaders, as {@code GameRenderer.renderItemInHand} sets them. */
+    public static void late(RenderLevelStageEvent e) {
+        if (late == null || e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || FxViews.secondary()) return;
+        Late l = late;
+        late = null;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        mc.getMainRenderTarget().bindWrite(true);
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(l.projection, VertexSorting.DISTANCE_TO_ORIGIN);
+        RenderSystem.getModelViewStack().pushMatrix().set(e.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        // Iris leaves depth writes off, and a clear obeys them; the game clears the depth for the hand right after this too
+        RenderSystem.colorMask(true, true, true, true);
+        RenderSystem.depthMask(true);
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        FogRenderer.setupNoFog();
+        if (mc.level.effects().constantAmbientLight()) Lighting.setupNetherLevel();
+        else Lighting.setupLevel();
+        mc.gameRenderer.lightTexture().turnOnLightLayer();
+        // the pose in the world's axes, as the game has it: its light and the ball's place are there
+        PoseStack pose = new PoseStack();
+        pose.mulPose(new Matrix4f(e.getModelViewMatrix()).invert().mul(l.pose));
+        if (own == null) own = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 14));
+        arm(mc.player, l.arm, pose, l.hand, l.light, own);
+        own.endBatch();
+        mc.gameRenderer.lightTexture().turnOffLightLayer();
+        RenderSystem.getModelViewStack().popMatrix();
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.restoreProjectionMatrix();
+    }
+
+    /** Iris makes the game's own buffers its own. */
+    private static MultiBufferSource.BufferSource own;
+
     /** Thickness of the arm, and its length over that: the elbow's end stays off the screen. */
     static final float SIZE = 1.15f, LONGER = 1.6f;
 
-    private static void arm(LocalPlayer p, EyeShields.Raised r, PoseStack pose, RenderHandEvent e) {
+    private static void arm(LocalPlayer p, EyeShields.Raised r, PoseStack pose, InteractionHand hand, int packed, MultiBufferSource to) {
         boolean left = r.side() == HumanoidArm.LEFT;
         float m = left ? -1 : 1, much = r.much();
         float[] c = r.pose();
@@ -128,30 +183,23 @@ public final class EyeShieldHand {
 
         // while it hides the ball its near side is in the arm's own shadow and the light burns round it, also when the eye has got used to the light (presentation)
         float glare = Math.max(glare(), 0.9f * r.up());
-        int light = dimmed(e.getPackedLight(), 1 - 0.84f * glare);
+        int light = dimmed(packed, 1 - 0.84f * glare);
         PlayerRenderer renderer = (PlayerRenderer) Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(p);
         PlayerModel<?> model = renderer.getModel();
         ModelPart part = left ? model.leftArm : model.rightArm;
         // the game sets it to 0 when it draws the arm; a mod that draws its own arm instead leaves it, and our edges would not fit that one
         part.xRot = 1;
-        MultiBufferSource to = e.getMultiBufferSource();
-        // a shader pack lights the hand by its own sun, and our glare comes after it: there the skin itself is darkened
-        if (ShaderPack.on()) {
-            MultiBufferSource plain = to;
-            float k = 1 - 0.8f * glare;
-            to = type -> new Shaded(plain.getBuffer(type), k);
-        }
         if (left) renderer.renderLeftHand(pose, to, light, p);
         else renderer.renderRightHand(pose, to, light, p);
-        if (glare > 0.02f && part.xRot == 0 && !ShaderPack.on()) {
-            Edges edges = new Edges(e.getMultiBufferSource().getBuffer(Edges.TYPE.apply(p.getSkin().texture())), glare, ball());
+        if (glare > 0.02f && part.xRot == 0) {
+            Edges edges = new Edges(to.getBuffer(Edges.TYPE.apply(p.getSkin().texture())), glare, ball());
             edges.of(part, pose);
             edges.of(left ? model.leftSleeve : model.rightSleeve, pose);
         }
         pose.popPose();
         ItemStack held = left == (p.getMainArm() == HumanoidArm.LEFT) ? p.getMainHandItem() : p.getOffhandItem();
         // once: where another mod draws the main hand itself, ours comes with the other hand's event, and the item is that mod's
-        if (!held.isEmpty() && (e.getHand() == InteractionHand.MAIN_HAND) == (held == p.getMainHandItem())) {
+        if (!held.isEmpty() && (hand == InteractionHand.MAIN_HAND) == (held == p.getMainHandItem())) {
             // in the fist as on the body others see (ItemInHandLayer)
             pose.scale(SIZE, SIZE, SIZE);
             pose.translate(0, -10 / 16f, 0);
@@ -286,16 +334,6 @@ public final class EyeShieldHand {
         @Override public VertexConsumer setUv1(int u, int v) { return this; }
         @Override public VertexConsumer setUv2(int u, int v) { return this; }
         @Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
-    }
-
-    /** The same vertices, their colour times {@code k}. */
-    private record Shaded(VertexConsumer to, float k) implements VertexConsumer {
-        @Override public VertexConsumer addVertex(float x, float y, float z) { to.addVertex(x, y, z); return this; }
-        @Override public VertexConsumer setColor(int r, int g, int b, int a) { to.setColor((int) (r * k), (int) (g * k), (int) (b * k), a); return this; }
-        @Override public VertexConsumer setUv(float u, float v) { to.setUv(u, v); return this; }
-        @Override public VertexConsumer setUv1(int u, int v) { to.setUv1(u, v); return this; }
-        @Override public VertexConsumer setUv2(int u, int v) { to.setUv2(u, v); return this; }
-        @Override public VertexConsumer setNormal(float x, float y, float z) { to.setNormal(x, y, z); return this; }
     }
 
     /** Only the door to the render states, which are a render type's own. */
