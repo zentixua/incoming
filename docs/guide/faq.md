@@ -53,6 +53,9 @@ everyone, and nothing else changes. To end a nuclear blast's fallout and firesto
 or from a knocked-out substation's oil, and stops by itself when it burns out: about 2.5 minutes after a Shahed, about
 a quarter of an hour after a cruise missile ([burning craters](weapons.md#what-a-blast-looks-like)).
 
+**How do I put out the fires?** The host or an operator runs `/clearfire`: everything that burns goes out within moments,
+in places that are not loaded too. Burnt blocks do not come back. Smoke already in the air stays; run `/clearsmoke` after it.
+
 **The crater fire won't go out.** It is the fuel left in the crater; it burns out by itself in the time given
 above. Neither rain nor punching it out helps:
 burning fuel lights again. Pour water over it or place a block on it, and that part goes out for good. `/incoming clear`

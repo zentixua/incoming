@@ -560,6 +560,14 @@ public final class ScorchGameTests {
         h.succeed();
     }
 
+    /** {@code /clearfire} during a burst: land its light is written on later is scorched and does not burn. */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_put_out", skyAccess = true, manualOnly = true)
+    public static void aFlashLightsNothingOnceFiresArePutOut(GameTestHelper h) {
+        int[] got = flashFires(h, true, 1_000_000, true);
+        h.assertTrue(got[0] == 0 && got[1] > 0 && got[2] == 0, "fires, scorched cells, green plants: " + java.util.Arrays.toString(got));
+        h.succeed();
+    }
+
     /**
      * Flash layer over 3 × 3 chunks with {@code doFireTick} = {@code tick}, the strikes' fire choice as in the game (not the
      * GameTest server's frozen-fire override): the detonation takes the rule as {@code NuclearWarhead} does, the layer the
@@ -567,6 +575,11 @@ public final class ScorchGameTests {
      * ground cells, and plants on them that neither burn nor are burnt.
      */
     private static int[] flashFires(GameTestHelper h, boolean tick, int most) {
+        return flashFires(h, tick, most, false);
+    }
+
+    /** {@code out}: all fires are put out after the burst, before its light has reached these chunks. */
+    private static int[] flashFires(GameTestHelper h, boolean tick, int most, boolean out) {
         ServerLevel level = h.getLevel();
         net.minecraft.world.level.GameRules.BooleanValue rule = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOFIRETICK);
         boolean was = rule.get();
@@ -595,6 +608,7 @@ public final class ScorchGameTests {
                 .withBlockFire(ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level));
         long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
         java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
+        if (out) ua.zentix.fire.Fires.out(level.getServer());
         ScarQueue.seenForTest(view::contains);
         FlashScorch flash = FlashScorch.forTest(d, keys, null);
         WorkClock clock = WorkClock.decaying(() -> 0L, 1);
