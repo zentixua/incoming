@@ -70,7 +70,7 @@ final class PlainScene implements Surroundings, Scene.Host {
     /** One line for the player: the world mods go on, only their smoke is gone. */
     @Override
     public void off(Failure why) {
-        String line = switch (why) { case NO_GL -> "no_gl"; case STALLED -> "gpu_off"; case BROKEN -> "failed"; };
+        String line = switch (why) { case NO_GL -> "no_gl"; case STALLED -> "gpu_off"; case RESTS -> "gpu_rests"; case BROKEN -> "failed"; };
         Minecraft.getInstance().gui.getChat().addMessage(Component.translatable("zentix_effects.smoke." + line).withStyle(ChatFormatting.YELLOW));
     }
 

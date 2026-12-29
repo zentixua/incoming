@@ -236,7 +236,7 @@ final class LabRooms {
                 e.solids(held);
             }
             for (Release q : now) given += q.amounts().fine();
-            e.step(dt, now); double off = given == 0 ? 0 : e.held()[1] / given - 1; most = Math.max(most, off); least = Math.min(least, off);
+            e.step(dt, now); e.listen(0); double off = given == 0 ? 0 : (e.held()[1] + e.settled[1] + e.dispersed(1)) / given - 1; most = Math.max(most, off); least = Math.min(least, off);
             if (k % 10 == 9) System.out.printf(Locale.ROOT, "falls t %.2f (%.0f s) dt %.3f bricks %s speed %.0f div %.1f: fine dust %.0f of %.0f, %+.2f %%%n", e.time(), (System.nanoTime() - t0) / 1e9, dt, java.util.Arrays.toString(e.bricksByLevel()), e.topSpeed, e.worstDivergence, given * (1 + off), given, 100 * off);
             if (balance != null) { for (Release q : now) told += q.amounts().fine(); if (k % 5 == 4) { balance.print(String.format(Locale.ROOT, "step %d given %.0f", k, told), 6); told = 0; } }
         }

@@ -75,7 +75,10 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
      * shown, and larger cells would change the height of the clouds; only a stall is watched for. */
     void end(boolean unseen) { if (!begun) return; begun = false; this.unseen[next] = unseen; GL33.glQueryCounter(queries[3 * next + 1], GL33.GL_TIMESTAMP); busy[next] = System.nanoTime() - busy[next]; waiting[next] = true; next = (next + 1) % RING; }
 
-    /** The card stalled for so long that the matter is off for the session. */
+    /** After a stall the matter begins again: in its coarsest cells, with the fewest steps and rays, until the card was calm for long. What was asked before is not listened to. */
+    void back() { watch.back(); java.util.Arrays.fill(waiting, false); begun = false; frames = 0; sum = steps = lengths = 0; last = alone = 0; if (CELLS <= 0) coarser = MOST; aside = 1; relief.all(); }
+
+    /** The card stalled for so long that the matter is off. */
     boolean off() { return watch.state() == GpuWatch.State.OFF; }
 
     /** What stalled the card, for the log. */
@@ -84,7 +87,7 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     /** Checks: frames of the pass the card has not finished. */
     int queued() { int n = 0; for (int i = 0; i < RING; i++) if (waiting[i] && GL15.glGetQueryObjecti(queries[3 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) n++; return n; }
 
-    private void read() {
+    void read() {
         for (int i = 0; i < RING; i++) {
             if (!waiting[i] || GL15.glGetQueryObjecti(queries[3 * i + 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
             waiting[i] = false; long from = GL33.glGetQueryObjectui64(queries[3 * i], GL15.GL_QUERY_RESULT), to = GL33.glGetQueryObjectui64(queries[3 * i + 1], GL15.GL_QUERY_RESULT); last = (to - from) / 1e6;

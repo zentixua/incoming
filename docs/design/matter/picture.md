@@ -293,4 +293,5 @@ engine), when the player goes to another world or leaves, and when the engine is
   left anew at its age; other sources and bodies are refused, and without a kept cloud nothing is held.
 - **Off.** Without OpenGL 4.3, after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
   and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which
-  the guide's FAQ describes. No older model takes its place.
+  the guide's FAQ describes. No older model takes its place. After a stall, which may be another program's, only
+  the programs stay and nothing runs; it comes back in its coarsest cells after a minute (two the second time, never the third) once 600 frames in a row were under 50 ms (`MatterDraw.Rest`).
