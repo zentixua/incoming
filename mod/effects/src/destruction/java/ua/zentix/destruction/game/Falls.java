@@ -110,6 +110,7 @@ public final class Falls {
             Wreck w = all.get(i);
             if (w.stays && w.ticks % 40 == 0) hold(w);
             if (w.collect()) {
+                if (w.rested()) for (Wreck beside : all) if (beside.meets(w)) beside.again();
                 if (!w.endless()) continue;
                 DestructionMod.LOG.warn("Destruction: the fall at {} does not end by itself and is laid down as it is; it waits for: {}", w.centre.toShortString(), w.waits());
                 all.remove(i--);
