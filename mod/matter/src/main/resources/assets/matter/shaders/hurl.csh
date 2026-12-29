@@ -32,8 +32,8 @@ vec3 eddies(vec3 x, float top, float cell) {
     return 3.8 * told.x * cross(slope(97, p), slope(98, p)) + 1.4 * told.y * cross(slope(99, o), slope(100, o));
 }
 // presentation: the great rolls of the layer: air under a wind lies down in rolls along its way, and a slower one turns over across it. Each is closed in the layer: a vector potential that is nothing at the ground and at LID crests,
-// so nothing goes up or down through either; whirls cut off at the layer's top by their speed drew clear air down through it to the ground. WIDE crests wide, LONG times as long along the way. ROLLS: how strong, in parts of the front's speed
-const float PI = 3.14159265, ROLLS = .14, LID = 1.2, WIDE = 1.5, LONG = 5., OVER = .3, LESS = .5;
+// so nothing goes up or down through either; whirls cut off at the layer's top by their speed drew clear air down through it to the ground, and closed over the dust's top, at 1.2 crests, they turned the clear air there in with it. WIDE crests wide, LONG times as long along the way. ROLLS: how strong, in parts of the front's speed
+const float PI = 3.14159265, ROLLS = .09, LID = .8, WIDE = 1.5, LONG = 5., OVER = .3, LESS = .5;
 // By the direction from the burst and not by x and z, or they could not be drawn out along the way: as many round a circle as it holds at a power of two of its radius
 vec3 rolls(vec2 q, float r, float gone, float at, float top, float cell) {
     float t = at / LID, up = sin(PI * t), turn = PI * sin(2. * PI * t) * WIDE / LID; if (t >= 1. || r < 3. * WIDE * top) return vec3(0);

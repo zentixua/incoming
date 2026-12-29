@@ -17,9 +17,9 @@ float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - ex
 // presentation: dust that is thrown is born from the ground up to this part of its crest, between the tongues and in them, once this part of the time its wind blows has gone
 // by, lower before: the film's wall is opaque to two thirds of its crest .12 s after its edge has come, a face of 45 degrees no thrown grain could climb so soon
 const float BORN = .85, STEEP = .16, WARM = .25; // the ground's heat goes into the lowest quarter
-// presentation: a place has from THIN of its dust in the hollows to THICK in the ridges, or a high ridge was a veil and a low place black; SPREAD, SPREADFAR (a crest's height of dust, near by and in heaps): over all
-// places it is once the dust the ground gives, in narrow cells as in wide ones
-const float THIN = .8, THICK = 2.3, SPREAD = 1.15, SPREADFAR = .5;
+// presentation: a place has from THIN of its dust in the hollows to THICK in the ridges, or a high ridge was a veil and a low place black. With less than once in the hollows one place in twenty
+// had next to nothing overhead, and an eye there saw the sky from inside. SPREAD, SPREADFAR (a crest's height of dust, near by and in heaps): over all places it is some 1.25 of the dust the ground gives, in narrow cells as in wide ones
+const float THIN = 1.1, THICK = 2.3, SPREAD = 1., SPREADFAR = .5;
 // The heaps, six crests wide, in crests (wide): few high ones among many low. With as many high as low they all ended in one line
 float far(vec2 q, float top) { float n = .7 * unoise(97, vec3(q / (6. * top), 0)) + .3 * unoise(98, vec3(q / (2.6 * top), 0)); n = clamp((n - .32) / .5, 0., 1.); return mix(.5, HEAPED, n * n); }
 void lift() {
