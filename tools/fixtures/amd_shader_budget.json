@@ -9,9 +9,9 @@
    "scratch": 0
   },
   "fx": {
-   "code_vert": 12492,
-   "code_frag": 16356,
-   "memory_mb": 78,
+   "code_vert": 13128,
+   "code_frag": 16936,
+   "memory_mb": 72,
    "scratch": 0
   },
   "fx_bloom": {
@@ -78,6 +78,12 @@
    "code_vert": 984,
    "code_frag": 9124,
    "memory_mb": 62,
+   "scratch": 0
+  },
+  "fx_rings": {
+   "code_vert": 476,
+   "code_frag": 30264,
+   "memory_mb": 75,
    "scratch": 0
   },
   "fx_water": {

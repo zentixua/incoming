@@ -128,22 +128,11 @@ final class StandSalvo implements AutoCloseable {
         points.expire(horizon);
     }
 
-    private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
-
-    /**
-     * One frame at time t (ticks): the trails collected and the frame's ribbons planned and drawn; the thread's CPU nanoseconds of
-     * each, into ns (CPU time: a shared machine's other loads do not count).
-     */
-    void frame(double t, long[] ns) {
+    /** One frame's trails at time t (ticks) into fresh quads. */
+    void frame(double t) {
         raid.quads.begin(raid.view.left(), raid.view.up());
-        raid.sprites.begin(raid.view, raid.quads, null, raid.view.sun().w());
-        long t0 = CPU.getCurrentThreadCpuTime();
-        FarFlightView.collectTrails(raid.view, raid.sprites, t, points, air);
-        long t1 = CPU.getCurrentThreadCpuTime();
-        SmokeRibbons.flush();
-        long t2 = CPU.getCurrentThreadCpuTime();
-        ns[0] = t1 - t0;
-        ns[1] = t2 - t1;
+        SmokeTubes.begin();
+        FarFlightView.collectTrails(raid.view, raid.quads, t, points, air);
     }
 
     @Override

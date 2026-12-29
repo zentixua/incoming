@@ -135,4 +135,57 @@ class NearLitterTest {
         double drawn = Fragments.terminal(Fragments.Kind.CHUNK, NearLitter.GRAIN_DENSITY, NearLitter.GRAIN_MIN);
         assertTrue(drawn > 4 * NearLitter.terminal(Fragments.Kind.CHUNK), "the drawn lump would fall many times faster: " + drawn);
     }
+
+    /** In the wind of a nuclear front a tuft is held up by the lift of crown pieces, not by the ground's own eddies: with those it would lie down in front of the player. */
+    @Test
+    void nuclearWindCarriesATuftPastThePlayer() {
+        var d = new ua.zentix.incoming.nuclear.Detonation(1, new net.minecraft.world.phys.Vec3(0, 64, 0), 64, 100, true, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
+        double wind = d.blastWind(new net.minecraft.world.phys.Vec3(0, 65.6, 5500)), falls = NearLitter.terminal(Fragments.Kind.LEAF);
+        assertTrue(wind * (Fragments.LIFT_MIN + Fragments.LIFT_MAX) / 2 < falls, "the ground's eddies: " + wind + " m/s against " + falls);
+        assertTrue(wind * (Fragments.LIFT_MIN + Fragments.LIFT_EDGE) / 2 > 2 * falls, "crown pieces' lift");
+        assertTrue(NearLitter.lofted(false, true) && NearLitter.lofted(true, false) && !NearLitter.lofted(false, false));
+    }
+
+    /** Under an airburst the front stands upright far out (Mach stem), where the straight line from the burst still slants: the litter goes by the front. */
+    @Test
+    void airburstFrontBlowsAlongTheGround() {
+        var d = new ua.zentix.incoming.nuclear.Detonation(1, new net.minecraft.world.phys.Vec3(0, 2064, 0), 64, 100, false, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
+        assertEquals(1, NearLitter.along(d, new net.minecraft.world.phys.Vec3(0, 65.6, 6000)), 0.01);
+        assertTrue(NearLitter.along(d, new net.minecraft.world.phys.Vec3(0, 65.6, 300)) < 0.2, "below the burst it comes from above");
+    }
+
+    /** The litter of a nuclear wave goes while its wind still blows past the player: the air that comes back behind it brings nothing back. */
+    @Test
+    void whatWentPastDoesNotComeBack() throws java.io.IOException {
+        for (double[] c : new double[][]{{15, 1000}, {100, 5500}, {1000, 11000}}) {
+            var d = new ua.zentix.incoming.nuclear.Detonation(1, new net.minecraft.world.phys.Vec3(0, 64, 0), 64, c[0], true, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
+            var body = new net.minecraft.world.phys.Vec3(0, 65.6, c[1]);
+            double arrival = d.arrivalTicks(body.distanceTo(d.burst())), lasts = NearLitter.blows(d, body);
+            double[] now = {0}, air = new double[3];
+            var wind = ua.zentix.incoming.client.nuclear.BlastGust.of(d, body, () -> now[0]);
+            now[0] = arrival + lasts - 1.5;
+            wind.at(body.x, body.y, body.z, air);
+            assertTrue(air[1] > 0, "still away from the burst: " + air[1]);
+            now[0] = arrival + lasts + 1;
+            wind.at(body.x, body.y, body.z, air);
+            assertTrue(air[1] < 0, "and then back: " + air[1]);
+        }
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/ua/zentix/incoming/client/fx/NearLitter.java"));
+        assertTrue(src.contains("gust == null ? Fragments.LIFE_MAX : gust.lasts)"));
+    }
+
+    /** A nuclear front tears grass off round the player by the same law: nothing far away, from about 1 psi more and more, without a step. */
+    @Test
+    void nuclearFrontTearsByTheSameLaw() {
+        var d = new ua.zentix.incoming.nuclear.Detonation(1, new net.minecraft.world.phys.Vec3(0, 64, 0), 64, 100, true, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
+        double leaf = NearLitter.terminal(Fragments.Kind.LEAF), last = 1;
+        for (double m = 2000; m < 14_000; m += 50) {
+            var body = new net.minecraft.world.phys.Vec3(0, 65.6, m);
+            double share = LocalLitter.lift(d.shock(body, 1), DustModel.Surface.COVERED, 1, leaf).releaseShare();
+            assertTrue(share <= last + 1e-9 && last - share < 0.1, "step at " + m + " m: " + last + " → " + share);
+            last = share;
+        }
+        assertEquals(0, last, "far away the grass stays");
+        assertTrue(LocalLitter.lift(d.shock(new net.minecraft.world.phys.Vec3(0, 65.6, 5500), 1), DustModel.Surface.COVERED, 1, leaf).releaseShare() > 0.1);
+    }
 }

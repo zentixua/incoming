@@ -238,8 +238,8 @@ public final class FxParticle {
     }
 
     /**
-     * Ticks between a burning particle's smoke puffs: a ribbon needs no denser nodes (a drop at 20–40 m/s lays a piece of 4–8 m,
-     * its noise gives the detail), and every node is a ribbon piece the frame holds and plans.
+     * Ticks between a burning particle's smoke puffs: a trail needs no denser nodes (a drop at 20–40 m/s lays a piece of 4–8 m,
+     * its noise gives the detail), and every node is a trail piece the frame holds and plans.
      */
     static final int SMOKE_EVERY = 4;
 
@@ -293,7 +293,7 @@ public final class FxParticle {
         lightCell = BlockPos.asLong(bx, by, bz);
         if (!kind.lit) return LightTexture.FULL_BRIGHT;
         // no client chunk (beyond render distance: salvo smoke the viewer moved away from) — open sky, like the trail
-        // ribbon ({@code FarFlightView}); vanilla particles are dark there, making billows black beads on a light ribbon
+        // trail ({@code FarFlightView}); vanilla particles are dark there, making billows black beads on a light trail
         return level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(bx), SectionPos.blockToSectionCoord(bz))
                 ? LevelRenderer.getLightColor(level, new BlockPos(bx, by, bz)) : LightTexture.FULL_SKY;
     }

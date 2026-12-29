@@ -40,12 +40,15 @@ class CondensationTest {
         int[] count = {0};
         for (double t = 0.001; t <= cloud.life; t += 0.005) {
             double front = f.radiusAt(t);
-            cloud.draw(t, 0, 0, 0, 0, 0, 0, 0, (ax, ay, az, sa, ka, da, bx, by, bz, sb, kb, db, r, g, b, la, lb, ta, tb) -> {
-                if (!(da + db > 0)) return;
+            LaidLines fog = new LaidLines();
+            cloud.lines(t, 0, 0, 0, 0, 0, 0, 0, fog);
+            for (LaidLines.Line l : fog.lines) {
+                if (!(l.matter() > 0)) continue;
                 count[0]++;
-                assertTrue(0.5 * Math.hypot(Math.hypot(ax + bx, ay + by), az + bz) - 2 * sa <= front + 1e-8, "fog ahead of the shock");
-                assertTrue(sa > 0 && ka == 0 && kb == 0, "drops alone");
-            });
+                ThinSmoke.End a = l.a(), b = l.b();
+                assertTrue(0.5 * Math.hypot(Math.hypot(a.x + b.x, a.y + b.y), a.z + b.z) - 2 * a.sigma <= front + 1e-8, "fog ahead of the shock");
+                assertTrue(a.sigma > 0 && a.r == ThinSmoke.WATER && b.b == ThinSmoke.WATER, "drops alone");
+            }
         }
         assertTrue(count[0] > 100, "rain produces an actual shell");
     }

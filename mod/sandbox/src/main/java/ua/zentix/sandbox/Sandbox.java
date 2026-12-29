@@ -160,6 +160,9 @@ public final class Sandbox {
     private double zoom = 1;
     /** Look follows what the effect names ({@code track}, {@link SandboxPart#followed}). */
     private boolean track;
+    /** {@code track beside <x> <y> <z>}: and the eye goes with it, this far off along the world's axes; null: it stays where the camera was put. */
+    @Nullable
+    private Vec3 beside;
     /**
      * {@code turn <deg/s> [from s] [until s]}: from that effect second the view turns at this rate, by the effect clock (the
      * same yaw in every run at the same effect instant), and holds from {@code until} on (a quick turn that stops, as a flick); 0 — none.
@@ -347,6 +350,10 @@ public final class Sandbox {
     private int sizing = -1;
     /** Camera walk ({@code walk}): speed, m/s, seconds from and until, where it began. */
     private double walk, walkFrom, walkUntil;
+    private boolean walkAside;
+    /** {@code bob}: the sway of a walking player's view, at the step's phase or, NaN, by the way walked. */
+    private boolean bobs;
+    private double bobPhase;
     @Nullable
     private Vec3 walkAt;
     private static final java.lang.reflect.Field LAST_MS;
@@ -677,7 +684,8 @@ public final class Sandbox {
                 finish("ok");
             }
             case "track" -> {
-                track = c.args().getFirst().equals("on");
+                track = !c.args().getFirst().equals("off");
+                beside = c.args().getFirst().equals("beside") ? new Vec3(c.number(1), c.number(2), c.number(3)) : null;
                 finish("ok");
             }
             case "zoom" -> {
@@ -691,10 +699,19 @@ public final class Sandbox {
                 turnYaw = Float.NaN;
                 finish("ok");
             }
+            case "bob" -> {
+                String how = c.args().getFirst();
+                bobs = !how.equals("off");
+                bobPhase = how.equals("walk") || !bobs ? Double.NaN : c.number(0);
+                Minecraft.getInstance().options.bobView().set(true);
+                finish("ok");
+            }
             case "walk" -> {
+                walkAside = c.args().getLast().equals("aside");
+                int given = c.args().size() - (walkAside ? 1 : 0);
                 walk = c.number(0);
-                walkFrom = c.number(1, 0);
-                walkUntil = c.number(2, Double.POSITIVE_INFINITY);
+                walkFrom = given > 1 ? c.number(1) : 0;
+                walkUntil = given > 2 ? c.number(2) : Double.POSITIVE_INFINITY;
                 walkAt = null;
                 finish("ok");
             }
@@ -1198,12 +1215,13 @@ public final class Sandbox {
             if (walkAt == null) walkAt = mc.player.position();
             double t = (tick - effectTick + e.getPartialTick().getGameTimeDeltaPartialTick(true)) / 20.0;
             double yaw = Math.toRadians(mc.player.getYRot()), way = walk * Math.max(0, Math.min(t, walkUntil) - walkFrom);
-            Vec3 to = walkAt.add(-Math.sin(yaw) * way, 0, Math.cos(yaw) * way);
-            mc.player.setDeltaMovement(Vec3.ZERO);
-            mc.player.setPos(to);
-            mc.player.xo = mc.player.xOld = to.x;
-            mc.player.yo = mc.player.yOld = to.y;
-            mc.player.zo = mc.player.zOld = to.z;
+            stand(mc.player, walkAside ? walkAt.add(-Math.cos(yaw) * way, 0, -Math.sin(yaw) * way) : walkAt.add(-Math.sin(yaw) * way, 0, Math.cos(yaw) * way));
+        }
+        if (bobs && mc.player != null) {
+            // as the game counts it: .6 of a step a metre, the sway full from 2 m/s
+            var p = mc.player;
+            p.walkDist = p.walkDistO = (float) (!Double.isNaN(bobPhase) ? bobPhase : walkAt == null ? 0 : p.position().distanceTo(walkAt) * .6);
+            p.bob = p.oBob = Double.isNaN(bobPhase) && walk == 0 ? 0 : .1f;
         }
         if (turn != 0 && effectTick != NONE && mc.player != null) {
             if (Float.isNaN(turnYaw)) turnYaw = mc.player.getYRot();
@@ -1215,12 +1233,22 @@ public final class Sandbox {
         if (!track || playing == null || mc.player == null) return;
         Vec3 at = playing.followed(e.getPartialTick().getGameTimeDeltaPartialTick(true));
         if (at == null) return;
-        Vec3 d = at.subtract(mc.gameRenderer.getMainCamera().getPosition());
+        if (beside != null) stand(mc.player, at.add(beside).subtract(0, mc.player.getEyeHeight(), 0));
+        Vec3 d = beside != null ? beside.scale(-1) : at.subtract(mc.gameRenderer.getMainCamera().getPosition());
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)), pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
         mc.player.setYRot(yaw);
         mc.player.setXRot(pitch);
         mc.player.yRotO = yaw;
         mc.player.xRotO = pitch;
+    }
+
+    /** The player stands there in this frame, not on the way between two ticks. */
+    private static void stand(net.minecraft.client.player.LocalPlayer player, Vec3 to) {
+        player.setDeltaMovement(Vec3.ZERO);
+        player.setPos(to);
+        player.xo = player.xOld = to.x;
+        player.yo = player.yOld = to.y;
+        player.zo = player.zOld = to.z;
     }
 
     private void onFrame(RenderFrameEvent.Post e) {

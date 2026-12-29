@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.util.Mth;
-import ua.zentix.incoming.client.fx.smoke.Condensation;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
@@ -29,8 +28,7 @@ import ua.zentix.base.api.Air;
  * 945 m").
  * <p>
  * The head's laws ({@link #slot}, {@link #sigma}, {@link #tau}) serve the camera: dust at the eye, sound muffling and the camera's dust
- * ({@code NukePall}); the ground dust on screen is the matter engine's ({@code matter/source/GroundWave}), and the pall pass draws only the Wilson cloud
- * of {@link #slot}. Layer eddies — noise in dust coordinates ({@link #carried}): billows form where the front tore dust from the ground and
+ * ({@code NukePall}); the ground dust on screen is the matter engine's ({@code matter/source/GroundWave}); mist behind the front: {@link CondensationRings}. Layer eddies — noise in dust coordinates ({@link #carried}): billows form where the front tore dust from the ground and
  * stay there, shifted by wind behind the front by its phase displacement (tens of meters), while the front moves on. Relative to the front,
  * edge dust moves up and backward — the roller rolls this way. Model meters and seconds; world conversion through {@link Detonation#blocks}.
  */
@@ -63,12 +61,8 @@ public final class BlastWall {
     static final double GONE = 1e-3;
     /** Layer-table nodes by distance. */
     private static final int NODES = 256;
-    /** Wilson cloud: shell center is this front-radius fraction (behind the front, in the negative phase), half-thickness is this fraction. */
-    static final double WILSON_AT = 0.93, WILSON_WIDTH = 0.06;
-    /** Wilson-cloud optical depth across the shell at its densest time (presentation: a veil, over a bright sky a denser one was a dark dome). */
-    static final double WILSON_TAU = 0.12;
-    /** Wall slot parameters ({@link #slot}): head (mat4 layout) and Wilson cloud (vec4, the pall shader's). */
-    public static final int SLOT = 20;
+    /** Wall slot parameters ({@link #slot}): the head. */
+    public static final int SLOT = 16;
 
     private final Detonation d;
     /** Burst height above ground, m; yield as cube-root ratio to 15 kt (shape scale). */
@@ -89,18 +83,11 @@ public final class BlastWall {
     private final double[] paved = new double[NODES], prompt = new double[NODES];
     /** Positive phase at the table end, model s: beyond the table, wedge end follows front travel over this phase. */
     private final double lastPositive;
-    /** The negative phase condenses water: a Wilson cloud exists ({@link #condenses}). */
-    private final boolean humid;
     /** Head-billow noise tile, m ({@link #TILE}). */
     private final double tileM;
 
     public BlastWall(Detonation d) {
-        this(d, condenses(d, humidity()));
-    }
-
-    BlastWall(Detonation d, boolean humid) {
         this.d = d;
-        this.humid = humid;
         hob = Math.max(0, d.hobMetres());
         ys = Math.cbrt(d.yieldKt() / 15);
         tableM = Math.max(1, HobBlast.rangeFor(0.2, hob, d.yieldKt()));
@@ -118,35 +105,6 @@ public final class BlastWall {
         }
         lastPositive = positive;
         tileM = TILE * first;
-    }
-
-    /**
-     * Surface humidity of the world air at detonation ({@link Air#surfaceHumidity}: 70 % in clear weather, saturated in rain), the same air as
-     * flight, smoke and sound; {@link Air#SURFACE_CLEAR} without a world.
-     */
-    static double humidity() {
-        var level = net.minecraft.client.Minecraft.getInstance().level;
-        return level == null ? Air.SURFACE_CLEAR : Air.of(level).surfaceHumidity();
-    }
-
-    /**
-     * Whether the wave's negative phase condenses water in air of relative humidity {@code rh} — a Wilson cloud — by the same law as for
-     * conventional blasts ({@link Condensation#water}: shock heating, isentropic expansion to the negative-phase minimum
-     * of a Friedlander b = 1 wave, p/e², no deeper than {@link #UNDER_MAX_KPA}; saturation by Magnus, latent heat; Birk 2017): at some
-     * ground range between the fireball and the 0.3 psi dust edge the expanded air holds condensed water. The 4 psi negative phase near the
-     * fireball condenses from 51 % relative humidity at any yield (15 °C air, {@code CloudModel.T_AIR_K}): yes at the clear-weather 70 % and
-     * in rain, not in dry desert air.
-     */
-    static boolean condenses(Detonation d, double rh) {
-        double hob = Math.max(0, d.hobMetres());
-        double from = Math.max(1, FireballModel.maxRadius(d.yieldKt(), d.surface())), to = Math.max(from * 1.01, HobBlast.rangeFor(0.3, hob, d.yieldKt()));
-        for (int i = 0; i <= 64; i++) {
-            double m = from * Math.pow(to / from, i / 64.0), kpa = d.groundOverpressureKpa(d.blocks(m));
-            if (kpa <= 0) continue;
-            double under = 1000 * Math.min(UNDER_MAX_KPA, kpa / Math.exp(2));
-            if (Condensation.water(kpa, -under, rh) > 0) return true;
-        }
-        return false;
     }
 
     /** Layer table at {@code groundM} m from ground zero (linear between nodes; no dust beyond the table). */
@@ -311,8 +269,7 @@ public final class BlastWall {
     }
 
     /**
-     * Wall slot parameters at time t (model seconds), blocks and 1/block; false — neither head nor Wilson
-     * cloud ({@code into} zeroed). Head is column-major mat4 ({@link #sigma}, {@link #tau}):
+     * Wall slot parameters at time t (model seconds), blocks and 1/block; false — no head ({@code into} zeroed). Head is column-major mat4 ({@link #sigma}, {@link #tau}):
      * <ul>
      *     <li>[0..3] — dust leading edge from ground zero, wedge length, top at its end; extinction scale (1/block; 0 — no
      *     head);</li>
@@ -324,8 +281,6 @@ public final class BlastWall {
      *     <li>[12..15] — dust over hard ground relative to soil ({@link #pavedShare}) at leading edge and wedge end; ground dust
      *     extinction at wave phase end, at leading edge and wedge end — fractions of scale.</li>
      * </ul>
-     * [16..19] — Wilson cloud ({@code pallWilson} in {@code pall.glsl}): shell-center radius from the detonation point, half-thickness, central
-     * extinction (0 — no cloud), detonation-point height above ground zero.
      */
     public boolean slot(double t, float[] into) {
         java.util.Arrays.fill(into, 0, SLOT, 0f);
@@ -359,40 +314,13 @@ public final class BlastWall {
             into[14] = (float) (s[0] / ref);
             into[15] = (float) (s[1] / ref);
         }
-        double wilson = wilson(t);
-        if (wilson > 0) {
-            any = true;
-            double front = d.metres(d.frontRadius(t * 20 * d.scale())), w = WILSON_WIDTH * front;
-            into[16] = (float) d.blocks(WILSON_AT * front);
-            into[17] = (float) d.blocks(w);
-            // optical depth across shell is WILSON_TAU at its densest time: Gaussian-shell ∫ = √π · half-thickness · σ
-            into[18] = (float) (WILSON_TAU * wilson / (Math.sqrt(Math.PI) * Math.max(1e-3, d.blocks(w))));
-            into[19] = (float) d.blocks(hob);
-        }
         return any;
-    }
-
-
-    /**
-     * Wilson cloud 0..1 at time t (model seconds): in humid air during the negative phase behind the front, air
-     * expands and cools below dew point — a fog shell. Appears from 0.15·∛(Y/15) s, fades by 3.5·∛(Y/15) s (15 kt:
-     * 0.15–3.5 s); absent in dry air.
-     */
-    double wilson(double t) {
-        if (!humid) return 0;
-        return smooth(0.15 * ys, 0.5 * ys, t) * (1 - smooth(1.5 * ys, 3.5 * ys, t));
     }
 
     /** Maximum ground distance from ground zero (without drift) for the head at time t, blocks; 0 — no head. */
     public double reach(double t) {
         double[] s = new double[3];
         return t > 0 && sigmas(t, s) >= GONE ? d.blocks(head(t)) : 0;
-    }
-
-    /** Maximum distance from the detonation point for a Wilson cloud at time t, blocks; 0 — no cloud. */
-    public double wilsonReach(double t) {
-        if (wilson(t) <= 0) return 0;
-        return d.blocks((WILSON_AT + 2 * WILSON_WIDTH) * d.metres(d.frontRadius(t * 20 * d.scale())));
     }
 
     // ---------------------------------------------------------------- wedge laws

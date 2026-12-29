@@ -957,6 +957,7 @@ public final class ServerActions {
      *
      * Log what was removed and by whom: abort removes others' strikes too, but issuer sees only chat totals;
      * without log, another player's “Abort” would erase a strike without trace.
+     * With {@code nuclear} the smoke and dust of ordinary strikes, fires and falls goes too ({@code CleanAir}).
      *
      * @param nuclear cancel nuclear strikes and orders awaiting second key/post-warning launch too (operator/host
      * only, {@link NuclearKeys#trusted})
@@ -1013,6 +1014,7 @@ public final class ServerActions {
             }
         }
         if (nuclear) {
+            ua.zentix.base.api.CleanAir.clear(server);
             n += NuclearReview.cancelAll(server.getPlayerList().getPlayers());
             n += NuclearKeys.cancelAll(server, server.getPlayerList().getPlayers(),
                     Component.translatable("incoming.nuke.key.cancelled").withStyle(ChatFormatting.GRAY), "nuclear clear — " + who);

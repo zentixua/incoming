@@ -6,6 +6,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.base.api.BlackBody;
+import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.fx.layer.NukePass;
@@ -49,8 +50,11 @@ public final class NukeBall {
     private static final double FIRE = 2550;
 
     /** Temperature of the ball's mean surface in the picture, K. */
-    static double shown(MushroomModel.Shape s, double kt, boolean surface) {
-        double core = FlashLight.coreTemperature(s, kt, surface); return Math.max(core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core), FIRE);
+    static double shown(MushroomModel.Shape s, double kt, boolean surface) { return Math.max(fire(s, kt, surface), FIRE); }
+
+    /** Temperature of the fire seen between the knobs of the ball, later of the cap, K. */
+    static double fire(MushroomModel.Shape s, double kt, boolean surface) {
+        double core = FlashLight.coreTemperature(s, kt, surface); return core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core);
     }
 
     /** The burning smoke is seen this much narrower than the law's ball while that gives way (est., by the game's frames at 2 s of 11 kt): left wider, it stood round it as a glass ring. */
@@ -71,8 +75,25 @@ public final class NukeBall {
     /** What is left of the ball in the picture, 1 to 0, {@code t} s of its law after the burst. */
     static double stands(double t, double kt, boolean surface) { return 1 - MushroomModel.smooth(GIVES, GIVEN, t / MushroomModel.rollUpSeconds(kt, surface)); }
 
-    /** The same in this game: where no smoke is drawn ({@link MatterPass#failed}) there is nothing to give way to, and the ball goes out as it rolls up, with the light it casts. */
-    static double left(double t, Detonation d) { return MatterPass.failed() ? alone(t, d.yieldKt(), d.surface()) : stands(t, d.yieldKt(), d.surface()); }
+    /**
+     * The same in this game: as much as its cloud is not shown ({@link #waits}) there is nothing to give way to, and the ball goes out as it rolls up, with the light it casts. So the sky is not empty while the engine still runs through a cloud's past: that of a burst in the
+     * first seconds of a game, or of one that burns as the player comes.
+     */
+    static double left(double t, Detonation d) { return left(t, d.yieldKt(), d.surface(), waits(d)); }
+
+    /** {@code waits}: how far the ball stands in for its cloud, 0 to 1. */
+    static double left(double t, double kt, boolean surface, double waits) { double s = stands(t, kt, surface); return waits <= 0 ? s : s + (alone(t, kt, surface) - s) * waits; }
+
+    /** How far the ball stands in for a cloud of which the share {@code seen} is in the picture. Whole until half of the cloud is there: both half there would let the sky through. */
+    static double waits(double seen) { return 1 - MushroomModel.smooth(.5, 1, seen); }
+
+    private static double waits(Detonation d) { return MatterPass.failed() ? 1 : waits(MatterGame.cloud(d.id())); }
+
+    /** Share of the ball under which it no longer fills the place of its cloud. */
+    private static final double FILLS = .5;
+
+    /** Whether detonation {@code d}, {@code age} s of its motion old, has a ball that still fills the place of a cloud that is not there. */
+    public static boolean fills(Detonation d, double age) { return alone(age / d.scale(), d.yieldKt(), d.surface()) > FILLS; }
 
     static double alone(double t, double kt, boolean surface) { return 1 - MushroomModel.rollUp(t, kt, surface); }
 
@@ -85,7 +106,7 @@ public final class NukeBall {
             return false;
         }
         centre(a, s, CENTRE); double kelvin = shown(s, d.yieldKt(), d.surface());
-        if (MatterPass.failed()) { double skin = FlashLight.temperature(s.t(), d.yieldKt(), d.surface(), s.capR()); kelvin = skin + (kelvin - skin) * left; }
+        double waits = waits(d); if (waits > 0) { double skin = FlashLight.temperature(s.t(), d.yieldKt(), d.surface(), s.capR()); kelvin += (skin - kelvin) * (1 - alone(s.t(), d.yieldKt(), d.surface())) * waits; }
         BlackBody.light(kelvin, BALL);
         // a ball no brighter than what stands round it is dark gas, and that is the smoke's to show
         left *= bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure());

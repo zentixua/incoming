@@ -259,6 +259,16 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
         return new ua.zentix.incoming.nuclear.model.WaveLoad(kpa * 1000, BlastModel.dynamicPressureKpa(kpa) * along(p) * 1000, positivePhaseSeconds(p));
     }
 
+    /**
+     * The front at a body: arrival in seconds of the game, pressures, wind, the model's own phase and its impulse (of a Friedlander phase, p·t₊/e). {@code open}: share of the pressure
+     * of the open air that comes to that place, 0..1.
+     */
+    public ua.zentix.incoming.nuclear.model.ShockAtBody shock(Vec3 p, double open) {
+        double kpa = overpressureKpa(p) * open, phase = positivePhaseSeconds(p);
+        return new ua.zentix.incoming.nuclear.model.ShockAtBody(arrivalTicks(p.distanceTo(burst)) / 20, 1000 * kpa, phase, 1000 * kpa * phase / Math.E,
+                1000 * BlastModel.dynamicPressureKpa(kpa), BlastModel.windSpeed(kpa), 0);
+    }
+
     /** Positive phase on epicenter ground at {@code groundBlocks} blocks ground range, model s. */
     public double groundPositivePhaseSeconds(double groundBlocks) {
         return HobBlast.positivePhaseSeconds(metres(groundBlocks), groundHob(), yieldKt);

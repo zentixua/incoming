@@ -31,6 +31,9 @@ final class Firsts {
     /** Frames of the rehearsal without a new program after which none is waited for: one that some state of the world never asks for may hold no event. */
     private static final int STUCK = 200;
 
+    /** Another rehearsal, which may meet what this one could not. */
+    void again() { all = frames; }
+
     boolean stuck() { return frames - all > STUCK; }
 
     boolean met(String program) { return met.contains(program); }

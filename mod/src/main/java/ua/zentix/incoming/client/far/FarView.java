@@ -30,24 +30,7 @@ import ua.zentix.scene.light.Sight;
  * @param air     air from eye ({@link Sight.Air}: haze thins with altitude), from visibility range and eye height
  */
 public record FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up, float partial, double far, double pixel, double edge,
-                      float ambient, double exposure, Vector3f sky, double range, double world, double clouds, float rain, Sight.Air air,
-                      FarView.Sun sun) {
-    /**
-     * Direct sunlight on the puffs: unit vector (x, y, z) toward the sun and the share w of direct light in sky light
-     * ({@code FxLayer.sun}); w = 0 — none (night: {@code FxLayer.daySun}).
-     */
-    public record Sun(float x, float y, float z, float w) {
-    }
-
-    /** No direct sun on the puffs (tests, views without a world). */
-    static final Sun NO_SUN = new Sun(0, 1, 0, 0);
-
-    /** View without direct sun ({@link #NO_SUN}). */
-    public FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up, float partial, double far, double pixel, double edge,
-                   float ambient, double exposure, Vector3f sky, double range, double world, double clouds, float rain, Sight.Air air) {
-        this(camera, forward, left, up, partial, far, pixel, edge, ambient, exposure, sky, range, world, clouds, rain, air, NO_SUN);
-    }
-
+                      float ambient, double exposure, Vector3f sky, double range, double world, double clouds, float rain, Sight.Air air) {
     /**
      * Skylight in noon-white-wall units (day 1, night ~8·10⁻⁴): eye adapts to it without fire
      * ({@link Sight#adapted}: ambient^{@value Sight#ADAPT}).
@@ -63,12 +46,12 @@ public record FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up,
 
     /** Same view with frame eye adaptation exposure ({@link Sight#exposure}: fire at eye in this frame). */
     public FarView exposed(double exposure) {
-        return new FarView(camera, forward, left, up, partial, far, pixel, edge, ambient, exposure, sky, range, world, clouds, rain, air, sun);
+        return new FarView(camera, forward, left, up, partial, far, pixel, edge, ambient, exposure, sky, range, world, clouds, rain, air);
     }
 
     /**
      * Per-channel ratio of airborne-matter light {@code sky} to open-sky light map {@code map}
-     * ({@code FxSkyFix}: layer particles and ribbons take world light from map, applying this to sky share).
+     * ({@code FxSkyFix}: layer particles take world light from map, applying this to sky share).
      */
     public static Vector3f fix(Vector3f sky, Vector3f map, Vector3f into) {
         return into.set(ratio(sky.x(), map.x()), ratio(sky.y(), map.y()), ratio(sky.z(), map.z()));
@@ -132,6 +115,24 @@ public record FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up,
      */
     public static double entityReach(double far) {
         return Math.min(StrikeProjectile.DRAW_RANGE, far);
+    }
+
+    /** Shares of the render distance between which an entity's body passes to the far view: before the game's edge fog, and before a shader pack's. */
+    private static final double EDGE_FROM = 0.7, EDGE_TO = 0.88, PACK_EDGE_FROM = 0.5, PACK_EDGE_TO = 0.7;
+
+    /**
+     * Share of the far view in the body of an entity (dx, dy, dz) from the eye, {@code size} blocks long: near the edge of the loaded world the fog that
+     * hides its end eats an entity too (the game's from 0.9 of the render distance; Photon's 2^(−8·(d/far)^8): a quarter at 0.7, all at 0.95), while the
+     * far view, drawn after it, stands clear. A B-2 180 blocks off that was an entity for half a second went from black to haze and back. In between
+     * both are drawn, one in the other's place; 0 where it is too near for a tile.
+     */
+    public static double bodyShare(double dx, double dy, double dz, double size, double world, boolean pack) {
+        if (ua.zentix.incoming.client.render.FarModels.tooNear(size, Math.sqrt(dx * dx + dy * dy + dz * dz))) return 0;
+        // the game's fog is a cylinder, the packs' goes by the way over the ground
+        double d = Math.sqrt(dx * dx + dz * dz), from = pack ? PACK_EDGE_FROM : EDGE_FROM, to = pack ? PACK_EDGE_TO : EDGE_TO;
+        if (!pack) d = Math.max(d, Math.abs(dy));
+        double t = Math.clamp((d / Math.max(1, world) - from) / (to - from), 0, 1);
+        return t * t * (3 - 2 * t);
     }
 
     /** {@link #farShare(double)} for render distance world blocks. */

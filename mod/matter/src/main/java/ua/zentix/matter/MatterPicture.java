@@ -59,11 +59,12 @@ public final class MatterPicture {
      * @param before from a place relative to this eye to last frame's -1..1 square; null where there was none
      * @param pixel  angle of a pixel of the half-resolution picture, rad
      * @param air    haze, clean air and weather, 1/m, and 1/height of the haze
+     * @param round  what {@code airLight} is more or less by the {@link #way}, or null ({@link Surroundings.Sky})
      * @param outside share of the open sky's light at the eye, 0 in a shut room
      * @param seconds the matter moved on since the view's last frame: none in a frozen world, whatever the frame took
      * @param fog    the world's fog where it is thick (water, lava, Nether, blindness): start and end, m, 1 for an upright drum; end 0: none
      */
-    public record View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight, float outside, float[] fog,
+    public record View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight, @org.jetbrains.annotations.Nullable float[] round, float outside, float[] fog,
                        float seconds, int frame) {}
 
     /** Textures and the past of one view: the frame, each camera feed. */
@@ -331,13 +332,38 @@ public final class MatterPicture {
         return Math.clamp(.4 / (violent * violent), .4, LONG);
     }
 
+    /** Cells seen from the eye under this angle, rad, have lumps small enough to turn by themselves: twice the MEDIUM setting's. */
+    static final double SMALL = .022;
+
+    /**
+     * So many times longer both pairs live where cells are seen under {@code angle}. A lump turns within a seventh of a turn, and it is six cells wide: where bricks had run short and cells were tens of metres wide the whole
+     * view was one lump, and a cloud lost a part of itself within .2 s, every second and a half. An eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov, as in {@code coords.csh}), so the flow leaves the lumps of such cells whole for as long. The pair that stands in has as wide lumps, and would bring the beat back.
+     */
+    static double calmer(double angle) { return Math.max(Math.pow(angle / SMALL, 2 / 3.), 1); }
+
+    /**
+     * The angle, rad, under which the cells that hold matter are seen in the mean, each brick by its share of the view. No more than {@code asked}, for beside the eye the finest cells are wide too; often less where bricks are short: far matter has the widest cells there are, and
+     * a great cloud keeps finer ones for its stem and cap ({@link MatterEngine#thin}), whose lumps would be drawn out by a longer life.
+     */
+    static double seen(Brick[] bricks, double asked, float eyeX, float eyeY, float eyeZ) {
+        double sum = 0, all = 0; if (asked <= SMALL) return asked;
+        for (Brick b : bricks) {
+            if (b == null || b.empty || b.kids > 0) continue; double cell = MatterGrid.ACROSS[b.level], s = 16 * cell, t = 16 * MatterGrid.UP[b.level], x = (b.x + .5) * s - eyeX, y = (b.y + .5) * t - eyeY, z = (b.z + .5) * s - eyeZ;
+            double far = Math.max(Math.sqrt(x * x + y * y + z * z), s / 2), part = s * t / (far * far), dx = Math.max(Math.abs(x) - s / 2, 0), dy = Math.max(Math.abs(y) - t / 2, 0), dz = Math.max(Math.abs(z) - s / 2, 0);
+            sum += part * Math.min(cell / Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz), 1e-3), asked); all += part;      // from its nearest place, as its level was asked for
+        }
+        return all > 0 ? sum / all : asked;
+    }
+
     /** Moves what the gas carries for the picture; called by the engine at the end of a part {@code dt} of a step of {@code whole} seconds. */
     void carry(float dt, float whole, Waves waves) {
         e.air(coords, dt); coords.i("BIRTH", 0); coords.i("GREAT", e.great() ? 1 : 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
         int[] first = new int[2], piece = new int[2];
+        // presentation: while a great round cloud rises, its face and its dust's keep the pace they were made for
+        double calmer = e.rolls.length > 0 ? 1 : calmer(seen(e.grid.at, (double) e.law.angle * e.tight(), e.eyeX, e.eyeY, e.eyeZ)); coords.f("LEAD", (float) (.5 * LONG * calmer));
         for (int i = 0; i < 2; i++) {
             Turns t = pairs[i].turns; int was = t.ended, phase = (was + 1) % 2; piece[i] = (was + 1) / 2 + (was % 2 == 0 ? 7 : 0) + 3 * i;
-            if (t.step(dt, whole, i == 0 ? LONG : life(e.race, e.height))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; e.drawn(drawn, 32 * (2 * i + phase)); }
+            if (t.step(dt, whole, calmer * (i == 0 ? LONG : life(e.race, e.height)))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; e.drawn(drawn, 32 * (2 * i + phase)); }
         }
         GL20C.glUniform4fv(coords.at("DRAWN"), drawn); GL20C.glUniform2i(coords.at("AGAIN"), first[0], first[1]); coords.f2("PIECE", piece[0], piece[1]); coords.f2("LIFEQ", pairs[1].turns.ended, (float) pairs[1].turns.second()); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
         bind(next); nodes(coords, e.total);
@@ -573,7 +599,7 @@ public final class MatterPicture {
             for (float[] a : new float[][]{su, sv}) { float c = a[0] * at[0] + a[1] * at[1] + a[2] * at[2], d = Math.round(c / step) * step - c; for (int i = 0; i < 3; i++) at[i] += a[i] * d; }
             ahead[s] = (float) (front - sun[0] * (double) at[0] - sun[1] * (double) at[1] - sun[2] * (double) at[2]); System.arraycopy(at, 0, squares, 4 * s, 4);
             shade.use(); pages(shade); GL20C.glUniform4fv(shade.at("AT"), at); GL20C.glUniform3fv(shade.at("SUN"), sun); GL20C.glUniform3fv(shade.at("SU"), su); GL20C.glUniform3fv(shade.at("SV"), sv);
-            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n == NEAR ? 1 : 0);
+            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n >= NEAR - 1 ? 1 : 0);      // those two say where the matter ends (roofed, composite.csh)
             MatterGl.read(2, looks); image(0, shadowMap, GL30C.GL_RGBA16F); MatterGl.run(SHADOW / 8, SHADOW / 8, 1);
         }
         MatterGl.barrier(); MatterGl.mark("shade");
@@ -650,6 +676,21 @@ public final class MatterPicture {
         return c;
     }
 
+    /** Ways round the eye that the light of the far air is given for ({@link Surroundings.Sky#round}). */
+    public static final int WAYS = 16;
+
+    /** Which way a direction goes, 0 to {@link #WAYS}: along the edge of a square, from east by south, which takes no arc tangent ({@code march.csh}). */
+    public static float way(float x, float z) {
+        float s = Math.abs(x) + Math.abs(z); if (s == 0) return 0;
+        float e = x / s, w = z < 0 ? 12 + 4 * e : 4 - 4 * e; return w < WAYS ? w : 0;
+    }
+
+    private static final float[] EVEN = new float[3 * (WAYS + 2)];
+    private static float[] round(@org.jetbrains.annotations.Nullable float[] by) {
+        if (by == null) return EVEN;
+        float[] all = java.util.Arrays.copyOf(by, 3 * (WAYS + 2)); System.arraycopy(by, 0, all, 3 * WAYS, 6); return all;
+    }
+
     /** Tells {@code q} what lies between the two solutions at the time shown ({@code march.csh}). */
     private void between(MatterGl.Program q, double from, float share) {
         q.f2("AGES", (float) (shown - from), (float) (shown - to)); float[] go = new float[4];
@@ -720,7 +761,7 @@ public final class MatterPicture {
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
-            GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
+            GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
             bodies(q, share, v); q.f("HARD", s.hard);
             float[] ease = ease(at(skins[1], skins[0], 1 - share, MatterEngine.SKIN)); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]);

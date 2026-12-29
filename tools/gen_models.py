@@ -446,6 +446,27 @@ class Model:
         if double:
             self.add_face(part, corners[::-1], uvs[::-1], [-n] * 4, material)
 
+    def slab(self, part, corners, region, normal, thick):
+        """
+        Flat quadrilateral of some thickness: the face along the normal in its place, the other one this far behind it, the edges between. Two faces of
+        a plate in one plane are lit from opposite sides and fight for every pixel of an opaque part.
+        """
+        corners = [np.asarray(c, float) for c in corners]
+        n = unit(np.asarray(normal, float))
+        back = [c - n * thick for c in corners]
+        self.plate(part, corners, region, n, double=False)
+        self.plate(part, back, region, -n, double=False)
+        middle = sum(corners) / 4
+        uv = [region.uv(0, 0), region.uv(1, 0), region.uv(1, 1), region.uv(0, 1)]
+        for i in range(4):
+            j = (i + 1) % 4
+            out = (corners[i] + corners[j]) / 2 - middle
+            out = unit(out - n * np.dot(out, n))
+            pts, uvs = [corners[i], corners[j], back[j], back[i]], [uv[i], uv[j], uv[j], uv[i]]
+            if np.dot(np.cross(pts[1] - pts[0], pts[3] - pts[0]), out) < 0:
+                pts, uvs = pts[::-1], uvs[::-1]
+            self.add_face(part, pts, uvs, [out] * 4)
+
     # ---------------------------------------------------------------- entry
 
     def write(self):
@@ -786,8 +807,8 @@ def bomber():
             # wing hinges: WeaponModels.DOOR_HINGE_* (x = ±0.4 internal, ±3.0 external; y - bottom of the wing there)
             ya = -b2_half(xa, 0.45)[1] - 0.04
             yb = -b2_half(xb, 0.45)[1] - 0.04
-            m.plate(part, [v3(s * xa, ya, 3.1), v3(s * xb, yb, 3.1), v3(s * xb, yb, -1.6), v3(s * xa, ya, -1.6)],
-                    door, v3(0, -1, 0))
+            m.slab(part, [v3(s * xa, ya, 3.1), v3(s * xb, yb, 3.1), v3(s * xb, yb, -1.6), v3(s * xa, ya, -1.6)],
+                   door, v3(0, -1, 0), 0.1)
     m.write()
 
 

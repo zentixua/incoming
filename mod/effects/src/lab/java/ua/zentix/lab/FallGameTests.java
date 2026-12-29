@@ -40,6 +40,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Craft;
@@ -111,6 +112,68 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** Two charges too far apart to be one fall cut a bridge at both its ends in one tick: each fall sees the other end stand, and the middle comes down all the same. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void aBridgeCutByTwoFallsFallsBetweenThem(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 40);
+        for (int x = -6; x <= 116; x++) for (int z = 0; z < 5; z++) for (int y = x < 0 || x > 110 ? 0 : 14; y < 15; y++) l.setBlock(o.offset(x, y, z), Blocks.STONE_BRICKS.defaultBlockState(), 2);
+        for (int x : new int[]{4, 104}) knock(l, o.offset(x - 2, 14, 0), o.offset(x + 2, 14, 4), o.offset(x, 14, 2));
+        test.startSequence().thenExecuteAfter(5, () -> {}).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 200), "still falling")).thenExecute(() -> {
+            int n = 0;
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(7, 14, 0), o.offset(101, 14, 4))) if (!l.getBlockState(p).isAir()) n++;
+            test.assertTrue(n == 0, n + " blocks of the middle hang in the air");
+        }).thenSucceed();
+    }
+
+    /**
+     * A roof of powder with nothing under it, as map makers leave it: what breaks beside it does not bring it down, what broke under a part of it takes that part, and nothing
+     * goes on from there. A player who digs at it brings it down as ever.
+     */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 400)
+    public static void powderThatHungHangsOn(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 41);
+        var powder = Blocks.BLACK_CONCRETE_POWDER.defaultBlockState();
+        for (int x = 0; x < 20; x++) for (int z = 0; z < 6; z++) l.setBlock(o.offset(x, 6, z), powder, 2);
+        for (int z = 0; z < 6; z++) l.setBlock(o.offset(-1, 6, z), Blocks.GLASS.defaultBlockState(), 2);
+        for (int y = 0; y < 6; y++) l.setBlock(o.offset(10, y, 3), Blocks.GLASS.defaultBlockState(), 2);
+        // the game lets it fall as it is laid
+        l.getBlockTicks().clearArea(new BoundingBox(o).inflatedBy(30));
+        BlockWriter writer = BlockWriter.of(l, House.cause());
+        java.util.function.Consumer<List<BlockPos>> breaks = at -> {
+            var portion = new BlockWriter.Portion();
+            for (BlockPos p : at) portion.add(p, l.getBlockState(p), Blocks.AIR.defaultBlockState());
+            writer.wake(writer.set(portion));
+        };
+        java.util.function.IntSupplier hangs = () -> {
+            int n = 0;
+            for (int x = 0; x < 20; x++) for (int z = 0; z < 6; z++) if (l.getBlockState(o.offset(x, 6, z)).is(powder.getBlock())) n++;
+            return n;
+        };
+        test.startSequence().thenExecute(() -> {
+            List<BlockPos> at = new ArrayList<>();
+            for (int z = 0; z < 6; z++) at.add(o.offset(-1, 6, z));
+            breaks.accept(at);
+        }).thenExecuteAfter(40, () -> {
+            test.assertTrue(hangs.getAsInt() == 120, "panes beside it broke, and of 120 blocks hang " + hangs.getAsInt());
+            List<BlockPos> at = new ArrayList<>();
+            for (int y = 0; y < 6; y++) at.add(o.offset(10, y, 3));
+            breaks.accept(at);
+        }).thenExecuteAfter(60, () -> {
+            test.assertTrue(l.getBlockState(o.offset(10, 6, 3)).isAir() && l.getBlockState(o.offset(10, 0, 3)).is(powder.getBlock()), "the one that stood on what broke has come down");
+            test.assertTrue(hangs.getAsInt() == 119, "one lost its support, and of 119 blocks hang " + hangs.getAsInt());
+            // rubble of powder comes to lie beside the roof, and what bears it goes before the game has given it its first turn
+            BlockPos lies = o.offset(20, 6, 3), bears = lies.below();
+            l.setBlock(bears, Blocks.STONE.defaultBlockState(), 2);
+            writer.set(new BlockWriter.Portion().add(lies, Blocks.AIR.defaultBlockState(), powder));
+            writer.set(new BlockWriter.Portion().add(bears, Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState()));
+        }).thenExecuteAfter(60, () -> {
+            test.assertTrue(l.getBlockState(o.offset(20, 6, 3)).isAir() && hangs.getAsInt() == 119, "rubble fell on, and of 119 blocks hang " + hangs.getAsInt());
+            l.setBlockAndUpdate(o.offset(0, 6, 0), Blocks.AIR.defaultBlockState());
+        }).thenExecuteAfter(120, () -> test.assertTrue(hangs.getAsInt() == 0, "dug at by hand all of it falls, but " + hangs.getAsInt() + " hang")).thenSucceed();
+    }
+
     /** What falls because fire or water took its support leaves items as after a strike. */
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
     public static void aWeakenedHouseLeavesItems(GameTestHelper test) {
@@ -127,6 +190,58 @@ public final class FallGameTests {
             System.out.println("LAB weakened: " + n + " bricks to pick up of 243");
             test.assertTrue(n > 3 && n < 120, n + " items");
         }).thenSucceed();
+    }
+
+    /**
+     * A large fall leaves a few heaps and not thousands of single items, whatever share its explosion gives; what was in its chests is there to the last; and a small
+     * house still gives a thing for every block ground to bits.
+     */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void aLargeFallLeavesHeapsAndLosesNoChest(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 32), small = o.offset(0, 0, 70);
+        int storeys = 6, wide = 25;
+        for (int s = 0; s < storeys; s++) Heavy.house(l, o, wide, wide, s);
+        for (BlockPos p : BlockPos.betweenClosed(small, small.offset(6, 5, 6))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        BlockPos many = o.offset(0, 0, -80);
+        for (BlockPos p : BlockPos.betweenClosed(many, many.offset(19, 9, 19))) l.setBlock(p, Blocks.QUARTZ_BRICKS.defaultBlockState(), 2);
+        int chests = things(l, o, wide, storeys * 4, Items.DIAMOND);
+        test.assertTrue(chests >= 25, "no chests in the house");
+        int[] moved = new int[1];
+        Destruction.Event e = Destruction.open(l, o, House.cause(), 1);
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(wide - 1, 2, wide - 1))) if (!l.getBlockState(p).isAir()) {
+            e.remove(p.immutable(), Vec3.ZERO, true);
+            moved[0]++;
+        }
+        e.close();
+        Destruction.Event of = Destruction.open(l, small, Cause.of(Base.id("lab_small"), null, null, WorldRules.ALL), 1);
+        for (BlockPos p : BlockPos.betweenClosed(small, small.offset(6, 5, 6))) of.remove(p.immutable(), Vec3.ZERO, true);
+        of.close();
+        Destruction.Event large = Destruction.open(l, many, Cause.of(Base.id("lab_many"), null, null, WorldRules.ALL), 1);
+        for (BlockPos p : BlockPos.betweenClosed(many, many.offset(19, 9, 19))) large.remove(p.immutable(), Vec3.ZERO, true);
+        large.close();
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60) && !Destruction.falls(l, small, 60) && !Destruction.falls(l, many, 60), "still falling")).thenExecute(() -> {
+            int heaps = 0, all = 0, bricks = 0;
+            for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(100))) if (i.getZ() < small.getZ() - 12) {
+                heaps++;
+                all += i.getItem().getCount();
+            } else if (i.getItem().is(Items.BRICKS)) bricks += i.getItem().getCount();
+            int left = things(l, o, wide, storeys * 4, Items.DIAMOND), quartz = 0;
+            for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(many).inflate(60))) if (i.getItem().is(Items.QUARTZ_BRICKS)) quartz += i.getItem().getCount();
+            System.out.println("LAB items: " + heaps + " heaps with " + all + " things, " + left + " diamonds of " + chests + "; of a cube of 294 bricks " + bricks + ", of one of 4000 " + quartz);
+            test.assertTrue(all > 1000 && heaps < 300, heaps + " heaps with " + all + " things");
+            test.assertTrue(left == chests, left + " diamonds of " + chests);
+            test.assertTrue(quartz > 1200 && quartz < 2000, "of 4000 blocks of a kind " + quartz);
+            test.assertTrue(bricks == 294, "a small demolition gives " + bricks + " of 294 bricks");
+        }).thenSucceed();
+    }
+
+    /** Of an item, in chests of the place and on the ground round it. */
+    private static int things(ServerLevel l, BlockPos o, int wide, int high, net.minecraft.world.item.Item of) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(wide, high, wide))) if (l.getBlockEntity(p) instanceof ChestBlockEntity c) n += c.countItem(of);
+        for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(60))) if (i.getItem().is(of)) n += i.getItem().getCount();
+        return n;
     }
 
     /** Blocks of the box that nothing holds: no way to the ground over blocks that touch by a face or an edge, as in the law: roofs are stairs. */

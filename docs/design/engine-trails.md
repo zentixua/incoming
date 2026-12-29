@@ -29,7 +29,7 @@ puffs (`:354`), burning debris, the warhead's re-entry glow.
 
 One law draws all of them, so most differences below are one cause seen on several weapons.
 
-- **Source.** A trail is a ribbon through points laid at the nozzle (`client/far/FarFlightView.java:465`); the law is
+- **Source.** A trail is a tube of smoke through points laid at the nozzle (`client/far/FarFlightView.java:465`); the law is
   `client/fx/plume/TrailModel.java`, the engine's data `client/ClientWeaponSpec.java:268`–`316`. Smoke per metre is the engine's
   smoke flow over the flight speed (`TrailModel.java:158`, `:163`); only the Grad's is spread over the real burn path (`:133`).
 - **Width.** Start width from the flame's end (`:118`), then the rise of the hot trail and air turbulence (`:295`, `:304`).
@@ -41,11 +41,11 @@ One law draws all of them, so most differences below are one cause seen on sever
 - **Humidity** acts only on ice (`TrailModel.java:177`, `:184`); weather otherwise acts through air stability.
 - **Wind** carries a point at the speed of its birth height, but in one direction at every height
   (`FarFlightView.java:827`–`833`).
-- **Edge and relief.** `assets/incoming/shaders/core/fx.fsh`: the Gaussian profile with clumps (`ribbonAlpha`, line 275),
-  billows on trails wider than 5 m (`ribbonBillow`, line 334).
+- **Edge and relief.** `assets/incoming/shaders/include/tube.glsl`: a line spread by a Gaussian to all sides, with clumps of three lengths, the largest as
+  wide as the trail.
 
 `MatterGame.jet` (`client/matter/MatterGame.java:250`) gives the matter engine only what the jet does to the ground at launch; the part
-in the air stays the ribbon's.
+in the air is the trail's.
 
 ### Our widths, opacity and life
 
@@ -144,7 +144,7 @@ impulse and burn are [P3]'s.
 
 | | Ours | Real |
 |---|---|---|
-| Source | `ClientWeaponSpec.java:293`, used at `:341`, one ribbon per engine | four turbofans |
+| Source | `ClientWeaponSpec.java:293`, used at `:341`, one trail per engine | four turbofans |
 | When | none at the game's +170 blocks; ice when the air is cold enough (`client/fx/plume/Contrail.java:52`), that is at `flight_speed` 1, 12 km | usually above ~8 km, below −36.5 °C, sooner in damp air [P12] |
 | Width at 5 / 15 / 30 s | 2.8 / 5.5 / 11 m, each of four | not found for the B-2; a Boeing 747's, in turbulent and probably damp air, was 90 m wide and 160 m deep at 50 s [P13] |
 | Hangs | 53 s in dry air, 1200 s when saturated (rain) | seconds or minutes in dry air, hours in damp [P12] |
