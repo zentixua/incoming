@@ -92,7 +92,8 @@ paths:
 - ICBM: first stage only (sources in `WeaponSpec.NUKE` javadoc, `WeaponSpec.Ascent`); shorter strikes shorten the boost
   (`IcbmArrival.boost`); virtual off ticking chunks, no target area, ahead chunk by ground heading. GameTests must remove
   it (`StrikeGameTests.removeIcbm`).
-- `BomberEntity` flies off-world after release until unwatched. `DebrisEntity`: block piece or real-size `WreckPart`.
+- `BomberEntity` (steered by `guidance/BomberAutopilot`) flies off-world after release until unwatched; it leaves the ticking chunks in mid-roll, so what
+  the roll goes by is saved with the flight (`BomberFlightTest`). A far flight's bank is drawn going over to the last packet's (`FlightTrack.bank`). `DebrisEntity`: block piece or real-size `WreckPart`.
 
 ## Pitfalls
 - `ChunkHold` takes the ahead chunk only at launch, while watched (`FlightTickets.watched`, by distance, not `seenBy`)

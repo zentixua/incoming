@@ -33,7 +33,7 @@ class FlightModelTest {
                 FlightController f = new FlightController(0, 0);
                 float yaw = f.yaw(), bank = 0;
                 for (int t = 0; t < 2000; t++) {
-                    f.steerYaw(180, FlightController.COURSE * e.lag(), v, e);
+                    f.steerYaw(180, FlightController.COURSE * e.turnLag(), v, e); // the loop Autopilot.Turn.cruise flies
                     double r = Math.toRadians(Mth.wrapDegrees(f.yaw() - yaw));
                     assertTrue(Math.abs(r) * v <= e.accel() * 1.0001, air.entity() + ": " + Math.abs(r) * v / e.accel() + " of the load limit");
                     assertTrue(Math.abs(f.bank() - bank) <= e.roll() + 1e-4, "roll rate: " + (f.bank() - bank));

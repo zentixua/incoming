@@ -75,7 +75,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   approach packets, no siren or boost sound; `flash` adds the unchanged 15 kt airburst for the first head.
   `--cam '2000 2 0 800'` frames the ground observer; capture 28–33 s (the burst at about 30), day/night, with WAV.
 - Camera and view: `cam <distance> [height] [azimuth] [gaze]` relative to the point (azimuth like player yaw: 0 south,
-  90 west); `track on` follows a `launch`/`flight` projectile; `zoom <k>` (FOV / k last, like Ok Zoomer; 1 none);
+  90 west); `track on` follows a `launch`/`flight` projectile with the look, `track beside <x> <y> <z>` flies along that far off it; `zoom <k>` (FOV / k last, like Ok Zoomer; 1 none);
   `time day|night`; `stance stand|fly` (standing creative player without flight, or spectator, the default; check
   body/neck lean with `cam … 1.62 …`, then `wait 10` to land; in flight only impact tremor shows); `weather
   clear|rain` (then `wait 40` for client rain/humidity); `overlay on` (model values over the frame: effect time,

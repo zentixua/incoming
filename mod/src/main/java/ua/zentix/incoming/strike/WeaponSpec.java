@@ -1511,9 +1511,11 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             new Loiter(1.2, 0.25, 0.58, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40), null);
 
     /**
-     * B-2 (game values, not physical): 8.55 g, the 690-block turn at 240 m/s (a real B-2 turns far wider); rolls at
-     * 160°/s, response 0.25 s; climbs and descends at up to 6° (a heavy bomber's level change and departure climb,
-     * est.); heavy, slow speed change.
+     * B-2. On the way in 8.55 g, the 690-block turn at 240 m/s (game value, not physical: a real B-2 turns far wider; at 1.2 g a target given
+     * late would need a turn of 4900 blocks). Away from the target nothing presses it: 1.2 g sideways, 1.6 g in all, a bank of 50° at most
+     * (est.: no load or bank limit of the B-2 is published). Rolls at up to 40°/s, taken up over a second (est.: no roll rate of the B-2 is
+     * published; NASA TN D-5957, 1970, transports in cruise: pilots call 20°/s satisfactory and about 40°/s best); response 0.25 s; climbs and
+     * descends at up to 6° (a heavy bomber's level change and departure climb, est.); heavy, slow speed change.
      */
     static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, Steering.BANK, 0.5, 40, 40, 0.25, Double.NaN, 6, 6, 0.02, 0.02, null,
             new Bombing(20, 400, 1.2, 0.3, 200, 20, 40));
