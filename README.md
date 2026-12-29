@@ -1,0 +1,5 @@
+# The B-2's roll after the drop, before and after (PR #1361)
+
+Sandbox, `inbound bunker 600`, 30 frames a second at exact game time, drop about 1 s into the clip. Left before (main 5ca5c5c), right after.
+`near`: the eye flies along with the aircraft; `side`: a fixed eye at 158 blocks; `below`: a fixed eye on the ground.
+`trace/`: bank as drawn and on the server, tick by tick (`diag flown=1`).
