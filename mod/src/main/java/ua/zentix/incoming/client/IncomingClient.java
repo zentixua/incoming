@@ -701,6 +701,11 @@ public final class IncomingClient {
         }
 
         @Override
+        public void chunksSent(S2C.ChunksSent p, net.neoforged.neoforge.network.handling.IPayloadContext context) {
+            if (!Replay.active()) context.reply(new C2S.ChunksReceived(p.id()));
+        }
+
+        @Override
         public void lodBatchFinished(S2C.LodBatchFinished p, net.neoforged.neoforge.network.handling.IPayloadContext context) {
             ClientLodBatches.finish(p, context);
         }
