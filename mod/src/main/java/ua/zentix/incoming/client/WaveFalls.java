@@ -496,8 +496,11 @@ public final class WaveFalls {
         if (level != world) {
             if (world != null && !keep) clear();
             world = level;
+            if (EVENTS.isEmpty()) Sweep.expect(false);
         }
         if (level == null) {
+            // the title, or a world being loaded: what the player looks at stays as it is
+            if (Minecraft.getInstance().getOverlay() == null && EVENTS.isEmpty() && wanted()) Sweep.rehearse(Vec3.ZERO, new Matrix4f(), new Matrix4f().setPerspective(1, 1, .05f, 1000), false, false);
             LOST.clear();
             return;
         }
@@ -563,9 +566,12 @@ public final class WaveFalls {
         }
     }
 
-    /** All that depends on no strike is made before the first one, a little a frame. */
+    /** What is wanted before the next strike, a little a frame; as a rule all of it was made as the game loaded ({@link #load}). */
     private static void warm() {
         if (!wanted()) return;
+        // a missile on its way, or a burst: that one's own frame has enough to do
+        signs = EVENTS.isEmpty() && !ClientNuclear.warnings().iterator().hasNext() ? 0 : signs + 1;
+        if (signs == SIGNS) Sweep.expect(true);
         Sweep.warm();
         if (rehearsed) return;
         rehearsed = true;
@@ -581,6 +587,14 @@ public final class WaveFalls {
     }
 
     private static boolean rehearsed;
+    /** Frames since the first sign of a strike, and how many of them its room on the card waits. */
+    private static int signs;
+    private static final int SIGNS = 4;
+
+    /** With the game's own shaders. */
+    static void load() {
+        if (wanted()) Sweep.load(ModList.get().isLoaded("iris"));
+    }
 
     /** Whether there will ever be pieces here: a replay has none, nor a game without Sodium. */
     private static boolean wanted() {
@@ -1257,7 +1271,7 @@ public final class WaveFalls {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || ShaderPack.shadows()) return;
         drawn = false;
         if (EVENTS.isEmpty() && lab == null) {
-            if (wanted()) Sweep.rehearse(e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix(), false);
+            if (wanted()) Sweep.rehearse(e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix(), false, true);
             return;
         }
         pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;
@@ -1282,7 +1296,7 @@ public final class WaveFalls {
 
     /** For the shadow map of a shader pack. */
     public static void shadows(Matrix4f pose, Vec3 eye) {
-        if (EVENTS.isEmpty() && wanted()) Sweep.rehearse(eye, pose, new Matrix4f(RenderSystem.getProjectionMatrix()), true);
+        if (EVENTS.isEmpty() && wanted()) Sweep.rehearse(eye, pose, new Matrix4f(RenderSystem.getProjectionMatrix()), true, true);
         for (Event v : EVENTS.values()) {
             double now = now(v);
             if (!Double.isNaN(now) && v.sweep != null) v.sweep.shadows(now, eye, pose, new Matrix4f(RenderSystem.getProjectionMatrix()));

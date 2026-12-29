@@ -86,20 +86,6 @@ final class Hides {
         made = true;
     }
 
-    /** The program run once on one square of any picture, for nobody: a driver finishes it then. */
-    void rehearse(int program, int picture) {
-        int before = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM), texture = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D), to = GL11C.glGenTextures();
-        GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, to);
-        GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R32F, 8, 8);
-        GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, picture);
-        GL20C.glUseProgram(program);
-        GL42C.glBindImageTexture(0, to, 0, false, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_R32F);
-        GL43C.glDispatchCompute(1, 1, 1);
-        GL20C.glUseProgram(before);
-        GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
-        GL11C.glDeleteTextures(to);
-    }
-
     /** For the program that asks; false: nothing is known. */
     boolean bind() {
         if (!made) return false;

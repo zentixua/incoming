@@ -161,8 +161,11 @@ public final class Sweep {
     private final Hides hides = new Hides();
     private boolean freed;
     /** What a frame is drawn with, one for all waves: they are drawn one after another. Nought: not made yet ({@link #make}); {@code indexed}: faces the list of indices is written for. */
-    private static int cornerStore, drawStore, array, indices, indexed, words, pieceProgram, faceProgram, hideProgram;
-    private static boolean pack, broken;
+    private static int cornerStore, drawStore, array, indices, indexed, words, pieceProgram, hideProgram;
+    /** Without a pack and with one. */
+    private static final int[] FACE_PROGRAMS = new int[2];
+    /** {@code wide}: the list of corners has its full size ({@link #expect}). */
+    private static boolean pack, broken, wide;
     /** Draws the pieces as Sodium does the world; null: it could not be read, and the game's own does. */
     private static @Nullable ShaderInstance program;
     private static final Map<String, Integer> places = new HashMap<>();
@@ -462,7 +465,7 @@ public final class Sweep {
         MemoryUtil.memFree(f);
     }
 
-    private static int program(String name) {
+    private static int program(String name, boolean pack) {
         String text;
         long began = System.nanoTime();
         try (InputStream in = Sweep.class.getResourceAsStream("/assets/zentix_effects/shaders/sweep/" + name + ".csh")) {
@@ -480,24 +483,103 @@ public final class Sweep {
         GL20C.glLinkProgram(id);
         GL20C.glDeleteShader(s);
         if (GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException("sweep/" + name + ": " + GL20C.glGetProgramInfoLog(id));
-        Base.LOG.info("Sweep: {} built in {} ms", name, (System.nanoTime() - began) / 1_000_000);
+        first(id);
+        step(pack ? name + " for packs" : name, began);
         return id;
     }
 
-    /** What the pieces are drawn with depends on whether a pack draws the world. All of it is there after this; as a rule it was before ({@link #warm}). */
+    /** The program run once on a box with nothing in it, over a map of heights as a wave has it: a driver may finish it only then, and by what is bound. */
+    private static void first(int program) {
+        int before = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM), none = store(4096, GL15C.GL_STATIC_DRAW);
+        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[1024]);
+        for (int at = 8; at < 16; at++) bind(at, none);
+        int unit = GL11C.glGetInteger(GL13C.GL_ACTIVE_TEXTURE);
+        GL13C.glActiveTexture(GL13C.GL_TEXTURE0);
+        int texture = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D), sampler = GL11C.glGetInteger(GL33C.GL_SAMPLER_BINDING);
+        if (Own.spare != null) GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, Own.spare.ground);
+        GL33C.glBindSampler(0, 0);
+        GL20C.glUseProgram(program);
+        GL43C.glDispatchCompute(1, 1, 1);
+        GL20C.glUseProgram(before);
+        GL33C.glBindSampler(0, sampler);
+        GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
+        GL13C.glActiveTexture(unit);
+        GL15C.glDeleteBuffers(none);
+    }
+
+    /**
+     * All of it, while the game loads its resources, behind its loading screen: a driver that sees a program for the first time, after an install or its own update, may take 200 ms over it.
+     * {@code packs}: one day a shader pack may draw the world.
+     */
+    public static void load(boolean packs) {
+        if (!able()) return;
+        loading = true;
+        map();
+        while (make());
+        if (packs && !broken) try {
+            if (FACE_PROGRAMS[1] == 0) FACE_PROGRAMS[1] = program("face", true);
+        } catch (IllegalStateException e) {
+            // without a pack all goes on; with one it is tried again, and then there are no pieces
+            Base.LOG.warn("Pieces under a shader pack will be missing", e);
+        }
+        loading = false;
+    }
+
+    /** One set for the next wave, clean. */
+    private static void map() {
+        if (Own.spare == null && !SWEEPS.isEmpty() || Own.spare != null && !Own.used) return;
+        long began = System.nanoTime();
+        if (Own.spare == null) Own.spare = Own.make();
+        Own.spare.bare();
+        Own.used = false;
+        step("map of heights", began);
+    }
+
+    /** The next program; false: all are there. */
+    private static boolean programs(boolean pack) {
+        try {
+            if (pieceProgram == 0) pieceProgram = program("piece", false);
+            else if (FACE_PROGRAMS[pack ? 1 : 0] == 0) FACE_PROGRAMS[pack ? 1 : 0] = program("face", pack);
+            else if (hideProgram == 0) hideProgram = program("hide", false);
+            else if (counter == 0) {
+                long began = System.nanoTime();
+                first(countProgram());
+                step("count", began);
+            } else return false;
+            return true;
+        } catch (IllegalStateException e) {
+            off(e);
+            return false;
+        }
+    }
+
+    /** A driver that will not take it, another Iris: things break without pieces, the game goes on. */
+    private static void off(Throwable why) {
+        broken = true;
+        Base.LOG.error("Pieces before the wave are off", why);
+    }
+
+    /** What the pieces are drawn with depends on whether a pack draws the world. All of it is there after this; as a rule it was before ({@link #load}, {@link #warm}). */
     private boolean ready() {
         if (broken) return false;
-        fit(anew);
-        anew = false;
+        if (anew) {
+            for (int p : new int[] {pieceProgram, FACE_PROGRAMS[0], FACE_PROGRAMS[1], hideProgram}) GL20C.glDeleteProgram(p);
+            pieceProgram = hideProgram = FACE_PROGRAMS[0] = FACE_PROGRAMS[1] = 0;
+            places.clear();
+            anew = false;
+        }
+        fit();
         while (make());
         return !broken;
     }
 
     /** What was made for another way of drawing the world goes. */
-    private static void fit(boolean anew) {
+    private static void fit() {
         boolean now = ShaderPack.on();
-        if (now == pack && !anew) return;
-        freeDraw();
+        if (now == pack) return;
+        for (int b : new int[] {cornerStore, drawStore}) GL15C.glDeleteBuffers(b);
+        GL30C.glDeleteVertexArrays(array);
+        cornerStore = drawStore = array = 0;
         pack = now;
     }
 
@@ -507,14 +589,15 @@ public final class Sweep {
     /** The next of the things that depend on no wave, each about as much as a frame may bear; false: there is nothing more to make, or it will not go. */
     private static boolean make() {
         if (broken) return false;
+        if (programs(pack)) return true;
+        long began = System.nanoTime();
+        String what;
         try {
-            if (stores()) return true;
-            if (pieceProgram == 0) pieceProgram = program("piece");
-            else if (faceProgram == 0) faceProgram = program("face");
-            else if (hideProgram == 0) hideProgram = program("hide");
-            else if (counter == 0) countProgram();
-            else if (indices == 0) indices = store((DRAWN + SHEER) * 24L, GL15C.GL_STATIC_DRAW);
-            else if (indexed < DRAWN + SHEER) {
+            if (stores()) what = "stores";
+            else if (indices == 0) {
+                indices = store((DRAWN + SHEER) * 24L, GL15C.GL_STATIC_DRAW);
+                what = "room for indices";
+            } else if (indexed < DRAWN + SHEER) {
                 int n = Math.min(INDEXED, DRAWN + SHEER - indexed);
                 IntBuffer i = MemoryUtil.memAllocInt(n * 6);
                 for (int q = indexed; q < indexed + n; q++) i.put(q * 4).put(q * 4 + 1).put(q * 4 + 2).put(q * 4 + 2).put(q * 4 + 3).put(q * 4);
@@ -522,15 +605,17 @@ public final class Sweep {
                 GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, indexed * 24L, i.flip());
                 MemoryUtil.memFree(i);
                 indexed += n;
-            } else if (array == 0) array();
-            else return false;
-            return true;
+                what = "indices";
+            } else if (array == 0) {
+                array();
+                what = "array";
+            } else return false;
         } catch (IllegalStateException | ReflectiveOperationException | LinkageError e) {
-            // a driver that will not take them, another Iris: things break without pieces, the game goes on
-            broken = true;
-            Base.LOG.error("Pieces before the wave are off", e);
+            off(e);
             return false;
         }
+        step(what, began);
+        return !broken;
     }
 
     private static void array() throws ReflectiveOperationException {
@@ -538,7 +623,7 @@ public final class Sweep {
         words = format.getVertexSize() / 4;
         // face.csh writes corners of this many
         if (words != (pack ? 13 : 8)) throw new IllegalStateException("a corner has " + words + " words");
-        cornerStore = store((long) (DRAWN + SHEER) * 4 * words * 4, GL15C.GL_DYNAMIC_COPY);
+        cornerStore = store(corners(), GL15C.GL_DYNAMIC_COPY);
         drawStore = store(CALLS * 4, GL15C.GL_DYNAMIC_COPY);
         array = GL30C.glGenVertexArrays();
         GlStateManager._glBindVertexArray(array);
@@ -549,33 +634,56 @@ public final class Sweep {
         BufferUploader.invalidate();
     }
 
-    private static long warmed, longest;
-    private static int frames;
-    private static boolean told;
-
-    /**
-     * Once a frame with a world, before anything of it is drawn: one of the things every wave needs, so that the first one finds all of them; after a change of pack, or when a large wave has
-     * given back its room, what is wanted anew. A driver may take tens of milliseconds over a program it sees for the first time.
-     */
-    public static void warm() {
-        if (!able()) return;
-        long began = System.nanoTime();
-        fit(false);
-        if (!make()) {
-            if (broken || Own.spare == null && !SWEEPS.isEmpty() || Own.spare != null && !Own.used) return;
-            if (Own.spare == null) Own.spare = Own.make();
-            Own.spare.bare();
-            Own.used = false;
-        }
-        long took = System.nanoTime() - began;
-        warmed += took;
-        longest = Math.max(longest, took);
-        frames++;
+    /** Of the list of corners, bytes: before the first sign of a wave one face's. */
+    private static long corners() {
+        return (wide ? DRAWN + SHEER : 1) * 4L * words * 4;
     }
 
-    /** Card memory of what waits for a first wave, bytes. */
+    /** Whether a wave may come in this world: the longest list, which nothing else needs, waits for the first sign of one. It is made without data, and best in a frame of its own. */
+    public static void expect(boolean wave) {
+        if (wide == wave) return;
+        wide = wave;
+        if (array == 0) return;
+        long began = System.nanoTime();
+        // the array knows it by its name, which stays
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, cornerStore);
+        GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, corners(), GL15C.GL_DYNAMIC_COPY);
+        if (wave) Base.LOG.info(String.format(Locale.ROOT, "Pieces before a wave: one may come, %d MB more on the card, %.2f ms", corners() >> 20, (System.nanoTime() - began) / 1e6));
+    }
+
+    /** What was made beforehand and how long each took, for the log: before a world was seen, and in it. */
+    private static final List<String> MADE_IN = new ArrayList<>();
+    private static final double[] SPENT = new double[2];
+    private static boolean loading, told;
+    private static int frames;
+    private static double longest;
+    private static String slowest = "nothing";
+
+    private static void step(String what, long began) {
+        double ms = (System.nanoTime() - began) / 1e6;
+        SPENT[loading ? 0 : 1] += ms;
+        if (!loading && ms > longest) {
+            longest = ms;
+            slowest = what;
+        }
+        if (!told) MADE_IN.add(String.format(Locale.ROOT, "%s %.1f%s", what, ms, loading ? "" : " (in the world)"));
+    }
+
+    /** Once a frame with a world, before anything of it is drawn: one of the things that are wanted anew after a change of pack or a wave. */
+    public static void warm() {
+        if (!able()) return;
+        fit();
+        if (make() || broken) return;
+        map();
+        if (told || ++frames < 200) return;
+        told = true;
+        Base.LOG.info(String.format(Locale.ROOT, "Pieces before a wave: ready, %d MB on the card; %.0f ms before the world, %.0f in it, the longest there %.1f (%s)", waits() >> 20, SPENT[0], SPENT[1], longest, slowest));
+        Base.LOG.debug("Pieces before a wave, ms: {}", MADE_IN);
+    }
+
+    /** Card memory of what waits for a first sign of a wave, bytes. */
     private static long waits() {
-        long all = (DRAWN + SHEER) * 4L * (words * 4L + 6) + MAP * MAP * 4L;
+        long all = (DRAWN + SHEER) * 24L + corners() + MAP * MAP * 4L;
         for (Store s : new Store[] {faceStore, pieceStore, slabStore, boxStore, poseStore}) all += (long) s.room * s.each;
         return all;
     }
@@ -585,29 +693,24 @@ public final class Sweep {
 
     /**
      * No wave is there: a draw of nothing, once with each program of the world, for a driver finishes a program at its first draw and holds the frame for it. A pack changed or resources read
-     * anew bring others.
+     * anew bring others. {@code seen}: a world is on the screen; those of the game itself are there before.
      */
-    public static void rehearse(Vec3 eye, Matrix4f model, Matrix4f projection, boolean sun) {
+    public static void rehearse(Vec3 eye, Matrix4f model, Matrix4f projection, boolean sun, boolean seen) {
         if (!able() || !SWEEPS.isEmpty() || Own.spare == null || array == 0 || pack != ShaderPack.on()) return;
         ShaderInstance with = pack || program == null ? GameRenderer.getRendertypeCutoutMippedShader() : program;
         if (with == null || !TRIED.get(sun ? 1 : 0).add(with)) return;
+        loading = !seen;
         long began = System.nanoTime();
         Sweep s = new Sweep(BlockPos.containing(eye));
         s.burst(Law.of(eye, 3200, r -> new Law.At(r / 340, 0, 1, 0)));
         // a box with nothing in it
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, boxStore.id);
         GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[8]);
-        if (!sun) s.hides.rehearse(hideProgram, s.ground);
         s.draw(0, eye, model, projection, sun, true);
         s.close();
         Own.used = false;
-        long took = System.nanoTime() - began;
-        warmed += took;
-        longest = Math.max(longest, took);
-        frames++;
-        if (told) return;
-        told = true;
-        Base.LOG.info(String.format(Locale.ROOT, "Pieces before a wave: ready, %d MB on the card, %.0f ms over %d frames, the longest %.1f", waits() >> 20, warmed / 1e6, frames, longest / 1e6));
+        step(sun ? "first draw of shadows" : "first draw", began);
+        loading = false;
     }
 
     private int at(int program, String name) {
@@ -648,6 +751,7 @@ public final class Sweep {
             return;
         }
         if (!ready()) return;
+        if (!nothing) expect(true);
         if (!sun && !all && !nothing) hides.make(hideProgram);
         // the draw before this one, of the shadows or of the last frame, may still read what is written anew here
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
@@ -660,7 +764,7 @@ public final class Sweep {
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, ground);
         GL33C.glBindSampler(0, 0);
 
-        int p = pieceProgram;
+        int p = pieceProgram, faceProgram = FACE_PROGRAMS[pack ? 1 : 0];
         GL20C.glUseProgram(p);
         bind(8, slabStore.id);
         bind(9, pieceStore.id);
@@ -908,14 +1012,6 @@ public final class Sweep {
     @Override
     public String toString() {
         return sum[3] + " boxes, " + sum[2] + " slabs, " + sum[1] + " pieces, " + sum[0] + " faces; in view " + active + " boxes, " + hides + ", frame thread " + took / 1000 + " us";
-    }
-
-    private static void freeDraw() {
-        for (int b : new int[] {cornerStore, drawStore}) GL15C.glDeleteBuffers(b);
-        GL30C.glDeleteVertexArrays(array);
-        for (int p : new int[] {pieceProgram, faceProgram, hideProgram}) GL20C.glDeleteProgram(p);
-        cornerStore = drawStore = array = pieceProgram = faceProgram = hideProgram = 0;
-        places.clear();
     }
 
     public void free() {
