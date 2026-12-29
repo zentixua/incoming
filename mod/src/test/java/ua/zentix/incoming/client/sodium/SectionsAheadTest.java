@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.sodium;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.ChunkBuildOutput;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkJobResult;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.RuinsAhead;
 
 import java.util.Map;
 
@@ -45,5 +46,20 @@ class SectionsAheadTest {
         task.accept(ChunkJobResult.successfully(late));
         store.collect();
         assertEquals(1, late.freed);
+    }
+
+    /** Built again with the flash's marks while the first build still runs: the clean one ends last and must not win. */
+    @Test
+    void buildBegunLaterIsKeptWhicheverEndsFirst() {
+        SectionsAhead store = new SectionsAhead();
+        Output clean = new Output(), marked = new Output(), bare = new Output();
+        store.keep(5, marked, new RuinsAhead.Source(null, 0, 0, false, "marks", 2));
+        store.keep(5, clean, new RuinsAhead.Source(null, 0, 0, false, null, 1));
+        store.keep(5, bare, new RuinsAhead.Source(null, 0, 0, true, null, 3));
+        assertEquals(1, clean.freed);
+        assertEquals(0, marked.freed + bare.freed);
+        store.forget(5);
+        assertEquals(1, marked.freed);
+        assertEquals(1, bare.freed);
     }
 }

@@ -23,6 +23,31 @@ public class Mapper {
         return (int) (voxel >>> 27 & 0xFFFFF);
     }
 
+    /** The same with a biome (bits 47–55). */
+    public static long voxel(int id, int biome) {
+        return voxel(id) | (long) biome << 47;
+    }
+
+    public static int getBiomeId(long voxel) {
+        return (int) (voxel >>> 47 & 511);
+    }
+
+    public static final class BiomeEntry {
+        public final int id;
+        public final String biome;
+
+        public BiomeEntry(int id, String biome) {
+            this.id = id;
+            this.biome = biome;
+        }
+    }
+
+    public final List<BiomeEntry> biomes = new ArrayList<>();
+
+    public BiomeEntry[] getBiomeEntries() {
+        return biomes.toArray(BiomeEntry[]::new);
+    }
+
     public int id(BlockState state) {
         int i = states.indexOf(state);
         if (i > 0) return i;

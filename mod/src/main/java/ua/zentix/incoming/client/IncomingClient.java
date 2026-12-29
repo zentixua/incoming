@@ -725,6 +725,11 @@ public final class IncomingClient {
         }
 
         @Override
+        public void chunksStand(S2C.ChunksStand p) {
+            RuinsAhead.stand(p.chunks());
+        }
+
+        @Override
         public void chunksSent(S2C.ChunksSent p, net.neoforged.neoforge.network.handling.IPayloadContext context) {
             if (!Replay.active()) context.reply(new C2S.ChunksReceived(p.id()));
         }
