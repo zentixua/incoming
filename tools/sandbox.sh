@@ -9,8 +9,8 @@
 #                                          free, else at once on the CPU (Mesa llvmpipe), any number of trees at once; refused (75)
 #                                          only when memory is short.
 #                                          shaders (Photon; INCOMING_SHADERPACK=<file>: another), sodium, voxy, dh, gpu: on the GPU
-#                                          alone, under this session's lease; held by another: exit 75 (--wait: queue);
-#                                          INCOMING_CPU_ONLY=1: on the CPU all the same (cloud), seconds a frame.
+#                                          alone, under this session's lease; held by another: exit 75 (--wait: queue).
+#                                          Without nested KWin there is no lease: the card draws all of it (`on-gpu`, a rented machine), else the CPU, seconds a frame.
 #                                          --beside: other mods by name (mod/build.gradle, otherMods) or Modrinth project:version;
 #                                          --mods a,b: which mods of mod/settings.gradle run (none: only the libraries with their
 #                                          scenes, which are always there); --exact: a screen larger than the window, for `film`;
@@ -244,11 +244,10 @@ start() {
   running && { echo "sandbox is already running ($UNIT)"; exit 0; }
   INCOMING_BESIDE=$(IFS=,; echo "${beside[*]}"); export INCOMING_BESIDE
   # no GPU at all: the matter engine would fall seconds behind the frame, a picture of nothing a player sees
-  [ -e /dev/dri ] || export INCOMING_MATTER=${INCOMING_MATTER:-exact}
+  [ -e /dev/dri ] || xvfb_on_card || export INCOMING_MATTER=${INCOMING_MATTER:-exact}
   # Vanilla rendering on a shared GPU slot, else the CPU (decided at client launch: tools/soft_gl.sh vanilla_display), unless
   # the frame needs the GPU to itself (shader pack, DH, a frame-time sample: exclusive lease)
-  # (INCOMING_CPU_ONLY=1, a machine without a GPU: a shader pack's picture on the CPU too, seconds a frame)
-  if [ -z "${INCOMING_CPU_ONLY:-}" ] && [[ -n $gpu || " ${beside[*]} " =~ \ (sodium|iris|voxy|distanthorizons)\  ]]; then unset INCOMING_SANDBOX_VANILLA
+  if by_lease && [[ -n $gpu || " ${beside[*]} " =~ \ (sodium|iris|voxy|distanthorizons)\  ]]; then unset INCOMING_SANDBOX_VANILLA
   else export INCOMING_SANDBOX_VANILLA=1; fi
   if [ -z "${INCOMING_SANDBOX_VANILLA:-}" ]; then
     artem_playing && { echo "Artem's game is running — leaving the GPU free" >&2; exit 75; }
@@ -271,7 +270,7 @@ start() {
     soft_mem_ok || exit 75
     # heap for Gradle's launch script; the GL selection comes with the display the client gets (vanilla_display)
     soft_gl_env
-    echo "vanilla: a shared GPU slot if one is free, else the CPU (llvmpipe); frames only, not frame costs"
+    xvfb_on_card || echo "a shared GPU slot if one is free, else the CPU (llvmpipe); frames only, not frame costs"
   fi
   local t0; t0=$(date +%s.%N)
   fresh_fx
@@ -282,7 +281,7 @@ start() {
   # a window with a title bar does not fit a screen of its own size and shrinks
   [ -n "$exact" ] && w=$((w + 64)) h=$((h + 160))
   local jobmode=--light; [ -n "${INCOMING_SANDBOX_VANILLA:-}" ] && jobmode=--soft
-  # without a user manager the job leads its own process group, so `stop` ends the client and its display together
+  # without a user manager the job leads its own session, so `stop` ends the client and its display together
   local own=(); no_user_manager && own=(setsid)
   INCOMING_SANDBOX=1 nohup "${own[@]}" "$ROOT/tools/laptop_job.sh" $jobmode "sandbox-$TREE_ID" -- "$ROOT/tools/sandbox.sh" _run "$w" "$h" > "$RUN/logs/job.log" 2>&1 &
   local job=$! waited=0
@@ -363,7 +362,7 @@ stop() {
   local u cg p java=()
   if no_user_manager; then
     local lead; lead=$(job_pid_lead "$FX/job.pid")
-    for p in $(pgrep -g "$lead" -x java); do java+=("$p"); done
+    for p in $(job_procs "$lead" -x java); do java+=("$p"); done
     stop_jvms "${java[@]}"
     job_pid_stop "$FX/job.pid"
     echo "sandbox stopped"

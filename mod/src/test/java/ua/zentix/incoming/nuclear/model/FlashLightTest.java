@@ -84,6 +84,46 @@ class FlashLightTest {
         }
     }
 
+    /**
+     * The light on the world ({@link FlashLight#world}) goes with the seen fire: at 15 kt it is the law's through the first second, still many noons at 4 s and 2 km, gone by 9 to 12 s;
+     * from the second maximum on it only falls, at every yield (no second flash); a megaton's own light is all of it while its fire burns.
+     */
+    @Test
+    void worldIsLitAsLongAsTheFireIsSeenAndOnlyFades() {
+        double[] own = new double[4], held = new double[4];
+        for (double y : new double[]{1, 5, 15, 100, 1000}) for (boolean surface : new boolean[]{false, true}) {
+            double tm = FireballModel.secondMaximumSeconds(y), last = Double.MAX_VALUE, roll = MushroomModel.rollUpSeconds(y, surface);
+            for (double t = tm * 1.5; t < 2 * roll; t += 0.02) {
+                MushroomModel.Shape s = MushroomModel.shape(t, y, surface ? 0 : 240 * Math.cbrt(y), surface);
+                FlashLight.world(s, y, surface, held);
+                double e = held[3] * s.capR() * s.capR();
+                // a millionth of a noon at its own surface: no light
+                if (held[3] < 1e-6) break;
+                assertTrue(e <= last * (1 + 1e-6), y + " kt rises again at " + t);
+                last = e;
+            }
+        }
+        for (double t : new double[]{0.3, 0.5, 0.7}) {
+            MushroomModel.Shape s = MushroomModel.shape(t, 15, 0, true);
+            FlashLight.source(s, 15, true, own); FlashLight.world(s, 15, true, held);
+            assertEquals(1, held[3] / own[3], 0.12, "15 kt at " + t);
+        }
+        assertTrue(noons(3) > 5 && noons(4.5) > 1 && noons(4.5) < 6 && noons(6.5) < 0.4 && noons(9) < 0.01, noons(3) + ", " + noons(4.5) + ", " + noons(6.5) + ", " + noons(9));
+        for (double t = 1.5; t < 15; t += 0.5) {
+            MushroomModel.Shape s = MushroomModel.shape(t, 1000, 0, true);
+            FlashLight.source(s, 1000, true, own); FlashLight.world(s, 1000, true, held);
+            assertEquals(1, held[3] / own[3], 0.13, "1 Mt at " + t);
+        }
+    }
+
+    /** Noons on a wall facing 15 kt on the ground at 2 km, clean air. */
+    private static double noons(double t) {
+        MushroomModel.Shape s = MushroomModel.shape(t, 15, 0, true);
+        double[] rgb = new double[4];
+        FlashLight.world(s, 15, true, rgb);
+        return rgb[3] * FlashLight.dilution(s.capR(), 2000);
+    }
+
     @Test
     void visibleOutputStaysWithinTwofoldOfFigureReadingsAfterSpectralConversion() {
         // G&D 1977 fig. 7.84, independently read normalized power ordinates (est., graph resolution).

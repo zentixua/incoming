@@ -44,4 +44,12 @@ final class PallAir {
         Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "PallOpen"), UNIT);
         ProgramManager.glUseProgram(program);
     }
+
+    /** Off its unit again, for what the game draws next. */
+    static void unbind() {
+        int unit = GlStateManager._getActiveTexture();
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
+        GlStateManager._activeTexture(unit);
+    }
 }

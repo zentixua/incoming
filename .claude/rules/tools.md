@@ -42,7 +42,9 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   through AMD's offline compiler (RGA 2.13 glc, gfx1032 = RX 6600 XT; vanilla stages from the 1.21.1 jar, both
   hash-checked into `mod/run/rga`) against `tools/fixtures/amd_shader_budget.json`; re-record (`--record --jobs 1`) only
   on an idle machine after a deliberate change, with the reason in the PR. Run after a shader change: `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
-  16 samplers per stage: macOS has exactly 16), `tube_gl.py` (thin smoke's tubes against their law; `picture <png>`: a trail as the shader draws it, in 3 s), `heat_shimmer_gl.py`, `matter_front_gl.py`, `spread_zone_gl.py` (the zone in the sight over a made-up wood), `flame_gl.py [<commit>]` (a wide fire by the flames' shaders: apart from the commit's picture, and the reads of a pixel).
+  16 samplers per stage: macOS has exactly 16), `tube_gl.py` (thin smoke's tubes against their law; `picture <png>`: a trail as the shader draws it, in 3 s), `heat_shimmer_gl.py`, `matter_front_gl.py`,
+  `ball_shadow_gl.py`, `spread_zone_gl.py` (the zone in the sight over a made-up wood), `flame_gl.py [<commit>]` (a wide fire by the flames' shaders: apart from the commit's picture, and the reads of a pixel).
+- `ball_gap.sh`: what a nuclear ball's light costs while the burst goes on, off and on in whole bursts, every frame in pieces without a gap (`FrameChain`), card and processor. No map needed.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `soak.py run`: does a dedicated server slow down or fill up over an evening of play? Hours of dense strikes with real clients, a row of heap, threads,
   tickets, entities, ticks and saved data after each round (`table`); in the background, needs about 11 GB of memory and no card.
@@ -52,6 +54,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
+- `gl_rubbish/run.sh`: a layer under LWJGL that fills every new texture and buffer with rubbish. `lab`: a strike with and without is the same to
+  the byte (a minute; after a change of what the smoke engine makes, fills or reads); `game`: look at the frames. A picture right here and wrong on another driver: first this.
 - `matter_lab/`: the smoke lab (skill `smoke-lab`; README there).
 - `wave_passport/`: a dust wave's motion, crest and light in numbers from its frames and camera (the far roll, the mass near the eye, the light of the crest; what a take is: the header of its `source`), beside those of the reference in `docs/design/wave-passport.md`.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
