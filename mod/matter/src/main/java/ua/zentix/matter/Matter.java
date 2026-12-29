@@ -116,8 +116,6 @@ public final class Matter {
         private int walls; private double counted = Double.NaN;
         /** A place under what it has over it, found with the walls; null: it stands in the open. */
         private double @Nullable [] under;
-        /** Times its room was looked for ({@link Matter#rooms}). */
-        private int roomed;
 
         private Event(MatterSource source, Vec3 at, double ground, double born, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
 
@@ -377,11 +375,11 @@ public final class Matter {
     /** Begins anew at the present age of every event, as for a joiner: the air's clock has jumped, what hung in the air has moved on unseen. */
     public void again() {
         if (engine != null) { engine.close(); engine = null; }
-        anew(); idle = true; past = false; for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; s.roomed = 0; }
+        anew(); idle = true; past = false; for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; }
     }
 
     /** The engine's time begins again: bodies that only waited for their blocks are gone. */
-    private void anew() { leave(b -> b.stopping); for (Body b : bodies) b.held = null; grown.clear(); rooms.clear(); }
+    private void anew() { leave(b -> b.stopping); for (Body b : bodies) b.held = null; grown.clear(); }
 
     /** Where the wind of the last {@code age} s took what hung in the air, m. */
     private Vec3 carried(ClientLevel level, double age) {
@@ -695,7 +693,7 @@ public final class Matter {
 
     /** Every event begins anew in a new engine. */
     private void afresh() {
-        engine.close(); engine = null; anew(); begun.afresh(); for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; s.roomed = 0; }
+        engine.close(); engine = null; anew(); begun.afresh(); for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; }
     }
 
     /** The clock when the unseen past began, and the engine's time then; {@code rough}: fine steps were given up for it; {@code caught}: it is as old as the world. */
@@ -731,24 +729,6 @@ public final class Matter {
 
     /** Height its wave comes from where it has a roof over it ({@link Waves.Wave#from}): the land over a cave gives no dust to a blast in it. */
     private double from(Event s, double age, double t) { return covered(s, age, t) != null ? blocks.above(s.at.x - originX, s.at.y, s.at.z - originZ) : Double.NaN; }
-
-    private final Rooms rooms = new Rooms();
-
-    /** Looks for the room an event gives its matter in ({@link Rooms}); where no chunk is held yet there is nothing to look at. */
-    private void room(Event s, double age, double t) {
-        if (s.wide || s.vast || s.aside || s.source.emitters().isEmpty() || world != null && world.getChunkSource().getChunkNow((int) Math.floor(s.at.x) >> 4, (int) Math.floor(s.at.z) >> 4) == null) return;
-        boolean anew = s.roomed++ > 0; double[] under = covered(s, age, t); if (under != null) rooms.add(blocks, under[0], under[1], under[2], t, anew);
-    }
-
-    /** The rooms that hold matter keep cells their walls hold. A burst's are looked at again once it has broken what it breaks; a raid's hundreds take turns. */
-    private void rooms(double t, double now, Vec3 eye) {
-        long began = System.nanoTime();
-        for (Event s : events) {
-            double age = s.age(t, now); if (Double.isNaN(s.given) || age > s.source.end() || s.roomed > (s.sudden && age >= 1 ? 1 : 0)) continue;
-            if (!EXACT && !past && System.nanoTime() - began > SLICE / 2) break; room(s, age, t);
-        }
-        engine.rooms = rooms.now(blocks, engine::holds, t, eye.x - originX, eye.y, eye.z - originZ, engine.grid.slots); MatterCalls.mark("rooms");
-    }
 
     /** It stands in a building. */
     private boolean inside(Event s, double age, double t) { return walls(s, age, t) >= MatterBlocks.INSIDE; }
@@ -963,7 +943,7 @@ public final class Matter {
                     // where many begin at once, what surrounds each takes its time: some begin a step later, and give at once what they owe
                     if (first == 0) first = System.nanoTime();
                     if (!EXACT && !past && fresh++ > 0 && System.nanoTime() - first > SLICE) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
-                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = past && !missed(s.source, s.burning != null, met) ? 0 : from(met); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands"); room(s, age, t); MatterCalls.mark("rooms");
+                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = past && !missed(s.source, s.burning != null, met) ? 0 : from(met); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && met >= wave.end()) { wave = s.left == null ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
                     if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), from(s, age, t), (float) (s.at.z + way.z - originZ), s.given, s.seed);
@@ -989,7 +969,7 @@ public final class Matter {
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;
-            rooms(t, now, eye); MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); if (engine.handed()) pass.cost().hand(); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
+            MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); if (engine.handed()) pass.cost().hand(); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
             if (single) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, aside {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.giving(), engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }
@@ -1007,6 +987,6 @@ public final class Matter {
         moment = slowly ? Pairs.shown(moment, real, engine.picture.to(), 2 * taken, frame) : real; slowly &= eases || moment < real - 1e-6;
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given) && s.pent <= Release.NONE && (s.place == null || grown.add(s.place)));      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
-        if (idle) { grown.clear(); rooms.clear(); blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
+        if (idle) { grown.clear(); blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
     }
 }

@@ -501,21 +501,6 @@ public final class MatterEngine {
      */
     private static final float STEM = .45f;
 
-    /** The rooms that hold matter ({@link Rooms}): no cells there wider than their walls allow. */
-    List<Rooms.Room> rooms = List.of();
-
-    /** The widest cells for a box by the walls of the rooms it meets, m. */
-    private float held(float x, float y, float z, float s, float t) { float cell = Float.MAX_VALUE; for (Rooms.Room r : rooms) if (r.cell() < cell && r.meets(x, y, z, s, t)) cell = r.cell(); return cell; }
-
-    /** Whether the brick's parent has cells too wide for the walls of a room there: it can't take what the brick holds. */
-    private boolean walls(Brick b) { if (rooms.isEmpty() || b.level + 1 >= grid.deep) return false; float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; return MatterGrid.ACROSS[b.level + 1] > held(b.x * s, b.y * t, b.z * s, s, t); }
-
-    /** Whether there is matter in the cells of a room. */
-    boolean holds(Rooms.Room r) {
-        for (Brick b : grid.at) if (b != null && b.kids == 0 && !b.empty && MatterGrid.ACROSS[b.level] <= r.cell()) { float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; if (r.meets(b.x * s, b.y * t, b.z * s, s, t)) return true; }
-        return false;
-    }
-
     /** The widest cells for a box, by the thin columns that meet it. The stem of an old burst keeps those it had when something fresh began ({@link #gaze}): it asked for its finest again, and took all the slots there were. */
     private float widest(float x, float y, float z, float s, float t, float slack, int way) {
         float cell = Float.MAX_VALUE;
@@ -528,14 +513,13 @@ public final class MatterEngine {
     }
 
     private int levelFor(float x, float y, float z) { return levelFor(x, y, z, givers.far(x, y, z, 0, 0) ? 2 : 0); }
-    private int levelFor(float x, float y, float z, int way) { return levelFor(x, y, z, 1, grain(x, y, z, 1), widest(x, y, z, 0, 0, 1, way), held(x, y, z, 0, 0), tight(way)); }
+    private int levelFor(float x, float y, float z, int way) { return levelFor(x, y, z, 1, grain(x, y, z, 1), widest(x, y, z, 0, 0, 1, way), tight(way)); }
 
-    private int levelFor(float x, float y, float z, float slack, float grain, float widest, float held, float tight) {
+    private int levelFor(float x, float y, float z, float slack, float grain, float widest, float tight) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = law.finest;
         while (l < grid.deep - 1 && (MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d || MatterGrid.ACROSS[l + 1] <= grain)) l++;
         while (l > law.finest && MatterGrid.ACROSS[l] > widest) l--;
-        while (l > 0 && MatterGrid.ACROSS[l] > held) l--;       // walls hold in an unseen past too, whose cells are wider
         return l;
     }
 
@@ -544,7 +528,7 @@ public final class MatterEngine {
 
     private int levelFor(int level, int x, int y, int z, float slack, int way) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
-        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack), widest(x * s, y * t, z * s, s, t, slack, way), held(x * s, y * t, z * s, s, t), tight(way));
+        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack), widest(x * s, y * t, z * s, s, t, slack, way), tight(way));
     }
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -1394,7 +1378,6 @@ public final class MatterEngine {
             whose(b); int want = levelFor(b);
             // no detail over the neighbours' mean: the parent says the same
             boolean plain = b.level >= 1 && fine < Math.max(.02f * tau, law.faint) || b.level == 0 && fine < Math.max(.03f * tau, law.faint);
-            plain &= !walls(b);
             boolean fed = b.smooth <= -20;        // since the last reading
             // a source holds its bricks for a second after it fed them (smooth < 0); when bricks run short those finer than asked for go at once
             if (want > b.level && b.smooth < 0 && grid.freeSlots() < grid.slots / 4) b.smooth = 0;

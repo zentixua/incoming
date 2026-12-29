@@ -10,9 +10,6 @@ lab() { ./run.sh "$1" "$out/$2" "${@:3}" || { echo "FAILED: $*"; failed=1; }; }
 lab rooms far only=far guess=0          # the eye goes away and comes back: soot and dust stay within 1 % of what was given
 lab rooms falls only=ground,falls       # houses fall through their dust, none is made or lost; wind in the lowest cells of a new brick
 lab walls cave size=40 rock=4 end=1 limit=0                                           # a blast in a shut cave: nothing of it, its wave's dust included, is over the rock (64 % without its law)
-lab walls house place=house size=5 rock=1 coarse=64 eye=50 end=1.5 limit=0            # in a shut house in cells as of crowded air (all of it in the street without)
-lab walls later place=house size=5 rock=1 end=10 wave=0 grow=.5:16 limit=0            # cells that grow while a shut house holds smoke (16 % without)
-lab walls opened size=15 rock=2 end=3 tnt=1 coarse=64 opens=.5:1 limit=.1             # a hole of a block comes in the roof over the burst: the rest of the roof still holds
 lab unheard unheard                     # walls fall, and the coarse bricks hear of it after the fine ones: the air is as fast as with all told at once (1.5 times at most; 9 times without its law)
 lab hills hills                         # wind and fires over hills in coarse cells: air does not leak away
 lab draught draught                     # a burning quarter: draughts between houses do not gain speed for ever (4.6 m/s)
@@ -20,7 +17,7 @@ lab sides sides                         # one push moves the air alike where fin
 lab leap leap                           # fast matter goes whole from a step of short parts into a long one (.005 lost)
 lab foretold foretold                   # a burst that was foreseen finds its bricks, whatever smoke is in the air (4 born in its first half second, 261 without)
 lab joined joined                       # who joins 4 s after a burst has its cloud at once; a wall broken meanwhile does not begin its past again
-lab joined-ball joined ball=1            # where a ball stood in for it, it fades in
+lab joined joined-ball ball=1            # where a ball stood in for it, it fades in
 lab grounds grounds                     # a burst's stem draws in as much air when something over other ground gives its matter beside it (.02)
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
