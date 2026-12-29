@@ -42,14 +42,18 @@ final class MatterDraw {
     /** Client tick, and a frame of an event that is there before them: {@link #hand}. */
     void prepare() {
         if (failed || !GL.getCapabilities().OpenGL43) return;
-        MatterWarm.begin(); if (!ready && MatterWarm.anew()) hand();
+        if (refused != null) { off(String.valueOf(refused.getMessage()), Surroundings.Failure.BROKEN, refused); return; }
+        MatterWarm.begin(); if (!ready && MatterWarm.anew()) try { hand(); } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); }
     }
 
     /** Goes on with them while the game loads: no client tick comes until that is over, and the driver has the time. */
     void load() {
-        if (ready || failed || held > LOADING || !GL.getCapabilities().OpenGL43 || !MatterGl.apart()) return;
-        hand(); java.util.concurrent.CompletableFuture.delayedExecutor(PAUSE, java.util.concurrent.TimeUnit.MILLISECONDS, net.minecraft.client.Minecraft.getInstance()).execute(this::load);
+        if (ready || failed || refused != null || held > LOADING || !GL.getCapabilities().OpenGL43 || !MatterGl.apart()) return;
+        try { hand(); } catch (RuntimeException | OutOfMemoryError x) { refused = x; return; }
+        java.util.concurrent.CompletableFuture.delayedExecutor(PAUSE, java.util.concurrent.TimeUnit.MILLISECONDS, net.minecraft.client.Minecraft.getInstance()).execute(this::load);
     }
+    /** What went wrong meanwhile: the player is told in the first tick, for no language is loaded yet. */
+    private @Nullable Throwable refused;
     private static final long PAUSE = 20;
     /** What the loading may cost of its thread, ns: a driver that reads the text of a program at once, as Mesa's, holds it for that. The rest comes in the client's ticks. */
     private static final long LOADING = 1_500_000_000;
@@ -63,7 +67,7 @@ final class MatterDraw {
             if (MatterGl.drawer(MatterLay.NAME) == 0) { MatterLay.prepare(); if (!MatterGl.apart()) return; }
             ready = handing.on(MatterEngine::prepare, MatterGl::coming, MatterGl.apart(), () -> System.nanoTime() - from);
             if (ready) Matter.LOG.info("[matter] {}; all there {} s after the first, {} ms of the game's thread", MatterGl.compiled(), Math.round((System.nanoTime() - first) / 1e8) / 10., Math.round((held + System.nanoTime() - from) / 1e6));
-        } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); } finally { GL20.glUseProgram(program); held += System.nanoTime() - from; }
+        } finally { GL20.glUseProgram(program); held += System.nanoTime() - from; }
     }
     /** When the first was given, and what that took of the thread, ns. */
     private long first, held;

@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** An event that burst before the player's eyes and waited ten seconds for the engine, as in the first minute of a first start: it is kept whole, and its past is run up to now instead of being given from its present age on. */
 class LateProgramsTest {
-    /** Air whose engine may not begin yet; no card is asked for anything. */
+    /** Air whose engine may not begin yet, as while the programs are missing: without a card those cannot be asked for. */
     private static final class Air implements Surroundings {
         double now;
         @Override public double now(float partial) { return now; }
@@ -28,9 +28,11 @@ class LateProgramsTest {
         @Override public boolean waits() { return true; }
     }
 
-    /** A client has one, and this one is the test's alone. */
-    @BeforeEach @AfterEach
-    void none() throws Exception { Field only = Matter.class.getDeclaredField("only"); only.setAccessible(true); only.set(null, null); }
+    /** A client has one: the test has its own for a while. */
+    private Object was; private Object land;
+    private static Field only() throws Exception { Field f = Matter.class.getDeclaredField("only"); f.setAccessible(true); return f; }
+    @BeforeEach void own() throws Exception { was = only().get(null); land = ua.zentix.matter.blocks.ClientGas.land(); only().set(null, null); }
+    @AfterEach void back() throws Exception { only().set(null, was); ua.zentix.matter.blocks.ClientGas.land((ua.zentix.matter.blocks.Land) land); }
 
     private static MatterSource source(double end) { return MatterSource.of(List.of(Emitter.steady(Amounts.matter(5, 10, 0, 0), 0, end, Shape.ball(0, 0, 0, 2), Dust.EARTH, 0, 1))); }
 

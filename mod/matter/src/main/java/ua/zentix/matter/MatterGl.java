@@ -130,9 +130,12 @@ final class MatterGl {
             long now = System.nanoTime() - given; if (now > took) { took = now; slowest = key; }
         }
 
+        /** After this, ns, it is waited for: a driver may never say that it has done. */
+        private static final long ENOUGH = 60_000_000_000L;
+
         /** Whether the driver has done with it; asks without waiting. */
         private boolean there() {
-            if (shader != 0 && apart() && GL20C.glGetProgrami(id, KHRParallelShaderCompile.GL_COMPLETION_STATUS_KHR) == 0) return false;
+            if (shader != 0 && apart() && System.nanoTime() - given < ENOUGH && GL20C.glGetProgrami(id, KHRParallelShaderCompile.GL_COMPLETION_STATUS_KHR) == 0) return false;
             whole(); return true;
         }
 
