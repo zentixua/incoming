@@ -60,10 +60,10 @@ final class MatterDraw {
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         try {
             // it is waited for: nothing may stand before it at the driver's
-            MatterLay.prepare();
-            ready = handing.on(MatterEngine::prepare, MatterGl::coming, MatterGl.apart(), () -> System.nanoTime() - from); held += System.nanoTime() - from;
-            if (ready) Matter.LOG.info("[matter] {}; all there {} s after the first, {} ms of the game's thread", MatterGl.compiled(), Math.round((System.nanoTime() - first) / 1e8) / 10., Math.round(held / 1e6));
-        } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); } finally { GL20.glUseProgram(program); }
+            if (MatterGl.drawer(MatterLay.NAME) == 0) { MatterLay.prepare(); if (!MatterGl.apart()) return; }
+            ready = handing.on(MatterEngine::prepare, MatterGl::coming, MatterGl.apart(), () -> System.nanoTime() - from);
+            if (ready) Matter.LOG.info("[matter] {}; all there {} s after the first, {} ms of the game's thread", MatterGl.compiled(), Math.round((System.nanoTime() - first) / 1e8) / 10., Math.round((held + System.nanoTime() - from) / 1e6));
+        } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); } finally { GL20.glUseProgram(program); held += System.nanoTime() - from; }
     }
     /** When the first was given, and what that took of the thread, ns. */
     private long first, held;

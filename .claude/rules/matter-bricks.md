@@ -32,7 +32,8 @@ The engine: `matter.md`. Lab: skill `smoke-lab`.
   (`MatterEngine.resting`): slowly, or the cells are seen to grow. Any other matter ends that at once, and what is made for an expected burst comes out of the unused ones first.
 - A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
   out of that sum loses its cells while it still has a shape: fog was gone after 8 s (`docs/design/matter/mist.jpg`, before and after).
-- Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
+- Programs outlive the engine (`MatterGl.program`): never compile on a blast's frame. The driver gets them while the game loads (`Matter.load`), as many at once as leave threads to others (`Handing`), and is asked, never waited for;
+  one that holds the thread for them gets 1.5 s of the loading, then one a frame. The log says when all are there and which took longest. What waited for them longer than `LATE` runs its past, as for a joiner (`LateProgramsTest`).
 - With the engine closed or idle nothing runs per frame.
 - Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
   wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
