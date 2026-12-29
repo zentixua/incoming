@@ -57,6 +57,33 @@ class OpeningTest {
         }
     }
 
+    /**
+     * How thick a wall a charge opens is counted in metres of its material, not in blocks: as many blocks of concrete, 0.2 m each, as make
+     * up what the breaching rule gives for the charge, and not one more.
+     */
+    @Test
+    void aWallOfThinBlocksIsCountedByItsMaterial() {
+        for (double kg : new double[]{3, 20, 50, 150, 340, 450}) for (Stuff s : new Stuff[]{Stuffs.BRICK, Stuffs.CONCRETE}) {
+            int law = (int) (s.cut().depth(kg, Cut.ON_FACE) / s.thickness()), opens = 0;
+            for (int thick = 1; thick <= 20; thick++) {
+                Removals r = hit(new Town().box(-20, 0, 0, 20, 30, thick - 1, s), .5, 15.5, 0, 0, 0, 1, 0, kg);
+                boolean last = false;
+                for (int i = 0; i < r.size; i++) last |= !r.crater[i] && r.x[i] == 0 && r.y[i] == 15 && r.z[i] == thick - 1;
+                assertEquals(last, r.through > 0, "the hole goes through and its last block stands");
+                if (last) opens = thick;
+            }
+            System.out.printf("%.0f kg opens %d blocks of %s, by the material %d%n", kg, opens, s.name(), law);
+            assertEquals(Math.min(law, 16), opens, kg + " kg on " + s.name());
+        }
+    }
+
+    /** Boards piled solid are no wall: the hole in them ends somewhere, or a small charge would open a way through a whole ship. */
+    @Test
+    void aHoleInSheetsPiledSolidEnds() {
+        assertTrue(hit(new Town().box(-9, 0, 0, 9, 20, 9, Stuffs.BOARDS), .5, 10.5, 0, 0, 0, 1, 0, 450).through > 0);
+        assertEquals(0, hit(new Town().box(-9, 0, 0, 9, 20, 24, Stuffs.BOARDS), .5, 10.5, 0, 0, 0, 1, 0, 450).through);
+    }
+
     @Test
     void theSoilThrownMatchesTheBowl() {
         Removals r = hit(new Town(), .5, 0, .5, 0, -1, 0, 0, 1000);
