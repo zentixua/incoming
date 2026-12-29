@@ -26,20 +26,21 @@ const float ROUND_ = 1.28;
 const float FACE = .7;
 // The roll's own air at an age and a height, in parts of the throw: x ahead, y up. s: age in throws, already paced; at: height in crests, high: stands().
 // Its ages are the reference's (docs/design/wave-passport.md): the air at the ground is torn ahead, at once goes up the face, is held at the crest, sinks a little behind it and stands: the dust stays where it was torn up.
-// presentation: by the lumps seen there: before the crest they go 10 m/s ahead and 17 up of a throw of 50, behind it they sink at up to 10
-// RUNS, CLIMBS: how much of the prototype's way ahead and up the face is left; HOLDS_, between HELD.x and HELD.y of the roll's height: how much of its way ahead the air loses there; SINKS: how fast it comes down behind the crest, from SUNK.x of the height up
-const float RUNS = .7, CLIMBS = .9, HOLDS_ = 1.1, SINKS = .1; const vec2 HELD = vec2(.35, .72), SUNK = vec2(.6, .95);
-const float LAST = 2.5;     // throws after which nothing of it is left
+// presentation: its pace and its speeds are the reference's, by the lumps followed there: before the crest they gain on it at 23 m/s of a throw of 50, behind it they sink at up to 10.
+// SLOW: how fast it goes through its ages, of the table's own pace: at 1 a lump was over the crest twice too soon, and the whole roll turned over too fast. RUNS, CLIMBS: how much of the table's way ahead and up the face there is;
+// HELD: from this height of the roll to that its air is braked ahead; SINKS: how fast it comes down behind the crest, from SUNK.x of the height up
+const float SLOW = .72, RUNS = .9, CLIMBS = 1.1, SINKS = .2; const vec2 HELD = vec2(.2, .58), SUNK = vec2(.45, 1.);
+const float LAST = 3.4;     // throws after which nothing of it is left
 vec2 rolled(float s, float at, float high) {
-    if (s <= 0. || s >= LAST) return vec2(0);
+    if (s <= 0. || s >= LAST) return vec2(0); float since = s; s *= SLOW;
     // each straight between the ages of the reference: the first value, then where a stretch begins, how long it is and its slope
     float ahead = 1.29 + dot(clamp(s - vec4(.086, .143, .23, .386), vec4(0), vec4(.057, .087, .156, .184)), vec4(-.8772, -1.149, -1.346, -2.228)) + dot(clamp(s - vec4(.57, .8, 1.11, 1.43), vec4(0), vec4(.23, .31, .32, 1.)), vec4(-1.652, -.4516, -.09375, .03));
     float turns = dot(clamp(s - vec4(.086, .143, .23, .386), vec4(0), vec4(.057, .087, .156, .184)), vec4(2.807, 3.448, .3205, -.6522)) + dot(clamp(s - vec4(.57, .8, 1.11, 1.43), vec4(0), vec4(.23, .31, .32, .5)), vec4(-.7826, -.4516, -.1563, -.04));
-    float held = .57 + dot(clamp(s - vec4(0., .257, .714, 1.14), vec4(0), vec4(.043, .143, .426, .57)), vec4(5.814, -3.706, .2817, -.7193));
-    float up = .41 + dot(clamp(s - vec4(0., .071, .171, .286), vec4(0), vec4(.071, .1, .115, .114)), vec4(6.479, 2.3, -.7826, -1.579)) + dot(clamp(s - vec4(.4, .514, .629, .771), vec4(0), vec4(.114, .115, .142, .2)), vec4(-.7895, -2.435, -2.465, -.55));
+    float held = .4 + dot(clamp(s - vec4(0., .043, .714, 1.14), vec4(0), vec4(.043, .357, .426, .57)), vec4(4.884, .08403, -.5399, -.7193));
+    float up = .41 + dot(clamp(s - vec4(0., .07143, .2857, .4), vec4(0), vec4(.07143, .2143, .1143, .1143)), vec4(2.8, -.2333, -.35, -.875)) + dot(clamp(s - vec4(.5143, .6286, .7714, .9714), vec4(0), vec4(.1143, .1429, .2, .3143)), vec4(-2.012, -1.33, -.45, .2864));
     float climbs = smoothstep(.29, .46, s) * (1. - smoothstep(.64, .93, s)), r = at / high;
-    float x = RUNS * ahead * (1. - min(HOLDS_ * held, .95) * smoothstep(HELD.x, HELD.y, r)) - turns * (min(at, 1.2 * high) - .45 * high);
-    float y = CLIMBS * up * min(5. * at, 1.) * (up > 0. ? clamp((1.08 - r) / .8, 0., 1.) : 1.) + climbs * clamp(6.25 * at, 0., 1.) * (.6 * (1. - r) - .38 * min(r, 1.3))
-            - SINKS * smoothstep(SUNK.x, SUNK.y, r) * smoothstep(.65, .95, s) * (1. - smoothstep(1.4, 2.2, s));
+    float x = RUNS * ahead * (1. - held * smoothstep(HELD.x, HELD.y, r)) - turns * (min(at, 1.2 * high) - .45 * high);
+    float y = CLIMBS * up * min(5. * at, 1.) * (up > 0. ? clamp((1.08 - r) / .8, 0., 1.) : 1.) + climbs * clamp(6.25 * at, 0., 1.) * (.48 * (1. - r) - .42 * min(r, 1.3))
+            - SINKS * smoothstep(SUNK.x, SUNK.y, r) * smoothstep(.24, .54, since) * (1. - smoothstep(1.6, 3.2, since));
     return vec2(x, y) * (1. - smoothstep(1.25, 1.7, r));
 }

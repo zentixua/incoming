@@ -55,7 +55,7 @@ float given(int b, vec3 x, vec3 h) {
 // presentation: in the roll of a front that throws the lumps are its dust: they go with their air, up the face, over the crest and down behind it, and come back to no bulk's way. By the law of calmer smoke they
 // ran on over the crest with the front, a pattern that slides over the dust. 1 there, less from TURNED.x throws on, 0 from TURNED.y.
 // SHEARED: 1/s, the fastest shear they follow there: in the small cells by the eye it is faster, and who stood in the mass saw them combed out into hair
-const vec2 TURNED = vec2(1., 2.2); const float SHEARED = 12.;
+const vec2 TURNED = vec2(1.4, 3.); const float SHEARED = 12.;
 float inRoll(vec3 x) {
     float w = 0.;
     for (int k = 0; k < WAVES; k++) {
