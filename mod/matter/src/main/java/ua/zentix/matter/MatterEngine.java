@@ -487,11 +487,16 @@ public final class MatterEngine {
         return cell;
     }
 
+    /**
+     * An old column keeps its cells within this share of its radius (est.): the rest is still air beside the stem, whose bricks a new strike needs. The stem itself fills about a third of it, and the picture is the same.
+     */
+    private static final float STEM = .45f;
+
     /** The widest cells for a box, by the thin columns that meet it. The stem of an old burst keeps those it had when something fresh began ({@link #gaze}): it asked for its finest again, and took all the slots there were. */
     private float widest(float x, float y, float z, float s, float t, float slack, int way) {
         float cell = Float.MAX_VALUE;
         for (int i = 0; i < thin.length; i += 6) {
-            float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack;
+            float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack * (way == 2 ? STEM : 1);
             if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) * Math.max(Math.min(tight, 1), (way == 2 ? Math.max(tight, Math.min(far, stood)) : tight) / SPARED) / slack);
         }
         return cell;

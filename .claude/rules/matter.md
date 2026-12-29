@@ -94,7 +94,9 @@ The engine is a product of its own inside this repository; Incoming is its first
   a quarter of the bricks nothing gives way.
   Not by age alone: old smoke near the eye keeps its cells; only what a front lifted gives way there too, for it lies over the whole land (a strike 2 minutes after 15 kt had cells 15 times wider than its own).
 - A burst comes whole in its first step. Where a great cloud holds many bricks a step has few parts (`MatterEngine.most`), and what needs more is born in as much more room (`Release.roomier`), never bit by bit:
-  the air round it took its throw and it lay as a heap, with fine cells too. Only a layer on the ground owes the rest (`share`). Bricks kilometres wide are not made in rock (`GameBlocks.buried`).
+  the air round it took its throw and it lay as a heap, with fine cells too. Only a layer on the ground owes the rest (`share`). Bricks kilometres wide are not made in rock (`GameBlocks.buried`). A finer brick is rock with the wide
+  one it lies in, else it asks for a parent that is never made and is refused in silence. An old stem keeps its cells only close round itself (`MatterEngine.STEM`): the air beside it held the bricks a strike
+  needs, and the strike lay as a heap. The lab's flat known land has fewer old bricks than the game: a strike there is tried with some 60 more held.
   Check: the lab's `mushroom` with `states=119`, then `state=… strikes=120/shahed/0/4930`, beside `burst=0 strikes=1/…`.
 - A launch's cloud (`Event.fades`) covers half the view for minutes and is looked at for seconds. Alone in the air it leaves up to `LEFT` of the bricks unused from `FED` to `FED + YIELDS` s after it was last fed
   (`MatterEngine.resting`): slowly, or the cells are seen to grow. Any other matter ends that at once, and what is made for an expected burst comes out of the unused ones first.
