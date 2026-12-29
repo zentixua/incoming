@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.base.api.Sightline;
 import ua.zentix.blast.client.BlastClient;
+import ua.zentix.blast.client.Swept;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.BlastSource;
@@ -113,8 +114,8 @@ public final class MatterGame {
 
     /** A strike's charge goes off at once, lit by its fireball. One the lab can repeat is said in the log; those of a raid are not, nor any the engine does not take. */
     private static void burst(Struck of, CloudModel model, Vec3 at, double ground, long late) {
-        struck = BlastTime.ticks() - late;
-        of.give((s, where, over, seed, kept) -> add(s, where, over, late, seed), at, ground, model); ClientLevel level = Minecraft.getInstance().level;
+        struck = BlastTime.ticks() - late; ClientLevel level = Minecraft.getInstance().level;
+        of.give((s, where, over, seed, kept) -> add(level == null ? s : Swept.by(level, s, where), where, over, late, seed), at, ground, model);
         if (MATTER.events().isEmpty() || MATTER.events().size() >= 8 || level == null) return; int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
         LOG.info("[matter] in the lab: tools/matter_lab/run.sh strike <out> {}", of.words(at, ground, OurLand.most((dx, dz) -> OurLand.surface(level, x + dx, z + dz)), ua.zentix.base.api.Wind.at(level.getGameTime()), Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()));
     }
@@ -190,10 +191,9 @@ public final class MatterGame {
         add(g == Ground.WATER ? Struck.column(airKg, freeCarbon, seed) : Buried.vented(law, freeCarbon, g, bore, seed), at, at.y, late, seed);
     }
 
-    /** {@code volume} m³ coming down {@code fall} m; 0: the ground sinking into a hollow of that volume. */
+    /** {@code volume} m³ coming down {@code fall} m, in a recording from before the destruction library: what falls in the world gives its dust by its own blows. */
     public static void collapse(GroundMaterial material, Vec3 at, double volume, double fall, long late, long seed) {
-        double r = Math.cbrt(3 * volume / (4 * Math.PI));
-        add(Collapse.of(OurLand.ground(material), volume, fall > 0 ? fall : r, r, seed), at, at.y, late, seed);
+        add(Collapse.of(OurLand.ground(material), volume, fall, Math.cbrt(3 * volume / (4 * Math.PI)), seed), at, at.y, late, seed);
     }
 
     /** A body entering the ground through a hole of radius {@code r}. */

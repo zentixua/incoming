@@ -33,7 +33,7 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Explosions, falls and fires
   23.10: "the universe does not check whether this is a roof or not"); the client reads surfaces itself; the packet
   also carries the server's columns around the point (`S2C.Blast.around`: measurement, not a decision). A bomb: the top
   above the charge (`BunkerCover`).
-- `S2C.Collapse` and glass in `S2C.Clatter` are only read, for recordings of older versions: the libraries make their own sound and dust.
+- `S2C.Collapse` with a fall and glass in `S2C.Clatter` are only read, for recordings of older versions: the libraries make their own sound and dust. Without a fall (ground sinking over a held bomb) it is sent for its rumble; the dust is the fall's own.
 - Tests: `BlastGameTests`, `SurfaceGameTests`, `CollapseGameTests`, `ThrownRubbleGameTests`, `CraftLauncherGameTests`; a bare charge: `gametest/Charge`;
   in-flight detonations via `BlastLog`.
 

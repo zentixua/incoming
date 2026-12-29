@@ -36,6 +36,32 @@ class LandBlastTest {
         }
     }
 
+    /** Dust lies on a street once: however many charges go off there, all their waves lift no more than lay under them; a day later it lies there again. */
+    @Test
+    void aStreetIsSweptOnce() {
+        var round = Map.of(Dust.EARTH, Scene.Lies.LOOSE, Dust.GREY, Scene.Lies.SETTLED);
+        for (double kg : new double[]{8, 19.2, 500}) {
+            Front wave = LandBlast.wave(round, kg, 0, .5);
+            Swept street = new Swept();
+            double one = wave.total(Dust.GREY).fine(), sum = 0;
+            assertEquals(wave, street.sweep(wave, round, 1000.5, -70.5, 100), "the first finds all");
+            for (int i = 0; i < 49; i++) {
+                Front next = street.sweep(wave, round, 1000.5, -70.5, 101 + i);
+                sum += next.total(Dust.GREY).fine();
+                assertEquals(wave.total(Dust.EARTH), next.total(Dust.EARTH), "there is always more soil");
+            }
+            double lay = Math.PI * wave.outer() * wave.outer() * LandBlast.LIES;
+            assertTrue(one + sum <= lay && sum < 2.5 * one, kg + " kg: " + one + ", 49 more " + sum + " of " + lay);
+            // beside it, not yet swept
+            assertEquals(one, street.sweep(wave, round, 1000.5 + 2.1 * wave.outer(), -70.5, 200).total(Dust.GREY).fine(), 1e-9 * one);
+            // half of its circle and more is
+            double half = street.sweep(wave, round, 1000.5, -70.5 + wave.outer(), 201).total(Dust.GREY).fine();
+            assertTrue(half < one && half > .3 * one, half / one + "");
+            assertEquals(one, street.sweep(wave, round, 1000.5, -70.5, 60_000).total(Dust.GREY).fine(), 1e-9 * one, "it has settled again");
+            assertEquals(one, street.sweep(wave, round, 1000.5, -70.5, 50).total(Dust.GREY).fine(), 1e-9 * one, "a replay taken back");
+        }
+    }
+
     /**
      * What the crater of a charge on the ground gives is the soil of a bowl as wide as published craters, half as deep as its radius: 0.65·∛W m across and a quarter of that deep.
      * However wide a hole the world gets, for that is a game number.
