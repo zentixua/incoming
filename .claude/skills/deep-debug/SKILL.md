@@ -48,8 +48,8 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   ```
   It knows passes and textures, not strikes: whose smoke and how much was given is in the `[matter]` log lines. For a flicker or a jump take
   the frames in a row (`take a.rdc 2`) and compare the same place in both.
-  Such a client sees no network (a rented container leaves it the machine's), so a changed class needs a restart; shaders and textures alone still go in by `swap`.
-  Works on a card and without one, Photon and Voxy included. On a card take first, stop the game, then ask (both do not fit its memory);
+  Such a client sees no network, so a changed class needs a restart; shaders and textures alone still go in by `swap`.
+  Works on a card and without one, Photon and Voxy included; not on a rented card (VirtualGL presents no frame). On a card take first, stop the game, then ask (both do not fit its memory);
   a city at 1920x1080: up to 0.8 GB a frame, 30-50 s an answer. On the CPU an answer takes minutes: a small window (`--size 640x360`).
   More (steps of a compute shader): RenderDoc's Python API, `run`.
 - **A costly pass, before it is made faster:** ask the card what holds it (Nsight's GPU Trace; the passes of the matter engine have names).

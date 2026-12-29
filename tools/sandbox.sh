@@ -281,7 +281,7 @@ start() {
   # a window with a title bar does not fit a screen of its own size and shrinks
   [ -n "$exact" ] && w=$((w + 64)) h=$((h + 160))
   local jobmode=--light; [ -n "${INCOMING_SANDBOX_VANILLA:-}" ] && jobmode=--soft
-  # without a user manager the job leads its own process group, so `stop` ends the client and its display together
+  # without a user manager the job leads its own session, so `stop` ends the client and its display together
   local own=(); no_user_manager && own=(setsid)
   INCOMING_SANDBOX=1 nohup "${own[@]}" "$ROOT/tools/laptop_job.sh" $jobmode "sandbox-$TREE_ID" -- "$ROOT/tools/sandbox.sh" _run "$w" "$h" > "$RUN/logs/job.log" 2>&1 &
   local job=$! waited=0
@@ -362,7 +362,7 @@ stop() {
   local u cg p java=()
   if no_user_manager; then
     local lead; lead=$(job_pid_lead "$FX/job.pid")
-    for p in $(pgrep -g "$lead" -x java); do java+=("$p"); done
+    for p in $(job_procs "$lead" -x java); do java+=("$p"); done
     stop_jvms "${java[@]}"
     job_pid_stop "$FX/job.pid"
     echo "sandbox stopped"

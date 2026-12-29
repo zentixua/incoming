@@ -132,16 +132,8 @@ out=$(drawn); [[ $out == "renderer: CPU (llvmpipe): no nested KWin"*"libgl=1 rea
 ln -s xvfb-run "$tmp/nokwin/on-gpu"
 out=$(drawn INCOMING_CPU_ONLY=1); [ "$out" = "renderer: GPU (on-gpu)
 libgl= readback=none heap=5g nice=$base" ] && [ "$(cat "$tmp/renderer")" = gpu ] && ok "no KWin, on-gpu: the card, no CPU limits" || bad "display on a rented card: $out"
-# renderdoc.sh where a network of its own is refused: the client runs all the same, `take` enters nothing
-mkdir -p "$tmp/refused" "$tmp/rd"; printf '#!/bin/bash\nexit 1\n' > "$tmp/refused/unshare"; chmod +x "$tmp/refused/unshare"
-out=$(PATH="$tmp/refused:$PATH" INCOMING_RENDERDOC_HOME=$tmp/rd "$ROOT/tools/renderdoc.sh" alone echo ran 2>&1)
-[[ $out == "no network of its own here"*$'\n'ran ]] && [ -z "$("$ROOT/tools/renderdoc.sh" into $$)" ] && ok "renderdoc: no namespace, the client runs and is asked directly" || bad "renderdoc alone: $out"
-if unshare --user --map-current-user --keep-caps --net true 2>/dev/null; then
-  INCOMING_RENDERDOC_HOME=$tmp/rd "$ROOT/tools/renderdoc.sh" alone sleep 20 & p=$!; sleep 1
-  into=$("$ROOT/tools/renderdoc.sh" into $p); [ "$($into readlink /proc/self/ns/net)" = "$(readlink /proc/$p/ns/net)" ] && [ -n "$into" ] \
-    && ok "renderdoc: a network of its own, entered by take" || bad "renderdoc into: '$into'"
-  kill $p; wait $p 2>/dev/null
-fi
+out=$(PATH="$tmp/nokwin" bash "$ROOT/tools/renderdoc.sh" wrap 2>&1); rc=$?
+[ $rc = 1 ] && [[ $out == "the card is drawn through VirtualGL here"* ]] && ok "renderdoc: refused in one line on a rented card" || bad "renderdoc wrap on a rented card: $rc $out"
 # gpu_lease.sh tells a CPU session by its socket: nested_kwin refuses any other name on the CPU path, before KWin
 out=$(INCOMING_SOFT=1 "$ROOT/tools/nested_kwin.sh" wayland-incoming-sandbox 64 64 true 2>&1); rc=$?
 [ $rc = 2 ] && [[ $out == *"wayland-incoming-soft-"* ]] && ok "CPU session needs a soft socket name" || bad "nested_kwin soft socket: $rc $out"
@@ -168,7 +160,7 @@ out=$(INCOMING_SOFT=1 "$ROOT/tools/nested_kwin.sh" wayland-incoming-sandbox 64 6
   # where systemd is not init `stop` ends the job by its pid file, the game first, and asks systemd nothing
   no_user_manager() { true; }; systemctl() { echo "systemctl called" >&2; }; unset -f running; running() { job_pid_lead "$DEV/job.pid" >/dev/null; }
   mkdir -p "$tmp/jvm"; printf '#!/bin/bash\ntrap "echo saved > %s; kill \\$s; exit" TERM; sleep 60 & s=$!; wait\n' "$tmp/saved" > "$tmp/jvm/java"; chmod +x "$tmp/jvm/java"
-  setsid bash -c '"$1"; true' _ "$tmp/jvm/java" & lead=$!; sleep 0.5; job_pid_write "$DEV/job.pid" $lead
+  setsid bash -c 'set -m; "$1" & wait' _ "$tmp/jvm/java" & lead=$!; sleep 0.5; job_pid_write "$DEV/job.pid" $lead
   out=$(stop 2>&1)
   [ "$out" = "dev client stopped" ] && [ -f "$tmp/saved" ] && ! running && echo "ok: dev client stop without systemd: quiet, the game first" || { echo "FAIL: dev client stop: $out"; exit 1; }
 ) || fail=1
@@ -231,7 +223,7 @@ grep -q '^FAIL' "$tmp/idle.log" && fail=1
 [ "$(grep -c '^ok:' "$tmp/idle.log")" = 7 ] || { echo "FAIL: idle checks incomplete"; fail=1; }
 # A host where systemd is not init (a cloud container): laptop_job runs the command as a plain child with its exit code
 # and stops it on TERM; the sandbox and dev client find their job by its leader's pid and start time, a dead or reused pid
-# is no job, and `stop` ends the whole group (soft_gl.sh job_pid_*)
+# is no job, and `stop` ends the whole session (soft_gl.sh job_pid_*)
 (
   source "$ROOT/tools/soft_gl.sh"
   no_user_manager() { true; }
@@ -259,11 +251,17 @@ grep -q '^FAIL' "$tmp/idle.log" && fail=1
   job_pid_lead "$pf.reused" >/dev/null && echo "FAIL: a reused pid counted as the job" || echo "ok: a reused pid is no job"
   echo "999999 1" > "$pf.dead"
   job_pid_lead "$pf.dead" >/dev/null && echo "FAIL: a dead pid counted as the job" || echo "ok: a dead pid is no job"
+  # a job that ended and whose parent does not reap it (a container's process 1) is no job
+  python3 -c 'import subprocess, sys, time; p = subprocess.Popen(["sleep", "0.3"], start_new_session=True); print(p.pid, flush=True); time.sleep(8)' > "$pf.z" & z=$!
+  sleep 0.2; job_pid_write "$pf.zombie" "$(cat "$pf.z")"; job_pid_lead "$pf.zombie" >/dev/null && was=1 || was=
+  sleep 0.6; [ -n "$was" ] && [ "$(ps -o stat= -p "$(cat "$pf.z")" | cut -c1)" = Z ] && ! job_pid_lead "$pf.zombie" >/dev/null \
+    && echo "ok: a zombie is no job" || echo "FAIL: a zombie counted as the job"
+  kill $z
   job_pid_stop "$pf"
-  pgrep -g "$lead" >/dev/null && { echo "FAIL: stop left the job's group"; kill -KILL -- "-$lead"; } || echo "ok: stop ends the job's process group"
+  job_procs "$lead" >/dev/null && { echo "FAIL: stop left the job's session"; pkill -KILL -s "$lead"; } || echo "ok: stop ends the job's session"
   [ -e "$pf" ] && echo "FAIL: pid file left after stop" || echo "ok: stop removes the pid file"
 ) > "$tmp/nosd.log" 2>&1
 cat "$tmp/nosd.log"
 grep -q '^FAIL' "$tmp/nosd.log" && fail=1
-[ "$(grep -c '^ok:' "$tmp/nosd.log")" = 7 ] || { echo "FAIL: no-systemd checks incomplete"; fail=1; }
+[ "$(grep -c '^ok:' "$tmp/nosd.log")" = 8 ] || { echo "FAIL: no-systemd checks incomplete"; fail=1; }
 exit $fail

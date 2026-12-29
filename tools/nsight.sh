@@ -7,7 +7,7 @@
 #
 # Needs an NVIDIA card, Nsight's package unpacked in its home once its user has agreed to NVIDIA's licence, and the driver's counters open to the user
 # (https://developer.nvidia.com/ERR_NVGPUCTRPERM; closed in a rented container).
-# The client has a network of its own where renderdoc.sh gives one: no servers, no hot swap.
+# The client has a network of its own, as under renderdoc.sh: no servers, no hot swap.
 # INCOMING_NSIGHT_HOME: where it lives (~/.cache/incoming-nsight).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,7 +36,7 @@ case "${1:-}" in
     pid=$(cat "$HOME_DIR/client.pid" 2>/dev/null) && [ -d "/proc/$pid" ] || { echo "no client under Nsight: export INCOMING_JAVA_WRAP before its start" >&2; exit 1; }
     [ ! -e "$2" ] || { echo "$2 is there already" >&2; exit 2; }
     rm -rf "$HOME_DIR/new/"*  # of a take that came too late
-    env $(grep -E '^(DISPLAY|XAUTHORITY)=' "$HOME_DIR/env") $("$ROOT/tools/renderdoc.sh" into "$pid") python3 -c '
+    env $(grep -E '^(DISPLAY|XAUTHORITY)=' "$HOME_DIR/env") nsenter -t "$pid" --user --net --preserve-credentials python3 -c '
 import ctypes as C, time
 class Key(C.Structure):  # XKeyEvent; padded to an XEvent
     _fields_ = [("type", C.c_int), ("serial", C.c_ulong), ("sent", C.c_int), ("display", C.c_void_p), ("window", C.c_ulong), ("root", C.c_ulong), ("sub", C.c_ulong),

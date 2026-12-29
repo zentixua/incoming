@@ -62,7 +62,7 @@ TREE_ID=$(tree_id "$ROOT")
 UNIT="incoming-job-devclient-$TREE_ID"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/java/java-runtime-delta}"
 
-# where systemd is not init (a cloud container) the job is a plain process group, its leader in dev/job.pid (soft_gl.sh)
+# where systemd is not init (a cloud container) the job is a plain session, its leader in dev/job.pid (soft_gl.sh)
 running() {
   if no_user_manager; then job_pid_lead "$DEV/job.pid" >/dev/null 2>&1
   else [ -n "$(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain)" ]; fi
@@ -313,7 +313,7 @@ stop() {
   # the client JVM first, alone (its shutdown saves the world and writes the JFR ring), then the unit with KWin and
   # Xwayland; JVMs of the unit's own cgroup subtree only (tools/sandbox.sh stop)
   local u cg p own java=() alive
-  if no_user_manager; then java=($(pgrep -g "$(job_pid_lead "$DEV/job.pid")" -x java))
+  if no_user_manager; then java=($(job_procs "$(job_pid_lead "$DEV/job.pid")" -x java))
   else for u in $(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain | awk '{print $1}'); do
     cg=$(systemctl --user show "$u" -p ControlGroup --value)
     [[ $cg == */"$u" ]] && [ -d "/sys/fs/cgroup$cg" ] || continue
