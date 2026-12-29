@@ -12,6 +12,7 @@ import ua.zentix.base.api.WorldClock;
 import ua.zentix.base.inside.Cleared;
 import ua.zentix.base.inside.Events;
 import ua.zentix.base.inside.Facts;
+import ua.zentix.base.inside.Grains;
 import ua.zentix.base.inside.Hush;
 import ua.zentix.base.inside.Lanes;
 import ua.zentix.base.inside.SeaLevels;
@@ -34,6 +35,7 @@ public final class Base {
         SeaLevels.register(bus);
         Hush.register();
         Cleared.register(bus);
+        Grains.register(bus);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorldClock::onServerTick);
         NeoForge.EVENT_BUS.addListener(WorldClock::onServerTickPre);
         NeoForge.EVENT_BUS.addListener(WorldClock::onCommand);
