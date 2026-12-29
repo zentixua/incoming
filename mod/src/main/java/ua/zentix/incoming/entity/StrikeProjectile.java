@@ -692,6 +692,9 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     /** Client: bank at the previous and the current client tick ({@link #roll(float)}). */
     private float rollO, rollNow;
     private boolean rollSeen;
+    /** Client: bank the far view drew it with as it came less its own then, degrees ({@link #comeInFlight}); it goes by this share a tick. */
+    private float rollOff;
+    private static final float ROLL_OFF = 0.75f;
 
     /**
      * Last server-tick displacement, blocks/tick (synchronized on client). Actual motion for sound
@@ -810,7 +813,8 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         super.tick();
         if (level().isClientSide) {
             clientLerp();
-            float r = roll();
+            float r = roll() + rollOff;
+            rollOff *= ROLL_OFF;
             rollO = rollSeen ? rollNow : r;
             rollNow = r;
             rollSeen = true;
@@ -1871,6 +1875,12 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         xo = xOld = is.x;
         yo = yOld = is.y;
         zo = zOld = is.z;
+        float bank = ClientHooks.get().drawnBank(getUUID());
+        if (!Float.isNaN(bank)) {
+            rollOff = Mth.wrapDegrees(bank - roll());
+            rollO = rollNow = bank;
+            rollSeen = true;
+        }
     }
 
     /**

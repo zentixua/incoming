@@ -12,9 +12,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.guidance.Autopilot;
 import ua.zentix.incoming.guidance.Bearing;
 import ua.zentix.incoming.guidance.BombDrop;
+import ua.zentix.incoming.guidance.BomberAutopilot;
 import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.strike.Waypoints;
@@ -63,7 +63,7 @@ public class BomberEntity extends StrikeProjectile {
     /** Underground point the bomb penetrates toward (cave target); null means drill downward. */
     @Nullable
     private BlockPos goal;
-    /** Departure turn after release: +1 left, -1 right. */
+    /** Departure turn after release: +1 toward increasing yaw, -1 the other way. */
     private float breakSide = 1;
 
     public BomberEntity(EntityType<? extends BomberEntity> type, Level level) {
@@ -249,23 +249,8 @@ public class BomberEntity extends StrikeProjectile {
             VirtualFlights.park(level, this);
             return;
         }
-        WeaponSpec.Handling handling = AIR.handling();
-        WeaponSpec.Envelope envelope = handling.cruise();
-        Autopilot.Turn turn = Autopilot.Turn.cruise(handling);
-        if (released) {
-            // Departure: turn off course and climb at the climb angle.
-            flight.holdPitch(-handling.climbAngle(), speed, envelope);
-            if (phaseAge() < BOMBING.egressTurnTicks()) flight.steerYaw(flight.yaw() + BOMBING.egressYawLead() * breakSide, turn.ticks(), speed, envelope);
-            else flight.settleYaw(speed, envelope);
-        } else {
-            craft.holdAltitude(echelon, handling, envelope);
-        }
-        if (!released && (!onFinalLeg() || b.horizontal() > releaseDistance() + BOMBING.turnClearance())) {
-            // Release point inside the turning circle (retargeted to the side, overshot): at maximum turn rate it would
-            // circle forever; fly straight until the point is outside the circle, then approach again.
-            if (insideTurn(nav, envelope)) flight.settleYaw(speed, envelope);
-            else flight.steerYaw(b.yaw(), turn.ticks(), speed, envelope);
-        }
+        if (released) BomberAutopilot.depart(craft, phaseAge(), breakSide, AIR.handling());
+        else BomberAutopilot.approach(craft, nav, echelon, !onFinalLeg() || b.horizontal() > releaseDistance() + BOMBING.turnClearance(), AIR.handling());
         // Loses speed in the departure climb; holds cruise speed at altitude.
         throttle(AIR.cruiseSpeed());
         Vec3 dir = flight.forward();
@@ -282,6 +267,8 @@ public class BomberEntity extends StrikeProjectile {
     public boolean recall(ServerLevel level) {
         if (released) return false;
         released = true;
+        // out of a turn it leaves to the side it is over to, never through level to the other
+        if (Math.abs(flight.bank()) > 1) breakSide = Math.signum(flight.bank());
         setPhase(FlightPhase.EGRESS);
         endRound(RoundEnd.recalled(position()));
         Incoming.LOG.info("B-2 {} recalled at {}: leaving without a drop (off-world {})", getUUID(), blockPosition(), isVirtual());

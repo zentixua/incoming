@@ -249,7 +249,6 @@ class FlightTrackTest {
         t.angles(10.5, a);
         assertEquals(180, a[0], 1e-4);
         assertEquals(0, a[1], 1e-4);
-        assertEquals(0, a[2], 1e-4);
         t.angles(15, a);
         assertEquals(-170, a[0], 1e-4, "behind the last package are the last corners");
         assertEquals(-20, a[2], 1e-4);
@@ -257,7 +256,33 @@ class FlightTrackTest {
         t.record(13, turned(-150, 4, 20));
         t.angles(12, a);
         assertEquals(-160, a[0], 1e-4);
-        assertEquals(0, a[2], 1e-4);
+    }
+
+    /**
+     * An aircraft going over by 2° a tick, seen by packets every 2 or 4 ticks after an entity: every frame's bank goes on from the last one's by
+     * no more than that. Drawn at the last packet's value till the next came, it went over in jerks of two to four ticks' roll.
+     */
+    @Test
+    void bankGoesOverWithoutJerks() {
+        for (boolean audible : new boolean[] {true, false}) {
+            FlightTrack t = new FlightTrack(ID, WeaponType.BUNKER, true);
+            int period = audible ? 2 : 4;
+            float[] a = new float[3];
+            float was = 0;
+            for (int tick = 1; tick <= 60; tick++) {
+                float bank = Math.min(2 * Math.max(0, tick - 5), 50);
+                Vec3 at = new Vec3(12 * tick, 80, 0), v = new Vec3(12, 0, 0);
+                if (tick <= 10) t.drawn(tick, at, v, 0, 0, bank, FlightPhase.EGRESS.ordinal(), tick, at);
+                else if (tick % period == 0 || tick == 11) t.record(tick, new S2C.FarFlight(ID, WeaponType.BUNKER.id(), true, false, audible, at, v, 0, 0, bank,
+                        FlightPhase.EGRESS.ordinal(), tick, at));
+                for (double part = 0; part <= 1; part += 0.125) {
+                    t.angles(tick - 1 + part, a);
+                    assertTrue(Math.abs(a[2] - was) <= 2 * 0.125 * 1.5 + 1e-3, "every " + period + " ticks, at " + (tick - 1 + part) + ": from " + was + " to " + a[2]);
+                    was = a[2];
+                }
+            }
+            assertEquals(50, was, 1e-3);
+        }
     }
 
     @Test

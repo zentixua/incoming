@@ -691,6 +691,14 @@ public final class FarFlightView {
         return !(track.isDead() && t >= track.deathTick()) && track.predict(t, out);
     }
 
+    /** Bank of projectile {@code id} there, degrees ({@link #drawnAt}); NaN: not drawn. */
+    public static float drawnBank(java.util.UUID id, float partial) {
+        if (!drawnAt(id, partial, new double[3])) return Float.NaN;
+        float[] angles = new float[3];
+        FlightTracks.get(id).angles(frameTime(partial), angles);
+        return angles[2];
+    }
+
     /** Frame time for paths: path tick plus fraction (as in {@link #collect}). */
     private static double frameTime(float partial) {
         return FlightTracks.now() - 1 + (frozen() ? 0 : partial);
