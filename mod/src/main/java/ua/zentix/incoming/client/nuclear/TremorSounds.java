@@ -190,7 +190,8 @@ final class TremorSounds {
             if (scanned >= CELLS) homes = found;
         }
         if (panes <= 0) {
-            for (FlashSounds.Loop l : LOOSE) l.stop();
+            // led to silence, not dropped: a loop counts its pause before a new start only while it is led
+            for (FlashSounds.Loop l : LOOSE) l.play(ear, ear, 0, 1, 1);
             return;
         }
         // a window that is gone rattles no more
@@ -203,7 +204,7 @@ final class TremorSounds {
         Vec3[] at = {near, other};
         for (int i = 0; i < 2; i++) {
             Vec3 p = at[i];
-            if (p == null) LOOSE[i].stop();
+            if (p == null) LOOSE[i].play(ear, ear, 0, 1, 1);
             else LOOSE[i].play(ear, p, RATTLE * panes / (1 + p.distanceTo(ear) / HALF), 1, 1);
         }
     }
