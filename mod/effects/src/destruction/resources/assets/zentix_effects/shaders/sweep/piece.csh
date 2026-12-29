@@ -143,11 +143,12 @@ void main() {
     away.y = 0;
     away = normalize(away + vec3(1e-3, 0, 0));
     float fallback = origin.y + s.blow.w;
-    // how violent: from a house that sinks where it stands to one that is blown off its place
+    // how violent
     Flight f0 = flight(s, .3, w, away, 0, 0);
     float v = length(f0.speed);
     float tower = s.wild.w, heavy = G * mix(1., HEAVY, tower);
-    float g = heavy * mix(mix(.62, 1., tower), 1., smoothstep(2., 9., v)), up = v * (.05 + .22 * max(0., s.wild.y + (s.own.w - .5) * .6)) * s.blow.z * (1 - tower);
+    // the weight is whole from the first moment: with less of it a wall hung in the air for half a second
+    float g = heavy, up = v * (.05 + .22 * max(0., s.wild.y + (s.own.w - .5) * .6)) * s.blow.z * (1 - tower);
     // when the slab comes down on what lies below, or cracks before
     vec3 drift = away * v * .5;
     float down = 0;

@@ -63,7 +63,8 @@ final class Struck {
             of.add(Block.stateById(s.state[b.block()]));
         }
         s.blows.clear();
-        if (ticks++ % GATHERS == 0) give();
+        // the last blows are not kept until the fall is over: that is seconds after its last piece lies
+        if (ticks++ % GATHERS == 0 || s.parts.isEmpty()) give();
     }
 
     void give() {

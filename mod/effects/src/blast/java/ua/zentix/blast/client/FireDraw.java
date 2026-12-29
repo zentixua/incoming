@@ -34,6 +34,7 @@ import ua.zentix.base.Base;
 import ua.zentix.blast.law.Fireball;
 import ua.zentix.matter.Matter;
 import ua.zentix.scene.Scene;
+import ua.zentix.scene.view.TrueEye;
 
 /**
  * Draws fireballs: 48 pictures of a simulated fire, each flowing into the next along its motion, behind the smoke that stands before it. After the
@@ -89,7 +90,8 @@ final class FireDraw {
     void draw(RenderLevelStageEvent e, List<Ball> balls) {
         ShaderInstance s = shader;
         if (balls.isEmpty() || s == null || sheet == null) return;
-        Vec3 eye = e.getCamera().getPosition();
+        // what is moved nearer goes towards the eye, which the sway of a walk moves off the camera
+        Vec3 eye = TrueEye.of(e).at();
         balls.sort((a, b) -> Double.compare(b.at.distanceToSqr(eye), a.at.distanceToSqr(eye)));
         Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
         RenderSystem.setProjectionMatrix(e.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
@@ -126,7 +128,8 @@ final class FireDraw {
         float high = (float) (eye.y + c.y - b.ground);
         Vector3f up = e.getModelViewMatrix().transformDirection(new Vector3f(0, half, 0)).mul(nearer);
         half *= nearer;
-        e.getModelViewMatrix().transformPosition(c);
+        Vec3 off = eye.subtract(e.getCamera().getPosition());
+        e.getModelViewMatrix().transformPosition(c.add((float) off.x, (float) off.y, (float) off.z));
         s.safeGetUniform("Picture").set((float) b.picture);
         s.safeGetUniform("Fire").set((float) b.fire);
         s.safeGetUniform("Bright").set((float) b.bright);

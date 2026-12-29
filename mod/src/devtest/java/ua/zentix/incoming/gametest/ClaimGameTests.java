@@ -272,7 +272,16 @@ public final class ClaimGameTests {
         Map<BlockPos, BlockState> was = chunkBlocks(level, home);
         Handler handler = Handler.install(h, new LongOpenHashSet(new long[]{key}));
         StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
+        // a player whose client has shown the wave's work already and asks what the server knows
+        var viewer = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "claim-viewer"));
+        viewer.setChunkTrackingView(net.minecraft.server.level.ChunkTrackingView.of(home.getPos(), 4));
         Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(centre)), 1, false, null, 0.1f);
+        boolean[] waited = {false};
+        h.onEachTick(() -> {
+            if (scarred(level, home, d)) return;
+            if (ua.zentix.incoming.work.ChunkDelivery.standing(level, viewer, new long[] {key}).length == 0) waited[0] = true;
+            else h.assertFalse(waited[0], "said to stand while its ruins were still to be decided");
+        });
         h.succeedWhen(() -> {
             h.assertTrue(scarred(level, home, d) && scarred(level, beside, d), "ruins not done yet");
             h.assertTrue(h.getLevel().getBlockState(glassBeside).isAir(), "the unclaimed chunk kept its glass: the wave did not reach it");
@@ -283,6 +292,8 @@ public final class ClaimGameTests {
                 if (!now.equals(e.getValue())) changed.add(e.getKey().toShortString() + " " + e.getValue() + " -> " + now);
             }
             h.assertTrue(changed.isEmpty(), changed.size() + " blocks changed in the claimed chunk, first " + changed.subList(0, Math.min(8, changed.size())));
+            h.assertTrue(waited[0], "never said that ruins may come");
+            h.assertTrue(ua.zentix.incoming.work.ChunkDelivery.standing(level, viewer, new long[] {key}).length == 1, "the client is not told that the claimed chunk stands: its houses stay gone");
             NuclearClaims claims = NuclearClaims.get(level);
             h.assertTrue(claims.denied(d.id(), key), "the denial was not stored for the detonation");
             h.assertFalse(claims.denied(d.id(), beside.getPos().toLong()), "the unclaimed chunk was denied");

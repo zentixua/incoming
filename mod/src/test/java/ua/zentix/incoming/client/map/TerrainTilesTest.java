@@ -613,4 +613,16 @@ class TerrainTilesTest {
             }
         }, true);
     }
+
+    /** The sight rests a kilometre off: its ground is read before the land round the player, and nothing twice. */
+    @Test
+    void theGroundUnderTheSightIsReadFirst() {
+        List<TerrainTiles.Key> round = TerrainTiles.around(0, 0), all = TerrainTiles.withSight(round, 1000, 330, 30);
+        assertEquals(new TerrainTiles.Key(0, 15, 5), all.get(0));
+        assertEquals(round.size() + 9, all.size());
+        assertTrue(all.containsAll(round));
+        assertEquals(round.size(), TerrainTiles.withSight(round, 10, 10, 30).size(), "near the player it is known already");
+        int side = 2 * TerrainTiles.SIGHT_RADIUS + 1;
+        assertEquals(round.size() + side * side, TerrainTiles.withSight(round, 5000, 0, 500).size(), "a wide zone has its limit");
+    }
 }

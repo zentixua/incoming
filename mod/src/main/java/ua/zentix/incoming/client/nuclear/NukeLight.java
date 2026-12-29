@@ -271,8 +271,9 @@ public final class NukeLight {
         double burstTotal = ThermalModel.transmittance(burstDistance, d.visibility());
         double burstBeam = Math.exp(-Sight.KOSCHMIEDER * burstDistance / d.visibility());
         double burstThrough = FlashLight.transmission(share, sky, burstTotal, burstBeam);
-        return new FlashLight.Eye(light * through, PEAK * FlashLight.dilution(radius, burstDistance) * burstThrough,
-                d.fluence(eye) * burstThrough / Math.max(burstTotal, 1e-30), burstThrough, seen);
+        double peak = PEAK * FlashLight.dilution(radius, burstDistance), fluence = d.fluence(eye);
+        return new FlashLight.Eye(light * through, peak * burstThrough, fluence * burstThrough / Math.max(burstTotal, 1e-30), burstThrough, seen,
+                FlashLight.Person.of(FlashLight.finds(share, sky), fluence, burstTotal, peak * burstTotal));
     }
 
     /**
