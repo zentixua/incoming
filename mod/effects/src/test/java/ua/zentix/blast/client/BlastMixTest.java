@@ -89,7 +89,7 @@ class BlastMixTest {
         BlastMix.Charge some = of(50);
         BlastMix.Layers close = BlastMix.at(some, 10);
         assertTrue(close.near() > 0.95 && close.mid() < 0.05 * close.near() && close.pulse() < 0.05 * close.near(), "in 10 m: " + close);
-        assertEquals(close.near(), close.sub(), 1e-6, "blow to the chest - low close-up");
+        assertEquals(0, close.sub(), 1e-6, "the blow to the chest is in the close-up");
         assertTrue(BlastMix.crack(10_000) > 0.99 && BlastMix.crack(300) < 0.1);
         BlastMix.Layers mid = BlastMix.at(some, 400);
         assertTrue(mid.pulse() > 0.1 && mid.far() > mid.near() + mid.mid(), "in 400 m: " + mid);
@@ -102,7 +102,7 @@ class BlastMixTest {
     void underWaterItIsADullBlow() {
         BlastMix.Layers open = BlastMix.at(new BlastMix.Charge(50, 90, 1), 30), wet = BlastMix.at(new BlastMix.Charge(50, 90, .15), 30);
         assertTrue(wet.near() < .2 * open.near() && wet.mid() > 5 * open.mid(), open + " " + wet);
-        assertEquals(open.sub(), wet.sub(), 1e-6);
+        assertEquals(open.near(), wet.near() + wet.sub(), 1e-6, "the blow is all there, in the close-up or alone");
     }
 
     /** The wave comes as the law of its pressure says, whatever the charge: before sound does, and by less the farther. */

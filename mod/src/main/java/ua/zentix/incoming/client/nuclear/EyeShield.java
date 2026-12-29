@@ -15,7 +15,7 @@ final class EyeShield {
     static final double LEAST = 0.15;
     /** No movement lasts longer, s ({@code EyeShieldTest}). */
     static final double LONGEST = 10;
-    /** Who first sees a flash so long after it, s, no longer starts. */
+    /** Whose hands are busy as the light comes may still raise the arm for so long, s; and who comes into view so long after a flash no longer starts. */
     static final double LATE = 1;
     /** An interrupted arm is gone after this, s; one whose player turned from the light, s. */
     static final double CUT = 0.18, TURNED = 0.7;
@@ -49,13 +49,12 @@ final class EyeShield {
     /**
      * How strongly a player flinches, 0..1.
      *
-     * @param noons light of the flash at the eye at its peak, noon white = 1 ({@code FlashLight.Eye.peakLight}: 15 kt gives 1000 at 2 km, 30 at 10 km)
+     * @param noons light of the flash on the person at its peak, noon white = 1 ({@code FlashLight.Person}: 15 kt gives 1000 at 2 km, 30 at 10 km; none in a closed room)
      * @param day   daylight, 0 night .. 1 day: an eye open for the dark takes less
      * @param angle between the gaze and the ball, degrees
-     * @param seen  the ball is not behind a wall or a hill
      */
-    static double strength(double noons, double day, double angle, boolean seen) {
-        if (!seen || !(noons > 0)) return 0;
+    static double strength(double noons, double day, double angle) {
+        if (!(noons > 0)) return 0;
         double k = Math.pow(NIGHT, 1 - Math.clamp(day, 0, 1));
         double bright = smooth(Math.log(noons / (FLINCH * k)) / Math.log(WHOLE / FLINCH));
         double s = bright * aside(angle);

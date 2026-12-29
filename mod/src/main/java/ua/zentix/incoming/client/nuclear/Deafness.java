@@ -7,6 +7,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.model.BlockedEar;
@@ -176,6 +177,7 @@ public final class Deafness {
         long who = mc.player == null ? 0 : mc.player.getUUID().getLeastSignificantBits();
         if (RandomSource.create(seed ^ who ^ 0x7E3D_7E3DL).nextDouble() < HearingModel.ruptureProbability(kpa)) rupturedAt = clock;
         update();
+        if (Trace.on()) Trace.write("ear.hurt", null, exposure, kpa, "dB·s, kPa: hearing down %.0f dB%s", shiftNow, rupturedAt == clock ? ", eardrums torn" : "");
     }
 
     /** Sound of a wave about to reach the ear: heard as before it ({@link #BEFORE}). Call before {@link #blast}. */
@@ -262,6 +264,7 @@ public final class Deafness {
         if (FlashSounds.ringing() > 0) v = 0;
         if (ringing != null && !ringing.playing()) ringing = null;
         if (v <= 0) {
+            if (ringing != null && Trace.on()) Trace.write("ear.ring.end", null, 0, shiftNow, "volume, dB hearing is down: a blast's ring%s", FlashSounds.ringing() > 0 ? " gives way to the flash's" : "");
             if (ringing != null) ringing.end();
             ringing = null;
             return;
@@ -271,6 +274,7 @@ public final class Deafness {
             ringing = new Ringing();
             ringing.level(v);
             mc.getSoundManager().play(ringing);
+            if (Trace.on()) Trace.write("ear.ring", null, v, shiftNow, "volume, dB hearing is down: a blast's ring, %s", ringing.playing() ? "plays" : "no channel");
             return;
         }
         ringing.level(v);

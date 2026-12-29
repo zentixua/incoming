@@ -90,7 +90,12 @@ public final class Matter {
      * A source at a place. What it is beyond that is said right after {@link Matter#add}, before the next frame.
      */
     public final class Event {
-        private final MatterSource source; private final Vec3 at; private final double ground, born; private final long seed; private final @Nullable ClientLevel level = level();
+        /**
+         * How long before it begins a piece has to be known, s: the flow is solved up to a step before its time ({@code Pairs.lead}), a step takes a tenth, and a user's clock may stand a tick behind. Told of as it
+         * began, a piece was not there yet for the step over the seam: a fire gave nothing for a tenth of a second, then twice as much, once a piece.
+         */
+        static final double AHEAD = .25;
+        private final MatterSource source; private final Vec3 at; private final double ground; private double born; private final long seed; private final @Nullable ClientLevel level = level();
         /** Age now, s, where the event has a clock of its own; NaN when it has forgotten it. */
         private @Nullable DoubleSupplier clock;
         private @Nullable DoubleUnaryOperator burning;
@@ -114,6 +119,8 @@ public final class Matter {
         private double pent;
         /** Walls round it and the air's clock when they were counted, s. */
         private int walls; private double counted = Double.NaN;
+        /** A place under what it has over it, found with the walls; null: it stands in the open. */
+        private double @Nullable [] under;
 
         private Event(MatterSource source, Vec3 at, double ground, double born, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
 
@@ -135,8 +142,13 @@ public final class Matter {
         /** It throws its matter within tenths of a second: in a room its steps are halved. */
         public Event sudden() { sudden = true; return this; }
 
-        /** A piece of what goes on for long, as a breath of a fire: its cloud has its shape, and its beginning asks for no short steps. */
+        /** It bursts nothing, as a breath of a fire: its cloud has its shape, and its beginning asks for no short steps. */
         public Event steady() { steady = true; return this; }
+
+        /**
+         * A piece of what goes on for long and is told of piece by piece, each as the one before ends, as a fire's smoke: {@link #steady}, and it begins {@link #AHEAD} later than it is told of. By the air's clock, not one of its own.
+         */
+        public Event piece() { born += AHEAD; return steady(); }
 
         /** Its matter is born over a stretch of land: the walls round its middle do not hold it. */
         public Event wide() { wide = true; return this; }
@@ -373,6 +385,7 @@ public final class Matter {
 
     /** Begins anew at the present age of every event, as for a joiner: the air's clock has jumped, what hung in the air has moved on unseen. */
     public void again() {
+        if (engine != null && around.watched()) around.told("begins anew", events.size(), engine.bricksInUse(), "events, bricks let go");
         if (engine != null) { engine.close(); engine = null; }
         anew(); idle = true; past = false; for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; }
     }
@@ -393,6 +406,7 @@ public final class Matter {
         if (engine != null) { engine.close(); engine = null; }
         MatterGl.unstock(); room = 0; MatterWarm.stop(); anew(); blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
         if (kept) LOG.info("[matter] {}: {} MB freed, {} bytes held", why, held >> 20, MatterGl.held());
+        if (kept && around.watched()) around.told("reset", held >> 20, 0, "MB freed: " + why);
     }
 
     /** Seconds of clean air after which nothing of the engine is kept: the next event then makes it anew, a hitch no series of them should pay for each time. */
@@ -496,6 +510,7 @@ public final class Matter {
 
     /** The player wanted no matter at the last client tick. */
     private boolean off;
+    private final Watched watched = new Watched();
 
     /** Every client tick, paused or not: another world's matter goes at once, all of it once the air has been clean for {@link #CLEAN}. */
     public void tick(@Nullable ClientLevel level) {
@@ -507,7 +522,7 @@ public final class Matter {
         if (none) free("nothing is seen with the effects off");
         expects &= System.nanoTime() - expected < 2_000_000_000L; if (expects && !barred && !none && level != null && !around.waits() && (engine != null && ample ? !comes.isEmpty() && !past : events.isEmpty()) && pass.ready() && !EXACT && around.live()) { world = level; ahead(); }
         if (comes.isEmpty() && !near.isEmpty() && !(idle && !events.isEmpty())) { near = List.of(); if (engine != null && nearIn == engine) { if (idle) engine.clear(); else tell(); } nearIn = null; }
-        comes.clear();
+        comes.clear(); watched.tick(this);
         if (clean.over(any() || expects, engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
 
@@ -717,9 +732,16 @@ public final class Matter {
         boolean in = s.walls >= MatterBlocks.INSIDE;
         if (age < BREAK && in || !(t - s.counted < (in ? STAND : OPEN)) || t < s.counted) { s.walls = blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ);
             s.counted = world != null && world.getChunkSource().getChunkNow((int) Math.floor(s.at.x) >> 4, (int) Math.floor(s.at.z) >> 4) == null ? Double.NaN : t;       // walls that are not there yet count for this step only
+            s.under = s.wide || s.vast ? null : blocks.covered(s.at.x - originX, s.at.y, s.at.z - originZ, s.walls);
         }
         return s.walls;
     }
+
+    /** Where it stands under ground or a roof ({@link MatterBlocks#covered}); null: in the open. */
+    private double @Nullable [] covered(Event s, double age, double t) { walls(s, age, t); return s.under; }
+
+    /** Height its wave comes from where it has a roof over it ({@link Waves.Wave#from}): the land over a cave gives no dust to a blast in it. */
+    private double from(Event s, double age, double t) { return covered(s, age, t) != null ? blocks.above(s.at.x - originX, s.at.y, s.at.z - originZ) : Double.NaN; }
 
     /** It stands in a building. */
     private boolean inside(Event s, double age, double t) { return walls(s, age, t) >= MatterBlocks.INSIDE; }
@@ -882,6 +904,7 @@ public final class Matter {
         double spent = now - pastSince, gained = engine == null ? 0 : engine.end() - pastFrom; boolean gone = past && engine != null && !EXACT && !stalled && hopeless(spent, gained);
         // what hung in the air before a stall stays, whatever comes of catching up: nothing would give it again. A new burst does not wait for it either
         if (stalled && engine != null && (hopeless(spent, gained) || events.stream().anyMatch(s -> !s.steady && Double.isNaN(s.given) && s.age(now, now) >= 0 && s.age(now, now) < now - pastSince))) { past = stalled = false; start = lets(start, now - engine.end(), taken); }
+        if (gone && around.watched()) around.told("past let go", gained, spent, "s of it, in s");
         if (gone) { LOG.warn("[matter] the past of a cloud is let go: {} s of it in {} s", Math.round(gained), Math.round(spent)); past = false; afresh(); }
         // a joiner's events come before the ground round it does, and the last of them after the first
         if (engine == null && !gone && (around.waits() || events.stream().anyMatch(s -> s.age(now, now) > 1) && !loaded(level, eye))) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
@@ -924,7 +947,7 @@ public final class Matter {
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // the clock was put forward: what hung in the air is as old as the clock says, by the same steps as a joiner's past, in sight
         if (!past && !EXACT && around.live() && !rested && engine.bricksInUse() > 0 && now - lastNow > STALL) {
-            past = open = stalled = true; rough = caught = false; steps = 1; pass.cost().last = 0; start = Math.max(start, now - PAST - engine.end()); pastSince = pastFirst = now; pastFrom = engine.end(); spent = gained = 0;
+            if (around.watched()) around.told("runs after", now - lastNow, engine.bricksInUse(), "s the clock went on without a frame, bricks held"); past = open = stalled = true; rough = caught = false; steps = 1; pass.cost().last = 0; start = Math.max(start, now - PAST - engine.end()); pastSince = pastFirst = now; pastFrom = engine.end(); spent = gained = 0;
         }
         stalled &= past;
         // a joiner's past runs unseen, a few steps a frame
@@ -976,10 +999,10 @@ public final class Matter {
                     MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); double swept = s.cleared(now); s.given = Math.max(past && !missed(s.source, s.burning != null, met) ? 0 : from(met), swept); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && met >= wave.end()) { wave = s.left == null || swept > 0 ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
-                    if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
+                    if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), from(s, age, t), (float) (s.at.z + way.z - originZ), s.given, s.seed);
                 }
                 // the server breaks the walls some ticks after the burst: then the wave is out, and what it has missed comes at once
-                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s, age, t)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), 0, s.seed);
+                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s, age, t)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), from(s, age, t), (float) (s.at.z - originZ), 0, s.seed);
                 // neither a clock that waits for the server nor a stall of the game loses or repeats anything
                 if (until <= s.given) { if (s.wave != null) engine.wave(s.wave, s.given, step); continue; }
                 // what is born over a stretch of land is not held by one house; all else stays on its side of the walls
@@ -990,7 +1013,7 @@ public final class Matter {
                 }
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
-                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, walls(s, age, t), x, s.at.y, z, s.pent, step); MatterCalls.mark("indoors"); }
+                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, covered(s, age, t) == null ? s.walls : Math.max(s.walls, MatterBlocks.INSIDE), x, s.at.y, z, s.pent, step); MatterCalls.mark("indoors"); }
                 in.addAll(of);
                 s.given = until;
             }

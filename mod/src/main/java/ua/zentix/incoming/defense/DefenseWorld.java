@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.entity.InterceptorEntity;
@@ -121,6 +122,7 @@ public final class DefenseWorld {
         Interceptor f = new Interceptor(spec, track.id(), owner, site, rail, Interceptor.railDirection(rail, track.position(), spec));
         flights.add(f);
         engaged.put(track.id(), f);
+        if (Trace.on()) Trace.write("defense.launched", rail, track.distance(), 0, "m to its target: SAM %s at %s %.8s", launcher, track.projectile().getType().getDescriptionId(), track.id());
         Incoming.LOG.debug("SAM {} fired at {} {}, range {} blocks", launcher, track.projectile().getType().getDescriptionId(), track.id(),
                 (int) track.distance());
         show(level, f);
@@ -137,6 +139,7 @@ public final class DefenseWorld {
                 end(f, Interceptor.End.LOST);
             }
             if (!f.done()) show(level, f);
+            if (!f.done() && f.age() % 20 == 0 && Trace.on()) Trace.write("defense.at", f.position(), 20 * f.speed(), f.age() / 20., "m/s, s of flight: SAM %s", f.launcher());
         }
     }
 
@@ -147,6 +150,7 @@ public final class DefenseWorld {
      */
     void burst(ServerLevel level, Interceptor f, Vec3 at, @Nullable StrikeProjectile target, Interceptor.End end) {
         boolean kill = end == Interceptor.End.KILL && target != null;
+        if (Trace.on()) Trace.write("defense.burst", at, 20 * f.speed(), f.age() / 20., "m/s, s of flight: SAM %s at %.8s, %s", f.launcher(), f.target(), end);
         if (kill) target.intercepted(level, "SAM " + f.launcher(), f.site(), f.owner());
         Incoming.LOG.debug("Interceptor from SAM {} against {}: {} at {}", f.launcher(), f.target(), end, BlockPos.containing(at));
         ua.zentix.incoming.strike.StrikeClouds.send(level, at, IncomingConfig.SERVER.farRange.get(),
