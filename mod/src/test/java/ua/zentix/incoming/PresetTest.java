@@ -76,6 +76,9 @@ class PresetTest {
         for (var v : List.of(C.flashHand, C.flashEyes)) assertEquals(gesture, v.get(), v.getPath().toString());
         assertEquals(List.of(flash, shake, screen), List.of(C.flash.get(), C.cameraShake.get(), C.screenEffects.get()));
         assertEquals(ears, C.nukeTinnitus.get());
+        // spares the ears of frightened voices too; what the mobs do is seen in every style
+        assertEquals(ears, C.mobFlashVoices.get());
+        assertEquals(true, C.mobFlashPose.get());
     }
 
     @Test

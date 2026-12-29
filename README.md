@@ -21,7 +21,7 @@ It includes eight weapons, air defense and sirens, with a designator for choosin
 
 ### Nuclear strikes
 
-Flash, blast wave, mushroom cloud, fires and ruins. The dust wave rolls over hills and between houses, and a ground burst leaves a crater and fallout downwind.
+Flash, blast wave, mushroom cloud, fires and ruins. The dust wave rolls over hills and between houses, and a ground burst leaves a crater and fallout downwind. Villagers who see the flash cover their faces and run for the nearest house.
 Before the launch the map shows where houses will fall, where the fallout will go and whether it will reach you.
 Launch an ICBM or fit a nuclear warhead to a Tomahawk or B-2 bomb, from 1 kt to 1 Mt. By default only operators and the host of a single-player or LAN world can launch one, up to 100 kt.
 

@@ -610,8 +610,10 @@ same up close and far away.
   on a calm night it stays narrow and hangs much longer. Turbulence bends its axis while the smoke itself spreads more
   slowly: a SAM trail remains visible for tens of seconds by day and minutes on a calm night, drifting with the wind
   at its height. The SAM's trail continues beyond entity tracking distance, including its sustainer section.
-  A trail is one soft band of smoke, densest along its middle and fading to its edges, lit by the sun and by the flame,
-  near and kilometres away alike, its smoke drifting and churning along it. While it is dense it is unbroken; as it
+  Near you a thick trail is a cloud with volume, made of the same moving smoke as a strike's: it billows and spreads in the air.
+  Far off, where it is thin as the Grad's, with **Quality** at OFF and without OpenGL 4.3 it is one soft band, densest along its
+  middle and fading to its edges; one passes smoothly into the other. When many strikes smoke at once, trails lose detail first. Both
+  are lit by the sun and by the flame. While it is dense it is unbroken; as it
   thins out toward invisibility it breaks up into clumps with clear sky between them. Thin smoke scatters back nearly
   all the light it stops, so a fresh thin trail of white smoke is almost white against the sky; only a thick column of
   the same smoke turns grey, bright on its sunlit side and darker in its own shade, its billows lit on the side facing

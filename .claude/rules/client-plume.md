@@ -55,7 +55,10 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   tick: `move` with zero Y resets `onGround` and the body tumbles again, flickering the nozzle.
 
 ## Trail
-- The trail is a ribbon along nozzle path points (`FarFlightView`, law `fx/plume/TrailModel`), not puffs; everything
+- A trail is the engine's matter where it is a few of the engine's cells wide, and a ribbon where it is thinner or too faint to have a body (`FAINT`: Grad's; `FarFlightView.share`,
+  taken where it is laid; between the two both carry a part). A tick of it is a source (`MatterGame.trail`) that gives way to all other matter, laid along
+  the run its jet makes in that tick, down to the ground at most (`Jets.RUN`): laid at the nozzle, the smoke of a missile still standing became a ball on a thin neck. While the engine cannot run it is all ribbon.
+- The ribbon goes along nozzle path points (`FarFlightView`, law `fx/plume/TrailModel`), not puffs; everything
   age-independent is computed at the point's birth (a frame walks thousands). One world wind (`base/api/Wind`, client
   `fx/ClientAir`); place correction `base/api/LocalWind` per 4-block cell, base from the source itself
   (`ClientAir.site(x, y, z)`): blast clouds and fire trails take it, projectile debris does not.
@@ -88,6 +91,6 @@ Flame, thrust, hot nozzle, spent boosters and the trail ribbon; the effects laye
   (`Trail.inverseSpeed`, `FarFlightViewTest.gradTrailCoversTheRealBurnPath`); the Grad's burnout section is laid at game
   speed (not physical) and its ribbon starts on the first acceleration tick (`FarLook.ignition`). Point speed is the track's velocity; a gap the flight explains is bridged. Distant interceptor
   readings keep the entity UUID until `ended` (`SamTrailScreenTest`).
-- Width is relative dispersion (Richardson–Obukhov, capped by Briggs σ_y·σ_z); the rest bends the axis
+- Width is the jet's own spread by its momentum (`TrailModel.jet`; without it the ribbon was a third as wide as the engine's trail beside it), the rising thermal and relative dispersion (Richardson–Obukhov, capped by Briggs σ_y·σ_z); the rest bends the axis
   (`TrailModel.wander`); eddies shorter than the trail or 8 drawn nodes are dropped (zigzag), larger ones take their
   variance.
