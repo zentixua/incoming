@@ -101,7 +101,8 @@ class VoxyLodsTest {
         EmbeddedChannel channel = new EmbeddedChannel();
         try {
             Receiver proxy = new Receiver(); // Every local write completes immediately, as with a buffering proxy.
-            VoxyLods.Viewer viewer = new VoxyLods.Viewer(channel, proxy);
+            long[] now = {0};
+            VoxyLods.Viewer viewer = new VoxyLods.Viewer(channel, proxy, () -> now[0]);
             byte[] data = new byte[40 * 1024];
             for (int i = 0; i < 200; i++) viewer.offer(i, packet(i, data));
             for (int t = 0; t < 1200; t++) tick(viewer, channel);
@@ -118,7 +119,8 @@ class VoxyLodsTest {
             int more = 200;
             for (int round = 0; round < 400; round++) {
                 while (viewer.bytes < 4L << 20) viewer.offer(more, packet(more++, data)); // a backlog that keeps the window full
-                proxy.ackAll(viewer); // instant acknowledgements: no queueing delay, the window opens fully
+                now[0] += 1_000_000;
+                proxy.ackAll(viewer); // acknowledgements within a millisecond: no queueing delay, the window opens fully
                 tick(viewer, channel);
             }
             for (int t = 0; t < 1200; t++) tick(viewer, channel);
