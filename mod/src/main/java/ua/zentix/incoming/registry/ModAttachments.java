@@ -88,6 +88,10 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<ua.zentix.incoming.work.ChunkDelivery>> CHUNK_DELIVERY = REGISTER.register("chunk_delivery",
             () -> AttachmentType.builder(ua.zentix.incoming.work.ChunkDelivery::new).build());
 
+    /** World: flights that left players' view this tick ({@code strike/FarFlights}); never saved. */
+    public static final Supplier<AttachmentType<ua.zentix.incoming.strike.FarFlights.Lost>> LOST_FLIGHTS = REGISTER.register("lost_flights",
+            () -> AttachmentType.builder(ua.zentix.incoming.strike.FarFlights.Lost::new).build());
+
     /** Chunk: generated with current lighting or completed legacy recovery; ignored by vanilla. */
     public static final Supplier<AttachmentType<Boolean>> LIGHT_REPAIRED = REGISTER.register("light_repaired",
             () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());

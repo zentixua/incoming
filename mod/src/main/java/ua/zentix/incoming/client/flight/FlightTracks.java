@@ -99,7 +99,7 @@ public final class FlightTracks {
             if (t == null || t.isDead()) INTERCEPTORS.put(f.id(), t = FlightTrack.interceptor(f.id()));
         } else t = track(f.id(), WeaponType.byId(f.weapon()), f.bomber());
         t.record(tick, f);
-        if (f.ended()) t.impact(tick);
+        if (f.ended()) t.impact(tick, f.pos());
     }
 
     /** Projectile path: ongoing or new (previous flight with same UUID ended). */
@@ -124,6 +124,11 @@ public final class FlightTracks {
     /** SAM missile paths (engine sound, trail and launch cloud). */
     public static Collection<FlightTrack> interceptors() {
         return Collections.unmodifiableCollection(INTERCEPTORS.values());
+    }
+
+    /** Checks: {@code t} is that SAM missile's path. */
+    static void interceptorForTest(FlightTrack t) {
+        INTERCEPTORS.put(t.id, t);
     }
 
     /** Current SAM missile path or {@code null}. */

@@ -216,7 +216,7 @@ record SandboxCommand(Verb verb, Command line) {
             }
             case DIAG -> {
                 need(1, 1);
-                if (!args().getFirst().matches("[a-z]+=\\S+")) throw new IllegalArgumentException("diag <key>=<value>");
+                if (!args().getFirst().matches("[a-z0-9]+=\\S+")) throw new IllegalArgumentException("diag <key>=<value>");
             }
             case COLLAPSE -> {
                 need(1, 1);

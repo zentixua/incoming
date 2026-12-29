@@ -1024,19 +1024,24 @@ public final class ScarQueue {
      * detonation (chunk first loaded days later) scorches without ignition: fires would long be extinguished. So does one
      * whose fire would never go out ({@link Detonation#blockFire}: {@code doFireTick} off at detonation). One an operator's
      * clear ended ({@link NuclearEvents.Cleared}) ignites as it would have without the clear, unless it was already
-     * forgotten then ({@link NuclearEvents.Cleared#fires}).
+     * forgotten then ({@link NuclearEvents.Cleared#fires}). The count is saved with the detonation ({@link NuclearEvents#fires}):
+     * it goes on after a clear and after a restart.
      */
     ColumnScar.Budget budget(ServerLevel level, Detonation d) {
         NuclearEvents events = NuclearEvents.get(level);
         return budgets.computeIfAbsent(d.id(), k -> {
             NuclearEvents.Cleared c = events.cleared(k);
-            return new ColumnScar.Budget(d.blockFire() && !events.isPast(k) && (c == null || c.fires()));
+            return new ColumnScar.Budget(d.blockFire() && !events.isPast(k) && (c == null || c.fires()), events.fires(k), n -> events.countFires(k, n));
         });
     }
 
-    /** Fire counters only for remembered detonations. */
-    public void retainBudgets(java.util.Set<Integer> detonations) {
-        budgets.keySet().retainAll(detonations);
+    /**
+     * Fire counters only of detonations that light fires: the remembered ones, and those an operator's clear ended, whose ruins are
+     * still being placed.
+     */
+    void retainBudgets(NuclearEvents events) {
+        java.util.Set<Integer> detonations = events.detonations().stream().map(Detonation::id).collect(java.util.stream.Collectors.toSet());
+        budgets.keySet().removeIf(id -> !detonations.contains(id) && !events.clearedAlight(id));
         // summary only for prepared detonations (dropPrepared logs it), others forgotten
         preparedStats.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
         atDetonation.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
