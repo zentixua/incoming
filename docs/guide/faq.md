@@ -18,7 +18,7 @@ English · [Русский](ru/faq.md)
 | "Too many strikes at once…" | the world owner set a limit: wait for impacts or [call yours off](designator.md#call-off) |
 | "Target given to launchers…" | [launchers](launcher.md#target) are linked to the designator and fire on a redstone signal; unlink them with RMB to make it fire by itself |
 | "Incoming: the smoke and dust of strikes and nuclear clouds are not drawn: your graphics driver has no OpenGL 4.3…" | the smoke and dust of every strike and of its fires, the mushroom cloud, the dust of the nuclear wave and the pieces of the houses it breaks need OpenGL 4.3, the flames on burning blocks need 4.4 (below it you see the game's own fire); the rest is drawn, and the strike itself is the same; install the newest driver of your graphics card |
-| "Incoming: the smoke and dust of strikes and nuclear clouds are not drawn until you restart the game…", "Incoming: the smoke and dust of strikes and nuclear clouds failed…" | one frame of them took your graphics card over a second, or an error stopped them; the rest is drawn, and the strike itself is the same; update the graphics driver, set "Effects quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |
+| "Incoming: the smoke and dust of strikes and nuclear clouds are not drawn until you restart the game…", "Incoming: the smoke and dust of strikes and nuclear clouds failed…" | one frame of them took your graphics card over a second, or an error stopped them; the rest is drawn, and the strike itself is the same; update the graphics driver, set "Quality" lower, and [report it](https://github.com/zentixua/incoming/issues) with your log |
 
 ## Troubleshooting
 
@@ -36,7 +36,7 @@ version? Run `/lss clearcache` once on that server.
 
 **No sound from the mod.** Check the Ambient/Environment slider.
 
-**The game stutters during a strike.** If only the picture stutters, lower "Effects quality"
+**The game stutters during a strike.** If only the picture stutters, lower "Quality"
 or try without shaders. If mobs and redstone slow down for everyone, reduce simultaneous strikes, especially in
 unexplored areas. The owner can also adjust [world settings](settings.md#world-settings); slower destruction gives
 the rest of the game more time. Memory needs depend on your modpack.

@@ -76,7 +76,7 @@ the world runs and saves them at once to the world's settings file, the same val
 |---|---|
 | `/incoming rule` | list every rule with its value and what it accepts |
 | `/incoming rule <key>` | show one rule; returns its value as a number (on 1, off 0) for `execute store result` |
-| `/incoming rule <key> <value>` | change it: `true` or `false`, or a whole number in the rule's range; returns 1 |
+| `/incoming rule <key> <value>` | change it: `true` or `false`, a whole number in the rule's range, or a name for `world.aftermath`; returns 1 |
 
 An unknown rule or a value it does not accept is refused with what it accepts, and nothing changes.
 
@@ -90,6 +90,7 @@ the right to launch, and a nuclear launch waiting for a second key asks its owne
 
 | Rule | What it governs |
 |---|---|
+| `world.aftermath` | what strikes leave: `full`, `no_radiation` or `no_destruction` ([the choice](settings.md#four-choices)); it sets the switches below and the nuclear ones, and becomes `custom` when one of them is changed. As a number 0, 1, 2, custom 3. A nuclear detonation follows its nuclear switches as it goes |
 | `world.block_damage` | conventional blasts remove blocks: craters, breached walls, floors and slabs, the bunker-buster's bore and cavity, fragment damage to blocks. Off: blasts still hurt players and mobs |
 | `world.shatter_glass` | the blast wave and fragments break glass beyond the crater |
 | `world.fire` | the fuel fireball sets grass and foliage alight, fuel in the crater burns, burning debris lights what it lands on |
@@ -106,7 +107,7 @@ the right to launch, and a nuclear launch waiting for a second key asks its owne
 
 With the five `world.*` rules and `grid.enabled` off, conventional strikes change no block and cut no power: an arena
 keeps its shape round after round ([example](packs.md#world-rules-for-a-minigame)). Nuclear strikes have their own
-settings and are outside this: switch `nuclear.enabled` off for such an arena. Other settings (flight times, nuclear
+settings and are outside this: switch `nuclear.enabled` off for such an arena, or set `world.aftermath no_destruction`, which covers both. Other settings (flight times, nuclear
 effects, scale, performance) stay in the [settings file](settings.md#world-settings).
 
 ## Power grid

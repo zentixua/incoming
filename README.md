@@ -95,5 +95,5 @@ Start with the [player guide](docs/guide/README.md).
 
 ## License and credits
 
-Made by ZentixUA. [GPL-3.0-only](LICENSE). [Sound credits](SOUND-CREDITS.md) · [Asset credits](tools/bake_fx/SOURCES.md).
+Made by ZentixUA. [GPL-3.0-only](LICENSE). [Sound credits](SOUND-CREDITS.md) · [Asset credits](tools/bake_fx/SOURCES.md). The arm raised at a nuclear flash moves by motion capture from [100STYLE](https://doi.org/10.5281/zenodo.8127870) (Ian Mason, Sebastian Starke, Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [changed](mod/src/main/resources/assets/incoming/motion/credits.txt).
 Includes Jolt Physics with jolt-jni, sable-companion and FastNoiseLite by Jordan Peck (MIT); fireball and smoke textures use JangaFX CC0 simulations.

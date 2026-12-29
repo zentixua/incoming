@@ -1,0 +1,70 @@
+[scale]
+	scale_preset = "GAME"
+	flight_speed = 0.0
+
+[world]
+	block_damage = true
+	shatter_glass = true
+	fire = true
+	debris_stay = true
+	collapse = true
+	early_warning = true
+
+[launch]
+	max_salvo = 30
+	max_spread = 150
+	max_active_per_player = 0
+	aim_range = 400
+	map_range = 10000
+	designator_for_everyone = true
+	map_players = true
+	sight_rules = true
+	sight_memory = 30
+	launch_near_player = true
+	drone_flight_time = 50
+	missile_flight_time = 30
+	bomber_flight_time = 40
+	loiter_time = 25
+
+[nuclear]
+	enabled = true
+	ops_only = true
+	default_yield = 15
+	max_yield = 100
+	effects_scale = 1.0
+	wave_speed = 0.35
+	block_damage = true
+	fires = true
+	tree_fall = true
+	crater = true
+	fallout = true
+	radiation = true
+	mob_radiation = true
+	black_rain = true
+	flight_time = 1800
+	far_zone = true
+	ruin_threads = 0
+	fires_per_detonation = 20000
+	warning_radius = 20000
+	second_key_distance = 16
+	second_key_window = 30
+	carrier_nukes = true
+
+[grid]
+	enabled = true
+	node_radius = 512
+	max_radius = 4096
+	cascade_speed = 60.0
+	restore_hours = 18.0
+	restore_spread_seconds = 90
+	nuke_blackout = true
+
+[performance]
+	work_ms_per_tick = 30
+
+[visibility]
+	far_range = 8000
+
+[air_defense]
+	rails = 4
+	reload_seconds = 8
