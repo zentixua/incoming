@@ -156,7 +156,8 @@ final class StreetPart implements SandboxPart {
         var mc = Minecraft.getInstance();
         if (LATE.isEmpty() || mc.level == null || mc.getConnection() == null) return;
         int was = given + blocks;
-        for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) for (var one : LATE.entrySet()) {
+        // once it is to be looked at nothing more is sent
+        if (look == 0) for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) for (var one : LATE.entrySet()) {
             ChunkPos at = one.getKey();
             double left = ScarQueue.due(a.d, at) - a.d.gameTime() - a.airTicks(1);
             var walls = one.getValue().walls;
