@@ -100,11 +100,12 @@ public final class FarRenderer {
         SPRITES.models.warmup();
     }
 
-    /** The {@code n}-th of a strike's trails, laid into quads nobody draws ({@link SmokeRibbons#warm}). After the frame's own. */
+    /** The {@code n}-th of a strike's trails, laid into quads nobody draws ({@link SmokeTubes#warm}). After the frame's own. */
     public static void warm(FarView view, int puffs, int n, FxQuads into) {
         into.begin(view.left(), view.up());
         SPRITES.begin(view, into, null, 1);
-        SmokeRibbons.warm(view, puffs, n, SPRITES);
+        if (SmokeTubes.on) SmokeTubes.warm(view, puffs, n, into);
+        else SmokeRibbons.warm(view, puffs, n, SPRITES);
         ua.zentix.incoming.client.fx.layer.FxLayer.rehearseOrder(into);
     }
 

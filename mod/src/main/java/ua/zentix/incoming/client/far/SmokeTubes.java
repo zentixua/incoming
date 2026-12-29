@@ -135,6 +135,26 @@ public final class SmokeTubes {
 
     private static final Thin THIN = new Thin();
 
+    /**
+     * Trails of a strike's burning pieces, {@code puffs} long together, of the {@code n}-th age, heat and way to the eye, laid into {@code out}
+     * ({@code StrikeRehearsal}).
+     */
+    static void warm(FarView view, int puffs, int n, Out out) {
+        double far = 8 + 23 * (n % 6), hot = 2e4 * (1 << n % 7), old = 0.1 * Math.pow(1.35, n % 14);
+        Vec3 at = view.camera().add(view.forward().x() * far, view.forward().y() * far, view.forward().z() * far);
+        ua.zentix.incoming.client.fx.smoke.Puffs p = new ua.zentix.incoming.client.fx.smoke.Puffs(ua.zentix.base.api.SiteAir.STANDARD, 0.5f, 0.5f, 0.5f, 1);
+        for (int i = 0; i < puffs; i++) p.add(i % 3, at.x + i % 3 * 5, at.y + 0.3 * i, at.z + 0.7 * i, 0.05 * i, hot, 600 + 100 * (n % 5), 0.2, 1e-3, n % 3 * 1e-3, 3000, Double.NaN);
+        begin();
+        THIN.view = view;
+        THIN.out = out;
+        THIN.seed = n & 255;
+        p.lines(0.05 * puffs + old, THIN);
+        p.end();
+        finish(out);
+        THIN.view = null;
+        THIN.out = null;
+    }
+
     /** Lines in the world to tubes from the eye. */
     static final class Thin implements ThinSmoke.Lines {
         private final ThinSmoke.End a = new ThinSmoke.End(), b = new ThinSmoke.End();

@@ -219,7 +219,8 @@ void main() {
         vec3 full = texelFetch(Sampler2, ivec2(0, 15), 0).rgb, under = texelFetch(Sampler2, ivec2(0, UV2.y / 16), 0).rgb;
         vec3 here = texelFetch(Sampler2, UV2 / 16, 0).rgb;
         tubeSky = pow(clamp(dot(under, LUMA) / max(dot(full, LUMA), 1e-3), 0.0, 1.0), 2.2);
-        vec3 add = balls(place, 0.0) + firelight(Sampler7, PallFireAt0, PallFire0, place) + firelight(Sampler8, PallFireAt1, PallFire1, place);
+        float width = 1.1775 * (tubeA.w + tubeB.w), thick = 0.39894228 * (tubeAt.w + tubeOn.w) / (tubeA.w + tubeB.w);
+        vec3 add = balls(place, thick * smoothstep(16.0, 48.0, width)) + firelight(Sampler7, PallFireAt0, PallFire0, place) + firelight(Sampler8, PallFireAt1, PallFire1, place);
         here += add / max(1.0, dot(add, LUMA));
         tubeGlow = max(pow(here, vec3(2.2)) - pow(under, vec3(2.2)), vec3(0.0));
         float away = length(place);
