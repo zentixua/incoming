@@ -172,9 +172,14 @@ public final class Cut {
         return sound(s) == SoundType.GLASS;
     }
 
+    /** A large cell stands for a wall with its windows, whichever of its blocks it shows: a front of glass was gone at the blow. */
+    private static boolean glass(Cells c, int a) {
+        return c.mean == null && glass(c.states[a]);
+    }
+
     /** Glass that breaks by itself. */
     private static boolean pane(Cells c, int a, int grain) {
-        return c.size >= grain && glass(c.states[a]);
+        return c.size >= grain && glass(c, a);
     }
 
     /** Area a kilogram offers the wind, m²: a wall one block thick of the material. */
@@ -343,7 +348,7 @@ public final class Cut {
         Tints tints = new Tints();
         int[] faces;
         if (!c.flat) faces = faces(c, cells, slab, piece, lit, sz, sy, g, tints);
-        else if (c.far) faces = sides(c, cells, slab, piece, lit, sz, sy, g);
+        else if (c.far || c.mean != null) faces = sides(c, cells, slab, piece, lit, sz, sy, g);
         else {
             // the flash may give what is tinted another colour, and holes are the game's to draw
             Predicate<BlockState> plain = b -> solid(b) && FarSides.of(b).plain();
@@ -712,20 +717,20 @@ public final class Cut {
                         // the game darkens corners at any distance
                         if (!c.far) dark = corners(c, b, u, w);
                         if (f.sides[d ^ 1] != null && !seen(c, f, d ^ 1, a, back, p)) flags |= BOTH;
-                        else if (f.sides[d ^ 1] != null && !s.own() && !f.sides[d ^ 1].own()) {
+                        else if (f.sides[d ^ 1] != null && (c.mean != null || !s.own() && !f.sides[d ^ 1].own())) {
                             // a wall seen from both sides: of the two the one in the light is left, and stands for the other too
                             int here = c.light[b] >> 4 & 15, there = c.light[back] >> 4 & 15;
                             flags |= here > there || here == there && (d & 1) != 0 ? BACK : STANDS;
                         }
                         // glass is gone by then, and what was seen round it is a pixel wide
-                        if (glass(c.states[a])) flags = flags & ~BACK | STANDS;
-                        else if (glass(c.states[b]) && (flags & BACK) == 0) flags |= STANDS;
+                        if (glass(c, a)) flags = flags & ~BACK | STANDS;
+                        else if (glass(c, b) && (flags & BACK) == 0) flags |= STANDS;
                     } else dark = corners(c, b, u, w);
                     int l = c.light[s.own() ? a : b];
                     light = Math.max(l & 15, f.glows) << 4 | (l >> 4 & 15) << 12;
                     dim = grain > 1 && (l >> 4 & 15) < 15;
                     // of glass this small the side towards the darker, a room, is seen by nobody: from outside its other side hides it, and through the house it is a sixteenth of what one sees
-                    if (grain > 1 && (f.sheer || s.alpha() < WHOLE) && (c.light[b] >> 4 & 15) < (c.light[a - step] >> 4 & 15)) continue;
+                    if (grain > 1 && c.mean == null && (f.sheer || s.alpha() < WHOLE) && (c.light[b] >> 4 & 15) < (c.light[a - step] >> 4 & 15)) continue;
                 }
                 int mean = c.mean == null ? 0 : c.mean[d][a];
                 boolean sheer = mean == 0 && (f.sheer || s.alpha() < WHOLE);

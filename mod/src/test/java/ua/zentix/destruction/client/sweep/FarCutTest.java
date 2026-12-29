@@ -171,6 +171,25 @@ class FarCutTest {
         assertEquals(0xD0, up, 1);
     }
 
+    /** A front of glass in large cells is a wall of its colour: it does not go with the first blow, and neither of its sides is missing. */
+    @Test
+    void aGlassFrontInLargeCellsFallsAsAWall() {
+        Cells c = new Cells(0, 64, 0, 1, 1, 1, 4);
+        c.far = true;
+        for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) c.set(i, j, k, i == 0 && j == 0 && k == 0 ? window : air, 0, k == 1 ? 15 : 9);
+        c.take(0, 0, 0);
+        c.mean = new int[6][c.states.length];
+        for (int[] side : c.mean) java.util.Arrays.fill(side, 0xFF6699D8);
+        int[] out = Cut.sides(c, c.gone.stream().toArray(), new int[c.states.length], new int[c.states.length], new double[3], 4, white(c), looks::get, s -> 7, 0);
+        assertEquals(6, out.length / Cut.FACE);
+        int left = 0;
+        for (int o = 0; o < out.length; o += Cut.FACE) {
+            assertEquals(0, out[o + 15] & Cut.SHEER);
+            if ((out[o + 10] >>> 24 & Cut.STANDS) == 0) left++;
+        }
+        assertEquals(3, left, "one of each two sides goes on as both");
+    }
+
     /** Joined up or not, cut into whatever pieces, no side of a house is lost and none is drawn twice. */
     @Test
     void everyOpenSideIsCovered() {
