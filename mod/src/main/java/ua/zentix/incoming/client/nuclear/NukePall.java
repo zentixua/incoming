@@ -47,6 +47,7 @@ public final class NukePall {
     /** Height of the ground under the camera, this tick's and the last's: it follows the land evenly, or the light under the dust would jump at a cliff. NaN: not asked yet. */
     private static double ground = Double.NaN, groundWas;
     private static final double GROUND_FOLLOWS = .1;
+    private static final int BESIDE = 12;
     private static volatile double earX, earY, earZ;
 
     private NukePall() {}
@@ -79,7 +80,13 @@ public final class NukePall {
         double under = heights == null ? Double.NaN : heights.at(Mth.floor(cam.x), Mth.floor(cam.z));
         ClientNuclear.Active by = all.getFirst();
         for (ClientNuclear.Active a : all) if (a.d.burst().distanceToSqr(cam) < by.d.burst().distanceToSqr(cam)) by = a;
-        double stands = Double.isNaN(under) ? by.d.groundY() + by.ground.at(cam.x, cam.z) : under;
+        // the lowest of the columns round the eye: a roof or a tree one stands on is not the ground
+        double stands = under;
+        for (int i = 0; i < 4 && heights != null; i++) {
+            double beside = heights.at(Mth.floor(cam.x) + (i < 2 ? BESIDE : -BESIDE), Mth.floor(cam.z) + (i % 2 == 0 ? BESIDE : -BESIDE));
+            if (!(beside >= stands)) stands = Double.isNaN(beside) ? stands : beside;
+        }
+        if (Double.isNaN(stands)) stands = by.d.groundY() + by.ground.at(cam.x, cam.z);
         groundWas = Double.isNaN(ground) ? stands : ground;
         ground = groundWas + (stands - groundWas) * GROUND_FOLLOWS;
         for (ClientNuclear.Active a : all) {

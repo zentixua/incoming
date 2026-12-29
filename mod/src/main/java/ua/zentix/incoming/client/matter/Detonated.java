@@ -138,7 +138,7 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
             if (ceiling > 0 && far) wide(s, d.yieldKt(), d.surface(), d.scale(), by, ceiling, LIGHT);
             else if (ceiling > 0) held(LIGHT, by, ceiling);
             else if (far) beyond(s, d.yieldKt(), d.surface(), d.scale(), LIGHT);
-            if (ceiling <= 0 && Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
+            if (Math.max(LIGHT[4], LIGHT[5]) * (ceiling > 0 ? by : 1) < DARK) return;
             System.arraycopy(LIGHT, 0, out, 0, 4);
             for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * by; out[7] = LIGHT[7]; out[8] = LIGHT[8];
         }
