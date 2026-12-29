@@ -43,8 +43,8 @@ import ua.zentix.scene.sound.SoundFilters;
 public final class FlashSounds {
     /** The ring at its highest, volume of its recording: far under everything, and heard for being the one steady tone. */
     static final float RING = 0.07f;
-    /** Volume of the track's recordings: between them and against the wave's their levels are in the files. */
-    static final float TRACK = 1;
+    /** Volume of the track's recordings: between them their levels are in the files; so much under full that the wave, a far one too, is louder than the blow at the flash. */
+    static final float TRACK = 0.8f;
     /** Ticks between rays that ask how open the ear is, and before a loop the engine refused is tried again. */
     private static final int LOOK = 4, RETRY = 20;
     /** The scene stands still after this many ticks without a step of its age. */
