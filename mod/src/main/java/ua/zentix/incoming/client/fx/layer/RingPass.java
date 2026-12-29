@@ -36,8 +36,9 @@ public final class RingPass {
     private RingPass() {}
 
     /** Texels of the table's first row, the frame's own numbers ({@code rings.glsl}): the frame's exposure, a glowing body's, whether balls are drawn and how many rows follow; as in {@link NukePass.Frame}
-     * the air, sky, fog, sun and lights; the flash; the place, radius, light and shown brightness of each detonation's ball or cap; the frame's balls. */
-    public static final int EXPOSURE = 0, AIR = 1, AIR_SKY = 2, AIR_FOG = 3, SUN = 4, SUN_LIGHT = 5, SKY_LIGHT = 6, FLASH = 7, AMBER = 8, BALL = 9, LIGHT = 13, NUKE_AT = 17, NUKE_LOOK = 21, OWN = 25;
+     * the air, sky, fog, sun and lights; the flash; the place, radius, light and shown brightness of each detonation's ball or cap; the frame's balls; the inverse of the view, its forward; the share of the engine's matter shown and
+     * whether panes are. The program has no uniforms of its own: a driver may make it anew for one that comes to 0 or 1, in the middle of a burst. */
+    public static final int EXPOSURE = 0, AIR = 1, AIR_SKY = 2, AIR_FOG = 3, SUN = 4, SUN_LIGHT = 5, SKY_LIGHT = 6, FLASH = 7, AMBER = 8, BALL = 9, LIGHT = 13, NUKE_AT = 17, NUKE_LOOK = 21, VIEW = 25, FORWARD = 29, MATTER = 30, OWN = 31;
     static final int WIDTH = CondensationRings.TEXELS, MOST = CondensationRings.ROWS * NukeBall.BALLS, HEIGHT = MOST + 1;
 
     /** One frame's. Colours and lights are linear, a white wall at noon 1, unless said otherwise. */
@@ -57,10 +58,20 @@ public final class RingPass {
         }
     }
 
+    /** For the warm-up: a dome and a sheet round the eye with no mist in them, so that the picture stays and the program goes all its ways. */
     static final Frame NONE = new Frame();
+
+    static {
+        for (int row = 1; row <= 2; row++) {
+            int at = row * WIDTH;
+            NONE.put(at, 0, 0, 0, row == 1 ? 2 : 1); NONE.put(at + 1, 100, 0, 1000, 0); NONE.put(at + 2, 0, 0, .001, -1000); NONE.put(at + 3, 1, 1000, 0, 1000);
+        }
+        NONE.rows = 2;
+    }
+
     @Nullable static ShaderInstance shader;
     private static final Matrix4f INVERSE = new Matrix4f(), FORTH = new Matrix4f();
-    private static final Vector3f FORWARD = new Vector3f();
+    private static final Vector3f AHEAD = new Vector3f();
     private static final Vector4f CORNER = new Vector4f();
     public static final int NOISE = 256;
     /** Tables in turn: the card may still read the last frame's. All of one size for good: a table that grew as a ring was born and shrank as one ended made a long frame at each. */
@@ -121,17 +132,19 @@ public final class RingPass {
             }
         }
         f.put(FLASH, nuke.flash.x, nuke.flash.y, nuke.flash.z, nuke.flash.w); f.put(AMBER, nuke.amber.x, nuke.amber.y, nuke.amber.z, 0);
-        projection.mul(view, FORTH).invert(INVERSE); view.positiveZ(FORWARD).negate();
+        projection.mul(view, FORTH).invert(INVERSE); view.positiveZ(AHEAD).negate();
+        for (int i = 0; i < 4; i++) { INVERSE.getColumn(i, CORNER); f.put(VIEW + i, CORNER.x, CORNER.y, CORNER.z, CORNER.w); }
+        f.put(FORWARD, AHEAD.x, AHEAD.y, AHEAD.z, 0);
         bounds(f, FORTH);
         if (AREA[0] < AREA[2] && AREA[1] < AREA[3]) {
-            int table = upload(f);
             RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.enableBlend();
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.SRC_ALPHA, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
-            RenderSystem.setShaderTexture(0, table); RenderSystem.setShaderTexture(1, scene); RenderSystem.setShaderTexture(2, noise()); RenderSystem.setShaderTexture(3, balls ? NukePass.picture() : blank());
-            s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
-            SceneDepth.bindSee(s); MatterPass.bindFront(s, blankVolume(), blank());
+            RenderSystem.setShaderTexture(1, scene); RenderSystem.setShaderTexture(2, noise()); RenderSystem.setShaderTexture(3, balls ? NukePass.picture() : blank());
+            SceneDepth.bindSee(s);
+            f.put(MATTER, MatterPass.bindFront(s, blankVolume(), blank()), SceneDepth.see() ? 1 : 0, 0, 0);
             RenderSystem.setShader(() -> s);
-            quad(s);
+            // the warm-up goes through every table: a driver gives a texture its place at its first use
+            for (int i = f == NONE ? TABLES.length : 1; i > 0; i--) { RenderSystem.setShaderTexture(0, upload(f)); quad(s); }
             RenderSystem.enableDepthTest();
         }
         GPU.end(timing);
@@ -179,7 +192,7 @@ public final class RingPass {
     /** Where on the screen there can be mist: left, bottom, right, top, −1 to 1. */
     private static final float[] AREA = new float[4];
 
-    /** The box round each body of mist, on the screen: all of it for a box that comes near the eye. Nothing of mist: the whole screen, for the warm-up. */
+    /** The box round each body of mist, on the screen: all of it for a box that comes near the eye. */
     public static float[] bounds(Frame f, Matrix4f forth) {
         AREA[0] = AREA[1] = 1; AREA[2] = AREA[3] = -1;
         for (int row = 1; row <= f.rows; row++) {
@@ -192,7 +205,6 @@ public final class RingPass {
                 AREA[0] = Math.min(AREA[0], x); AREA[1] = Math.min(AREA[1], y); AREA[2] = Math.max(AREA[2], x); AREA[3] = Math.max(AREA[3], y);
             }
         }
-        if (f.rows == 0) return whole();
         for (int i = 0; i < 4; i++) AREA[i] = Math.clamp(AREA[i], -1, 1);
         return AREA;
     }

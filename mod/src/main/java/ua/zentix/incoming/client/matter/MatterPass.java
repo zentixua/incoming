@@ -79,10 +79,11 @@ public final class MatterPass {
     /** The matter in front of a depth to the layer's quads ({@code matter_front.glsl}); call before the program draws. */
     public static void bindFront(ShaderInstance s) { bindFront(s, Empty3D.texture(), 0); }
 
-    /** With {@code front} and {@code picture} bound where the frame has no matter. */
-    public static void bindFront(ShaderInstance s, int front, int picture) {
+    /** With {@code front} and {@code picture} bound where the frame has no matter; returns the share of the matter that is shown ({@code MatterFrontOn}). */
+    public static float bindFront(ShaderInstance s, int front, int picture) {
         Matter.Seen seen = MatterGame.MATTER.seen(view);
-        s.safeGetUniform("MatterFrontOn").set(seen != null ? seen.shown() : 0f);
+        float shown = seen != null ? seen.shown() : 0f;
+        s.safeGetUniform("MatterFrontOn").set(shown);
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + FRONT_UNIT);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, seen != null ? seen.front() : front);
@@ -97,5 +98,6 @@ public final class MatterPass {
         int at = Uniform.glGetUniformLocation(s.getId(), "MatterSeen"); if (at >= 0) Uniform.uploadInteger(at, SEEN_UNIT);
         at = Uniform.glGetUniformLocation(s.getId(), "MatterOthers"); if (at >= 0) Uniform.uploadInteger(at, OTHERS_UNIT);
         ProgramManager.glUseProgram(program);
+        return shown;
     }
 }

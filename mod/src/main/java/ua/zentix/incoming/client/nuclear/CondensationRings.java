@@ -119,6 +119,15 @@ public final class CondensationRings {
             return dry(grown[i][PHASES], most[i], Math.min(calm[i], 0), t - front[i] - CALM * phase[i]) * mixed;
         }
 
+        /** How far out mist can be by now, m: where the positive phase has just passed. Between the nodes too, so that what is measured from it does not jump. */
+        double rim(double t) {
+            int i = 0;
+            while (i < NODES && front[i] + phase[i] < t) i++;
+            if (i == 0 || i == NODES) return i == 0 ? 0 : reach;
+            double from = front[i - 1] + phase[i - 1];
+            return reach / (NODES - 1) * (i - 1 + (t - from) / (front[i] + phase[i] - from));
+        }
+
         /** How much of its mist node {@code i} has lost since it was thickest, 0..1: by this it melts. */
         double dried(int i, double t) {
             // from nothing at its thickest: a step there stood in the ring as a drawn circle
@@ -136,9 +145,17 @@ public final class CondensationRings {
 
     public CondensationRings(Detonation d, double sea) { this(d, sea, humidity(d)); }
 
-    /** Made by a worker: thousands of the wave's pressures, some milliseconds, fifty in cold code. */
+    /**
+     * Made by a worker: thousands of the wave's pressures, some milliseconds, fifty in cold code. Its life is written out once there too, or the first burst's frames run cold code on the
+     * render thread, two milliseconds for .03.
+     */
     static java.util.concurrent.CompletableFuture<CondensationRings> making(Detonation d, double sea) {
-        return java.util.concurrent.CompletableFuture.supplyAsync(() -> new CondensationRings(d, sea), net.minecraft.Util.backgroundExecutor()).exceptionally(e -> {
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            CondensationRings r = new CondensationRings(d, sea);
+            float[] out = new float[ROWS * TEXELS * 4];
+            for (int i = 0; i < 300; i++) r.write(r.until * i / 300, d.burst(), 0, out, 0);
+            return r;
+        }, net.minecraft.Util.backgroundExecutor()).exceptionally(e -> {
             ua.zentix.incoming.Incoming.LOG.error("Condensation rings of detonation {} not made", d.id(), e);
             return null;
         });
@@ -261,15 +278,19 @@ public final class CondensationRings {
         while (sigma[end] <= 0) end--;
         double step = d.blocks(m.reach) / (NODES - 1);
         out[at + 12] = (float) uneven(t); out[at + 13] = (float) (Math.min(end + 1, NODES - 1) * step);
-        out[at + 14] = l == null ? 0 : (float) (Math.max(first - 1, 0) * step / BENT); out[at + 15] = 0;
+        out[at + 14] = l == null ? 0 : (float) (Math.max(first - 1, 0) * step / BENT); out[at + 15] = l == null ? 0 : (float) d.blocks(m.rim(t));
         int nodes = at + 4 * HEAD;
         if (l == null) {
             dome(m, out, nodes);
             return true;
         }
         double across = Math.sqrt(Math.PI) * half;
+        double most = 0;
         for (int i = 0; i < NODES; i++) {
-            out[nodes + 4 * i] = (float) (veil(sigma[i] * across, SHEET) / across / d.scale());
+            double tau = veil(sigma[i] * across, SHEET);
+            // from the thickest place outward alone: inward of it nothing is thicker yet
+            most = Math.max(most, tau);
+            out[nodes + 4 * i] = (float) (crisp(tau, most) / across / d.scale());
             out[nodes + 4 * i + 1] = (float) m.dried(i, t);
             out[nodes + 4 * i + 2] = out[nodes + 4 * i + 3] = 0;
         }
@@ -287,6 +308,12 @@ public final class CondensationRings {
 
     /** (est.) A sheet sways up and down by so many of its half-thicknesses: seen from the side it is strokes, not a line. */
     private static final double SWAY = 1.1;
+
+    /**
+     * presentation: depth {@code tau} at the outer rim of a sheet whose thickest place is {@code most}: the rim is crisper than by the law, about by half. Droplets need the same time to
+     * grow behind any wave, and the wave of 15 kt goes a tenth of the ring's radius meanwhile; of 3 Mt a thirtieth, by this law as on the photograph of Dominic Yeso, the look we go by.
+     */
+    static double crisp(double tau, double most) { double left = most > 0 ? 1 - tau / most : 1; return most * (1 - left * left * left); }
 
     /** Depth {@code tau} as it is shown, less than {@code most}. */
     static double veil(double tau, double most) { return most * (1 - Math.exp(-tau / most)); }

@@ -210,7 +210,15 @@ class CondensationRingsTest {
             before = fire;
         }
         GlslFunction bent = GlslFunction.parse(s, "ringBent");
-        for (double n = 0; n <= 1; n += .1) assertTrue(bent.call(Map.of("broad", n, "finer", 1 - n)) >= 1, "no mist before the front");
+        for (double n = 0; n <= 1; n += .5) for (double m = 0; m <= 1; m += .5) {
+            double was = 0;
+            for (double share = .01; share < 1.205; share += .01) {
+                double b = bent.call(Map.of("broad", n, "finer", m, "share", share));
+                assertTrue(b >= 1 && share * b > was, "no mist before the front, and none folded over itself: " + b + " at " + share);
+                was = share * b;
+            }
+            assertEquals(1.115, was / 1.2, 1e-6, "the outer rim is a circle, whatever the noise");
+        }
         GlslFunction across = GlslFunction.parse(s, "ringAcross");
         for (double tau = 0; tau < 50; tau += .1) assertTrue(across.call(Map.of("tau", tau)) <= Math.min(tau, 1.3) + 1e-9, "the ball and the stem are seen through a sheet from its edge");
     }
@@ -240,7 +248,7 @@ class CondensationRingsTest {
                         for (int w = 1; w < ways; w++) {
                             double way = table[at + 6] * w / ways, u = (double) k / turns + table[at + 8], v = way * table[at + 10] + table[at + 9];
                             double n = read(red, u, v), finer = read(red, 2 * u + .37, .7 * v + table[at + 8]), broad = read(green, u, v), uneven = table[at + 12];
-                            double x = Math.min(1, way * bent.call(Map.of("broad", broad, "finer", finer)) / table[at + 6]) * (CondensationRings.NODES - 1);
+                            double x = Math.min(1, way * bent.call(Map.of("broad", broad, "finer", finer, "share", way / Math.max(1, table[at + 15]))) / table[at + 6]) * (CondensationRings.NODES - 1);
                             int i = Math.min((int) x, CondensationRings.NODES - 2), node = at + head + 4 * i;
                             double depth = table[node] + (table[node + 4] - table[node]) * (x - i), dried = table[node + 1] + (table[node + 5] - table[node + 1]) * (x - i);
                             if (depth <= 0) continue;
@@ -294,6 +302,32 @@ class CondensationRingsTest {
             }
         }
         assertTrue(inside > 1000 && cut > 5, "points seen " + inside + ", views with a smaller rectangle " + cut);
+    }
+
+    /** Whole at its thickest, nothing where there is nothing, never less than by the law and never folded: only the way between is shorter. */
+    @Test
+    void theOuterRimIsCrisp() {
+        double was = -1;
+        for (double tau = 0; tau <= .1; tau += .001) {
+            double c = CondensationRings.crisp(tau, .1);
+            assertTrue(c >= tau - 1e-12 && c <= .1 + 1e-12 && c > was, tau + ": " + c);
+            was = c;
+        }
+        assertEquals(0, CondensationRings.crisp(0, .1)); assertEquals(0, CondensationRings.crisp(0, 0)); assertEquals(.1, CondensationRings.crisp(.1, .1), 1e-12);
+    }
+
+    /** The rim goes out with the wave and never jumps from node to node. */
+    @Test
+    void theRimGoesWithTheWave() {
+        for (CondensationRings.Mist m : of(15, 500, 0, CLEAR).mists) {
+            double was = 0;
+            for (double t = 1.5; t < 9; t += .01) {
+                double rim = m.rim(t);
+                // where the wave first meets a sheet over the burst it runs out along it at any speed
+                assertTrue(rim >= was && (was < Math.max(100, Math.abs(m.height - 500)) || rim - was < 20), "from " + was + " to " + rim + " m at " + t);
+                was = rim;
+            }
+        }
     }
 
     private static double read(float[] noise, double u, double v) {

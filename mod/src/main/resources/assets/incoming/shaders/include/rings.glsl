@@ -4,7 +4,7 @@
 //   0: middle of it from the eye (the axis of a sheet, blown along by the wind); 1 a sheet, 2 a dome, 0 nothing
 //   1: half-thickness of a sheet; how far it sways up and down; reach of its nodes; its detonation's column in RingBall
 //   2: place in the noise; size of the noise outward, 1/block; ground from the eye
-//   3: how far a sheet has grown uneven round its circle, 0 to 1; how far from its middle there is mist now, and from where on, blocks
+//   3: how far a sheet has grown uneven round its circle, 0 to 1; how far from its middle there is mist now, and from where on, blocks; the outer rim of a sheet by the wave, blocks
 // and from RINGS_HEAD on its nodes from the axis to the reach: a sheet's extinction, 1/block, and how much of its mist has dried; a dome's depth along
 // half a ray by the ray's nearest way to the middle, and where along that half the mist lies, in shares of the reach.
 const int RINGS_HEAD = 4;
@@ -22,6 +22,9 @@ const int RINGS_BALL = 9;
 const int RINGS_LIGHT = 13;
 const int RINGS_NUKE_AT = 17;
 const int RINGS_NUKE_LOOK = 21;
+const int RINGS_VIEW = 25;
+const int RINGS_FORWARD = 29;
+const int RINGS_MATTER = 30;
 // a sheet is followed this many half-thicknesses up and down
 const float RINGS_WIDE = 2.4;
 
@@ -48,9 +51,10 @@ vec2 ringNoise(vec2 p, vec4 own) {
     return vec2(atan(p.y, p.x + 1e-4) / 6.2831853 + own.x, length(p) * own.z + own.y);
 }
 
-// (est.) How much farther out by its mist a place lies than by its way from the axis, by the broad noise and the finer: never nearer, or mist would stand before the front
-float ringBent(float broad, float finer) {
-    return 1.0 + 0.11 * broad + 0.12 * finer;
+// (est.) How much farther out by its mist a place lies than by its way from the axis, by the broad noise and the finer: never nearer, or mist would stand before the front.
+// Toward the outer rim, share 1 of the wave's radius, by the mean of the noise all round: that rim the wave has drawn, a clean circle on the photograph of Dominic Yeso; the inner one is uneven
+float ringBent(float broad, float finer, float share) {
+    return 1.0 + mix(0.11 * broad + 0.12 * finer, 0.115, smoothstep(0.55, 0.9, share));
 }
 
 // Light l of the mist held under cap, what the picture shows of the fire beside it

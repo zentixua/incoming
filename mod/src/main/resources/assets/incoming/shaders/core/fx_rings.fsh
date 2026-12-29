@@ -17,18 +17,19 @@ uniform sampler2D Sampler2;
 // the frame's balls, light and transmittance (NukePass)
 uniform sampler2D Sampler3;
 uniform sampler2D FxGlass;
-uniform float FxSee;
 uniform sampler3D MatterFront;
 uniform sampler2D MatterSeen;
 uniform sampler2D MatterOthers;
-uniform float MatterFrontOn;
-uniform mat4 InvViewProj;
-uniform vec3 PallForward;
 
 out vec4 fragColor;
 
 vec4 ringFrame(int i) {
     return texelFetch(Sampler0, ivec2(i, 0), 0);
+}
+
+// share of the engine's picture that is shown, 0: the frame has no matter
+float ringMatter() {
+    return ringFrame(RINGS_MATTER).x;
 }
 
 vec2 ringNode(int row, float share) {
@@ -78,10 +79,11 @@ vec4 ringLaid(vec4 seen, inout vec3 glow, vec4 nuke, int ball, vec3 dir, float t
     vec4 matter = vec4(0.0, 0.0, 0.0, 1.0);
     vec3 skyLight = ringFrame(RINGS_SKY_LIGHT).rgb;
     open *= nuke.a;
-    if (MatterFrontOn > 0.0) {
+    float shown = ringMatter();
+    if (shown > 0.0) {
         vec4 front = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, vec4(nuke.rgb, 0.0), uv, t, min(end, 15600.0));
-        open *= mix(1.0, clamp(texelFetch(MatterSeen, ivec2(uv * vec2(textureSize(MatterSeen, 0))), 0).a / max(front.a, 1e-3), 0.0, 1.0), MatterFrontOn);
-        matter = vec4(front.rgb * MatterFrontOn, mix(1.0, front.a, MatterFrontOn));
+        open *= mix(1.0, clamp(texelFetch(MatterSeen, ivec2(uv * vec2(textureSize(MatterSeen, 0))), 0).a / max(front.a, 1e-3), 0.0, 1.0), shown);
+        matter = vec4(front.rgb * shown, mix(1.0, front.a, shown));
     }
     // Mist scatters all it takes: of a sky as bright on every side as behind it it gives back what it took. So before the open sky it takes nothing away, whoever painted that
     // sky (the flash, a shader pack), and the sun and the ball come on top; what it hides of a cloud or the land it covers with the sky's own light
@@ -102,9 +104,10 @@ vec4 ringLaid(vec4 seen, inout vec3 glow, vec4 nuke, int ball, vec3 dir, float t
 void main() {
     ivec2 size = textureSize(Sampler1, 0), full = ivec2(gl_FragCoord.xy);
     vec2 uv = (vec2(full) + 0.5) / vec2(size), ndc = uv * 2.0 - 1.0;
-    vec4 point = InvViewProj * vec4(ndc, 1.0, 1.0), next = InvViewProj * vec4(ndc + vec2(0.0, 2.0 / float(size.y)), 1.0, 1.0);
+    mat4 back = mat4(ringFrame(RINGS_VIEW), ringFrame(RINGS_VIEW + 1), ringFrame(RINGS_VIEW + 2), ringFrame(RINGS_VIEW + 3));
+    vec4 point = back * vec4(ndc, 1.0, 1.0), next = back * vec4(ndc + vec2(0.0, 2.0 / float(size.y)), 1.0, 1.0);
     vec3 dir = normalize(point.xyz / point.w);
-    float pixel = length(normalize(next.xyz / next.w) - dir), across = max(dot(dir, PallForward), 1e-3);
+    float pixel = length(normalize(next.xyz / next.w) - dir), across = max(dot(dir, ringFrame(RINGS_FORWARD).xyz), 1e-3);
     vec2 depth = texelFetch(Sampler1, full, 0).rg;
     float world = pallScene(depth.r), end = world / across, pane = 0.0;
     vec4 seen = vec4(0.0, 0.0, 0.0, 1.0);
@@ -112,7 +115,7 @@ void main() {
         fragColor = seen;
         return;
     }
-    if (FxSee > 0.5 && seeBehind(world, pallScene(depth.g))) pane = pallScene(depth.g) / across;
+    if (ringFrame(RINGS_MATTER).y > 0.5 && seeBehind(world, pallScene(depth.g))) pane = pallScene(depth.g) / across;
     // the sky there, with the flash's amber dome (fx_nuke: flashAmber)
     float toward = max(dot(dir, ringFrame(RINGS_AMBER).xyz), 0.0);
     vec3 behind = pallLinear3(pallAirLightOf(dir, ringFrame(RINGS_AIR_SKY).rgb, ringFrame(RINGS_AIR_FOG)) + vec3(1.0, 0.55, 0.22) * (ringFrame(RINGS_FLASH).z * (0.2 + 0.5 * toward * toward * toward)));
@@ -128,8 +131,8 @@ void main() {
     for (int row = 1; row <= rows; row++) {
         vec4 at = texelFetch(Sampler0, ivec2(0, row), 0);
         vec4 body = texelFetch(Sampler0, ivec2(1, row), 0), own = texelFetch(Sampler0, ivec2(2, row), 0);
-        // how uneven it is, how far from its middle there is mist now, and from where on
-        vec3 now = texelFetch(Sampler0, ivec2(3, row), 0).rgb;
+        // how uneven it is, how far from its middle there is mist now, and from where on, and its outer rim by the wave
+        vec4 now = texelFetch(Sampler0, ivec2(3, row), 0);
         float uneven = now.x;
         // depth and place of the mist beyond the axis of the burst and on this side of it
         vec2 tau = vec2(0.0), place = vec2(1.0);
@@ -168,11 +171,12 @@ void main() {
                 for (int k = 0; k < RINGS_STEPS; k++) {
                     float t = s0 + (float(k) + 0.5) * stride;
                     vec2 p = dir.xz * t - at.xz;
+                    float away = length(p);
                     vec2 spot = ringNoise(p, own);
                     vec2 n = textureLod(Sampler2, spot, lod).rg;
                     float finer = textureLod(Sampler2, vec2(2.0 * spot.x + 0.37, 0.7 * spot.y + own.x), lod).r, patchy = ringPatch(n.r, finer);
                     // the sheet's moisture is uneven, so its rim and its hollow are no circles
-                    vec2 node = ringNode(row, length(p) * ringBent(n.g, finer) / body.z);
+                    vec2 node = ringNode(row, away * ringBent(n.g, finer, away / max(now.w, 1.0)) / body.z);
                     if (node.r <= 0.0) continue;
                     float y = (dir.y * t - at.y - (n.g * 2.0 - 1.0) * body.y) / body.x;
                     float mist = node.r * exp(-y * y) * ringMelt(patchy, node.g, uneven) * ringDense(patchy, uneven) * (0.85 + 0.3 * n.g) * stride;
