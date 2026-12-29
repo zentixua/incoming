@@ -69,4 +69,22 @@ class WaveFallsTest {
         assertFalse(RuinsAhead.houses(new LevelChunkSection[] {other}, new LevelChunkSection[] {ruin}), "a heap a block higher is no house");
         assertFalse(RuinsAhead.houses(new LevelChunkSection[] {ruin}, new LevelChunkSection[] {ruin}));
     }
+
+    /** A copy from the disk begins below what changes: the ground under it is neither a house nor taken away. */
+    @Test
+    void groundUnderACopyStays() {
+        LevelChunkSection deep = section(1), top = section(1), ruin = section(1);
+        for (int i = 0; i < 4096; i++) {
+            top.setBlockState(i & 15, i >> 8, i >> 4 & 15, (i >> 8 < 4 ? Blocks.STONE : (i & 15) == 0 ? Blocks.BRICKS : Blocks.AIR).defaultBlockState());
+            ruin.setBlockState(i & 15, i >> 8, i >> 4 & 15, (i >> 8 < 4 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        }
+        var copy = List.of(new ua.zentix.incoming.compat.LodSections.Section(-3, ruin, null, null));
+        LevelChunkSection[] house = {deep, top, section(1)};
+        LevelChunkSection[] left = RuinsAhead.left(house, -4, copy);
+        assertEquals(deep, left[0]);
+        assertEquals(ruin, left[1]);
+        assertEquals(null, left[2]);
+        assertTrue(RuinsAhead.houses(new LevelChunkSection[] {deep, top}, RuinsAhead.left(new LevelChunkSection[] {deep, top}, -4, copy)));
+        assertFalse(RuinsAhead.houses(new LevelChunkSection[] {deep, ruin}, RuinsAhead.left(new LevelChunkSection[] {deep, ruin}, -4, copy)), "stone deep down is no house");
+    }
 }

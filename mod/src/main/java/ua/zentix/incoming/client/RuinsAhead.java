@@ -958,13 +958,14 @@ public final class RuinsAhead {
         Twin t = twin(at.x, at.z);
         // another strike's ruins came after these, or the server has said that the houses stay
         if (builder == null || t != null && (t.strike != strike || t.kept)) return false;
-        LevelChunkSection[] ruin = new LevelChunkSection[live.getSectionsCount()];
-        if (t != null) for (int i = 0; i < ruin.length; i++) ruin[i] = t.chunk.getSection(i);
-        else for (LodSections.Section s : sections) if (s.y() >= live.getMinSection() && s.y() < live.getMaxSection()) ruin[s.y() - live.getMinSection()] = s.blocks();
+        LevelChunkSection[] ruin = t != null ? t.chunk.getSections() : left(live.getSections(), live.getMinSection(), sections);
         if (!houses(live.getSections(), ruin)) return false;
-        if (t == null) put(level, new Got(packet, sections, System.nanoTime()));
-        t = of(at.x, at.z, strike);
-        if (t == null) return false;
+        if (t == null) {
+            put(level, new Got(packet, sections, System.nanoTime()));
+            t = of(at.x, at.z, strike);
+            if (t == null) return false;
+            for (int i = 0; i < ruin.length && ruin[i] == live.getSection(i); i++) t.chunk.getSections()[i] = WaveFalls.ruined(ruin[i], ruin[i].getBiomes());
+        }
         t.arrived = false;
         for (int i = 0; i < t.sections.length; i++) {
             LevelChunkSection then = t.chunk.getSection(i);
@@ -978,6 +979,20 @@ public final class RuinsAhead {
 
     /** Fewer blocks than this that the ruins lack are no house (est.): the chunk came with its ruins, a little other than foreseen. */
     private static final int HOUSE = 100;
+
+    /** A chunk as the far picture's copy leaves it: one from the disk begins a little below what changes, and under that all stands as it is. Null: only air. */
+    static @Nullable LevelChunkSection[] left(LevelChunkSection[] live, int lowest, List<LodSections.Section> copy) {
+        LevelChunkSection[] out = new LevelChunkSection[live.length];
+        int from = live.length;
+        for (LodSections.Section s : copy) {
+            int i = s.y() - lowest;
+            if (i < 0 || i >= out.length) continue;
+            out[i] = s.blocks();
+            from = Math.min(from, i);
+        }
+        System.arraycopy(live, 0, out, 0, from);
+        return out;
+    }
 
     /** {@code ruin}: null, only air. */
     static boolean houses(LevelChunkSection[] live, @Nullable LevelChunkSection[] ruin) {
