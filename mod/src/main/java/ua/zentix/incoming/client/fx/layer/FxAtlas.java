@@ -10,6 +10,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.scene.view.NoZeros;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -331,15 +332,31 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return id;
     }
 
-    /** Background thread: images into slots with their own mip levels, premultiplied alpha. */
-    @Override
-    protected NativeImage[] prepare(ResourceManager resources, ProfilerFiller profiler) {
+    /** The sheet and its copies, as the images are. */
+    static int[][] sheets(ResourceManager resources) {
         int[][] sheets = new int[MIPS + 1][];
         for (int l = 0; l <= MIPS; l++) sheets[l] = new int[(WIDTH >> l) * (HEIGHT >> l)];
         for (Slot s : SLOTS) place(resources, s, sheets);
+        return sheets;
+    }
+
+    /** What the card gets has no block of zeros, in any copy ({@link NoZeros}: NVIDIA 595.84). */
+    static void noZeros(int[][] sheets) {
+        for (int l = 0; l <= MIPS; l++) {
+            int[] sheet = sheets[l];
+            int w = WIDTH >> l;
+            NoZeros.speck(w, HEIGHT >> l, (x, y) -> sheet[y * w + x], (x, y, c) -> sheet[y * w + x] = c);
+        }
+    }
+
+    /** Background thread: images into slots with their own mip levels, premultiplied alpha. */
+    @Override
+    protected NativeImage[] prepare(ResourceManager resources, ProfilerFiller profiler) {
+        int[][] sheets = sheets(resources);
         fireball = read(resources, FIREBALL_LIGHT, FxAtlas::parseFire, Fireball.FALLBACK);
         flame = read(resources, FLAME_DATA, FxAtlas::parseFlame, Flame.FALLBACK);
         emission = emissionTable(sheets[0]);
+        noZeros(sheets);
         NativeImage[] levels = new NativeImage[MIPS + 1];
         for (int l = 0; l <= MIPS; l++) levels[l] = image(sheets[l], WIDTH >> l, HEIGHT >> l);
         return levels;
