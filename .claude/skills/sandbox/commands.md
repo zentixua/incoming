@@ -71,7 +71,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   that opens, a pit dug under standing dust. Coordinates from the point, y 0 the first block above ground, within ±64,
   at most 4096 blocks; `later off` disarms and restores what it replaced.
 - `film <name> <fps> <from s> <to s>`: the next effect as `fx/out/<name>/clip.mp4`, each frame at its exact second (`FrameClock`): client and server go frame by
-  frame, sky clouds start the same. `walk <m/s> [from s] [until s]`: the camera goes straight ahead. Start with `--exact`, or a compositor shrinks the window.
+  frame, sky clouds start the same. `walk <m/s> [from s] [until s] [aside]`: the camera goes straight ahead, or to its right; `bob walk` with it: the view sways as a player's does,
+  `bob <phase>`: held at a phase of the step (with `server tick freeze`: what of ours shifts with it), `bob off`. Start with `--exact`, or a compositor shrinks the window.
 - `rejoin seek|join <s>`: the effect as a replay seek or a player joining at that second sees it.
 - The hard smoke scenes in one run, each frame at the same second for every branch: `tools/matter_scenes/` (README).
 - `arrival [count] [flash]`: a client-only 30-second terminal sequence (1–128 heads), warning and authoritative

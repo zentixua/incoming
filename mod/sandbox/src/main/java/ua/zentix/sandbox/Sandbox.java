@@ -350,6 +350,10 @@ public final class Sandbox {
     private int sizing = -1;
     /** Camera walk ({@code walk}): speed, m/s, seconds from and until, where it began. */
     private double walk, walkFrom, walkUntil;
+    private boolean walkAside;
+    /** {@code bob}: the sway of a walking player's view, at the step's phase or, NaN, by the way walked. */
+    private boolean bobs;
+    private double bobPhase;
     @Nullable
     private Vec3 walkAt;
     private static final java.lang.reflect.Field LAST_MS;
@@ -695,10 +699,19 @@ public final class Sandbox {
                 turnYaw = Float.NaN;
                 finish("ok");
             }
+            case "bob" -> {
+                String how = c.args().getFirst();
+                bobs = !how.equals("off");
+                bobPhase = how.equals("walk") || !bobs ? Double.NaN : c.number(0);
+                Minecraft.getInstance().options.bobView().set(true);
+                finish("ok");
+            }
             case "walk" -> {
+                walkAside = c.args().getLast().equals("aside");
+                int given = c.args().size() - (walkAside ? 1 : 0);
                 walk = c.number(0);
-                walkFrom = c.number(1, 0);
-                walkUntil = c.number(2, Double.POSITIVE_INFINITY);
+                walkFrom = given > 1 ? c.number(1) : 0;
+                walkUntil = given > 2 ? c.number(2) : Double.POSITIVE_INFINITY;
                 walkAt = null;
                 finish("ok");
             }
@@ -1202,7 +1215,13 @@ public final class Sandbox {
             if (walkAt == null) walkAt = mc.player.position();
             double t = (tick - effectTick + e.getPartialTick().getGameTimeDeltaPartialTick(true)) / 20.0;
             double yaw = Math.toRadians(mc.player.getYRot()), way = walk * Math.max(0, Math.min(t, walkUntil) - walkFrom);
-            stand(mc.player, walkAt.add(-Math.sin(yaw) * way, 0, Math.cos(yaw) * way));
+            stand(mc.player, walkAside ? walkAt.add(-Math.cos(yaw) * way, 0, -Math.sin(yaw) * way) : walkAt.add(-Math.sin(yaw) * way, 0, Math.cos(yaw) * way));
+        }
+        if (bobs && mc.player != null) {
+            // as the game counts it: .6 of a step a metre, the sway full from 2 m/s
+            var p = mc.player;
+            p.walkDist = p.walkDistO = (float) (!Double.isNaN(bobPhase) ? bobPhase : walkAt == null ? 0 : p.position().distanceTo(walkAt) * .6);
+            p.bob = p.oBob = Double.isNaN(bobPhase) && walk == 0 ? 0 : .1f;
         }
         if (turn != 0 && effectTick != NONE && mc.player != null) {
             if (Float.isNaN(turnYaw)) turnYaw = mc.player.getYRot();

@@ -228,13 +228,27 @@ public final class Blast {
         return (HashCommon.mix(Room.key(x, y, z)) >>> 40) / (double) (1 << 24) < SCATTERED;
     }
 
+    /** How near the ground a charge lies on it, m. */
+    public static final double LIES = .3;
+
+    /** Size of the crater of a charge {@code high} m over the ground in that of one that lies on it. */
+    public static double digs(double kg, double high) {
+        return high <= LIES ? 1 : Math.max(0, 1 - high / (OVER * Math.cbrt(kg)));
+    }
+
+    /** The same of what it throws out. */
+    public static double dug(double kg, double high) {
+        double size = digs(kg, high);
+        return size * size * size;
+    }
+
     /** A charge that hangs over bare ground digs too, the less the higher. Walls and floors take only what the wave gives them. */
     private void dig(Cells cells, double x, double y, double z, double kg, double crater) {
         double high = OVER * Math.cbrt(kg);
         for (int by = Charge.floor(y); y - by - 1 < high; by--) {
             Stuff s = cells.at(Charge.floor(x), by, Charge.floor(z));
             if (!s.solid() && !water(s)) continue;
-            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * Math.min(1, 1 - (y - by - 1) / high), contact);
+            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * digs(kg, y - by - 1), contact);
             return;
         }
     }

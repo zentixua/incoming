@@ -70,6 +70,8 @@ public final class MatterGame {
     public static void share() {
         ua.zentix.scene.view.FxViews.keep(ua.zentix.incoming.client.fx.layer.LayerView::new);
         BlastClient.fires(MatterGame::ordinary);
+        // trails too thin for the engine
+        Scene.cleared(() -> { ua.zentix.incoming.client.fx.smoke.ThinSmoke.reset(); ua.zentix.incoming.client.far.FarFlightView.clearTrails(); });
         Scene.host(new Scene.Host() {
             @Override public Matter matter() { return MATTER; }
             @Override public double now() { return OURS.now(0); }

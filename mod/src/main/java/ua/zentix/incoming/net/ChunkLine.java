@@ -82,6 +82,25 @@ public final class ChunkLine {
         return !open && room;
     }
 
+    /** Whether the player's line takes more; without one, always. By what has gone through it: this tick's own packets are not asked for, they are few ({@link #carry}). */
+    public static boolean free(ServerPlayer p) {
+        ChunkLine line = of(p);
+        return line == null || line.takes();
+    }
+
+    /** As {@link #free()}, but while a tick's chunks are still being counted too. */
+    boolean takes() {
+        return room;
+    }
+
+    /** One packet of a chunk over the line, counted with the whole ones. */
+    public static void carry(ServerPlayer p, net.minecraft.network.protocol.common.custom.CustomPacketPayload packet) {
+        ChunkLine line = of(p);
+        if (line != null) line.begin();
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, packet);
+        if (line != null) line.end(p);
+    }
+
     /** Before the first chunk of a tick. Server thread, as {@link #end}: the chunks' own writes come to the event loop between the two. */
     public void begin() {
         open = true;

@@ -14,10 +14,22 @@ paths:
   what the client gets later, block for block: `RuinPlan.foresee` takes the chunk by the same rule as the ruins themselves (`current`: lamps out, flash, fire),
   and lamps are put out where the strike's blackout reaches (`AheadChunksGameTests`). A sudden burst sends only what the ruin workers planned before the
   wave: near the burst that is little, far from it most.
-  The copy has biomes of its own (`RuinPlan.copyWhole`): the world's container locks against a second thread and stops the game.
+  A player who moves on leaves chunks that stay in memory at a lower level: their far picture is copied from there (`FarAhead.standing`), and they are sent once more (`AheadRest.left`). The copy has biomes of its own (`RuinPlan.copyWhole`): the world's container locks against a second thread and stops the game.
 - **Client** (`client/RuinsAhead`, with Sodium `client/sodium/SectionsAhead` and `mixin/sodium`). A chunk as the wave will leave it is a `Twin`; Sodium's own task builds its sections from copies of the twin, the results
   are held, and `submitSectionTask` hands one over when the real section came with the same blocks. One way for a flight and a sudden burst,
   only the time differs. Off: `-Dincoming.ahead.off=true`. One log line a strike: built, shown, came as foreseen, different. Pitfalls:
+  - **Two pictures** where `WaveFalls` cuts pieces: `Bare` between the blow and the front, the twin itself after it. A section in which nothing is new, nor beside it (`Twin.split`), has one
+    for both. The bare one is made in the background from the chunk as it stands, and again when the flash has changed that.
+  - **Only the ruins are "arrived"** (`RuinsAhead.ruins`): blocks as foreseen, or any whole chunk once its wave is due. The flash sends chunks whole too, a second before the wave; taken for
+    the ruins, they ended the building ahead.
+  - **Late news.** The server goes on with a chunk until its wave is there (flash, lamps of the blackout) and may hold a whole one back, so houses can arrive after the client's blow. `RuinsAhead.late`
+    and `backAgain` take them out before anything is compared or drawn; else they stood again among their own rubble. The ruins themselves may be owed for many seconds over a slow line (`ChunkLine`), or never come (a claim): no time tells,
+    so the client asks (`C2S.ChunksAsked`) and shows the houses only when the server has nothing more on its way for that chunk (`ChunkDelivery.standing`, `S2C.ChunksStand`). Lab: `falls late` forces the order, `slow` holds the ruins
+    back 12 s on top, `forget` starts the renderer anew in the middle; `falls claim`, `falls late watch`, `falls walls`: houses on a claim stand again. What the client took out by itself is asked for too (`lost`) and
+    comes whole. Known gap: on a claim the pieces fly at the blow all the same, and the houses are back some 3 s later. What is sent ahead follows each player's own line (`ChunkLine.carry`, `FarAhead.Missed`).
+  - The colours a chunk gets with its ruins are the twin's. With those it had before the flash every section with grass or leaves was "repainted", and nothing built ahead was shown there.
+  - Charred faces are part of a section's mesh: with the flash's marks what they touch is built again (`marked`). The clean one stays in the store till then: a house that stands on for want of a
+    picture is worse than a clean wall. Of two builds the one begun later wins (`Source.order`).
   - A twin or a neighbour that comes later puts out of date what was built with the older one (`Twin.version`, `Source.current`).
   - A mark is put off only when what changed is the ruins as foreseen, and Sodium's copy of that section is dropped all the same (`incoming$stale`), or a
     neighbour is built from it. `SETTLE` later a shown section is compared with the world (`differs`: blocks at its sides, light, biomes) and drawn

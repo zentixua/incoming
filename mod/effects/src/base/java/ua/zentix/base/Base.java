@@ -9,6 +9,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import ua.zentix.base.api.WorldClock;
+import ua.zentix.base.inside.Cleared;
 import ua.zentix.base.inside.Events;
 import ua.zentix.base.inside.Facts;
 import ua.zentix.base.inside.Grains;
@@ -33,6 +34,7 @@ public final class Base {
         Events.register(bus);
         SeaLevels.register(bus);
         Hush.register();
+        Cleared.register(bus);
         Grains.register(bus);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorldClock::onServerTick);
         NeoForge.EVENT_BUS.addListener(WorldClock::onServerTickPre);
