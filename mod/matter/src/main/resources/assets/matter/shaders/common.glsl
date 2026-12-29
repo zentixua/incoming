@@ -9,7 +9,7 @@ struct Brick {
     int kids, grain;  // number of children; sixteenths of the way from its own look to the parent's (Brick.grain)
     int child[8];
     int nb[27];     // neighbours of the same level, -1 where none
-    int pad;
+    int thin;       // how fast its matter passes into the world's haze (Leaving.pace)
 };
 layout(std430, binding = 0) readonly buffer Bricks { Brick br[]; };
 layout(std430, binding = 1) readonly buffer Lists { int list[]; };

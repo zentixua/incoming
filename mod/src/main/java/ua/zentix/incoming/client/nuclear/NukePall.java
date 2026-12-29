@@ -382,8 +382,8 @@ public final class NukePall {
         }
         // the eye's veil only while it can show: its peak (at the ball's disc) above VEIL_FLOOR of white, else the composite
         // skips its per-pixel term (+0.24 ms at 1080p while it runs, RTX 4060 under the shader pack)
-        boolean veil = f.ballsLit && veilPeak(f) >= VEIL_FLOOR;
-        f.flash.set((float) NukeLight.daylight(), veil ? (float) NukeLight.day() : 0, amber, 0);
+        boolean veil = f.ballsLit && NukeLight.reached() > 0 && veilPeak(f) >= VEIL_FLOOR;
+        f.flash.set((float) NukeLight.daylight(), veil ? (float) (NukeLight.day() * NukeLight.reached()) : 0, amber, 0);
         f.amber.set((float) toward.x, (float) toward.y, (float) toward.z);
     }
 

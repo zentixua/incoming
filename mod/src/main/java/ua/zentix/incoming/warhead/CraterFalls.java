@@ -16,6 +16,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.WorldRules;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.ArrayList;
@@ -131,7 +134,9 @@ public final class CraterFalls {
             return false;
         }
         BlockPos rest = restingPlace(level, falling, from);
-        if (rest == null || !level.setBlock(rest, Block.updateFromNeighbourShapes(falling.getBlockState(), level, rest), Block.UPDATE_ALL)) {
+        // the game's own log of its start is heard, of a landing put straight into the world it is not
+        if (rest == null || !BlockWriter.logged(level, rest, () -> Cause.of(Warheads.ORIGIN, null, EntityType.FALLING_BLOCK, WorldRules.ALL),
+                () -> level.setBlock(rest, Block.updateFromNeighbourShapes(falling.getBlockState(), level, rest), Block.UPDATE_ALL))) {
             admit(falling, in);
             return false;
         }

@@ -33,6 +33,8 @@
     "sodium.FlashUploadMixin",
     "sodium.RenderSectionManagerMixin",
     "voxy.AsyncNodeManagerMixin",
+    "voxy.VoxyClientInstanceMixin",
+    "voxy.WorldUpdaterMixin",
     "xaero.BlockTextureColorLockMixin"
   ]
 }

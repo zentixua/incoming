@@ -38,7 +38,7 @@ AGENTS.md. Create, Sable, Aeronautics and spark are in `runClient` and `runServe
 three; anything else by name or Modrinth `project:version`: `INCOMING_BESIDE=sodium,iris`, in the sandbox `--beside`.
 
 ## Speed
-On the laptop's card, balanced power, without the debugger, the same scene before and after:
+On one card, rented or the laptop's (balanced power), without the debugger, the same scene before and after:
 ```sh
 tools/dev_client.sh start city --sodium                  # or --photon, --voxy
 tools/dev_client.sh probe '<strike>' --profile           # FPS, longest frame and tick by second; what the threads did in long frames
@@ -50,7 +50,7 @@ tools/dev_client.sh cmd 'spark profiler cancel' 'spark profiler start --timeout 
 
 ## Checks with a start of their own
 `tools/client_scenario.sh`: `guide` (pictures of the player guide), `firstuse`, `firstuse-ru` (a new player's screens), `leak` (memory
-after leaving a world), `replay` (Flashback), `viewfx`, `matter-blocks`, `commands` (steps from `INCOMING_COMMANDS`: `CommandPlan`).
+after leaving a world), `replay` (Flashback), `far-land` (Voxy's far land in a replay: `tools/prod_client.py far-land`), `viewfx`, `matter-blocks`, `commands` (steps from `INCOMING_COMMANDS`: `CommandPlan`).
 `tools/mp_scenario.sh`: a server and two clients. `tools/prod_client.py`: a copy of a player's pack, only to repeat a fault reported from it
 or to film (`rigs.md`).
 
@@ -62,8 +62,8 @@ or to film (`rigs.md`).
 - **Cloud.** `export INCOMING_SOFT_HEAP=2g INCOMING_SOFT_UNIT=1 INCOMING_SOFT_RESERVE_MB=1500 INCOMING_SANDBOX_START=900 INCOMING_MATTER_BRICKS=192`
   (the last: coarser, cheaper smoke), one client at a time, drawn by the CPU: right for behaviour and rough tries of a look, never for FPS. A look is
   proven with players' smoke (`INCOMING_MATTER_BRICKS=448`). A sandbox `shot`
-  with `--wav 0` unless the sound is judged: a frame of a blast takes half a minute, its sound several more. Voxy needs OpenGL 4.6: laptop
-  only. `--photon` starts, but Photon's own picture does not draw (a shader over the CPU's memory limit): judge it on the laptop.
+  with `--wav 0` unless the sound is judged: a frame of a blast takes half a minute, its sound several more. Voxy asks for OpenGL 4.6: the laptop;
+  in a launcher's folder it also drew on the CPU, seconds a frame, with `MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460`. `--photon` starts, but Photon's own picture does not draw (a shader over the CPU's memory limit): judge it on the laptop.
 - Nuclear takes in the sandbox: `INCOMING_SOFT_HEAP=4g`, a restart between them.
 
 Pitfalls: `.claude/rules/client-scenario.md`.

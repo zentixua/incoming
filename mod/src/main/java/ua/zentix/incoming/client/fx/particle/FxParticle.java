@@ -136,7 +136,7 @@ public final class FxParticle {
         // the loop's last frame does not lead into its first (a cut, not a step)
         variant = random.nextInt(kind == Fx.Kind.FIRE ? flameStarts(life) : 8);
         // baked fire frames keep their top up (flames rise, the fireball's soot climbs): no roll
-        boolean upright = kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL;
+        boolean upright = kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL || kind == Fx.Kind.VEIL;
         roll = oRoll = upright ? 0 : random.nextFloat() * Mth.TWO_PI;
         spin = upright ? 0 : s.spin * (random.nextFloat() - 0.5f) * 2;
         onGround = stopped = dead = false;
@@ -409,6 +409,9 @@ public final class FxParticle {
                 out.billboard((float) px, (float) py, (float) pz, (float) d, quadSize, quadSize * edge * (paper ? 0.7f : 1), turn, sprite, r, g, b, cover,
                         0, 1, light, fog);
             }
+            // drawn out along its fall
+            case VEIL -> out.billboard((float) px, (float) py, (float) pz, (float) d, quadSize * 0.7f, quadSize * 1.3f, 0, sprite, r, g, b, cover,
+                    quadSize * FxQuads.SOFT, 1, light, fog);
             case RING -> ring(out, sprite, (float) px, (float) py, (float) pz, (float) d, r, g, b, cover, light, fog);
             default -> {
                 // fireball is a volume: quad at the front half, as at distance (FarSprites.BALL_FRONT)
@@ -459,6 +462,7 @@ public final class FxParticle {
             case FIRE -> FxAtlas.flame(flameFrame(partial));
             case SPARK, DROP -> FxAtlas.spark();
             case FLASH -> FxAtlas.flash();
+            case VEIL -> FxAtlas.veil();
             case RING -> FxAtlas.ring();
             case FIREBALL -> FxAtlas.fireballAt(ballFrame(partial), (variant & 1) == 1);
             case FLAKE -> paper ? FxAtlas.paper() : FxAtlas.flake();

@@ -171,7 +171,7 @@ public final class OpenAir {
         for (int sx = sx0; sx < sx0 + SX; sx++)
             for (int sy = sy0; sy < sy0 + SY; sy++)
                 for (int sz = sz0; sz < sz0 + SX; sz++) KEYS[i++] = SectionPos.asLong(sx, sy, sz);
-        if (nothingHeld(KEYS, STORED)) blank();
+        if (nothingHeld(KEYS, STORED)) blank(level);
         int held = 0, renewed = 0;
         for (int k = 0; k < SECTIONS && !copies; k++) {
             long key = KEYS[k];
@@ -297,7 +297,7 @@ public final class OpenAir {
     }
 
     /** The whole window outdoor air, each section waiting to be read; the card fills it at once, where it can, instead of section by section. */
-    private static void blank() {
+    private static void blank(ClientLevel level) {
         if (org.lwjgl.opengl.GL.getCapabilities().glClearTexImage == 0) return;
         ByteBuffer air = section.clear().put((byte) 255).put((byte) 0).put((byte) 255).put((byte) 0).flip();
         org.lwjgl.opengl.ARBClearTexture.glClearTexImage(texture, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, air);
@@ -310,6 +310,35 @@ public final class OpenAir {
         Arrays.fill(LIT, 0);
         lit = 0;
         for (long key : KEYS) STORED[slot(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key))] = ~key;
+        ByteBuffer shut = section.clear().putInt(0).flip();
+        for (long key : KEYS) {
+            int sx = SectionPos.x(key), sy = SectionPos.y(key), sz = SectionPos.z(key);
+            if (!under(level, sx, sy, sz)) continue;
+            int tx = Math.floorMod(sx, SX) * 16, ty = Math.floorMod(sy, SY) * 16, tz = Math.floorMod(sz, SX) * 16;
+            org.lwjgl.opengl.ARBClearTexture.glClearTexSubImage(texture, 0, tx, ty, tz, 16, 16, 16, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, shut);
+            for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) {
+                int from = TEXEL * (((tz + z) * SIZE_Y + ty + y) * SIZE_XZ + tx);
+                Arrays.fill(mirror, from, from + TEXEL * 16, (byte) 0);
+            }
+        }
+    }
+
+    /**
+     * Whether a section not read yet lies wholly under the land: shut, not outdoors, until it is read. A flash asks for the window first and it takes some thirty
+     * frames; meanwhile the ball lit the rock of a mine. The few whose cave is open to the sky are dark for as long.
+     */
+    private static boolean under(ClientLevel level, int sx, int sy, int sz) {
+        net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(sx, sz);
+        if (chunk == null) return false;
+        int lowest = Integer.MAX_VALUE;
+        for (int i = 0; i < 9; i++)
+            lowest = Math.min(lowest, chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, i % 3 * 7, i / 3 * 7));
+        return under(lowest, sy);
+    }
+
+    /** Whether section {@code sy} ends under land whose lowest top block is at {@code lowest}. */
+    static boolean under(int lowest, int sy) {
+        return sy * 16 + 15 < lowest;
     }
 
     /** Section (sx, sy, sz) into window slot {@code slot}: from the light engine, or outdoor air while it waits ({@code placeholder}). */

@@ -693,10 +693,94 @@
       }
     ]
   },
-  "nuke.shudder": {
+  "nuke.tremble_low": {
     "sounds": [
       {
-        "name": "incoming:nuke_shudder",
+        "name": "incoming:nuke_tremble_low",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.tremble": {
+    "sounds": [
+      {
+        "name": "incoming:nuke_tremble_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_tremble_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.push": {
+    "sounds": [
+      {
+        "name": "incoming:nuke_push",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.push_over": {
+    "sounds": [
+      {
+        "name": "incoming:nuke_push_over",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.rattle": {
+    "sounds": [
+      {
+        "name": "incoming:nuke_rattle_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_rattle_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.crumbs": {
+    "sounds": [
+      {
+        "name": "incoming:nuke_crumbs_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_crumbs_2",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_crumbs_3",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_crumbs_4",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_crumbs_5",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_crumbs_6",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_crumbs_7",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_crumbs_8",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_crumbs_9",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_crumbs_10",
         "preload": true
       }
     ]

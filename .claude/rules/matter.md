@@ -12,7 +12,7 @@ paths:
 
 Smoke, dust and haze as matter carried by a solved flow of air on the GPU. Design and laws: `docs/design/matter-engine.md`;
 picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matter/sources.md`; what it reads of blocks:
-`matter-blocks.md`; what is drawn: `matter-picture.md`. Trials without the game, checks after a change, the `[matter]` lines of a log: skill `smoke-lab`.
+`matter-blocks.md`; what is drawn: `matter-picture.md`; bricks, cells and whose give way: `matter-bricks.md`. Trials without the game, checks after a change, the `[matter]` lines of a log: skill `smoke-lab`.
 Not the engine's: flash and fireball, sprites of solids, ordinary block fire, condensation rings.
 
 ## Boundary (Artem, 22.12)
@@ -45,7 +45,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - A brick with a body has `Brick.body`; its openness on the card is the blocks' less the bodies' share, and `whole()` (`body.glsl`) gives the blocks' again: matter is carried with it, the pressure with the rest. Programs that need both
   are listed in `MatterEngine.AMONG` and compiled a second time with `SOLID`; a new solver pass that reads openness decides which of the two it means.
 - Bodies shut air in, and a pocket whose walls move has no pressure that solves it: beside a body the air gives way (`GIVE`, `parted.csh`). Without it the flow runs away within a second (`run.sh bodies … only=pile`); in a slot of one cell it gives way more (`SLOT`, `only=storeys`). Where a jet is: `LabFastest` (`where=1` with `log=1`).
-- The log's `matter=` is the exact sum of the cells (`stats.csh`, two counters each), so soot can be held against `soot given=` (of the same reading), and fine dust, its second number, against `dust given=` + `raised=`. Given counts what the sources wanted to give: one with no air about it gives nothing, a few percent in a raid; raised is counted on the card where the waves lift it (`wave.csh`). `bounded` over 0 in a log: the net under it was met, a fault.
+- The log's `matter=` is the exact sum of the cells (`stats.csh`, two counters each), and the line has the whole account beside it: `born=` (+ `raised=` for fine dust) = `matter=` + `settled=` + `dispersed=`, with what that misses, `missing=`, under 1 % (design: "The account of matter"). `given=` is what the sources were asked for: more than `born=` only where one has no air about it. Whoever takes matter out of the air tells the account (`account.glsl`), and takes it by a law that is whole over any step (`Leaving`). `bounded` over 0 in a log: the net under it was met, a fault.
 - Making and dropping a brick moves matter and never makes it. A new brick shares its parent cell's matter out by the air of its own cells (`birth.csh`), never by the parent's: the two are read at different times, and far from the player only guessed (`GameBlocks.estimate`). A brick that goes gives its parent
   all it holds, rooms apart too (`filled.csh`, `WHAT` 3; `MatterGrid.gone`), and that parent counts as holding matter from then on (`Brick.idle`): its last reading, made while a finer brick alone knew a room, said empty. A pass that moves matter from cell to cell asks `finer()` first: where finer bricks are, a coarse cell holds their mean, and giving that too makes matter. Check: `run.sh rooms … only=far guess=0`, `only=falls` (all: `matter_lab/check.sh`), with `balance=1` by pass and brick.
 - Blocks shut air in too: `Brick.under` marks a brick with a shut face over air; there a walled cell under such a face gives way (`parted.csh`), never open air. Ask a flag of a brick by `walled`, `bodied`, `roofed`, never the whole word (`BrickFlagsTest`). A rate a coarse cell gets by its air is an amount over that air as the byte holds it,
@@ -83,22 +83,6 @@ The engine is a product of its own inside this repository; Incoming is its first
   and dust is born there unseen (`ClientHeightmapTest`).
 - Waves read their ground in small pieces, what the front reaches now at once and what comes next within 1 ms a frame; a wave wider than `Waves.WIDE` takes one of the few large maps.
   A cell of a nuclear wave's map is about 40 m: where the chunks are loaded it is the mean of points 7 m apart (`Waves.patch`), or one house would give the dust of the whole cell. Large maps are read in pieces of 8 cells: one of 16 took 20 ms of a frame.
-
-## Bricks and cost
-- The Effects setting gives bricks, cell angle and time (`OurSurroundings.settings`); a slow card gets larger cells, never less matter. Only the steps' part of a frame sizes them, for the picture gains little by it (`MatterCost.next`); `-Dmatter.cells=1` holds them. When
-  bricks run short all cells grow (`tight`), and bricks that would go soon (empty, finer than asked for, even) give their slot to new matter at once (`MatterGrid.spare`) but never those a neighbour's matter is about to enter, unless finer than asked for (`Brick.claimed`, `leaves`): dropped, the neighbour makes them again a step later, blocky, and those begun together did so in one beat, a flash of the whole cloud every six steps. A step costs by the brick, so a brick that holds nothing is the first thing to look for
-  (`run.sh bench … facts=1`). Fine bricks whose blocks were read and are full are dropped and remembered (`MatterGrid.full`) until `reread` names them, never by an estimate (`run.sh tunnel`); a brick
-  of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
-- Matter that gives way (`Event.aside`, an engine's trail) has the bricks the others leave (`MatterEngine.may`) and cells of its own coarseness: the others' cells are kept as if it
-  were not there, whatever hangs in the air (`MatterBudgetTest`), and it pays for the card's time first, unless the others' part is over the budget by itself (`MatterCost.next`, `MatterCostTest`). A source that does not know its ground says NaN: a made-up height buries what stands where no chunk is loaded. Whose a brick is, `Givers` tells by the nearest source's cloud, which rises, and by how far a front has run, never the bricks by each other: a launch's few passed their right on along the whole trail.
-- A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
-  out of that sum loses its cells while it still has a shape: fog was gone after 8 s (`docs/design/matter/mist.jpg`, before and after).
-- Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
-- With the engine closed or idle nothing runs per frame.
-- Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
-  wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
-  each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), and what each pass costs the card in the game: `-Dmatter.passes=true` (lines `[matter] PASSES`, no waiting), what holds a pass back: `tools/nsight.sh`, in the lab the line `CALLS` of `bench … busy=N`.
-- Whether matter is lost or made: `StrikeLab sums` (a raid's soot given, summed by the card and read back whole; `hills=`, `sway=`).
 
 ## Programs and the card
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. It tells OpenGL and the game's cache (`GlStateManager`) alike: a cache off by the active unit binds the game's next texture where nobody reads it (seen: cracks in garbage beside a fire, with Sodium; lab scene `cracks-fire`). In exact mode what is left

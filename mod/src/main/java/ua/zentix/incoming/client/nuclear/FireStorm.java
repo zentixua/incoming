@@ -262,6 +262,7 @@ public final class FireStorm {
     /** {@link GroundChanges} read up to here. */
     private long changes;
     private long reads;
+    private boolean putOut, told;
     /** Dryness changed since last map fill: refill within {@link #FILL_FAST} ticks. */
     private boolean dirty;
 
@@ -327,12 +328,25 @@ public final class FireStorm {
         seen = trust;
     }
 
+    /** All fires of the server were put out since the burst ({@code /clearfire}): the storm is over, its smoke in the air stays. */
+    void putOut(boolean out) {
+        // who comes later never sees it burn
+        if (out && !told) gate = 0;
+        told = true;
+        putOut = out;
+    }
+
+    /** Whether the storm may burn: the server lit it and nobody has put it out. */
+    boolean lit() {
+        return d.fires() && !putOut;
+    }
+
     /**
-     * Whether server fires actually burn, 0..1: no if the server does not ignite them ({@link Detonation#fires}), or local
-     * chunks had no fire where the model expected it while young.
+     * Whether server fires actually burn, 0..1: no if the server does not ignite them ({@link Detonation#fires}) or has put them out, or
+     * local chunks had no fire where the model expected it while young.
      */
     double trust() {
-        return d.fires() ? Math.min(1, seen / 0.3) : 0;
+        return lit() ? Math.min(1, seen / 0.3) : 0;
     }
 
     /** Model trust approached smoothly by client tick ({@link #trust}). */
