@@ -16,6 +16,8 @@ uniform mat4 InvView;
 uniform vec4 Zone;
 // xz: the ground map's corner from the camera, blocks; y: the camera's height; w: the map's side, 0: none
 uniform vec4 Ground;
+// height of the clouds: nothing over it is land
+uniform float Clouds;
 uniform vec4 Tint;
 uniform vec4 Edge;
 
@@ -67,7 +69,12 @@ float zone(ivec2 px, ivec2 size) {
     float own = Zone.z - length(at.xz - middle);
     if (off) return own;
     float top = firm(at.xz);
-    if (top < -32000.0 || at.y <= top + LIES) return own;
+    if (top < -32000.0) {
+        // clouds that the far land's mod draws lie over the zone too
+        if (at.y > Clouds) return OUTSIDE;
+        return own;
+    }
+    if (at.y <= top + LIES) return own;
     // the ray goes on, over whole cells of 8 where it passes above them all, else column by column
     vec2 ahead = step(vec2(0.0), way.xz);
     vec2 slow = max(abs(way.xz), vec2(1.0e-7));

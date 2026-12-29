@@ -8,10 +8,13 @@ paths:
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_half*"
   - "mod/src/main/resources/assets/incoming/shaders/core/fx_water*"
   - "mod/src/main/resources/assets/incoming/shaders/include/see.glsl"
+  - "mod/src/main/java/ua/zentix/incoming/client/aim/S*.java"
+  - "mod/src/main/resources/assets/incoming/shaders/core/spread_zone*"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/SeeThrough*"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/HalfPass*"
   - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/WaterDecal*"
   - "tools/see_through*"
+  - "tools/spread_zone_gl.py"
 ---
 
 # Effects-layer passes: see-through blocks, half resolution, water decal
@@ -89,3 +92,16 @@ layer call the same three stages; only the player's own view captures.
 - Ripple and foam noise is per ring from its centre (world coordinates in float lose fractions, modulo tears); foam
   streaks along the wind in the ring's polar frame with the angle in 24 world-axis sectors (camera-relative angles drag
   the pattern as the camera circles). Ring profiles: own 64×4 RGBA8 texture.
+
+## The zone in the sight (`client/aim/SpreadZone`, `spread_zone`)
+- Where a salvo's rounds may land: a circle laid on the land by `SceneDepth` (g), so far land of Voxy and Distant Horizons has it as the near land does and there is one
+  picture for both. It runs in the layer after the water decal (under smoke); the layer works while the sight has a zone, player's own view only.
+- What stands over the land is looked through, or crowns, poles and wires cut the circle into lumps and sheets: a pixel higher than the firm top of its column goes on along
+  its ray to the firm land (`SpreadGround`: `DustTop` without crowns, then an opening by three blocks against anything thinner; loaded chunks, else `TerrainTiles.dustGround`).
+  Unknown ground: the pixel's own place. Roofs, walls and cliffs are firm and bear it.
+- The place aimed at on far land is the pixel under the crosshair (`SightPass`, read back without waiting): the map's heights (`FarTerrain`) are known round the player only,
+  and a ray over them passed through a wood 1 km off and struck 800 m behind it. Without a mod that draws far land they are still what the sight has. `TerrainTiles.sight` has the
+  ground where the sight rests read next.
+- The ground is read 1 ms a frame, nearest first, and kept while the sight is up. The edge has one width on the screen: distance to the circle over its change to the neighbour
+  on the same surface, never `dFdx`. Where something firm hides the land the tint ends without an edge: the line is only where the zone ends.
+- After a change: `tools/spread_zone_gl.py` (crowns and wires leave the circle to the pixel), `SpreadGroundTest`.

@@ -60,6 +60,7 @@ def zone(program, eye, proj, view, dist, tops, pane=None):
     g.glUniformMatrix4fv(loc(program, "InvView"), 1, True, np.linalg.inv(view).astype(np.float32))
     g.glUniform4f(loc(program, "Zone"), -eye[0], -eye[2], RADIUS, EDGE)
     g.glUniform4f(loc(program, "Ground"), -MAP / 2 - eye[0], eye[1], -MAP / 2 - eye[2], 0 if tops is None else MAP)
+    g.glUniform1f(loc(program, "Clouds"), 1e6)
     g.glUniform4f(loc(program, "Tint"), 1, 0, 0, .36)
     g.glUniform4f(loc(program, "Edge"), 0, 1, 0, 1)
     quad(program)

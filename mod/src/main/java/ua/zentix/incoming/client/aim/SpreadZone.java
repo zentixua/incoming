@@ -66,17 +66,12 @@ public final class SpreadZone {
         fine = coarse = -1;
     }
 
-    /** This frame has a zone: the player's own view with the sight up and a salvo that spreads. */
-    public static boolean wanted() {
-        return shader != null && Designator.zone() != null;
-    }
-
     /** @param scene the frame's distance picture; after it nothing of the state is as it was but the matrices */
-    public static void draw(RenderLevelStageEvent e, int scene) {
+    static void draw(RenderLevelStageEvent e, int scene) {
         ShaderInstance s = shader;
         Designator.Zone zone = Designator.zone();
         ClientLevel level = Minecraft.getInstance().level;
-        if (s == null || zone == null || level == null || scene < 0) return;
+        if (s == null || zone == null || level == null) return;
         ground(level, zone);
         Vec3 cam = e.getCamera().getPosition();
         // most of a unit of the interface wide whatever the zoom, two pixels at least
@@ -89,6 +84,8 @@ public final class SpreadZone {
         s.safeGetUniform("InvView").set(INVERSE.set(e.getModelViewMatrix()).invert());
         s.safeGetUniform("Zone").set((float) (zone.centre().x - cam.x), (float) (zone.centre().z - cam.z), (float) zone.radius(), (float) Math.max(1, 0.4 * unit));
         s.safeGetUniform("Ground").set((float) (GROUND.fromX() * 16 - cam.x), (float) cam.y, (float) (GROUND.fromZ() * 16 - cam.z), (float) GROUND.side());
+        float clouds = level.effects().getCloudHeight();
+        s.safeGetUniform("Clouds").set(Float.isNaN(clouds) ? 1e6f : clouds - 2);
         s.safeGetUniform("Tint").set(TINT);
         s.safeGetUniform("Edge").set(EDGE);
         RenderSystem.disableDepthTest();

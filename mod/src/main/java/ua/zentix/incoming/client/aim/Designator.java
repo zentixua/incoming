@@ -96,11 +96,7 @@ public final class Designator {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null || !isScoping()) {
-            if (raised > 0) {
-                NuclearHold.release();
-                ScopeHud.close();
-                SpreadZone.close();
-            }
+            if (raised > 0) NuclearHold.release();
             reset();
             return;
         }
@@ -110,7 +106,7 @@ public final class Designator {
         if (pick == null || pick.kind() == TargetPicker.Kind.SURFACE) {
             if (range() < NEAR && blocked(mc.level, p)) pick = null;
             else {
-                TargetPicker.Pick far = far(mc.level, p.getEyePosition(), p.getLookAngle());
+                TargetPicker.Pick far = farSeen(mc.level, p.getEyePosition(), p.getLookAngle());
                 if (far != null) pick = far;
             }
         }
@@ -120,6 +116,8 @@ public final class Designator {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DESIGNATOR_LOCK.get(), 1.0f, 0.6f));
         }
         lastLocked = locked;
+        Zone zone = zone();
+        if (zone != null) TerrainTiles.sight(zone.centre().x, zone.centre().z, zone.radius());
     }
 
     /** A block stands on the look ray within {@link #NEAR}; asked where none does within reach. */
@@ -138,15 +136,45 @@ public final class Designator {
     @Nullable
     static TargetPicker.Pick far(ClientLevel level, Vec3 eye, Vec3 look) {
         if (level.dimensionType().hasCeiling()) return null;
-        double to = Math.min(Sight.range(level.getRainLevel(1f), level.getThunderLevel(1f)), IncomingConfig.SERVER.mapRange.get());
+        double to = farthest(level);
         if (look.y > 0) to = Math.min(to, (level.getMaxBuildHeight() - eye.y) / look.y);
         // The block ray already covered loaded chunks within the range: start where it stopped seeing blocks.
         double d = Sightline.ground(FarTerrain.of(level), eye.x, eye.y, eye.z, look.x, look.y, look.z, loadedUntil(level, eye, look), to);
         if (Double.isNaN(d)) return null;
         int x = Mth.floor(eye.x + look.x * d), z = Mth.floor(eye.z + look.z * d);
         OptionalInt top = surface(level, x, z);
-        if (top.isEmpty()) return null;
-        Vec3 at = new Vec3(x + 0.5, top.getAsInt(), z + 0.5);
+        return top.isEmpty() ? null : site(x, top.getAsInt(), z);
+    }
+
+    /**
+     * {@link #far} with the sight up: the land under the crosshair as it is drawn ({@link SightPass}), so the order goes where the eye rests. {@link FarTerrain}
+     * knows only the land round the player and lets a ray through what it does not know. It is asked where no mod draws the far land, or before the first answer.
+     */
+    @Nullable
+    private static TargetPicker.Pick farSeen(ClientLevel level, Vec3 eye, Vec3 look) {
+        SightPass.Seen seen = SightPass.seen();
+        if (seen == null || !seen.farLand()) return far(level, eye, look);
+        if (level.dimensionType().hasCeiling() || !farSeen(seen.point(), eye, loadedUntil(level, eye, look), farthest(level))) return null;
+        // a hair past the face, into the column it belongs to
+        Vec3 in = seen.point().add(look.scale(0.05));
+        int x = Mth.floor(in.x), z = Mth.floor(in.z);
+        return site(x, surface(level, x, z).orElse(Mth.ceil(seen.point().y - 0.05)), z);
+    }
+
+    /** What is seen is land beyond the blocks already looked at ({@code from}), and no farther than the sight reaches. */
+    static boolean farSeen(@Nullable Vec3 point, Vec3 eye, double from, double to) {
+        if (point == null) return false;
+        double d = point.distanceTo(eye);
+        return d > from - 1 && d <= to;
+    }
+
+    /** How far ground is made out in this weather, within the server's {@code map_range}. */
+    private static double farthest(ClientLevel level) {
+        return Math.min(Sight.range(level.getRainLevel(1f), level.getThunderLevel(1f)), IncomingConfig.SERVER.mapRange.get());
+    }
+
+    private static TargetPicker.Pick site(int x, int top, int z) {
+        Vec3 at = new Vec3(x + 0.5, top, z + 0.5);
         return new TargetPicker.Pick(new Target.Point(at), at, TargetPicker.Kind.FAR,
                 Component.translatable("incoming.target.map_point", x, z), null);
     }
@@ -177,8 +205,12 @@ public final class Designator {
         return chunk != null ? OptionalInt.of(chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15)) : TerrainTiles.height(x, z);
     }
 
-    /** Forget target: holds an entity of the current world and must not retain it after leaving. */
+    /** The binoculars are down or the world is left. Forget target: holds an entity of the current world and must not retain it after leaving. */
     public static void reset() {
+        if (raised > 0) {
+            ScopeHud.close();
+            SightPass.close();
+        }
         pick = null;
         lastLocked = null;
         raised = 0;

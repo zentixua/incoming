@@ -25,7 +25,7 @@ import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.scene.light.PackAir;
 import ua.zentix.scene.light.Sight;
-import ua.zentix.incoming.client.aim.SpreadZone;
+import ua.zentix.incoming.client.aim.SightPass;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.particle.FxPool;
@@ -322,7 +322,7 @@ public final class FxLayer {
         if (warmup == RINGS_PASS && !RingPass.ready()) warmup = PASSES;
         if (rings == null && warmup == RINGS_PASS) rings = RingPass.NONE;
         lastQuads = QUADS.size();
-        boolean aimed = !FxViews.secondary() && SpreadZone.wanted();
+        boolean aimed = !FxViews.secondary() && SightPass.wanted();
         if (QUADS.size() == 0 && !aimed && nuke == null && rings == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
             if (!FxViews.secondary()) {
                 SeeThrough.drew(false);
@@ -355,7 +355,7 @@ public final class FxLayer {
             // the nearest surface: fx_water reads the distance texture's g)
             if (WaterDecal.active()) WaterDecal.draw(e, view, scene, FOG);
             // the sight's zone lies on the land too
-            if (aimed) SpreadZone.draw(e, scene);
+            if (aimed) SightPass.draw(e, scene, FxViews.width(frame.width), FxViews.height(frame.height));
             LayerTimes.mark(LayerTimes.Pass.WATER);
             // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
             boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
