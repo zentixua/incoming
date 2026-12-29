@@ -452,7 +452,7 @@ public final class NuclearWorld {
         pulses.add(new PulseJob(level, d, owner));
         t[1] = System.nanoTime();
         // snapshot bodies before walls now: pulse (PulseJob) and wave later burn, kill or move them
-        FlashShadows flash = FlashShadows.of(level, d);
+        FlashShadows flash = IncomingConfig.SERVER.nukeBlockDamage.get() || IncomingConfig.SERVER.nukeFires.get() ? FlashShadows.of(level, d) : null;
         if (flash != null) shadows.add(flash);
         t[2] = System.nanoTime();
         // ground light during pulse, before wave: burned ground, scorch, fires (chunks collected by first work unit)

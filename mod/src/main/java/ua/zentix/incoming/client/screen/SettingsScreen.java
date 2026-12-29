@@ -20,6 +20,7 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.Preset;
 import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.ui.PushButton;
 import ua.zentix.incoming.client.ui.Ui;
@@ -28,7 +29,6 @@ import ua.zentix.incoming.client.ui.ValueSlider;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -49,6 +49,8 @@ public final class SettingsScreen extends Screen {
     @Nullable
     private TabNavigationBar bar;
     private Button undo;
+    /** Each preset's button says its choice anew. */
+    private final List<Runnable> words = new ArrayList<>();
     private int tab, laidW, laidH;
 
     public SettingsScreen(ModContainer mod, @Nullable Screen parent) {
@@ -61,6 +63,7 @@ public final class SettingsScreen extends Screen {
     protected void init() {
         laidW = width;
         laidH = height;
+        words.clear();
         bar = TabNavigationBar.builder(tabs, width).addTabs(mine(), strikes(), nuclear(), world()).build();
         addRenderableWidget(bar);
         int w = Math.min(W, (width - 2 * Ui.GAP - 2 * Ui.GAP) / 3), x = (width - 3 * w - 2 * Ui.GAP) / 2, y = height - FOOTER + 6;
@@ -88,13 +91,16 @@ public final class SettingsScreen extends Screen {
 
     private Page mine() {
         IncomingConfig.Client c = IncomingConfig.CLIENT;
-        return new Page(0, "mine", IncomingConfig.CLIENT_SPEC)
-                .flag("blast_effects", c.blastEffects).pick("effects_quality", c.effectsQuality)
-                .percent("flash", c.flash, 100).pick("glow", c.glow)
-                .percent("camera_shake", c.cameraShake, 200).percent("screen_effects", c.screenEffects, 100)
-                .number("zoom", 2, 10, false, z -> (int) Math.round(z), v -> set(c.zoom, (double) v), v -> Component.literal(v + "×"), c.zoom).flag("nuke_tinnitus", c.nukeTinnitus)
-                .flag("hud", c.hud).flag("auto_camera", c.autoCamera)
-                .flag("sound_muffling", c.soundMuffling);
+        Page page = new Page(0, "mine", IncomingConfig.CLIENT_SPEC);
+        page.preset("atmosphere", c.style).pick("effects_quality", c.effectsQuality)
+                .flag("blast_effects", c.blastEffects).pick("glow", c.glow)
+                .percent("flash", c.flash, 100).percent("camera_shake", c.cameraShake, 200)
+                .percent("screen_effects", c.screenEffects, 100).flag("nuke_tinnitus", c.nukeTinnitus)
+                .flag("sound_muffling", c.soundMuffling).flag("hud", c.hud)
+                .flag("auto_camera", c.autoCamera).number("zoom", 2, 10, false, z -> (int) Math.round(z), v -> set(c.zoom, (double) v), v -> Component.literal(v + "×"), c.zoom);
+        // the parts of a nuclear flash have a page of their own
+        if (!c.scene().isEmpty()) page.add(new PushButton(W, Component.translatable("incoming.settings.flash_scene.open"), () -> minecraft.setScreen(new FlashScreen(this))), c.atmosphere);
+        return page;
     }
 
     private Page strikes() {
@@ -124,13 +130,51 @@ public final class SettingsScreen extends Screen {
     private Page world() {
         IncomingConfig.Server s = IncomingConfig.SERVER;
         return new Page(3, "world", IncomingConfig.SERVER_SPEC)
-                .pick("scale_preset", s.scalePreset).flag("designator_for_everyone", s.designatorForEveryone)
-                .flag("early_warning", s.earlyWarning).flag("map_players", s.mapPlayers)
+                .preset("scale_preset", s.speed).preset("aftermath", s.leaves)
+                .flag("designator_for_everyone", s.designatorForEveryone).flag("early_warning", s.earlyWarning)
+                .flag("map_players", s.mapPlayers).number("far_range", s.farRange, true, Ui::distance)
                 .flag("sight_rules", s.sightRules).number("sight_memory", 0, 300, false, s.sightMemory, Ui::time)
+                // a row each: blackouts and whether nukes bring them, then their end
                 .flag("grid_enabled", s.gridEnabled).flag("grid_nuke", s.gridNuke)
                 .number("grid_restore_hours", 0, 168, false, h -> (int) Math.round(h), v -> set(s.gridRestoreHours, (double) v), v -> Component.translatable("incoming.settings.hours", v), s.gridRestoreHours)
-                .number("far_range", s.farRange, true, Ui::distance)
                 .number("work_budget", s.workBudgetMs, false, v -> Component.translatable("incoming.settings.ms", v));
+    }
+
+    /** The settings with the style first, for the line in the chat. */
+    public static void style(ModContainer mod) { Minecraft.getInstance().setScreen(new SettingsScreen(mod, null)); }
+
+    /** The page of the nuclear flash's parts, over the settings. */
+    public static void flash(ModContainer mod) {
+        style(mod);
+        Minecraft.getInstance().setScreen(new FlashScreen((SettingsScreen) Minecraft.getInstance().screen));
+    }
+
+    static Component choice(String key, Enum<?> e) {
+        Component name = IncomingConfig.shown(key, e);
+        return e instanceof IncomingConfig.Client.EffectsQuality q && q != IncomingConfig.Client.EffectsQuality.OFF && MatterPass.missing() != null
+                ? Component.translatable("incoming.settings.effects_quality.no_smoke", name) : name;
+    }
+
+    private static final List<Preset<?>> PRESETS = List.of(IncomingConfig.CLIENT.style, IncomingConfig.SERVER.speed, IncomingConfig.SERVER.leaves);
+
+    /** The next choice, with Shift the one before; what it governs is all over the tabs. */
+    <P extends Enum<P>> void next(Preset<P> p) {
+        List<P> all = p.choices();
+        int now = all.indexOf(p.choice.get());
+        p.choose(all.get(now < 0 ? 0 : Math.floorMod(now + (hasShiftDown() ? -1 : 1), all.size())), this::put);
+    }
+
+    /** A value by the player's hand; the preset over it, if there is one, is named anew. */
+    void touch(ModConfigSpec.ConfigValue<?> v, Object to) {
+        put(v, to);
+        for (Preset<?> p : PRESETS) if (p.parts().contains(v)) p.touched(v, this::put);
+        words.forEach(Runnable::run);
+    }
+
+    /** Back from a page of its own: what it changed is said anew. */
+    @Override
+    public void added() {
+        if (bar != null) rebuildWidgets();
     }
 
     private static Component plain(int v) {
@@ -186,6 +230,16 @@ public final class SettingsScreen extends Screen {
             return add(b[0], v);
         }
 
+        <P extends Enum<P>> Page preset(String key, Preset<P> p) {
+            PushButton[] b = new PushButton[1];
+            b[0] = new PushButton(W, named(key, choice(key, now(p.choice))), () -> {
+                next(p);
+                rebuildWidgets();
+            });
+            if (loaded) words.add(() -> b[0].setMessage(named(key, choice(key, p.choice.get()))));
+            return add(b[0], p.choice);
+        }
+
         <E extends Enum<E>> Page pick(String key, ModConfigSpec.EnumValue<E> v) {
             PushButton[] b = new PushButton[1];
             b[0] = new PushButton(W, named(key, choice(key, now(v))), () -> {
@@ -196,11 +250,6 @@ public final class SettingsScreen extends Screen {
             return add(b[0], v);
         }
 
-        private Component choice(String key, Enum<?> e) {
-            Component name = Component.translatable("incoming.settings." + key + "." + e.name().toLowerCase(Locale.ROOT));
-            return e instanceof IncomingConfig.Client.EffectsQuality q && q != IncomingConfig.Client.EffectsQuality.OFF && MatterPass.missing() != null
-                    ? Component.translatable("incoming.settings.effects_quality.no_smoke", name) : name;
-        }
 
         Page percent(String key, ModConfigSpec.DoubleValue v, int max) {
             return number(key, 0, max, false, x -> (int) Math.round(x * 100), p -> set(v, p / 100.0), p -> Component.literal(p + "%"), v);
@@ -233,14 +282,19 @@ public final class SettingsScreen extends Screen {
 
     // ---------------------------------------------------------------- values
 
-    private <T> void set(ModConfigSpec.ConfigValue<T> v, T to) {
+    private <T> void set(ModConfigSpec.ConfigValue<T> v, T to) { touch(v, to); }
+
+    @SuppressWarnings("unchecked")
+    private void put(ModConfigSpec.ConfigValue<?> v, Object to) {
         before.putIfAbsent(v, v.get());
-        v.set(to);
+        ((ModConfigSpec.ConfigValue<Object>) v).set(to);
     }
 
     @SuppressWarnings("unchecked")
     private void undo() {
         before.forEach((v, was) -> ((ModConfigSpec.ConfigValue<Object>) v).set(was));
+        // what the full list has changed meanwhile stays, and the names tell of it
+        for (Preset<?> p : PRESETS) if (before.containsKey(p.choice) || before.keySet().stream().anyMatch(p.parts()::contains)) p.settle((v, to) -> ((ModConfigSpec.ConfigValue<Object>) v).set(to));
         save();
         rebuildWidgets();
     }

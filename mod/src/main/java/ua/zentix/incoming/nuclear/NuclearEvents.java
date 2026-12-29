@@ -198,6 +198,8 @@ public final class NuclearEvents extends SavedData {
      */
     private final List<Cleared> cleared = new ArrayList<>();
     private final List<ScheduledStrike> scheduled = new ArrayList<>();
+    /** Numbers of detonations that came while the world allowed neither ruins nor fires: chunks loaded after the owner allows them again stay whole too. */
+    private final it.unimi.dsi.fastutil.ints.IntSet spared = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
     /** Unfinished craters: detonation number → number of chunks already dug. */
     private final Map<Integer, Integer> craters = new LinkedHashMap<>();
     private static final Codec<Map<Integer, Integer>> COUNTS_CODEC = Codec.unboundedMap(Codec.STRING.xmap(Integer::parseInt, String::valueOf), Codec.INT);
@@ -620,6 +622,16 @@ public final class NuclearEvents extends SavedData {
         return craters;
     }
 
+    public void spare(int detonation) { if (spared.add(detonation)) setDirty(); }
+
+    /** The detonation leaves the world as it is ({@link #spare}). */
+    public boolean spared(int detonation) { return spared.contains(detonation); }
+
+    /** Detonation {@code d} may break blocks: the world allows it now and did when it came. */
+    public static boolean breaks(ServerLevel level, Detonation d) {
+        return ua.zentix.incoming.IncomingConfig.SERVER.nukeBlockDamage.get() && !get(level).spared(d.id());
+    }
+
     /** Crater progress: chunks dug; {@code done} — fully dug. */
     public void craterProgress(int detonation, int chunks, boolean done) {
         Integer prev = done ? craters.remove(detonation) : craters.put(detonation, chunks);
@@ -688,6 +700,7 @@ public final class NuclearEvents extends SavedData {
         forget();
         cleared.clear();
         fires.clear();
+        spared.clear();
         craters.clear();
         craterGrounds.clear();
         return n;
@@ -745,6 +758,7 @@ public final class NuclearEvents extends SavedData {
     public static NuclearEvents load(CompoundTag tag, HolderLookup.Provider registries) {
         NuclearEvents e = new NuclearEvents();
         e.nextId = Math.max(1, tag.getInt("next_id"));
+        for (int id : tag.getIntArray("spared")) e.spared.add(id);
         e.lateFrom = tag.contains("late_from") ? tag.getInt("late_from") : e.nextId;
         Detonation.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("detonations")).resultOrPartial(Incoming.LOG::error).ifPresent(e.detonations::addAll);
         if (tag.contains("past")) Detonation.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("past")).resultOrPartial(Incoming.LOG::error).ifPresent(e.past::addAll);
@@ -775,6 +789,7 @@ public final class NuclearEvents extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt("next_id", nextId);
         tag.putInt("late_from", lateFrom);
+        tag.putIntArray("spared", spared.toIntArray());
         Detonation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, detonations).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("detonations", t));
         Detonation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, past).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("past", t));
         tag.putIntArray("ground_fields", grounds.stream().mapToInt(Detonation::id).toArray());

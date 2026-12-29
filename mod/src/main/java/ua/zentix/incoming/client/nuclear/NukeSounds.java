@@ -387,6 +387,9 @@ public final class NukeSounds {
             wind(ear, now - arrivalTick);
         }
 
+        /** The front has met the listener. */
+        boolean heard() { return meeting.heard(); }
+
         /** {@code SCENARIO} line: direct hit received; empty before front arrival. */
         String describe() {
             String ruins = String.format(java.util.Locale.ROOT, "clatter glass %d (%.0f dBA) debris %d (%.0f dBA) pending %d; ",
