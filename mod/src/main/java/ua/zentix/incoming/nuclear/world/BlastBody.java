@@ -331,7 +331,7 @@ public final class BlastBody {
      */
     public static boolean object(Entity e) {
         return !(e instanceof LivingEntity) && e.isAlive() && !e.isPassenger() && !e.noPhysics && !e.isSpectator()
-                && !(e instanceof net.minecraft.world.entity.decoration.HangingEntity) && !(e instanceof net.minecraft.world.entity.projectile.Projectile)
+                && !(e instanceof net.minecraft.world.entity.decoration.BlockAttachedEntity) && !(e instanceof net.minecraft.world.entity.projectile.Projectile)
                 && !(e instanceof ua.zentix.incoming.entity.StrikeProjectile);
     }
 

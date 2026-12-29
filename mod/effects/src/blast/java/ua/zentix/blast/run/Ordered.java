@@ -14,6 +14,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Furnishing;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.blast.law.Charge;
@@ -43,6 +44,6 @@ public final class Ordered {
         }
         // on a face the point is in the block itself or before it by the way the numbers round: the wave begins before it
         Vec3 open = d.into() == null ? d.at() : d.at().relative(d.into(), -OFF);
-        Blasts.ALL.ask(level, new Blasts.Waiting(new Author(x), cause, open, d.kg(), null, List.of(), cause.may().breaks(), List.of(), new LongOpenHashSet(), new Blasts.Order(d, then, gone)));
+        Blasts.ALL.ask(level, new Blasts.Waiting(new Author(x, (e, b) -> !cause.may().breaks() && Furnishing.is(b)), cause, open, d.kg(), null, List.of(), cause.may().breaks(), List.of(), new LongOpenHashSet(), new Blasts.Order(d, then, gone)));
     }
 }
