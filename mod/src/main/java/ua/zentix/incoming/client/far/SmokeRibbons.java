@@ -29,7 +29,7 @@ public final class SmokeRibbons {
 
         /** Where tubes go ({@link SmokeTubes}); null: ribbons only (tests, a plan). */
         @Nullable
-        default ua.zentix.incoming.client.fx.layer.FxQuads quads() {
+        default SmokeTubes.Out quads() {
             return null;
         }
     }

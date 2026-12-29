@@ -1184,8 +1184,10 @@ public final class FarFlightView {
 
     /** The straight run of trail ({@link #extend}) that ends at a node: where it starts, the node before, in the frame {@code RUN_AT}. */
     private static final int[] RUN = new int[ENDS], RUN_PREV = new int[ENDS], RUN_AT = new int[ENDS];
-    private static int[] runs = new int[64];
+    private static int[] runEnds = new int[64];
     private static int openRuns;
+    /** False: every node starts a piece of its own (the check that runs look the same). */
+    static boolean runs = true;
 
     /**
      * The trail goes on from node a to node b. Pieces overlap by the width of their smoke, so the longer they are the less of the screen is drawn twice: a
@@ -1193,7 +1195,7 @@ public final class FarFlightView {
      */
     private static void extend(SmokeRibbons.Out out, int a, int b) {
         boolean open = RUN_AT[a] == frame;
-        if (open && straight(a, b)) {
+        if (open && runs && straight(a, b)) {
             RUN[b] = RUN[a];
         } else {
             if (open) tube(out, RUN[a], a);
@@ -1202,14 +1204,14 @@ public final class FarFlightView {
         RUN_AT[a] = 0;
         RUN_PREV[b] = a;
         RUN_AT[b] = frame;
-        if (openRuns == runs.length) runs = Arrays.copyOf(runs, 2 * runs.length);
-        runs[openRuns++] = b;
+        if (openRuns == runEnds.length) runEnds = Arrays.copyOf(runEnds, 2 * runEnds.length);
+        runEnds[openRuns++] = b;
     }
 
     /** The runs nothing goes on from. */
     private static void finishRuns(SmokeRibbons.Out out) {
         for (int k = 0; k < openRuns; k++) {
-            int b = runs[k];
+            int b = runEnds[k];
             if (RUN_AT[b] != frame) continue;
             RUN_AT[b] = 0;
             tube(out, RUN[b], b);

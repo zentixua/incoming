@@ -26,7 +26,7 @@ import ua.zentix.scene.view.FxViews;
  * opacity before texturing or the fire-frame blend ({@code Normal.z}, {@link #opacity}), plus emission ({@code Emit},
  * {@link #emission}) and a ribbon's look ({@code Look}, {@link #LOOK}).
  */
-public final class FxQuads {
+public final class FxQuads implements SmokeTubes.Out {
     /**
      * Vertex glow ({@link #emission}): an unnormalized byte (in the shader, a number 0…255). Its own format element —
      * under a free number ({@code findNextId}), as Iris adds its own elements.
@@ -258,6 +258,7 @@ public final class FxQuads {
      * A piece of thin smoke ({@code tube.glsl}): the line a–b spread by a Gaussian, within the figure of four corners {@code q} (x, y, z from the eye), sorted at
      * {@code key}. Its numbers go to the shader by its own number in the vertex; {@code seed}, 0…255, names its trail ({@link #trailKey}).
      */
+    @Override
     public void tube(float key, int seed, SmokeTubes.Node a, SmokeTubes.Node b, double[] q) {
         int n = 4 * TubePass.TEXELS, o = tubeCount * n;
         if (o + n > tubes.length) tubes = Arrays.copyOf(tubes, 2 * tubes.length);
@@ -270,6 +271,7 @@ public final class FxQuads {
         t[o + 16] = (float) a.torn; t[o + 17] = 255 + .999f * (float) b.torn; t[o + 18] = (float) (.5 * (a.age + b.age));
         t[o + 19] = tint(a.r + b.r) | tint(a.g + b.g) << 8 | tint(a.b + b.b) << 16;
         byte was = nearest, had = opacity;
+        Part own = part(Part.RIBBONS);
         nearest = TUBE;
         opacity = 0;
         ribbonLook = (seed & 255) << 24;
@@ -278,10 +280,12 @@ public final class FxQuads {
         nearest = was;
         opacity = had;
         ribbonLook = 0;
+        part(own);
         tubeCount++;
     }
 
     /** How far tube {@code i} of the frame has clumps and shades of its own, 0…1; 1 unless told. */
+    @Override
     public void tubeDetail(int i, float share) {
         int o = i * 4 * TubePass.TEXELS + 17;
         tubes[o] = Math.round(share * 255) + tubes[o] - (float) Math.floor(tubes[o]);

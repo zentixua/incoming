@@ -828,7 +828,7 @@ public final class FarSprites implements SmokeRibbons.Out {
 
     /** The frame's quads, for smoke tubes. */
     @Override
-    public FxQuads quads() {
+    public SmokeTubes.Out quads() {
         return out;
     }
 

@@ -3,14 +3,13 @@ package ua.zentix.incoming.client.far;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
-import ua.zentix.incoming.client.fx.layer.FxQuads;
 import ua.zentix.incoming.client.fx.plume.TrailModel;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.scene.light.Sight;
 
 /**
- * Thin smoke as volume: a trail's pieces to the layer ({@link FxQuads#tube}, {@code tube.glsl}), each a line of smoke spread by a Gaussian to all
+ * Thin smoke as volume: a trail's pieces to the layer ({@code FxQuads.tube}, {@code tube.glsl}), each a line of smoke spread by a Gaussian to all
  * sides. A piece needs nothing of its neighbours: the depths of pieces that share a node add up to the trail's wherever the eye is, so a
  * piece is only cut where a square could not hold it on the screen ({@link #piece}).
  */
@@ -21,6 +20,15 @@ public final class SmokeTubes {
     public static boolean on = !"ribbon".equals(System.getProperty("incoming.trail"));
     /** Development only: the engine takes no part of a trail, as where it cannot run. */
     public static boolean alone;
+
+    /** Where the pieces go: the layer's quads; checks have their own. */
+    public interface Out {
+        /** The line a–b within the figure of four corners q, x y z from the eye, sorted at distance {@code key}; {@code seed}: of its trail, 0…255. */
+        void tube(float key, int seed, Node a, Node b, double[] q);
+
+        /** How far the frame's i-th tube has clumps and shades of its own, 0…1; 1 unless told. */
+        void tubeDetail(int i, float share);
+    }
 
     /** An end of a piece. */
     public static final class Node {
@@ -82,7 +90,7 @@ public final class SmokeTubes {
     }
 
     /** After the frame's last piece: which are drawn plain ({@link #FINE}). */
-    static void finish(FxQuads out) {
+    static void finish(Out out) {
         if (fill <= FADE * FINE) return;
         for (int k = 0; k < pieces; k++) order[k] = (long) Float.floatToIntBits(2 - shown[k]) << 32 | k;
         java.util.Arrays.sort(order, 0, pieces);
@@ -112,7 +120,7 @@ public final class SmokeTubes {
     private static final double ROOT = Math.sqrt(2 * Math.PI);
 
     /** The frame's thin smoke ({@link ThinSmoke}) as tubes. */
-    static void collect(FarView view, FxQuads out) {
+    static void collect(FarView view, Out out) {
         double seconds = SmokeClock.seconds(view.partial());
         THIN.view = view;
         THIN.out = out;
@@ -131,7 +139,7 @@ public final class SmokeTubes {
         private final ThinSmoke.End a = new ThinSmoke.End(), b = new ThinSmoke.End();
         private final Node na = new Node(), nb = new Node();
         FarView view;
-        FxQuads out;
+        Out out;
         int seed;
 
         @Override
@@ -159,11 +167,11 @@ public final class SmokeTubes {
     }
 
     /** The piece a–b of trail {@code seed} (0…255) to the frame. */
-    static void piece(FarView view, FxQuads out, Node a, Node b, int seed) {
+    static void piece(FarView view, Out out, Node a, Node b, int seed) {
         cut(view, out, a, b, seed, 0);
     }
 
-    private static void cut(FarView view, FxQuads out, Node a, Node b, int seed, int depth) {
+    private static void cut(FarView view, Out out, Node a, Node b, int seed, int depth) {
         if (!(a.extinction + b.extinction > 0) || !(a.sigma > 0) || !(b.sigma > 0)) return;
         double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double sigma = Math.min(a.sigma, b.sigma), e = Math.max(a.extinction, b.extinction);
@@ -195,10 +203,8 @@ public final class SmokeTubes {
         fills[pieces] = (float) area;
         shown[pieces++] = (float) -Math.expm1(-tau);
         fill += area;
-        FxQuads.Part was = out.part(FxQuads.Part.RIBBONS);
         // sorted by its middle, a short one by its far end: a flame at the end of its smoke stands before it
         out.tube((float) (.5 * (la + lb) + Math.min(.5 * Math.abs(la - lb), 2 * sigma)), seed, a, b, q);
-        out.part(was);
     }
 
     /** Half-width in sigmas at which a tube of centre depth tau ends for the eye. */
@@ -258,8 +264,8 @@ public final class SmokeTubes {
         return 1;
     }
 
-    /** The nearest a square stands, m: before the hand, past the near plane. */
-    private static final double NEAREST = .1;
+    /** The nearest a square stands, m: past the near plane at the corners of a wide view too, behind the hand. */
+    private static final double NEAREST = .2;
 
     private static void corner(double[] q, int i, double at, double wx, double wy, double wz, double ux, double uy, double uz, double vx, double vy, double vz, double s, double t) {
         q[3 * i] = at * (wx + ux * s + vx * t);
