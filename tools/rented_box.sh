@@ -48,6 +48,7 @@ go() {
   cd /root/incoming || exit 1
   tools/sandbox.sh stop > /dev/null 2>&1
   { git fetch -q --depth 1 origin "$commit" && git checkout -q -f FETCH_HEAD; } || { echo "no commit $commit (its full hash or a branch)" >&2; exit 1; }
+  rm -rf "$R/saves" "$R/config" # each build in a new world with its own settings: one stopped amid a burst spoils the next takes
   mkdir -p "$R"; eval "$(sed -n '/^client_options() {/,/^}/p' tools/sandbox.sh)"; client_options "$R/options.txt"
   options
   tools/sandbox.sh start "$@" --size "${SIZE:-1920x1080}" > /root/start.log 2>&1 || { tail -n 30 /root/start.log; exit 1; }
