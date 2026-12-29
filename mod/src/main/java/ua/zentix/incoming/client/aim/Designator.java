@@ -282,19 +282,22 @@ public final class Designator {
         ScopeHud.bars = Math.max(Minecraft.getInstance().gui.leftHeight, Minecraft.getInstance().gui.rightHeight);
     }
 
+    /** Where a salvo's rounds may land: the server scatters them over a circle of this radius round the point aimed at. */
+    record Zone(Vec3 centre, double radius) {}
+
+    /** The zone of the order as it stands; null with the sight down, on the sky, for one point or for a nuclear one. */
+    @Nullable
+    static Zone zone() {
+        if (pick == null || !isScoping()) return null;
+        Loadout l = loadout();
+        return l.spread() > 0 && !l.nuclear() ? new Zone(pick.point(), l.spread()) : null;
+    }
+
     // ---------------------------------------------------------------- target frame in the world
 
     public static void renderWorld(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL
-                || pick == null || !isScoping()) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || pick == null || !isScoping()) return;
         if (ua.zentix.scene.view.FxViews.secondary(e.getCamera())) return;
-        if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            Loadout l = loadout();
-            // the edge is half a unit of the interface wide, whatever the zoom: 2/P11 is the height of the view a block away
-            double pixel = 2 / e.getProjectionMatrix().m11() / Minecraft.getInstance().getWindow().getGuiScaledHeight() * 0.6;
-            if (l.spread() > 0 && !l.nuclear()) SpreadZone.draw(Minecraft.getInstance().level, e, pick.point(), l.spread(), pixel);
-            return;
-        }
         AABB box = null;
         if (pick.entity() != null) {
             box = pick.entity().getBoundingBox().inflate(0.25);
