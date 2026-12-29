@@ -62,7 +62,7 @@ public final class LabPart implements SandboxPart {
     @Override
     public void clear(Sandbox box) {
         Scene.clear();
-        box.onServer(server -> Fires.out(server.overworld()));
+        box.onServer(Fires::out);
         cleared = box.tick();
     }
 

@@ -495,6 +495,10 @@ class FireStormTest {
         assertEquals(0, on.trust(), 0, "in its chunks the model was waiting for fire, but there was none");
         on.seen(0.15);
         assertEquals(0.5, on.trust(), 1e-12);
+        on.putOut(true);
+        assertEquals(0, on.trust(), 0, "all fires were put out");
+        on.putOut(false);
+        assertEquals(0.5, on.trust(), 1e-12, "a replay taken back before that");
     }
 
     @Test

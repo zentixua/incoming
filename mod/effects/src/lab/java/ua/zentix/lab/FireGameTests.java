@@ -1,6 +1,7 @@
 package ua.zentix.lab;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -15,12 +16,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.phys.AABB;
@@ -320,6 +324,121 @@ public final class FireGameTests {
             Fires.light(level, a, cause(true));
             t.assertTrue(!Fires.burns(level, a) && !level.getBlockState(a).isAir(), "nothing is lit while the rule is off");
             rule.set(true, level.getServer());
+        }).thenSucceed();
+    }
+
+    /** A floor in the air with every kind of fire on it, and with what burns and is no fire to put out. */
+    private static final class Yard {
+        private static final int KEPT = 8;
+        final ServerLevel level;
+        final ChunkPos chunk;
+        final BlockPos o;
+        final Map<BlockPos, BlockState> kept = new HashMap<>();
+
+        Yard(ServerLevel level, ChunkPos chunk) {
+            this.level = level;
+            this.chunk = chunk;
+            o = new BlockPos(chunk.getMinBlockX(), 150, chunk.getMinBlockZ());
+            hold(true);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunk(chunk.x + x, chunk.z + z);
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(15, 0, 15))) level.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(1, 1, 1), o.offset(4, 3, 4))) level.setBlockAndUpdate(p, Blocks.OAK_PLANKS.defaultBlockState());
+            for (int x = 1; x < 5; x++) {
+                level.setBlockAndUpdate(o.offset(x, 1, 13), Blocks.OAK_LOG.defaultBlockState());
+                level.setBlockAndUpdate(o.offset(x, 2, 13), Blocks.FIRE.defaultBlockState());
+            }
+            keep(1, 1, Blocks.TORCH.defaultBlockState());
+            keep(3, 1, Blocks.CANDLE.defaultBlockState().setValue(BlockStateProperties.LIT, true));
+            keep(5, 1, Blocks.CAMPFIRE.defaultBlockState());
+            keep(7, 1, Blocks.JACK_O_LANTERN.defaultBlockState());
+            keep(9, 1, Blocks.NETHERRACK.defaultBlockState());
+            keep(9, 2, Blocks.FIRE.defaultBlockState());
+            keep(11, 1, Blocks.SOUL_SAND.defaultBlockState());
+            keep(11, 2, Blocks.SOUL_FIRE.defaultBlockState());
+            keep(14, 0, Blocks.LAVA.defaultBlockState());
+        }
+
+        private void keep(int x, int y, BlockState s) {
+            level.setBlockAndUpdate(o.offset(x, y, KEPT), s);
+            kept.put(o.offset(x, y, KEPT), s);
+        }
+
+        void hold(boolean on) {
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(chunk.x + x, chunk.z + z, on);
+        }
+
+        void light() {
+            for (int x = 1; x < 5; x++) Fires.light(level, o.offset(x, 1, 1), cause(true));
+            Fires.heat(level, new Heat.Fall(Heat.Fuel.LIQUID, 60, Vec3.atCenterOf(o.offset(11, 3, 3)), 2), cause(true));
+        }
+
+        /** Burning blocks, burning fuel, the game's fires. */
+        int[] burn() {
+            int[] n = new int[3];
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(15, 5, 15))) {
+                if (Fires.burns(level, p)) n[level.getBlockState(p).isAir() ? 1 : 0]++;
+                if (level.getBlockState(p).is(Blocks.FIRE) && !kept.containsKey(p)) n[2]++;
+            }
+            return n;
+        }
+
+        int wood() {
+            int n = 0;
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(15, 5, 15))) if (level.getBlockState(p).is(BlockTags.PLANKS) || level.getBlockState(p).is(Blocks.OAK_LOG)) n++;
+            return n;
+        }
+
+        void allBurns(GameTestHelper t) {
+            int[] n = burn();
+            t.assertTrue(n[0] > 0 && n[1] > 0 && n[2] > 0, "not all kinds burn: " + Arrays.toString(n));
+        }
+
+        void nothingBurns(GameTestHelper t, String when) {
+            int[] n = burn();
+            t.assertTrue(n[0] + n[1] + n[2] == 0, when + " there burn blocks, fuel, the game's fires: " + Arrays.toString(n));
+            kept.forEach((p, s) -> t.assertTrue(level.getBlockState(p).is(s.getBlock()), when + " gone: " + s));
+            t.assertTrue(level.getBlockState(o.offset(3, 1, KEPT)).getValue(BlockStateProperties.LIT) && level.getBlockState(o.offset(5, 1, KEPT)).getValue(BlockStateProperties.LIT), when + " a candle or a campfire is out");
+        }
+    }
+
+    /** Fires of every kind, here and in a chunk that lies in the save: one word puts them out for good, and leaves hearths and lamps. */
+    @GameTest(template = "pad", batch = "fires_put_out", timeoutTicks = 60000)
+    public static void everyFireIsPutOutForGood(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        int x = t.absolutePos(BlockPos.ZERO).getX() >> 4;
+        Yard here = new Yard(level, new ChunkPos(x + 5000, 0)), away = new Yard(level, new ChunkPos(x + 5100, 0));
+        int[] wood = new int[2];
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(here.o) && level.isPositionEntityTicking(away.o), "the place is loading")).thenExecute(() -> {
+            here.light();
+            away.light();
+        }).thenIdle(200).thenExecute(() -> {
+            here.allBurns(t);
+            away.allBurns(t);
+            away.hold(false);
+        }).thenWaitUntil(() -> {
+            var map = level.getChunkSource().chunkMap;
+            t.assertTrue(map.getVisibleChunkIfPresent(away.chunk.toLong()) == null && !map.pendingUnloads.containsKey(away.chunk.toLong()), "the far chunk is still in memory");
+        }).thenExecute(() -> {
+            here.allBurns(t);
+            Fires.out(level.getServer());
+        }).thenIdle(20).thenExecute(() -> {
+            here.nothingBurns(t, "after the word");
+            t.assertTrue(level.getChunkSource().getChunkNow(away.chunk.x, away.chunk.z) == null, "the far chunk was loaded for it");
+            wood[0] = here.wood();
+            away.hold(true);
+        }).thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(away.o), "the far chunk is loading")).thenIdle(40).thenExecute(() -> {
+            away.nothingBurns(t, "back from the save");
+            wood[1] = away.wood();
+        }).thenIdle(2400).thenExecute(() -> {
+            here.nothingBurns(t, "two minutes later");
+            away.nothingBurns(t, "two minutes later");
+            t.assertTrue(wood[0] > 0 && wood[1] > 0 && here.wood() == wood[0] && away.wood() == wood[1], "wood went on burning away");
+            // what is lit from now on burns
+            here.light();
+            t.assertTrue(here.burn()[0] > 0 && here.burn()[1] > 0, "nothing can be lit any more");
+            Fires.out(level.getServer());
+            here.hold(false);
+            away.hold(false);
         }).thenSucceed();
     }
 

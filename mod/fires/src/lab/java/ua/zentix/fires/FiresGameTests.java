@@ -176,6 +176,31 @@ public final class FiresGameTests {
         });
     }
 
+    /** The library's command with this mod alone: the game's fire goes before it lights the wood it stands on, a hearth stays, and wood that burns goes out. */
+    @GameTest(template = "pad", batch = "put_out", timeoutTicks = 2400)
+    public static void oneCommandPutsOutTheGamesFireToo(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos wood = t.absolutePos(AT), hearth = wood.offset(2, 0, 2);
+        for (BlockPos p : List.of(wood, wood.west(2), wood.north(2))) level.setBlockAndUpdate(p, Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(hearth, Blocks.NETHERRACK.defaultBlockState());
+        level.setBlockAndUpdate(hearth.above(), Blocks.FIRE.defaultBlockState());
+        t.startSequence().thenIdle(5).thenExecute(() -> {
+            level.setBlockAndUpdate(wood.above(), Blocks.FIRE.defaultBlockState());
+            Fires.light(level, wood.west(2), OrdinaryFire.NOBODY);
+            try {
+                t.assertTrue(level.getServer().getCommands().getDispatcher().execute("clearfire", level.getServer().createCommandSourceStack().withSuppressedOutput()) == 1, "it did not work");
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+                t.fail("no such command: " + e.getMessage());
+            }
+        }).thenIdle(20).thenExecute(() -> {
+            t.assertTrue(level.getBlockState(wood.above()).isAir(), "the game's fire stands");
+            t.assertTrue(!Fires.burns(level, wood) && !Fires.burns(level, wood.west(2)), "wood burns");
+        }).thenIdle(1200).thenExecute(() -> {
+            t.assertTrue(!Fires.burns(level, wood) && !Fires.burns(level, wood.west(2)) && level.getBlockState(wood).is(Blocks.OAK_PLANKS), "it lit again");
+            t.assertTrue(level.getBlockState(hearth.above()).is(Blocks.FIRE), "the hearth is out");
+        }).thenSucceed();
+    }
+
     /** With the setting off a fire block still lights what it touches, and that burns alone. */
     @GameTest(template = "pad", batch = "kept", timeoutTicks = 4000)
     public static void aFireThatMayNotSpreadTakesOneBlock(GameTestHelper t) {

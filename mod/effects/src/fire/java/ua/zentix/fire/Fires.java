@@ -3,6 +3,7 @@ package ua.zentix.fire;
 import java.util.function.LongConsumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Heat;
 import ua.zentix.fire.inside.Field;
+import ua.zentix.fire.inside.PutOut;
 import ua.zentix.fire.inside.Seen;
 
 /**
@@ -69,9 +71,24 @@ public final class Fires {
         Field.of(level).douse(at, radius, water);
     }
 
-    /** Every fire of the world goes out at once, poured fuel too; what has charred stays so. */
-    public static void out(ServerLevel level) {
-        Field.of(level).out();
+    /**
+     * Gives the server the command {@code /clearfire}. The library has no command until a mod asks for it here, in its constructor; however many ask, there is one.
+     */
+    public static void command() {
+        PutOut.FIRES.command();
+    }
+
+    /**
+     * Every fire of every world goes out within some ticks: what burns by these laws, fuel, what falls burning, the game's own fire but on what burns for ever,
+     * and what is saved in chunks not in memory. What has burnt stays burnt; smoke in the air stays ({@link ua.zentix.base.api.CleanAir}).
+     */
+    public static void out(MinecraftServer server) {
+        PutOut.all(server, t -> {});
+    }
+
+    /** Whether all fires were put out at that game time or later: an event of before then lights nothing more. Both sides. */
+    public static boolean outSince(Level level, long time) {
+        return PutOut.FIRES.since(level, time);
     }
 
     /** A block left with a piece or came to rest: as {@link ua.zentix.base.api.Consequences#moved}. */

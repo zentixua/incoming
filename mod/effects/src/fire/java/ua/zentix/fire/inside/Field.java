@@ -92,8 +92,8 @@ public final class Field implements Place, Fire.Told {
     private final Long2ObjectLinkedOpenHashMap<int[]> said = new Long2ObjectLinkedOpenHashMap<>();
     private long last;
     private final Seats seats = new Seats();
-    /** Asked for by {@link #out}. */
-    private boolean out;
+    /** Commands that wait for a step to put all of it out, and those the step under way answers. */
+    private final List<PutOut.Tally> outs = new ArrayList<>(), answered = new ArrayList<>();
     /** Burnt through and not yet out of the world: a step goes on when all of it is. */
     private final ArrayDeque<Cell> due = new ArrayDeque<>();
     /** Blocks taken out in one unit of work. */
@@ -127,7 +127,9 @@ public final class Field implements Place, Fire.Told {
         Stuffs.register();
         WorkBudget.lane(Base.id("fire"), 100, .25, Field::work);
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
-            if (e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c && c.hasData(Burnt.TYPE)) of(l).loaded(c);
+            if (!(e.getLevel() instanceof ServerLevel l) || !(e.getChunk() instanceof LevelChunk c)) return;
+            if (c.hasData(Burnt.TYPE)) of(l).loaded(c);
+            PutOut.came(l, c);
         });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c && there(l) != null) of(l).unloaded(c);
@@ -214,9 +216,37 @@ public final class Field implements Place, Fire.Told {
         if (!fire.busy()) show();
     }
 
-    /** All of it goes out with the next step, which also tells the players. */
-    public void out() {
-        out = true;
+    /** All of it goes out with the next step, which begins at once and also tells the players. */
+    void out(PutOut.Tally asked) {
+        outs.add(asked);
+        for (var carried : aloft.values()) {
+            for (Cell c : carried.values()) {
+                if (c.stage() == Cell.Stage.BURNS) asked.blocks++;
+                c.out();
+            }
+        }
+    }
+
+    /** The fires of a chunk that came from the save were put out while it lay there. */
+    void out(LevelChunk in) {
+        fresh();
+        chunk = in;
+        chunkAt = in.getPos().toLong();
+        for (Cell c : List.copyOf(in.getData(Burnt.TYPE).cells.values())) fire.out(c.x, c.y, c.z);
+        fresh();
+    }
+
+    /** The server stops: what was asked for is done now. */
+    void finishOut() {
+        while (!outs.isEmpty() || !answered.isEmpty()) unit();
+    }
+
+    @Override
+    public void out(Cell c) {
+        for (PutOut.Tally t : answered) {
+            if (c.stuff == Stuff.POOL) t.fuel++;
+            else t.blocks++;
+        }
     }
 
     public boolean burns(BlockPos at) {
@@ -557,12 +587,12 @@ public final class Field implements Place, Fire.Told {
             return !due.isEmpty();
         }
         long now = level.getGameTime();
-        if (now - last < EVERY && now >= last) return false;
+        if (now - last < EVERY && now >= last && outs.isEmpty()) return false;
         forget();
         double dt = Math.min(LONGEST, (now - last) / 20.);
         last = now;
-        if (dt <= 0) return false;
-        if (fire.idle() && !out) {
+        if (dt <= 0 && outs.isEmpty()) return false;
+        if (fire.idle() && outs.isEmpty()) {
             // the next fire asks the claims anew
             refused.clear();
             writers.clear();
@@ -571,8 +601,9 @@ public final class Field implements Place, Fire.Told {
             return false;
         }
         fire.off = !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);
-        if (fire.off || out) fire.out();
-        out = false;
+        if (fire.off || !outs.isEmpty()) fire.out();
+        answered.addAll(outs);
+        outs.clear();
         begin(dt);
         return true;
     }
@@ -625,6 +656,9 @@ public final class Field implements Place, Fire.Told {
             lastFar = now;
             far(gathered());
         }
+        List<PutOut.Tally> done = List.copyOf(answered);
+        answered.clear();
+        done.forEach(PutOut.Tally::part);
     }
 
     /** A block that answers fire itself, such as TNT, does not burn: it goes, and does what its author has ruled. */
