@@ -599,7 +599,7 @@ public final class MatterPicture {
             for (float[] a : new float[][]{su, sv}) { float c = a[0] * at[0] + a[1] * at[1] + a[2] * at[2], d = Math.round(c / step) * step - c; for (int i = 0; i < 3; i++) at[i] += a[i] * d; }
             ahead[s] = (float) (front - sun[0] * (double) at[0] - sun[1] * (double) at[1] - sun[2] * (double) at[2]); System.arraycopy(at, 0, squares, 4 * s, 4);
             shade.use(); pages(shade); GL20C.glUniform4fv(shade.at("AT"), at); GL20C.glUniform3fv(shade.at("SUN"), sun); GL20C.glUniform3fv(shade.at("SU"), su); GL20C.glUniform3fv(shade.at("SV"), sv);
-            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n == NEAR ? 1 : 0);
+            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n >= NEAR - 1 ? 1 : 0);      // those two say where the matter ends (roofed, composite.csh)
             MatterGl.read(2, looks); image(0, shadowMap, GL30C.GL_RGBA16F); MatterGl.run(SHADOW / 8, SHADOW / 8, 1);
         }
         MatterGl.barrier(); MatterGl.mark("shade");
