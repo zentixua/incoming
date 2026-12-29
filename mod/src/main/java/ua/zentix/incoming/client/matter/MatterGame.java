@@ -270,6 +270,23 @@ public final class MatterGame {
         add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }
 
+    /**
+     * A tick of a motor's trail; it gives way to all other matter. {@code way}: of the nozzle meanwhile, blocks, in {@code dt} s; {@code radius}: of the trail
+     * leaving the flame, m; {@code laid}: matter a metre against that of the motor at this speed; {@code kept}: share the ground does not take.
+     */
+    public static void trail(Motor motor, double x, double y, double z, Vec3 way, Vec3 jet, double dt, double radius, double laid, double kept, double ground, long late, long seed) {
+        Vec3 at = new Vec3(x, y, z);
+        // far over the ground for the law of its share: that share is given here
+        MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -way.x, -way.y, -way.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(dt, 0, 0, 0, jet.x, jet.y, jet.z, 1)),
+                Ground.STONE, -1e6, radius, seed, jet.y < 0 && y > ground ? (y - ground) / -jet.y : Double.MAX_VALUE);
+        List<Emitter> air = s.emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC)
+                .map(e -> new Emitter(e.total().times(laid * kept), e.keys(), e.dust(), .5, e.seed())).toList();
+        if (!air.isEmpty()) add(new MatterSource(air, null), at, ground, late, seed).aside().steady();
+    }
+
+    /** The largest cell of a trail a metre from the eye, m ({@link Matter#cell}). */
+    public static double trailCell() { return MATTER.cell(); }
+
     public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); MATTER.reset(); }
 
     /** A jump of the air's clock shorter than this is caught up in place, ticks. */

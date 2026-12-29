@@ -27,8 +27,30 @@ final class LabWorld implements WorldBlocks {
     /** Reads the hills as the game reads land beyond its chunks. */
     ua.zentix.matter.blocks.@org.jetbrains.annotations.Nullable LabCells far;
 
+    /** Steps after which a brick (level, x, y, z) hears of its changed blocks, as the game's do at different times, the coarse ones last; null: all at once. */
+    java.util.function.@org.jetbrains.annotations.Nullable ToIntFunction<java.util.List<Integer>> hears;
+    private final java.util.Map<java.util.List<Integer>, Integer> due = new java.util.LinkedHashMap<>();
+
+    private void tell(Place to, java.util.List<Integer> b) { if (hears == null) to.brick(b.get(0), b.get(1), b.get(2), b.get(3)); else due.putIfAbsent(b, step + hears.applyAsInt(b)); }
+
+    /** Every column of the box full up to its first surface. */
+    void solid() { int layer = nx * nz; for (int i = 0; i < layer; i++) { boolean on = false; for (int y = ny - 1; y >= 0; y--) { on |= block[i + layer * y] != 0; if (on) block[i + layer * y] = 1; } } }
+
+    /** With {@link #hills}: the box stands in them as real blocks, read brick by brick, and may change ({@link #changed}); its sides lie on whole chunks. */
+    boolean quarter;
+
+    /** The hills with the box in them as it is now. */
+    void quarter() { quarter = true; int s = 16; far = null; far = ua.zentix.matter.blocks.LabCells.quarter(hills, this::boxed, Math.floorDiv(x0, s), Math.floorDiv(z0, s), Math.floorDiv(x0 + nx, s), Math.floorDiv(z0 + nz, s)); }
+
+    private boolean boxed(int x, int y, int z) { return y < floor || y < floor + ny && block[x - x0 + nx * (z - z0 + nz * (y - floor))] != 0; }
+
+    private boolean meets(int l, int bx, int bz) { float s = MatterGrid.ACROSS[l] * 16, a = 2 * MatterGrid.ACROSS[l]; return bx * s - a < x0 + nx && bx * s + s + a > x0 && bz * s - a < z0 + nz && bz * s + s + a > z0; }
+
+    private boolean inside(float x, float z) { return quarter && x >= x0 && x < x0 + nx && z >= z0 && z < z0 + nz; }
+
     @Override
     public boolean full(int x, int y, int z) {
+        if (inside(x, z)) return boxed(x, y, z);
         if (hills != null) return y < hills.applyAsInt(x, z);
         if (x < x0 || x >= x0 + nx || y < floor || y >= floor + ny || z < z0 || z >= z0 + nz) return y < 0;
         return block[x - x0 + nx * (z - z0 + nz * (y - floor))] != 0;
@@ -52,7 +74,7 @@ final class LabWorld implements WorldBlocks {
     Dust ground = Dust.EARTH;
 
     @Override
-    public float height(float x, float z) { if (hills != null) return hills.applyAsInt((int) Math.floor(x), (int) Math.floor(z)); int y = floor + ny; while (y > floor && !full((int) Math.floor(x), y - 1, (int) Math.floor(z))) y--; return y; }
+    public float height(float x, float z) { if (hills != null && !inside(x, z)) return hills.applyAsInt((int) Math.floor(x), (int) Math.floor(z)); int y = floor + ny; while (y > floor && !full((int) Math.floor(x), y - 1, (int) Math.floor(z))) y--; return y; }
 
     @Override
     public Dust kind(float x, float z) {
@@ -97,11 +119,16 @@ final class LabWorld implements WorldBlocks {
 
     @Override
     public void reread(Place to, java.util.function.BooleanSupplier enough) {
-        step++; if (late > 0) for (var b : java.util.List.copyOf(since.keySet())) if (since.get(b) + late == step) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
+        step++; for (var b : java.util.List.copyOf(due.keySet())) if (due.get(b) <= step) { due.remove(b); if (asked.contains(b)) to.brick(b.get(0), b.get(1), b.get(2), b.get(3)); }
+        if (late > 0) for (var b : java.util.List.copyOf(since.keySet())) if (since.get(b) + late == step) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
         if (back) { back = false; for (var b : guessed) to.brick(b.get(0), b.get(1), b.get(2), b.get(3)); guessed.clear(); }
         if (waits < 0 || waits-- > 0) return;
+        if (quarter) {
+            var was = far; far = far.again(); for (var b : java.util.List.copyOf(asked)) if (meets(b.get(0), b.get(1), b.get(3)) && !java.util.Arrays.equals(was.brick(b.get(0), b.get(1), b.get(2), b.get(3)), far.brick(b.get(0), b.get(1), b.get(2), b.get(3)))) tell(to, b);
+            return;
+        }
         var was = cells; cells = new ua.zentix.matter.blocks.LabCells(this::full);
-        for (var b : java.util.List.copyOf(asked)) if (!java.util.Arrays.equals(was.brick(b.get(0), b.get(1), b.get(2), b.get(3)), cells.brick(b.get(0), b.get(1), b.get(2), b.get(3)))) to.brick(b.get(0), b.get(1), b.get(2), b.get(3));
+        for (var b : java.util.List.copyOf(asked)) if (!java.util.Arrays.equals(was.brick(b.get(0), b.get(1), b.get(2), b.get(3)), cells.brick(b.get(0), b.get(1), b.get(2), b.get(3)))) tell(to, b);
     }
 
     @Override
@@ -124,8 +151,9 @@ final class LabWorld implements WorldBlocks {
 
     @Override
     public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) {
-        if (hills != null && level < MatterGrid.SHALLOW && far != null) { out.put(0, far.brick(level, bx, by, bz)); return true; }
-        if (hills != null) { GameBlocks.estimate(level, bx, by, bz, hills, null, out); return true; }
+        if (hills != null && level < MatterGrid.SHALLOW && far != null) {
+            if (quarter) asked.add(java.util.List.of(level, bx, by, bz)); out.put(0, far.brick(level, bx, by, bz)); return true; }
+        if (hills != null) { GameBlocks.estimate(level, bx, by, bz, quarter ? (x, z) -> (int) height(x + .5f, z + .5f) : hills, null, out); return true; }
         if (level >= MatterGrid.SHALLOW) { GameBlocks.estimate(level, bx, by, bz, (x, z) -> (int) height(x + .5f, z + .5f), null, out); return true; }        // as the game: by the surface
         var b = java.util.List.of(level, bx, by, bz); boolean known = asked.contains(b) && !guessed.contains(b); asked.add(b);
         if (left != null && !known) { guessed.add(b); int g = left; GameBlocks.estimate(level, bx, by, bz, (x, z) -> g, null, out); return false; }

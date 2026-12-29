@@ -29,7 +29,7 @@ import ua.zentix.base.api.StandardAtmosphere;
  * centre opacity; trail lives while centre depth exceeds the Koschmieder threshold ({@link #THRESHOLD}, contrast 2 %).
  * Drawing width out to that threshold (up to 13σ for dense smoke) is invalid: a flat ribbon that wide becomes an opaque lump rather than a soft
  * edge.</li>
- * <li><b>Spreading</b>: σ² = σ₀² + σ_r² + (α·z/2)²: σ₀ — jet at plume end; third term — rising warm-trail
+ * <li><b>Spreading</b>: σ² = σ_j² + σ_r² + (α·z/2)²: σ_j — the jet, σ₀ at plume end, widening as it slows ({@link #jet}); third term — rising warm-trail
  * billow; σ_r — trail's own turbulent spread. Trail is laid all at once — a puff rather than a continuous-source
  * plume: Briggs σ_y, σ_z ({@link Stability}) are plume widths averaged over minutes of measurement (Hanna, Briggs, Hosker
  * 1982: 3–10 min), including whole-plume meandering by eddies larger than itself. Instantaneous trail spreads more slowly —
@@ -226,18 +226,18 @@ public final class TrailModel {
      */
     public static void look(Trail t, double age, double inverseSpeed, double iceLife, double wind, double excess, double riseScale, double brunt,
                             double stability, double[] out) {
-        look(t, age, inverseSpeed, iceLife, wind, excess, riseScale, brunt, stability, 1, out);
+        look(t, age, inverseSpeed, iceLife, wind, excess, riseScale, brunt, stability, 1, 1, out);
     }
 
     /**
-     * Same for fraction mass of point matter (the remainder drawn otherwise): depth — mass × smoke and ice depths
+     * Same for fractions mass of the point's smoke and frozen of its ice (the remainder drawn otherwise): depth — their smoke and ice depths
      * (including ice from entrained-air vapour); same cross-section and rise.
      */
     public static void look(Trail t, double age, double inverseSpeed, double iceLife, double wind, double excess, double riseScale, double brunt,
-                            double stability, double mass, double[] out) {
+                            double stability, double mass, double frozen, double[] out) {
         double lift = riseScale * risen(brunt * age);
-        double sigma = sigma(t, age, stability, wind, lift);
-        double smoke = mass * smoke(t, inverseSpeed), ice = age < iceLife ? mass * ice(t, inverseSpeed, excess, sigma) : 0, e = smoke + ice;
+        double sigma = sigma(t, age, inverseSpeed, stability, wind, lift);
+        double smoke = mass * smoke(t, inverseSpeed), ice = age < iceLife ? frozen * ice(t, inverseSpeed, excess, sigma) : 0, e = smoke + ice;
         double tau = e / (Math.sqrt(2 * Math.PI) * sigma);
         out[2] = lift;
         Smoke s = t.motor().smoke();
@@ -267,7 +267,7 @@ public final class TrailModel {
     /**
      * Centre depth across, τ₀, down to which a trail still reads as one continuous body ({@link #torn}; est.: BM-21 launch footage
      * shows the salvo's trails as continuous columns for their first ~10 s, breaking into clumps only as they fade toward
-     * invisibility; the Grad's trail is at τ₀ 0.21 at 10 s, 0.13 at 20 s, and from 0.5 its break-up had begun by 8 s).
+     * invisibility; the Grad's trail is at τ₀ 0.16 at 10 s, 0.11 at 20 s, and from 0.5 its break-up had begun by 8 s).
      */
     public static final double INTACT = 0.1;
 
@@ -287,15 +287,29 @@ public final class TrailModel {
      * Cross-section σ of a point age seconds old from its birth values ({@link #riseScale} riseScale at frequency brunt), m: the
      * tube {@link #look} draws.
      */
-    public static double sigma(Trail t, double age, double riseScale, double brunt, double stability, double wind) {
-        return sigma(t, age, stability, wind, riseScale * risen(brunt * age));
+    public static double sigma(Trail t, double age, double inverseSpeed, double riseScale, double brunt, double stability, double wind) {
+        return sigma(t, age, inverseSpeed, stability, wind, riseScale * risen(brunt * age));
     }
 
     /** Cross-section σ at age seconds and lift metres rise, m. */
-    public static double sigma(Trail t, double age, double stability, double wind, double lift) {
-        double th = ALPHA * lift / 2;
-        return Math.sqrt(t.sigma0() * t.sigma0() + spread(age, stability, wind) + th * th);
+    public static double sigma(Trail t, double age, double inverseSpeed, double stability, double wind, double lift) {
+        double th = ALPHA * lift / 2, jet = jet(t, age, inverseSpeed);
+        return Math.sqrt(jet * jet + spread(age, stability, wind) + th * th);
     }
+
+    /**
+     * Cross-section σ of the jet itself, m: the gas goes on along the path and mixes with the air it drags, until its momentum per metre
+     * M = flow·(exhaust speed − projectile speed)/projectile speed is shared by a cylinder of radius r: u = M/(ρπr²), r′ = {@link #JET}·u, so
+     * r³ = r₀³ + 3·JET·M·t/(πρ), r = 2σ.
+     */
+    static double jet(Trail t, double age, double inverseSpeed) {
+        Motor m = t.motor();
+        double push = m.exhaust() * Math.max(0, m.velocity() * inverseSpeed - 1) / StandardAtmosphere.density(0), s = t.sigma0();
+        return Math.cbrt(s * s * s + 3 * JET / (8 * Math.PI) * push * Math.max(0, age));
+    }
+
+    /** Growth of a jet's radius per unit of its speed: twice the entrainment coefficient of a round jet, .08 for a uniform section (Fischer et al. 1979, ch. 9); that is along a jet, taken here for a trail that spreads in time (est.). */
+    private static final double JET = 0.16;
 
     /**
      * Trail's own spread σ_r² at age seconds, m²: Richardson–Obukhov g·ε·t³/6 per axis, no wider than Briggs plume
@@ -427,12 +441,12 @@ public final class TrailModel {
 
     /** Seconds for σ to reach target (at most {@link #LONGEST}). */
     static double until(Trail t, double target, double inverseSpeed, double stability, double wind, double brunt) {
-        if (sigma(t, 0, stability, wind, 0) >= target) return 0;
+        if (sigma(t, 0, inverseSpeed, stability, wind, 0) >= target) return 0;
         double lo = 0, hi = LONGEST;
-        if (sigma(t, hi, stability, wind, rise(t, hi, inverseSpeed, brunt)) < target) return LONGEST;
+        if (sigma(t, hi, inverseSpeed, stability, wind, rise(t, hi, inverseSpeed, brunt)) < target) return LONGEST;
         for (int i = 0; i < 40; i++) {
             double mid = (lo + hi) / 2;
-            if (sigma(t, mid, stability, wind, rise(t, mid, inverseSpeed, brunt)) < target) lo = mid;
+            if (sigma(t, mid, inverseSpeed, stability, wind, rise(t, mid, inverseSpeed, brunt)) < target) lo = mid;
             else hi = mid;
         }
         return hi;

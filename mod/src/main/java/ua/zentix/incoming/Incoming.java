@@ -72,7 +72,7 @@ public final class Incoming {
     public Incoming(IEventBus modBus, ModContainer container) {
         for (DeferredRegister<?> register : List.of(ModBlocks.REGISTER, ModBlockEntities.REGISTER, ModEntities.REGISTER,
                 ModItems.REGISTER, ModSounds.REGISTER, ModParticles.REGISTER, ModDataComponents.REGISTER,
-                ModCreativeTabs.REGISTER, ModEffects.REGISTER, ModAttachments.REGISTER)) {
+                ModCreativeTabs.REGISTER, ModEffects.REGISTER, ModAttachments.REGISTER, ua.zentix.incoming.registry.ModActivities.REGISTER)) {
             OldNamespace.alias(register);
             register.register(modBus);
         }
@@ -185,6 +185,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.legacy.FuelFire::onLevelTick);
         NeoForge.EVENT_BUS.addListener(CraterFalls::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.MobPanic::onJoin);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.nuclear.fright.Frights::onServerTick);
 
         NeoForge.EVENT_BUS.addListener(NuclearStrikes::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(NuclearStrikes::onChunkUnload);

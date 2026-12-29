@@ -9,6 +9,7 @@ lab() { ./run.sh "$1" "$out/$2" "${@:3}" || { echo "FAILED: $*"; failed=1; }; }
 
 lab rooms far only=far guess=0          # the eye goes away and comes back: soot and dust stay within 1 % of what was given
 lab rooms falls only=ground,falls       # houses fall through their dust, none is made or lost; wind in the lowest cells of a new brick
+lab unheard unheard                     # walls fall, and the coarse bricks hear of it after the fine ones: the air is as fast as with all told at once (1.5 times at most; 9 times without its law)
 lab hills hills                         # wind and fires over hills in coarse cells: air does not leak away
 lab draught draught                     # a burning quarter: draughts between houses do not gain speed for ever (4.6 m/s)
 lab sides sides                         # one push moves the air alike where finer cells begin and end (.01 apart)
