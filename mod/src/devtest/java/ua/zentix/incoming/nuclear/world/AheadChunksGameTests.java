@@ -83,6 +83,8 @@ public final class AheadChunksGameTests {
     /** Round what a player holds some rings stay in memory after they were whole: the houses they have just left are there, and are copied from there for their far picture. */
     @GameTest(template = "range", batch = "nuke_ahead_left", timeoutTicks = 600)
     public static void aChunkLeftBehindIsStillThereToCopy(GameTestHelper h) {
+        // chunks are made in wall time, and an idle server runs through all the test's ticks before the first is there
+        ua.zentix.incoming.gametest.StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
         ChunkPos left = new ChunkPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO).offset(0, 0, 9000)), held = new ChunkPos(left.x + 3, left.z);
         var chunks = level.getChunkSource();
