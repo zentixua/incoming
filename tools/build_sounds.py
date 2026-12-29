@@ -507,6 +507,19 @@ def master(x, lufs, peak_db=-1.0, max_gr=6.0, meter=None):
     return limit(x * g, thr * 0.995)
 
 
+def dense(x, lufs, peak_db=-1.3, max_gr=13.0):
+    """An explosion as loud as lufs under peak_db, not only gained up to it: its peaks last milliseconds, and a limiter as quick as they
+    are (release 30 ms) holds them alone, so the body and the roll behind them come up. What is left is the 10 dB from loudness to peak that
+    vanilla TNT has; the hit still stands over its roll, and each band sinks after it as before (SoundAssetsTest)."""
+    thr = 10 ** (peak_db / 20)
+    x = x * thr / np.max(np.abs(x))
+    lo, hi = -6.0, max_gr
+    for _ in range(10):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if loudness(limit(x * 10 ** (mid / 20), thr, 0.0015, 0.03)) < lufs else (lo, mid)
+    return limit(x * 10 ** (lo / 20), thr, 0.0015, 0.03)
+
+
 def onset(x, db=-26, pre=0.0005):
     """File starts with impact: first sample above peak − 26 dB, pre seconds before it (the client plays the explosion
     on front-arrival tick; initial file silence would create a gap between approach and explosion)."""
@@ -1012,8 +1025,9 @@ def bomber():
 # ================================================================ explosions
 
 # Explosion perspective loudness, LUFS (maximum momentary, EBU R128; low hit uses unweighted dB): every variant
-# mastered exactly to it (level); client mixes perspectives by distance using the same numbers (blast/client/BlastMix).
-NEAR_LUFS, MID_LUFS, FAR_LUFS, SUB_DB = -13.5, -13.5, -15.0, -10.0
+# mastered exactly to it (level, dense); client mixes perspectives by distance using the same numbers (blast/client/BlastMix).
+# Vanilla TNT's own files stand at -10.
+NEAR_LUFS, MID_LUFS, FAR_LUFS, SUB_DB = -11.0, -11.0, -12.5, -10.0
 
 # Explosion recordings: (id, start, end, channel); three perspectives of the same explosion from each: near, mid
 # and far. Client chooses a variant's perspectives with one seed (equal variant counts), so where perspectives
@@ -1063,7 +1077,7 @@ def sink(x):
 
 def level(sigs, lufs, meter=None):
     """All perspective variants share one loudness: client mixes perspectives by distance (BlastMix), treating each as constant.
-    A variant falling short (limiter at most 6 dB deep) fails the build: choose another recording or lower perspective loudness."""
+    A variant falling short of it (master's limiter is at most 6 dB deep, dense's 13) fails the build: choose another recording or lower perspective loudness."""
     for i, x in enumerate(sigs, 1):
         got = (meter or loudness)(x)
         if abs(got - lufs) > 0.3:
@@ -1071,32 +1085,22 @@ def level(sigs, lufs, meter=None):
     return sigs
 
 
-def blasts():
-    """Explosion perspectives from lossless originals, without overloaded recordings. Client mixes by pressure and air
-    at the ear (BlastMix): near hit and explosion body, plus low "chest hit"; farther, mid perspective with echoes
-    from slopes and houses; far, a roll without highs. Explosion seed chooses the variant."""
-    near, mid, far = [], [], []
-    for fid, a, b, ch in BLASTS:
-        x = src(fid, orig=True) if ch is None else src(fid, orig=True, stereo=True)[:, ch]
-        x = F(onset(cut(x, a, b), -30), lo=35)
-        t = np.arange(len(x)) / SR
-        # near: impact and body, echo 10 dB quieter over a second (surrounding slopes supply it in client echo); shock is the
-        # Friedlander shape lost by distant recordings (positive phase ~8 ms: ~50 kg charge at two dozen meters)
-        n = x[:int(4.2 * SR)] * 10 ** (-10 * np.clip(t[:int(4.2 * SR)] - 0.35, 0, None) / 20)
-        shock = F(friedlander(0.15, 0.008), hi=9000)
-        n[:len(shock)] += shock * 0.4 * np.max(np.abs(n)) / np.max(np.abs(shock))
-        # blast.sub supplies near lows below 60 Hz; without them the near perspective has peak headroom for the impact
-        near.append(master(fade(F(n, lo=60), 0, 0.5), NEAR_LUFS))
-        if fid in MANY:
-            x = sink(x)
-        # mid distance (hundreds of meters): unchanged recording, impact and slope/house/forest echo
-        mid.append(master(trim_tail(gate_hiss(x), -50, 0.6), MID_LUFS))
-        # far (about a kilometer): same explosion through air, highs attenuated by ISO 9613-1
-        far.append(master(trim_tail(gate_hiss(air(x, 1000)), -50, 0.8), FAR_LUFS))
-    variants("blast.near", "subtitles.incoming.blast", "blast_near", level(near, NEAR_LUFS), level=0.2)
-    variants("blast.mid", "subtitles.incoming.blast", "blast_mid", level(mid, MID_LUFS), level=0.2)
-    variants("blast.far", "subtitles.incoming.blast", "blast_far", level(far, FAR_LUFS), level=0.2)
+def roll(x, lufs, many):
+    """dense, and a recording of many charges sinks again after it: the limiter brings its roll up beside its hit."""
+    y = dense(x, lufs)
+    return dense(sink(y), lufs) if many else y
 
+
+def hit(crack, low):
+    """The near perspective: the recording with the low hit under it, from the same moment."""
+    x = np.zeros(max(len(crack), len(low)))
+    x[:len(crack)] += crack
+    x[:len(low)] += low
+    return x
+
+
+def lows():
+    """The low hits."""
     # "underfoot": ground/air hit below 200 Hz from real large blasts (70 t in a quarry, rock blast in a quarry one
     # octave lower) plus synthesis: decaying 50 → 35 Hz tone and low rumble
     subs = []
@@ -1111,6 +1115,37 @@ def blasts():
         rumble = F(rng.standard_normal(n), lo=20, hi=160) * np.exp(-t / 1.2)
         x = mix((s, 1.0), (thump, 0.8), (rumble, 0.4))
         subs.append(master(fade(x, 0, 1.0), SUB_DB, meter=low_level))
+    return subs
+
+
+def blasts():
+    """Explosion perspectives from lossless originals, without overloaded recordings. Client mixes by pressure and air
+    at the ear (BlastMix): near hit and explosion body, plus low "chest hit"; farther, mid perspective with echoes
+    from slopes and houses; far, a roll without highs. Explosion seed chooses the variant."""
+    near, mid, far, subs = [], [], [], lows()
+    for i, (fid, a, b, ch) in enumerate(BLASTS):
+        x = src(fid, orig=True) if ch is None else src(fid, orig=True, stereo=True)[:, ch]
+        x = F(onset(cut(x, a, b), -30), lo=35)
+        t = np.arange(len(x)) / SR
+        # near: impact and body, echo 10 dB quieter over a second (surrounding slopes supply it in client echo); shock is the
+        # Friedlander shape lost by distant recordings (positive phase ~8 ms: ~50 kg charge at two dozen meters)
+        n = x[:int(4.2 * SR)] * 10 ** (-10 * np.clip(t[:int(4.2 * SR)] - 0.35, 0, None) / 20)
+        shock = F(friedlander(0.15, 0.008), hi=9000)
+        n[:len(shock)] += shock * 0.4 * np.max(np.abs(n)) / np.max(np.abs(shock))
+        # the low hit is in it, instead of its own lows below 60 Hz, and limited together with the crack: played as two sounds their
+        # peaks met, 3-5 dB over what either has, and left the pair that much less loudness
+        near.append(roll(hit(master(fade(F(n, lo=60), 0, 0.5), -13.5), subs[i % len(subs)]), NEAR_LUFS, True))  # one of the low hits is of many
+        if fid in MANY:
+            x = sink(x)
+        # mid distance (hundreds of meters): unchanged recording, impact and slope/house/forest echo
+        mid.append(roll(master(trim_tail(gate_hiss(x), -50, 0.6), -13.5), MID_LUFS, fid in MANY))
+        # far (about a kilometer): same explosion through air, highs attenuated by ISO 9613-1
+        far.append(roll(master(trim_tail(gate_hiss(air(x, 1000)), -50, 0.8), -15.0), FAR_LUFS, fid in MANY))
+    variants("blast.near", "subtitles.incoming.blast", "blast_near", level(near, NEAR_LUFS), level=0.2)
+    variants("blast.mid", "subtitles.incoming.blast", "blast_mid", level(mid, MID_LUFS), level=0.2)
+    variants("blast.far", "subtitles.incoming.blast", "blast_far", level(far, FAR_LUFS), level=0.2)
+
+    # under water the crack does not come out: the hit alone
     variants("blast.sub", "subtitles.incoming.blast", "blast_sub", level(subs, SUB_DB, low_level), level=0.2)
 
     # debris: rocks and soil fall onto nearby bystanders
@@ -1655,10 +1690,10 @@ def relevel():
 
 def resink():
     """Let the built explosion files of MANY recordings sink (without Freesound recordings): the same sink() as during building.
-    The near perspective is not sunk in either: its own 10 dB a second (blasts) is enough."""
+    The near perspective is not among them: it is sunk where it is built (blasts), low hit and all."""
     for i in (i for i, b in enumerate(BLASTS, 1) if b[0] in MANY):
         for name, lufs in ((f"blast_mid_{i}", MID_LUFS), (f"blast_far_{i}", FAR_LUFS)):
-            write(name, level([master(trim_tail(sink(built(name)), -50, 0.8), lufs)], lufs)[0], level=0.2)
+            write(name, level([dense(trim_tail(sink(built(name)), -50, 0.8), lufs)], lufs)[0], level=0.2)
     for i in (i for i, b in enumerate(LOWS, 1) if b[0] in MANY):
         name = f"blast_sub_{i}"
         write(name, level([master(sink(built(name)), SUB_DB, meter=low_level)], SUB_DB, low_level)[0], level=0.2)
