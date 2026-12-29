@@ -52,4 +52,26 @@ class DustLightTest {
         assertTrue(light.contains("wall = great_ * max(off, 1. - smoothstep(0., .5, kept))"));
         assertTrue(light.contains("near = core * min(2. - dies, 1.)") && light.contains("was = 1. - core;") && light.contains("through * was * was * was * was; beyond += ball[i].c.rgb * u * u * left * wall"));
     }
+
+    /** For a player who switched the flash off nothing the ball lights is white: by the engine's own two laws of a great ball's light, at every distance and brightness of the frame. */
+    @Test
+    void withTheFlashOffNoSmokeIsWhite() {
+        double[] own = new double[9], far = new double[9];
+        double most = .5;
+        for (double by : new double[]{.01, 1, 1000}) for (double kt : new double[]{1, 15, 1000}) for (double t = .3; t < 14; t += .1) {
+            var s = MushroomModel.shape(t, kt, 0, true);
+            Mushroom.shine(s, kt, true, Mushroom.cap(kt, 0, true, 1, 1, 0, 0).apply(t), 1, own);
+            Detonated.held(own, by, 1, most);
+            System.arraycopy(own, 0, far, 0, 9); Detonated.beyond(s, kt, true, 1, far); Detonated.held(far, by, (1 - Detonated.KEPT) * Detonated.NEAREST, most);
+            for (double r = 1; r < 20; r *= 1.03) {
+                double off = MushroomModel.smooth(1.5, 3, r), near = 1 - MushroomModel.smooth(0, .5, own[7]), u = 1 / r;
+                for (int c = 4; c < 7; c++) {
+                    double falls = by * u * u * (own[c] * (1 - own[7]) * Math.max(off, near) + far[c] * (1 - far[7]) * off);
+                    assertTrue(falls < .65, kt + " kt at " + t + " s, " + r + " radii: " + falls);
+                }
+            }
+        }
+        System.arraycopy(own, 0, far, 0, 9); Detonated.held(far, 1000, 1, 0);
+        assertTrue(java.util.Arrays.equals(own, far), "any other setting changes nothing");
+    }
 }

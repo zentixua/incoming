@@ -201,7 +201,8 @@ public final class MatterGame {
         // the sea is known by its height too, where the client has neither chunk nor map of it yet
         Detonated of = new Detonated(d, a.overWater(), a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(d.burst().x), (int) Math.floor(d.burst().z)), a.cap());
         // the ball's light by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
-        Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9), m -> ClientNuclear.strikeAt(d.id(), m), a::overWater);
+        Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9),
+                age -> NukeLight.ceiling(age) / Math.max(MatterPass.exposure, 1e-9), m -> ClientNuclear.strikeAt(d.id(), m), a::overWater);
         HAZE.add(new Haze(d.id(), given.wave())); if (given.fires() != null) HAZE.add(new Haze(d.id(), given.fires()));
         if (MATTER.failed()) return;
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();

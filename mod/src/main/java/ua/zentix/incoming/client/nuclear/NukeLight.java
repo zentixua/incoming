@@ -184,7 +184,7 @@ public final class NukeLight {
     static double rise(ClientNuclear.Active a, float partial) { return rise(a.seconds(partial) * a.d.scale()); }
 
     /** Ceiling of the light of a ball {@code age} s old on the world, 0: none ({@link #GENTLE}). */
-    static double ceiling(double age) { return setting > 0 ? 0 : Math.max(GENTLE * rise(age), 1e-6); }
+    public static double ceiling(double age) { return setting > 0 ? 0 : Math.max(GENTLE * rise(age), 1e-6); }
 
     /** What the eye takes of a ball's light changes by no more than this many times e a second with the flash off, and is not asked below {@link #LEAST} of it (presentation). */
     static final double EASE = 8, LEAST = 1e-3;
